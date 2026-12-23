@@ -92,6 +92,13 @@ if (root) {
   const concepts = $("search-concepts"), evidence = $("search-evidence"), evidenceStatus = $("search-evidence-status");
   const evidenceList = $("search-evidence-list"), conceptCandidates = $("search-concept-candidates");
   const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
+  // Notify the header even when the source view is detached or its menu is closed.
+  const operation = (control, state, progress = control.dataset.uiOperationProgress ?? null) => {
+    control.dataset.uiOperationState = state;
+    if (progress === null) delete control.dataset.uiOperationProgress;
+    else control.dataset.uiOperationProgress = progress;
+    document.dispatchEvent(new CustomEvent("ui-operation", {detail:control}));
+  };
   const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
   const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
   // 📄 One PDF.js loading task belongs to the active entry; cancellation and normal completion share cleanup.
@@ -105,13 +112,14 @@ if (root) {
   };
   const release = entry => { if (entry.src) URL.revokeObjectURL(entry.src); if (entry.cut) URL.revokeObjectURL(entry.cut); };
   const cancelWork = () => {
+    if (accuracy.dataset.uiOperationState === "doing") operation(accuracy, "cancelled");
     version++; outputVersion++; stopCapture(capture); capture = null;
     judge?.close(); judge = null;
     const old = reader; reader = null; void releaseReader(old);
     if (pdfWork) void releasePdf(pdfWork);
     accuracy.disabled = !current;
   };
-  document.addEventListener("ui-chrome-view", () => { if (!shown()) { cancelWork(); researchVersion++; if (evidence.disabled) evidenceStatus.textContent = cfg.words.evidence_failed; evidence.disabled = false; } });
+  document.addEventListener("ui-chrome-view", () => { if (!shown()) { cancelWork(); researchVersion++; if (evidence.dataset.uiOperationState === "doing") { evidenceStatus.textContent = cfg.words.evidence_failed; operation(evidence, "cancelled"); } evidence.disabled = false; } });
   addEventListener("pagehide", () => { cancelWork(); entries.forEach(release); });
   const say = text => { status.textContent = text; };
   const record = () => ({
@@ -170,6 +178,7 @@ if (root) {
     conceptCandidates.textContent = candidates?.length ? cfg.words.concept_candidates + "：" + candidates.join(" / ") : "";
   };
   const clearResearch = () => {
+    if (evidence.dataset.uiOperationState === "doing") operation(evidence, "cancelled");
     researchVersion++; research = null; evidence.disabled = false;
     evidenceList.replaceChildren(); evidenceStatus.textContent = ""; writeToon();
   };
@@ -209,20 +218,22 @@ if (root) {
     const token = ++researchVersion, live = () => token === researchVersion && shown();
     candidates ??= candidateTerms(draft.value.trim()); showCandidates();
     research = {question: draft.value.trim(), candidates, terms, perspectives: cfg.words.facets, results: [], complete: false};
+    operation(evidence, "doing", "0 / " + terms.length);
     evidence.disabled = true; evidenceStatus.textContent = cfg.words.evidence_wait; paintEvidence(); writeToon();
     try {
-      for (const term of terms) {
+      for (const [index, term] of terms.entries()) {
         const lang = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ? "ja" : "en";
         const rows = await requestEvidence(term, lang, terms);
         if (!live()) return;
-        research.results.push(...rows); paintEvidence(); await writeToon();
+        research.results.push(...rows); operation(evidence, "doing", (index+1) + " / " + terms.length); paintEvidence(); await writeToon();
       }
       if (!live()) return;
       research.complete = research.results.every(row => row.status !== "unavailable");
+      operation(evidence, research.complete ? "done" : "failed");
       evidenceStatus.textContent = research.results.some(row => row.sources.length)
         ? research.complete ? cfg.words.evidence_done : cfg.words.evidence_failed
         : research.complete ? cfg.words.evidence_empty : cfg.words.evidence_failed;
-    } catch (error) { if (live()) evidenceStatus.textContent = cfg.words.evidence_failed; }
+    } catch (error) { if (live()) { operation(evidence, "failed"); evidenceStatus.textContent = cfg.words.evidence_failed; } }
     finally { if (live()) { evidence.disabled = false; writeToon(); } }
   });
   const visibleText = source => {
@@ -506,21 +517,23 @@ if (root) {
     const entry = current;
     if (!entry) { say(cfg.words.waiting); return; }
     accuracy.disabled = true;
+    operation(accuracy, "doing", null);
     const token = ++version, live = () => token === version && shown() && entry === current;
     let ownReader;
     try {
       if (entry.kind === "text" || entry.kind === "html") {
         markdown = entry.text; prepared = [];
         const judgmentFailed = await judgeLines(live);
-        if (live()) { paint(); await writeToon(); if (live()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
+        if (live()) { paint(); await writeToon(); if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); } }
         return;
       }
       const {deviceMemoryGb} = await import(new URL("./vendor/pswb/js/local-model.js", location.href).href);
       if (!live()) return;
-      if (!(deviceMemoryGb() >= 4)) { say(cfg.words.memory); return; }
+      if (!(deviceMemoryGb() >= 4)) { operation(accuracy, "blocked"); say(cfg.words.memory); return; }
       say(entry.kind === "pdf" ? cfg.words.preparing : cfg.words.loading);
       const pages = entry.kind === "pdf" ? await preparePdf(entry.file, live) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
       if (!live()) return;
+      operation(accuracy, "doing", "0 / " + pages.length);
       prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true, read: null}));
       say(cfg.words.loading);
       const {Wllama} = await import(cfg.vlm.runtime + "index.js");
@@ -537,9 +550,10 @@ if (root) {
           if (!live()) return;
           parts.push(text);
           prepared[index].read = true;
+          operation(accuracy, "doing", (index+1) + " / " + pages.length);
         } catch (error) {
           if (!live()) return;
-          prepared[index].read = false;
+          prepared[index].read = false; operation(accuracy, "failed");
           // A failed later page must not erase the completed prefix or turn missing scores into judgments.
           markdown = parts.filter(Boolean).join("\n");
           marks = unjudgedRows(markdown);
@@ -550,10 +564,11 @@ if (root) {
         }
       }
       markdown = parts.filter(Boolean).join("\n");
+      operation(accuracy, "doing", null);
       if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
       const judgmentFailed = await judgeLines(live);
-      if (live()) { paint(); await writeToon(); if (live()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
-    } catch (error) { if (live()) say(cfg.words.failed + " " + String(error?.message ?? error)); }
+      if (live()) { paint(); await writeToon(); if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); } }
+    } catch (error) { if (live()) { operation(accuracy, "failed"); say(cfg.words.failed + " " + String(error?.message ?? error)); } }
     finally {
       if (reader === ownReader && ownReader) { reader = null; await releaseReader(ownReader); }
       if (live()) accuracy.disabled = !current;
@@ -575,13 +590,13 @@ def search_panel(ui):
         f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="3" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
         f'<p id="search-concept-candidates" hidden></p>'
         f'<p>{html.escape(WORDS["facets"])}</p><p>{html.escape(WORDS["evidence_note"])}</p>'
-        f'<button type="button" class="ui-button" id="search-evidence">{html.escape(WORDS["evidence"])}</button>'
+        f'<button type="button" class="ui-button" id="search-evidence" data-ui-operation="多角的判断工房：根拠検索" data-ui-operation-en="Judgment workshop: evidence lookup">{html.escape(WORDS["evidence"])}</button>'
         f'<p id="search-evidence-status" role="status" aria-live="polite"></p><ol id="search-evidence-list"></ol>'
         f'<div class="search-row"><button type="button" class="ui-button" id="search-place">{html.escape(WORDS["place"])}</button>'
         f'<label class="ui-button">{html.escape(WORDS["paste"])}'
         f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'
         f'<button type="button" class="ui-button" id="search-capture">{html.escape(WORDS["shot"])}</button>'
-        f'<button type="button" class="ui-button" id="search-accuracy" disabled>{html.escape(WORDS["accuracy"])}</button>'
+        f'<button type="button" class="ui-button" id="search-accuracy" data-ui-operation="多角的判断工房：資料判定" data-ui-operation-en="Judgment workshop: document judgment" disabled>{html.escape(WORDS["accuracy"])}</button>'
         f'<button type="button" class="ui-button" id="search-toon-button">{html.escape(WORDS["toon"])}</button></div>'
         f'<p id="search-status" role="status">{html.escape(WORDS["waiting"])}</p>'
         f'<details id="search-cut"><summary>{html.escape(WORDS["crop"])}</summary>'

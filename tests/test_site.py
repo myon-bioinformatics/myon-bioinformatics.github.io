@@ -1670,7 +1670,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -2136,8 +2136,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     assert gif[:6] == b'GIF89a'
 
 
-@pytest.mark.parametrize('width', [390, 1280])
-def test_chat_in_chromium_loads_model_only_after_submit(width):
+@pytest.mark.parametrize('width, memory', [(390, 'known'), (1280, 'known'), (390, 'unknown'), (390, 'low')])
+def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
@@ -2151,21 +2151,26 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
       },
         ask_nli_hypotheses(text){const question = text.replace(/^\\/ask(?:\\s+--(?:no-)?nli)?\\s*/, "");
           return JSON.stringify({question, hypotheses: text.includes("keyword hit") || !text.includes("candidate") && !text.includes("judge fails") ? {} : {none: "No tool is required"}})},
-        ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
+        ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;
+          return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed}){return '<p>'+(nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
-      async loadModelFromUrl(url, {signal, progressCallback}) {
-        if ((window.modelLoads = (window.modelLoads ?? 0) + 1) === 1) {
+      async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
+        const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
+        if (lite) (window.liteContexts ??= []).push(n_ctx);
+        if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1) {
           progressCallback({loaded:1,total:1});
           await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
         }
         await (await fetch(url)).arrayBuffer();
       }
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
-      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
+        if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
+        onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
@@ -2175,11 +2180,21 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
+                gb = {"known": "8", "unknown": "undefined", "low": "0.5"}[memory]
+                heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
-                  Object.defineProperty(navigator,'deviceMemory',{{value:8}});
-                  Object.defineProperty(performance,'memory',{{value:{{jsHeapSizeLimit:8*2**30}}}});""")
-                page, models, pyodide, judges, model_runtime = context.new_page(), [], [], [], []
+                  Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
+                  Object.defineProperty(performance,'memory',{{value:{heap}}});""")
+                # The Python mock executes inside a Worker, not the document. Count the actual
+                # outgoing RPC in the document instead of reading window from Pyodide.
+                context.add_init_script("""window.liteReceipts = 0;
+                  const original = Worker.prototype.postMessage;
+                  Worker.prototype.postMessage = function(message, ...args) {
+                    if (Array.isArray(message) && message[1] === "ask_html") window.liteReceipts++;
+                    return original.call(this, message, ...args);
+                  };""")
+                page, models, pyodide, judges, model_runtime, lite_models = context.new_page(), [], [], [], [], []
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
@@ -2189,13 +2204,15 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
                 page.route(CHAT.RUNTIME['model'], lambda r: (
                     models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
+                page.route(CHAT.RUNTIME['lite'], lambda r: (
+                    lite_models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
                 page.route('**/local-model.js', lambda r: r.fulfill(
                     content_type='text/javascript',
                     body=(SITE / PAGES.ASSET_BASE / 'js/local-model.js').read_text().replace(
                         'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
-                        export const createNliJudge = () => ({close(){}, async classify(premise, hypothesis){
+                        export const createNliJudge = () => ({close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
                               hypothesis === "赤い" ? {entailment:.05,contradiction:.9,neutral:.05} : {entailment:.05,contradiction:.05,neutral:.9};
@@ -2216,6 +2233,59 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == model_runtime == []
+                if memory != "known":
+                    pair = '/ask 前提: 空は青い\n命題: 青い'
+                    box.fill(pair)
+                    box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_be_visible()
+                    assert judges == models == model_runtime == []
+                    warm = drawer.locator('[data-chat-warm] button')
+                    warm.filter(has_text="判定だけ試す" if memory == "unknown" else "温める").click()
+                    if memory == "low":
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("判定モデル")
+                        assert judges == models == model_runtime == []
+                        box.fill('/ask --lite 短い質問'); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("観測されたメモリが1 GiB未満", exact=False)).to_be_visible()
+                        assert lite_models == models == model_runtime == []
+                        return
+                    page.wait_for_function("window.judgeWarms===1")
+                    sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️")
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                    box.fill('/ask 普通の質問'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("軽量判定モデルは使用できます", exact=False)).to_be_visible()
+                    assert len(judges) == 1 and models == model_runtime == []
+                    # Failed NLI must not silently start a fresh worker without renewed consent.
+                    box.fill('/ask 前提: 意図的な失敗\n命題: 青い'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("判定できませんでした", exact=False)).to_be_visible()
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_have_count(2)
+                    assert page.evaluate("window.judgeWarms") == 1 and models == model_runtime == []
+                    # Oversized and declined lite trials cause no request.
+                    box.fill('/ask --lite ' + 'あ'*100); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("256 UTF-8バイト以内", exact=False)).to_be_visible()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
+                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
+                    assert lite_models == models == model_runtime == []
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
+                    assert lite_models == [CHAT.RUNTIME['lite']] and models == []
+                    assert page.evaluate("window.liteContexts") == [512]
+                    assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
+                    assert page.evaluate("window.modelExits") == 1
+                    assert page.evaluate("window.liteReceipts") == 1
+                    # A held inference returning after pagehide may unload but must never format a stale answer.
+                    page.evaluate("window.holdLite=true")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    page.wait_for_function("typeof window.releaseLite === 'function'")
+                    page.evaluate("window.dispatchEvent(new Event('pagehide')); window.releaseLite()")
+                    page.wait_for_function("window.modelExits===2")
+                    assert page.evaluate("window.liteReceipts") == 1
+                    sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(1)
+                    return
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
                 example.hover()
@@ -2284,6 +2354,25 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 assert len(judges) == 1
             finally:
                 browser.close()
+
+
+def test_chat_lite_prompt_and_receipt_never_use_grounding(monkeypatch):
+    def reject(*args, **kwargs):
+        raise AssertionError("lite must not ground or route")
+    monkeypatch.setattr(CHAT, "grounding", reject)
+    monkeypatch.setattr(CHAT, "ask_route", reject)
+    monkeypatch.setitem(CHAT._STATE, "calls", [{"ok": True, "call": "OLD"}])
+    monkeypatch.setitem(CHAT._STATE, "route", {"offered": ["OLD"]})
+    messages = json.loads(CHAT.ask_messages("/ask --lite 短い質問", lite=True))
+    assert messages == [{"role": "system", "content": CHAT.WORDS["ask_lite_system"]},
+                        {"role": "user", "content": "短い質問"}]
+    assert CHAT._STATE["route"] is None and not CHAT._STATE["calls"]
+    with pytest.raises(ValueError, match="256"):
+        CHAT.ask_messages("/ask --lite " + "あ"*100, lite=True)
+    result = CHAT.ask_html("短い回答", 4, 1.0, lite=True)
+    assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] in result
+    assert CHAT.RUNTIME["model"].rsplit("/", 1)[-1] not in result and "OLD" not in result
+    assert "根拠取得・道具呼出なし" in result
 
 
 def test_tools_shell_has_one_normalized_return_link():
