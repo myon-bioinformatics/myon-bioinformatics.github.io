@@ -2288,11 +2288,11 @@ def stage(output: Path, root: Path = ROOT) -> None:
 
 
 def stage_once(output: Path, root: Path = ROOT) -> Path:
-    """🧵 The staged site (``stage``) for a test process; returns its folder. In a GitHub Actions job every process that asks
-    gets one folder in the temporary directory, named by the run, its attempt and the job: the first stages it under a lock and
-    the others (the front page's rounds, the maps and the chat beside them; the static plan's workers) wait and read it,
-    instead of each staging the same bytes on the same cores. The runner is thrown away after the job, so it is never stale.
-    Elsewhere ``output`` is staged and returned as before."""
+    """🧵 Stage the site (``stage``) into ``output`` for a test process, and return it. In a GitHub Actions job the site is
+    generated once: the first process to ask stages it under a lock into a folder in the temporary directory named by the run,
+    its attempt and the job, and every process (the front page's rounds, the maps and the chat beside them; the static plan's
+    workers) copies that folder into its own ``output``, so each may still change its copy (the front page rewrites
+    index.html's default mode) without another process seeing it. The runner is thrown away after the job, so it is never stale."""
     if not os.environ.get('GITHUB_RUN_ID'):
         stage(output, root)
         return output
@@ -2306,7 +2306,8 @@ def stage_once(output: Path, root: Path = ROOT) -> Path:
             shutil.rmtree(partial, ignore_errors=True)
             stage(partial, root)
             partial.rename(shared)
-    return shared
+    shutil.copytree(shared, output, dirs_exist_ok=True)
+    return output
 
 
 def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:

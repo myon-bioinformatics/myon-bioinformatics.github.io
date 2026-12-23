@@ -38,7 +38,7 @@ def site():
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
     with tempfile.TemporaryDirectory(prefix="portfolio-front-", ignore_cleanup_errors=True) as temporary:
-        directory = pages.stage_once(Path(temporary))      # 🧵 one staged site per CI job, shared by the rounds, the maps and the chat
+        directory = pages.stage_once(Path(temporary))      # 🧵 in CI generated once per job; each round, the maps and the chat get a copy
         with serve_static(directory) as origin:
             yield directory, origin
 
