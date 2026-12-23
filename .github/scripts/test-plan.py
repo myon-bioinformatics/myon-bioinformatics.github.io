@@ -63,7 +63,7 @@ def browser_lanes(browser):
 def expected_reports(browser):
     reports = ["junit-portal-py3.15/portal.xml"]
     if "front" in browser:
-        reports.append("junit-front-py3.15/front-complement.xml")
+        reports.extend(f"junit-front-py3.15/{name}.xml" for name in ("front-complement", "front-complement-2"))
     if "world" in browser:
         reports.extend(f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))
     return reports

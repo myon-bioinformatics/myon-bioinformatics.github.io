@@ -155,7 +155,7 @@ def test_browser_lane_installs_locked_python_playwright():
     browser = fleet.workflow_job(ROOT, 'browser')
     assert "    needs: changes\n" in browser and "needs: static" not in browser
     install = 'uv sync --locked --only-group browser'
-    front = 'python -m pytest -p no:cacheprovider tests/test_front_page.py'
+    front = 'python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py'
     assert install in browser
     assert browser.index(install) < browser.index(front)
     assert 'npx ' not in browser
@@ -223,12 +223,18 @@ def test_world_shards_keep_one_partition_and_require_every_report():
                 "--report-json", "reports/sentinel/sentinel.json", "--facts-json", "reports/sentinel/sentinel-facts.json",
                 "--require", "finishes=timed_out == false", "--require", "not_hung=hung == false",
                 "--expect", "keeps_talking=longest_silence_seconds < 300", "--"]
+    # 🧵 The front page's complement is two rounds of one seeded partition (the gate's NagoyAction checkout is the plugin).
+    rounds = [(["-p", "nagoyaction"], ["-k", f"not {levels}", "--localci-repeat", "2", "--localci-round", str(i), "--localci-seed", "2",
+                                       "--localci-preserve-order", f"--junitxml=reports/front-complement{'' if i == 1 else f'-{i}'}.xml"])
+              for i in (1, 2)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
-        [*watch, "python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
-        for watch, module, selection in (
-            (sentinel, "tests/test_front_page.py", ["-k", f"not {levels}", "--junitxml=reports/front-complement.xml"]),
-            *(([], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
-            ([], "tests/test_maps.py", []))]
+        [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
+        for watch, plugin, module, selection in (
+            *((watch, plugin, "tests/test_front_page.py", selection)
+              for watch, (plugin, selection) in zip((sentinel, []), rounds)),
+            *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
+            ([], [], "tests/test_maps.py", []))]
+    assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 2
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
     # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.
     observed = "if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}\n"
@@ -259,7 +265,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 7 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 8 and all(step.count("\n            if: ") == 1 for step in members)
     assert ["levels" if "::test_" in step else "front" for step in members] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.front == 'true'\n")[0] for step in members]
     # 📥 Five level checks, the Studio check and the Ironmate checkout only the Studio check reads.
@@ -267,7 +273,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
-    assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
+    assert browser.count("tests/test_front_page.py") == 7 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]
@@ -276,7 +282,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     front_upload = browser[browser.index("name: Preserve Front complement JUnit"):browser.index("name: Preserve screenshots and generated evidence")]
     assert "if: ${{ !cancelled() && matrix.lane == 'front' && needs.changes.outputs.front == 'true' }}" in front_upload
     assert "name: junit-front-py3.15" in front_upload
-    assert "path: reports/front-complement.xml" in front_upload
+    assert "path: reports/front-complement*.xml" in front_upload
     assert "if-no-files-found: error" in front_upload
     changes = fleet.workflow_job(ROOT, "changes")
     assert "expected_reports: ${{ steps.plan.outputs.expected_reports }}" in changes
@@ -288,7 +294,7 @@ def test_expected_reports_follow_the_plan_not_the_job_result():
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
     expected_reports = plan["expected_reports"]
     static = ["junit-portal-py3.15/portal.xml"]
-    front = ["junit-front-py3.15/front-complement.xml"]
+    front = ["junit-front-py3.15/front-complement.xml", "junit-front-py3.15/front-complement-2.xml"]
     world = [f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5)]
     assert expected_reports(set()) == static
     assert expected_reports({"studio", "flow"}) == static
@@ -425,7 +431,8 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps"]),
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps)"
+                        " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
         ]
 
 

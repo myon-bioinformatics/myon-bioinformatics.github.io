@@ -242,12 +242,15 @@ def cmd_pages_clipboard_install(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
+    """📋 Firefox / WebKit: the clipboard only. Chromium: what only the staged Pages artifact can run; the clipboard, the world
+    styles and the composer's TOON round trips already run in Chromium on CI's levels lane (studio_origin), so not twice."""
     browsers, environment = _pages_clipboard_environment()
     selection = "takes_the_clipboard"
     if "chromium" in browsers:
-        selection = "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps"
-    _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-          "-k", selection])
+        others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
+        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps)"
+                     " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
+    _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-k", selection])
     return 0
 
 

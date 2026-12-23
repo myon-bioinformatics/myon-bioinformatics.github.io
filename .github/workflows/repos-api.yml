@@ -11,8 +11,6 @@ on:
       - scripts/repos_catalog.py
       - scripts/repos_catalog_delta.py
       - .github/workflows/repos-api.yml
-      # Exercise the refresh-to-publication handoff when its configuration changes.
-      - .github/workflows/pages.yml
 
 permissions:
   contents: write
