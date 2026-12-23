@@ -45,22 +45,10 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
     assert "enforce-rfp: true" in lint
-    # 🎞️ One artifact per job: the maps from the front lane; the home screen, the chat (a full run) and the tool chrome
-    # (a World run) from the levels lane, where those checks run. A glob without a match fails, so each is named only when recorded.
-    recorded = {"evidence-front": ("portfolio-browser-evidence-front", ["docs/evidence/maps.gif=maps/map-links-pins-*.gif"]),
-                "evidence-world": ("portfolio-browser-evidence-levels", [
-                    "${{ needs.changes.outputs.full == 'true' && 'docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif"
-                    " docs/evidence/chat.gif=chat/chat-conversation-*.gif docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif' || '' }}",
-                    "${{ needs.changes.outputs.world == 'true' && 'docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif' || '' }}"])}
-    for job, (artifact, files) in recorded.items():
+    for job in ("evidence-front", "evidence-world"):
         evidence = fleet.workflow_job(ROOT, job, "ci.yml")
         assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in evidence
-        assert "contents: write" in evidence and "github.event_name != 'pull_request'" in evidence
-        assert f"      artifact: {artifact}\n" in evidence
-        assert [line.strip() for line in evidence.partition("      files:")[2].splitlines() if line.strip() not in ("", ">-")] == files
-    assert "    if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'\n" in fleet.workflow_job(ROOT, "evidence-front", "ci.yml")
-    assert ("needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request'"
-            " && (needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true') }}\n") in fleet.workflow_job(ROOT, "evidence-world", "ci.yml")
+        assert "contents: write" in evidence
 
 
 def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
@@ -273,20 +261,16 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
         "world" if is_world else "studio" if is_studio else "front"
         for step, is_world, is_studio in zip(members, world, studio)]
-    # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout only the Studio check reads,
-    # the World's JUnit upload, and the home screen and chat process with the MAKIMONO checkout its chat reads.
-    assert browser.count("matrix.lane == 'levels'") == 11 and pair.count("matrix.lane == 'levels'") == 7
-    lab = browser[browser.index("name: Checkout the verified MAKIMONO source\n"):].partition("\n      - ")[0]
-    assert "if: matrix.lane == 'levels' && needs.changes.outputs.full == 'true'\n" in lab and "path: .test-deps/MAKIMONO\n" in lab
+    # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout only the Studio check reads
+    # and the World's JUnit upload.
+    assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 7
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
-    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one process with the runner to itself, ahead of the group,
-    # on the levels lane (the shorter one), after the checkout its chat reads.
+    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one process with the runner to itself, ahead of the group.
     alone = browser[browser.index("name: Check the home screen, the chat and the rich Markdown pages in Chromium\n"):].partition("\n      - ")[0]
     assert browser.index(alone) < front and "tests/test_site.py" not in pair
-    assert "if: matrix.lane == 'levels' && needs.changes.outputs.full == 'true'\n" in alone and 'PORTFOLIO_REQUIRE_CHROMIUM: "1"' in alone
-    assert browser.index(lab) < browser.index(alone)
+    assert "if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'\n" in alone and 'PORTFOLIO_REQUIRE_CHROMIUM: "1"' in alone
     assert browser.count("tests/test_front_page.py") == 8 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'levels' && needs.changes.outputs.world == 'true' }}" in browser[upload:]

@@ -181,8 +181,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    # 🧵 Two runners instead of one queue: the front lane (E34, front page, maps) and the levels lane (home screen, chat and
-    # rich Markdown first, then Studio, the five manuscript levels and the World side by side) share the setup below and nothing else,
+    # 🧵 Two runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, front page, maps) and
+    # the levels lane (Studio, the five manuscript levels and the World, side by side) share the setup below and nothing else,
     # so neither waits for the other and neither competes for the other's cores. A failure in one lane leaves the other's evidence intact.
     strategy:
       fail-fast: false
@@ -202,7 +202,7 @@ jobs:
       # Browser tests are Python Playwright in this active venv; each stages the site (source tree + generated files) itself.
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified MAKIMONO source
-        if: matrix.lane == 'levels' && needs.changes.outputs.full == 'true'
+        if: matrix.lane == 'front' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.front == 'true')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
@@ -301,10 +301,8 @@ jobs:
       # rich Markdown editing page (typed badges and captioned figures inside 320px/360px) and its badge and tone contrast (WCAG AA
       # on every theme, light and dark; no Chromium fails instead of skipping). The chat's model download timed out four times in
       # eight runs while it shared the runner with the group's five Chromium processes, so it has the runner to itself again.
-      # ⚖️ It runs on the levels lane: alone it made the front lane the longest job (259 s against the levels lane's 135 s), and
-      # here it still has a runner to itself until the levels lane's group starts. Its GIFs arrive in portfolio-browser-evidence-levels.
       - name: Check the home screen, the chat and the rich Markdown pages in Chromium
-        if: matrix.lane == 'levels' && needs.changes.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
         env:
           PORTFOLIO_REQUIRE_CHROMIUM: "1"
         run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"
@@ -464,8 +462,6 @@ jobs:
 
   # 🎞️ main renews the README's GIFs from this run's recordings (push and the weekly schedule; never a pull request).
   # Each GIF has a UTC-stamped name, so a glob takes the newest. The world job waits for the front one: one commit at a time.
-  # Each job takes one lane's artifact: the maps from the front lane; the home screen and the chat (a full run) and the
-  # tool chrome (a World run) from the levels lane, each named only when its check ran, since a glob without a match fails.
   evidence-front:
     needs: [changes, browser]
     if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'
@@ -474,18 +470,20 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
     with:
       artifact: portfolio-browser-evidence-front
-      files: docs/evidence/maps.gif=maps/map-links-pins-*.gif
+      files: >-
+        docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif
+        docs/evidence/chat.gif=chat/chat-conversation-*.gif
+        docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif
+        docs/evidence/maps.gif=maps/map-links-pins-*.gif
   evidence-world:
     needs: [changes, browser, evidence-front]
-    if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true') }}
+    if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && needs.changes.outputs.world == 'true' }}
     permissions:
       contents: write
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
     with:
       artifact: portfolio-browser-evidence-levels
-      files: >-
-        ${{ needs.changes.outputs.full == 'true' && 'docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif docs/evidence/chat.gif=chat/chat-conversation-*.gif docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif' || '' }}
-        ${{ needs.changes.outputs.world == 'true' && 'docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif' || '' }}
+      files: docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif
   actionlint:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
