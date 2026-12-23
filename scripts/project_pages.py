@@ -1243,10 +1243,11 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
-const generateAnswer=createLocalModel(cfg.runtime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
-let nliJudge, judgeLoading, unknownJudgeReady = false;
+const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
+const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
+let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false;
 // /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
-const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli))?(?=\s|$)/i;
+const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli|--lite))?(?=\s|$)/i;
 const unknownMemory = () => generateAnswer.plan().gb === undefined;
 const judgeFits = () => (generateAnswer.plan().gb ?? 0) >= 1 || (unknownMemory() && unknownJudgeReady);
 const unavailableJudge = () => words.script_nli_unavailable + (unknownMemory() ? words.script_nli_try : "");
@@ -1305,12 +1306,37 @@ async function judgeVerdict(pair,reply){
    reply.text(words.script_nli_verdict_failed);
  } finally {status({model:""});}
 }
+// Explicit trial only. The existing provider owns lazy load, deadline, context and teardown.
+async function askLite(text,question,reply){
+ if (!question || new TextEncoder().encode(question).length > 256) {reply.text(words.script_lite_short);return;}
+ const gb = generateAnswer.plan().gb;
+ if (gb !== undefined && gb < 1) {reply.text(words.script_lite_blocked);return;}
+ if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
+ if (!globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
+ liteWorking = true; unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;
+ let released = false;
+ try {
+   // Never hold the usual GGUF and the judge alongside this trial.
+   await generateAnswer.unload();
+   const messages = JSON.parse(await python("ask_messages",[text],{lite:true}));
+   liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+   const {output,tokens,seconds,llm} = await liteAnswer(messages,(s,gauge)=>{reply.text(s);
+     if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
+   const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
+   await liteAnswer.unload(); released = true;
+   return await python("ask_html",[output,tokens,seconds],receipt);
+ } finally {
+   status({model:"",gauge:undefined});
+   try { if (liteAnswer && !released) await liteAnswer.unload(); } finally { liteWorking = false; }
+ }
+}
 async function ask(text,reply){
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
+ if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
- if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : ""));return;}
+ if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
@@ -1346,6 +1372,8 @@ const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), offer = bot
 chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
   ...(uncertain ? {yes: {ja:"⚖️ 判定だけ試す", en:"⚖️ Try judge only"}} : {}),
   run: async () => {
+    if (liteWorking) return;
+    judgeWarming = true;
     const epoch = generation, trial = uncertain && unknownMemory();
     try {
       if (!judgeFits() && !trial) {status({model:words.script_nli_unavailable,gauge:undefined});return;}
@@ -1358,7 +1386,7 @@ chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offe
       if (epoch !== generation) return;
       if (trial) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
       status({model:"⚠️ ⚖️ "+(error?.message ?? error),gauge:undefined});
-    }
+    } finally { judgeWarming = false; }
   }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
