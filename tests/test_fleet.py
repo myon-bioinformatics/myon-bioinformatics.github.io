@@ -234,7 +234,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
             ([], [], "tests/test_maps.py", []))] + [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
          "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"],
-        ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q", "-n", "2"]] + commands
+        ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
     # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.

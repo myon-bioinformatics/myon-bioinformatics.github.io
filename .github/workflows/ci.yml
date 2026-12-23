@@ -434,8 +434,7 @@ jobs:
           # (test-results/music-studio/, tools-switching.json) arrives in portfolio-browser-evidence-levels.
           - name: Check routed Image and Slide Studio file operations in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
-            # 🧵 Two workers (pytest-xdist, as Pages' clipboard check): alone it outlasted every level but the everything one.
-            run: python -m pytest -p no:cacheprovider tests/studio_routes_browser.py -q -n 2
+            run: python -m pytest -p no:cacheprovider tests/studio_routes_browser.py -q
           # 🌍 Each of the seven areas opens and draws, and the tool chrome's GIF (kept thin until the world is rebuilt): one process on the levels lane.
           - name: Check the world in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.world == 'true'
