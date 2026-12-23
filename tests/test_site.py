@@ -4160,7 +4160,13 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
         if url.startswith(CHAT.RUNTIME['model']):
             if mirror:
                 return r.fulfill(path=str(mirror / 'model.gguf'), headers={'content-type': 'application/octet-stream', **cors})
-            response = r.fetch(url=STORIES)
+            for attempt in (1, 2, 3):              # 🤗 the hub's CDN now and then stalls one request: ask again within wllama's 60 s
+                try:
+                    response = r.fetch(url=STORIES, timeout=15_000)
+                    break
+                except sync_api.TimeoutError:
+                    if attempt == 3:
+                        raise
             return r.fulfill(response=response, headers={**response.headers, **cors})
         if url.startswith('https://raw.githubusercontent.com/'):
             return r.fulfill(body=_chat_fetch(url), headers=cors)
