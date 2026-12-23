@@ -295,6 +295,17 @@ jobs:
           ref: main
           path: .test-deps/ironmate-studio
           persist-credentials: false
+      # 📱💬📝🎨 One process ahead of the group: home-screen shortcuts (manifest, icons, start_url, tool-page shortcuts;
+      # test-results/home-screen/home-screen-shortcut-<UTC>.gif), the cross-repo chat (Pyodide from jsDelivr runs scripts/chat.py
+      # with the pinned modules and /ask fetches its model from Hugging Face; test-results/chat/chat-conversation-<UTC>.gif), the
+      # rich Markdown editing page (typed badges and captioned figures inside 320px/360px) and its badge and tone contrast (WCAG AA
+      # on every theme, light and dark; no Chromium fails instead of skipping). The chat's model download timed out four times in
+      # eight runs while it shared the runner with the group's five Chromium processes, so it has the runner to itself again.
+      - name: Check the home screen, the chat and the rich Markdown pages in Chromium
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
+        env:
+          PORTFOLIO_REQUIRE_CHROMIUM: "1"
+        run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"
       # 🐺 Err-o-RoadRunner's sentinel watches the front page's suite (the lane's longest check), 🎭 NagoyAction gates its
       # observation and PythDRagoras (staged above for the locale propositions) judges each condition; ONTO: graph,
       # SakAnalytics: proportions. Own sources follow main; NagoyAction keeps its one pin with pages.yml.
@@ -356,7 +367,7 @@ jobs:
       # (as-written's hyphen is unsafe in a -k expression): with the front page's -k complement every test runs
       # exactly once, and a renamed test or level selects nothing and fails. Seven Chromium processes on one runner's
       # four cores stretched each other, so the five levels run on the levels lane's runner and the front page, the maps
-      # and the home screen / chat / rich Markdown pages on the front lane's (three front page rounds, the maps and that one); the evidence
+      # on the front lane's (three front page rounds and the maps); the evidence
       # arrives as portfolio-browser-evidence-levels and -front.
       - parallel:
           # 🧵 The front page's complement is three rounds of one seeded partition (NagoyAction, the gate's checkout): every test once,
@@ -392,16 +403,6 @@ jobs:
           - name: Check the tool pages at the everything manuscript level in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[everything]" -q --durations=10
-          # 📱💬📝🎨 One process beside the front page: home-screen shortcuts (manifest, icons, start_url, tool-page shortcuts;
-          # test-results/home-screen/home-screen-shortcut-<UTC>.gif), the cross-repo chat (Pyodide from jsDelivr runs scripts/chat.py
-          # with the pinned modules; test-results/chat/chat-conversation-<UTC>.gif), the rich Markdown editing page (typed badges and
-          # captioned figures inside 320px/360px) and its badge and tone contrast (WCAG AA on every theme, light and dark; no Chromium
-          # fails instead of skipping). The selection is the four former steps' own, -k for -k.
-          - name: Check the home screen, the chat and the rich Markdown pages in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
-            env:
-              PORTFOLIO_REQUIRE_CHROMIUM: "1"
-            run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"
           # 📍 The map tool alone (links, pins, ranges, share menu and its GIF); the world's own display checks run on the levels lane.
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
