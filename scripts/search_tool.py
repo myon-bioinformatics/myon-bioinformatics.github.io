@@ -222,6 +222,7 @@ if (root) {
     evidence.disabled = true; evidenceStatus.textContent = cfg.words.evidence_wait; paintEvidence(); writeToon();
     try {
       for (const [index, term] of terms.entries()) {
+        if (!live()) return; // Cancellation can occur while the preceding TOON write is pending.
         const lang = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ? "ja" : "en";
         const rows = await requestEvidence(term, lang, terms);
         if (!live()) return;
