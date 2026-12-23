@@ -256,8 +256,10 @@ jobs:
   # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright), one job per browser:
   # Chromium, and Firefox and WebKit on a pull request. Serial in build it was the Pages tail
   # (median 343s on a pull request, worst 1100s on 2026-12-22). The browser jobs now run side by side after build.
+  # 🗂 Not after the catalog refresh (workflow_run): it commits api/repos.json alone, on code its own push already checked.
   clipboard:
     needs: build
+    if: github.event_name != 'workflow_run'
     timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
@@ -321,7 +323,7 @@ jobs:
   # Deployment job
   deploy:
     timeout-minutes: 15
-    if: github.event_name != 'pull_request'
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && (needs.clipboard.result == 'success' || github.event_name == 'workflow_run') }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
