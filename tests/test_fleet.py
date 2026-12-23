@@ -207,21 +207,21 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
                 "--report-json", "reports/sentinel/sentinel.json", "--facts-json", "reports/sentinel/sentinel-facts.json",
                 "--require", "finishes=timed_out == false", "--require", "not_hung=hung == false",
                 "--expect", "keeps_talking=longest_silence_seconds < 300", "--"]
-    # 🧵 The front page's complement is two rounds of one seeded partition (the gate's NagoyAction checkout is the plugin).
-    rounds = [(["-p", "nagoyaction"], ["-k", f"not {levels}", "--localci-repeat", "2", "--localci-round", str(i), "--localci-seed", "2",
+    # 🧵 The front page's complement is three rounds of one seeded partition (the gate's NagoyAction checkout is the plugin).
+    rounds = [(["-p", "nagoyaction"], ["-k", f"not {levels}", "--localci-repeat", "3", "--localci-round", str(i), "--localci-seed", "2",
                                        "--localci-preserve-order", f"--junitxml=reports/front-complement{'' if i == 1 else f'-{i}'}.xml"])
-              for i in (1, 2)]
+              for i in (1, 2, 3)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
         [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module,
          *(selection[:2] + ["-q"] + selection[2:] if module == "tests/test_site.py" else ["-q", "--durations=10", *selection])]
         for watch, plugin, module, selection in (
             *((watch, plugin, "tests/test_front_page.py", selection)
-              for watch, (plugin, selection) in zip((sentinel, []), rounds)),
+              for watch, (plugin, selection) in zip((sentinel, [], []), rounds)),
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
             ([], [], "tests/test_site.py", ["tests/test_rich_markdown_notation_css.py", "tests/test_rich_markdown_tone_contrast.py",
                                             "-rs", "-k", "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"]),
             ([], [], "tests/test_maps.py", []))] + commands
-    assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 2
+    assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
     # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.
     observed = "if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}\n"
@@ -252,9 +252,9 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 10 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 11 and all(step.count("\n            if: ") == 1 for step in members)
     world = ["tests/world_browser.py" in step for step in members]
-    assert world == [False] * 9 + [True]
+    assert world == [False] * 10 + [True]
     assert ["levels" if "::test_" in step or is_world else "front" for step, is_world in zip(members, world)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
     # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages run in the group whenever the whole suite does.
@@ -266,7 +266,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
-    assert browser.count("tests/test_front_page.py") == 7 and browser.count("tests/test_maps.py") == 1
+    assert browser.count("tests/test_front_page.py") == 8 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'levels' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
     assert "name: junit-world-py3.15\n" in browser[upload:] and "path: reports/world.xml\n" in browser[upload:]
@@ -287,7 +287,7 @@ def test_expected_reports_follow_the_plan_not_the_job_result():
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
     expected_reports = plan["expected_reports"]
     static = ["junit-portal-py3.15/portal.xml"]
-    front = ["junit-front-py3.15/front-complement.xml", "junit-front-py3.15/front-complement-2.xml"]
+    front = [f"junit-front-py3.15/front-complement{suffix}.xml" for suffix in ("", "-2", "-3")]
     world = ["junit-world-py3.15/world.xml"]
     assert expected_reports(set()) == static
     assert expected_reports({"studio", "flow"}) == static

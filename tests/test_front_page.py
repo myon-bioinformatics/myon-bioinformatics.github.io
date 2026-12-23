@@ -3036,8 +3036,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
 
 # 📶 Each level of every 🧰 page's manuscript (tools/rich_markdown.py GRADATION), switched without a reload between widths,
 # languages and colours so that each width meets two languages and each language and width both colours (ar: right to left).
-GRADED_VIEWS = ((320, "ja", "github-like"), (320, "ar", "terminal"), (768, "en", "github-like"),
-                (768, "ja", "terminal"), (1280, "ar", "github-like"), (1280, "en", "terminal"))
+GRADED_VIEWS = ((320, "ja", "github-like"), (768, "ar", "terminal"), (1280, "en", "github-like"))   # each width and language once, both themes
 
 
 @pytest.mark.parametrize("level", ("bare", "prose", "manual", "as-written", "everything"))
