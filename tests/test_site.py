@@ -612,7 +612,8 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
-    assert offered - kinds == {'grid-height', 'xyz', 'structure', 'gif-chain', 'gif-series'}, offered - kinds
+    # as written only: the 3D ones (grid-height, xyz, structure), the moving GIFs, and range-screen (its row labels are cut in a still image)
+    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure', 'range-screen'}, offered - kinds
     shown = rich.render_fragment(part, build_time={}, heading_ids=True)
     assert 'language-toon' not in shown and 'rich-fence-error' not in shown
     for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):
@@ -1979,6 +1980,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+        'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
+                     for name, entry in CHAT.COMMANDS.items()},
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
@@ -4120,6 +4123,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
                       'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+                      'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
+                                   for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
@@ -4152,7 +4157,7 @@ def _stage_chat_story_fixture(tmp_path, mirror=None):
     import os
     import urllib.request
     provided = os.environ.get("CHAT_MODEL_FIXTURE")
-    source = Path(provided) if provided else (mirror / "model.gguf" if mirror else None)
+    source = Path(provided) if provided else (mirror / "model.gguf" if mirror and (mirror / "model.gguf").is_file() else None)
     if source is not None:
         with source.open("rb") as stream:
             data = stream.read(STORIES_BYTES + 1)
@@ -4218,9 +4223,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         url = r.request.url
         for key in ('pyodide', 'wllama'):
             if url.startswith(CHAT.RUNTIME[key]):
-                if not mirror:
-                    return r.continue_()
                 name = url[len(CHAT.RUNTIME[key]):].split('?')[0]
+                if not mirror or not (mirror / key / name).is_file():
+                    return r.continue_()
                 return r.fulfill(path=str(mirror / key / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), **cors})
         if url.startswith(CHAT.RUNTIME['model']):
             return r.fulfill(path=str(story_fixture), headers={'content-type': 'application/octet-stream', **cors})
@@ -4978,7 +4983,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
 
 def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     """💾 In Chromium: a tool that offers a CSV of its own saves that as 🧮 CSV and, through Ironmate in a real Pyodide room, as
-    📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves it from DIR/pyodide/.
+    📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves the files it holds from DIR/pyodide/.
     Frames go to test-results/tool-saves/tool-saves-header-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -4991,9 +4996,9 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
         url = r.request.url
         if not url.startswith(CHAT.RUNTIME['pyodide']):
             return r.abort()
-        if not mirror:
-            return r.continue_()
         name = url[len(CHAT.RUNTIME['pyodide']):].split('?')[0]
+        if not mirror or not (mirror / 'pyodide' / name).is_file():
+            return r.continue_()
         return r.fulfill(path=str(mirror / 'pyodide' / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), 'access-control-allow-origin': '*'})
 
     page_of = lambda body: f'<!doctype html><html lang="ja"><head><title>T</title></head><body><main>{body}</main></body></html>'.encode()
