@@ -1076,6 +1076,22 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
+def test_tetris_board_panel_replays_the_vendored_ffss_trace():
+    """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
+    FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
+    panel = shell_panel("tetris-board")
+    title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
+    assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
+    assert 'id="tetris-board-demo"' in panel and "data-tb-canvas" in panel and "data-tb-play" in panel
+    trace = json.loads(re.search(r'<script type="application/json" data-tb-trace>(.*?)</script>', panel, re.S)[1])
+    saved = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
+    assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
+    assert saved["schema"] == "tetris-board/v1" and saved["lines_cleared"] >= 1 and saved["conservation_ok"]
+    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation"):
+        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert not (SITE / "tools/tetris-board/index.html").is_file()
+
+
 def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     """✏️ The Virtual Etch A Sketch (#685): PSWB's etch_sketch_html() in the one screen at tools/#etch-sketch, one h1 (the
     manuscript's title), its canvas, ↔️ ↕️ dials, 🫨 shake and 📳 sensor buttons in the manuscript's words, Meiryo first, and the
