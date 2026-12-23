@@ -311,7 +311,7 @@ def progress_tool(path: str) -> dict:
     prefix = '../' * path.count('/') or './'
     root = '' if path == SHELL_PAGE else prefix + 'tools/'
     links = [{'label': f'{_PROGRESS[row["state"]]} {names[row["tool"]]}', 'href': f'{root}#{row["tool"]}'}
-             for row in progress_rows()]
+             for row in progress_rows() if row['tool'] in names]
     return {'label': '通知', 'label_en': 'Notifications', 'slot': 'head',
             **({'links': links} if links else {'body': '通知はありません'})}
 
