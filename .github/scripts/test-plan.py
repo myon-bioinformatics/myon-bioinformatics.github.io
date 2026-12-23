@@ -54,8 +54,8 @@ def run_static(targets, junitxml):
 
 
 def browser_lanes(browser):
-    # 📶 The manuscript levels are front checks on a runner of their own; the Studio check runs there too.
-    lanes = {"world": "world", "studio": "levels"}
+    # 📶 The manuscript levels are front checks on a runner of their own; the Studio and World checks run there too.
+    lanes = {"world": "levels", "studio": "levels"}
     lanes = {lanes.get(name, "front") for name in browser}
     return sorted(lanes | {"levels"} if "front" in browser else lanes)
 
@@ -65,7 +65,7 @@ def expected_reports(browser):
     if "front" in browser:
         reports.extend(f"junit-front-py3.15/{name}.xml" for name in ("front-complement", "front-complement-2"))
     if "world" in browser:
-        reports.extend(f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))
+        reports.append("junit-world-py3.15/world.xml")
     return reports
 
 
