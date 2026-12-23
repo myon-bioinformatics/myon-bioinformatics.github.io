@@ -1222,6 +1222,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     """Exercise the real UI, replacing only model boundaries; never download weights."""
     page.add_init_script(r"""
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
+      Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
       window.readerReleases = 0;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
