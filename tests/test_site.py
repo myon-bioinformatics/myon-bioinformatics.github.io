@@ -4113,7 +4113,49 @@ def html_escape(text):
     return escape(text)
 
 
-STORIES = 'https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf'   # 🤖 1.2 MB, for /ask in tests
+STORIES = 'https://huggingface.co/ggml-org/models-moved/resolve/96f460f9c1e2ca43d0adc1c682b832525a2c0ea3/tinyllamas/stories260K.gguf'
+STORIES_BYTES = 1_185_376
+STORIES_SHA256 = '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d'
+
+
+def _verify_chat_story_fixture(data: bytes) -> bytes:
+    import hashlib
+    if len(data) != STORIES_BYTES or hashlib.sha256(data).hexdigest() != STORIES_SHA256:
+        raise ValueError("stories260K.gguf test fixture size or SHA-256 mismatch")
+    return data
+
+
+def _stage_chat_story_fixture(tmp_path, mirror=None):
+    """Fetch the pinned real test weights once, before browser requests; never publish them."""
+    import os
+    import urllib.request
+    provided = os.environ.get("CHAT_MODEL_FIXTURE")
+    source = Path(provided) if provided else (mirror / "model.gguf" if mirror else None)
+    if source is not None:
+        with source.open("rb") as stream:
+            data = stream.read(STORIES_BYTES + 1)
+    else:
+        with urllib.request.urlopen(STORIES, timeout=60) as response:
+            data = response.read(STORIES_BYTES + 1)
+    path = tmp_path / "stories260K.gguf"
+    path.write_bytes(_verify_chat_story_fixture(data))
+    return path
+
+
+def test_chat_story_fixture_rejects_corruption(tmp_path, monkeypatch):
+    import hashlib
+    expected = b"GGUF test fixture"
+    monkeypatch.setitem(globals(), "STORIES_BYTES", len(expected))
+    monkeypatch.setitem(globals(), "STORIES_SHA256", hashlib.sha256(expected).hexdigest())
+    path = tmp_path / "provided.gguf"
+    monkeypatch.setenv("CHAT_MODEL_FIXTURE", str(path))
+    path.write_bytes(expected)
+    assert _stage_chat_story_fixture(tmp_path).read_bytes() == expected
+    for changed in (b"", b"x" * len(expected), expected + b"x"):
+        path.write_bytes(changed)
+        with pytest.raises(ValueError, match="size or SHA-256 mismatch"):
+            _stage_chat_story_fixture(tmp_path)
+
 # 🔧 wllama's place in a test of the tool pass: the first completion calls an advertised tool and one that is not, the second answers
 TOOL_ENGINE = """export class Wllama {
   async loadModelFromUrl() {}
@@ -4131,14 +4173,15 @@ TOOL_ENGINE = """export class Wllama {
 }"""
 
 
-def test_chat_in_chromium_with_pyodide_and_a_gif():
+def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
     (Err-o-RoadRunner), 🧾 → 💬 (the test report shares only its summary with the chat), the 📇 index's 💬 button, raw HTML stays text, and
     🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
     Pyodide and wllama come from jsDelivr; CHAT_MIRROR=DIR serves them from DIR/pyodide/ and DIR/wllama/ (the esm folder), the model
-    from DIR/model.gguf and TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
+    from DIR/model.gguf (or CHAT_MODEL_FIXTURE), otherwise the fixed test weights are staged before opening the context;
+    TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
     test-results/chat/chat-conversation-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -4158,10 +4201,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 name = url[len(CHAT.RUNTIME[key]):].split('?')[0]
                 return r.fulfill(path=str(mirror / key / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), **cors})
         if url.startswith(CHAT.RUNTIME['model']):
-            if mirror:
-                return r.fulfill(path=str(mirror / 'model.gguf'), headers={'content-type': 'application/octet-stream', **cors})
-            response = r.fetch(url=STORIES)
-            return r.fulfill(response=response, headers={**response.headers, **cors})
+            return r.fulfill(path=str(story_fixture), headers={'content-type': 'application/octet-stream', **cors})
         if url.startswith('https://raw.githubusercontent.com/'):
             return r.fulfill(body=_chat_fetch(url), headers=cors)
         answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
@@ -4192,6 +4232,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 browser = ui.launch_chromium(playwright)
             except Exception as exc:  # noqa: BLE001 - no browser on this machine
                 pytest.skip(f'Chromium is not installed: {exc}')
+            story_fixture = _stage_chat_story_fixture(tmp_path, mirror)
             context = browser.new_context(viewport={'width': 640, 'height': 800})
             context.route(lambda url: url.startswith('https://'), route)      # (a 'https://**' glob misses the dynamic import)
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too

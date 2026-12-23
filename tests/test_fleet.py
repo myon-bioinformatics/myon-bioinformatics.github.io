@@ -213,13 +213,11 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
               for i in (1, 2, 3)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
         [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module,
-         *(selection[:2] + ["-q"] + selection[2:] if module == "tests/test_site.py" else ["-q", "--durations=10", *selection])]
+         "-q", "--durations=10", *selection]
         for watch, plugin, module, selection in (
             *((watch, plugin, "tests/test_front_page.py", selection)
               for watch, (plugin, selection) in zip((sentinel, [], []), rounds)),
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
-            ([], [], "tests/test_site.py", ["tests/test_rich_markdown_notation_css.py", "tests/test_rich_markdown_tone_contrast.py",
-                                            "-rs", "-k", "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"]),
             ([], [], "tests/test_maps.py", []))] + [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
@@ -253,16 +251,15 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 12 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 11 and all(step.count("\n            if: ") == 1 for step in members)
     world = ["tests/world_browser.py" in step for step in members]
-    assert world == [False] * 11 + [True]
+    assert world == [False] * 10 + [True]
     studio = ["tests/studio_routes_browser.py" in step for step in members]
-    assert studio == [False] * 10 + [True, False]
+    assert studio == [False] * 9 + [True, False]
     assert ["levels" if "::test_" in step or is_world or is_studio else "front" for step, is_world, is_studio in zip(members, world, studio)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
-    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages run in the group whenever the whole suite does.
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
-        "world" if is_world else "studio" if is_studio else "full" if "tests/test_site.py" in step else "front"
+        "world" if is_world else "studio" if is_studio else "front"
         for step, is_world, is_studio in zip(members, world, studio)]
     # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout only the Studio check reads
     # and the World's JUnit upload.
@@ -270,6 +267,10 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
+    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one process with the runner to itself, ahead of the group.
+    alone = browser[browser.index("name: Check the home screen, the chat and the rich Markdown pages in Chromium\n"):].partition("\n      - ")[0]
+    assert browser.index(alone) < front and "tests/test_site.py" not in pair
+    assert "if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'\n" in alone and 'PORTFOLIO_REQUIRE_CHROMIUM: "1"' in alone
     assert browser.count("tests/test_front_page.py") == 8 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'levels' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
