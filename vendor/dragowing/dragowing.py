@@ -2488,6 +2488,23 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
+def xyz_rows_figure(points, columns=("x", "y", "z"), *, label=None):
+    """xyz_figure for rows already parsed (a table in a document): the same checks, the same figure.
+
+    A fence cannot carry delimited text (no line breaks), so its rows are written back to that text here.
+    """
+    import csv
+    import io
+    if not isinstance(points, list) or not points or any(not isinstance(row, dict) for row in points):
+        raise ValueError("xyz needs a list of rows")
+    names = list(dict.fromkeys(str(key) for row in points for key in row))
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=names)
+    writer.writeheader()
+    writer.writerows({str(key): value for key, value in row.items()} for row in points)
+    return xyz_figure(out.getvalue(), tuple(columns), label=label)
+
+
 def contact_distance_figure(geometry):
     """📏 SSIS の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。
 
@@ -3324,19 +3341,18 @@ FIGURE_KINDS = MappingProxyType({
     "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure, "spatial": spatial_figure,
+    # Records another repository produced (never rejudged here): XYZ rows, SSIS structures and contacts,
+    # PythDRagoras regions and range screens, season ranks.
+    "xyz": xyz_rows_figure, "structure": structure_figure, "contact-distance": contact_distance_figure,
+    "region-grid": grid_figure, "region-breakdown": breakdown_figure,
+    "rank-trajectory": trajectory_figure, "team-heatmap": heatmap_figure, "range-screen": range_screen_figure,
 })
 
 
-def figure_fence_spec(source: str) -> dict:
-    """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
-
-    The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, multi-series, gif-series, gif-chain, needle, clock, matrix, graph, spatial and grid-height constructor arguments; the normal constructors
-    still own their geometry and numeric/shape checks. No files, network, code
-    evaluation, or arbitrary method names are accepted from the document.
-    """
+def _figure_record(source: str) -> dict:
+    """The fence's ``{kind, args}`` record: JSON, or 📜 TOON when the text is not JSON (Ironmate's strict reader)."""
     if not isinstance(source, str):
-        raise ValueError("figure fence must be JSON text")
+        raise ValueError("figure fence must be JSON or TOON text")
     try:
         if len(source.encode("utf-8")) > _FIGURE_FENCE_MAX:
             raise ValueError("figure fence exceeds 256 KiB")
@@ -3357,12 +3373,29 @@ def figure_fence_spec(source: str) -> dict:
     try:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
-        raise ValueError("invalid figure JSON") from exc
-    builders = FIGURE_KINDS
+        if source.lstrip().startswith(("{", "[")):
+            raise ValueError("invalid figure JSON") from exc
+        try:  # 📜 the same record written as TOON; the codec is DRAgoWing's locked Ironmate copy
+            record = _json_structure().parse_toon(source)
+        except (ValueError, OSError, RuntimeError) as toon_exc:
+            raise ValueError("invalid figure JSON or TOON") from toon_exc
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
-            or not isinstance(record["kind"], str) or record["kind"] not in builders
+            or not isinstance(record["kind"], str) or record["kind"] not in FIGURE_KINDS
             or not isinstance(record["args"], dict)):
         raise ValueError("figure fence requires a supported kind and args object")
+    return record
+
+
+def figure_fence_spec(source: str) -> dict:
+    """Decode a bounded JSON or 📜 TOON record into an existing figure constructor, never raw Plotly JSON.
+
+    The caller registers this adapter explicitly with Markdown. It accepts only
+    the constructor arguments of the kinds in FIGURE_KINDS; the normal constructors
+    still own their geometry and numeric/shape checks. No files, network, code
+    evaluation, or arbitrary method names are accepted from the document.
+    """
+    record = _figure_record(source)
+    builders = FIGURE_KINDS
 
     def check(value, depth=0):
         if depth > 7:
@@ -3400,7 +3433,7 @@ def figure_fence_spec(source: str) -> dict:
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
         return builders[record["kind"]](**args)
-    except (TypeError, KeyError, OverflowError, IndexError) as exc:
+    except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
 
 
@@ -3507,7 +3540,7 @@ def figure_fence_html(source: str) -> str:
                      map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
     image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="data:{mime};base64,'
              + data + '">')
-    if not animated and json.loads(source)["kind"] in ("series", "multi-series"):
+    if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
             return scrub
@@ -3740,7 +3773,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     if type(width) is not int or not 24 <= width <= 240:
         raise ValueError("figure text width must be an integer in 24..240")
     spec = figure_fence_spec(source)
-    record = json.loads(source)
+    record = _figure_record(source)
     kind, args = record["kind"], record["args"]
 
     if args.get("axes"):
@@ -4011,6 +4044,25 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                     rows.extend((frame["label"], name, i, *point) for i, point in enumerate(
                         zip(*(update[axis][offset] for axis in axes), strict=True)))
             table(headers, rows)
+    elif kind not in ("bar", "stacked-bar"):
+        # 📋 Recorded figures (regions, ranks, ranges, structures): every trace's values as the constructor placed them,
+        # in its order. Nothing is sampled, rounded or rejudged; a break in a line (None) stays a 欠測 row.
+        def plain(value):
+            return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(value))).split())
+
+        for index, trace in enumerate(data, 1):
+            axes = [axis for axis in "xyz" if isinstance(trace.get(axis), list)]
+            if not axes:
+                continue
+            lines.append(plain(trace.get("name") or f"系列{index}"))
+            if trace.get("type") == "heatmap":
+                table(["行", "列", "値"], [(plain(row), plain(column), value)
+                                         for row, values in zip(trace["y"], trace["z"]) for column, value in zip(trace["x"], values)])
+                continue
+            notes = trace.get("text") if isinstance(trace.get("text"), list) and len(trace["text"]) == len(trace[axes[0]]) else None
+            columns = [trace[axis] for axis in axes] + ([[plain(note) for note in notes]] if notes else [])
+            table([*axes, *(["ラベル"] if notes else [])],
+                  [tuple(plain(v) if isinstance(v, str) else v for v in row) for row in zip(*columns)])
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):
@@ -4455,6 +4507,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--range-screen", metavar="JSON", help="記録済み値域・候補判定のHTML。- は標準入力")
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
+    parser.add_argument("--to", choices=("json", "toon"), default="json",
+                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
     parser.add_argument("results", nargs="?",
                         help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
                              " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
@@ -4508,6 +4562,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def read_json_or_toon(name: str):
+    """📜 --heatmap / --range-screen / --structure-graph の入力は JSON でも TOON でも（Ironmate の parse_json_or_toon）。- は標準入力。"""
+    return _json_structure().parse_json_or_toon(sys.stdin.read() if name == "-" else Path(name).read_bytes())
+
+
+def _print_data(value, to: str) -> None:
+    """🧾 標準出力のデータ: JSON（既定）か 📜 TOON（Ironmate の dump_toon、読み戻せないものは ValueError）。"""
+    if to == "toon":
+        sys.stdout.write(_json_structure().dump_toon(value))
+    else:
+        print(json.dumps(value, ensure_ascii=False, allow_nan=False))
+
+
 def _write_reports(args) -> int:
     items, present = load_items(args.results)
     season_path = Path(args.results) / "season.jsonl"
@@ -4539,6 +4606,12 @@ def main(argv=None) -> int:
     """📈 RESULTS → HTML（--svg で SVG）、🧾 --forms、📊 --ffss RECORDS、🔢 HTML ファイル（か標準入力）の要素数。"""
     parser = build_parser()
     args = parser.parse_args(argv)
+    counting = args.results == "-" or (
+        args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
+    ) or (args.results is None and bool(args.tag))
+    if args.to != "json" and (args.heatmap is None and not counting or any((args.markdown, args.csv, args.range_screen,
+                                                                              args.structure_graph, args.ffss))):
+        parser.error("--to toon は --heatmap と 🔢 要素数だけ")
     if args.markdown:
         if args.ffss is None or not args.ids or len(args.ids) != 1 or args.out is not None or args.no_svg:
             parser.error("--markdown requires --ffss, exactly one --id, and no --out or --no-svg")
@@ -4559,24 +4632,21 @@ def main(argv=None) -> int:
         return 0
     if args.range_screen is not None:
         try:
-            raw = sys.stdin.read() if args.range_screen == "-" else Path(args.range_screen).read_text(encoding="utf-8")
-            figure = range_screen_figure(json.loads(raw))
+            figure = range_screen_figure(read_json_or_toon(args.range_screen))
             print(standalone("値域と候補", figure_block(figure, "range-screen"), plotly=True, embed=args.embed))
         except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
             parser.exit(1, f"Cannot draw range screening: {exc}\n")
         return 0
     if args.structure_graph is not None:
         try:
-            raw = sys.stdin.read() if args.structure_graph == "-" else Path(args.structure_graph).read_text(encoding="utf-8")
-            figure = structure_figure(json.loads(raw))
+            figure = structure_figure(read_json_or_toon(args.structure_graph))
             print(standalone("分子の原子座標", figure_block(figure, "structure"), plotly=True, embed=args.embed))
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError, OSError) as exc:
             parser.exit(1, f"Cannot draw structure graph: {exc}\n")
         return 0
     if args.heatmap is not None:
         try:
-            source = sys.stdin.read() if args.heatmap == "-" else Path(args.heatmap).read_text(encoding="utf-8")
-            print(json.dumps(heatmap_scene(_json_structure().parse_json(source)), ensure_ascii=False, allow_nan=False))
+            _print_data(heatmap_scene(read_json_or_toon(args.heatmap)), args.to)
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
         return 0
@@ -4588,15 +4658,12 @@ def main(argv=None) -> int:
         for path in written:
             print(f"{'🖼️' if path.suffix == '.svg' else '📄'} {path.resolve().as_uri()} {path.stat().st_size} B")
         return 0
-    counting = args.results == "-" or (
-        args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
-    ) or (args.results is None and bool(args.tag))
     if counting:
         try:
             html_text = sys.stdin.read() if args.results in (None, "-") else Path(args.results).read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             parser.exit(1, f"Cannot read HTML: {exc}\n")
-        print(json.dumps(count_elements(html_text, tuple(tag.lower() for tag in args.tag)), ensure_ascii=False, sort_keys=True))
+        _print_data(dict(sorted(count_elements(html_text, tuple(tag.lower() for tag in args.tag)).items())), args.to)
         return 0
     if args.results is None:
         parser.error("RESULTS が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")

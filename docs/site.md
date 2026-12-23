@@ -1870,6 +1870,96 @@ ui-mock:
       count: 3
 ```
 
+#### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
+
+`art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。
+
+`banner` は大きな文字です（英数字と一部の記号）。`char` で点にする文字、`spacing` で字間を変えられます。
+
+```toon
+text-art:
+  art: banner
+  text: TOON
+```
+
+`box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
+
+```toon
+text-art:
+  art: box
+  title: 箱で囲む
+  text: "Markdown + TOON\n書いたとおりに描く"
+  style: rounded
+  box_title: メモ
+```
+
+`table` は罫線の表です。数字も文字として書きます。
+
+```toon
+text-art:
+  art: table
+  headers[2]: 月,本数
+  rows[2]:
+    - [2]: 4月,"12"
+    - [2]: 5月,"18"
+  style: single
+```
+
+図形は `square`（`size`）・`triangle`（`height`）・`diamond`（`half_height`）の3つで、`char` で描く文字を変えられます。
+
+```toon
+text-art:
+  art: diamond
+  half_height: 3
+```
+
+`json-tree` は JSON の文字列を木にします。
+
+```toon
+text-art:
+  art: json-tree
+  source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+```
+
+`branch` は1つから分かれて、また1つに集まる道です。`target` を省くと分かれるだけになります。
+
+```toon
+text-art:
+  art: branch
+  root: 原稿
+  branches[2]: HTML,ターミナル
+  target: 読む人
+```
+
+#### `diagram-diff`：2つの図の変更点（足した・消した・変えた）
+
+カードの `diagram` を `before` と `after` に書くと、ノードは id、線は両端とラベルで見比べて、足したものに `+`、消したものに `−`、変えたものに `~` を付けます。
+
+```toon
+diagram-diff:
+  title: 手順の変更点
+  before_label: 変更前
+  after_label: 変更後
+  before:
+    title: 変更前
+    layout: cards
+    nodes[2]{id,label}:
+      write,書く
+      publish,公開する
+    edges[1]{source,target}:
+      write,publish
+  after:
+    title: 変更後
+    layout: cards
+    nodes[3]{id,label}:
+      write,書く
+      review,確かめる
+      publish,公開する
+    edges[2]{source,target}:
+      write,review
+      review,publish
+```
+
 ### 📈 グラフ（DRAgoWing）
 
 #### `bar`：棒グラフ
@@ -2019,6 +2109,230 @@ grid-height:
     - [3]: 1,2,1
   title: 3×3 の高さ
   connect: true
+```
+````
+
+#### 📋 ほかのリポジトリが作った記録を描く（8つ）
+
+ここからの8つは、SSIS・PythDRagoras・Aoi が出した記録をそのまま渡して描く部品です。値は作り直さず、判定もやり直しません。ふだんは道具が出した記録を貼りますが、形が合えば手で書いても描けます。
+
+#### `contact-distance`：原子どうしの距離の分布（SSIS の記録）
+
+`geometry` に SSIS の `structure-geometry/1`（または `structure-graph/1`）を渡します。`distance_histogram` の `counts` の合計が `contact_count` と合わないと描きません。
+
+```toon
+contact-distance:
+  geometry:
+    schema: structure-geometry/1
+    contact_count: 6
+    distance_histogram:
+      bin_angstrom: 0.5
+      counts[6]: 0,0,1,3,2,0
+```
+
+#### `range-screen`：範囲のふるい分けの記録（PythDRagoras の記録）
+
+`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。止まった図では左の見出しが切れるので、ここには原稿だけ載せます。
+
+````markdown
+```toon
+range-screen:
+  report:
+    unit: degC
+    status: ok
+    active[2]:
+      - id: 絶対零度
+        kind: hard
+        unit: degC
+        source: 物理の下限
+        lower: -273.15
+        upper: null
+        lower_closed: true
+        upper_closed: true
+      - id: 室温
+        kind: typical
+        unit: degC
+        source: 目安
+        lower: 10
+        upper: 30
+        lower_closed: true
+        upper_closed: true
+    skipped[0]:
+    candidates[3]:
+      - value: -300
+        status: rejected
+        violated_hard[1]: 絶対零度
+        outside_typical[1]: 室温
+      - value: 50
+        status: outside_reference
+        violated_hard[0]:
+        outside_typical[1]: 室温
+      - value: 20
+        status: not_excluded
+        violated_hard[0]:
+        outside_typical[0]:
+```
+````
+
+#### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
+
+`rows` はシーズンの記録です。同じ `league`・`team` の点を `season` の順につなぎ、色は `upper_half`（A クラスか）で分けます。
+
+```toon
+rank-trajectory:
+  rows[4]{league,team,team_name,season,rank_rf,rank_ra,upper_half}:
+    C,d,中日,2023,6,2,false
+    C,d,中日,2024,5,3,false
+    C,t,阪神,2023,1,1,true
+    C,t,阪神,2024,2,1,true
+```
+
+#### `team-heatmap`：球団 × 年の色分け（Aoi の記録）
+
+`column` に色にする列の名前を書きます（既定は `wins_vs_pythag`）。`team_order` で上から並べる球団の順を決められます。
+
+```toon
+team-heatmap:
+  column: wins_vs_pythag
+  rows[4]{league,team,team_name,season,upper_half,wins_vs_pythag}:
+    C,d,中日,2023,false,-1.5
+    C,d,中日,2024,false,0.5
+    C,t,阪神,2023,true,2
+    C,t,阪神,2024,true,-0.5
+```
+
+#### `region-grid`：条件の重なりを格子に置く（PythDRagoras の記録）
+
+`overlap` の `conditions` が条件、`regions` が「どの条件に入るか（`bits`）」ごとの件数です。条件は2〜8個で、隣のマスは条件が1つだけ違う並びになります。
+
+```toon
+region-grid:
+  overlap:
+    conditions[2]{col,op,value,label}:
+      runs,>,450,得点>450
+      upper_half,==,false,B
+    regions[4]:
+      - name: どちらでもない
+        bits[2]: false,false
+        count: 0
+      - name: 得点が多い・A クラス
+        bits[2]: true,false
+        count: 3
+      - name: 得点が少ない・B クラス
+        bits[2]: false,true
+        count: 2
+      - name: 得点が多い・B クラス
+        bits[2]: true,true
+        count: 1
+```
+
+#### `region-breakdown`：重なりの内訳を積み上げ棒にする（PythDRagoras の記録）
+
+同じ `overlap` の `units`（1件ずつの記録）を、`by` の列（`team`・`team_name`・`league`・`season`・`upper_half`）で色分けします。値が7つを超えると残りは「その他」にまとめ、`keep` に書いた値は必ず別の色で残します。
+
+```toon
+region-breakdown:
+  by: team_name
+  overlap:
+    units[6]:
+      - unit: d-2023
+        league: C
+        team: d
+        team_name: 中日
+        season: 2023
+        upper_half: false
+        in_set[2]: false,true
+      - unit: d-2024
+        league: C
+        team: d
+        team_name: 中日
+        season: 2024
+        upper_half: false
+        in_set[2]: false,true
+      - unit: t-2023
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2023
+        upper_half: true
+        in_set[2]: true,false
+      - unit: t-2024
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2024
+        upper_half: true
+        in_set[2]: true,false
+      - unit: g-2023
+        league: C
+        team: g
+        team_name: 巨人
+        season: 2023
+        upper_half: false
+        in_set[2]: true,true
+      - unit: g-2024
+        league: C
+        team: g
+        team_name: 巨人
+        season: 2024
+        upper_half: true
+        in_set[2]: true,false
+    regions[4]:
+      - name: どちらでもない
+        bits[2]: false,false
+        count: 0
+        unit_index[0]:
+      - name: 得点が多い・A クラス
+        bits[2]: true,false
+        count: 3
+        unit_index[3]: 2,3,5
+      - name: 得点が少ない・B クラス
+        bits[2]: false,true
+        count: 2
+        unit_index[2]: 0,1
+      - name: 得点が多い・B クラス
+        bits[2]: true,true
+        count: 1
+        unit_index[1]: 4
+```
+
+#### `xyz`：表の行の XYZ 座標（立体）
+
+`points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
+
+````markdown
+```toon
+xyz:
+  label: name
+  points[3]{x,y,z,name}:
+    0,0,0,原点
+    1,2,3,A
+    2,1,0,B
+```
+````
+
+#### `structure`：分子の構造（SSIS の構造グラフ、立体）
+
+`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。これも立体なので原稿だけです。
+
+````markdown
+```toon
+structure:
+  group_by: element
+  graph:
+    schema: structure-graph/1
+    unit: angstrom
+    model: "1"
+    contact_count: 1
+    nodes[2]{id,type,chain,residue,residue_id,element,name,altloc,x,y,z}:
+      a0,Atom,A,CYS,"3",S,SG,"",1,2,3
+      a1,Atom,A,CYS,"40",S,SG,"",1,2,5
+    edges[1]:
+      - source: a0
+        target: a1
+        relation: nearAtom
+        distance_angstrom: 2
+        labels[1]: disulfide-candidate
 ```
 ````
 
@@ -2352,6 +2666,8 @@ slides[2]:
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
 | `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`diagram`・`tree`・`ui-mock` のどれか1つ） | |
 | └ `cards` の1件 | `id`・`label` | `number`、`tag`、`tone`、`done`、`href` |
+| `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption` |
+| `diagram-diff` | `before`・`after`（どちらもカードの `diagram`） | `title`、`before_label`、`after_label` |
 
 `ui-mock` の `parts` は、`kind` ごとに書く項目が決まっています。
 
@@ -2365,6 +2681,19 @@ slides[2]:
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
 | `image` | | `text`、`broken` |
+
+`text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80 です。
+
+| `art` | 必ず書く | 省ける |
+| --- | --- | --- |
+| `banner` | `text` | `char`、`spacing`、`fallback`（描けない字の代わり） |
+| `box` | `text` | `padding`、`style`（`single`・`double`・`rounded`・`ascii`・`heavy`）、`align`（`left`・`center`・`right`）、`box_title`、`width`、`shadow` |
+| `table` | `rows`（64行・16列まで） | `headers`、`style`、`align`、`padding` |
+| `square` | `size` | `char` |
+| `triangle` | `height` | `char` |
+| `diamond` | `half_height` | `char` |
+| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`） |
+| `branch` | `root`・`branches` | `target`、`charset` |
 
 #### 📈 DRAgoWing のグラフ
 
@@ -2383,6 +2712,14 @@ slides[2]:
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
 | `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
+| `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
+| `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
+| `contact-distance` | `geometry`（SSIS の `structure-geometry/1`） | |
+| `region-grid` | `overlap`（`conditions` と `regions`） | |
+| `region-breakdown` | `overlap`（`units` と `regions`） | `by`（`team`、ほかに `team_name`・`league`・`season`・`upper_half`）、`keep` |
+| `rank-trajectory` | `rows`（`league`・`team`・`team_name`・`season`・`rank_rf`・`rank_ra`・`upper_half`） | |
+| `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
+| `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
 | `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline` |
 
 #### 🧱 そのほかの部品
