@@ -2229,6 +2229,44 @@ blocks[3]:
 ```
 ````
 
+#### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
+
+ノードと関係を表で書きます。ONTO が id の重なりと行き先のない関係を確かめ、通ったものを ascii_artist のカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
+
+```toon
+onto:
+  title: りんごの知識グラフ
+  nodes[4]{id,type,name}:
+    apple,Food,りんご
+    orange,Food,みかん
+    fruit,Class,果物
+    vitc,Nutrient,ビタミンC
+  edges[4]{source,relation,target}:
+    apple,is_a,fruit
+    orange,is_a,fruit
+    apple,contains,vitc
+    orange,contains,vitc
+```
+
+`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。
+
+```toon
+onto:
+  title: りんごのまわりだけ
+  focus: apple
+  depth: 1
+  nodes[4]{id,type,name}:
+    apple,Food,りんご
+    orange,Food,みかん
+    fruit,Class,果物
+    vitc,Nutrient,ビタミンC
+  edges[4]{source,relation,target}:
+    apple,is_a,fruit
+    orange,is_a,fruit
+    apple,contains,vitc
+    orange,contains,vitc
+```
+
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
 
 ```toon
@@ -2369,7 +2407,10 @@ slides[2]:
 | └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
 | └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
-| `ffss` | 回路と条件（上の `ffss` の見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
+| `ffss` | 回路と条件（🪄 4次元ポケットシミュレーションの見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
+| `onto` | `nodes`・`edges` | `title`、`caption`、`focus`、`depth`（既定 1）、`direction`（`both`・`in`・`out`）、`relations` |
+| └ `nodes` の1件 | `id` | `name`、`type` |
+| └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
 
 `blocks` の1件は `type` で種類を選びます。
