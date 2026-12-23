@@ -2304,6 +2304,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                 assert models == model_runtime == []
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
+                    if memory == "unknown":
+                        page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill(pair)
                     box.press('Enter')
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_be_visible()
@@ -2321,30 +2323,42 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️")
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill('/ask 普通の質問'); box.press('Enter')
-                    sync_api.expect(drawer.get_by_text("軽量判定モデルは使用できます", exact=False)).to_be_visible()
+                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
                     assert len(judges) == 1 and models == model_runtime == []
                     # Failed NLI must not silently start a fresh worker without renewed consent.
                     box.fill('/ask 前提: 意図的な失敗\n命題: 青い'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("判定できませんでした", exact=False)).to_be_visible()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_have_count(2)
                     assert page.evaluate("window.judgeWarms") == 1 and models == model_runtime == []
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)
+                    assert page.evaluate("window.judgeCloses") == 1
                     # Oversized and declined lite trials cause no request.
                     box.fill('/ask --lite ' + 'あ'*100); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("256 UTF-8バイト以内", exact=False)).to_be_visible()
                     page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill('/ask --lite 短い質問'); box.press('Enter')
-                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
+                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_have_count(2)
                     assert lite_models == models == model_runtime == []
                     page.once("dialog", lambda dialog: dialog.accept())
-                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    box.fill('/ask 短い質問'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
                     assert lite_models == [CHAT.RUNTIME['lite']] and models == []
                     assert page.evaluate("window.liteContexts") == [512]
                     assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
                     assert page.evaluate("window.modelExits") == 1
+                    assert page.evaluate("window.judgeCloses") == 2
                     assert page.evaluate("window.liteReceipts") == 1
+                    # The one-shot warm button is gone: the next premise can renew consent.
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(3)
+                    assert models == [] and page.evaluate("window.modelExits") == 1
                     # A held inference returning after pagehide may unload but must never format a stale answer.
                     page.evaluate("window.holdLite=true")
                     page.once("dialog", lambda dialog: dialog.accept())

@@ -1305,16 +1305,23 @@ async function judgeAsk(text,reply){
 const proposition = text => text.match(/^[ \t]*(?:前提|premise)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*[ \t]*(?:命題|hypothesis)[ \t]*[:：][ \t]*([^\r\n]+)$/i);
 const labeledProposition = text => /^(?:前提|premise|命題|hypothesis)[ \t]*[:：]/i.test(text);
 async function judgeVerdict(pair,reply){
- if (!judgeFits()) {reply.text(unavailableJudge());return;}
+ // Safari does not expose a usable memory estimate; consent can be renewed after a Qwen trial or judge failure.
+ if (liteWorking || judgeWarming) {reply.text(words.script_lite_wait);return;}
+ const trial = unknownMemory() && !unknownJudgeReady;
+ if (!judgeFits() && !trial) {reply.text(unavailableJudge());return;}
+ if (trial && !globalThis.confirm(words.script_warm_unknown)) {reply.text(unavailableJudge());return;}
  const epoch = generation, label = words.script_nli_loading;
  reply.text(label);status({model:label,gauge:{}});
  try {
+   if (trial) await generateAnswer.unload();
+   if (epoch !== generation || !room.ready) throw new DOMException("Chat closed","AbortError");
    const judge = await getJudge();
    const scores = await judge.classify(pair[1].trim(), pair[2].trim());
    if (epoch !== generation || !room.ready) throw new DOMException("Chat closed","AbortError");
    const labels = ["entailment","contradiction","neutral"], values = labels.map(key => scores[key]);
    if (!values.every(v => Number.isFinite(v) && v >= 0 && v <= 1) || Math.abs(values.reduce((a,b)=>a+b,0)-1)>1e-6)
      throw new Error("Invalid NLI scores");
+   if (trial) unknownJudgeReady = true;
    const verdict = scores.entailment >= .8 ? "yes" : scores.contradiction >= .8 ? "no" : "unknown";
    reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
  } catch (error) {
@@ -1358,6 +1365,8 @@ async function ask(text,reply){
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
+ // Unobserved memory is not measured shortage. The existing, consent-bound lightweight llama.cpp path serves ordinary short questions too.
+ if (!generateAnswer.plan().model && unknownMemory()) return askLite(text,question,reply);
  if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
