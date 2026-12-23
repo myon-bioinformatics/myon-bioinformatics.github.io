@@ -291,9 +291,9 @@ skipContent.addEventListener('click',()=>{
 });
 """
 
-# 🔔 Live status of the currently mounted tools. The tools retain their existing
-# work/abort ownership; the header only projects declared DOM state and PSWB's
-# native busy/progress markup, while the menu is open. No polling or history.
+# 🔔 The tools retain work/abort ownership. The header projects PSWB native busy
+# markup and the latest state of each declared operation, including detached views.
+# Only fixed labels, a state and numeric progress are retained in memory; no history.
 _NOTIFICATION_JS = """
 {
 const bell = [...document.querySelectorAll('[data-ui-chrome] > .ui-world-tools > details')].find(menu => menu.querySelector('summary')?.textContent === '🔔');
@@ -305,19 +305,21 @@ if (bell) {
   panel.append(heading,list);
   const states = {doing:'🔄',done:'✅',failed:'⚠️',cancelled:'⏹️',blocked:'⛔'};
   const progress = bar => bar && bar.hasAttribute('value') && Number.isFinite(bar.value) && Number.isFinite(bar.max) && bar.max > 0 ? bar.value + ' / ' + bar.max : '';
-  const sources = () => [...document.querySelectorAll('[data-ui-operation], [data-ui-busy]')].filter(node=>!bell.contains(node));
+  const sources = () => [...document.querySelectorAll('[data-ui-busy]:not([data-ui-operation])')].filter(node=>!bell.contains(node));
+  // A view can be detached on navigation. Keep just its latest declared state,
+  // not a DOM reference, query, filename or operation history.
+  const latest = new Map();
   const label = node => {
     const view = node.closest('[data-ui-view]');
     return (ja() ? view?.dataset.title : null) || view?.id || (ja() ? '横断チャット' : 'Cross-repo chat');
   };
   const draw = () => {
-    const rows = [];
+    const rows = [...latest.values()].map(row => states[row.state]+' '+(ja()?row.ja:row.en)+(row.number?' · '+row.number:''));
     for (const node of sources()) {
-      const state = node.dataset.uiOperationState || (node.dataset.uiBusy === 'on' ? 'doing' : '');
-      if (!Object.hasOwn(states,state)) continue;
-      const name = (ja() ? node.dataset.uiOperation || node.dataset.uiBusyLabel : node.dataset.uiOperationEn) || label(node);
-      const number = node.dataset.uiOperationProgress || progress(node.querySelector('progress'));
-      rows.push(states[state]+' '+name+(number?' · '+number:''));
+      if (node.dataset.uiBusy !== 'on') continue;
+      const name = (ja() ? node.dataset.uiBusyLabel : null) || label(node);
+      const number = progress(node.querySelector('progress'));
+      rows.push(states.doing+' '+name+(number?' · '+number:''));
     }
     const chat = document.querySelector('[data-chat-progress]:not([hidden])');
     if (chat) {
@@ -328,12 +330,22 @@ if (bell) {
     if (list.children.length === rows.length && rows.every((text,n)=>list.children[n].textContent===text)) return;
     list.replaceChildren(...rows.map(text=>Object.assign(document.createElement('li'),{textContent:text})));
   };
+  document.addEventListener('ui-operation', event => {
+    const node = event.detail;
+    if (!node?.id || !node.dataset?.uiOperation || !node.dataset.uiOperationEn) return;
+    const state = node.dataset.uiOperationState, value = node.dataset.uiOperationProgress || '';
+    if (!Object.hasOwn(states,state)) return;
+    // Only a fixed operation label and a bounded numeric progress string cross the view boundary.
+    const number = /^(?:[0-9]{1,8} [/] [0-9]{1,8}|[0-9]{1,3}%)$/.test(value) ? value : '';
+    latest.set(node.id,{state, ja:node.dataset.uiOperation, en:node.dataset.uiOperationEn, number});
+    if (bell.open) draw();
+  });
   const observer = new MutationObserver(draw);
   const watch = () => {
     observer.disconnect();
     localize();
     if (!bell.open) { list.replaceChildren(); return; }
-    for (const node of sources()) observer.observe(node,{attributes:true,subtree:true,attributeFilter:['data-ui-operation-state','data-ui-operation-progress','data-ui-busy','value','max']});
+    for (const node of sources()) observer.observe(node,{attributes:true,subtree:true,attributeFilter:['data-ui-busy','value','max']});
     const chat = document.querySelector('[data-chat-status]')?.parentElement;
     if (chat) observer.observe(chat,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','value','max']});
     draw();
@@ -966,7 +978,8 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_onl
             nonlocal fetcher
             if fetcher is None:
                 queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
-                fetcher = queryu.PoliteFetcher(None)
+                # ⏱ Pinned commits on raw.githubusercontent.com: no 3 s pause between files (51 GIFs were 2.5 min of waiting).
+                fetcher = queryu.PoliteFetcher(None, wait=0)
             return fetcher.get_bytes(url, url, 'guide-demos', max_bytes=limit, media_type=media_type)
     target = output / GUIDE_DEMO_RECEIPT
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -1318,20 +1331,25 @@ async function askLite(text,question,reply){
  if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
  if (!globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
  liteWorking = true; unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;
- let released = false;
+ const epoch = generation, closed = () => epoch !== generation || !room.ready;
+ const requireLive = () => { if (closed()) throw new DOMException("Chat closed","AbortError"); };
+ let trialModel, released = false;
  try {
    // Never hold the usual GGUF and the judge alongside this trial.
-   await generateAnswer.unload();
-   const messages = JSON.parse(await python("ask_messages",[text],{lite:true}));
-   liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
-   const {output,tokens,seconds,llm} = await liteAnswer(messages,(s,gauge)=>{reply.text(s);
-     if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
+   await generateAnswer.unload(); requireLive();
+   const messages = JSON.parse(await python("ask_messages",[text],{lite:true})); requireLive();
+   trialModel = liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+   const {output,tokens,seconds,llm} = await trialModel(messages,(s,gauge)=>{
+     if (closed()) return;
+     reply.text(s); if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
+   requireLive();
    const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
-   await liteAnswer.unload(); released = true;
-   return await python("ask_html",[output,tokens,seconds],receipt);
+   await trialModel.unload(); released = true; requireLive();
+   const answer = await python("ask_html",[output,tokens,seconds],receipt);
+   requireLive(); return answer;
  } finally {
-   status({model:"",gauge:undefined});
-   try { if (liteAnswer && !released) await liteAnswer.unload(); } finally { liteWorking = false; }
+   if (!closed()) status({model:"",gauge:undefined});
+   try { if (trialModel && !released) await trialModel.unload(); } finally { liteWorking = false; }
  }
 }
 async function ask(text,reply){

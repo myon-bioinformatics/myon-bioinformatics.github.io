@@ -1186,7 +1186,7 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
           {term, tool:"fetch_wikipedia_article", status:"found", sources:[
             {title:term, url:"https://ja.wikipedia.org/wiki/"+encodeURIComponent(term),
              excerpt:"資料本文", kind:"article"}]},
-          {term, tool:"search_wikidata", status:"unavailable", sources:[]},
+          {term, tool:"search_wikidata", status:term === "成功" ? "empty" : "unavailable", sources:[]},
         ];
         if (term === "遅延") window.releaseEvidence = () => resolve(rows);
         else resolve(rows);
@@ -1265,6 +1265,9 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).to_contain_text("🔄 多角的判断工房：根拠検索 · 0 / 2")
     bell.locator("summary").click()
     draft.fill("別の質問")
+    bell.locator("summary").click()
+    expect(overview).to_contain_text("⏹️ 多角的判断工房：根拠検索 · 0 / 2")
+    bell.locator("summary").click()
     page.evaluate("window.releaseEvidence()")
     page.evaluate("location.hash = '#simplex-cells'")
     page.wait_for_function("uiViews.current === 'simplex-cells'")
@@ -1280,6 +1283,14 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(page.locator("#search-evidence-list a")).to_have_count(0)
     expect(candidate_view).to_be_hidden()
     assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["カメ", "ja"], ["平均寿命", "ja"], ["遅延", "ja"]]
+    # The same operation replaces its previous terminal state, rather than accumulating history.
+    concepts.fill("成功")
+    page.locator("#search-evidence").click()
+    page.wait_for_function("document.querySelector('#search-evidence').dataset.uiOperationState === 'done'")
+    bell.locator("summary").click()
+    expect(overview).to_contain_text("✅ 多角的判断工房：根拠検索 · 1 / 1")
+    expect(overview.locator("li").filter(has_text="根拠検索")).to_have_count(1)
+    expect(overview).not_to_contain_text("別の質問")
 
 
 @pytest.mark.parametrize("width", (320, 1280))

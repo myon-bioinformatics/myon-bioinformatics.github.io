@@ -585,9 +585,11 @@ const wrapText = (text, x, y, maxWidth, lineHeight) => {
 // 🔔 Only reflect actual export steps; playback itself is not an export.
 const exportStatus = (status, progress = null) => {
   const control = $("video-export");
-  if (control.dataset.uiOperationState !== status) control.dataset.uiOperationState = status;
+  if (control.dataset.uiOperationState === status && (control.dataset.uiOperationProgress ?? null) === progress) return;
+  control.dataset.uiOperationState = status;
   if (progress === null) delete control.dataset.uiOperationProgress;
-  else if (control.dataset.uiOperationProgress !== progress) control.dataset.uiOperationProgress = progress;
+  else control.dataset.uiOperationProgress = progress;
+  document.dispatchEvent(new CustomEvent("ui-operation", {detail:control}));
 };
 const stopPlayback = (position_us = null) => {
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);

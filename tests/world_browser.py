@@ -34,6 +34,30 @@ CLASSROOM = '.ui-floor[data-floor="classroom"]'
 POS = f"() => {{ const s = document.querySelector('{CLASSROOM} .ui-player').style; return [parseFloat(s.getPropertyValue('--px')), parseFloat(s.getPropertyValue('--py'))]; }}"
 
 
+# 🎥 The camera eases to the player for .24s after a floor change (.ui-world-cam's transform transition), so every node is a moving
+# target until it ends. A click aimed at where a node was lands on the ground instead and starts a walk: the card never opens.
+# Still = three animation frames in a row with no transform transition on the camera (a transition that has not started yet counts as moving).
+CAMERA_STILL = ("() => new Promise(done => { const cam = document.querySelector('.ui-world-cam'); let still = 0;"
+                " const frame = () => { still = cam.getAnimations().some(a => a.transitionProperty === 'transform') ? 0 : still + 1;"
+                " still >= 3 ? done(true) : requestAnimationFrame(frame) }; frame() })")
+# What the page showed when a card did not open: the element under the node's centre, the overlay, where the player is and is going.
+SCENE = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2,"
+         " t = document.elementFromPoint(x, y), f = n.closest('.ui-floor'), p = f && f.querySelector('.ui-player'), o = document.querySelector('.ui-rpg-overlay');"
+         " return { centre: [Math.round(x), Math.round(y)], under: t ? (t === n || n.contains(t) ? 'the node' : t.tagName + '.' + t.className) : null,"
+         " overlay_hidden: o ? o.hidden : null, card: Boolean(document.querySelector('.ui-rpg-card')),"
+         " player: p ? [p.style.getPropertyValue('--px'), p.style.getPropertyValue('--py')] : null, target: p ? [p.dataset.targetX, p.dataset.targetY] : null,"
+         " camera_moving: document.querySelector('.ui-world-cam').getAnimations().length } }")
+
+
+def click_for_card(page, selector):
+    """A real click on a stage node that must open a card; a miss fails with what the page showed (``SCENE``) instead of a bare timeout."""
+    page.click(selector)
+    try:
+        page.wait_for_selector(".ui-rpg-card", state="visible")
+    except PlaywrightTimeoutError as error:
+        raise AssertionError(f"no card after clicking {selector}: {json.dumps(page.evaluate(SCENE, selector), ensure_ascii=False)}") from error
+
+
 def setUpModule():
     # One driver/browser per World shard; each test still owns fresh contexts.
     global _world_driver, _world_browser, _world_resources
@@ -2525,6 +2549,7 @@ class FakeParisHeroTests(unittest.TestCase):
         if floor:
             page.select_option(".ui-world-goto", floor)
             page.wait_for_selector(f'.ui-floor[data-floor="{floor}"]', state="visible")
+        page.wait_for_function(CAMERA_STILL)
         return page
 
     def test_paris_hud_scoped_visibility_and_captain_contact(self):
@@ -2671,8 +2696,7 @@ class FakeParisHeroTests(unittest.TestCase):
     def test_shop_and_quiz_and_journal_tabs(self):
         page = self.open(floor="paris")
         # Open baker NPC dialogue via node click
-        page.click('.ui-rescue-node[data-rescue-id="npc-baker"]')
-        page.wait_for_selector(".ui-rpg-card", state="visible")
+        click_for_card(page, '.ui-rescue-node[data-rescue-id="npc-baker"]')
         self.assertIn("パン職人コレット", page.text_content(".ui-rpg-card"))
         page.locator('.ui-rpg-card button:has-text("補給ショップ")').click()
         page.wait_for_selector(".ui-rpg-card:has-text('補給ショップ')", state="visible")
@@ -2727,6 +2751,7 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         if floor:
             page.select_option(".ui-world-goto", floor)
             page.wait_for_selector(f'.ui-floor[data-floor="{floor}"]', state="visible")
+        page.wait_for_function(CAMERA_STILL)
         return page
 
     def test_osaka_hud_scoped_visibility_and_heita_contact(self):
@@ -2972,8 +2997,7 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
     def test_shop_and_quiz_and_journal_tabs(self):
         page = self.open(floor="osaka")
         # Open shop NPC dialogue via node click
-        page.click('.ui-detective-node[data-detective-id="npc-semba"]')
-        page.wait_for_selector(".ui-rpg-card", state="visible")
+        click_for_card(page, '.ui-detective-node[data-detective-id="npc-semba"]')
         self.assertIn("船場情報屋センバ", page.text_content(".ui-rpg-card"))
         page.locator('.ui-rpg-card button:has-text("船場どうぐ屋")').click()
         page.wait_for_selector(".ui-rpg-card:has-text('船場どうぐ屋')", state="visible")

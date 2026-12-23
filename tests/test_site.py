@@ -2154,7 +2154,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
         ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;
           return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){if(lite)window.liteReceipts=(window.liteReceipts??0)+1;
+          return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
@@ -2169,6 +2170,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
       }
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
       async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
+        if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
         onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
@@ -2266,6 +2268,16 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     assert page.evaluate("window.liteContexts") == [512]
                     assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
                     assert page.evaluate("window.modelExits") == 1
+                    assert page.evaluate("window.liteReceipts") == 1
+                    # A held inference returning after pagehide may unload but must never format a stale answer.
+                    page.evaluate("window.holdLite=true")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    page.wait_for_function("typeof window.releaseLite === 'function'")
+                    page.evaluate("window.dispatchEvent(new Event('pagehide')); window.releaseLite()")
+                    page.wait_for_function("window.modelExits===2")
+                    assert page.evaluate("window.liteReceipts") == 1
+                    sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(1)
                     return
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
