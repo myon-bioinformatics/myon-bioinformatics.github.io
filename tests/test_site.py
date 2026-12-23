@@ -2057,7 +2057,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
     gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
     — and goes when the wait is over. 🔥 The chat offers the model when it opens: on 🔥 温める the weights load before any question
-    and the start of an /ask is read once (one token); the first /ask then answers from them, with no second download. Stand-ins
+    for the judge only; the first answer needing llama loads its weights afterward. Stand-ins
     hold each load until the test lets it go. A GIF is kept."""
     sync_api = pytest.importorskip('playwright.sync_api')
     import pysaiyanweboo as ui
@@ -2069,7 +2069,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
         if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
           throw Error('chat setup did not receive absolute index and base URLs');
         return '🔎 1 files';
-      }, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+      }, ask_nli_hypotheses(){return '{"question":"test","hypotheses":{}}'}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
         ask_html: {callKwargs(){return '<p>Model answered</p>'}}, reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}
     });"""
     engine = """export class Wllama {
@@ -2096,6 +2096,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 models = []
                 page.route(CHAT.RUNTIME['model'], lambda r: (models.append(r.request.url), held.__setitem__('model', r)))
+                page.add_init_script("Object.defineProperty(navigator,'deviceMemory',{value:8}); Object.defineProperty(performance,'memory',{value:{jsHeapSizeLimit:8*2**30}});")
+                page.route('**/nli-judge.js', lambda r: r.fulfill(content_type='text/javascript', body='export const createNliJudge=()=>({async warm(){window.judgeWarm=1}, close(){}});'))
                 page.goto(f'{origin}/tools/#maps')
                 page.wait_for_selector('.ui-chrome[data-js]')
                 cam = ui.GifCamera(page)
@@ -2112,16 +2114,16 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 assert models == model_runtime == []                                               # … and fetched neither weights nor runtime
                 cam.hold(900)
                 page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
+                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️')")
+                assert page.evaluate('window.judgeWarm') == 1 and models == model_runtime == []
+                cam.hold(700)
+                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
+                page.keyboard.press('Enter')
                 page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
                 cam.hold(1100)
                 held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
                 assert model_runtime
-                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 🤖')")                       # ✅ warm: the start of an /ask read once
-                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and page.evaluate('window.tokens') == [1]
-                cam.hold(700)
-                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
-                page.keyboard.press('Enter')                                                       # 🤖 the first question: no wait for weights
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
@@ -2147,8 +2149,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
           throw Error('chat setup did not receive absolute index and base URLs');
         return '🔎 1 files';
       },
-        ask_nli_hypotheses(text){const question = text.replace("/ask --nli ", "");   // 🤖 chat.py strips /ask --nli
-          return JSON.stringify({question, hypotheses: text.includes("keyword hit") ? {} : {none: "No tool is required"}})},
+        ask_nli_hypotheses(text){const question = text.replace(/^\\/ask(?:\\s+--(?:no-)?nli)?\\s*/, "");
+          return JSON.stringify({question, hypotheses: text.includes("keyword hit") || !text.includes("candidate") && !text.includes("judge fails") ? {} : {none: "No tool is required"}})},
         ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
         ask_tools(){return '[]'},
         ask_html: {callKwargs(output,tokens,seconds,{nli_failed}){return '<p>'+(nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
@@ -2174,7 +2176,9 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
-                  navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
+                  navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
+                  Object.defineProperty(navigator,'deviceMemory',{{value:8}});
+                  Object.defineProperty(performance,'memory',{{value:{{jsHeapSizeLimit:8*2**30}}}});""")
                 page, models, pyodide, judges, model_runtime = context.new_page(), [], [], [], []
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
@@ -2191,7 +2195,12 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                         'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
-                        export const createNliJudge = () => ({close(){}, async score(text, hypotheses){
+                        export const createNliJudge = () => ({close(){}, async classify(premise, hypothesis){
+                            if (premise !== "空は青い") throw new Error("bad premise");
+                            return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
+                              hypothesis === "赤い" ? {entailment:.05,contradiction:.9,neutral:.05} : {entailment:.05,contradiction:.05,neutral:.9};
+                        }, async score(text, hypotheses){
+                            (window.judgeCalls ??= []).push(text);
                             if (text === 'judge fails') throw new Error('offline');
                             if (text === 'empty candidate' && hypotheses.none) return {none:0.9};
                             throw new Error('unexpected input');
@@ -2218,9 +2227,29 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
                 assert models == model_runtime == []
-                box.fill('/ask stalled question')
+                for question, verdict in (
+                    ('/ask 前提: 空は青い\n命題: 青い', "Yes（含意）"),
+                    ('/ask 前提： 空は青い\n\n  命題： 赤い', "No（矛盾）"),
+                    ('/ask premise: 空は青い\nhypothesis: 速い', "不明"),
+                ):
+                    box.fill(question)
+                    box.press('Enter')
+                    sync_api.expect(drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False)).to_be_visible()
+                    assert models == model_runtime == []
+                assert len(judges) == 1
+                for count, question in enumerate((
+                    '/ask 前提: 空は青い',
+                    '/ask 前提: 空は青い\n命題:',
+                    '/ask 命題: 青い',
+                ), 1):
+                    box.fill(question)
+                    box.press('Enter')
+                    sync_api.expect(drawer.get_by_text('⚖️ 前提と命題をそれぞれ一行で入力してください。', exact=False)).to_have_count(count)
+                    assert models == model_runtime == []
+                box.fill('/ask empty candidate')
                 box.press('Enter')
                 sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('モデルを初期化中')
+                assert page.evaluate('window.judgeCalls') == ['empty candidate']  # default judge finished before llama
                 sync_api.expect(page.get_by_text('Task timed out', exact=False)).to_be_visible()
                 assert models == []
                 assert page.evaluate('window.modelExits') == 1
@@ -2236,15 +2265,19 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box.press('Enter')
                 sync_api.expect(answer).to_have_count(2)
                 assert models == [CHAT.RUNTIME['model']] and len(pyodide) == 1
-                assert judges == []
+                assert len(judges) == 1
                 box.fill('/ask --nli keyword hit')
                 box.press('Enter')
                 sync_api.expect(answer).to_have_count(3)
-                assert judges == []
-                box.fill('/ask --nli empty candidate')
+                assert len(judges) == 1
+                box.fill('/ask empty candidate')
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_be_visible()
                 assert len(judges) == 1
+                box.fill('/ask --no-nli empty candidate')
+                box.press('Enter')
+                sync_api.expect(answer).to_have_count(4)
+                assert page.evaluate("window.judgeCalls") == ["empty candidate", "empty candidate"]
                 box.fill('/ask --nli judge fails')
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Judge failed', exact=True)).to_be_visible()
@@ -3205,7 +3238,7 @@ def test_chat_manuscript_says_what_the_code_does():
     chips = PAGES.chat_tool()['💬']['chat']['chips']
     assert chips == [(f'{icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                      for icon, _, _, examples, _, chip in CHAT.COMMANDS.values() if chip for example in examples]
-    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here', '/ask', '/ask --nli']   # ⚖️ --nli has a way in (#761)
+    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here', '/ask', '/ask --no-nli']   # ⚖️ --nli has a way in (#761)
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools

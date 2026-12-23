@@ -1125,7 +1125,7 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
 
 def _ask_question(text: str) -> str:
     """🤖 The question of an /ask: the message without ``/ask`` and its ``--nli`` (the page's CHAT_JS only tells them apart)."""
-    return re.sub(r'^/ask(?:\s+--nli(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
+    return re.sub(r'^/ask(?:\s+--(?:no-)?nli(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
 
 
 def ask_nli_hypotheses(text: str, fetch=None) -> str:
