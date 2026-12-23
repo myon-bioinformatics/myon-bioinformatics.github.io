@@ -46,10 +46,11 @@ def run_static(targets, junitxml):
         raise ValueError("expected a nonempty declared static test plan")
     if "tests" in targets and targets != ["tests"]:
         raise ValueError("full test plan must be the sole target")
-    group = "smoke" if targets == [SMOKE] else "test"
+    # 🧵 The test group spreads the plan over the runner's cores (pytest-xdist); the smoke file alone stays one process.
+    group, workers = ("smoke", []) if targets == [SMOKE] else ("test", ["-n", "auto"])
     return subprocess.run(
         ["uv", "run", "--locked", "--only-group", group, "python", "-m", "pytest",
-         *targets, "--junitxml=" + junitxml], check=False,
+         *workers, *targets, "--junitxml=" + junitxml], check=False,
     ).returncode
 
 

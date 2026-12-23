@@ -32,8 +32,7 @@ def _staged_site() -> tuple:
     spec.loader.exec_module(pages)
     site = Path(tempfile.mkdtemp(prefix='portfolio-site-'))
     atexit.register(shutil.rmtree, site, ignore_errors=True)
-    pages.stage(site)
-    return site, pages
+    return pages.stage_once(site), pages     # 🧵 in CI, one staged site per job (the static plan's workers, the chat beside the rounds)
 
 
 SITE, PAGES = _staged_site()

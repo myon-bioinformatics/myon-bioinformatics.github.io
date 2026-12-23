@@ -314,6 +314,7 @@ test = [
     { name = "ontautology" },
     { name = "pysaiyanweboo" },
     { name = "pytest" },
+    { name = "pytest-xdist" },
     { name = "stagehand" },
 ]
 
@@ -396,6 +397,7 @@ test = [
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
     { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
     { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pytest-xdist", specifier = ">=3.8" },
     { name = "stagehand", specifier = ">=4.2.1" },
 ]
 
