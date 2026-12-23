@@ -134,7 +134,8 @@ def test_map_links_pins_and_share_with_gif(site, browser):
             encoder.evaluate('() => {window.rec=new UiGif.Recorder({width:392,height:840,caption:32})}')
             encoder.evaluate('items => rec.add(items)', frames)
             encoded = encoder.evaluate('() => rec.encodeBase64({})')
-            target = ui.gif_targets(ROOT / 'test-results/maps', ['map-links-pins'], run_details=['timestamp'])['map-links-pins']
+            from btklib import gif_recorder
+            target = gif_recorder.gif_targets(ROOT / 'test-results/maps', ['map-links-pins'], run_details=['timestamp'])['map-links-pins']
             target.write_bytes(base64.b64decode(encoded['gif']))
             target.with_suffix('.json').write_text(json.dumps({
                 'schema': 'portfolio-map-browser/1', 'status': 'success' if passed else 'failure',

@@ -105,7 +105,8 @@ def _measured(document, themes, scheme):
         _unavailable(f"Playwright is not installed: {exc}")
     with sync_api.sync_playwright() as playwright:
         try:
-            browser = ui.launch_chromium(playwright)
+            from btklib import gif_recorder
+            browser = gif_recorder.launch_chromium(playwright)
         except Exception as exc:  # noqa: BLE001 - no browser on this machine
             _unavailable(f"Chromium is not installed: {exc}")
         context = browser.new_context(viewport={"width": 800, "height": 800}, color_scheme=scheme)
@@ -127,7 +128,8 @@ def test_a_missing_browser_fails_where_ci_requires_it_and_skips_elsewhere(monkey
             _measured("", (), "light")
         monkeypatch.delitem(sys.modules, "playwright")
         pytest.importorskip("playwright.sync_api")
-        monkeypatch.setattr(ui, "launch_chromium", refuse)
+        from btklib import gif_recorder
+        monkeypatch.setattr(gif_recorder, "launch_chromium", refuse)
         with pytest.raises(outcome, match="Chromium is not installed"):
             _measured("", (), "light")
 

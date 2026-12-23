@@ -15,6 +15,7 @@ import unittest
 from playwright.sync_api import expect, sync_playwright
 
 from btk import serve_static
+from btklib import gif_recorder
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -31,7 +32,7 @@ def setUpModule():
     global _world_browser, _world_resources
     with ExitStack() as resources:
         driver = resources.enter_context(sync_playwright())
-        browser = ui.launch_chromium(driver)
+        browser = gif_recorder.launch_chromium(driver)
         resources.callback(browser.close)
         _world_browser = browser
         _world_resources = resources.pop_all()
@@ -121,7 +122,7 @@ class ToolChromeTests(unittest.TestCase):
 
     def test_star_and_language_follow_to_the_next_tool_with_a_gif(self):
         page = self.open(width=560, height=480)
-        cam = ui.GifCamera(page)
+        cam = gif_recorder.GifCamera(page)
         cam.hold(600)
         self.assertEqual(page.evaluate("Object.keys(localStorage)"), [])                                          # nothing is kept until asked
         rows = self.menu(page, "spots")
@@ -163,8 +164,8 @@ class ToolChromeTests(unittest.TestCase):
         cam.hold(600)
         self.assertEqual([url for url in self.requests if not url.startswith("http://tools.test/tools/")], [])    # the chrome asks for nothing
         self.assertEqual(self.errors, [])
-        target = ui.gif_targets(W.ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
-        gif = ui.encode_gif(cam.shots, width=392)
+        target = gif_recorder.gif_targets(W.ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
+        gif = gif_recorder.encode_gif(cam.shots, width=392)
         target["tools-chrome-star-and-language"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")
 

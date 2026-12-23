@@ -215,8 +215,9 @@ def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_i
         return document.replace("<head>", '<head><base href="http://typed.invalid/">', 1)
 
     with sync_api.sync_playwright() as playwright:
+        from btklib import gif_recorder
         try:
-            browser = ui.launch_chromium(playwright)
+            browser = gif_recorder.launch_chromium(playwright)
         except Exception as exc:  # noqa: BLE001 - no browser on this machine
             pytest.skip(f"Chromium is not installed: {exc}")
         context = browser.new_context(viewport={"width": 800, "height": 800})
@@ -269,10 +270,11 @@ def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
     the matrix is 2 × 3. The walk through the formulas goes to $NESTED_MATHML_EVIDENCE (or test-results/rich-markdown) as
     nested-mathml-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
+    from btklib import gif_recorder
     shown = _drawn(_handbook_math())
     with sync_api.sync_playwright() as playwright:
         try:
-            browser = ui.launch_chromium(playwright)
+            browser = gif_recorder.launch_chromium(playwright)
         except Exception as exc:  # noqa: BLE001 - no browser on this machine
             pytest.skip(f"Chromium is not installed: {exc}")
         page = browser.new_page(viewport={"width": 480, "height": 360})
@@ -283,7 +285,7 @@ def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
         fraction = page.evaluate("""() => { const f = document.querySelector('mfrac');
             const [top, bottom] = [...f.children].map(c => c.getBoundingClientRect()); return top.bottom <= bottom.top + 1; }""")
         cells = page.evaluate("() => [...document.querySelectorAll('mtr')].map(r => r.querySelectorAll('mtd').length)")
-        cam = ui.GifCamera(page)
+        cam = gif_recorder.GifCamera(page)
         for index in range(len(boxes)):
             page.locator("math").nth(index).scroll_into_view_if_needed()
             page.locator("math").nth(index).evaluate("m => m.style.outline = '2px solid #2563eb'")
@@ -292,5 +294,5 @@ def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
     assert len(boxes) == 6 and all(box["w"] > 0 and box["h"] > 0 for box in boxes), boxes
     assert fraction and cells == [3, 3]
     folder = Path(os.environ.get("NESTED_MATHML_EVIDENCE") or ROOT / "test-results/rich-markdown")
-    target = ui.gif_targets(folder, ["nested-mathml"], run_details=["timestamp"])
-    target["nested-mathml"].write_bytes(ui.encode_gif(cam.shots, width=480))
+    target = gif_recorder.gif_targets(folder, ["nested-mathml"], run_details=["timestamp"])
+    target["nested-mathml"].write_bytes(gif_recorder.encode_gif(cam.shots, width=480))

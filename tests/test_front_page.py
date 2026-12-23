@@ -18,6 +18,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 expect = sync_api.expect
 from btk import serve_static
+from btklib import gif_recorder
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
@@ -48,7 +49,7 @@ def browser():
     import pysaiyanweboo as ui
 
     with sync_api.sync_playwright() as playwright:
-        chromium = ui.launch_chromium(playwright)      # missing browsers still fail; PSWB_CHROME selects a local executable
+        chromium = gif_recorder.launch_chromium(playwright)      # missing browsers still fail; PSWB_CHROME selects a local executable
         try:
             yield chromium
         finally:
@@ -1963,7 +1964,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         encoder.close()
     finally:
         exported.close()
-    target = ui.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-ffss"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-ffss"], run_details=["timestamp"])
     target["rich-markdown-ffss"].write_bytes(gif)
     # Fresh manuscript: exact updates, not time / unit-label substitution.
     turn = edited.replace("quantity: time\n    label: 経過時間\n    unit: ms\n    scale: 1000",
@@ -1992,7 +1993,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     box, live, said = edit_manuscript(page), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     # The published sample is checked against the canonical source by test_site.
     # Require the same rendered components when editing and reopening that sample.
     article = page.locator("#rich-markdown-document")
@@ -2117,8 +2118,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     assert box.input_value() == pending and not errors
     cam.hold(700)
-    target = ui.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-document"], run_details=["timestamp"])
-    target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-document"], run_details=["timestamp"])
+    target["rich-markdown-document"].write_bytes(gif_recorder.encode_gif(cam.shots, width=392))
     # The real editing test already owns a live room. Reuse it for the negative
     # uncached-block case instead of booting Python in every preset matrix cell.
     requests = []
@@ -2200,18 +2201,18 @@ def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(s
         console.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
-        cam = ui.GifCamera(page)
+        cam = gif_recorder.GifCamera(page)
         cam.hold(1200)
         console.click()                                                                         # 🎮 the console is the way in
         page.wait_for_url(site[1] + "/tools/#motion")
         expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
         cam.hold(1200)
-        gif = ui.encode_gif(cam.shots, width=392)
+        gif = gif_recorder.encode_gif(cam.shots, width=392)
     finally:
         copy.unlink(missing_ok=True)
         shutil.rmtree(site[0] / "media/pages", ignore_errors=True)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-console-sample"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-console-sample"], run_details=["timestamp"])
     target["front-page-tools-console-sample"].write_bytes(gif)
 
 
@@ -2221,7 +2222,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     test-results/tools/tools-manuscript-around-app-and-handbook-<UTC>.gif."""
     import pysaiyanweboo as ui
     page.set_viewport_size({"width": 560, "height": 720})
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
     expect(above).to_contain_text("端末の中だけで")
@@ -2250,9 +2251,9 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     row.scroll_into_view_if_needed()
     cam.hold(1200)
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
-    gif = ui.encode_gif(cam.shots, width=392)
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-manuscript-around-app-and-handbook"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-manuscript-around-app-and-handbook"], run_details=["timestamp"])
     target["tools-manuscript-around-app-and-handbook"].write_bytes(gif)
 
 
@@ -2266,7 +2267,7 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto("/tools/#motion")
     page.wait_for_function("uiViews.current === 'motion' && document.querySelector('.ui-chrome[data-js]')")
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     page.locator("#motion-script").scroll_into_view_if_needed()
     cam.hold(800)
     page.click("#motion-draw")
@@ -2303,9 +2304,9 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     page.locator("#gif-preview").scroll_into_view_if_needed()
     cam.hold(1200)
     assert errors == []
-    gif = ui.encode_gif(cam.shots, width=392)
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-motion-manuscript-to-gif"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-motion-manuscript-to-gif"], run_details=["timestamp"])
     target["tools-motion-manuscript-to-gif"].write_bytes(gif)
 
 def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_with_a_gif(page):
@@ -2316,7 +2317,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     page.set_viewport_size({"width": 560, "height": 720})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     for tool in ("listen-compose", "motion"):
         page.goto(f"/tools/#{tool}")
         pencil = page.locator(f'#{tool} .manuscript-edit a').first
@@ -2328,9 +2329,9 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
         expect(page.locator("#rich-markdown-document")).to_contain_text(rich.read(f"docs/site.md#{tool}").partition("\n")[0][2:].strip(), timeout=60000)
         cam.hold(1200)
     assert errors == []
-    gif = ui.encode_gif(cam.shots, width=392)
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
 
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
@@ -2346,7 +2347,7 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     source = "# 巻物\n\nheader gave this file, see [the guide](#guide).\n\n## guide\n"
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     for key in rich.INPUT_FORMATS:                                                                    # 📂 the header's to take
         expect(page.locator(f"#rich-markdown-{key}")).to_be_hidden()
     page.click(opens + " > summary")
@@ -2395,9 +2396,9 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     expect(page.locator('[data-ui-nav="handbook"], section[data-ui-view][id="handbook"]')).to_have_count(0)
     cam.hold(700)
     assert errors == []
-    gif = ui.encode_gif(cam.shots, width=392)
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-better-than-word-formats-and-layers"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-better-than-word-formats-and-layers"], run_details=["timestamp"])
     target["tools-better-than-word-formats-and-layers"].write_bytes(gif)
 
 
@@ -2412,7 +2413,7 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     menu = page.locator('#tools-chrome [data-menu="open"]')
     menu.locator("> summary").click()
     cam.hold(500)
@@ -2431,8 +2432,8 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     expect(live.locator(".rich-fence-error")).to_have_count(0)
     cam.hold(700)
     assert errors == []
-    gif = ui.encode_gif(cam.shots, width=392)
-    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-site-pages"], run_details=["timestamp"])
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-site-pages"], run_details=["timestamp"])
     target["tools-site-pages"].write_bytes(gif)
 
 
@@ -2585,7 +2586,7 @@ def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_g
     page.goto("/")
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     for key in ("projects", "tools"):
         row = page.locator(f"#{key}-shelf .ui-shelf-row")
         row.scroll_into_view_if_needed()
@@ -2599,10 +2600,10 @@ def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_g
         cam.hold(800)
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, key
     assert page.evaluate("document.documentElement.scrollHeight") < 844 * 6                    # 📏 not one long page
-    gif = ui.encode_gif(cam.shots, width=390)
+    gif = gif_recorder.encode_gif(cam.shots, width=390)
     assert gif[:6] == b"GIF89a"
     name = f"front-page-console-shelves-{theme}-{width}"
-    target = ui.gif_targets(ROOT / "test-results" / "front-page", [name], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "front-page", [name], run_details=["timestamp"])
     target[name].write_bytes(gif)
 
 
@@ -3035,7 +3036,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
                                                  for png, caption, ok in frames])
     gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
     encoder.close()
-    target = ui.gif_targets(ROOT / "test-results" / "overlay", ["tools-panels"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "overlay", ["tools-panels"], run_details=["timestamp"])
     target["tools-panels"].write_bytes(gif)
     assert said == [], "\n".join(said)
 
@@ -3128,7 +3129,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                                                  for png, caption, ok in frames])
     gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
     encoder.close()
-    target = ui.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
     target[f"manuscript-{level}"].write_bytes(gif)
     assert said == [], "\n".join(said)
 
@@ -3782,7 +3783,7 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
     drawn = page.evaluate(eyes)
     assert drawn == "rgb(255, 255, 255)" and page.locator(".ui-chrome .ui-gaze svg .ui-face-head").count() == 1   # one drawing, no CSS face
-    cam = ui.GifCamera(page)
+    cam = gif_recorder.GifCamera(page)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
@@ -3803,8 +3804,8 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     assert page.evaluate(eyes) == drawn
     assert page.evaluate('localStorage.getItem("pswb-face")') is None
     cam.hold(600)
-    target = ui.gif_targets(ROOT / "test-results/round-face", ["round-face-parts"], run_details=["timestamp"])["round-face-parts"]
-    target.write_bytes(ui.encode_gif(cam.shots))
+    target = gif_recorder.gif_targets(ROOT / "test-results/round-face", ["round-face-parts"], run_details=["timestamp"])["round-face-parts"]
+    target.write_bytes(gif_recorder.encode_gif(cam.shots))
 
 
 @pytest.mark.parametrize("width", [390, 1280])
