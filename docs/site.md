@@ -2229,6 +2229,44 @@ blocks[3]:
 ```
 ````
 
+#### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
+
+ノードと関係を表で書きます。ONTO が id の重なりと行き先のない関係を確かめ、通ったものを ascii_artist のカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
+
+```toon
+onto:
+  title: りんごの知識グラフ
+  nodes[4]{id,type,name}:
+    apple,Food,りんご
+    orange,Food,みかん
+    fruit,Class,果物
+    vitc,Nutrient,ビタミンC
+  edges[4]{source,relation,target}:
+    apple,is_a,fruit
+    orange,is_a,fruit
+    apple,contains,vitc
+    orange,contains,vitc
+```
+
+`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。
+
+```toon
+onto:
+  title: りんごのまわりだけ
+  focus: apple
+  depth: 1
+  nodes[4]{id,type,name}:
+    apple,Food,りんご
+    orange,Food,みかん
+    fruit,Class,果物
+    vitc,Nutrient,ビタミンC
+  edges[4]{source,relation,target}:
+    apple,is_a,fruit
+    orange,is_a,fruit
+    apple,contains,vitc
+    orange,contains,vitc
+```
+
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
 
 ```toon
@@ -2242,6 +2280,187 @@ slides[2]:
     layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
       b,text,24,60,272,60,変更後,28,"#157047"
 ```
+
+### 📖 項目の一覧（部品ごと・全部）
+
+上の見本に出てこない項目も含め、`toon` で書ける項目を部品ごとに全部並べます。「必ず書く」が欠けたり、ここにない項目を書いたりしたブロックは描かれません。`└` の行は、その並びの1件の中身です。
+
+どの部品にも共通の決まりは3つです。`title` は図の題、`caption` は図の下の説明です。`tone` は色の調子で、`neutral`・`accent`・`info`・`success`・`warning`・`danger` から選びます（`axis` は `accent` なし）。`icon`・`mark`・`glyph` は絵文字1〜2つです。
+
+#### ✏️ ascii_artist の図
+
+| 部品 | 必ず書く | 省ける |
+| --- | --- | --- |
+| `flow` | `sources`・`steps` | `title`、`sources_label`、`connector`（`down`・`both`）、`align`（`center`・`start`） |
+| └ `sources`・`steps` の1件 | `title` | `note` |
+| `axis` | `title`・`min`・`max`・`rows`（1〜12） | `caption`、`direction`（`ltr`・`rtl`）、`align`（`left`・`center`・`right`）、`ticks`（1〜10）、`tick_labels`（`ticks`+1 個）、`regions`（16まで）、`legend`（12まで） |
+| └ `rows` の1件 | `label` | `segments`（16まで）、`markers`（32まで） |
+| └ `segments` の1件 | `from`・`to` | `style`（`solid`・`dashed`）、`closed_start`、`closed_end`、`arrow`（`none`・`start`・`end`・`both`）、`tone`、`endpoints` |
+| └ `markers` の1件 | `value` | `label`、`symbol`（`dot`・`ring`・`cross`・`diamond`）、`tone` |
+| └ `regions` の1件 | `from`・`to` | `label`、`style`、`tone` |
+| └ `legend` の1件 | `label` | `tone` |
+| `checklist` | `title`・`sections`（1〜12） | `caption`、`align`、`progress`（`true` で進み具合を出す） |
+| └ `sections` の1件 | `heading`・`items`（1〜32、全体で120まで） | |
+| └ `items` の1件 | `label`・`state`（`done`・`doing`・`todo`・`blocked`・`info`） | `note`、`url` |
+| `diagram` | `title`・`nodes`（1〜64）・`edges`（256まで） | `layout`（`layered`・`adjacency`）、`charset`（`unicode`・`ascii`） |
+| └ `nodes` の1件 | `id`・`label` | |
+| └ `edges` の1件 | `source`・`target` | |
+| `diagram`（`layout: cards`） | `title`・`nodes`・`edges`・`layout` | `rows`、`connections`（`local`・`lines`）、`appearance`（`cards`・`tinted`・`compact`）、`caption` |
+| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`rows`（入れ子は6段まで）、`step`（1〜999）、`density`（`tiles`） |
+| └ `edges` の1件 | `source`・`target` | `label`、`style`（`solid`・`dashed`）、`tone` |
+| `diagram`（`layout: strip`） | `title`・`nodes`・`rows`・`layout` | `edges`、`caption`、`boxes`（1〜16） |
+| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100）、`threshold`、`display`、`active`、`chosen`、`items`（1〜8） |
+| └ `edges` の1件 | `source`・`target` | `label`、`style`、`tone`、`return`、`limit`（1〜99）、`skip` |
+| └ `boxes` の1件 | `label`・`members`（1〜16） | `tone` |
+| `grid` | `matrix`（長方形、各辺64まで） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
+| └ `items` の1件 | `value`・`char`（半角1文字）・`color` | `label`、`note`、`glyph` |
+| `panel` | `title`・`figures`（1〜8、各項目は部品名1つをキーとする。panel の入れ子不可） | `columns`（1〜4）、`formula`、`caption` |
+| `set-relation` | `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） | `caption` |
+| `card-board` | `title`・`cards`（1〜16） | `caption`、`legend`（8まで）、`columns`（1〜4）、`table`、`layout`（`grid`・`rows`）、`numbered`、`tags`（8まで）、`footer`、`groups`（1〜16） |
+| └ `cards` の1件 | `id`・`title`・`lines`（1〜3） | `badge`、`badge_tone`、`diagram`（`layout: strip` のもの）、`ui-mock`、`facts`、`href` |
+| └ `lines` の1件 | `text` | `tone`（`plain`・`warn`・`tip`） |
+| └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
+| └ `table` | `columns`（1〜6、1件は `key`・`label`、省ける `scale` は `text`・`ordinal`） | `title`、`scale`、`row_label` |
+| └ `groups` の1件 | `label`・`ids` | |
+| `frames` | `title`・`frames`（2〜8） | `caption`、`numbered`、`tabs`（1〜6、1件は `label`、省ける `active`）、`guide` |
+| └ `frames` の1件 | `label` と、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`terminal`・`ui-mock`・`bento` のどれか1つ | `note`、`duration_ms`、`reply` |
+| `chat-scene` | `title`・`cast`（1〜8）・`messages`（1〜32） | `caption`、`stage`（`none`・`dim_others`・`darken_others`・`gray_others`）、`speaker` |
+| └ `cast` の1件 | `id`（`you` は使えない）・`name` | `icon` |
+| └ `messages` の1件 | `who`・`text` | `side`（`left`・`right`） |
+| `sequence` | `title`・`actors`（2〜5）・`messages`（1〜24） | `caption`、`phases`（8まで、1件は `label`・`from`・`to`） |
+| └ `actors` の1件 | `id`・`label` | `tone`、`icon` |
+| └ `messages` の1件 | `from`・`to`・`label` | `note`、`reply`、`lost`、`tone` |
+| `bits` | `title`・`rows`（1〜16） | `caption`、`columns`（1〜16）、`spans`（16まで） |
+| └ `rows` の1件 | `cells`（`columns` と同じ数、1件は `text`、省ける `tone`） | `label` |
+| └ `spans` の1件 | `from`・`to`・`label` | `tone` |
+| `icon-array` | `title`・`icon`・`total`（1〜200） | `lit`（0〜`total`）、`label`、`caption` |
+| `compare` | `title`・`sides`（ちょうど2つ） | `caption` |
+| └ `sides` の1件 | `label` | `tone`、`verdict`、`body`（`text` か、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` のどれか1つ） |
+| `tree` | `title`・`nodes` | `caption`、`layout`（`list`・`branches`） |
+| └ `nodes` の1件 | `label` | `tag`、`tone`、`note`、`icon`、`children`（深さ6・全体で128まで） |
+| `prompt` | `title`・`steps`（1〜12） | `target`、`guard`、`caption` |
+| `terminal` | `title` | `command`、`body`、`frames`（1〜64）、`log`（40まで）、`status`（8まで）、`legend`（8まで）、`caption`、`tabs` |
+| └ `frames` の1件 | `label`・`lines`（200まで、1件は `text`、省ける `tone`・`strong`） | |
+| └ `log` の1件 | `time`・`actor`・`text` | `tone` |
+| └ `status` の1件 | `key`・`value` | `tone` |
+| └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
+| `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
+| └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`note`・`plain`）、`window_title` |
+| └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
+| `bento` | `title`・`cards`（1〜16） | `columns`、`narrow`（中は `columns`）、`layout`（`grid`・`hub`）、`center` |
+| └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
+| `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`diagram`・`tree`・`ui-mock` のどれか1つ） | |
+| └ `cards` の1件 | `id`・`label` | `number`、`tag`、`tone`、`done`、`href` |
+
+`ui-mock` の `parts` は、`kind` ごとに書く項目が決まっています。
+
+| `kind` | 必ず書く | 省ける |
+| --- | --- | --- |
+| `text`・`chip` | `text` | |
+| `bubble` | `text` | `side`（`left`・`right`） |
+| `input` | | `text`、`icon` |
+| `buttons` | `items`（1件は `label`、省ける `tone`・`mark`（`cursor`）） | |
+| `menu` | `items` | `selected`（何番目か） |
+| `checklist` | `items`（1件は `text`、省ける `checked`） | |
+| `lines` | `count`（1〜6） | |
+| `image` | | `text`、`broken` |
+
+`grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
+
+```toon
+panel:
+  title: グリッドと個数の合成
+  figures[2]:
+    - grid:
+        matrix[1]:
+          - [1]: 1
+    - icon-array:
+        title: 個数
+        icon: ●
+        total: 1
+        lit: 1
+```
+
+[子の構造（PSWB）](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/4b869ce4ac646c2e0e5a77cf8bfce07f89602751/pswlib/render_market.py#L357-L377)・[グリッドの条件（ascii_artist）](https://github.com/myon-bioinformatics/ascii_artist/blob/2d3b457a0a101c61462a32e8ef00a72784120944/ascii_artist.py#L3488-L3554)
+
+#### 📈 DRAgoWing のグラフ
+
+`annotations` はグラフに重ねる注記、`axes` は軸の設定、`value_format`・`tick_format` は数字の書式（`",.2f"` など）です。
+
+| 部品 | 必ず書く | 省ける（かっこは既定） |
+| --- | --- | --- |
+| `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
+| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`）、`annotations` |
+| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`）、`x_guides`・`y_guides`（下・中央・上の3つ）、`point_labels`、`axes`、`annotations` |
+| `multi-series` | `series`（1件は `name`・`x`・`y`、省ける `mode`・`color`・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`、`axes`、`annotations` |
+| `gif-series` | `series` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`frames`（24）、`delay_cs`（8）、`smear`（`false`）、`highlights` |
+| `gif-chain` | `frames` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`delay_cs`（8）、`smear`（`false`）、`color`（`#38bdf8`）、`axes` |
+| `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
+| `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
+| `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
+| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline` |
+
+#### 🧱 そのほかの部品
+
+| 部品 | 必ず書く | 省ける |
+| --- | --- | --- |
+| キーなし（数式） | 式を1行 | |
+| `math` | 式の木。節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
+| `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`）、`align`（`start`・`center`・`end`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`）、`outline`（`none`・`thin`・`thick`） |
+| └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
+| `frame` | `image`・`slice`（1〜4個、それぞれ 1〜64）と、囲む中身を1つ（`markdown` か部品の名前） | `repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
+| `montage` | `items`（1〜16） | `title`、`columns`（1〜4、既定 3） |
+| └ `items` の1件 | 部品を1〜3個（部品の名前がキー） | `tag` |
+| `document-block` | `id`・`text` | `label`、`appearance`（`color`・`font`・`size`・`bold`・`italic`） |
+| `hypothesis` | `title`・`phenomenon`・`variables`・`axes`（`x` と `y`） | `substance`、`arguments`、`conditions`、`criterion` |
+| └ `variables`・`arguments` の1件 | `id`・`label` | `unit`、`value`（`arguments` だけ） |
+| `preview` | `revision`・`frames`（1〜32、1件は `label` と `screen`） | `layout`（`standard`・`handheld`）、`seed`、`direction`、`slider`、`choices`、`buttons`（4つまで、1件は `action`・`label`）、`spell` |
+| `scene` | `width`・`height`（64〜4096、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
+| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360、既定 0）、`opacity`（0〜1、既定 1）、`mono` |
+| └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
+| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`） |
+| └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
+| └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
+| `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
+| `ffss` | 回路と条件（🪄 4次元ポケットシミュレーションの見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
+| `onto` | `nodes`・`edges` | `title`、`caption`、`focus`、`depth`（既定 1）、`direction`（`both`・`in`・`out`）、`relations` |
+| └ `nodes` の1件 | `id` | `name`、`type` |
+| └ `edges` の1件 | `source`・`target` | `relation` |
+| `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
+
+`blocks` の1件は `type` で種類を選びます。
+
+| `type` | 必ず書く | 省ける |
+| --- | --- | --- |
+| `heading` | `text` | `level` |
+| `text` | `text` | `muted` |
+| `output` | `text` | |
+| `table` | `headers`・`rows` | `caption` |
+| `kv` | `rows`（1件は2つの値） | |
+| `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
+| `badges` | `items`（文字か、`text` と `status`） | |
+| `links` | `items`（1件は `label`・`href`） | |
+| `image` | `src`・`alt` | `width`、`height` |
+| `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
+| `details` | `summary`・`blocks` | `open` |
+| `card`・`section` | `title` | `text`、`blocks` |
+| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `id`、`title` |
+| `progress` | `id`・`label` | `value`、`maximum`、`shape`、`indeterminate` |
+| `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
+| `tool-screen` | `pattern` と、その型の項目 | `id` |
+| `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+
+#### 🧰 サイトの原稿だけで使うもの
+
+| 部品 | 書くもの |
+| --- | --- |
+| `app` | `app: <道具の id>`。その下に、道具が読む TOON を続けて書ける |
+| `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site` のどれか1つ |
+| `video` | `appearance` と `tracks`（1件は `id`・`appearance`）。どちらも省ける |
+| `hints` | 道具のページの 💡 に出す行 |
 
 ### 🏷️ フェンスの言語
 
@@ -2640,7 +2859,7 @@ app: chat
 
 | 操作 | できること |
 | --- | --- |
-| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 🤖 のボタンでも打てる |
+| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 のボタンと「機能・オプション」から選べる |
 | 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
 | 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
 | 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL を探し、中身を表にまとめる |
@@ -3783,7 +4002,7 @@ hints[4]{target,title,text}:
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
 `book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
-`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。`typos` は入力ミスの例で、
+`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
 `test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
@@ -3866,7 +4085,7 @@ commands[18]:
     args: "WORDS [--repo R] [--kind K]"
     does: "リポジトリ横断で JSON / JSONL を探す（K: onto jsonl lock config test data）"
     book: "🔎 JSON / JSONL"
-    examples[4]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find TaxOntOy"
+    examples[8]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find --kind lock","/find --kind config","/find --kind test","/find --kind data","/find TaxOntOy"
   - name: "show"
     icon: "👀"
     args: "REPO/PATH"
@@ -3884,13 +4103,13 @@ commands[18]:
     args: "[y | n | ?]"
     does: "当てっこ。要素を質問し、最後に候補名を確認する。わからないときは ?"
     book: "🧬 オントロジー"
-    examples[1]: "/guess"
+    examples[5]: "/guess","/guess y","/guess n","/guess ?","/guess stop"
   - name: "olnm"
     icon: "🧷"
     args: "[ls | grep | like | show | calc | sections | net] …"
     does: "端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）"
     book: "🧷 OLNM"
-    examples[4]: "/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json"
+    examples[7]: "/olnm ls","/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json","/olnm sections","/olnm net"
   - name: "triage"
     icon: "🧯"
     args: "LOG"
@@ -3914,8 +4133,7 @@ commands[18]:
     args: "[--nli|--no-nli|--lite] TEXT"
     does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約491 MB）で短文を試す。判定モデルと通常モデルを解放し、道具・根拠取得は行わない。"
     book: "🧯 失敗 · 🤖 LLM"
-    chip: true
-    examples[2]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --no-nli ピカチュウのタイプは？"
+    examples[4]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類","/ask --no-nli ピカチュウのタイプは？","/ask --lite 一言で自己紹介して"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
   - name: "find"
@@ -3971,7 +4189,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[193]:
+words[199]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -4314,6 +4532,18 @@ words[193]:
     text: "⏳ 🐍 Loading Python (Pyodide)…"
   - name: "script_asleep_en"
     text: "💤 🐍 Python (Pyodide) loads when the chat opens"
+  - name: "page_command_picker"
+    text: "🧰 機能・オプション"
+  - name: "page_command_choice"
+    text: "機能"
+  - name: "page_command_example"
+    text: "オプション・例"
+  - name: "page_command_insert"
+    text: "入力欄へ"
+  - name: "script_command_replace"
+    text: "入力中の文章を選んだ例に置き換えますか？"
+  - name: "script_command_replace_en"
+    text: "Replace the draft with the selected example?"
   - name: "page_books"
     text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
   - name: "page_expect_compress"
@@ -4335,7 +4565,7 @@ words[193]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"

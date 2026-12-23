@@ -6,6 +6,7 @@ import struct
 from pathlib import Path
 
 import markdown as md
+import pytest
 
 from tools import rich_markdown
 
@@ -239,3 +240,80 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     assert "```toon\nffss:\n" in page and rich_markdown.ffss_blocks(page.split("## ✍️ 書き方", 1)[1]) == []  # 🪄 the short sample stays a sample
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
     assert rich_markdown.app_named(shown.format("app: maps")) == []
+
+
+def test_the_handbook_lists_every_field_a_figure_takes() -> None:
+    """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
+    validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
+    default under 必ず書く. A field a provider adds fails here until the handbook lists it."""
+    import ast
+    import inspect
+
+    import ascii_artist as aa
+
+    dragowing = rich_markdown._dragowing()
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    listed = source[source.index("### 📖 項目の一覧"):source.index("### 🏷️ フェンスの言語")]
+    tables = dict(re.findall(r"^#### ([^\n]+)\n(.*?)(?=^#### |\Z)", listed, re.M | re.S))
+    ticked = lambda text: set(re.findall(r"`([^`]+)`", text))  # noqa: E731
+
+    fields = {"title", "sources_label", "sources", "steps", "connector", "align", *aa._FLOW_FIELDS, *aa._FRAME_BODIES}
+    for call in ast.walk(ast.parse(inspect.getsource(aa))):
+        if isinstance(call, ast.Call) and getattr(call.func, "id", "") in ("_figure_fields", "_axis_fields"):
+            fields |= {node.value for arg in call.args[1:] for node in ast.walk(arg)
+                       if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
+        fields |= {kind, *required, *optional}
+    assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ ascii_artist の図"])
+
+    rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
+    assert set(rows) == set(dragowing.FIGURE_KINDS)
+    for kind, build in dragowing.FIGURE_KINDS.items():
+        takes = inspect.signature(build).parameters
+        assert not set(takes) - ticked("|".join(rows[kind])), kind
+        assert ticked(rows[kind][2]) & set(takes) == {name for name, one in takes.items() if one.default is one.empty}, kind
+
+
+def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
+    """🕸️ ``onto`` is ONTO's typed graph in TOON: ONTO's ``build_graph`` refuses a repeated id or a dangling edge, ``focus``
+    keeps ONTO's ``slice_graph`` neighbourhood, and what is left is ascii_artist's card diagram in HTML and in the terminal.
+    The handbook shows both forms drawn."""
+    graph = ("```toon\nonto:\n  title: 果物\n{focus}  nodes[3]{{id,type,name}}:\n    apple,Food,りんご\n    orange,Food,みかん\n"
+             "    fruit,Class,果物\n  edges[2]{{source,relation,target}}:\n    apple,is_a,fruit\n    {last}\n```\n")
+    whole = rich_markdown.render_fragment(graph.format(focus="", last="orange,is_a,fruit"), build_time={})
+    assert "ascii-artist-card-diagram" in whole and all(word in whole for word in ("りんご", "みかん", "Food", "is_a"))
+    near = rich_markdown.render_fragment(graph.format(focus="  focus: apple\n", last="orange,is_a,fruit"), build_time={})
+    assert "りんご" in near and "果物" in near and "みかん" not in near
+    text = rich_markdown.render_terminal(graph.format(focus="", last="orange,is_a,fruit"), color=False, width=60)
+    assert "りんご · is_a" in text and "Class" in text and "\x1b" not in text
+    for refused in (graph.format(focus="", last="orange,is_a,ghost"),
+                    graph.format(focus="", last="orange,is_a,fruit").replace("orange,Food", "apple,Food"),
+                    graph.format(focus="  depth: 2\n", last="orange,is_a,fruit"),
+                    graph.format(focus="  focus: nobody\n", last="orange,is_a,fruit")):
+        with pytest.raises(ValueError):
+            rich_markdown.render_fragment(refused, build_time={})
+    handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    assert handbook.count("```toon\nonto:") == 2 and "| `onto` |" in handbook
+
+
+def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -> None:
+    import pytest
+
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    example = re.search(r'^\x60\x60\x60toon\npanel:\n  title: グリッドと個数の合成\n.*?^\x60\x60\x60$', source, re.M | re.S)
+    assert example
+    html = rich_markdown.render_fragment(example[0], build_time={}, raw_html=True)
+    for kind in ("ascii-artist-panel", "ascii-artist-grid", "aa-icons"):
+        assert f'class="{kind}"' in html
+    assert "language-toon" not in html
+    codec = rich_markdown._toon_codec()
+    cases = (
+        ({"panel": {"title": "x", "figures": [{"matrix": [[1]]}]}}, "invalid figure kind"),
+        ({"grid": {"matrix": [[1]], "show_labels": True}}, "show_labels requires"),
+        ({"grid": {"matrix": [[1]], "items": [{"value": 1, "char": "A", "color": "#123456"}],
+                   "colors": [["#123456"]]}}, "mutually exclusive"),
+    )
+    for record, error in cases:
+        with pytest.raises(ValueError, match=error):
+            rich_markdown.render_fragment("\x60\x60\x60toon\n" + codec.dumps(record) + "\n\x60\x60\x60",
+                                          build_time={}, raw_html=True)

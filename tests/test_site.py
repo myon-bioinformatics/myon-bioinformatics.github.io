@@ -189,7 +189,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'draglib/__init__.py', 'vendor/tools/stdlib_min/plotly_min.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
+        'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
@@ -1925,12 +1925,18 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
-const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status,
+const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
+  detail = {}, insert = new EventTarget();
+const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
+  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert})[selector]};
+globalThis.Option = class {constructor(text,value){this.text=text;this.value=value}};
+const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input :
+  selector === "[data-chat-command-picker]" ? picker : status,
   closest: () => ({lang: "ja"})});   // 💬 the header's chat, open as the script runs, in a Japanese chrome
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
-const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
 globalThis.document = {
   documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
@@ -2287,10 +2293,25 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(1)
                     return
                 box.fill('/a')
-                example = page.locator('[data-chat-say^="/ask"]').first
+                example = drawer.locator('[data-chat-command-picker] > summary')
                 example.hover()
                 example.dispatch_event('touchstart')
                 example.focus()
+                example.click()
+                choices = drawer.locator('#chat-command-choice')
+                assert choices.locator('option').count() == len(CHAT.COMMANDS)
+                for name, entry in CHAT.COMMANDS.items():
+                    choices.select_option(name)
+                    assert drawer.locator('#chat-command-example option').count() == len(entry.examples)
+                choices.select_option('ask')
+                drawer.locator('#chat-command-example').select_option('1')
+                page.once('dialog', lambda dialog: dialog.dismiss())
+                drawer.locator('[data-chat-command-insert]').click()
+                assert box.input_value() == '/a'
+                page.once('dialog', lambda dialog: dialog.accept())
+                drawer.locator('[data-chat-command-insert]').click()
+                assert box.input_value() == CHAT.COMMANDS['ask'].examples[1]
+                assert models == model_runtime == []
                 drawer.locator('[data-chat-warm] button').filter(has_text='あとで').click()
                 # Complete a plain Python request to flush UI events without asking for a model.
                 box.fill('ordinary text')
@@ -3327,7 +3348,8 @@ def test_chat_manuscript_says_what_the_code_does():
     chips = PAGES.chat_tool()['💬']['chat']['chips']
     assert chips == [(f'{icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                      for icon, _, _, examples, _, chip in CHAT.COMMANDS.values() if chip for example in examples]
-    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here', '/ask', '/ask --no-nli']   # ⚖️ --nli has a way in (#761)
+    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here']
+    assert {example.split()[1] for example in CHAT.COMMANDS["ask"].examples if example.split()[1].startswith("--")} == {"--nli", "--no-nli", "--lite"}
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
