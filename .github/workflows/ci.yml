@@ -209,6 +209,9 @@ jobs:
           ref: b97c9f7b08fe6cda868e068e2d5421ff7328f763
           path: .test-deps/MAKIMONO
           persist-credentials: false
+      # 🖥️ The runner's CPU model, cores and threads per core: the same lane takes up to 1.7 times longer on some runners.
+      - name: Name the runner's CPU
+        run: lscpu
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium

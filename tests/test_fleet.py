@@ -130,7 +130,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
             run.reset_mock()
             assert plan["run_static"](targets, "reports/portal.xml") == 7
             run.assert_called_once_with(
-                ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+                ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest", "-n", "auto",
                  *targets, "--junitxml=reports/portal.xml"], check=False)
         for invalid in ([], ["--collect-only"], ["tests", "tests/test_fleet.py"]):
             with unittest.TestCase().assertRaises(ValueError):
