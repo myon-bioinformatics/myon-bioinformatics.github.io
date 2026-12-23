@@ -387,8 +387,8 @@ Worlds that set optional `"detective"` (`EXAMPLES["cities"]`, active on the Seya
 
 ## Demos
 
-Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, recorded by `scripts/world.py record` using PySaiyanWeBoo's
-`GifCamera`, `encode_gif`, and `launch_chromium`. They are regenerated, never edited by hand:
+Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, recorded by `scripts/world.py record` using BrowserTestKit's
+`btklib.gif_recorder` (`GifCamera`, `encode_gif`, and `launch_chromium`). They are regenerated, never edited by hand:
 
 ```sh
 PSWB_CHROME=/path/to/chrome python scripts/world.py record media/world --force            # all scenes
@@ -404,8 +404,8 @@ the order their options are given: `--timestamp` adds when the run started, in U
 in Tokyo), so names sort in recording order and read the same in any time zone; `--git-commit` adds the git commit the pages were built from
 (`288cbed`, or `288cbed-dirty` when tracked files have uncommitted changes). A repeated option adds nothing. Every scene of one run shares
 the same timestamp and commit. Without `--timestamp` an existing file is refused unless `--force`, so a repeated run by hand or by an agent
-either keeps its own files or says so. `pysaiyanweboo.add_gif_arguments`, `gif_targets` and `gif_targets_from` are these rules as functions
-(scripts/world.py imports them from PySaiyanWeBoo; `ext=".png"` names stills, so other recorders such as BrowserTestKit's evidence_gif can share them):
+either keeps its own files or says so. `btklib.gif_recorder.add_gif_arguments`, `gif_targets` and `gif_targets_from` are these rules as functions
+(scripts/world.py imports them from BrowserTestKit; `ext=".png"` names stills, shared with BrowserTestKit's `evidence_gif`):
 the browser tests name their GIFs through them from `PSWB_GIFS="DIR [--prefix P] [--suffix S] [--timestamp] [--git-commit] [--force]"`.
 
 | File | Shows |

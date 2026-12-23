@@ -18,6 +18,7 @@ import pytest
 from playwright.sync_api import TimeoutError as sync_api_timeout
 from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
+from btklib import gif_recorder
 
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
 
@@ -814,7 +815,7 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         tracks.first.focus()                                                       # the track last touched takes the stamps
         editor.locator("h2").first.click()                                         # and the keys go to the page, not the box
         editor.locator("#song-keys").evaluate("el => el.scrollIntoView({block: 'center'})")
-        cam = ui.GifCamera(page)
+        cam = gif_recorder.GifCamera(page)
         cam.hold(300)
 
         def keys(*names):
@@ -861,8 +862,8 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         editor.locator("#song-pc-keys").check()
         cam.hold(600)
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/music-studio")
-        target = ui.gif_targets(folder, ["music-number-keys"], run_details=["timestamp"])
-        target["music-number-keys"].write_bytes(ui.encode_gif(cam.shots, width=600))
+        target = gif_recorder.gif_targets(folder, ["music-number-keys"], run_details=["timestamp"])
+        target["music-number-keys"].write_bytes(gif_recorder.encode_gif(cam.shots, width=600))
         assert not errors, errors
 
 
@@ -896,7 +897,7 @@ def test_tone_composer_sound_effects_play_edit_and_export_wav(staged_chromium):
         blip = panel.locator("#song-sfx-blip")
         play, stop, status = blip.locator("[data-sfx-play]"), blip.locator("[data-sfx-stop]"), blip.locator("[data-sfx-status]")
         blip.evaluate("el => el.scrollIntoView({block: 'center'})")
-        cam = ui.GifCamera(page)
+        cam = gif_recorder.GifCamera(page)
         cam.hold(300)
         for _ in range(3):                                                         # ▶ the press starts the context
             play.click()
@@ -927,8 +928,8 @@ def test_tone_composer_sound_effects_play_edit_and_export_wav(staged_chromium):
         stop.click()
         expect(status).to_have_text("stopped")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/music-studio")
-        target = ui.gif_targets(folder, ["music-sfx"], run_details=["timestamp"])
-        target["music-sfx"].write_bytes(ui.encode_gif(cam.shots, width=600))
+        target = gif_recorder.gif_targets(folder, ["music-sfx"], run_details=["timestamp"])
+        target["music-sfx"].write_bytes(gif_recorder.encode_gif(cam.shots, width=600))
         assert not errors, errors
 
 
@@ -1231,7 +1232,7 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
         edge = "c => Math.min(...c.getContext('2d').getImageData(c.width - 3, c.height / 2 - 2, 3, 4).data.filter((_, i) => i % 4 === 0))"
         assert canvas.evaluate(ink) == 0
         demo.evaluate("el => el.scrollIntoView({block: 'center'})")
-        cam = ui.GifCamera(page, crop="#etch-sketch-demo")
+        cam = gif_recorder.GifCamera(page, crop="#etch-sketch-demo")
         cam.hold(300)
         demo.focus()
         for _ in range(8):
@@ -1262,8 +1263,8 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
         assert left == 0                                                             # until the drawing is gone
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/etch-sketch")
-        target = ui.gif_targets(folder, [f"etch-sketch-{width}"], run_details=["timestamp"])
-        target[f"etch-sketch-{width}"].write_bytes(ui.encode_gif(cam.shots, width=min(width, 600)))
+        target = gif_recorder.gif_targets(folder, [f"etch-sketch-{width}"], run_details=["timestamp"])
+        target[f"etch-sketch-{width}"].write_bytes(gif_recorder.encode_gif(cam.shots, width=min(width, 600)))
         assert not errors, errors
 
 
