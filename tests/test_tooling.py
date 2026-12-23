@@ -409,6 +409,9 @@ def test_molecule_way_in_and_out_are_header_rows():
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
     assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
             'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+    # 📚 the IDs to try are the pull-down at the page's top that 📝 📄 🪄 share, not a datalist on the ID box
+    assert page.index('<h1>') < page.index('<p class="library-picker"><label for="molecule-case">📚 ライブラリから選択</label>') < page.index('id="molecule-id"')
+    assert '<datalist' not in page and '<option value="1CRN">🧬 1CRN</option>' in page
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):

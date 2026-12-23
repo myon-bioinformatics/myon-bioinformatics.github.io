@@ -23,11 +23,8 @@ SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1]
 
 
 def open_document(page, path):
-    """📂 Open a shipped document from the header: 📚 the handbook and the notes from the pull-down."""
-    menu = page.locator('#tools-chrome [data-menu="open"]')
-    if not menu.evaluate("d => d.open"):
-        menu.locator("> summary").click()
-    menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
+    """📚 Open a shipped document from the pull-down at the top of the page, as 📄 PDF工房's."""
+    page.locator("#rich-markdown-case").select_option(path.partition('#')[2] or Path(path).stem)
 
 
 @pytest.fixture(scope="module")
@@ -1151,9 +1148,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        menu = page.locator('#tools-chrome [data-menu="open"]')
-        menu.locator("> summary").click()
-        menu.locator('[data-chrome-choice="note"]').select_option("document-library")  # 📚 a shipped note with one article, shown in the live frame
+        page.locator("#rich-markdown-case").select_option("document-library")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -2326,13 +2321,13 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert evidence["assets"][name]["sha256"] == manifest["sha256"]
                 evidence["assets"][name]["gzip_bytes"] = manifest["gzip_bytes"]
         # Preset selection must not silently replace a draft, even while a file is loading.
-        preset = page.locator('#tools-chrome [data-chrome-choice="note"]')   # 📚 in 📂, as the visitor finds it
+        preset = page.locator("#rich-markdown-case")   # 📚 at the top of the page, as the visitor finds it
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
         open_document(page, "docs/site.md#document-library")
         expect(box).to_have_value(draft)
-        expect(preset).to_have_value("choose-document")
+        expect(preset).to_have_value("")   # ✏️ the draft came from no document of the library
         page.evaluate("""() => {
             const original = File.prototype.arrayBuffer;
             File.prototype.arrayBuffer = function () {

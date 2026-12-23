@@ -2590,7 +2590,7 @@ words[14]{name,text}:
   preview,立体プレビュー
   source,メッシュ TOON / JSON
   apply,▶️ プレビュー更新
-  sample,四角錐の TOON 例
+  sample,🔺 四角錐
   open,📂 メッシュ TOON / JSON
   save,💾 メッシュ TOON
   ready,描画中…
@@ -2845,7 +2845,9 @@ hints[5]{target,title,text}:
 
 ## 📝 原稿の例
 
-開いたときの 📝 原稿です。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+工房の上の「📚 ライブラリから選択」で開く 📝 原稿です（この節は工房の下には出しません）。`### ` の行がプルダウンの名前で、最初のものを開いた状態で始まります。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+
+### 🎬 3場面の紹介
 
 ````markdown
 # 🎬 動画・GIF工房|1500
