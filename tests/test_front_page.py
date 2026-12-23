@@ -3533,8 +3533,36 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     chrome.locator("[data-lang]").select_option("ja")
     expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
     expect(page.locator("#projects h2")).to_contain_text("リポジトリ")
+    # The notification uses the same head-slot menu and touch target as other chrome tools.
+    bell = header.locator('details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
+    expect(bell.locator("summary")).to_be_visible()
+    expect(bell.locator("summary")).to_have_attribute("aria-label", "通知")
+    expect(page.locator(".ui-search-bell")).to_have_count(0)
+    bell.locator("summary").click()
+    row = bell.locator('a[href^="./tools/#"]').first
+    if row.count():
+        expect(row).to_be_visible()
+        assert row.inner_text().startswith(("⏳", "🔄", "✅"))
+        target = row.get_attribute("href").split("#", 1)[1]
+        row.click()
+        page.wait_for_url(f"**/tools/#{target}")
+    else:
+        expect(bell.locator(".ui-world-panel")).to_contain_text("通知はありません")
 
     page.goto("/tools/#listen-compose")
+    bell = header.locator('details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
+    expect(bell.locator("summary")).to_be_visible()
+    bell.locator("summary").click()
+    row = bell.locator('a[href^="#"]').first
+    if row.count():
+        expect(row).to_be_visible()
+        target = row.get_attribute("href")
+        row.click()
+        page.wait_for_url(f"**/tools/{target}")
+        page.evaluate("window.location.hash = '#listen-compose'")
+        page.wait_for_function("uiViews.current === 'listen-compose'")
+    else:
+        expect(bell.locator(".ui-world-panel")).to_contain_text("通知はありません")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     lyrics = page.get_by_label("歌詞メモ", exact=True)
