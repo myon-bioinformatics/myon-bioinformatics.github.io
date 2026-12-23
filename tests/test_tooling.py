@@ -579,6 +579,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
+        'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)

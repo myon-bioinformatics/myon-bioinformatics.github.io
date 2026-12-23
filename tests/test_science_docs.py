@@ -6,6 +6,7 @@ import struct
 from pathlib import Path
 
 import markdown as md
+import pytest
 
 from tools import rich_markdown
 
@@ -271,3 +272,25 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
         takes = inspect.signature(build).parameters
         assert not set(takes) - ticked("|".join(rows[kind])), kind
         assert ticked(rows[kind][2]) & set(takes) == {name for name, one in takes.items() if one.default is one.empty}, kind
+
+
+def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
+    """🕸️ ``onto`` is ONTO's typed graph in TOON: ONTO's ``build_graph`` refuses a repeated id or a dangling edge, ``focus``
+    keeps ONTO's ``slice_graph`` neighbourhood, and what is left is ascii_artist's card diagram in HTML and in the terminal.
+    The handbook shows both forms drawn."""
+    graph = ("```toon\nonto:\n  title: 果物\n{focus}  nodes[3]{{id,type,name}}:\n    apple,Food,りんご\n    orange,Food,みかん\n"
+             "    fruit,Class,果物\n  edges[2]{{source,relation,target}}:\n    apple,is_a,fruit\n    {last}\n```\n")
+    whole = rich_markdown.render_fragment(graph.format(focus="", last="orange,is_a,fruit"), build_time={})
+    assert "ascii-artist-card-diagram" in whole and all(word in whole for word in ("りんご", "みかん", "Food", "is_a"))
+    near = rich_markdown.render_fragment(graph.format(focus="  focus: apple\n", last="orange,is_a,fruit"), build_time={})
+    assert "りんご" in near and "果物" in near and "みかん" not in near
+    text = rich_markdown.render_terminal(graph.format(focus="", last="orange,is_a,fruit"), color=False, width=60)
+    assert "りんご · is_a" in text and "Class" in text and "\x1b" not in text
+    for refused in (graph.format(focus="", last="orange,is_a,ghost"),
+                    graph.format(focus="", last="orange,is_a,fruit").replace("orange,Food", "apple,Food"),
+                    graph.format(focus="  depth: 2\n", last="orange,is_a,fruit"),
+                    graph.format(focus="  focus: nobody\n", last="orange,is_a,fruit")):
+        with pytest.raises(ValueError):
+            rich_markdown.render_fragment(refused, build_time={})
+    handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    assert handbook.count("```toon\nonto:") == 2 and "| `onto` |" in handbook

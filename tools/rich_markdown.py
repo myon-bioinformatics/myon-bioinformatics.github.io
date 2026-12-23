@@ -987,6 +987,9 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows))
 
+    def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
+        return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
+
     def illustration(name, value):
         scenes = _studio_scenes(name, value)
         if not studio:
@@ -995,7 +998,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds,
@@ -1426,6 +1429,8 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed)
     def hints(rows):   # 💡 the same table as in the editor
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
+    def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
+        return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed)
     def illustration(name, value):
         try:
             return "\n".join(alt for _, alt in _studio_slides(_studio_scenes(name, value)))
@@ -1433,7 +1438,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
             return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, **_studio_renderers(md, illustration)},
+        kinds={"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)},
         color=color, width=width,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
@@ -1799,6 +1804,7 @@ def panel(ui):
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
+    room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
@@ -1854,6 +1860,36 @@ def _ffss_engine():
     elif [Path(path).resolve() for path in package.__path__] != [folder.resolve()]:
         raise RuntimeError("🪄 another fluidlib is already loaded")
     return importlib.import_module("fluidlib.moniac_engine")
+
+
+@functools.cache
+def _onto_graphs():
+    """🕸️ ONTO's ``knowledgegraph`` from vendor/ontolib (pinned in vendor.lock.json), or the room's copy beside this file."""
+    path = ROOT / "vendor/ontolib/knowledgegraph.py"
+    return _module("rich_markdown_onto", path if path.is_file() else Path(__file__).resolve().with_name("ontolib") / "knowledgegraph.py")
+
+
+def onto_markdown(value):
+    """🕸️ One ``onto`` value as Markdown＋TOON. ONTO checks the typed graph (unique ids, no dangling edge) and, with
+    ``focus``, keeps that node's neighbourhood (``slice_graph``); ascii_artist draws what is left as its card ``diagram``.
+    Nothing is inferred here: a node's card is its name and type, an edge's label its relation, in the order written."""
+    if not isinstance(value, dict) or set(value) - {"title", "caption", "nodes", "edges", "focus", "depth", "direction", "relations"}:
+        raise ValueError("🕸️ onto takes title, caption, nodes, edges, focus, depth, direction and relations")
+    graphs = _onto_graphs()
+    graph = graphs.build_graph(value.get("nodes"), value.get("edges"))
+    if set(value) & {"depth", "direction", "relations"} and "focus" not in value:
+        raise ValueError("🕸️ depth, direction and relations narrow the graph around focus")
+    if "focus" in value:
+        graph = graphs.slice_graph(graph, value["focus"], depth=value.get("depth", 1),
+                                   direction=value.get("direction", "both"), relations=value.get("relations"))
+    diagram = {"title": value.get("title") or "onto", "layout": "cards",
+               "nodes": [{"id": node["id"], "label": str(node.get("name") or node["id"]),
+                          **({"note": str(node["type"])} if node.get("type") else {}),
+                          **({"tone": "accent"} if node["id"] == value.get("focus") else {})} for node in graph["nodes"]],
+               "edges": [{"source": edge["source"], "target": edge["target"],
+                          **({"label": str(edge["relation"])} if edge.get("relation") else {})} for edge in graph["edges"]],
+               **({"caption": value["caption"]} if value.get("caption") else {})}
+    return "```toon\n" + _toon_codec().dumps({"diagram": diagram}) + "\n```\n"
 
 
 def ffss_markdown(value):
