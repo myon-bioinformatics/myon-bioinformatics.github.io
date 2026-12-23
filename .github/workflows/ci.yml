@@ -287,25 +287,6 @@ jobs:
           sparse-checkout: |
             fluidlib/__init__.py
             fluidlib/spring_launch_verlet.py
-      # 📱 Manifest, icons, start_url, tool-page shortcuts.
-      # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
-      - name: Check home-screen shortcuts in Chromium
-        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
-        run: python -m pytest tests/test_site.py -k "home_screen" -q
-      # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
-      - name: Check the cross-repo chat in Chromium
-        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
-        run: python -m pytest tests/test_site.py -k chat_in_chromium -q
-      # 📝 The editing page styles typed badges and captioned figures and keeps them inside 320px/360px.
-      - name: Check the rich Markdown editing page in Chromium
-        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
-        run: python -m pytest tests/test_rich_markdown_notation_css.py -k in_chromium -q -rs
-      # 🎨 A badge or a tone reads at WCAG AA (4.5:1) on every theme, in the light and the dark preference; no Chromium here fails the test instead of skipping it.
-      - name: Check the rich Markdown badge and tone contrast in Chromium
-        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
-        env:
-          PORTFOLIO_REQUIRE_CHROMIUM: "1"
-        run: python -m pytest tests/test_rich_markdown_tone_contrast.py -k in_chromium -q -rs
       - name: Checkout current Ironmate Office inputs
         if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -380,22 +361,28 @@ jobs:
       # and were two thirds of the front page's queue, so each level is its own process, named by explicit nodeid
       # (as-written's hyphen is unsafe in a -k expression): with the front page's -k complement every test runs
       # exactly once, and a renamed test or level selects nothing and fails. Seven Chromium processes on one runner's
-      # four cores stretched each other, so the five levels run on the levels lane's runner and the front page and
-      # the maps on the front lane's; the evidence arrives as portfolio-browser-evidence-levels and -front.
+      # four cores stretched each other, so the five levels run on the levels lane's runner and the front page, the maps
+      # and the home screen / chat / rich Markdown pages on the front lane's (three front page rounds, the maps and that one); the evidence
+      # arrives as portfolio-browser-evidence-levels and -front.
       - parallel:
-          # 🧵 The front page's complement is two rounds of one seeded partition (NagoyAction, the gate's checkout): every test once,
-          # about half the module's time each, side by side with the maps. The sentinel watches the first round.
-          - name: Check the front page in Chromium (1 of 2)
+          # 🧵 The front page's complement is three rounds of one seeded partition (NagoyAction, the gate's checkout): every test once,
+          # about a third of the module's time each, side by side with the maps. The sentinel watches the first round.
+          - name: Check the front page in Chromium (1 of 3)
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
             # 🐺 A hang is stopped at 1200 s, before the 30-minute job limit, with its last words kept; the exit code is pytest's.
-            run: python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 1200 --summary --junit reports/front-complement.xml --report-json reports/sentinel/sentinel.json --facts-json reports/sentinel/sentinel-facts.json --require "finishes=timed_out == false" --require "not_hung=hung == false" --expect "keeps_talking=longest_silence_seconds < 300" -- python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 2 --localci-round 1 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement.xml
-          - name: Check the front page in Chromium (2 of 2)
+            run: python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 1200 --summary --junit reports/front-complement.xml --report-json reports/sentinel/sentinel.json --facts-json reports/sentinel/sentinel-facts.json --require "finishes=timed_out == false" --require "not_hung=hung == false" --expect "keeps_talking=longest_silence_seconds < 300" -- python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 1 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement.xml
+          - name: Check the front page in Chromium (2 of 3)
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 2 --localci-round 2 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement-2.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 2 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement-2.xml
+          - name: Check the front page in Chromium (3 of 3)
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            env:
+              PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 3 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement-3.xml
           - name: Check the tool pages at the bare manuscript level in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10
@@ -411,6 +398,17 @@ jobs:
           - name: Check the tool pages at the everything manuscript level in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[everything]" -q --durations=10
+          # 📱💬📝🎨 One process beside the front page: home-screen shortcuts (manifest, icons, start_url, tool-page shortcuts;
+          # test-results/home-screen/home-screen-shortcut-<UTC>.gif), the cross-repo chat (Pyodide from jsDelivr runs scripts/chat.py
+          # with the pinned modules; test-results/chat/chat-conversation-<UTC>.gif), the rich Markdown editing page (typed badges and
+          # captioned figures inside 320px/360px) and its badge and tone contrast (WCAG AA on every theme, light and dark; no Chromium
+          # fails instead of skipping). The selection is the four former steps' own, -k for -k.
+          - name: Check the home screen, the chat and the rich Markdown pages in Chromium
+            if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
+            env:
+              PORTFOLIO_REQUIRE_CHROMIUM: "1"
+            run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"
+          # 📍 The map tool alone (links, pins, ranges, share menu and its GIF); the world's own display checks run on the levels lane.
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10

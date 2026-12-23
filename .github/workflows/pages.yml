@@ -196,8 +196,25 @@ jobs:
       - name: 🔤 Every page and Plotly figure asks for Meiryo first
         run: python3 -S .test-deps/btk-font/btklib/check_font_family.py _site
 
+      # 🎼 Tone (with its recordings) and archify's viewer come out byte for byte the same from one MAKIMONO pin, so they are built
+      # once per pin: the pinned builder's own files (and the pipeline) are the cache key, and every run copies the kept build
+      # into the site before the rest of the pipeline.
+      - name: Restore Tone and archify built from the pinned MAKIMONO
+        id: pinned-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .test-deps/pinned-modules
+          key: pages-tone-archify-${{ hashFiles('.test-deps/makimono/tools/build/browser-modules/*.py', '.test-deps/makimono/tools/build/browser-modules/*.json', '.test-deps/makimono/tools/build/browser-modules/*.mjs', 'pipelines/pages-browser-modules.toml') }}
+
+      - name: Build Tone and archify once for this pin
+        if: steps.pinned-modules.outputs.cache-hit != 'true'
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer -v assets=.test-deps/pinned-modules
+
+      - name: Put the pinned Tone and archify into the site
+        run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/
+
       - name: Build Composition Studio and deliver molecule and flow modules
-        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --from tone
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly numpy-ts gifenc
       # 📦 Reuse this staged build for the per-browser clipboard jobs.
       - name: Upload the staged site for the clipboard regression
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
