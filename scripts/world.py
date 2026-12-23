@@ -6910,12 +6910,12 @@ def record(out, names=None, *, chrome=None, width=None, force=False, browser=Non
 
     ``browser`` is an already running Playwright Chromium (the browser tests share theirs); otherwise one is launched and closed here.
     """
-    from btklib.gif_recorder import GifCamera, encode_gif, gif_targets, launch_chromium
-
     names = list(names or SCENES)
     unknown = [n for n in names if n not in SCENES]
     if unknown:
         raise ValueError("unknown scene: " + ", ".join(unknown) + " (have " + ", ".join(SCENES) + ")")
+    from btklib.gif_recorder import GifCamera, encode_gif, gif_targets, launch_chromium
+
     out = Path(out)
     stems = {n: f"{SCENES[n].world}-{n}" for n in names}
     paths = gif_targets(out, stems.values(), prefix=prefix, suffix=suffix, run_details=run_details, force=force, root=ROOT)
@@ -6955,9 +6955,19 @@ def main(argv=None):
     commands.add_parser("icons", help="print the decoded TOON icon registry as JSON for QueRyu emoji --use")
     rec = commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome")
     if raw_argv and raw_argv[0] == "record":
+        # --only is checked before BrowserTestKit, so a bad scene is refused even when the kit is absent.
+        rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
+        if "--only" in raw_argv:
+            only_at = raw_argv.index("--only") + 1
+            chosen = []
+            while only_at < len(raw_argv) and not raw_argv[only_at].startswith("-"):
+                chosen.append(raw_argv[only_at])
+                only_at += 1
+            unknown = [name for name in chosen if name not in SCENES]
+            if unknown:
+                parser.error("argument --only: invalid choice: " + ", ".join(unknown))
         from btklib.gif_recorder import add_gif_arguments
         add_gif_arguments(rec)
-        rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
         rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
         rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
     args = parser.parse_args(raw_argv)
