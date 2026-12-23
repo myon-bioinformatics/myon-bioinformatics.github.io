@@ -299,37 +299,40 @@ _NOTIFICATION_JS = """
 const bell = [...document.querySelectorAll('[data-ui-chrome] > .ui-world-tools > details')].find(menu => menu.querySelector('summary')?.textContent === '🔔');
 if (bell) {
   const panel = bell.querySelector('.ui-world-panel'), heading = document.createElement('p'), list = document.createElement('ul');
-  heading.textContent = '処理状況'; list.className = 'ui-world-rows'; list.dataset.notificationOperations = ''; list.setAttribute('aria-live','polite');
+  const ja = () => bell.closest('[data-ui-chrome]').lang === 'ja';
+  const localize = () => { heading.textContent = ja() ? '処理状況' : 'Running operations'; };
+  localize(); list.className = 'ui-world-rows'; list.dataset.notificationOperations = ''; list.setAttribute('aria-live','polite');
   panel.append(heading,list);
   const states = {doing:'🔄',done:'✅',failed:'⚠️',cancelled:'⏹️',blocked:'⛔'};
   const progress = bar => bar && bar.hasAttribute('value') && Number.isFinite(bar.value) && Number.isFinite(bar.max) && bar.max > 0 ? bar.value + ' / ' + bar.max : '';
   const sources = () => [...document.querySelectorAll('[data-ui-operation], [data-ui-busy]')].filter(node=>!bell.contains(node));
   const label = node => {
     const view = node.closest('[data-ui-view]');
-    return view?.dataset.title || view?.id || '横断チャット';
+    return (ja() ? view?.dataset.title : null) || view?.id || (ja() ? '横断チャット' : 'Cross-repo chat');
   };
   const draw = () => {
     const rows = [];
     for (const node of sources()) {
       const state = node.dataset.uiOperationState || (node.dataset.uiBusy === 'on' ? 'doing' : '');
       if (!Object.hasOwn(states,state)) continue;
-      const name = node.dataset.uiOperation || node.dataset.uiBusyLabel || label(node);
+      const name = (ja() ? node.dataset.uiOperation || node.dataset.uiBusyLabel : node.dataset.uiOperationEn) || label(node);
       const number = node.dataset.uiOperationProgress || progress(node.querySelector('progress'));
       rows.push(states[state]+' '+name+(number?' · '+number:''));
     }
     const chat = document.querySelector('[data-chat-progress]:not([hidden])');
     if (chat) {
       const number = progress(chat);
-      rows.push('🔄 横断チャット'+(number?' · '+number:''));
+      rows.push((ja()?'🔄 横断チャット':'🔄 Cross-repo chat')+(number?' · '+number:''));
     }
-    if (!rows.length) rows.push('実行中・直近の処理はありません');
+    if (!rows.length) rows.push(ja()?'実行中・直近の処理はありません':'No active or recent operations');
     if (list.children.length === rows.length && rows.every((text,n)=>list.children[n].textContent===text)) return;
     list.replaceChildren(...rows.map(text=>Object.assign(document.createElement('li'),{textContent:text})));
   };
   const observer = new MutationObserver(draw);
   const watch = () => {
     observer.disconnect();
-    if (!bell.open) return;
+    localize();
+    if (!bell.open) { list.replaceChildren(); return; }
     for (const node of sources()) observer.observe(node,{attributes:true,subtree:true,attributeFilter:['data-ui-operation-state','data-ui-operation-progress','data-ui-busy','value','max']});
     const chat = document.querySelector('[data-chat-status]')?.parentElement;
     if (chat) observer.observe(chat,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','value','max']});
@@ -337,6 +340,7 @@ if (bell) {
   };
   bell.addEventListener('toggle',watch);
   document.addEventListener('ui-chrome-view',watch);
+  document.addEventListener('ui-lang',watch);
   if (bell.open) watch();
 }
 }

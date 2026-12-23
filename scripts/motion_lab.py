@@ -102,7 +102,7 @@ EDITOR_HTML = """
   <div class="ui-studio-row" id="video-transport">
     <button class="ui-button" type="button" id="video-play">{play}</button>
     <button class="ui-button" type="button" id="video-stop">{stop}</button>
-    <button class="ui-button" type="button" id="video-export" data-ui-operation="動画・GIF工房：書き出し" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
+    <button class="ui-button" type="button" id="video-export" data-ui-operation="動画・GIF工房：書き出し" data-ui-operation-en="Video and GIF workshop: export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
     <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
