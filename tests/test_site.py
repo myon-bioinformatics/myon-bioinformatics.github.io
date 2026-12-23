@@ -3611,6 +3611,50 @@ OPEN_API_ANSWERS = {    # 🌐 what each keyless API answers (its documented sha
 
 
 @needs_lab
+def test_workshop_evidence_uses_existing_mcp_with_partial_lookup(mcp_session):
+    requested = []
+
+    def fetch(url):
+        if url.startswith('lab/'):
+            return _lab_fetch(url)
+        requested.append(url)
+        if 'action=wbsearchentities' in url:
+            return json.dumps(OPEN_API_ANSWERS['action=wbsearchentities'])
+        return _lab_fetch(url)
+
+    rows = json.loads(CHAT.workshop_evidence('Exampleville', 'en', fetch))
+    assert [row['status'] for row in rows] == ['found', 'found']
+    assert rows[0]['sources'][0]['url'] == 'https://en.wikipedia.org/wiki/Exampleville'
+    assert 'mock municipality' in rows[0]['sources'][0]['excerpt']
+    assert rows[0]['sources'][0]['scope'] == 'lead'
+    # Wikipedia's existing cache may already contain this fixture; Wikidata still goes through MCP.
+    assert requested and all('Exampleville' in url for url in requested)
+    matched = json.loads(CHAT.workshop_evidence('Exampleville', 'en', fetch, context_terms=['Climate']))
+    assert matched[0]['sources'][0]['scope'] == 'term_match'
+    assert 'Climate' in matched[0]['sources'][0]['excerpt']
+    assert all('Climate' not in url for url in requested)
+
+    assert rows[1]['sources'][0]['url'] == 'https://www.wikidata.org/wiki/Q6607'
+    calls = [row['message']['params'] for row in CHAT._STATE['trace']
+             if row['event'] == 'mcp/request' and row['message'].get('method') == 'tools/call']
+    assert calls == [
+        {'name': 'fetch_wikipedia_article', 'arguments': {'title': 'Exampleville', 'lang': 'en'}},
+        {'name': 'search_wikidata', 'arguments': {'query': 'Exampleville', 'lang': 'en'}},
+    ] * 2
+
+    def offline(url):
+        if 'action=wbsearchentities' in url:
+            raise OSError('offline')
+        return fetch(url)
+
+    partial = json.loads(CHAT.workshop_evidence('Exampleville', 'en', offline))
+    assert partial[0]['sources'] == rows[0]['sources']
+    assert partial[1]['status'] == 'unavailable' and partial[1]['sources'] == []
+    with pytest.raises(ValueError):
+        CHAT.workshop_evidence('x' * 81, 'ja', fetch)
+
+
+@needs_lab
 def test_chat_mcp_wraps_keyless_apis_into_markdown_and_records(mcp_session):
     """🌐 The lab's keyless readers (adapters/keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
     🔗 oEmbed (the provider from oembed.com's registry by the shape of the URL), 🕸️ Wikidata (search, and an item with what it is an instance and a subclass of, labelled by a second

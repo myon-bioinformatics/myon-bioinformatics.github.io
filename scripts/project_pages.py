@@ -1306,6 +1306,13 @@ const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { keep(); talk.open = true; opened(); inbox(); });
+// The judgment workshop shares this exact MCP room; only the explicitly selected term is sent.
+document.addEventListener("ui-workshop-evidence", event => {
+  const {term, lang, terms, resolve, reject} = event.detail ?? {};
+  if (typeof term !== "string" || typeof resolve !== "function" || typeof reject !== "function") return;
+  event.preventDefault();
+  python("workshop_evidence", [term, lang], {context_terms: terms}).then(value => resolve(JSON.parse(value)), reject).catch(reject);
+});
 // The chat owns report consultation. Its lazily mounted PSWB reader stays local.
 document.addEventListener("click", async event => {
   const button = event.target.closest('[data-report-chat-share]');
