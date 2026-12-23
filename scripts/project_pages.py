@@ -915,7 +915,8 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_onl
             nonlocal fetcher
             if fetcher is None:
                 queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
-                fetcher = queryu.PoliteFetcher(None)
+                # ⏱ Pinned commits on raw.githubusercontent.com: no 3 s pause between files (51 GIFs were 2.5 min of waiting).
+                fetcher = queryu.PoliteFetcher(None, wait=0)
             return fetcher.get_bytes(url, url, 'guide-demos', max_bytes=limit, media_type=media_type)
     target = output / GUIDE_DEMO_RECEIPT
     target.parent.mkdir(parents=True, exist_ok=True)
