@@ -1190,7 +1190,11 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
         event.preventDefault(); event.stopImmediatePropagation();
-        event.detail.resolve(JSON.stringify(event.detail.input));
+        const snapshot = JSON.stringify(event.detail.input);
+        if (window.holdEvidenceToon && event.detail.input.research?.results.length === 2) {
+          window.holdEvidenceToon = false;
+          window.releaseEvidenceToon = () => event.detail.resolve(snapshot);
+        } else event.detail.resolve(snapshot);
       }, true);
     """)
     page.set_viewport_size({"width": width, "height": 848})
@@ -1279,6 +1283,25 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(page.locator("#search-evidence-list a")).to_have_count(0)
     expect(candidate_view).to_be_hidden()
     assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["カメ", "ja"], ["平均寿命", "ja"], ["遅延", "ja"]]
+    # Cancellation while the first result's TOON write is in flight must also
+    # prevent a not-yet-dispatched second term, not just discard its result.
+    concepts.fill("第一\n未送信")
+    page.evaluate("window.holdEvidenceToon = true")
+    page.locator("#search-evidence").click()
+    page.wait_for_function("typeof window.releaseEvidenceToon === 'function'")
+    sent = page.evaluate("window.evidenceTerms")
+    assert sent[-1] == ["第一", "ja"]
+    bell.locator("summary").click()
+    expect(overview).to_contain_text("🔄 多角的判断工房：根拠検索 · 1 / 2")
+    bell.locator("summary").click()
+    draft.fill("別の質問")
+    bell.locator("summary").click()
+    expect(overview).to_contain_text("⏹️ 多角的判断工房：根拠検索 · 1 / 2")
+    bell.locator("summary").click()
+    page.evaluate("async () => { window.releaseEvidenceToon(); await new Promise(resolve => setTimeout(resolve, 0)); }")
+    assert page.evaluate("window.evidenceTerms") == sent
+    expect(page.locator("#search-evidence-list a")).to_have_count(0)
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).research === null")
     # The same operation replaces its previous terminal state, rather than accumulating history.
     concepts.fill("成功")
     page.locator("#search-evidence").click()

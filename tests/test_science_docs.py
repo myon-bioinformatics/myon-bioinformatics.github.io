@@ -294,3 +294,26 @@ def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
             rich_markdown.render_fragment(refused, build_time={})
     handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
     assert handbook.count("```toon\nonto:") == 2 and "| `onto` |" in handbook
+
+
+def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -> None:
+    import pytest
+
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    example = re.search(r'^\x60\x60\x60toon\npanel:\n  title: グリッドと個数の合成\n.*?^\x60\x60\x60$', source, re.M | re.S)
+    assert example
+    html = rich_markdown.render_fragment(example[0], build_time={}, raw_html=True)
+    for kind in ("ascii-artist-panel", "ascii-artist-grid", "aa-icons"):
+        assert f'class="{kind}"' in html
+    assert "language-toon" not in html
+    codec = rich_markdown._toon_codec()
+    cases = (
+        ({"panel": {"title": "x", "figures": [{"matrix": [[1]]}]}}, "invalid figure kind"),
+        ({"grid": {"matrix": [[1]], "show_labels": True}}, "show_labels requires"),
+        ({"grid": {"matrix": [[1]], "items": [{"value": 1, "char": "A", "color": "#123456"}],
+                   "colors": [["#123456"]]}}, "mutually exclusive"),
+    )
+    for record, error in cases:
+        with pytest.raises(ValueError, match=error):
+            rich_markdown.render_fragment("\x60\x60\x60toon\n" + codec.dumps(record) + "\n\x60\x60\x60",
+                                          build_time={}, raw_html=True)

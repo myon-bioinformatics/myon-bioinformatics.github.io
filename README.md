@@ -130,6 +130,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
+| 🧱 テトリス風盤面 | 記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation | [開く](https://myon-bioinformatics.github.io/tools/#tetris-board) |
 | ✏️ バーチャル・マジックスケッチ | 左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [開く](https://myon-bioinformatics.github.io/tools/#etch-sketch) |
 | ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
 <!-- /🧰 tools -->
@@ -436,7 +437,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 [`tools/#listen-compose`](https://myon-bioinformatics.github.io/tools/#listen-compose) は、`scripts/listen_lab.py` が作る 16 個の試験音（〰️ 正弦波 440 Hz・🎹 A メジャーコード・🌫️ シード固定のノイズ・🔇 前後が無音の 440 Hz の 4 音 × 無加工・LPF 800 Hz・HPF 2000 Hz・BPF 440 Hz）を `<audio>` と ▶ ボタンで聴き比べるパネルです。自動再生はしません。▶ を押したときだけ、一度に 1 音だけ鳴ります。主周波数・peak / rms（dBFS）・無音区間は `clips.json` の値を丸めずに表示します。
 
-- 計算は `vendor/ssislib`（SciSeqInfSuites）の `wave.sample_wave` と `signal`（固定SHA）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
+- 計算は `vendor/ssislib`（SciSeqInfSuites）の `wave.sample_wave` と `signal`（固定SHA）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/draglib/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - 指標とスペクトルは、書き出したPCM WAVをSSISの `read_wav` で再読して計算します。`clips.json` に音源の生成引数・乱数seed・フィルタQ・無音判定・窓とDFTの条件を残すので、同じ `vendor.lock.json` の実装と実行環境で音と解析値を再生成できます。振幅スペクトルだけから元の波形を復元する機能ではありません。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`scripts/listen_lab.py:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。

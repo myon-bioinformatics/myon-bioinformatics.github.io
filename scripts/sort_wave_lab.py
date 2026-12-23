@@ -1,4 +1,4 @@
-"""🧰 PySaiyanWeBoo's Canvas demos, each hosted as a 🧰 Tools panel: 🔺 Pyramid Sort Wave (#607) and ✏️ Etch A Sketch (#685).
+"""🧰 PySaiyanWeBoo's Canvas demos, each hosted as a 🧰 Tools panel: 🔺 Pyramid Sort Wave (#607), 🧱 Tetris-style board, and ✏️ Etch A Sketch (#685).
 
 Each demo is its canonical owner's module (``pswlib.pyramid_sort_wave.pyramid_sort_wave_html``, PySaiyanWeBoo #552/#568,
 replaying the sort traces of FFSS's ``pyramid_sort_wave_ffss.run_experiment`` vendored at ``vendor/`` (#684);
@@ -45,6 +45,25 @@ def pyramid_panel(ui):
         return demo[:start] + '<h2 class="psw-title" data-psw-title>' + demo[start + len(heading):end] + "</h2>" + demo[end + 5:]
 
     return _panel(ui, "pyramid-sort-wave", make)
+
+
+def tetris_panel(ui):
+    """🧰 The 🧱 card's maker: PSWB replays the FFSS tetris-board/v1 record vendored at vendor/."""
+    import json
+    from pswlib.tetris_board import tetris_board_html
+
+    def make(title, _words):
+        # 🧱 FFSS records the frames; the Canvas only draws them and loops.
+        trace = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
+        demo = tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace)
+        heading = '<h1 class="tb-title" data-tb-title>'
+        if demo.count(heading) != 1:
+            raise ValueError("PySaiyanWeBoo's tetris_board_html changed its board heading")
+        start = demo.index(heading)
+        end = demo.index("</h1>", start)
+        return demo[:start] + '<h2 class="tb-title" data-tb-title>' + demo[start + len(heading):end] + "</h2>" + demo[end + 5:]
+
+    return _panel(ui, "tetris-board", make)
 
 
 def etch_panel(ui):

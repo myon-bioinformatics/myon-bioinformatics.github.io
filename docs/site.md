@@ -136,7 +136,7 @@ projects[21]:
     topics[3]: baseball,hypothesis-testing,rule-search
   - name: DRAgoWing
     emoji: 🐉
-    desc: "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by the parent's standard-library plotly_min (no browser) and no Python plotting libraries."
+    desc: "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by its own standard-library plotly_min (no browser) and no Python plotting libraries."
     topics[3]: baseball,visualization,plotly
   - name: NagoyAction
     emoji: 🏭
@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[16]{id,in,title,text,text_en}:
+tools[17]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
@@ -239,9 +239,10 @@ tools[16]{id,in,title,text,text_en}:
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
+  tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
   search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
-words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -257,13 +258,14 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   listen-compose,音楽工房,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
+  tetris-board,テトリス風盤面,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   search,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[15]{tool,from}:
+pages[16]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,PySaiyanWeBoo Ironmate
@@ -277,6 +279,7 @@ pages[15]{tool,from}:
   listen-compose,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,PySaiyanWeBoo
+  tetris-board,PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   search,PySaiyanWeBoo markdown
 progress[1]{tool,state}:
@@ -1982,6 +1985,24 @@ clock:
   title: 開始時刻
 ```
 
+#### `graph`：関係図・遷移図（矢印の太さ）
+
+`edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。
+
+```toon
+graph:
+  nodes[3]: a,b,c
+  edges[4]:
+    - [2]: a,a
+    - [2]: a,b
+    - [2]: b,c
+    - [2]: c,a
+  directed: true
+  edge_labels[4]: 90%,10%,100%,50%
+  edge_widths[4]: 7.2,0.8,8,4
+  title: 遷移の確率
+```
+
 #### `matrix`：ヒートマップ
 
 ```toon
@@ -2004,6 +2025,18 @@ needle:
   hi: 100
   title: 進み具合
   unit: "%"
+```
+
+#### `pie`：円グラフ・ドーナツ
+
+`hole` を 0 より大きくするとドーナツになります。背景は透明です。
+
+```toon
+pie:
+  labels[3]: 開発,レビュー,会議
+  values[3]: 5,3,2
+  hole: 0.4
+  title: 時間の割合
 ```
 
 #### `series`：折れ線（1系列）
@@ -2626,9 +2659,9 @@ slides[2]:
 | └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100）、`threshold`、`display`、`active`、`chosen`、`items`（1〜8） |
 | └ `edges` の1件 | `source`・`target` | `label`、`style`、`tone`、`return`、`limit`（1〜99）、`skip` |
 | └ `boxes` の1件 | `label`・`members`（1〜16） | `tone` |
-| `grid` | `matrix` | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
+| `grid` | `matrix`（長方形、各辺64まで） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
 | └ `items` の1件 | `value`・`char`（半角1文字）・`color` | `label`、`note`、`glyph` |
-| `panel` | `title`・`figures`（1〜8、1件は `grid` と同じ項目） | `columns`（1〜4）、`formula`、`caption` |
+| `panel` | `title`・`figures`（1〜8、各項目は部品名1つをキーとする。panel の入れ子不可） | `columns`（1〜4）、`formula`、`caption` |
 | `set-relation` | `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） | `caption` |
 | `card-board` | `title`・`cards`（1〜16） | `caption`、`legend`（8まで）、`columns`（1〜4）、`table`、`layout`（`grid`・`rows`）、`numbered`、`tags`（8まで）、`footer`、`groups`（1〜16） |
 | └ `cards` の1件 | `id`・`title`・`lines`（1〜3） | `badge`、`badge_tone`、`diagram`（`layout: strip` のもの）、`ui-mock`、`facts`、`href` |
@@ -2682,6 +2715,24 @@ slides[2]:
 | `lines` | `count`（1〜6） | |
 | `image` | | `text`、`broken` |
 
+`grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
+
+```toon
+panel:
+  title: グリッドと個数の合成
+  figures[2]:
+    - grid:
+        matrix[1]:
+          - [1]: 1
+    - icon-array:
+        title: 個数
+        icon: ●
+        total: 1
+        lit: 1
+```
+
+[子の構造（PSWB）](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/4b869ce4ac646c2e0e5a77cf8bfce07f89602751/pswlib/render_market.py#L357-L377)・[グリッドの条件（ascii_artist）](https://github.com/myon-bioinformatics/ascii_artist/blob/2d3b457a0a101c61462a32e8ef00a72784120944/ascii_artist.py#L3488-L3554)
+
 `text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80 です。
 
 | `art` | 必ず書く | 省ける |
@@ -2702,7 +2753,8 @@ slides[2]:
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
 | `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
-| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`）、`annotations` |
+| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`・横に並べる `group`）、`annotations` |
+| `pie` | `labels`・`values` | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`）、`sort`（`false`）、`annotations` |
 | `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`）、`x_guides`・`y_guides`（下・中央・上の3つ）、`point_labels`、`axes`、`annotations` |
 | `multi-series` | `series`（1件は `name`・`x`・`y`、省ける `mode`・`color`・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`、`axes`、`annotations` |
 | `gif-series` | `series` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`frames`（24）、`delay_cs`（8）、`smear`（`false`）、`highlights` |
@@ -2710,7 +2762,7 @@ slides[2]:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
 | `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
@@ -3178,7 +3230,7 @@ app: chat
 
 | 操作 | できること |
 | --- | --- |
-| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 🤖 のボタンでも打てる |
+| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 のボタンと「機能・オプション」から選べる |
 | 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
 | 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
 | 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL を探し、中身を表にまとめる |
@@ -4184,6 +4236,37 @@ hints[2]{target,title,text}:
 
 ---
 
+# 🧱 テトリス風盤面
+
+記録したミノが1行ずつ落ち、固定し、そろった行が消える。最後まで進むと、同じ記録を最初から繰り返す。盤面の規則はブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `tetris_board_ffss.record_playback()` が落下・固定・消去のコマを記録し、画面はそれを再生する。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.tetris_board.tetris_board_html()` が組み立て、このサイトは両方を置くだけで、ミノや消去の実装を持たない。
+
+```toon
+app: tetris-board
+words[1]{name,text}:
+  noscript,この再生には JavaScript が必要です。
+```
+
+幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| Play / Pause | 記録したコマを順に再生する。もう一度押すと止まる |
+| Restart | 最初のコマから再生し直す |
+| Speed | 再生の速さを変える |
+| ループ | 最後のコマのあと、同じ記録を最初から繰り返す |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#tetris-board-demo",🧱 盤面,ミノが落ちて固定し、横一列がそろうと消えます。
+  "#tetris-board-demo .tb-controls",🎛️ 操作,再生・やり直し・速さはこの列で切り替えます。
+```
+
+---
+
 # ✏️ バーチャル・マジックスケッチ
 
 左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.etch_sketch_ui.etch_sketch_html()` が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
@@ -4321,7 +4404,7 @@ hints[4]{target,title,text}:
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
 `book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
-`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。`typos` は入力ミスの例で、
+`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
 `test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
@@ -4404,7 +4487,7 @@ commands[18]:
     args: "WORDS [--repo R] [--kind K]"
     does: "リポジトリ横断で JSON / JSONL を探す（K: onto jsonl lock config test data）"
     book: "🔎 JSON / JSONL"
-    examples[4]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find TaxOntOy"
+    examples[8]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find --kind lock","/find --kind config","/find --kind test","/find --kind data","/find TaxOntOy"
   - name: "show"
     icon: "👀"
     args: "REPO/PATH"
@@ -4422,13 +4505,13 @@ commands[18]:
     args: "[y | n | ?]"
     does: "当てっこ。要素を質問し、最後に候補名を確認する。わからないときは ?"
     book: "🧬 オントロジー"
-    examples[1]: "/guess"
+    examples[5]: "/guess","/guess y","/guess n","/guess ?","/guess stop"
   - name: "olnm"
     icon: "🧷"
     args: "[ls | grep | like | show | calc | sections | net] …"
     does: "端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）"
     book: "🧷 OLNM"
-    examples[4]: "/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json"
+    examples[7]: "/olnm ls","/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json","/olnm sections","/olnm net"
   - name: "triage"
     icon: "🧯"
     args: "LOG"
@@ -4452,8 +4535,7 @@ commands[18]:
     args: "[--nli|--no-nli|--lite] TEXT"
     does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約491 MB）で短文を試す。判定モデルと通常モデルを解放し、道具・根拠取得は行わない。"
     book: "🧯 失敗 · 🤖 LLM"
-    chip: true
-    examples[2]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --no-nli ピカチュウのタイプは？"
+    examples[4]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類","/ask --no-nli ピカチュウのタイプは？","/ask --lite 一言で自己紹介して"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
   - name: "find"
@@ -4509,7 +4591,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[193]:
+words[199]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -4852,6 +4934,18 @@ words[193]:
     text: "⏳ 🐍 Loading Python (Pyodide)…"
   - name: "script_asleep_en"
     text: "💤 🐍 Python (Pyodide) loads when the chat opens"
+  - name: "page_command_picker"
+    text: "🧰 機能・オプション"
+  - name: "page_command_choice"
+    text: "機能"
+  - name: "page_command_example"
+    text: "オプション・例"
+  - name: "page_command_insert"
+    text: "入力欄へ"
+  - name: "script_command_replace"
+    text: "入力中の文章を選んだ例に置き換えますか？"
+  - name: "script_command_replace_en"
+    text: "Replace the draft with the selected example?"
   - name: "page_books"
     text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
   - name: "page_expect_compress"
@@ -4873,7 +4967,7 @@ words[193]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"

@@ -856,7 +856,7 @@ def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
     """Bundle only canonical providers, including MAKIMONO from the pinned PSWB package."""
     from importlib.resources import files as package_files
     files = {'dragowing.py': 'vendor/dragowing/dragowing.py',
-             'vendor/tools/stdlib_min/plotly_min.py': 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
+             'draglib/plotly_min.py': 'vendor/dragowing/draglib/plotly_min.py',
              **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'centroid.py', 'structure_tools.py')}}
     runtime = package_files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')
     return {'makimono_pyodide.py': runtime,
@@ -1385,6 +1385,23 @@ words.script_asleep ??= line.textContent;   // 💤 the page wrote it in Japanes
 sayPython("script_asleep");
 document.addEventListener("ui-lang", () => { if (said.word) sayPython(said.word); });
 const box = talk.querySelector("[data-chat-input]");
+// The single manuscript drives all examples, including /ask's options; selection never sends or warms a model.
+const picker = talk.querySelector("[data-chat-command-picker]");
+const command = picker.querySelector("#chat-command-choice"), example = picker.querySelector("#chat-command-example");
+const details = picker.querySelector("[data-chat-command-detail]");
+const choose = () => {
+  const entry = cfg.commands[command.value];
+  details.textContent = "/" + command.value + (entry.args ? " " + entry.args : "") + " — " + entry.does;
+  example.replaceChildren(...entry.examples.map((text, i) => new Option(text.split("\n")[0], String(i))));
+};
+command.addEventListener("change", choose);
+picker.querySelector("[data-chat-command-insert]").addEventListener("click", () => {
+  const selection = cfg.commands[command.value].examples[Number(example.value)];
+  if (selection === undefined || (box.value.trim() && box.value !== selection && !confirm(say("script_command_replace")))) return;
+  box.value = selection; box.dispatchEvent(new Event("input", {bubbles:true})); box.focus();
+});
+choose();
+
 // A hand near 💬 (or the chat opening) may start the Python worker, never the model runtime or weights.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
@@ -1571,15 +1588,24 @@ def chat_document(ui) -> str:
 
 
 def chat_tool() -> dict:
-    """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
-    open beside whichever tool is in view. A chip per example of a chip command, named by its icon, command and flags: what it answers,
-    📍 what the tool beside it is, 🤖 asking in plain words and ⚖️ the same with the judge (``--nli``, #761); 📇 the index sends the
-    rest. Keep this chat page-local, including attached test summaries."""
+    """💬 Shared PSWB chat: only quick help/current-screen chips; every command and option is in the picker."""
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
         'chips': [(f'{c.icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                   for c in commands.values() if c.chip for example in c.examples]}}}
+
+
+def chat_command_options(ui) -> str:
+    """Reuse native PSWB selects, drawing command/option examples from the same TOON as /help and the runbook."""
+    commands, words = _chat().COMMANDS, _chat().WORDS
+    choices = tuple((name, f"{entry.book} · {entry.icon} /{name}") for name, entry in commands.items())
+    examples = tuple((str(i), text.splitlines()[0]) for i, text in enumerate(commands["ask"].examples))
+    return (f'<details data-chat-command-picker><summary>{html.escape(words["page_command_picker"])}</summary>'
+            + ui.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
+            + '<p class="ui-muted" data-chat-command-detail></p>'
+            + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
+            + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button></details>')
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
@@ -1588,6 +1614,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
               'nli': at(ASSET_BASE + 'js/nli-judge.js'), 'report': _chat().REPORT_LIMITS,
+              'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': entry.examples}
+                           for name, entry in _chat().COMMANDS.items()},
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
@@ -1603,6 +1631,11 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
         if page.count(mark) != 1:
             raise ValueError(f'the chat must hold {mark[:-1]} exactly once')
         page = page.replace(mark, mark[:-1] + ' lang="ja">', 1)
+    marker = '<form class="ui-chat-form" data-chat-form>'
+    if page.count(marker) != 1:
+        raise ValueError("chat has no single composer")
+    page = page.replace(marker, chat_command_options(ui) + marker, 1)
+    wide += '[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
 

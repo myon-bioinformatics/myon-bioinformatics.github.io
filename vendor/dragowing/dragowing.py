@@ -6,7 +6,7 @@
     python dragowing.py PAGE.html [--tag div]           # 🔢 HTML の要素を数える（ブラウザなし）
 
 判定はやり直さない。図は plotly の figure JSON で、HTML はブラウザの plotly.js、SVG は親の
-``plotly_min``（vendor/tools/stdlib_min、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
+``plotly_min``（draglib/plotly_min.py、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
 ``python -m dragowing`` もこの単一ファイルを実行する。
@@ -1203,7 +1203,7 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
     return out
 
 
-# --- 🖼️ 図の JSON → SVG（親の plotly_min、Chrome なし） -----------------------------------------------
+# --- 🖼️ 図の JSON → SVG（plotly_min、Chrome なし） -----------------------------------------------
 
 def _draglib(name="draglib"):
     """draglib (or one of its modules) beside this file, also when this file is
@@ -1231,11 +1231,10 @@ def _distribution_source(checkout_path, installed_path):
 
 @lru_cache(maxsize=1)
 def plotly_min():
-    """vendor/tools/stdlib_min/plotly_min.py（親の stdlib_min を vendor.lock.json で固定）。名前は子どうしでぶつからないように。"""
-    path = _distribution_source("vendor/tools/stdlib_min/plotly_min.py",
-                                "draglib/_plotly_backend/plotly_min.py")
+    """draglib/plotly_min.py（DRAgoWing が正本、Chrome なし）。名前は子どうしでぶつからないように。"""
+    path = Path(__file__).resolve().parent / "draglib" / "plotly_min.py"
     if not path.is_file():
-        raise FileNotFoundError(f"locked plotly_min.py is missing: {path}")
+        raise FileNotFoundError(f"plotly_min.py is missing: {path}")
     spec = importlib.util.spec_from_file_location("dragowing_plotly_min", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -1637,8 +1636,8 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
     Plotly/plotly_min renderers without inferring totals or status.
     annotations are optional display-only paper labels (0..1).
     """
-    if barmode not in ("stack", "relative"):
-        raise ValueError("stacked barmode must be stack or relative")
+    if barmode not in ("stack", "relative", "group"):
+        raise ValueError("stacked barmode must be stack, relative or group")
     labels = list(labels)
     if not 1 <= len(labels) <= 100:
         raise ValueError("stacked bar needs 1..100 categories")
@@ -1682,7 +1681,7 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         raise ValueError("stacked total must be finite") from exc
     layout = spec["layout"]
     layout.update(barmode=barmode, showlegend=True)
-    if barmode == "relative":
+    if barmode in ("relative", "group"):
         layout[axis + "axis"]["zeroline"] = True
     if orientation == "h":
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
@@ -1692,6 +1691,43 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
     json.dumps(result, allow_nan=False)
     return result
 
+
+PIE_TEXTINFO = ("label+percent", "percent", "label", "value", "label+value", "label+value+percent", "none")
+
+
+def pie_figure(labels, values, *, title="", colors=None, hole=0, textinfo="label+percent",
+               sort=False, annotations=None) -> dict:
+    """🥧 Parts of one whole as a pie (hole=0) or donut (0 < hole < 0.9), in the given order unless sort.
+
+    The values are kept as given (Plotly and the static SVG both take the share); nothing is
+    normalized, merged or inferred. colors are optional #RRGGBB per label. The background is transparent.
+    """
+    labels, values = list(labels), list(values)
+    if not 1 <= len(labels) <= 64 or len(labels) != len(values):
+        raise ValueError("pie needs 1..64 aligned labels and values")
+    if any(not isinstance(label, str) or not label.strip() for label in labels) or len(set(labels)) != len(labels):
+        raise ValueError("pie labels must be unique nonempty strings")
+    if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values) or not any(values):
+        raise ValueError("pie values must be finite, nonnegative and have a positive total")
+    if type(hole) not in (int, float) or not 0 <= hole < .9:
+        raise ValueError("pie hole must be in 0..0.9")
+    if textinfo not in PIE_TEXTINFO:
+        raise ValueError("pie textinfo must be one of " + ", ".join(PIE_TEXTINFO))
+    if type(sort) is not bool:
+        raise ValueError("pie sort must be true or false")
+    trace = {"type": "pie", "labels": labels, "values": deepcopy(values), "sort": sort,
+             "direction": "clockwise", "hole": hole, "textinfo": textinfo,
+             "hovertemplate": "%{label}<br>%{value} (%{percent})<extra></extra>"}
+    if colors is not None:
+        if not isinstance(colors, (list, tuple)) or len(colors) != len(labels):
+            raise ValueError("pie colors needs one color per label")
+        trace["marker"] = {"colors": [_figure_color(c) for c in colors]}
+    layout = _base_layout(title={"text": escape(title)}, showlegend=True,
+                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    spec = {"data": [trace], "layout": layout}
+    _apply_annotations(spec, annotations)
+    json.dumps(spec, allow_nan=False)
+    return spec
 
 def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
                   value_format=None, tick_format=None) -> dict:
@@ -2842,7 +2878,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
-                 layout=None, shell=None):
+                 layout=None, shell=None, edge_widths=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2856,6 +2892,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
     edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
+    edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
+    the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
+    2D graphs have a transparent background (no plot area, grid or zero line), so the page shows through.
     annotations are optional 2D display-only {x, y, text} labels in normalized
     plot-area coordinates (0..1); they never introduce nodes or edges.
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
@@ -2890,6 +2929,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             or any(not isinstance(dash, str) or dash not in
                    ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
         raise ValueError("edge_dashes needs one supported line style per input edge")
+    if edge_widths is not None and (
+            not isinstance(edge_widths, (list, tuple)) or len(edge_widths) != len(edges)
+            or any(type(w) not in (int, float) or not .5 <= w <= 16 for w in edge_widths)):
+        raise ValueError("edge_widths needs one width (0.5..16 px) per input edge")
     if annotations is not None and dims != 2:
         raise ValueError("annotations require a 2D graph and at most 64 labels")
     notes = _paper_annotations(annotations) or []
@@ -2952,8 +2995,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
-    line_groups = ({(None, None): {axis: [] for axis in axes}}
-                   if (edge_colors is None and edge_dashes is None) or not edges else {})
+    styled = edge_colors is not None or edge_dashes is not None or edge_widths is not None
+    line_groups = ({(None, None, None): {axis: [] for axis in axes}} if not styled or not edges else {})
     line_indices = {style: [] for style in line_groups}
     relation_points, relation_hover = [], []
     routes = []
@@ -2977,7 +3020,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                for k in range(dims)) or 1.
     for i, (a, b) in enumerate(edges):
         style = (None if edge_colors is None else edge_colors[i],
-                 None if edge_dashes is None else edge_dashes[i])
+                 None if edge_dashes is None else edge_dashes[i],
+                 None if edge_widths is None else edge_widths[i])
         if style not in line_groups:
             line_groups[style] = {axis: [] for axis in axes}
             line_indices[style] = []
@@ -3046,12 +3090,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             type=kind, mode="markers", name="殻", hoverinfo="skip",
             marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
             **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
-    for (color, dash), lines in line_groups.items():
-        indices = line_indices[color, dash]
+    for (color, dash, width), lines in line_groups.items():
+        indices = line_indices[color, dash, width]
         meta = {"edges": [list(edges[i]) for i in indices]}
-        if edge_colors is not None or edge_dashes is not None:
+        if styled:
             meta["edge_indices"] = indices
-        line = dict(color=color or "#7794a0", width=2)
+        line = dict(color=color or "#7794a0", width=2 if width is None else width)
         if dash is not None:
             line["dash"] = dash
         traces.append(dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
@@ -3094,8 +3138,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 trace["cliponaxis"] = False
         # No coordinate tick labels on a topology graph. Explicit tickvals
         # are also honored by the shared static renderer.
-        figure_layout.update(xaxis={**hidden, "tickvals": []},
-                             yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
+        # 🪟 Transparent: the page (light or dark) shows through; hidden axes draw no grid or zero line
+        # in the static SVG either, which does not read ``visible``.
+        clear = {**hidden, "tickvals": [], "showgrid": False, "zeroline": False}
+        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"},
+                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     else:
         figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
     spec = {"data": traces, "layout": figure_layout}
@@ -3335,7 +3382,7 @@ _FIGURE_FENCE_MAX = 256 * 1024
 # The figure kinds a document may name, each with the constructor that owns it.
 # Hosts read the kinds from here instead of keeping their own list.
 FIGURE_KINDS = MappingProxyType({
-    "bar": bar_figure, "stacked-bar": stacked_bar_figure,
+    "bar": bar_figure, "stacked-bar": stacked_bar_figure, "pie": pie_figure,
     "series": series_figure, "multi-series": multi_series_figure,
     "gif-series": gif_series_figure, "gif-chain": gif_chain_figure,
     "needle": needle_figure, "clock": clock_figure,
@@ -3832,6 +3879,12 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         for row, label in enumerate(labels):
             parts = [marks[i % len(marks)] * round(abs(s[row] / scale) / top * room)
                      for i, s in enumerate(series)]
+            if kind == "stacked-bar" and spec["layout"].get("barmode") == "group":
+                # 📊 side by side: one row per series under the category, each scaled to the largest bar
+                for i, s in enumerate(series):
+                    bar = ("-" if s[row] < 0 else "") + marks[i % len(marks)] * round(abs(s[row] / scale) * room)
+                    lines.append(f"{pad(label if not i else '', label_w)} │{bar} {html.unescape(str(texts[i][row]))}")
+                continue
             if kind == "stacked-bar" and spec["layout"].get("barmode") == "relative":
                 negative = "".join(part for part, s in zip(parts, series) if s[row] < 0)
                 positive = "".join(part for part, s in zip(parts, series) if s[row] >= 0)
@@ -3851,6 +3904,17 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
+    elif kind == "pie":
+        trace = data[0]
+        total = math.fsum(trace["values"])
+        order = sorted(range(len(trace["values"])), key=trace["values"].__getitem__, reverse=True) \
+            if trace["sort"] else range(len(trace["values"]))
+        label_w = min(max(cells(label) for label in trace["labels"]), width // 3)
+        room = max(4, width - label_w - 20)
+        for i in order:
+            share = trace["values"][i] / total
+            lines.append(f"{pad(literal(trace['labels'][i]), label_w)} │{'█' * round(share * room)} {share:.1%}")
+        table(["項目", "値"], [(label, value) for label, value in zip(trace["labels"], trace["values"])])
     elif kind == "gif-chain":
         axes, interval, readings = _chain_readings(spec)
         lines.extend([f"再生間隔 {interval} ms", f"x: {axes[0]}", f"y: {axes[1]}", "#0 が先頭"])
@@ -4406,11 +4470,11 @@ draw();
 # python -m dragowing RESULTS
 #
 # HTML を --out（省略時は新しい一時ディレクトリ）に書き、書いたものをリンクで1行ずつ表示する。
-# 重なりは標準ライブラリの経路を使う。SVG は --svg で、親の plotly_min が描く（Chrome なし）。
+# 重なりは標準ライブラリの経路を使う。SVG は --svg で、plotly_min が描く（Chrome なし）。
 # ====================================================================================================
 
 def write_svg(spec: dict, path: Path) -> None:
-    """🖼️ 図の JSON を SVG に。描くのは親の plotly_min（標準ライブラリ、Chrome なし）。"""
+    """🖼️ 図の JSON を SVG に。描くのは plotly_min（標準ライブラリ、Chrome なし）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(figure_svg(spec))
 
@@ -4542,7 +4606,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="内訳で「その他」にまとめず別の色で残す値。繰り返せる。例: d（件数にかかわらず残す）",
     )
     parser.add_argument("--svg", action="store_true",
-                        help="🖼️ RESULTS の図の SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ。"
+                        help="🖼️ RESULTS の図の SVG も書く（plotly_min、Chrome なし）。既定では HTML だけ。"
                              " --ffss は既定で SVG を書き、--no-svg で HTML だけ")
     parser.add_argument(
         "--embed",

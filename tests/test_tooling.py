@@ -417,7 +417,7 @@ def test_molecule_way_in_and_out_are_header_rows():
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()
-    assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py',
+    assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'draglib/plotly_min.py',
                             'ssislib/__init__.py', 'ssislib/result_summary.py', 'ssislib/centroid.py', 'ssislib/structure_tools.py'}
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -581,6 +581,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
+        'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)

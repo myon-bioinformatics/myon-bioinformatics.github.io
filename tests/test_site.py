@@ -66,7 +66,7 @@ def test_every_view_of_the_screen_has_one_h1():
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
-    assert {'simulation', 'pyramid-sort-wave', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
         if view[1] not in made:
             continue
@@ -187,7 +187,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawing_paths = {path.relative_to(drawing_root).as_posix(): path
                      for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
-    assert {'dragowing.py', 'draglib/__init__.py', 'vendor/tools/stdlib_min/plotly_min.py'} <= drawing_paths.keys()
+    assert {'dragowing.py', 'draglib/__init__.py', 'draglib/plotly_min.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
@@ -639,7 +639,7 @@ CATALOGUE = '## 🧰 書ける部品の一覧'
 
 
 def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeypatch):
-    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D one, which needs a Plotly
+    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D ones, which need a Plotly
     host, and the moving GIFs, which the handbook's own rule keeps out), and every example is drawn, none left as code."""
     import ascii_artist as aa
 
@@ -1075,6 +1075,22 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
+def test_tetris_board_panel_replays_the_vendored_ffss_trace():
+    """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
+    FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
+    panel = shell_panel("tetris-board")
+    title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
+    assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
+    assert 'id="tetris-board-demo"' in panel and "data-tb-canvas" in panel and "data-tb-play" in panel
+    trace = json.loads(re.search(r'<script type="application/json" data-tb-trace>(.*?)</script>', panel, re.S)[1])
+    saved = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
+    assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
+    assert saved["schema"] == "tetris-board/v1" and saved["lines_cleared"] >= 1 and saved["conservation_ok"]
+    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation"):
+        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert not (SITE / "tools/tetris-board/index.html").is_file()
+
+
 def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     """✏️ The Virtual Etch A Sketch (#685): PSWB's etch_sketch_html() in the one screen at tools/#etch-sketch, one h1 (the
     manuscript's title), its canvas, ↔️ ↕️ dials, 🫨 shake and 📳 sensor buttons in the manuscript's words, Meiryo first, and the
@@ -1423,7 +1439,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 15
+    assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
@@ -1966,12 +1982,18 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
-const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status,
+const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
+  detail = {}, insert = new EventTarget();
+const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
+  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert})[selector]};
+globalThis.Option = class {constructor(text,value){this.text=text;this.value=value}};
+const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input :
+  selector === "[data-chat-command-picker]" ? picker : status,
   closest: () => ({lang: "ja"})});   // 💬 the header's chat, open as the script runs, in a Japanese chrome
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
-const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
 globalThis.document = {
   documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
@@ -2015,6 +2037,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+        'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
+                     for name, entry in CHAT.COMMANDS.items()},
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
@@ -2332,10 +2356,25 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(1)
                     return
                 box.fill('/a')
-                example = page.locator('[data-chat-say^="/ask"]').first
+                example = drawer.locator('[data-chat-command-picker] > summary')
                 example.hover()
                 example.dispatch_event('touchstart')
                 example.focus()
+                example.click()
+                choices = drawer.locator('#chat-command-choice')
+                assert choices.locator('option').count() == len(CHAT.COMMANDS)
+                for name, entry in CHAT.COMMANDS.items():
+                    choices.select_option(name)
+                    assert drawer.locator('#chat-command-example option').count() == len(entry.examples)
+                choices.select_option('ask')
+                drawer.locator('#chat-command-example').select_option('1')
+                page.once('dialog', lambda dialog: dialog.dismiss())
+                drawer.locator('[data-chat-command-insert]').click()
+                assert box.input_value() == '/a'
+                page.once('dialog', lambda dialog: dialog.accept())
+                drawer.locator('[data-chat-command-insert]').click()
+                assert box.input_value() == CHAT.COMMANDS['ask'].examples[1]
+                assert models == model_runtime == []
                 drawer.locator('[data-chat-warm] button').filter(has_text='あとで').click()
                 # Complete a plain Python request to flush UI events without asking for a model.
                 box.fill('ordinary text')
@@ -3373,7 +3412,8 @@ def test_chat_manuscript_says_what_the_code_does():
     chips = PAGES.chat_tool()['💬']['chat']['chips']
     assert chips == [(f'{icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                      for icon, _, _, examples, _, chip in CHAT.COMMANDS.values() if chip for example in examples]
-    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here', '/ask', '/ask --no-nli']   # ⚖️ --nli has a way in (#761)
+    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here']
+    assert {example.split()[1] for example in CHAT.COMMANDS["ask"].examples if example.split()[1].startswith("--")} == {"--nli", "--no-nli", "--lite"}
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
@@ -4144,6 +4184,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
                       'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+                      'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
+                                   for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
@@ -4159,7 +4201,49 @@ def html_escape(text):
     return escape(text)
 
 
-STORIES = 'https://huggingface.co/ggml-org/models/resolve/499bc8821c6b12b4e53c5bffcb21ec206f212d81/tinyllamas/stories260K.gguf'   # 🤖 1.2 MB, for /ask in tests (CI: the Actions cache)
+STORIES = 'https://huggingface.co/ggml-org/models-moved/resolve/96f460f9c1e2ca43d0adc1c682b832525a2c0ea3/tinyllamas/stories260K.gguf'
+STORIES_BYTES = 1_185_376
+STORIES_SHA256 = '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d'
+
+
+def _verify_chat_story_fixture(data: bytes) -> bytes:
+    import hashlib
+    if len(data) != STORIES_BYTES or hashlib.sha256(data).hexdigest() != STORIES_SHA256:
+        raise ValueError("stories260K.gguf test fixture size or SHA-256 mismatch")
+    return data
+
+
+def _stage_chat_story_fixture(tmp_path, mirror=None):
+    """Fetch the pinned real test weights once, before browser requests; never publish them."""
+    import os
+    import urllib.request
+    provided = os.environ.get("CHAT_MODEL_FIXTURE")
+    source = Path(provided) if provided else (mirror / "model.gguf" if mirror and (mirror / "model.gguf").is_file() else None)
+    if source is not None:
+        with source.open("rb") as stream:
+            data = stream.read(STORIES_BYTES + 1)
+    else:
+        with urllib.request.urlopen(STORIES, timeout=60) as response:
+            data = response.read(STORIES_BYTES + 1)
+    path = tmp_path / "stories260K.gguf"
+    path.write_bytes(_verify_chat_story_fixture(data))
+    return path
+
+
+def test_chat_story_fixture_rejects_corruption(tmp_path, monkeypatch):
+    import hashlib
+    expected = b"GGUF test fixture"
+    monkeypatch.setitem(globals(), "STORIES_BYTES", len(expected))
+    monkeypatch.setitem(globals(), "STORIES_SHA256", hashlib.sha256(expected).hexdigest())
+    path = tmp_path / "provided.gguf"
+    monkeypatch.setenv("CHAT_MODEL_FIXTURE", str(path))
+    path.write_bytes(expected)
+    assert _stage_chat_story_fixture(tmp_path).read_bytes() == expected
+    for changed in (b"", b"x" * len(expected), expected + b"x"):
+        path.write_bytes(changed)
+        with pytest.raises(ValueError, match="size or SHA-256 mismatch"):
+            _stage_chat_story_fixture(tmp_path)
+
 # 🔧 wllama's place in a test of the tool pass: the first completion calls an advertised tool and one that is not, the second answers
 TOOL_ENGINE = """export class Wllama {
   async loadModelFromUrl() {}
@@ -4177,15 +4261,15 @@ TOOL_ENGINE = """export class Wllama {
 }"""
 
 
-def test_chat_in_chromium_with_pyodide_and_a_gif():
+def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
     (Err-o-RoadRunner), 🧾 → 💬 (the test report shares only its summary with the chat), the 📇 index's 💬 button, raw HTML stays text, and
     🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
     Pyodide and wllama come from jsDelivr; CHAT_MIRROR=DIR serves them from DIR/pyodide/ and DIR/wllama/ (the esm folder), the model
-    from DIR/model.gguf and TalkCompress's files from DIR/talkcompress/ (then /compress runs it), each file DIR holds (CI keeps only
-    the model there, from the Actions cache, so /ask needs no Hugging Face while the group shares the runner). Frames go to
+    from DIR/model.gguf (or CHAT_MODEL_FIXTURE), otherwise the fixed test weights are staged before opening the context;
+    TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
     test-results/chat/chat-conversation-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -4206,10 +4290,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                     return r.continue_()
                 return r.fulfill(path=str(mirror / key / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), **cors})
         if url.startswith(CHAT.RUNTIME['model']):
-            if mirror and (mirror / 'model.gguf').is_file():
-                return r.fulfill(path=str(mirror / 'model.gguf'), headers={'content-type': 'application/octet-stream', **cors})
-            response = r.fetch(url=STORIES)
-            return r.fulfill(response=response, headers={**response.headers, **cors})
+            return r.fulfill(path=str(story_fixture), headers={'content-type': 'application/octet-stream', **cors})
         if url.startswith('https://raw.githubusercontent.com/'):
             return r.fulfill(body=_chat_fetch(url), headers=cors)
         answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
@@ -4240,6 +4321,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 browser = gif_recorder.launch_chromium(playwright)
             except Exception as exc:  # noqa: BLE001 - no browser on this machine
                 pytest.skip(f'Chromium is not installed: {exc}')
+            story_fixture = _stage_chat_story_fixture(tmp_path, mirror)
             context = browser.new_context(viewport={'width': 640, 'height': 800})
             context.route(lambda url: url.startswith('https://'), route)      # (a 'https://**' glob misses the dynamic import)
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too
