@@ -681,6 +681,11 @@ $("file").addEventListener("change", () => guarded(async () => {
   if (!format) throw Error(word("unsupported", {name: file.name}));
   await show(await file.text(), format, file.name);
 }));
+$("case").addEventListener("change", () => {   // 📚 a PDB ID picked at the top is fetched as one typed
+  if (!$("case").value) return;
+  $("id").value = $("case").value;
+  $("fetch").click();
+});
 $("fetch").addEventListener("click", () => guarded(async () => {
   const id = $("id").value.trim().toUpperCase();
   if (!/^[0-9][A-Z0-9]{3}$/.test(id)) throw Error(words.pdb_id_rule);
@@ -802,11 +807,14 @@ def molecule_panel(ui) -> dict[str, str]:
     words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
     words.update(title=html.escape(MOLECULE_TITLE, quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
                  **{name: _rich().abbr_marked(MOLECULE_WORDS[name], MOLECULE_ABBR) for name in ('fetch', 'status')})
-    body = ('<main class="ui-page"><h1>{title}</h1><div class="ui-studio-row molecule-bar">'
+    # 📚 the PDB IDs to try, in the pull-down at the page's top (the one 📝 📄 🪄 use): picking one fetches it as ⬇️ does
+    rich = _rich()
+    words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((key, '🧬 ' + key) for key in ('1CRN', '1UBQ', '4HHB', '1A3N', '2PTC'))],
+                                          id='molecule-case')
+    body = ('<main class="ui-page"><h1>{title}</h1>{picker}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
-            '<datalist id="molecule-id-presets"><option value="1CRN"><option value="1UBQ"><option value="4HHB"><option value="1A3N"><option value="2PTC"></datalist>'
-            '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
+            '<input type="text" id="molecule-id" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+                        '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
             '<select id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">{stick}</option><option value="sphere">{sphere}</option><option value="line">{line}</option></select>'
             '<select id="molecule-color" aria-label="{color}"><option value="element">{element}</option><option value="chain">{chain}</option></select>'
@@ -843,7 +851,7 @@ def molecule_panel(ui) -> dict[str, str]:
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
-    page = ui.render_document(title=MOLECULE_TITLE, trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
+    page = ui.render_document(title=MOLECULE_TITLE, trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS)
     return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}
 
 
@@ -1227,7 +1235,8 @@ async function judgeAsk(text,reply){
  }
 }
 // An explicit premise and proposition are a classification task, not an open-world fact check.
-const proposition = text => text.match(/^(?:前提|premise)[:：][ \t]*(.+)\r?\n(?:命題|hypothesis)[:：][ \t]*(.+)$/i);
+const proposition = text => text.match(/^[ \t]*(?:前提|premise)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*[ \t]*(?:命題|hypothesis)[ \t]*[:：][ \t]*([^\r\n]+)$/i);
+const labeledProposition = text => /^(?:前提|premise|命題|hypothesis)[ \t]*[:：]/i.test(text);
 async function judgeVerdict(pair,reply){
  if (!judgeFits()) {reply.text(words.script_nli_unavailable);return;}
  const epoch = generation, label = words.script_nli_loading;
@@ -1249,7 +1258,8 @@ async function judgeVerdict(pair,reply){
 async function ask(text,reply){
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
  const pair = useNli && proposition(question);
- if (pair) return judgeVerdict(pair,reply);   // no llama import, load or generation
+ if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
+ if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
  if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? words.script_nli_unavailable : ""));return;}
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T21:06:39Z",
+  "generatedAt": "2026-12-23T01:45:10Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -129,7 +129,7 @@
     {
       "name": "BlueProbe",
       "url": "https://github.com/myon-bioinformatics/BlueProbe",
-      "description": "Observe first, interpret later. A stdlib-only single-file Python tool that observes and extracts HTML/CSS/DOM structure from saved pages, including accessible names, headings, ID references, structure differences, assets and emoji, with optional NPB source parsers in probelib/.",
+      "description": "Observe first, interpret later. A stdlib-only single-file Python tool that observes and extracts HTML/CSS/DOM structure from saved pages, including accessible names, headings, ID references, structure differences, assets, emoji and static CSS/HTML/script hygiene checks, with optional NPB source parsers in probelib/.",
       "language": "Python",
       "topics": [
         "baseball",
@@ -150,7 +150,7 @@
         "web-scraping"
       ],
       "stars": 1,
-      "updatedAt": "2026-12-22T09:37:24Z",
+      "updatedAt": "2026-12-23T00:35:10Z",
       "homepage": "https://myon-bioinformatics.github.io/BlueProbe/",
       "pages": "https://myon-bioinformatics.github.io/BlueProbe/",
       "readmeHeading": "BlueProbe",

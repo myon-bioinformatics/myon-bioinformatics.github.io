@@ -131,7 +131,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 | ✏️ バーチャル・マジックスケッチ | 左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [開く](https://myon-bioinformatics.github.io/tools/#etch-sketch) |
-| 🔎 検索工房 | 検索を開き、結果の画面を貼って残す。精度が要るときだけモデルを読む。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
+| 🔎 検索工房 | Google の AI による要約を撮るか PDF にしてベタ貼り。検索リンク付きで残し、📋 でリンクごとコピー。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカードです。読む文は `docs/site.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章と提供元は、同じ TOON の `pages` の行（`docs/*.md` の原稿と、`from` のリポジトリ）に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。

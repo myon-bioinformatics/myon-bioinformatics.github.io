@@ -141,10 +141,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     rich = _front()._rich_markdown()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
-    # 📂 opens the documents: 📚 the handbook and the notes in one pull-down, 🗂️ the whole site as its own row
-    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
-    notes = [(rich.page_key(path), label) for path, label in rich.preset_entries() if path not in gathers]
-    assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == [("choose-document", "ライブラリから選択"), *notes]
+    # 📚 the page's own pull-down at its top (as 📄 PDF工房) opens every document on 📗 the handbook; 🗂️ the whole site is also a row of 📂
+    notes = [(rich.page_key(path), label) for path, label in rich.preset_entries()]
+    picker = re.search(r'<p class="library-picker"><label for="rich-markdown-case">📚 ライブラリから選択</label> <select class="ui-input" '
+                       r'id="rich-markdown-case" name="rich-markdown-case">(.*?)</select></p>', panel)[1]
+    assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?>([^<]+)</option>', picker) == notes
+    assert '<option value="handbook" selected>' in picker and panel.index('class="library-picker"') < panel.index('id="rich-markdown-workspace"')
+    assert '<option' not in open_slot
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
         ('site-pages', '🗂️ サイトの全ページ')]   # 🗂️ is made of the other pages
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
@@ -167,7 +170,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook',
-                      'note_paths': {rich.page_key(path): path for path in presets if path not in gathers}}
+                      'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
     assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
@@ -1008,6 +1011,10 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
     assert 'plotly.min.mjs' in panel and 'type="file" id="model-file"' in panel
+    # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
+    picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
+    assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
+    assert re.findall(r'<option value="(json|toon)">', panel[picker:]) == ['json', 'toon']
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
@@ -1406,7 +1413,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
-    assert '<option value="handbook">📗 書き方の手引き</option>' in shell
+    assert '<option value="handbook" selected>📗 書き方の手引き</option>' in shell   # 📚 the pull-down at the top of 📝, opened on it
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -1788,13 +1795,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
                         assert page.locator('[data-ui-nav="handbook"]').count() == 0
-                        library = page.locator('#tools-chrome [data-menu="open"]')
-                        library.locator("> summary").click()
-                        library.locator('[data-chrome-choice="note"]').select_option("document-library")
+                        library = page.locator("#rich-markdown-case")   # 📚 the pull-down at the top of the page
+                        library.select_option("document-library")
                         page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
-                        if not library.evaluate("d => d.open"):
-                            library.locator("> summary").click()
-                        library.locator('[data-chrome-choice="note"]').select_option("handbook")
+                        library.select_option("handbook")
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
@@ -2223,12 +2227,25 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
                 assert models == model_runtime == []
-                for hypothesis, verdict in (("青い", "Yes（含意）"), ("赤い", "No（矛盾）"), ("速い", "不明")):
-                    box.fill(f'/ask 前提: 空は青い\n命題: {hypothesis}')
+                for question, verdict in (
+                    ('/ask 前提: 空は青い\n命題: 青い', "Yes（含意）"),
+                    ('/ask 前提： 空は青い\n\n  命題： 赤い', "No（矛盾）"),
+                    ('/ask premise: 空は青い\nhypothesis: 速い', "不明"),
+                ):
+                    box.fill(question)
                     box.press('Enter')
                     sync_api.expect(drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False)).to_be_visible()
                     assert models == model_runtime == []
                 assert len(judges) == 1
+                for count, question in enumerate((
+                    '/ask 前提: 空は青い',
+                    '/ask 前提: 空は青い\n命題:',
+                    '/ask 命題: 青い',
+                ), 1):
+                    box.fill(question)
+                    box.press('Enter')
+                    sync_api.expect(drawer.get_by_text('⚖️ 前提と命題をそれぞれ一行で入力してください。', exact=False)).to_have_count(count)
+                    assert models == model_runtime == []
                 box.fill('/ask empty candidate')
                 box.press('Enter')
                 sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('モデルを初期化中')
@@ -5184,6 +5201,11 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    # 📚 one pull-down at the page's top: each simulation, then the library; only the first simulation shows
+    picker = page.index('class="library-picker"')
+    assert page.index('<h1>') < picker < page.index('data-sim="heat"')
+    assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
+    assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
     assert page.count('class="ffss-experiment"') >= 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
     assert 'data-ui-tabs' not in page
@@ -5294,7 +5316,8 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         else:
             page = rich.manuscript_panel(ui, str(path))
         assert (f'id="{key}-manual"' in page) == (rank >= 2) and (f'id="{key}-hint"' in page) == (rank >= 3), (level, row)
-        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.gradation(written, 'prose'), re.M)
+        # 📚 a section the pull-down at the top of the page opens (🎬 its examples) is not shown again below it
+        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.picked_out(rich.gradation(written, 'prose'), row['tool']), re.M)
         shown = [html.escape(heading.strip(), quote=False) in page for heading in prose]
         assert all(shown) if rank >= 1 else not any(shown), (level, row)
         if level == 'bare' and rich.app_named(written):
