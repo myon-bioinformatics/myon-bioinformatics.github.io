@@ -2054,6 +2054,23 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     cam.hold(800)
     page.click("#motion-draw")
     expect(page.locator("#video-clips li")).to_have_count(3)
+    script = page.locator("#motion-script")
+    picker = page.locator("#motion-case")
+    original = script.input_value()
+    expect(picker).to_have_value("0")
+    draft = "# Disposable draft|1000"
+    script.fill(draft)
+    expect(picker).to_have_value("")  # no selected example, even with only one option
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    picker.select_option("0")
+    expect(script).to_have_value(draft)
+    expect(picker).to_have_value("")
+    page.once("dialog", lambda dialog: dialog.accept())
+    picker.select_option("0")
+    expect(script).to_have_value(original)
+    expect(picker).to_have_value("0")
+    expect(page.locator("#motion-draw")).to_be_enabled()
+    expect(page.locator("#video-clips li")).to_have_count(3)
     captions = ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"]
     expect(page.locator("#video-speech")).to_have_value("\n".join(f"{caption}|{ms}" for caption, ms in zip(captions, (1500, 2500, 2500))))
     assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500", "2500", "2500"]
