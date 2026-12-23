@@ -1175,16 +1175,14 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_search_workshop_pastes_as_is_with_the_search_link(page, width):
-    """🔎 Google opens, each pasted image/PDF stays as a card with that search's link, 📋 copies both; no real screen or model."""
+def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
+    """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
     page.add_init_script(r"""
-      window.captureStops = 0; window.opened = []; window.copied = []; window.heard = [];
-      window.open = (url, target, features) => { window.opened.push([url, target, features]); return null; };
+      window.captureStops = 0; window.copied = []; window.heard = [];
       Object.defineProperty(navigator, 'deviceMemory', {value: 1});
       Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: async () => ({
         getTracks: () => [{stop: () => window.captureStops++}],
       })});
-      // A capture can fail after permission is granted (e.g. the selected screen disappears).
       Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {set() { throw new Error('synthetic capture failure'); }});
       Object.defineProperty(Clipboard.prototype, 'write', {value: async items => {
         for (const item of items) {
@@ -1195,7 +1193,7 @@ def test_search_workshop_pastes_as_is_with_the_search_link(page, width):
       }});
       document.addEventListener('pswb-copied', event => window.heard.push(event.detail.text));
       document.addEventListener('ui-toon', event => {
-        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         event.detail.resolve(JSON.stringify(event.detail.input));
       }, true);
@@ -1207,53 +1205,52 @@ def test_search_workshop_pastes_as_is_with_the_search_link(page, width):
     page.wait_for_function("uiViews.current === 'search'")
     cards, toon = page.locator("#search-list > li"), page.locator("#search-toon")
     record = lambda: json.loads(toon.text_content())
-    page.locator("#search-file").set_input_files({"name": "early.png", "mimeType": "image/png", "buffer": _png(8, 8, (9, 9, 9))})
+    page.locator("#search-text").fill("置いた本文")
+    page.locator("#search-place").click()
     expect(cards).to_have_count(1)
-    expect(cards.first.locator("a[target=_blank]")).to_have_count(0)                  # no search open yet: kept without a link
-    page.locator("#search-query").fill("synthetic query")
-    page.locator("#search-open").click()
-    url = "https://www.google.com/search?q=synthetic%20query"
-    assert page.evaluate("window.opened") == [[url, "_blank", "noopener"]]
+    expect(cards.first.locator("pre")).to_have_text("置いた本文")
+    page.locator("#search-file").set_input_files({
+        "name": "note.html", "mimeType": "text/html",
+        "buffer": "<h1>見出し</h1><p>本文</p><script>window.hacked = 1</script>".encode(),
+    })
+    expect(cards).to_have_count(2)
+    expect(cards.first.locator("pre")).to_contain_text("見出し")
+    expect(cards.first.locator("pre")).to_contain_text("本文")
+    assert page.evaluate("window.hacked") is None
     for name, size in (("one.png", (13, 17)), ("two.png", (23, 29))):
         page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
         page.wait_for_function("name => JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.[0]?.name === name && JSON.parse(document.querySelector('#search-toon').textContent).entries[0].width", arg=name)
         entry = record()["entries"][0]
-        assert {key: entry[key] for key in ("kind", "name", "query", "url", "width", "height", "crop")} == {
-            "kind": "image", "name": name, "query": "synthetic query", "url": url, "width": size[0], "height": size[1], "crop": None}
+        assert {key: entry[key] for key in ("kind", "name", "width", "height", "crop")} == {
+            "kind": "image", "name": name, "width": size[0], "height": size[1], "crop": None}
         assert entry["time"].endswith("Z")
         expect(page.locator("#search-accuracy")).to_be_enabled()
-    expect(cards).to_have_count(3)
-    link = cards.first.locator("a[target=_blank]")
-    expect(link).to_have_attribute("href", url)
-    expect(link).to_have_text("🔎 synthetic query")
-    expect(cards.first.locator("img")).to_be_visible()
-    page.locator("#search-file").set_input_files({"name": "result.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
     expect(cards).to_have_count(4)
+    page.locator("#search-file").set_input_files({"name": "result.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
+    expect(cards).to_have_count(5)
     expect(cards.first.locator('object[type="application/pdf"]')).to_have_count(1)
-    expect(cards.first.locator("a[target=_blank]")).to_have_attribute("href", url)
-    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 5")
     pdf = record()["entries"][0]
-    assert (pdf["kind"], pdf["name"], pdf["url"], pdf["width"]) == ("pdf", "result.pdf", url, None)
-    plain = f"[🔎 synthetic query]({url})"
-    cards.nth(1).get_by_role("button", name="リンクごとコピー").click()                 # 📋 the image card: picture, link and PNG
+    assert (pdf["kind"], pdf["name"], pdf["width"]) == ("pdf", "result.pdf", None)
+    cards.nth(1).get_by_role("button", name="コピー").click()
     expect(page.locator("#search-status")).to_contain_text("コピーしました")
     copied = page.evaluate("window.copied")[-1]
-    assert copied["text/plain"] == plain and copied["image/png"] > 0
-    assert 'src="data:image/png;base64,' in copied["text/html"] and f'href="{url}"' in copied["text/html"]
-    assert page.evaluate("window.heard") == [plain]
-    cards.first.get_by_role("button", name="消す").click()                             # 🗑️ the PDF card
-    expect(cards).to_have_count(3)
-    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 3")
-    assert [entry["name"] for entry in record()["entries"]] == ["two.png", "one.png", "early.png"]
-    assert record()["entries"][2]["url"] is None
+    assert copied["text/plain"] == "two.png" and copied["image/png"] > 0
+    assert 'src="data:image/png;base64,' in copied["text/html"]
+    assert page.evaluate("window.heard") == ["two.png"]
+    cards.first.get_by_role("button", name="消す").click()
+    expect(cards).to_have_count(4)
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
+    assert [entry["name"] for entry in record()["entries"]] == ["two.png", "one.png", "note.html", "テキスト"]
+    assert record()["source_index"] == 0
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_contain_text("4 GiB未満")
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-capture").click()
     expect(page.locator("#search-status")).to_contain_text("synthetic capture failure")
     assert page.evaluate("window.captureStops") == 1
-    expect(cards).to_have_count(3)
-    assert not any("Qwen3VL" in url or "@wllama/wllama" in url or "google.com" in url for url in requests)
+    expect(cards).to_have_count(4)
+    assert not any("Qwen3VL" in url or "@wllama/wllama" in url or "pdfjs-dist" in url or "google.com" in url for url in requests)
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1264,9 +1261,8 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
       window.readerReleases = 0;
-      window.open = () => null;
       document.addEventListener('ui-toon', event => {
-        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         event.detail.resolve(JSON.stringify(event.detail.input));
       }, true);
@@ -1302,20 +1298,23 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
     cards = page.locator("#search-list > li")
-    for name, query, size in (("first.png", "first query", (17, 13)), ("sample.png", "second query", (13, 17))):
-        page.locator("#search-query").fill(query)
-        page.locator("#search-open").click()
-        page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
-        page.wait_for_function("name => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === name && value.entries[0].width;}", arg=name)
+    for size in ((17, 13), (13, 17)):
+        page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
+        page.wait_for_function("width => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === 'sample.png' && value.entries[0].width === width;}", arg=size[0])
     expect(cards).to_have_count(2)
+    # Same filename; select the older card without changing entry order.
+    cards.nth(1).locator("img").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').source_index === 1")
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_have_text(
-        "文字を読み取り、行を判定しました。" if judge_mode == "complete" else "文字を読み取りました。行の判定は未完了です。")
+        "行を判定しました。" if judge_mode == "complete" else "行は出しました。判定は未完了です。")
     expect(page.locator("#search-accuracy")).to_be_enabled()
     expect(page.locator("#search-lines li")).to_have_count(2)
     record = json.loads(page.locator("#search-toon").text_content())
     assert record["markdown"] == "本文\n飾り"
+    assert record["source_index"] == 1
+    assert [entry["width"] for entry in record["entries"]] == [13, 17]
     expected = [
         {"text": "本文", "mark": "keep", "keep": 0.8, "drop": 0.2},
         {"text": "飾り", "mark": "drop", "keep": 0.2, "drop": 0.8},
@@ -1331,21 +1330,128 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     expected[1]["mark"] = "strike"
     page.wait_for_function("expected => JSON.parse(document.querySelector('#search-toon').textContent).lines[1].mark === expected", arg="strike")
     assert json.loads(page.locator("#search-toon").text_content())["lines"] == expected
-    # Choosing a previously loaded card clears the current transcript, not the card links.
-    cards.nth(1).locator("img").click()
+    # Choosing the other card clears the current transcript, but keeps its source association.
+    cards.first.locator("img").click()
     expect(page.locator("#search-lines li")).to_have_count(0)
     page.wait_for_function("""() => {
         const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}');
         return value.markdown === '' && value.lines?.length === 0 && value.reader === null;
     }""")
     current = json.loads(page.locator("#search-toon").text_content())
-    assert [(entry["name"], entry["url"]) for entry in current["entries"]] == [
-        ("sample.png", "https://www.google.com/search?q=second%20query"),
-        ("first.png", "https://www.google.com/search?q=first%20query"),
-    ]
-    for index, entry in enumerate(current["entries"]):
-        expect(cards.nth(index).locator("a[target=_blank]")).to_have_attribute("href", entry["url"])
-    assert page.locator("#search-image").get_attribute("src") == cards.nth(1).locator("img").get_attribute("src")
+    assert [entry["width"] for entry in current["entries"]] == [13, 17]
+    assert current["source_index"] == 0
+    assert page.locator("#search-image").get_attribute("src") == cards.first.locator("img").get_attribute("src")
+    # Removing the selected card reassigns the first remaining card; removing all clears the pointer.
+    cards.first.get_by_role("button", name="消す").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.length === 1")
+    assert json.loads(page.locator("#search-toon").text_content())["source_index"] == 0
+    cards.first.get_by_role("button", name="消す").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.length === 0")
+    assert json.loads(page.locator("#search-toon").text_content())["source_index"] is None
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("mode", ("complete", "cancel", "partial"))
+def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width, mode):
+    """Every PDF page is prepared the same way: the text layer and the page image both reach the reader."""
+    page.add_init_script(r"""
+      Object.defineProperty(navigator, 'deviceMemory', {value: 8});
+      Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
+      window.readerCalls = []; window.readerReleases = 0; window.judgeCalls = 0;
+      window.pdfPages = []; window.pdfDestroy = 0; window.pdfCancel = 0; window.modelLoads = 0;
+      document.addEventListener('ui-toon', event => {
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        event.detail.resolve(JSON.stringify(event.detail.input));
+      }, true);
+    """)
+    page.add_init_script(f"window.holdPdf = {str(mode == 'cancel').lower()}; window.failPdfRead = {str(mode == 'partial').lower()}")
+    cors = {"Access-Control-Allow-Origin": "*"}
+    page.route("**/pdfjs-dist@6.5.438/build/pdf.min.mjs", lambda route: route.fulfill(
+        content_type="text/javascript", headers=cors, body=r"""
+          export const GlobalWorkerOptions = {workerSrc: ""};
+          export function getDocument() {
+            return {async destroy() { window.pdfDestroy++; }, promise: Promise.resolve({
+              numPages: window.failPdfRead ? 3 : 2,
+              async getPage(number) {
+                window.pdfPages.push(number);
+                return {
+                  async getTextContent() { return {items: number === 1 ? [{str: "層の文字", hasEOL: true}] : []}; },
+                  getViewport() { return {width: 24, height: 16}; },
+                  render() {
+                    const promise = window.holdPdf && number === 1
+                      ? new Promise(resolve => { window.releasePdfRender = resolve; }) : Promise.resolve();
+                    return {promise, cancel() { window.pdfCancel++; }};
+                  },
+                };
+              },
+            })};
+          }
+        """))
+    page.route("**/wllama@4.0.0/esm/index.js", lambda route: route.fulfill(
+        content_type="text/javascript", headers=cors, body=r"""
+          export class Wllama {
+            async loadModelFromUrl() { window.modelLoads++; }
+            async createChatCompletion(request) {
+              const parts = request.messages[0].content;
+              window.readerCalls.push({
+                image: parts.some(part => part.type === "image" && part.data && part.data.byteLength > 0),
+                text: parts.find(part => part.type === "text")?.text || "",
+              });
+              if (window.failPdfRead && window.readerCalls.length === 2) throw new Error("synthetic OCR failure");
+              return {choices: [{message: {content: "頁" + window.readerCalls.length}}]};
+            }
+            async exit() { window.readerReleases++; }
+          }
+        """))
+    page.route("**/wllama@4.0.0/esm/wasm-from-cdn.js", lambda route: route.fulfill(
+        content_type="text/javascript", headers=cors, body="export default {};"))
+    page.route("**/nli-judge.js", lambda route: route.fulfill(
+        content_type="text/javascript", body="""
+          export const createNliJudge = () => ({close() {}, async score() { window.judgeCalls++; return {keep: 0.9, drop: 0.1}; }});
+        """))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search'")
+    page.locator("#search-file").set_input_files({"name": "pages.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
+    expect(page.locator("#search-list > li")).to_have_count(1)
+    page.locator("#search-accuracy").click()
+    if mode == "cancel":
+        page.wait_for_function("typeof window.releasePdfRender === 'function'")
+        page.locator("#search-text").fill("新しい資料")
+        page.locator("#search-place").click()
+        expect(page.locator("#search-list > li")).to_have_count(2)
+        page.evaluate("window.releasePdfRender()")
+        page.wait_for_function("window.pdfDestroy === 1")
+        page.locator("#search-accuracy").click()
+        expect(page.locator("#search-status")).to_have_text("行を判定しました。")
+        record = json.loads(page.locator("#search-toon").text_content())
+        assert record["markdown"] == "新しい資料" and record["prepared"] == []
+        assert record["source_index"] == 0
+        assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads, window.readerCalls]") == [[1], 1, 1, 0, []]
+        return
+    if mode == "partial":
+        expect(page.locator("#search-status")).to_contain_text("synthetic OCR failure")
+        expect(page.locator("#search-accuracy")).to_be_enabled()
+        record = json.loads(page.locator("#search-toon").text_content())
+        assert record["markdown"] == "頁1"
+        assert record["source_index"] == 0
+        assert [row["read"] for row in record["prepared"]] == [True, False, None]
+        assert record["lines"] == [{"text": "頁1", "mark": "keep", "keep": None, "drop": None}]
+        assert page.evaluate("[window.readerReleases, window.judgeCalls, window.readerCalls.length]") == [1, 0, 2]
+        return
+    expect(page.locator("#search-status")).to_have_text("行を判定しました。")
+    assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads]") == [[1, 2], 0, 1, 1]
+    calls = page.evaluate("window.readerCalls")
+    assert len(calls) == 2 and all(call["image"] for call in calls)
+    assert "文字レイヤー:\n層の文字" in calls[0]["text"]
+    assert calls[1]["text"].endswith("文字レイヤー:\n")
+    record = json.loads(page.locator("#search-toon").text_content())
+    assert record["markdown"] == "頁1\n頁2"
+    assert record["source_index"] == 0
+    assert [row["read"] for row in record["prepared"]] == [True, True]
+    assert [(page["page"], page["textLayer"], page["image"]) for page in record["prepared"]] == [
+        (1, "層の文字", True), (2, "", True)]
 
 
 @pytest.mark.parametrize("width", (320, 1280))

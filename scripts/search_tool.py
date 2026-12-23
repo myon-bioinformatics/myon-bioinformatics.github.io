@@ -1,7 +1,7 @@
-"""🔎 Search workshop: open a Google search, paste its AI summary as-is (a screenshot or a PDF) with that search's link, write it as TOON.
+"""⚖️ Multifaceted judgment workshop: take text, HTML, images and PDF, judge the lines, write TOON.
 
-The page does not read search-result HTML (cross-origin): the visitor brings the picture or PDF. Each paste is one entry with the link
-of the search open at that time; 📋 copies an entry with its link. The image reader and the line judge load only when asked.
+Pasted content stays in the browser. The vision model, the PDF reader and the line judge load only when asked.
+Every PDF page is prepared the same way: the text layer and the page image are both given to the vision model.
 """
 import html
 import json
@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#search'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
-    'query', 'placeholder', 'open', 'opened', 'paste', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
-    'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready', 'nolink', 'memory', 'judged', 'unjudged',
+    'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
+    'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
 )
 
 
@@ -25,7 +25,7 @@ def _https(url):
 
 
 def manuscript(text):
-    """🔎 Title, words, search URL, image-reader contract and judge lines from ``app: search``."""
+    """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: search``."""
     title = re.match(r'# (.+)\n', text)
     data = _rich['app_data'](text, 'search')
     rows = data.get('words')
@@ -34,26 +34,27 @@ def manuscript(text):
             for row in rows) or len({row['name'] for row in rows}) != len(rows):
         raise ValueError(f'{MANUSCRIPT}: app: search carries words[n]{{name,text}}, a name once')
     words = {row['name']: row['text'] for row in rows}
-    search, vlm, judge = data.get('search'), data.get('vlm'), data.get('judge')
-    if (not title or set(words) != set(_WORDS) or set(data) != {'words', 'search', 'vlm', 'judge'}
-            or not isinstance(search, dict) or set(search) != {'open'} or not isinstance(search['open'], str)
-            or not search['open'].startswith('https://') or not search['open'].endswith('=')
-            or not isinstance(vlm, dict) or set(vlm) != {'runtime', 'weights', 'mmproj', 'quant', 'prompt'}
+    vlm, pdf, judge = data.get('vlm'), data.get('pdf'), data.get('judge')
+    if (not title or set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge'}
+            or not isinstance(vlm, dict) or set(vlm) != {'runtime', 'weights', 'mmproj', 'quant', 'prompt', 'pdf_prompt'}
             or vlm.get('quant') != 'Q8_0' or not all(isinstance(vlm[key], str) and vlm[key] for key in vlm)
             or not all(_https(vlm[key]) for key in ('runtime', 'weights', 'mmproj'))
             or not vlm['weights'].endswith('.gguf') or not vlm['mmproj'].endswith('.gguf')
+            or not isinstance(pdf, dict) or set(pdf) != {'runtime', 'worker'}
+            or not all(isinstance(pdf[key], str) and _https(pdf[key]) for key in pdf)
+            or not pdf['runtime'].endswith('.mjs') or not pdf['worker'].endswith('.mjs')
             or not isinstance(judge, dict) or set(judge) != {'keep', 'drop'}
             or not all(isinstance(judge[key], str) and judge[key] for key in judge)):
-        raise ValueError(f'{MANUSCRIPT}: a # title, and words, search, vlm (Q8_0) and judge in app: search')
-    return title[1].strip(), words, search, vlm, judge
+        raise ValueError(f'{MANUSCRIPT}: a # title, and words, vlm (Q8_0), pdf and judge in app: search')
+    return title[1].strip(), words, vlm, pdf, judge
 
 
-TITLE, WORDS, SEARCH, VLM, JUDGE = manuscript(_rich['read'](MANUSCRIPT))
+TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich['read'](MANUSCRIPT))
 
 SEARCH_CSS = """
 #search-workshop{display:grid;gap:12px;max-width:72rem}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#search-workshop input[type=search]{flex:1 1 16rem;min-width:0}
+#search-text{width:100%;min-height:6rem;box-sizing:border-box}
 #search-shot{position:relative;min-height:8rem;border:1px dashed currentColor;display:grid;place-items:center}
 #search-shot img:not([hidden]){max-width:100%;height:auto;display:block}
 #search-shot img[hidden]{display:none}
@@ -62,6 +63,7 @@ SEARCH_CSS = """
 #search-list>li{display:grid;gap:8px;padding:8px;border:1px solid currentColor;border-radius:8px}
 #search-list img{max-width:100%;height:auto;display:block;cursor:pointer}
 #search-list object{width:100%;height:640px}
+#search-list pre{white-space:pre-wrap;margin:0;max-height:16rem;overflow:auto}
 #search-lines{display:grid;gap:6px}
 #search-lines li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #search-lines [data-mark=strike] span{text-decoration:line-through}
@@ -75,33 +77,46 @@ if (root) {
   const cfg = JSON.parse(document.getElementById("search-config").textContent);
   const $ = id => root.querySelector("#" + id);
   const status = $("search-status"), picture = $("search-image"), cropBox = $("search-crop"), list = $("search-list");
-  const lines = $("search-lines"), toon = $("search-toon"), accuracy = $("search-accuracy");
-  // 📌 Each pasted image or PDF is one entry, newest first, tied to the search that was open when it came.
+  const lines = $("search-lines"), toon = $("search-toon"), accuracy = $("search-accuracy"), draft = $("search-text");
+  // 📌 Each placed text, HTML, image or PDF is one entry, newest first.
   const entries = [];
-  let search = null, current = null, drag = null, markdown = "", marks = [];
-  let version = 0, outputVersion = 0, capture = null, reader = null, judge = null;
+  let current = null, drag = null, markdown = "", marks = [], prepared = [];
+  let version = 0, outputVersion = 0, capture = null, reader = null, judge = null, pdfWork = null;
   const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
   const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
   const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
-  const release = entry => { URL.revokeObjectURL(entry.src); if (entry.cut) URL.revokeObjectURL(entry.cut); };
+  // 📄 One PDF.js loading task belongs to the active entry; cancellation and normal completion share cleanup.
+  const releasePdf = work => {
+    if (pdfWork === work) pdfWork = null;
+    if (!work.cleanup) {
+      try { work.render?.cancel(); } catch {}
+      work.cleanup = Promise.resolve().then(() => work.task.destroy()).catch(() => {});
+    }
+    return work.cleanup;
+  };
+  const release = entry => { if (entry.src) URL.revokeObjectURL(entry.src); if (entry.cut) URL.revokeObjectURL(entry.cut); };
   const cancelWork = () => {
     version++; outputVersion++; stopCapture(capture); capture = null;
     judge?.close(); judge = null;
     const old = reader; reader = null; void releaseReader(old);
+    if (pdfWork) void releasePdf(pdfWork);
     accuracy.disabled = !current;
   };
   document.addEventListener("ui-chrome-view", () => { if (!shown()) cancelWork(); });
   addEventListener("pagehide", () => { cancelWork(); entries.forEach(release); });
   const say = text => { status.textContent = text; };
   const record = () => ({
-    query: $("search-query").value.trim(),
     entries: entries.map(entry => ({
-      kind: entry.kind, name: entry.name, query: entry.query, url: entry.link, time: entry.time,
+      kind: entry.kind, name: entry.name, time: entry.time,
       width: entry.width, height: entry.height, crop: entry.crop,
+      text: entry.kind === "text" || entry.kind === "html" ? entry.text : null,
     })),
+    // Zero-based index into this record's entries; null when no card is selected.
+    source_index: current === null ? null : entries.indexOf(current),
+    prepared,
     markdown,
     lines: marks,
-    reader: markdown ? {quant: cfg.vlm.quant, weights: cfg.vlm.weights} : null,
+    reader: markdown && prepared.some(page => page.image) ? {quant: cfg.vlm.quant, weights: cfg.vlm.weights} : null,
   });
   const askToon = value => new Promise((resolve, reject) => {
     const claim = document.dispatchEvent(new CustomEvent("ui-toon", {cancelable: true, detail: {op: "dump", input: value, resolve, reject}}));
@@ -112,7 +127,12 @@ if (root) {
     try { const text = await askToon(record()); if (token === outputVersion) toon.textContent = text; }
     catch (error) { if (token === outputVersion) toon.textContent = String(error?.message ?? error); }
   };
-  // 🖼️ The image as given, or its cropped region, as a PNG (the clipboard and the reader take PNG).
+  const visibleText = source => {
+    const doc = new DOMParser().parseFromString(source, "text/html");
+    doc.querySelectorAll("script,style,noscript").forEach(node => node.remove());
+    return (doc.body?.innerText || doc.body?.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+  };
+  // 🖼️ The image as given, or its cropped region, as a PNG.
   const pngOf = async entry => {
     if (!entry.crop && entry.file.type === "image/png") return entry.file;
     const c = entry.crop, bitmap = c ? await createImageBitmap(entry.file, c.x, c.y, c.width, c.height) : await createImageBitmap(entry.file);
@@ -122,16 +142,14 @@ if (root) {
     bitmap.close();
     return await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
   };
-  // ✂️ The crop stage shows the chosen image entry whole; a crop shows on its card.
   const stage = entry => {
-    cancelWork(); current = entry; markdown = ""; marks = []; lines.replaceChildren(); cropBox.hidden = true;
-    accuracy.disabled = true;
-    if (entry) { picture.src = entry.src; picture.hidden = false; } else { picture.removeAttribute("src"); picture.hidden = true; }
-    say(entry ? (entry.link ? cfg.words.ready : cfg.words.nolink) : cfg.words.waiting);
+    cancelWork(); current = entry; markdown = ""; marks = []; prepared = []; lines.replaceChildren(); cropBox.hidden = true;
+    accuracy.disabled = !entry;
+    if (entry?.kind === "image") { picture.src = entry.src; picture.hidden = false; }
+    else { picture.removeAttribute("src"); picture.hidden = true; }
+    say(entry ? cfg.words.ready : cfg.words.waiting);
     toon.textContent = ""; writeToon();
   };
-  picture.addEventListener("load", () => { if (current && picture.src === current.src) accuracy.disabled = false; });
-  picture.addEventListener("error", () => { if (current && picture.src === current.src) { accuracy.disabled = true; say(cfg.words.failed); } });
   const showCut = async entry => {
     const token = entry.cutToken = (entry.cutToken || 0) + 1;
     let cut = null;
@@ -145,16 +163,15 @@ if (root) {
     file.onload = () => resolve(file.result); file.onerror = () => reject(file.error);
     file.readAsDataURL(blob);
   });
-  // 📋 The entry with its link: text/html (the image inline and the <a>), text/plain (a Markdown link) and image/png.
   const copyEntry = async entry => {
-    const label = entry.link ? "🔎 " + entry.query : entry.name, plain = entry.link ? `[${label}](${entry.link})` : label;
+    const plain = entry.kind === "text" || entry.kind === "html" ? entry.text : entry.name;
     try {
       try {
         const png = entry.kind === "image" ? pngOf(entry) : null;
         const html = (async () => {
           const box = document.createElement("div");
-          if (png) { const image = new Image(); image.src = await dataUrl(await png); image.alt = label; box.append(image); }
-          if (entry.link) { const line = document.createElement("p"), link = document.createElement("a"); link.href = entry.link; link.textContent = label; line.append(link); box.append(line); }
+          if (png) { const image = new Image(); image.src = await dataUrl(await png); image.alt = entry.name; box.append(image); }
+          else { const pre = document.createElement("pre"); pre.textContent = plain; box.append(pre); }
           return new Blob([box.innerHTML], {type: "text/html"});
         })();
         const items = {"text/plain": new Blob([plain], {type: "text/plain"}), "text/html": html};
@@ -162,19 +179,18 @@ if (root) {
         await navigator.clipboard.write([new ClipboardItem(items)]);
         document.dispatchEvent(new CustomEvent("pswb-copied", {detail: {text: plain}}));
       } catch {
-        const {copyText} = await import(new URL("./vendor/pswb/js/ui.js", location.href).href);
-        await copyText(plain);
+        await navigator.clipboard.writeText(plain);
+        document.dispatchEvent(new CustomEvent("pswb-copied", {detail: {text: plain}}));
       }
       say(cfg.words.copied);
     } catch (error) { say(String(error?.message ?? error)); }
   };
   const remove = entry => {
-    const at = entries.indexOf(entry);
-    if (at < 0) return;
-    entries.splice(at, 1); entry.card.remove();
-    if (entry === current) stage(entries.find(other => other.kind === "image") ?? null);
+    const index = entries.indexOf(entry);
+    if (index < 0) return;
+    entries.splice(index, 1); entry.card.remove(); release(entry);
+    if (entry === current) stage(entries.find(other => other.kind === "image") ?? entries[0] ?? null);
     else writeToon();
-    release(entry);
   };
   const button = (icon, title, act) => {
     const own = document.createElement("button");
@@ -188,25 +204,25 @@ if (root) {
     let view;
     if (entry.kind === "image") {
       view = entry.img = new Image();
-      view.decoding = "async"; view.alt = entry.link ? "🔎 " + entry.query : entry.name; view.draggable = false;
+      view.decoding = "async"; view.alt = entry.name; view.draggable = false;
       view.addEventListener("load", () => { if (entry.width === null) { entry.width = view.naturalWidth; entry.height = view.naturalHeight; writeToon(); } });
       view.addEventListener("error", () => say(cfg.words.failed));
       view.addEventListener("click", () => { if (current !== entry) stage(entry); });
       view.src = entry.src;
-    } else {
+    } else if (entry.kind === "pdf") {
       view = document.createElement("object");
       view.type = "application/pdf"; view.data = entry.src;
       const open = document.createElement("a");
       open.href = entry.src; open.download = entry.name; open.textContent = cfg.words.pdf;
       view.append(open);
+      view.addEventListener("click", () => { if (current !== entry) stage(entry); });
+    } else {
+      view = document.createElement("pre");
+      view.textContent = entry.text;
+      view.addEventListener("click", () => { if (current !== entry) stage(entry); });
     }
     const row = document.createElement("div");
     row.className = "search-row";
-    if (entry.link) {
-      const link = document.createElement("a");
-      link.href = entry.link; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "🔎 " + entry.query;
-      row.append(link);
-    }
     const time = document.createElement("time");
     time.dateTime = entry.time; time.textContent = new Date(entry.time).toLocaleString();
     row.append(time, button("📋", cfg.words.copy, () => copyEntry(entry)), button("🗑️", cfg.words.drop, () => remove(entry)));
@@ -214,37 +230,53 @@ if (root) {
     entry.card = item;
     return item;
   };
-  const add = file => {
-    const kind = file?.type === "application/pdf" ? "pdf" : file?.type.startsWith("image/") ? "image" : "";
-    if (!kind) return;
-    const entry = {
-      kind, file, name: file.name || (kind === "pdf" ? "result.pdf" : "screenshot.png"), query: search?.query ?? null, link: search?.url ?? null,
-      time: new Date().toISOString(), width: null, height: null, crop: null, src: URL.createObjectURL(file), cut: null,
-    };
-    entries.unshift(entry); list.prepend(card(entry));
-    if (kind === "image") stage(entry); else writeToon();
-    say(entry.link ? cfg.words.ready : cfg.words.nolink);
+  const kindOf = file => {
+    const name = (file?.name || "").toLowerCase(), type = file?.type || "";
+    if (type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
+    if (type.startsWith("image/")) return "image";
+    if (type === "text/html" || name.endsWith(".html") || name.endsWith(".htm")) return "html";
+    if (type.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".md")) return "text";
+    return "";
   };
-  const addAll = files => [...files || []].forEach(add);
+  const remember = entry => {
+    entries.unshift(entry); list.prepend(card(entry)); stage(entry);
+  };
+  const addText = (kind, name, text) => {
+    const body = kind === "html" ? visibleText(text) : text.replace(/\n{3,}/g, "\n\n").trim();
+    if (!body) return;
+    remember({kind, file: null, name, text: body, time: new Date().toISOString(), width: null, height: null, crop: null, src: null, cut: null});
+  };
+  const addFile = async file => {
+    const kind = kindOf(file);
+    if (!kind) return;
+    if (kind === "text" || kind === "html") { addText(kind, file.name || kind, await file.text()); return; }
+    remember({
+      kind, file, name: file.name || (kind === "pdf" ? "page.pdf" : "image.png"), text: "",
+      time: new Date().toISOString(), width: null, height: null, crop: null, src: URL.createObjectURL(file), cut: null,
+    });
+  };
+  const addAll = files => [...files || []].forEach(file => { void addFile(file); });
   const point = event => {
     const box = picture.getBoundingClientRect();
     return {x: Math.min(Math.max(event.clientX - box.left, 0), box.width), y: Math.min(Math.max(event.clientY - box.top, 0), box.height), box};
   };
-  $("search-open").addEventListener("click", () => {
-    const query = $("search-query").value.trim();
-    if (!query) { say(cfg.words.empty); return; }
-    search = {query, url: cfg.search.open + encodeURIComponent(query)};
-    window.open(search.url, "_blank", "noopener");
-    say(cfg.words.opened);
-  });
+  $("search-place").addEventListener("click", () => addText("text", cfg.words.text, draft.value));
   $("search-file").addEventListener("change", event => { const files = [...event.target.files]; event.target.value = ""; addAll(files); });
   document.addEventListener("paste", event => {
+    if (!shown()) return;
     const files = [...(event.clipboardData?.files || [])];
-    if (!shown() || !files.some(file => file.type === "application/pdf" || file.type.startsWith("image/"))) return;
-    event.preventDefault(); addAll(files);
+    if (files.length) { event.preventDefault(); addAll(files); return; }
+    if (event.target === draft) return;
+    const plain = event.clipboardData?.getData("text/plain") || "";
+    if (!plain.trim()) return;
+    event.preventDefault(); addText("text", cfg.words.text, plain);
   });
   root.addEventListener("dragover", event => event.preventDefault());
-  root.addEventListener("drop", event => { event.preventDefault(); addAll(event.dataTransfer.files); });
+  root.addEventListener("drop", event => {
+    event.preventDefault();
+    if (event.dataTransfer.files.length) addAll(event.dataTransfer.files);
+    else addText("text", cfg.words.text, event.dataTransfer.getData("text/plain"));
+  });
   $("search-capture").addEventListener("click", async () => {
     const token = version, button = $("search-capture");
     let stream;
@@ -260,7 +292,7 @@ if (root) {
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
       canvas.toBlob(file => {
-        if (file && token === version && shown()) add(new File([file], "screenshot.png", {type: "image/png"}));
+        if (file && token === version && shown()) void addFile(new File([file], "screenshot.png", {type: "image/png"}));
       }, "image/png");
     } catch (error) { if (token === version) say(String(error?.message ?? error)); }
     finally { stopCapture(stream); if (capture === stream) capture = null; button.disabled = false; }
@@ -282,7 +314,7 @@ if (root) {
     const width = Math.round(Math.abs(now.x - drag.x) * scaleX), height = Math.round(Math.abs(now.y - drag.y) * scaleY);
     const entry = current;
     drag = null;
-    cancelWork(); markdown = ""; marks = []; lines.replaceChildren();
+    cancelWork(); markdown = ""; marks = []; prepared = []; lines.replaceChildren();
     entry.crop = width > 1 && height > 1 ? {x, y, width: Math.min(width, picture.naturalWidth - x), height: Math.min(height, picture.naturalHeight - y)} : null;
     cropBox.hidden = !entry.crop;
     void showCut(entry);
@@ -304,57 +336,129 @@ if (root) {
       return item;
     }));
   };
-  // 🔤 Optional: read the chosen image entry's text with the 8-bit reader, then judge each line.
+  const layerText = content => {
+    let text = "";
+    for (const item of content.items || []) {
+      text += item.str || "";
+      text += item.hasEOL ? "\n" : " ";
+    }
+    return text.trim();
+  };
+  // 📄 Every page yields both its text layer and its page image, including when the layer is empty.
+  const preparePdf = async (file, live) => {
+    const pdfjs = await import(cfg.pdf.runtime);
+    if (!live()) return [];
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (!live()) return [];
+    pdfjs.GlobalWorkerOptions.workerSrc = cfg.pdf.worker;
+    const work = pdfWork = {task: pdfjs.getDocument({data}), render: null, cleanup: null};
+    const pages = [];
+    try {
+      const pdf = await work.task.promise;
+      for (let number = 1; live() && number <= pdf.numPages; number++) {
+        const page = await pdf.getPage(number);
+        if (!live()) break;
+        const textLayer = layerText(await page.getTextContent());
+        if (!live()) break;
+        const viewport = page.getViewport({scale: 1.5});
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(viewport.width)); canvas.height = Math.max(1, Math.round(viewport.height));
+        try {
+          work.render = page.render({canvasContext: canvas.getContext("2d"), viewport});
+          await work.render.promise;
+          work.render = null;
+          if (!live()) break;
+          const image = await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
+          if (!live()) break;
+          pages.push({page: number, textLayer, image, width: canvas.width, height: canvas.height});
+        } finally { canvas.width = canvas.height = 0; }
+      }
+      return pages;
+    } finally { await releasePdf(work); }
+  };
+  const readImage = async (model, image, prompt) => {
+    const answer = await model.createChatCompletion({
+      messages: [{role: "user", content: [{type: "image", data: await image.arrayBuffer()}, {type: "text", text: prompt}]}],
+      temperature: 0, max_tokens: 1200,
+    });
+    return String(answer.choices?.[0]?.message?.content ?? "").trim();
+  };
+  const unjudgedRows = text => text.split(/\n/).map(line => line.trimEnd()).filter(line => line.trim())
+    .map(text => ({text, mark: "keep", keep: null, drop: null}));
+  const judgeLines = async live => {
+    marks = unjudgedRows(markdown);
+    let judgmentFailed = false;
+    let ownJudge;
+    try {
+      const {createNliJudge} = await import(new URL("./vendor/pswb/js/nli-judge.js", location.href).href);
+      if (!live()) return true;
+      ownJudge = judge = createNliJudge();
+      for (const row of marks) {
+        const scores = await ownJudge.score(row.text, {keep: cfg.judge.keep, drop: cfg.judge.drop});
+        if (!live()) return true;
+        row.keep = scores.keep; row.drop = scores.drop;
+        row.mark = scores.drop > scores.keep ? "drop" : "keep";
+      }
+    } catch { judgmentFailed = true; }
+    finally { if (judge === ownJudge && ownJudge) { judge = null; ownJudge.close(); } }
+    return judgmentFailed;
+  };
+  // ⚖️ Text and HTML are judged as lines. Images go to the vision model. Every PDF page sends its text layer and its page image together.
   accuracy.addEventListener("click", async () => {
     const entry = current;
     if (!entry) { say(cfg.words.waiting); return; }
-    accuracy.disabled = true; say(cfg.words.loading);
+    accuracy.disabled = true;
     const token = ++version, live = () => token === version && shown() && entry === current;
-    let ownReader, ownJudge;
+    let ownReader;
     try {
+      if (entry.kind === "text" || entry.kind === "html") {
+        markdown = entry.text; prepared = [];
+        const judgmentFailed = await judgeLines(live);
+        if (live()) { paint(); await writeToon(); if (live()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
+        return;
+      }
       const {deviceMemoryGb} = await import(new URL("./vendor/pswb/js/local-model.js", location.href).href);
       if (!live()) return;
       if (!(deviceMemoryGb() >= 4)) { say(cfg.words.memory); return; }
-      const image = await pngOf(entry);
-      if (!image || !live()) return;
+      say(entry.kind === "pdf" ? cfg.words.preparing : cfg.words.loading);
+      const pages = entry.kind === "pdf" ? await preparePdf(entry.file, live) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
+      if (!live()) return;
+      prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true, read: null}));
+      say(cfg.words.loading);
       const {Wllama} = await import(cfg.vlm.runtime + "index.js");
       const {default: wasm} = await import(cfg.vlm.runtime + "wasm-from-cdn.js");
       if (!live()) return;
       ownReader = reader = new Wllama(wasm);
       await ownReader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
       if (!live()) return;
-      const answer = await ownReader.createChatCompletion({
-        messages: [{role: "user", content: [{type: "image", data: await image.arrayBuffer()}, {type: "text", text: cfg.vlm.prompt}]}],
-        temperature: 0, max_tokens: 1200,
-      });
-      if (!live()) return;
-      markdown = String(answer.choices?.[0]?.message?.content ?? "").trim();
-      const rows = markdown.split(/\n/).map(text => text.trimEnd()).filter(text => text.trim());
-      marks = rows.map(text => ({text, mark: "keep", keep: null, drop: null}));
-      let judgmentFailed = false;
-      try {
-        const {createNliJudge} = await import(new URL("./vendor/pswb/js/nli-judge.js", location.href).href);
-        if (!live()) return;
-        // Release the vision model before loading the second model.
-        if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
-        if (!live()) return;
-        ownJudge = judge = createNliJudge();
-        for (const row of marks) {
-          const scores = await ownJudge.score(row.text, {keep: cfg.judge.keep, drop: cfg.judge.drop});
+      const parts = [];
+      for (const [index, page] of pages.entries()) {
+        const prompt = entry.kind === "pdf" ? cfg.vlm.pdf_prompt + "\n文字レイヤー:\n" + page.textLayer : cfg.vlm.prompt;
+        try {
+          const text = await readImage(ownReader, page.image, prompt);
           if (!live()) return;
-          row.keep = scores.keep; row.drop = scores.drop;
-          row.mark = scores.drop > scores.keep ? "drop" : "keep";
+          parts.push(text);
+          prepared[index].read = true;
+        } catch (error) {
+          if (!live()) return;
+          prepared[index].read = false;
+          // A failed later page must not erase the completed prefix or turn missing scores into judgments.
+          markdown = parts.filter(Boolean).join("\n");
+          marks = unjudgedRows(markdown);
+          paint();
+          await writeToon();
+          if (live()) say(cfg.words.failed + " " + String(error?.message ?? error));
+          return;
         }
-      } catch { judgmentFailed = true; }
-      if (live()) {
-        paint(); await writeToon();
-        if (live()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged);
       }
+      markdown = parts.filter(Boolean).join("\n");
+      if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
+      const judgmentFailed = await judgeLines(live);
+      if (live()) { paint(); await writeToon(); if (live()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
     } catch (error) { if (live()) say(cfg.words.failed + " " + String(error?.message ?? error)); }
     finally {
-      if (judge === ownJudge && ownJudge) { judge = null; ownJudge.close(); }
       if (reader === ownReader && ownReader) { reader = null; await releaseReader(ownReader); }
-      if (live()) accuracy.disabled = false;
+      if (live()) accuracy.disabled = !current;
     }
   });
   $("search-toon-button").addEventListener("click", writeToon);
@@ -364,15 +468,14 @@ if (root) {
 
 
 def search_panel(ui):
-    """🔎 The search panel. Manuscript prose around it comes from docs/site.md#search."""
-    config = json.dumps({'words': WORDS, 'search': SEARCH, 'vlm': VLM, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
+    """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#search."""
+    config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
     body = (
         f'<main class="ui-page" id="search-workshop"><h1>{html.escape(TITLE)}</h1>'
-        f'<div class="search-row"><label>{html.escape(WORDS["query"])} '
-        f'<input id="search-query" type="search" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></label>'
-        f'<button type="button" class="ui-button" id="search-open">{html.escape(WORDS["open"])}</button></div>'
-        f'<div class="search-row"><label class="ui-button">{html.escape(WORDS["paste"])}'
-        f'<input id="search-file" type="file" accept="image/*,application/pdf" multiple hidden></label>'
+        f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
+        f'<div class="search-row"><button type="button" class="ui-button" id="search-place">{html.escape(WORDS["place"])}</button>'
+        f'<label class="ui-button">{html.escape(WORDS["paste"])}'
+        f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'
         f'<button type="button" class="ui-button" id="search-capture">{html.escape(WORDS["shot"])}</button>'
         f'<button type="button" class="ui-button" id="search-accuracy" disabled>{html.escape(WORDS["accuracy"])}</button>'
         f'<button type="button" class="ui-button" id="search-toon-button">{html.escape(WORDS["toon"])}</button></div>'
