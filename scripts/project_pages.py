@@ -290,10 +290,7 @@ skipContent.addEventListener('click',()=>{
  target.scrollIntoView({block:'start'});
 });
 """
-_BELL_CSS = """
-.ui-search-bell{margin-inline:.35rem;text-decoration:none;white-space:nowrap}
-"""
-_PROGRESS = ('todo', 'doing', 'done')
+_PROGRESS = {"todo": "⏳", "doing": "🔄", "done": "✅"}
 
 
 def progress_rows() -> list[dict]:
@@ -307,18 +304,16 @@ def progress_rows() -> list[dict]:
     return rows
 
 
-def add_progress_bell(page: str, path: str) -> str:
-    """🔔 The shared header's way to a finished-work page. The click opens that subpage; the label is its progress."""
-    import pysaiyanweboo as ui
-    rows = progress_rows()
-    head = re.search(r'<button type="button" hidden class="ui-skip-content"[^>]*>.*?</button>', page)
-    if not rows or 'class="ui-search-bell"' in page or not head:
-        return page
-    row = next((item for item in rows if item['state'] != 'done'), rows[0])
-    href = f'#{row["tool"]}' if path == SHELL_PAGE else f'./tools/#{row["tool"]}'
-    bell = (f'<a class="ui-search-bell" href="{html.escape(href, quote=True)}" data-state="{html.escape(row["state"])}">'
-            f'🔔 {html.escape(row["state"])}</a>')
-    return ui.stamp_page_size(ui.add_part(page[:head.end()] + bell + page[head.end():], {'css': _BELL_CSS}))
+def progress_tool(path: str) -> dict:
+    """🔔 Notifications are a head-slot tool in PSWB's shared chrome, not a link before the board."""
+    front = _front_module()
+    names = {tool['id']: tool['title'].partition(' ')[2] or tool['title'] for tool in front.portal_tools()}
+    prefix = '../' * path.count('/') or './'
+    root = '' if path == SHELL_PAGE else prefix + 'tools/'
+    links = [{'label': f'{_PROGRESS[row["state"]]} {names[row["tool"]]}', 'href': f'{root}#{row["tool"]}'}
+             for row in progress_rows()]
+    return {'label': '通知', 'label_en': 'Notifications', 'slot': 'head',
+            **({'links': links} if links else {'body': '通知はありません'})}
 
 
 def add_skip_link(page: str) -> str:
@@ -344,7 +339,8 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_progress_bell(add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views)), path)
+    tools = {**(tools or {}), "🔔": progress_tool(path)}
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views))
 
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:

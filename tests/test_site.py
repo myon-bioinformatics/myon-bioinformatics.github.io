@@ -4393,6 +4393,31 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert 'value="./tools/#chat"' in page or './tools/#chat' in page                       # 🚪 the doors lead from the root
 
 
+def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
+    published = {path: PAGES.progress_tool(path) for path in ("index.html", PAGES.SHELL_PAGE)}
+    rows = [{"tool": "search", "state": "todo"}, {"tool": "maps", "state": "doing"},
+            {"tool": "listen-compose", "state": "done"}]
+    monkeypatch.setattr(PAGES, "progress_rows", lambda: rows)
+    root = PAGES.progress_tool("index.html")
+    shell = PAGES.progress_tool(PAGES.SHELL_PAGE)
+    assert root["slot"] == shell["slot"] == "head"
+    assert [row["href"] for row in root["links"]] == ["./tools/#search", "./tools/#maps", "./tools/#listen-compose"]
+    assert [row["href"] for row in shell["links"]] == ["#search", "#maps", "#listen-compose"]
+    assert [row["label"].split(" ", 1)[0] for row in shell["links"]] == ["⏳", "🔄", "✅"]
+    assert all(not any(state in row["label"] for state in ("todo", "doing", "done")) for row in shell["links"])
+    for path in ("index.html", PAGES.SHELL_PAGE):
+        page = (SITE / path).read_text(encoding="utf-8")
+        header = page.split('<nav class="ui-world-tools">', 1)[1].split("</nav>", 1)[0]
+        assert header.count(">🔔</summary>") == 1
+        assert "ui-search-bell" not in page
+        for link in published[path].get("links", []):
+            assert f'href="{link["href"]}"' in header and link["label"] in header
+        if not published[path].get("links"):
+            assert published[path]["body"] in header
+    monkeypatch.setattr(PAGES, "progress_rows", lambda: [])
+    assert PAGES.progress_tool("index.html") == {"label": "通知", "label_en": "Notifications", "slot": "head", "body": "通知はありません"}
+
+
 def test_a_tool_page_board_reads_its_card():
     """🧰 The board of a page starts with what the page says of itself (PySaiyanWeBoo board_sentences: a sentence per item, up to three,
     120 characters each), then the cards (tools_site); 🏠 leads to them, except on the front page itself."""
