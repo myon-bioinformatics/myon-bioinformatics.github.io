@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#search'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
-    'paste', 'text', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
+    'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
 )
 
@@ -431,7 +431,7 @@ def search_panel(ui):
     config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
     body = (
         f'<main class="ui-page" id="search-workshop"><h1>{html.escape(TITLE)}</h1>'
-        f'<label>{html.escape(WORDS["text"])}<textarea id="search-text"></textarea></label>'
+        f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
         f'<div class="search-row"><button type="button" class="ui-button" id="search-place">{html.escape(WORDS["place"])}</button>'
         f'<label class="ui-button">{html.escape(WORDS["paste"])}'
         f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'

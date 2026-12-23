@@ -3690,9 +3690,10 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
-words[23]{name,text}:
+words[24]{name,text}:
   paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text,テキスト
+  placeholder,判断したい文章
   place,テキストを置く
   shot,📸 画面を撮る
   crop,✂️ 切り取る
