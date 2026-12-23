@@ -1175,6 +1175,66 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 @pytest.mark.parametrize("width", (320, 1280))
+def test_workshop_question_searches_only_user_selected_concepts(page, width):
+    page.add_init_script(r"""
+      window.evidenceTerms = [];
+      document.addEventListener('ui-workshop-evidence', event => {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const {term, lang, resolve} = event.detail;
+        window.evidenceTerms.push([term, lang]);
+        const rows = [
+          {term, tool:"fetch_wikipedia_article", status:"found", sources:[
+            {title:term, url:"https://ja.wikipedia.org/wiki/"+encodeURIComponent(term),
+             excerpt:"資料本文", kind:"article"}]},
+          {term, tool:"search_wikidata", status:"unavailable", sources:[]},
+        ];
+        if (term === "遅延") window.releaseEvidence = () => resolve(rows);
+        else resolve(rows);
+      }, true);
+      document.addEventListener('ui-toon', event => {
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        event.detail.resolve(JSON.stringify(event.detail.input));
+      }, true);
+    """)
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search'")
+    draft, concepts = page.locator("#search-text"), page.locator("#search-concepts")
+    draft.fill("なぜ亀は長生きするのか")
+    page.locator("#search-concept-extract").click()
+    assert "亀" in concepts.input_value() and "長生き" in concepts.input_value()
+    assert page.evaluate("window.evidenceTerms") == []
+    concepts.fill("亀\n長寿")
+    page.locator("#search-evidence").click()
+    expect(page.locator("#search-evidence-status")).to_contain_text("取得できない")
+    expect(page.locator("#search-evidence-list a")).to_have_count(2)
+    assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"]]
+    page.wait_for_function("""() => {
+        const raw = document.querySelector('#search-toon').textContent;
+        return raw && JSON.parse(raw).research?.results.length === 4;
+    }""")
+    record = json.loads(page.locator("#search-toon").text_content())
+    assert record["entries"] == [] and record["research"]["question"] == "なぜ亀は長生きするのか"
+    assert record["research"]["terms"] == ["亀", "長寿"]
+    assert record["research"]["complete"] is False
+    assert "平均" in record["research"]["perspectives"]
+    assert record["research"]["results"][0]["sources"][0]["url"].startswith("https://ja.wikipedia.org/wiki/")
+    # Changing terms during a slow lookup blocks subsequent calls and stale evidence.
+    concepts.fill("遅延\n未実行")
+    page.locator("#search-evidence").click()
+    page.wait_for_function("typeof window.releaseEvidence === 'function'")
+    draft.fill("別の質問")
+    page.evaluate("window.releaseEvidence()")
+    page.wait_for_function("""() => {
+        const raw = document.querySelector('#search-toon').textContent;
+        return raw && JSON.parse(raw).research === null;
+    }""")
+    expect(page.locator("#search-evidence-list a")).to_have_count(0)
+    assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["遅延", "ja"]]
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
     page.add_init_script(r"""

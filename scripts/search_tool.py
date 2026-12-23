@@ -16,6 +16,8 @@ _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
     'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
+    'concepts', 'concept_input', 'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
+    'evidence_failed', 'evidence_empty', 'evidence_limit', 'evidence_lead', 'evidence_match', 'evidence_concept',
 )
 
 
@@ -55,6 +57,9 @@ SEARCH_CSS = """
 #search-workshop{display:grid;gap:12px;max-width:72rem}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #search-text{width:100%;min-height:6rem;box-sizing:border-box}
+#search-concepts{width:100%;box-sizing:border-box}
+#search-evidence-list{overflow-wrap:anywhere;min-width:0}
+#search-evidence-list:empty{display:none}
 #search-shot{position:relative;min-height:8rem;border:1px dashed currentColor;display:grid;place-items:center}
 #search-shot img:not([hidden]){max-width:100%;height:auto;display:block}
 #search-shot img[hidden]{display:none}
@@ -82,6 +87,9 @@ if (root) {
   const entries = [];
   let current = null, drag = null, markdown = "", marks = [], prepared = [];
   let version = 0, outputVersion = 0, capture = null, reader = null, judge = null, pdfWork = null;
+  let research = null, researchVersion = 0;
+  const concepts = $("search-concepts"), evidence = $("search-evidence"), evidenceStatus = $("search-evidence-status");
+  const evidenceList = $("search-evidence-list");
   const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
   const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
   const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
@@ -102,7 +110,7 @@ if (root) {
     if (pdfWork) void releasePdf(pdfWork);
     accuracy.disabled = !current;
   };
-  document.addEventListener("ui-chrome-view", () => { if (!shown()) cancelWork(); });
+  document.addEventListener("ui-chrome-view", () => { if (!shown()) { cancelWork(); researchVersion++; if (evidence.disabled) evidenceStatus.textContent = cfg.words.evidence_failed; evidence.disabled = false; } });
   addEventListener("pagehide", () => { cancelWork(); entries.forEach(release); });
   const say = text => { status.textContent = text; };
   const record = () => ({
@@ -113,6 +121,7 @@ if (root) {
     })),
     // Zero-based index into this record's entries; null when no card is selected.
     source_index: current === null ? null : entries.indexOf(current),
+    research,
     prepared,
     markdown,
     lines: marks,
@@ -127,6 +136,71 @@ if (root) {
     try { const text = await askToon(record()); if (token === outputVersion) toon.textContent = text; }
     catch (error) { if (token === outputVersion) toon.textContent = String(error?.message ?? error); }
   };
+  // Native word boundaries provide editable candidates, not an inferred ontology or a factual answer.
+  const suggestedTerms = question => {
+    const locale = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question) ? "ja" : "en";
+    const words = typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(question)].filter(row => row.isWordLike).map(row => row.segment)
+      : question.split(/[\s、。?!？！，,]+/u);
+    const filler = /^(?:why|what|how|the|is|are|do|does|a|an|of|to|in|than|and|or|because)$/i;
+    return [...new Set(words.filter(word => locale === "ja"
+      ? /[\p{Script=Han}\p{Script=Katakana}a-z0-9]/iu.test(word) && !filler.test(word)
+      : word.length > 1 && !filler.test(word)))].slice(0, 4);
+  };
+  const clearResearch = () => {
+    researchVersion++; research = null; evidence.disabled = false;
+    evidenceList.replaceChildren(); evidenceStatus.textContent = ""; writeToon();
+  };
+  draft.addEventListener("input", () => { concepts.value = ""; clearResearch(); });
+  concepts.addEventListener("input", clearResearch);
+  $("search-concept-extract").addEventListener("click", () => {
+    concepts.value = suggestedTerms(draft.value.trim()).join("\n"); clearResearch();
+  });
+  const requestEvidence = (term, lang, terms) => new Promise((resolve, reject) => {
+    const claimed = !document.dispatchEvent(new CustomEvent("ui-workshop-evidence", {
+      cancelable: true, detail: {term, lang, terms, resolve, reject},
+    }));
+    if (!claimed) reject(new Error("MCP host unavailable"));
+  });
+  const paintEvidence = () => {
+    evidenceList.replaceChildren(...(research?.results ?? []).map(row => {
+      const item = document.createElement("li"), heading = document.createElement("p");
+      heading.textContent = row.term + " · " + row.tool + " · " + row.status; item.append(heading);
+      for (const source of row.sources) {
+        const block = document.createElement("p"), link = document.createElement("a");
+        link.href = source.url; link.textContent = source.title; link.target = "_blank"; link.rel = "noopener noreferrer";
+        const excerpt = document.createElement("span");
+        const label = source.kind === "concept" ? cfg.words.evidence_concept
+          : source.scope === "term_match" ? cfg.words.evidence_match : cfg.words.evidence_lead;
+        excerpt.textContent = " — " + label + "：" + source.excerpt;
+        block.append(link, excerpt); item.append(block);
+      }
+      return item;
+    }));
+  };
+  evidence.addEventListener("click", async () => {
+    const terms = [...new Set(concepts.value.split(/[\n、,]+/u).map(term => term.trim()).filter(Boolean))];
+    if (!terms.length || terms.length > 4 || terms.some(term => term.length > 80)) {
+      evidenceStatus.textContent = cfg.words.evidence_limit; return;
+    }
+    const token = ++researchVersion, live = () => token === researchVersion && shown();
+    research = {question: draft.value.trim(), terms, perspectives: cfg.words.facets, results: [], complete: false};
+    evidence.disabled = true; evidenceStatus.textContent = cfg.words.evidence_wait; paintEvidence(); writeToon();
+    try {
+      for (const term of terms) {
+        const lang = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ? "ja" : "en";
+        const rows = await requestEvidence(term, lang, terms);
+        if (!live()) return;
+        research.results.push(...rows); paintEvidence(); await writeToon();
+      }
+      if (!live()) return;
+      research.complete = research.results.every(row => row.status !== "unavailable");
+      evidenceStatus.textContent = research.results.some(row => row.sources.length)
+        ? research.complete ? cfg.words.evidence_done : cfg.words.evidence_failed
+        : research.complete ? cfg.words.evidence_empty : cfg.words.evidence_failed;
+    } catch (error) { if (live()) evidenceStatus.textContent = cfg.words.evidence_failed; }
+    finally { if (live()) { evidence.disabled = false; writeToon(); } }
+  });
   const visibleText = source => {
     const doc = new DOMParser().parseFromString(source, "text/html");
     doc.querySelectorAll("script,style,noscript").forEach(node => node.remove());
@@ -473,6 +547,11 @@ def search_panel(ui):
     body = (
         f'<main class="ui-page" id="search-workshop"><h1>{html.escape(TITLE)}</h1>'
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
+        f'<button type="button" class="ui-button" id="search-concept-extract">{html.escape(WORDS["concepts"])}</button>'
+        f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="3" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
+        f'<p>{html.escape(WORDS["facets"])}</p><p>{html.escape(WORDS["evidence_note"])}</p>'
+        f'<button type="button" class="ui-button" id="search-evidence">{html.escape(WORDS["evidence"])}</button>'
+        f'<p id="search-evidence-status" role="status" aria-live="polite"></p><ol id="search-evidence-list"></ol>'
         f'<div class="search-row"><button type="button" class="ui-button" id="search-place">{html.escape(WORDS["place"])}</button>'
         f'<label class="ui-button">{html.escape(WORDS["paste"])}'
         f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'

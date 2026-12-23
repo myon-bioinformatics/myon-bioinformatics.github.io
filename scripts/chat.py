@@ -563,6 +563,46 @@ def _rpc(method: str, params: dict | None = None, *, index: dict | None = None, 
     return _shared_session(index, fetch).request(method, params, notify=notify)
 
 
+def workshop_evidence(term: str, lang: str, fetch=None, *, context_terms=()) -> str:
+    """A bounded lookup of a user-selected concept, via the existing MCP session, without a model."""
+    if not isinstance(term, str) or not term.strip() or len(term) > 80 or lang not in ('ja', 'en'):
+        raise ValueError('invalid evidence query')
+    term = term.strip()
+    related = tuple(dict.fromkeys(w.strip() for w in context_terms
+                                  if isinstance(w, str) and 0 < len(w.strip()) <= 80 and w.strip() != term))[:3]
+    rows = []
+    for name, args in (
+        ('fetch_wikipedia_article', {'title': term, 'lang': lang}),
+        ('search_wikidata', {'query': term, 'lang': lang}),
+    ):
+        response = _rpc('tools/call', {'name': name, 'arguments': args}, fetch=fetch) or {}
+        result = response.get('result', {})
+        record = result.get('structuredContent')
+        sources = []
+        ok = not result.get('isError', True) and isinstance(record, dict) and 'error' not in response
+        if ok and name == 'fetch_wikipedia_article':
+            title, extract = record.get('canonical_title'), record.get('extract')
+            if isinstance(title, str) and title and isinstance(extract, str) and extract.strip():
+                # Search the retrieved text locally for other selected concepts; only the title is sent.
+                # A lead excerpt is context, never evidence that the question's premise is true.
+                paragraphs = extract.splitlines()
+                matches = [line for line in paragraphs if any(word.casefold() in line.casefold() for word in related)]
+                excerpt = '\n'.join(matches)[:1200] if matches else extract[:1200]
+                sources.append({'title': title[:200], 'url': f'https://{lang}.wikipedia.org/wiki/{quote(title.replace(" ", "_"), safe="")}',
+                                'excerpt': excerpt, 'kind': 'article',
+                                'scope': 'term_match' if matches else 'lead'})
+        elif ok and name == 'search_wikidata':
+            for item in record.get('items', [])[:3]:
+                qid = item.get('id', '')
+                if isinstance(qid, str) and re.fullmatch(r'Q[1-9][0-9]{0,11}', qid):
+                    sources.append({'title': str(item.get('label') or qid)[:200],
+                                    'url': f'https://www.wikidata.org/wiki/{qid}',
+                                    'excerpt': str(item.get('description') or '')[:600], 'kind': 'concept'})
+        rows.append({'term': term, 'tool': name, 'status': 'found' if sources else 'empty' if ok else 'unavailable',
+                     'sources': sources})
+    return json.dumps(rows, ensure_ascii=False)
+
+
 def mcp_reply(text: str, index: dict | None, fetch=None) -> str:
     """🔌 /mcp: the page's server's tools/list, one tools/call, or (log) the 🧾 trace."""
     name, _, raw = text.strip().partition(' ')
