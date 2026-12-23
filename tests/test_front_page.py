@@ -1337,13 +1337,13 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("cancel", (False, True))
-def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width, cancel):
+@pytest.mark.parametrize("mode", ("complete", "cancel", "partial"))
+def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width, mode):
     """Every PDF page is prepared the same way: the text layer and the page image both reach the reader."""
     page.add_init_script(r"""
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
-      window.readerCalls = [];
+      window.readerCalls = []; window.readerReleases = 0; window.judgeCalls = 0;
       window.pdfPages = []; window.pdfDestroy = 0; window.pdfCancel = 0; window.modelLoads = 0;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
@@ -1351,14 +1351,14 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         event.detail.resolve(JSON.stringify(event.detail.input));
       }, true);
     """)
-    page.add_init_script(f"window.holdPdf = {str(cancel).lower()}")
+    page.add_init_script(f"window.holdPdf = {str(mode == 'cancel').lower()}; window.failPdfRead = {str(mode == 'partial').lower()}")
     cors = {"Access-Control-Allow-Origin": "*"}
     page.route("**/pdfjs-dist@6.5.438/build/pdf.min.mjs", lambda route: route.fulfill(
         content_type="text/javascript", headers=cors, body=r"""
           export const GlobalWorkerOptions = {workerSrc: ""};
           export function getDocument() {
             return {async destroy() { window.pdfDestroy++; }, promise: Promise.resolve({
-              numPages: 2,
+              numPages: window.failPdfRead ? 3 : 2,
               async getPage(number) {
                 window.pdfPages.push(number);
                 return {
@@ -1384,16 +1384,17 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
                 image: parts.some(part => part.type === "image" && part.data && part.data.byteLength > 0),
                 text: parts.find(part => part.type === "text")?.text || "",
               });
+              if (window.failPdfRead && window.readerCalls.length === 2) throw new Error("synthetic OCR failure");
               return {choices: [{message: {content: "頁" + window.readerCalls.length}}]};
             }
-            async exit() {}
+            async exit() { window.readerReleases++; }
           }
         """))
     page.route("**/wllama@4.0.0/esm/wasm-from-cdn.js", lambda route: route.fulfill(
         content_type="text/javascript", headers=cors, body="export default {};"))
     page.route("**/nli-judge.js", lambda route: route.fulfill(
         content_type="text/javascript", body="""
-          export const createNliJudge = () => ({close() {}, async score() { return {keep: 0.9, drop: 0.1}; }});
+          export const createNliJudge = () => ({close() {}, async score() { window.judgeCalls++; return {keep: 0.9, drop: 0.1}; }});
         """))
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#search")
@@ -1401,7 +1402,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
     page.locator("#search-file").set_input_files({"name": "pages.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
     expect(page.locator("#search-list > li")).to_have_count(1)
     page.locator("#search-accuracy").click()
-    if cancel:
+    if mode == "cancel":
         page.wait_for_function("typeof window.releasePdfRender === 'function'")
         page.locator("#search-text").fill("新しい資料")
         page.locator("#search-place").click()
@@ -1414,6 +1415,15 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         assert record["markdown"] == "新しい資料" and record["prepared"] == []
         assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads, window.readerCalls]") == [[1], 1, 1, 0, []]
         return
+    if mode == "partial":
+        expect(page.locator("#search-status")).to_contain_text("synthetic OCR failure")
+        expect(page.locator("#search-accuracy")).to_be_enabled()
+        record = json.loads(page.locator("#search-toon").text_content())
+        assert record["markdown"] == "頁1"
+        assert [row["read"] for row in record["prepared"]] == [True, False, None]
+        assert record["lines"] == [{"text": "頁1", "mark": "keep", "keep": None, "drop": None}]
+        assert page.evaluate("[window.readerReleases, window.judgeCalls, window.readerCalls.length]") == [1, 0, 2]
+        return
     expect(page.locator("#search-status")).to_have_text("行を判定しました。")
     assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads]") == [[1, 2], 0, 1, 1]
     calls = page.evaluate("window.readerCalls")
@@ -1422,6 +1432,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
     assert calls[1]["text"].endswith("文字レイヤー:\n")
     record = json.loads(page.locator("#search-toon").text_content())
     assert record["markdown"] == "頁1\n頁2"
+    assert [row["read"] for row in record["prepared"]] == [True, True]
     assert [(page["page"], page["textLayer"], page["image"]) for page in record["prepared"]] == [
         (1, "層の文字", True), (2, "", True)]
 

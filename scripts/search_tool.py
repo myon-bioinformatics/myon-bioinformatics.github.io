@@ -381,9 +381,10 @@ if (root) {
     });
     return String(answer.choices?.[0]?.message?.content ?? "").trim();
   };
+  const unjudgedRows = text => text.split(/\n/).map(line => line.trimEnd()).filter(line => line.trim())
+    .map(text => ({text, mark: "keep", keep: null, drop: null}));
   const judgeLines = async live => {
-    const rows = markdown.split(/\n/).map(text => text.trimEnd()).filter(text => text.trim());
-    marks = rows.map(text => ({text, mark: "keep", keep: null, drop: null}));
+    marks = unjudgedRows(markdown);
     let judgmentFailed = false;
     let ownJudge;
     try {
@@ -420,7 +421,7 @@ if (root) {
       say(entry.kind === "pdf" ? cfg.words.preparing : cfg.words.loading);
       const pages = entry.kind === "pdf" ? await preparePdf(entry.file, live) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
       if (!live()) return;
-      prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true}));
+      prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true, read: null}));
       say(cfg.words.loading);
       const {Wllama} = await import(cfg.vlm.runtime + "index.js");
       const {default: wasm} = await import(cfg.vlm.runtime + "wasm-from-cdn.js");
@@ -429,10 +430,24 @@ if (root) {
       await ownReader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
       if (!live()) return;
       const parts = [];
-      for (const page of pages) {
+      for (const [index, page] of pages.entries()) {
         const prompt = entry.kind === "pdf" ? cfg.vlm.pdf_prompt + "\n文字レイヤー:\n" + page.textLayer : cfg.vlm.prompt;
-        parts.push(await readImage(ownReader, page.image, prompt));
-        if (!live()) return;
+        try {
+          const text = await readImage(ownReader, page.image, prompt);
+          if (!live()) return;
+          parts.push(text);
+          prepared[index].read = true;
+        } catch (error) {
+          if (!live()) return;
+          prepared[index].read = false;
+          // A failed later page must not erase the completed prefix or turn missing scores into judgments.
+          markdown = parts.filter(Boolean).join("\n");
+          marks = unjudgedRows(markdown);
+          paint();
+          await writeToon();
+          if (live()) say(cfg.words.failed + " " + String(error?.message ?? error));
+          return;
+        }
       }
       markdown = parts.filter(Boolean).join("\n");
       if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
