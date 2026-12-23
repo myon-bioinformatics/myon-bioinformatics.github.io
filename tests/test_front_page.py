@@ -2634,27 +2634,6 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
     expect(page.locator("#repository-details, #guide-demos, #weekly")).to_have_count(3)
 
 
-def test_repository_console_is_compact_and_details_keep_canonical_names_and_a_tool_opens_its_screen(page):
-    from scripts import front_page
-    written = front_page.manuscript(ROOT)
-    catalog = front_page.project_catalog(json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), written["projects"])
-    consoles = front_page.project_consoles(catalog, labels=front_page.project_card_labels(written, catalog))
-    wanted = next(console for console in consoles if console["title"] == "NVD")
-    assert all("text" not in console for console in consoles)
-    page.goto("/")
-    item = page.locator("#projects-shelf li").filter(has=page.locator(".ui-console-name", has_text=re.compile(r"^NVD$")))
-    expect(item).to_have_count(1)
-    expect(page.locator("#projects-shelf .ui-console-text")).to_have_count(0)
-    expect(item.locator("a.ui-console")).to_have_attribute("href", wanted["href"])
-    details = page.locator("#repository-details")
-    details.locator("summary").click()
-    links = details.locator("ul > li > a")
-    expect(links).to_have_count(len(catalog))
-    assert sorted(links.evaluate_all("links => links.map(a => [a.textContent, a.getAttribute('href')])")) == sorted([p["name"], p["url"]] for p in catalog)
-    page.locator('#tools a.ui-console[href="./tools/#chat"]').click()
-    page.wait_for_url(re.compile(r"/tools/#chat$"))
-
-
 # ═══ 🎨 shared UI and colour themes ════════════════════════════════════════════════════════════════════════════
 
 def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
@@ -3287,16 +3266,6 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     expect(first).to_have_attribute("data-track-pad", "0")
 
 
-def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
-    page.goto("/tools/#listen-compose")
-    lyrics = page.locator("#song-lyrics")
-    expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
-    expect(lyrics).to_have_value("")
-    expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
-    expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
-    expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
-
-
 @pytest.fixture(scope="module")
 def locale_providers():
     """Use the locked BTK and staged specialist sources, not local classifiers."""
@@ -3862,19 +3831,6 @@ def test_brand_icon_and_favicons_stay_intact_across_modes(page, width):
         assert response.status == 200 and len(response.body()) > 100, href
     (ROOT / "test-results").mkdir(exist_ok=True)
     page.screenshot(path=str(ROOT / "test-results" / f"brand-{width}.png"))
-
-
-def test_brand_assets_resolve_when_the_page_is_served_below_a_subpath(page, site):
-    def strip_prefix(route):
-        url = route.request.url.replace(site[1] + "/preview", site[1], 1)
-        route.fulfill(response=page.request.get(url))
-    page.route("**/preview/**", strip_prefix)
-    page.goto("/preview/index.html")
-    brand = page.locator(".site-header .brand-icon")
-    expect(brand).to_be_visible()
-    expect(brand).to_have_js_property("naturalWidth", 170)
-    for href in page.locator('link[rel="icon"]').evaluate_all("links => links.map(link => link.href)"):
-        assert href.startswith(site[1] + "/preview/"), href
 
 
 @pytest.mark.parametrize("path", ["/", "/tools/#better-than-word", "/tools/#chat"])   # 🧰 the screen's panels

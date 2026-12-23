@@ -42,7 +42,7 @@ def studio_origin(tmp_path_factory):
     pages.build(site)
     assert sorted(file.relative_to(site).as_posix() for file in site.rglob("*.html")) == [
         "index.html", "tools/index.html",
-    ]  # Published HTML remains two pages; hosted Ironmate documents live in views.
+    ]  # Published HTML remains two pages (🗑 no /tools/slide-studio/, phone/ or pc/); hosted Ironmate documents live in views.
     assert not (site / "tools/ironmate").exists() and not list((site / "tools").glob("*-studio/index.html"))
     with serve_static(site) as origin:
         yield origin
@@ -362,16 +362,6 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
             """n => IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length === n""", arg=before
         )
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    finally:
-        page.context.close()
-
-
-def test_the_old_slide_addresses_are_gone(browser, studio_origin):
-    """🗑 /tools/slide-studio/ and its phone/ and pc/ (Ironmate's forward-only pages) are not published: the studio is the screen's
-    #slide-studio, one editor, one address."""
-    page = _page(browser, studio_origin)
-    try:
-        assert [page.request.get(studio_origin + "/tools/slide-studio/" + old).status for old in ("index.html", "phone/", "pc/")] == [404] * 3
     finally:
         page.context.close()
 
