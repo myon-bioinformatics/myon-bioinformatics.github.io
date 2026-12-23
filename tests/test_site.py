@@ -2072,7 +2072,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
                 # 🔥 the offer speaks the English page's language too, its buttons beside 😀＋ on one row (#761)
                 offer = page.locator('.ui-chrome .ui-chat-msg').first
-                sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(CHAT.WORDS['script_warm_en'])
+                sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(
+                    CHAT.WORDS['script_warm_en'] + CHAT.WORDS['script_warm_privacy_en'] + CHAT.WORDS['script_warm_next_en'])
                 sync_api.expect(offer.locator('[data-chat-warm] button')).to_have_text(['🔥 Warm up', 'Later'])
                 assert offer.evaluate("m => new Set([...m.querySelectorAll('[data-chat-warm] button, [data-chat-react]')]"
                                       ".map(e => Math.round(e.getBoundingClientRect().top))).size") == 1
@@ -2337,8 +2338,28 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
                         box.fill(pair); box.press('Enter')
                         sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)
+                        key = page.evaluate("Object.keys(localStorage).find(k=>k.startsWith('portfolio-warm-v1:'))")
+                        assert key and page.evaluate("k=>localStorage.getItem(k)", key) == "ready"
                         page.evaluate("window.dispatchEvent(new Event('pagehide'))")
                         page.wait_for_function("window.modelExits===1 && window.judgeCloses===1")
+                        # The approved model pair is automatically prepared on the next opening, not just the prior page.
+                        page.reload()
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(0)
+                        assert lite_models == [CHAT.RUNTIME['lite'], CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.judgeWarms") == 1
+                        picker = drawer.locator('[data-chat-command-picker]')
+                        picker.locator('summary').click()
+                        picker.locator('#chat-auto-warm').uncheck()
+                        assert page.evaluate("k=>localStorage.getItem(k)", key) is None
+                        page.reload()
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
+                        assert len(lite_models) == 2
+                        # An interrupted previous start (e.g. iOS tab eviction) cannot trigger an automatic reload loop.
+                        page.evaluate("k=>localStorage.setItem(k,'pending')", key)
+                        page.reload()
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
+                        assert len(lite_models) == 2
                         return
                     warm.filter(has_text="あとで").click()
                     page.once("dialog", lambda dialog: dialog.accept())
@@ -3463,7 +3484,10 @@ def test_chat_manuscript_says_what_the_code_does():
     # 🌐 #761: what the chat says of itself has its English words (🔥 the offer, ⏳ 🐍 loading, 💤 asleep), none Japanese
     for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep'):
         assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', CHAT.WORDS[name + '_en']), name
-    assert 'chat.warm({ask: frugal ?' in script and 'sayPython("script_python_loading", {busy: true})' in script
+    assert 'chat.warm({ask:offerText' in script and 'sayPython("script_python_loading", {busy: true})' in script
+    assert 'autoWarmAllowed()' in script and 'saveWarm("pending")' in script
+    assert '推論サーバーへ送信しません' in CHAT.WORDS['script_warm_privacy'] and 'CDN' in CHAT.WORDS['script_warm_privacy']
+    assert 'MCP' in CHAT.WORDS['script_warm_privacy']
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 

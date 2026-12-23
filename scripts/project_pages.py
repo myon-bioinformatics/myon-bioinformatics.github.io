@@ -1419,16 +1419,30 @@ choose();
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
-// 🔥 On explicit consent, initialise the judge first, then the appropriate LLM.
-// Unknown-memory devices use only the bounded Qwen model; a failed second warm leaves the usable judge.
-// Known devices below 3 GiB keep the judge-only offer instead of reserving both models.
+// 🔥 The first download is explicit (hundreds of MB); later chat openings prepare the same model pair automatically.
+// Unknown-memory devices use only the bounded Qwen model; known devices below 3 GiB keep the judge-only offer.
+// The pending marker prevents a crash/reload loop on Safari. No auto-start at page idle, on hover, or with data saver.
 const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), dual = uncertain || (generateAnswer.plan().gb ?? 0) >= 3;
 const offer = both(uncertain ? "script_warm_both_unknown" : dual ? "script_warm" : "script_warm_judge_only"), slow = both("script_warm_frugal");
-chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
-  ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
-  run: async () => {
+const privacy = both("script_warm_privacy"), next = both("script_warm_next");
+const offerText = {ja:offer.ja+privacy.ja+next.ja+(frugal?slow.ja:""), en:offer.en+privacy.en+next.en+(frugal?slow.en:"")};
+const warmKey = "portfolio-warm-v1:"+JSON.stringify([uncertain?"lite":dual?"full":"judge",cfg.runtime.wllama,uncertain?liteUrl:normalRuntime.model,new URL(cfg.nli,location.href).pathname]);
+const readWarm = () => {try{return localStorage.getItem(warmKey)}catch{return null}};
+const saveWarm = state => {try{if(state)localStorage.setItem(warmKey,state);else localStorage.removeItem(warmKey)}catch{}};
+const autoWarmSwitch = picker.querySelector("#chat-auto-warm");
+const refreshWarmLabels = () => {
+  autoWarmSwitch.nextElementSibling.textContent = say("script_warm_switch");
+  picker.querySelector("[data-chat-model-privacy]").textContent = say("script_warm_privacy");
+};
+refreshWarmLabels(); document.addEventListener("ui-lang", refreshWarmLabels);
+let autoStarted = false;
+autoWarmSwitch.checked = readWarm() === "ready";
+async function runWarm(){
     if (liteWorking || judgeWarming || chat.busy) return;
     judgeWarming = true;
+    autoWarmSwitch.checked = true;
+    saveWarm("pending");
+    let succeeded = false;
     const epoch = generation, trial = uncertain && unknownMemory();
     const live = () => epoch === generation;
     let judgeReady = false, warmingModel;
@@ -1449,17 +1463,39 @@ chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offe
         if (!live()) {await warmingModel.unload();return;}
         if (trial) liteWarmReady = true;
         status({model:"",python:said.python+" · 🔥 ⚖️ 🤖",gauge:undefined});
-      } else status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});
+        succeeded = true;
+      } else {status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});succeeded = true;}
     } catch (error) {
       if (warmingModel) {liteWarmReady = false; try {await warmingModel.unload();} catch {}}
       if (!live()) return;
       if (!judgeReady) {unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;}
       status({model:"⚠️ "+(judgeReady?"🤖 ":"⚖️ ")+(error?.message ?? error),gauge:undefined});
-    } finally { judgeWarming = false; }
-  }});
+    } finally {
+      judgeWarming = false;
+      if (!live()) return; // a crashed/interrupted first load leaves "pending" rather than auto-reloading
+      if (succeeded && autoWarmSwitch.checked) saveWarm("ready");
+      else {saveWarm(""); autoWarmSwitch.checked = false;}
+    }
+
+}
+const autoWarmAllowed = () => autoWarmSwitch.checked && readWarm() === "ready" && !generateAnswer.frugal() && (unknownMemory() || generateAnswer.plan().gb >= 1);
+const autoWarm = () => {
+  if (!talk.open || autoStarted || !autoWarmAllowed()) return;
+  autoStarted = true;
+  chat.bubble("bot",{text:say("script_warm_auto_note")+say("script_warm_privacy")});
+  runWarm();
+};
+if (!autoWarmAllowed()) chat.warm({ask:offerText,
+  ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
+  run:()=>{autoStarted=true;return runWarm();}});
+autoWarmSwitch.addEventListener("change",()=>{
+  if (!autoWarmSwitch.checked) {saveWarm("");return;}
+  if (!globalThis.confirm(offerText[lang()==="ja"?"ja":"en"])) {autoWarmSwitch.checked=false;saveWarm("");return;}
+  autoStarted=true;runWarm();
+});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
-const opened = () => { if (talk.open) boot().catch(() => {}); };
+const opened = () => { if (talk.open) {boot().catch(() => {});autoWarm();} };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { keep(); talk.open = true; opened(); inbox(); });
@@ -1544,7 +1580,7 @@ function boot() {
   return booting;
 }
 addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; liteWarmReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
-addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
+addEventListener("pageshow", (event) => { if (event.persisted && started) {autoStarted=false;opened();if(!talk.open)boot().catch(() => {});} });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
 """
@@ -1635,7 +1671,9 @@ def chat_command_options(ui) -> str:
             + ui.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
             + '<p class="ui-muted" data-chat-command-detail></p>'
             + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
-            + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button></details>')
+            + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button>'
+            + ui.switch_html(words["script_warm_switch"], id="chat-auto-warm")
+            + f'<p class="ui-muted" data-chat-model-privacy>{html.escape(words["script_warm_privacy"])}</p></details>')
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
