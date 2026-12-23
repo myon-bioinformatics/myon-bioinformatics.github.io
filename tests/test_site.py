@@ -2124,7 +2124,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
     gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
     — and goes when the wait is over. 🔥 The chat offers the model when it opens: on 🔥 温める the weights load before any question
-    for the judge only; the first answer needing llama loads its weights afterward. Stand-ins
+    for the judge first and llama.cpp afterward; the first answer reuses the warmed weights. Stand-ins
     hold each load until the test lets it go. A GIF is kept."""
     sync_api = pytest.importorskip('playwright.sync_api')
     import pysaiyanweboo as ui
@@ -2182,16 +2182,16 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 assert models == model_runtime == []                                               # … and fetched neither weights nor runtime
                 cam.hold(900)
                 page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
-                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️')")
-                assert page.evaluate('window.judgeWarm') == 1 and models == model_runtime == []
+                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
+                assert page.evaluate('window.judgeWarm') == 1 and models == [CHAT.RUNTIME['model']]
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]
+                cam.hold(1100)
+                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️ 🤖')")
+                assert model_runtime and page.evaluate("window.tokens") == [1]
                 cam.hold(700)
                 page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
                 page.keyboard.press('Enter')
-                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
-                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
-                cam.hold(1100)
-                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
-                assert model_runtime
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
@@ -2204,8 +2204,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     assert gif[:6] == b'GIF89a'
 
 
-@pytest.mark.parametrize('width, memory', [(390, 'known'), (1280, 'known'), (390, 'unknown'), (390, 'low')])
-def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
+@pytest.mark.parametrize('width, memory, dual_warm', [(390, 'known', False), (1280, 'known', False), (390, 'unknown', False), (390, 'low', False), (390, 'unknown', True)])
+def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
@@ -2239,7 +2239,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
       async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
-        onData({choices:[{delta:{content:'Model answered'}}]})}
+        if (onData) onData({choices:[{delta:{content:'Model answered'}}]});
+        else return {choices:[{message:{content:''}}]}}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
@@ -2311,16 +2312,36 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_be_visible()
                     assert judges == models == model_runtime == []
                     warm = drawer.locator('[data-chat-warm] button')
-                    warm.filter(has_text="判定だけ試す" if memory == "unknown" else "温める").click()
                     if memory == "low":
+                        warm.filter(has_text="温める").click()
                         sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("判定モデル")
                         assert judges == models == model_runtime == []
                         box.fill('/ask --lite 短い質問'); box.press('Enter')
                         sync_api.expect(drawer.get_by_text("観測されたメモリが1 GiB未満", exact=False)).to_be_visible()
                         assert lite_models == models == model_runtime == []
                         return
-                    page.wait_for_function("window.judgeWarms===1")
-                    sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️")
+                    if dual_warm:
+                        warm.filter(has_text="両方温める").click()
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
+                        assert page.evaluate("window.judgeWarms") == 1
+                        assert lite_models == [CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.liteContexts") == [512]
+                        assert page.evaluate("window.liteOutputLimit") == 1
+                        assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
+                        box.fill(pair); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                        box.fill('/ask 短い質問'); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
+                        assert lite_models == [CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
+                        assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
+                        box.fill(pair); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)
+                        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+                        page.wait_for_function("window.modelExits===1 && window.judgeCloses===1")
+                        return
+                    warm.filter(has_text="あとで").click()
+                    page.once("dialog", lambda dialog: dialog.accept())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
                     page.once("dialog", lambda dialog: dialog.dismiss())
@@ -2333,7 +2354,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                     page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_have_count(2)
-                    assert page.evaluate("window.judgeWarms") == 1 and models == model_runtime == []
+                    assert page.evaluate("window.judgeWarms??0") == 0 and models == model_runtime == []
                     page.once("dialog", lambda dialog: dialog.accept())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)

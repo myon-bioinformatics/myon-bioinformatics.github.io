@@ -1262,7 +1262,8 @@ const python = async (name, args = [], kwargs) => {
 };
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
-let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false;
+let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
+const lightweight = () => liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
 // /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
 const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli|--lite))?(?=\s|$)/i;
 const unknownMemory = () => generateAnswer.plan().gb === undefined;
@@ -1336,30 +1337,33 @@ async function askLite(text,question,reply){
  const gb = generateAnswer.plan().gb;
  if (gb !== undefined && gb < 1) {reply.text(words.script_lite_blocked);return;}
  if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
- if (!globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
- liteWorking = true; unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;
+ const keepWarm = unknownMemory() && liteWarmReady;
+ if (!keepWarm && !globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
+ liteWorking = true;
+ if (!keepWarm) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
  const epoch = generation, closed = () => epoch !== generation || !room.ready;
  const requireLive = () => { if (closed()) throw new DOMException("Chat closed","AbortError"); };
  let trialModel, released = false;
  try {
-   // Never hold the usual GGUF and the judge alongside this trial.
+   // Never hold the two GGUFs. The explicitly warmed lightweight session may share memory with NLI.
    await generateAnswer.unload(); requireLive();
    const messages = JSON.parse(await python("ask_messages",[text],{lite:true})); requireLive();
-   trialModel = liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+   trialModel = lightweight();
    const {output,tokens,seconds,llm} = await trialModel(messages,(s,gauge)=>{
      if (closed()) return;
      reply.text(s); if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
    requireLive();
    const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
-   await trialModel.unload(); released = true; requireLive();
+   if (!keepWarm) {await trialModel.unload(); released = true; requireLive();}
    const answer = await python("ask_html",[output,tokens,seconds],receipt);
-   requireLive(); return answer;
+   requireLive(); if (keepWarm) released = true; return answer;
  } finally {
    if (!closed()) status({model:"",gauge:undefined});
-   try { if (trialModel && !released) await trialModel.unload(); } finally { liteWorking = false; }
+   try { if (trialModel && (!released || closed())) {liteWarmReady = false; await trialModel.unload();} } finally { liteWorking = false; }
  }
 }
 async function ask(text,reply){
+ if (judgeWarming) {reply.text(words.script_lite_wait);return;}
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
  if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
@@ -1415,25 +1419,42 @@ choose();
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
-// 🔥 On consent warm only the smaller judge. Do not decompress llama until an actual answer needs it.
-const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), offer = both(uncertain ? "script_warm_unknown" : "script_warm"), slow = both("script_warm_frugal");
+// 🔥 On explicit consent, initialise the judge first, then the appropriate LLM.
+// Unknown-memory devices use only the bounded Qwen model; a failed second warm leaves the usable judge.
+// Known devices below 3 GiB keep the judge-only offer instead of reserving both models.
+const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), dual = uncertain || (generateAnswer.plan().gb ?? 0) >= 3;
+const offer = both(uncertain ? "script_warm_both_unknown" : dual ? "script_warm" : "script_warm_judge_only"), slow = both("script_warm_frugal");
 chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
-  ...(uncertain ? {yes: {ja:"⚖️ 判定だけ試す", en:"⚖️ Try judge only"}} : {}),
+  ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
   run: async () => {
-    if (liteWorking) return;
+    if (liteWorking || judgeWarming || chat.busy) return;
     judgeWarming = true;
     const epoch = generation, trial = uncertain && unknownMemory();
+    const live = () => epoch === generation;
+    let judgeReady = false, warmingModel;
     try {
       if (!judgeFits() && !trial) {status({model:words.script_nli_unavailable,gauge:undefined});return;}
       status({model:words.script_nli_loading,gauge:{}});
       await (await getJudge()).warm();
-      if (epoch !== generation) return;
+      if (!live()) return;
+      judgeReady = true;
       if (trial) unknownJudgeReady = true; // consent plus successful warm; never an inferred memory estimate
-      status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});
+      // Recheck the memory plan. Do not start the normal GGUF on an unobserved device.
+      const plan = generateAnswer.plan();
+      if ((trial && (plan.gb === undefined || plan.gb >= 1)) || (dual && plan.gb >= 3 && plan.model)) {
+        warmingModel = trial ? lightweight() : generateAnswer;
+        const messages = JSON.parse(await python("ask_messages",["/ask"],{lite:trial,trace:false}));
+        if (!live()) return;
+        await warmingModel.warm(messages,(s,gauge)=>{if(live())status({model:s,gauge})});
+        if (!live()) {await warmingModel.unload();return;}
+        if (trial) liteWarmReady = true;
+        status({model:"",python:said.python+" · 🔥 ⚖️ 🤖",gauge:undefined});
+      } else status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});
     } catch (error) {
-      if (epoch !== generation) return;
-      if (trial) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
-      status({model:"⚠️ ⚖️ "+(error?.message ?? error),gauge:undefined});
+      if (warmingModel) {liteWarmReady = false; try {await warmingModel.unload();} catch {}}
+      if (!live()) return;
+      if (!judgeReady) {unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;}
+      status({model:"⚠️ "+(judgeReady?"🤖 ":"⚖️ ")+(error?.message ?? error),gauge:undefined});
     } finally { judgeWarming = false; }
   }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
@@ -1522,7 +1543,7 @@ function boot() {
   }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; liteWarmReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
