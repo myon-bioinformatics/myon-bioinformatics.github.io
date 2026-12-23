@@ -2800,7 +2800,7 @@ app: chat
 
 | 操作 | できること |
 | --- | --- |
-| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 🤖 のボタンでも打てる |
+| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 のボタンと「機能・オプション」から選べる |
 | 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
 | 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
 | 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL を探し、中身を表にまとめる |
@@ -3943,7 +3943,7 @@ hints[4]{target,title,text}:
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
 `book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
-`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。`typos` は入力ミスの例で、
+`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
 `test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
@@ -4026,7 +4026,7 @@ commands[18]:
     args: "WORDS [--repo R] [--kind K]"
     does: "リポジトリ横断で JSON / JSONL を探す（K: onto jsonl lock config test data）"
     book: "🔎 JSON / JSONL"
-    examples[4]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find TaxOntOy"
+    examples[8]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find --kind lock","/find --kind config","/find --kind test","/find --kind data","/find TaxOntOy"
   - name: "show"
     icon: "👀"
     args: "REPO/PATH"
@@ -4044,13 +4044,13 @@ commands[18]:
     args: "[y | n | ?]"
     does: "当てっこ。要素を質問し、最後に候補名を確認する。わからないときは ?"
     book: "🧬 オントロジー"
-    examples[1]: "/guess"
+    examples[5]: "/guess","/guess y","/guess n","/guess ?","/guess stop"
   - name: "olnm"
     icon: "🧷"
     args: "[ls | grep | like | show | calc | sections | net] …"
     does: "端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）"
     book: "🧷 OLNM"
-    examples[4]: "/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json"
+    examples[7]: "/olnm ls","/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json","/olnm sections","/olnm net"
   - name: "triage"
     icon: "🧯"
     args: "LOG"
@@ -4074,8 +4074,7 @@ commands[18]:
     args: "[--nli|--no-nli|--lite] TEXT"
     does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約491 MB）で短文を試す。判定モデルと通常モデルを解放し、道具・根拠取得は行わない。"
     book: "🧯 失敗 · 🤖 LLM"
-    chip: true
-    examples[2]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --no-nli ピカチュウのタイプは？"
+    examples[4]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類","/ask --no-nli ピカチュウのタイプは？","/ask --lite 一言で自己紹介して"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
   - name: "find"
@@ -4131,7 +4130,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[193]:
+words[199]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -4474,6 +4473,18 @@ words[193]:
     text: "⏳ 🐍 Loading Python (Pyodide)…"
   - name: "script_asleep_en"
     text: "💤 🐍 Python (Pyodide) loads when the chat opens"
+  - name: "page_command_picker"
+    text: "🧰 機能・オプション"
+  - name: "page_command_choice"
+    text: "機能"
+  - name: "page_command_example"
+    text: "オプション・例"
+  - name: "page_command_insert"
+    text: "入力欄へ"
+  - name: "script_command_replace"
+    text: "入力中の文章を選んだ例に置き換えますか？"
+  - name: "script_command_replace_en"
+    text: "Replace the draft with the selected example?"
   - name: "page_books"
     text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
   - name: "page_expect_compress"
@@ -4495,7 +4506,7 @@ words[193]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"
