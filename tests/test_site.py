@@ -2256,6 +2256,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
                   Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
+                  // Safari does not report Network Information API hints. This is not proof of Wi-Fi.
+                  if ({str(memory == "unknown").lower()}) Object.defineProperty(navigator,'connection',{{value:undefined}});
                   Object.defineProperty(performance,'memory',{{value:{heap}}});""")
                 # The Python mock executes inside a Worker, not the document. Count the actual
                 # outgoing RPC in the document instead of reading window from Pyodide.
@@ -2342,14 +2344,18 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         assert key and page.evaluate("k=>localStorage.getItem(k)", key) == "ready"
                         page.evaluate("window.dispatchEvent(new Event('pagehide'))")
                         page.wait_for_function("window.modelExits===1 && window.judgeCloses===1")
-                        # The approved model pair is automatically prepared on the next opening, not just the prior page.
+                        # The saved opt-in is not a provider cache receipt: the mock fetches on every page.
+                        # On Safari with no connection hint a cache miss can therefore fetch again.
                         page.reload()
+                        assert page.evaluate("navigator.connection === undefined")
                         sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
                         sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(0)
                         assert lite_models == [CHAT.RUNTIME['lite'], CHAT.RUNTIME['lite']] and models == []
                         assert page.evaluate("window.judgeWarms") == 1
                         picker = drawer.locator('[data-chat-command-picker]')
                         picker.locator('summary').click()
+                        sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_contain_text("キャッシュ不足・削除・版更新時は再取得")
+                        sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_be_visible()
                         picker.locator('#chat-auto-warm').uncheck()
                         assert page.evaluate("k=>localStorage.getItem(k)", key) is None
                         page.reload()
@@ -3488,6 +3494,14 @@ def test_chat_manuscript_says_what_the_code_does():
     assert 'autoWarmAllowed()' in script and 'saveWarm("pending")' in script
     assert '推論サーバーへ送信しません' in CHAT.WORDS['script_warm_privacy'] and 'CDN' in CHAT.WORDS['script_warm_privacy']
     assert 'MCP' in CHAT.WORDS['script_warm_privacy']
+    for lang, cache, may_reload, reported in (
+        ('', 'キャッシュ', '再取得する場合', 'ブラウザから分かる場合'),
+        ('_en', 'cache', 'may be downloaded', 'browser reports'),
+    ):
+        assert cache in CHAT.WORDS['script_warm_privacy' + lang]
+        assert may_reload in CHAT.WORDS['script_warm_privacy' + lang]
+        assert reported in CHAT.WORDS['script_warm_next' + lang]
+
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 

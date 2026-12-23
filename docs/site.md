@@ -2762,7 +2762,7 @@ panel:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（点の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
 | `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
@@ -2772,7 +2772,7 @@ panel:
 | `rank-trajectory` | `rows`（`league`・`team`・`team_name`・`season`・`rank_rf`・`rank_ra`・`upper_half`） | |
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
 | `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
-| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体の箱の比 `x`・`y`・`z`）、`legend_orientation`（`h`・`v`） |
+| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
 
 #### 🧱 そのほかの部品
 
@@ -4909,9 +4909,9 @@ words[211]:
   - name: "script_nli_verdict_failed"
     text: "⚠️ 判定できませんでした。前提と命題の関係は不明です。"
   - name: "script_warm"
-    text: "🔥 /ask の ⚖️ 判定モデル（約 107 MB）と 🤖 llama.cpp（約 560 MB）を順に温めますか？ 初回だけ取得 · 📶 Wi-Fi 推奨。起動後は両方使えます。"
+    text: "🔥 /ask の ⚖️ 判定モデル（約 107 MB）と 🤖 llama.cpp（約 560 MB）を順に温めますか？ 📶 大容量の取得には Wi-Fi 推奨。起動後は両方使えます。"
   - name: "script_warm_en"
-    text: "🔥 Warm up /ask's ⚖️ judge (about 107 MB) and then 🤖 llama.cpp (about 560 MB)? First-use download · 📶 Wi-Fi recommended. Both remain available."
+    text: "🔥 Warm up /ask's ⚖️ judge (about 107 MB) and then 🤖 llama.cpp (about 560 MB)? 📶 Wi-Fi recommended for large downloads. Both remain available."
   - name: "script_warm_both_unknown"
     text: "🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。"
   - name: "script_warm_both_unknown_en"
@@ -4921,13 +4921,13 @@ words[211]:
   - name: "script_warm_judge_only_en"
     text: "🔥 Warm only the judge (about 107 MB)? The observed memory is limited, so the answer model loads only when needed."
   - name: "script_warm_privacy"
-    text: " 推論は端末内で行い、質問を推論サーバーへ送信しません。初回・版更新時はCDN等からモデルや実行部品を取得します。MCPや根拠検索の外部API呼出では必要な引数を送信します。"
+    text: " 推論は端末内で行い、質問を推論サーバーへ送信しません。モデルや実行部品はCDN等から取得し、通常はキャッシュを再利用します。キャッシュ不足・削除・版更新時は再取得する場合があります。MCPや根拠検索の外部API呼出では必要な引数を送信します。"
   - name: "script_warm_privacy_en"
-    text: " Inference is on-device; questions are not sent to an inference server. First use or updates download model/runtime assets from their hosts. External MCP or evidence-search APIs receive the required arguments."
+    text: " Inference is on-device; questions are not sent to an inference server. Model/runtime assets are normally reused from cache but may be downloaded from their hosts again if missing, cleared or updated. External MCP or evidence-search APIs receive the required arguments."
   - name: "script_warm_next"
-    text: " 一度温めると次回からチャットを開いた時に自動準備します。機能・オプションで停止できます。"
+    text: " 一度温めると次回からチャットを開いた時に自動準備します。機能・オプションで次回からの自動準備を停止できます。通信節約状態がブラウザから分かる場合は自動準備を見送ります。"
   - name: "script_warm_next_en"
-    text: " After the first successful warm, opening chat prepares the models automatically. Turn it off in Functions & options."
+    text: " After the first successful warm, opening chat prepares the models automatically. Turn off future automatic preparation in Functions & options. Automatic preparation pauses when the browser reports a data-saving or slow connection."
   - name: "script_warm_auto_note"
     text: "🔥 自動準備を開始します。"
   - name: "script_warm_auto_note_en"
