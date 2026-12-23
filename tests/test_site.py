@@ -1983,9 +1983,10 @@ const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
-  detail = {}, insert = new EventTarget();
+  detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
 const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
-  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert})[selector]};
+  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert,
+  "#chat-auto-warm":autoWarmSwitch,"[data-chat-model-privacy]":privacy})[selector]};
 globalThis.Option = class {constructor(text,value){this.text=text;this.value=value}};
 const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input :
   selector === "[data-chat-command-picker]" ? picker : status,
@@ -1993,7 +1994,7 @@ const talk = Object.assign(new EventTarget(), {open: true, querySelector: select
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
-const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model", lite: "lite"}, nli: "vendor/pswb/js/nli-judge.js", sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
 globalThis.document = {
   documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
@@ -2001,6 +2002,8 @@ globalThis.document = {
 const settled = () => new Promise(resolve => setImmediate(resolve));
 await import("./chat.mjs");
 await settled();
+assert.equal(autoWarmSwitch.checked, false);
+assert.match(privacy.textContent, /推論サーバーへ送信しません/);
 assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
 assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
 assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);
