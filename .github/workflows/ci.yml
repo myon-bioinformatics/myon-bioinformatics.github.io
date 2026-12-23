@@ -182,7 +182,7 @@ jobs:
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     # 🧵 Two runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, front page, maps) and
-    # the levels lane (Studio, then the five manuscript levels and the World) share the setup below and nothing else,
+    # the levels lane (Studio, the five manuscript levels and the World, side by side) share the setup below and nothing else,
     # so neither waits for the other and neither competes for the other's cores. A failure in one lane leaves the other's evidence intact.
     strategy:
       fail-fast: false
@@ -295,12 +295,6 @@ jobs:
           ref: main
           path: .test-deps/ironmate-studio
           persist-credentials: false
-      # 🧵 Studio stages its own site in a pytest temporary folder and none of its files under test-results/ feed the README's GIFs,
-      # so it runs on the levels lane's runner, which finishes minutes before the front lane, instead of ahead of the front page;
-      # what it writes (test-results/music-studio/, tools-switching.json) arrives in portfolio-browser-evidence-levels.
-      - name: Check routed Image and Slide Studio file operations in Chromium
-        if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
-        run: python -m pytest tests/studio_routes_browser.py -q
       # 🐺 Err-o-RoadRunner's sentinel watches the front page's suite (the lane's longest check), 🎭 NagoyAction gates its
       # observation and PythDRagoras (staged above for the locale propositions) judges each condition; ONTO: graph,
       # SakAnalytics: proportions. Own sources follow main; NagoyAction keeps its one pin with pages.yml.
@@ -412,6 +406,12 @@ jobs:
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
+          # 🧵 Studio stages its own site in a pytest temporary folder and none of its files under test-results/ feed the README's GIFs,
+          # so it runs in the levels lane's group beside the levels instead of ahead of them; what it writes
+          # (test-results/music-studio/, tools-switching.json) arrives in portfolio-browser-evidence-levels.
+          - name: Check routed Image and Slide Studio file operations in Chromium
+            if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
+            run: python -m pytest -p no:cacheprovider tests/studio_routes_browser.py -q
           # 🌍 Each of the seven areas opens and draws, and the tool chrome's GIF (kept thin until the world is rebuilt): one process on the levels lane.
           - name: Check the world in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.world == 'true'
