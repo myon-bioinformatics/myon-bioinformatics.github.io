@@ -1637,8 +1637,8 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
     Plotly/plotly_min renderers without inferring totals or status.
     annotations are optional display-only paper labels (0..1).
     """
-    if barmode not in ("stack", "relative"):
-        raise ValueError("stacked barmode must be stack or relative")
+    if barmode not in ("stack", "relative", "group"):
+        raise ValueError("stacked barmode must be stack, relative or group")
     labels = list(labels)
     if not 1 <= len(labels) <= 100:
         raise ValueError("stacked bar needs 1..100 categories")
@@ -1682,7 +1682,7 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         raise ValueError("stacked total must be finite") from exc
     layout = spec["layout"]
     layout.update(barmode=barmode, showlegend=True)
-    if barmode == "relative":
+    if barmode in ("relative", "group"):
         layout[axis + "axis"]["zeroline"] = True
     if orientation == "h":
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
@@ -1692,6 +1692,43 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
     json.dumps(result, allow_nan=False)
     return result
 
+
+PIE_TEXTINFO = ("label+percent", "percent", "label", "value", "label+value", "label+value+percent", "none")
+
+
+def pie_figure(labels, values, *, title="", colors=None, hole=0, textinfo="label+percent",
+               sort=False, annotations=None) -> dict:
+    """🥧 Parts of one whole as a pie (hole=0) or donut (0 < hole < 0.9), in the given order unless sort.
+
+    The values are kept as given (Plotly and the static SVG both take the share); nothing is
+    normalized, merged or inferred. colors are optional #RRGGBB per label. The background is transparent.
+    """
+    labels, values = list(labels), list(values)
+    if not 1 <= len(labels) <= 64 or len(labels) != len(values):
+        raise ValueError("pie needs 1..64 aligned labels and values")
+    if any(not isinstance(label, str) or not label.strip() for label in labels) or len(set(labels)) != len(labels):
+        raise ValueError("pie labels must be unique nonempty strings")
+    if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values) or not any(values):
+        raise ValueError("pie values must be finite, nonnegative and have a positive total")
+    if type(hole) not in (int, float) or not 0 <= hole < .9:
+        raise ValueError("pie hole must be in 0..0.9")
+    if textinfo not in PIE_TEXTINFO:
+        raise ValueError("pie textinfo must be one of " + ", ".join(PIE_TEXTINFO))
+    if type(sort) is not bool:
+        raise ValueError("pie sort must be true or false")
+    trace = {"type": "pie", "labels": labels, "values": deepcopy(values), "sort": sort,
+             "direction": "clockwise", "hole": hole, "textinfo": textinfo,
+             "hovertemplate": "%{label}<br>%{value} (%{percent})<extra></extra>"}
+    if colors is not None:
+        if not isinstance(colors, (list, tuple)) or len(colors) != len(labels):
+            raise ValueError("pie colors needs one color per label")
+        trace["marker"] = {"colors": [_figure_color(c) for c in colors]}
+    layout = _base_layout(title={"text": escape(title)}, showlegend=True,
+                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    spec = {"data": [trace], "layout": layout}
+    _apply_annotations(spec, annotations)
+    json.dumps(spec, allow_nan=False)
+    return spec
 
 def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
                   value_format=None, tick_format=None) -> dict:
@@ -2488,6 +2525,23 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
+def xyz_rows_figure(points, columns=("x", "y", "z"), *, label=None):
+    """xyz_figure for rows already parsed (a table in a document): the same checks, the same figure.
+
+    A fence cannot carry delimited text (no line breaks), so its rows are written back to that text here.
+    """
+    import csv
+    import io
+    if not isinstance(points, list) or not points or any(not isinstance(row, dict) for row in points):
+        raise ValueError("xyz needs a list of rows")
+    names = list(dict.fromkeys(str(key) for row in points for key in row))
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=names)
+    writer.writeheader()
+    writer.writerows({str(key): value for key, value in row.items()} for row in points)
+    return xyz_figure(out.getvalue(), tuple(columns), label=label)
+
+
 def contact_distance_figure(geometry):
     """📏 SSIS の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。
 
@@ -2825,7 +2879,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
-                 layout=None, shell=None):
+                 layout=None, shell=None, edge_widths=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2839,6 +2893,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
     edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
+    edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
+    the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
+    2D graphs have a transparent background (no plot area, grid or zero line), so the page shows through.
     annotations are optional 2D display-only {x, y, text} labels in normalized
     plot-area coordinates (0..1); they never introduce nodes or edges.
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
@@ -2873,6 +2930,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             or any(not isinstance(dash, str) or dash not in
                    ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
         raise ValueError("edge_dashes needs one supported line style per input edge")
+    if edge_widths is not None and (
+            not isinstance(edge_widths, (list, tuple)) or len(edge_widths) != len(edges)
+            or any(type(w) not in (int, float) or not .5 <= w <= 16 for w in edge_widths)):
+        raise ValueError("edge_widths needs one width (0.5..16 px) per input edge")
     if annotations is not None and dims != 2:
         raise ValueError("annotations require a 2D graph and at most 64 labels")
     notes = _paper_annotations(annotations) or []
@@ -2935,8 +2996,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
-    line_groups = ({(None, None): {axis: [] for axis in axes}}
-                   if (edge_colors is None and edge_dashes is None) or not edges else {})
+    styled = edge_colors is not None or edge_dashes is not None or edge_widths is not None
+    line_groups = ({(None, None, None): {axis: [] for axis in axes}} if not styled or not edges else {})
     line_indices = {style: [] for style in line_groups}
     relation_points, relation_hover = [], []
     routes = []
@@ -2960,7 +3021,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                for k in range(dims)) or 1.
     for i, (a, b) in enumerate(edges):
         style = (None if edge_colors is None else edge_colors[i],
-                 None if edge_dashes is None else edge_dashes[i])
+                 None if edge_dashes is None else edge_dashes[i],
+                 None if edge_widths is None else edge_widths[i])
         if style not in line_groups:
             line_groups[style] = {axis: [] for axis in axes}
             line_indices[style] = []
@@ -3029,12 +3091,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             type=kind, mode="markers", name="殻", hoverinfo="skip",
             marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
             **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
-    for (color, dash), lines in line_groups.items():
-        indices = line_indices[color, dash]
+    for (color, dash, width), lines in line_groups.items():
+        indices = line_indices[color, dash, width]
         meta = {"edges": [list(edges[i]) for i in indices]}
-        if edge_colors is not None or edge_dashes is not None:
+        if styled:
             meta["edge_indices"] = indices
-        line = dict(color=color or "#7794a0", width=2)
+        line = dict(color=color or "#7794a0", width=2 if width is None else width)
         if dash is not None:
             line["dash"] = dash
         traces.append(dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
@@ -3077,8 +3139,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 trace["cliponaxis"] = False
         # No coordinate tick labels on a topology graph. Explicit tickvals
         # are also honored by the shared static renderer.
-        figure_layout.update(xaxis={**hidden, "tickvals": []},
-                             yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
+        # 🪟 Transparent: the page (light or dark) shows through; hidden axes draw no grid or zero line
+        # in the static SVG either, which does not read ``visible``.
+        clear = {**hidden, "tickvals": [], "showgrid": False, "zeroline": False}
+        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"},
+                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     else:
         figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
     spec = {"data": traces, "layout": figure_layout}
@@ -3318,25 +3383,24 @@ _FIGURE_FENCE_MAX = 256 * 1024
 # The figure kinds a document may name, each with the constructor that owns it.
 # Hosts read the kinds from here instead of keeping their own list.
 FIGURE_KINDS = MappingProxyType({
-    "bar": bar_figure, "stacked-bar": stacked_bar_figure,
+    "bar": bar_figure, "stacked-bar": stacked_bar_figure, "pie": pie_figure,
     "series": series_figure, "multi-series": multi_series_figure,
     "gif-series": gif_series_figure, "gif-chain": gif_chain_figure,
     "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure, "spatial": spatial_figure,
+    # Records another repository produced (never rejudged here): XYZ rows, SSIS structures and contacts,
+    # PythDRagoras regions and range screens, season ranks.
+    "xyz": xyz_rows_figure, "structure": structure_figure, "contact-distance": contact_distance_figure,
+    "region-grid": grid_figure, "region-breakdown": breakdown_figure,
+    "rank-trajectory": trajectory_figure, "team-heatmap": heatmap_figure, "range-screen": range_screen_figure,
 })
 
 
-def figure_fence_spec(source: str) -> dict:
-    """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
-
-    The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, multi-series, gif-series, gif-chain, needle, clock, matrix, graph, spatial and grid-height constructor arguments; the normal constructors
-    still own their geometry and numeric/shape checks. No files, network, code
-    evaluation, or arbitrary method names are accepted from the document.
-    """
+def _figure_record(source: str) -> dict:
+    """The fence's ``{kind, args}`` record: JSON, or 📜 TOON when the text is not JSON (Ironmate's strict reader)."""
     if not isinstance(source, str):
-        raise ValueError("figure fence must be JSON text")
+        raise ValueError("figure fence must be JSON or TOON text")
     try:
         if len(source.encode("utf-8")) > _FIGURE_FENCE_MAX:
             raise ValueError("figure fence exceeds 256 KiB")
@@ -3357,12 +3421,29 @@ def figure_fence_spec(source: str) -> dict:
     try:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
-        raise ValueError("invalid figure JSON") from exc
-    builders = FIGURE_KINDS
+        if source.lstrip().startswith(("{", "[")):
+            raise ValueError("invalid figure JSON") from exc
+        try:  # 📜 the same record written as TOON; the codec is DRAgoWing's locked Ironmate copy
+            record = _json_structure().parse_toon(source)
+        except (ValueError, OSError, RuntimeError) as toon_exc:
+            raise ValueError("invalid figure JSON or TOON") from toon_exc
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
-            or not isinstance(record["kind"], str) or record["kind"] not in builders
+            or not isinstance(record["kind"], str) or record["kind"] not in FIGURE_KINDS
             or not isinstance(record["args"], dict)):
         raise ValueError("figure fence requires a supported kind and args object")
+    return record
+
+
+def figure_fence_spec(source: str) -> dict:
+    """Decode a bounded JSON or 📜 TOON record into an existing figure constructor, never raw Plotly JSON.
+
+    The caller registers this adapter explicitly with Markdown. It accepts only
+    the constructor arguments of the kinds in FIGURE_KINDS; the normal constructors
+    still own their geometry and numeric/shape checks. No files, network, code
+    evaluation, or arbitrary method names are accepted from the document.
+    """
+    record = _figure_record(source)
+    builders = FIGURE_KINDS
 
     def check(value, depth=0):
         if depth > 7:
@@ -3400,7 +3481,7 @@ def figure_fence_spec(source: str) -> dict:
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
         return builders[record["kind"]](**args)
-    except (TypeError, KeyError, OverflowError, IndexError) as exc:
+    except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
 
 
@@ -3507,7 +3588,7 @@ def figure_fence_html(source: str) -> str:
                      map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
     image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="data:{mime};base64,'
              + data + '">')
-    if not animated and json.loads(source)["kind"] in ("series", "multi-series"):
+    if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
             return scrub
@@ -3740,7 +3821,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     if type(width) is not int or not 24 <= width <= 240:
         raise ValueError("figure text width must be an integer in 24..240")
     spec = figure_fence_spec(source)
-    record = json.loads(source)
+    record = _figure_record(source)
     kind, args = record["kind"], record["args"]
 
     if args.get("axes"):
@@ -3799,6 +3880,12 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         for row, label in enumerate(labels):
             parts = [marks[i % len(marks)] * round(abs(s[row] / scale) / top * room)
                      for i, s in enumerate(series)]
+            if kind == "stacked-bar" and spec["layout"].get("barmode") == "group":
+                # 📊 side by side: one row per series under the category, each scaled to the largest bar
+                for i, s in enumerate(series):
+                    bar = ("-" if s[row] < 0 else "") + marks[i % len(marks)] * round(abs(s[row] / scale) * room)
+                    lines.append(f"{pad(label if not i else '', label_w)} │{bar} {html.unescape(str(texts[i][row]))}")
+                continue
             if kind == "stacked-bar" and spec["layout"].get("barmode") == "relative":
                 negative = "".join(part for part, s in zip(parts, series) if s[row] < 0)
                 positive = "".join(part for part, s in zip(parts, series) if s[row] >= 0)
@@ -3818,6 +3905,17 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
+    elif kind == "pie":
+        trace = data[0]
+        total = math.fsum(trace["values"])
+        order = sorted(range(len(trace["values"])), key=trace["values"].__getitem__, reverse=True) \
+            if trace["sort"] else range(len(trace["values"]))
+        label_w = min(max(cells(label) for label in trace["labels"]), width // 3)
+        room = max(4, width - label_w - 20)
+        for i in order:
+            share = trace["values"][i] / total
+            lines.append(f"{pad(literal(trace['labels'][i]), label_w)} │{'█' * round(share * room)} {share:.1%}")
+        table(["項目", "値"], [(label, value) for label, value in zip(trace["labels"], trace["values"])])
     elif kind == "gif-chain":
         axes, interval, readings = _chain_readings(spec)
         lines.extend([f"再生間隔 {interval} ms", f"x: {axes[0]}", f"y: {axes[1]}", "#0 が先頭"])
@@ -4011,6 +4109,25 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                     rows.extend((frame["label"], name, i, *point) for i, point in enumerate(
                         zip(*(update[axis][offset] for axis in axes), strict=True)))
             table(headers, rows)
+    elif kind not in ("bar", "stacked-bar"):
+        # 📋 Recorded figures (regions, ranks, ranges, structures): every trace's values as the constructor placed them,
+        # in its order. Nothing is sampled, rounded or rejudged; a break in a line (None) stays a 欠測 row.
+        def plain(value):
+            return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(value))).split())
+
+        for index, trace in enumerate(data, 1):
+            axes = [axis for axis in "xyz" if isinstance(trace.get(axis), list)]
+            if not axes:
+                continue
+            lines.append(plain(trace.get("name") or f"系列{index}"))
+            if trace.get("type") == "heatmap":
+                table(["行", "列", "値"], [(plain(row), plain(column), value)
+                                         for row, values in zip(trace["y"], trace["z"]) for column, value in zip(trace["x"], values)])
+                continue
+            notes = trace.get("text") if isinstance(trace.get("text"), list) and len(trace["text"]) == len(trace[axes[0]]) else None
+            columns = [trace[axis] for axis in axes] + ([[plain(note) for note in notes]] if notes else [])
+            table([*axes, *(["ラベル"] if notes else [])],
+                  [tuple(plain(v) if isinstance(v, str) else v for v in row) for row in zip(*columns)])
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):
@@ -4455,6 +4572,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--range-screen", metavar="JSON", help="記録済み値域・候補判定のHTML。- は標準入力")
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
+    parser.add_argument("--to", choices=("json", "toon"), default="json",
+                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
     parser.add_argument("results", nargs="?",
                         help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
                              " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
@@ -4508,6 +4627,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def read_json_or_toon(name: str):
+    """📜 --heatmap / --range-screen / --structure-graph の入力は JSON でも TOON でも（Ironmate の parse_json_or_toon）。- は標準入力。"""
+    return _json_structure().parse_json_or_toon(sys.stdin.read() if name == "-" else Path(name).read_bytes())
+
+
+def _print_data(value, to: str) -> None:
+    """🧾 標準出力のデータ: JSON（既定）か 📜 TOON（Ironmate の dump_toon、読み戻せないものは ValueError）。"""
+    if to == "toon":
+        sys.stdout.write(_json_structure().dump_toon(value))
+    else:
+        print(json.dumps(value, ensure_ascii=False, allow_nan=False))
+
+
 def _write_reports(args) -> int:
     items, present = load_items(args.results)
     season_path = Path(args.results) / "season.jsonl"
@@ -4539,6 +4671,12 @@ def main(argv=None) -> int:
     """📈 RESULTS → HTML（--svg で SVG）、🧾 --forms、📊 --ffss RECORDS、🔢 HTML ファイル（か標準入力）の要素数。"""
     parser = build_parser()
     args = parser.parse_args(argv)
+    counting = args.results == "-" or (
+        args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
+    ) or (args.results is None and bool(args.tag))
+    if args.to != "json" and (args.heatmap is None and not counting or any((args.markdown, args.csv, args.range_screen,
+                                                                              args.structure_graph, args.ffss))):
+        parser.error("--to toon は --heatmap と 🔢 要素数だけ")
     if args.markdown:
         if args.ffss is None or not args.ids or len(args.ids) != 1 or args.out is not None or args.no_svg:
             parser.error("--markdown requires --ffss, exactly one --id, and no --out or --no-svg")
@@ -4559,24 +4697,21 @@ def main(argv=None) -> int:
         return 0
     if args.range_screen is not None:
         try:
-            raw = sys.stdin.read() if args.range_screen == "-" else Path(args.range_screen).read_text(encoding="utf-8")
-            figure = range_screen_figure(json.loads(raw))
+            figure = range_screen_figure(read_json_or_toon(args.range_screen))
             print(standalone("値域と候補", figure_block(figure, "range-screen"), plotly=True, embed=args.embed))
         except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
             parser.exit(1, f"Cannot draw range screening: {exc}\n")
         return 0
     if args.structure_graph is not None:
         try:
-            raw = sys.stdin.read() if args.structure_graph == "-" else Path(args.structure_graph).read_text(encoding="utf-8")
-            figure = structure_figure(json.loads(raw))
+            figure = structure_figure(read_json_or_toon(args.structure_graph))
             print(standalone("分子の原子座標", figure_block(figure, "structure"), plotly=True, embed=args.embed))
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError, OSError) as exc:
             parser.exit(1, f"Cannot draw structure graph: {exc}\n")
         return 0
     if args.heatmap is not None:
         try:
-            source = sys.stdin.read() if args.heatmap == "-" else Path(args.heatmap).read_text(encoding="utf-8")
-            print(json.dumps(heatmap_scene(_json_structure().parse_json(source)), ensure_ascii=False, allow_nan=False))
+            _print_data(heatmap_scene(read_json_or_toon(args.heatmap)), args.to)
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
         return 0
@@ -4588,15 +4723,12 @@ def main(argv=None) -> int:
         for path in written:
             print(f"{'🖼️' if path.suffix == '.svg' else '📄'} {path.resolve().as_uri()} {path.stat().st_size} B")
         return 0
-    counting = args.results == "-" or (
-        args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
-    ) or (args.results is None and bool(args.tag))
     if counting:
         try:
             html_text = sys.stdin.read() if args.results in (None, "-") else Path(args.results).read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             parser.exit(1, f"Cannot read HTML: {exc}\n")
-        print(json.dumps(count_elements(html_text, tuple(tag.lower() for tag in args.tag)), ensure_ascii=False, sort_keys=True))
+        _print_data(dict(sorted(count_elements(html_text, tuple(tag.lower() for tag in args.tag)).items())), args.to)
         return 0
     if args.results is None:
         parser.error("RESULTS が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")

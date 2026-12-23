@@ -600,7 +600,7 @@ CATALOGUE = '## 🧰 書ける部品の一覧'
 
 
 def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeypatch):
-    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D one, which needs a Plotly
+    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D ones, which need a Plotly
     host, and the moving GIFs, which the handbook's own rule keeps out), and every example is drawn, none left as code."""
     import ascii_artist as aa
 
@@ -612,7 +612,7 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
-    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series'}, offered - kinds
+    assert offered - kinds == {'grid-height', 'xyz', 'structure', 'gif-chain', 'gif-series'}, offered - kinds
     shown = rich.render_fragment(part, build_time={}, heading_ids=True)
     assert 'language-toon' not in shown and 'rich-fence-error' not in shown
     for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):

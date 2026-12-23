@@ -1892,6 +1892,24 @@ clock:
   title: 開始時刻
 ```
 
+#### `graph`：関係図・遷移図（矢印の太さ）
+
+`edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。
+
+```toon
+graph:
+  nodes[3]: a,b,c
+  edges[4]:
+    - [2]: a,a
+    - [2]: a,b
+    - [2]: b,c
+    - [2]: c,a
+  directed: true
+  edge_labels[4]: 90%,10%,100%,50%
+  edge_widths[4]: 7.2,0.8,8,4
+  title: 遷移の確率
+```
+
 #### `matrix`：ヒートマップ
 
 ```toon
@@ -1914,6 +1932,18 @@ needle:
   hi: 100
   title: 進み具合
   unit: "%"
+```
+
+#### `pie`：円グラフ・ドーナツ
+
+`hole` を 0 より大きくするとドーナツになります。背景は透明です。
+
+```toon
+pie:
+  labels[3]: 開発,レビュー,会議
+  values[3]: 5,3,2
+  hole: 0.4
+  title: 時間の割合
 ```
 
 #### `series`：折れ線（1系列）
@@ -1962,6 +1992,227 @@ stacked-bar:
       values[2]: 30,25
     - name: レビュー
       values[2]: 10,15
+```
+
+#### 記録をそのまま描く図
+
+ほかのリポジトリが出した記録（SSIS・Aoi・PythDRagoras）を、判定し直さずに描きます。項目は記録の形のまま書きます。
+
+#### `contact-distance`：接触距離の分布（SSIS の記録）
+
+```toon
+"contact-distance":
+  geometry:
+    schema: structure-geometry/1
+    contact_count: 3
+    distance_histogram:
+      bin_angstrom: 0.5
+      counts[3]: 0,2,1
+```
+
+#### `region-grid`：条件の重なりの格子（2^n 領域）
+
+```toon
+"region-grid":
+  overlap:
+    conditions[2]{col,op,value,label}:
+      x1,>,0,x1>0
+      upper_half,==,false,B (upper_half==false)
+    columns[2]: x1,upper_half
+    units[4]:
+      - index: 0
+        unit: d-2023
+        league: C
+        team: d
+        team_name: 中日
+        season: 2023
+        upper_half: false
+        in_set[2]: true,true
+        values:
+          x1: 3
+          upper_half: false
+      - index: 1
+        unit: d-2024
+        league: C
+        team: d
+        team_name: 中日
+        season: 2024
+        upper_half: false
+        in_set[2]: true,true
+        values:
+          x1: 2
+          upper_half: false
+      - index: 2
+        unit: t-2023
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2023
+        upper_half: true
+        in_set[2]: false,false
+        values:
+          x1: -2
+          upper_half: true
+      - index: 3
+        unit: t-2024
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2024
+        upper_half: true
+        in_set[2]: false,false
+        values:
+          x1: -1
+          upper_half: true
+    regions[4]:
+      - name: 外
+        bits[2]: false,false
+        count: 2
+        unit_index[2]: 2,3
+      - name: x1>0 ∧ ¬(B (upper_half==false))
+        bits[2]: true,false
+        count: 0
+        unit_index: []
+      - name: ¬(x1>0) ∧ B (upper_half==false)
+        bits[2]: false,true
+        count: 0
+        unit_index: []
+      - name: x1>0 ∧ B (upper_half==false)
+        bits[2]: true,true
+        count: 2
+        unit_index[2]: 0,1
+    matrix[2]:
+      - [4]: true,true,false,false
+      - [4]: true,true,false,false
+```
+
+#### `region-breakdown`：領域ごとの内訳の棒
+
+```toon
+"region-breakdown":
+  overlap:
+    conditions[2]{col,op,value,label}:
+      x1,>,0,x1>0
+      upper_half,==,false,B (upper_half==false)
+    columns[2]: x1,upper_half
+    units[4]:
+      - index: 0
+        unit: d-2023
+        league: C
+        team: d
+        team_name: 中日
+        season: 2023
+        upper_half: false
+        in_set[2]: true,true
+        values:
+          x1: 3
+          upper_half: false
+      - index: 1
+        unit: d-2024
+        league: C
+        team: d
+        team_name: 中日
+        season: 2024
+        upper_half: false
+        in_set[2]: true,true
+        values:
+          x1: 2
+          upper_half: false
+      - index: 2
+        unit: t-2023
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2023
+        upper_half: true
+        in_set[2]: false,false
+        values:
+          x1: -2
+          upper_half: true
+      - index: 3
+        unit: t-2024
+        league: C
+        team: t
+        team_name: 阪神
+        season: 2024
+        upper_half: true
+        in_set[2]: false,false
+        values:
+          x1: -1
+          upper_half: true
+    regions[4]:
+      - name: 外
+        bits[2]: false,false
+        count: 2
+        unit_index[2]: 2,3
+      - name: x1>0 ∧ ¬(B (upper_half==false))
+        bits[2]: true,false
+        count: 0
+        unit_index: []
+      - name: ¬(x1>0) ∧ B (upper_half==false)
+        bits[2]: false,true
+        count: 0
+        unit_index: []
+      - name: x1>0 ∧ B (upper_half==false)
+        bits[2]: true,true
+        count: 2
+        unit_index[2]: 0,1
+    matrix[2]:
+      - [4]: true,true,false,false
+      - [4]: true,true,false,false
+  by: team
+  keep[1]: d
+```
+
+#### `rank-trajectory`：得点順位と失点順位の軌跡
+
+```toon
+"rank-trajectory":
+  rows[4]{league,team,team_name,season,rank_rf,rank_ra,upper_half,wins_vs_pythag,rank}:
+    C,d,中日,2023,6,2,false,-1.5,6
+    C,d,中日,2024,5,3,false,0.5,5
+    C,t,阪神,2023,1,1,true,2,1
+    C,t,阪神,2024,2,1,true,-0.5,2
+```
+
+#### `team-heatmap`：球団×年のヒートマップ
+
+```toon
+"team-heatmap":
+  rows[4]{league,team,team_name,season,rank_rf,rank_ra,upper_half,wins_vs_pythag,rank}:
+    C,d,中日,2023,6,2,false,-1.5,6
+    C,d,中日,2024,5,3,false,0.5,5
+    C,t,阪神,2023,1,1,true,2,1
+    C,t,阪神,2024,2,1,true,-0.5,2
+  column: wins_vs_pythag
+```
+
+#### `range-screen`：範囲判定の記録（PythDRagoras）
+
+```toon
+"range-screen":
+  report:
+    unit: degC
+    status: ok
+    facts:
+    skipped[1]{id,reason}:
+      phase,missing_assumptions
+    active[1]{id,kind,unit,source,lower,upper,lower_closed,upper_closed}:
+      lower,hard,degC,reference,-273.15,null,true,true
+    hard_interval:
+      lower: -273.15
+      upper: null
+      lower_closed: true
+      upper_closed: true
+    candidates[2]:
+      - value: -300
+        status: rejected
+        violated_hard[1]: lower
+        outside_typical: []
+      - value: 20
+        status: not_excluded
+        violated_hard: []
+        outside_typical: []
 ```
 
 #### `gif-series`：系列が線を引いていく GIF
@@ -2019,6 +2270,40 @@ grid-height:
     - [3]: 1,2,1
   title: 3×3 の高さ
   connect: true
+```
+````
+
+#### `xyz`・`structure`：座標と構造の立体（原稿だけ）
+
+どちらも立体なので、`grid-height` と同じく原稿だけ載せます。`structure` は SSIS の構造グラフ（実測の座標と渡された接触）をそのまま描きます。
+
+````markdown
+```toon
+xyz:
+  points[2]{x,y,z,name}:
+    0,0,0,原点
+    1,2,3,A
+  label: name
+```
+````
+
+````markdown
+```toon
+structure:
+  graph:
+    schema: structure-graph/1
+    unit: angstrom
+    model: "1"
+    contact_count: 1
+    nodes[2]{type,chain,residue,element,name,altloc,x,y,id,z,residue_id}:
+      Atom,A,CYS,S,SG,"",1,2,a0,3,"3"
+      Atom,A,CYS,S,SG,"",1,2,a1,5,"40"
+    edges[1]:
+      - source: a0
+        target: a1
+        relation: nearAtom
+        labels[1]: disulfide-candidate
+        distance_angstrom: 2
 ```
 ````
 
@@ -2391,7 +2676,8 @@ panel:
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
 | `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
-| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`）、`annotations` |
+| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`・横に並べる `group`）、`annotations` |
+| `pie` | `labels`・`values` | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`）、`sort`（`false`）、`annotations` |
 | `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`）、`x_guides`・`y_guides`（下・中央・上の3つ）、`point_labels`、`axes`、`annotations` |
 | `multi-series` | `series`（1件は `name`・`x`・`y`、省ける `mode`・`color`・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`、`axes`、`annotations` |
 | `gif-series` | `series` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`frames`（24）、`delay_cs`（8）、`smear`（`false`）、`highlights` |
@@ -2399,8 +2685,16 @@ panel:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
+| `xyz` | `points`（行の並び） | `columns`（`x`・`y`・`z` の列名）、`label`（名前の列） |
+| `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`）、`backbone_paths` |
+| `contact-distance` | `geometry`（SSIS の `structure-geometry/1`） | |
+| `region-grid` | `overlap`（条件の重なりの記録） | |
+| `region-breakdown` | `overlap` | `by`（`team`）、`keep` |
+| `rank-trajectory` | `rows`（球団・年ごとの順位の記録） | |
+| `team-heatmap` | `rows` | `column`（`wins_vs_pythag`）、`team_order` |
+| `range-screen` | `report`（PythDRagoras の範囲判定の記録） | |
 | `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline` |
 
 #### 🧱 そのほかの部品
