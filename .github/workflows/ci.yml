@@ -209,6 +209,9 @@ jobs:
           ref: b97c9f7b08fe6cda868e068e2d5421ff7328f763
           path: .test-deps/MAKIMONO
           persist-credentials: false
+      # 🖥️ The runner's CPU model, cores and threads per core: the same lane takes up to 1.7 times longer on some runners.
+      - name: Name the runner's CPU
+        run: lscpu
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium
@@ -378,22 +381,24 @@ jobs:
       - parallel:
           # 🧵 The front page's complement is three rounds of one seeded partition (NagoyAction, the gate's checkout): every test once,
           # about a third of the module's time each, side by side with the maps. The sentinel watches the first round.
+          # ⚖️ The seed is picked by the rounds' measured times, not their test counts (seed 2 gave 105/141/125 s, this one 124 s each);
+          # adding or removing a front page test reshuffles the partition, so pick again from a run's --durations=0 when it drifts.
           - name: Check the front page in Chromium (1 of 3)
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
             # 🐺 A hang is stopped at 1200 s, before the 30-minute job limit, with its last words kept; the exit code is pytest's.
-            run: python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 1200 --summary --junit reports/front-complement.xml --report-json reports/sentinel/sentinel.json --facts-json reports/sentinel/sentinel-facts.json --require "finishes=timed_out == false" --require "not_hung=hung == false" --expect "keeps_talking=longest_silence_seconds < 300" -- python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 1 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement.xml
+            run: python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 1200 --summary --junit reports/front-complement.xml --report-json reports/sentinel/sentinel.json --facts-json reports/sentinel/sentinel-facts.json --require "finishes=timed_out == false" --require "not_hung=hung == false" --expect "keeps_talking=longest_silence_seconds < 300" -- python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 1 --localci-seed 46552 --localci-preserve-order --junitxml=reports/front-complement.xml
           - name: Check the front page in Chromium (2 of 3)
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 2 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement-2.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 2 --localci-seed 46552 --localci-preserve-order --junitxml=reports/front-complement-2.xml
           - name: Check the front page in Chromium (3 of 3)
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 3 --localci-seed 2 --localci-preserve-order --junitxml=reports/front-complement-3.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --localci-repeat 3 --localci-round 3 --localci-seed 46552 --localci-preserve-order --junitxml=reports/front-complement-3.xml
           - name: Check the tool pages at the bare manuscript level in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10

@@ -2287,6 +2287,29 @@ def stage(output: Path, root: Path = ROOT) -> None:
     _write_site(output, root, generated)
 
 
+def stage_once(output: Path, root: Path = ROOT) -> Path:
+    """🧵 Stage the site (``stage``) into ``output`` for a test process, and return it. In a GitHub Actions job the site is
+    generated once: the first process to ask stages it under a lock into a folder in the temporary directory named by the run,
+    its attempt and the job, and every process (the front page's rounds, the maps and the chat beside them; the static plan's
+    workers) copies that folder into its own ``output``, so each may still change its copy (the front page rewrites
+    index.html's default mode) without another process seeing it. The runner is thrown away after the job, so it is never stale."""
+    if not os.environ.get('GITHUB_RUN_ID'):
+        stage(output, root)
+        return output
+    import fcntl
+    job = '-'.join(os.environ.get(name, '') for name in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_JOB'))
+    shared = Path(tempfile.gettempdir()) / f'portfolio-site-{job}'
+    with open(f'{shared}.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not shared.is_dir():                    # 🔒 staged beside it, then renamed: a folder that exists is whole
+            partial = Path(f'{shared}.partial')
+            shutil.rmtree(partial, ignore_errors=True)
+            stage(partial, root)
+            partial.rename(shared)
+    shutil.copytree(shared, output, dirs_exist_ok=True)
+    return output
+
+
 def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
     """📶 Stage the site with every 🧰 page's manuscript (docs/site.md ``pages``) cut to one ``level`` of its gradation
     (tools/rich_markdown.py ``gradation``, from bare to everything). It is staged from a copy of the source by that copy's own

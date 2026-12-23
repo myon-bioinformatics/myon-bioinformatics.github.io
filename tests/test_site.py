@@ -32,8 +32,7 @@ def _staged_site() -> tuple:
     spec.loader.exec_module(pages)
     site = Path(tempfile.mkdtemp(prefix='portfolio-site-'))
     atexit.register(shutil.rmtree, site, ignore_errors=True)
-    pages.stage(site)
-    return site, pages
+    return pages.stage_once(site), pages     # 🧵 in CI generated once per job; each worker (and the chat beside the rounds) gets a copy
 
 
 SITE, PAGES = _staged_site()
