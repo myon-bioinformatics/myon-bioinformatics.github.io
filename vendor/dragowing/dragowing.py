@@ -723,16 +723,28 @@ def class_mark(upper) -> tuple[str, str]:
     return "#888888", ""
 
 
+def _clear(layout):
+    """🪟 Transparent by default (paper, plot area, every 3D scene): the page, light or dark, shows through.
+
+    A background the constructor or caller already set wins; the browser (Plotly.js) and the static SVG
+    (plotly_min) read the same explicit values, so neither falls back to its own white.
+    """
+    for key in ("paper_bgcolor", "plot_bgcolor"):
+        layout.setdefault(key, "rgba(0,0,0,0)")
+    for key, scene in layout.items():
+        if key.startswith("scene") and isinstance(scene, dict):
+            scene.setdefault("bgcolor", "rgba(0,0,0,0)")
+    return layout
+
+
 def _base_layout(**extra):
     layout = dict(
         template={},
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
         font=dict(family=FONT, size=13, color="#1a1a1a"),
         margin=dict(l=60, r=30, t=88, b=50),
     )
     layout.update(extra)
-    return layout
+    return _clear(layout)
 
 
 def _team_label(league: str, team_name: str, team: str) -> str:
@@ -1035,9 +1047,9 @@ def _rgba(color: str, alpha: float) -> str:
 
 def _fig(title: str, data: list, **layout) -> dict:
     """720×448 px（8 の倍数）、余白も 8 の倍数。文字は plotly_min の既定（メイリオ）。"""
-    layout = {"title": {"text": title}, "width": 720, "height": 448,
+    layout = {"template": {}, "title": {"text": title}, "width": 720, "height": 448,
               "margin": layout.pop("margin", {"l": 72, "r": 32, "t": 64, "b": 64}), **layout}
-    return {"data": data, "layout": layout}
+    return {"data": data, "layout": _clear(layout)}
 
 
 def _sankey(title: str, rows: list[dict]) -> dict:
@@ -1371,9 +1383,9 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
         raise ValueError("unsupported mode")
     spec = {"data": [{"type": "scatter", "x": deepcopy(x), "y": deepcopy(y),
                       "name": name, "mode": mode, "connectgaps": False}],
-            "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
-                       "xaxis": {"title": {"text": x_title}},
-                       "yaxis": {"title": {"text": y_title}}}}
+            "layout": _clear({"template": {}, "font": {"family": FONT}, "title": {"text": title},
+                              "xaxis": {"title": {"text": x_title}},
+                              "yaxis": {"title": {"text": y_title}}})}
     if point_labels is not None:
         if (not isinstance(point_labels, (list, tuple)) or len(point_labels) != len(x)
                 or any(not isinstance(label, str) for label in point_labels)):
@@ -1722,8 +1734,7 @@ def pie_figure(labels, values, *, title="", colors=None, hole=0, textinfo="label
         if not isinstance(colors, (list, tuple)) or len(colors) != len(labels):
             raise ValueError("pie colors needs one color per label")
         trace["marker"] = {"colors": [_figure_color(c) for c in colors]}
-    layout = _base_layout(title={"text": escape(title)}, showlegend=True,
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    layout = _base_layout(title={"text": escape(title)}, showlegend=True)
     spec = {"data": [trace], "layout": layout}
     _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
@@ -1934,10 +1945,10 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
         raise TypeError("colorbar_title must be a string")
     spec = {"data": [{"type": "heatmap", "x": deepcopy(x), "y": deepcopy(y),
                       "z": z, "zsmooth": False, "hoverongaps": False}],
-            "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
-                       "xaxis": {"type": "category", "title": {"text": x_title}},
-                       "yaxis": {"type": "category", "categoryorder": "array",
-                                 "categoryarray": deepcopy(y), "title": {"text": y_title}}}}
+            "layout": _clear({"template": {}, "font": {"family": FONT}, "title": {"text": title},
+                              "xaxis": {"type": "category", "title": {"text": x_title}},
+                              "yaxis": {"type": "category", "categoryorder": "array",
+                                        "categoryarray": deepcopy(y), "title": {"text": y_title}}})}
     if color_range is not None:
         low, high = _matrix_color_range(color_range)
         for row in z:
@@ -2521,7 +2532,7 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     trace = dict(type="scatter3d", mode="markers", text=labels, marker=dict(size=4),
                  hovertemplate="%{text}<br>(%{x}, %{y}, %{z})<extra></extra>", **coords)
     scene = {axis + "axis": {"title": {"text": escape(column)}} for axis, column in zip("xyz", columns)}
-    return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
+    return {"data": [trace], "layout": _clear({"scene": {**scene, "aspectmode": "data"}, "height": 570})}
 
 
 def xyz_rows_figure(points, columns=("x", "y", "z"), *, label=None):
@@ -2686,7 +2697,7 @@ def structure_figure(graph, *, group_by="element", backbone_paths=None):
     layout = {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}
     if group_by == "chain":
         layout["legend"] = {"groupclick": "toggleitem"}
-    return {"data": traces, "layout": layout}
+    return {"data": traces, "layout": _clear(layout)}
 
 
 def graph_spine_positions(nodes, edges, spine, *, dims=2):
@@ -3144,11 +3155,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # 🪟 Transparent: the page (light or dark) shows through; hidden axes draw no grid or zero line
         # in the static SVG either, which does not read ``visible``.
         clear = {**hidden, "tickvals": [], "showgrid": False, "zeroline": False}
-        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"},
-                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"})
     else:
         figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
-    spec = {"data": traces, "layout": figure_layout}
+    spec = {"data": traces, "layout": _clear(figure_layout)}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -3329,6 +3339,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
 
     if dims == 2:
         layout = {
+            "template": {},  # Plotly.js's own (no-template) grid, as the browser draws it; the SVG then agrees
             "xaxis": {"zeroline": False, **({"title": {"text": escape(x_title)}} if x_title else {})},
             "yaxis": {"zeroline": False, "scaleanchor": "x", "scaleratio": 1,
                       **({"title": {"text": escape(y_title)}} if y_title else {})},
@@ -3389,7 +3400,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
     if margin is not None:
         layout["margin"] = dict(margin)
 
-    spec = {"data": traces, "layout": layout}
+    spec = {"data": traces, "layout": _clear(layout)}
     json.dumps(spec, allow_nan=False)
     return spec
 

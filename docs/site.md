@@ -2165,9 +2165,8 @@ contact-distance:
 
 #### `range-screen`：範囲のふるい分けの記録（PythDRagoras の記録）
 
-`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。止まった図では左の見出しが切れるので、ここには原稿だけ載せます。
+`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。
 
-````markdown
 ```toon
 range-screen:
   report:
@@ -2205,7 +2204,6 @@ range-screen:
         violated_hard[0]:
         outside_typical[0]:
 ```
-````
 
 #### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
 
