@@ -212,11 +212,14 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
                                        "--localci-preserve-order", f"--junitxml=reports/front-complement{'' if i == 1 else f'-{i}'}.xml"])
               for i in (1, 2)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
-        [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
+        [*watch, "python", "-m", "pytest", *plugin, "-p", "no:cacheprovider", module,
+         *(selection[:2] + ["-q"] + selection[2:] if module == "tests/test_site.py" else ["-q", "--durations=10", *selection])]
         for watch, plugin, module, selection in (
             *((watch, plugin, "tests/test_front_page.py", selection)
               for watch, (plugin, selection) in zip((sentinel, []), rounds)),
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
+            ([], [], "tests/test_site.py", ["tests/test_rich_markdown_notation_css.py", "tests/test_rich_markdown_tone_contrast.py",
+                                            "-rs", "-k", "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"]),
             ([], [], "tests/test_maps.py", []))] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 2
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
@@ -249,13 +252,14 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 9 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 10 and all(step.count("\n            if: ") == 1 for step in members)
     world = ["tests/world_browser.py" in step for step in members]
-    assert world == [False] * 8 + [True]
+    assert world == [False] * 9 + [True]
     assert ["levels" if "::test_" in step or is_world else "front" for step, is_world in zip(members, world)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
+    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages run in the group whenever the whole suite does.
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
-        "world" if is_world else "front" for is_world in world]
+        "world" if is_world else "full" if "tests/test_site.py" in step else "front" for step, is_world in zip(members, world)]
     # 📥 Five level checks and the World in the group, the Studio check, the Ironmate checkout only the Studio check reads
     # and the World's JUnit upload.
     assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 6
@@ -312,7 +316,12 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     job = fleet.workflow_job(ROOT, "build", "pages.yml")
     entry = "python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml"
     assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
-    assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(entry + " --from tone")
+    # 🎼 Tone and archify's viewer are built into the per-pin cache only when it misses; the rest of the pipeline runs every time.
+    cached = entry + " --only tone archify-viewer -v assets=.test-deps/pinned-modules"
+    rest = entry + " --only publish-composition 3dmol plotly numpy-ts gifenc"
+    assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(cached) < job.index(rest)
+    assert {name for name in names if name in cached + rest} == set(names[3:])     # every step after temml, once
+    assert "path: .test-deps/pinned-modules\n" in job and "cp -R .test-deps/pinned-modules/. _site/tools/vendor/" in job
     assert "ref: 956d394321b50442da450b825b9473aaa279f822" in job
     assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     from scripts import ci_checks

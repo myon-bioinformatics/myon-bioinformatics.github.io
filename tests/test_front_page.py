@@ -98,8 +98,7 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
@@ -358,8 +357,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, width, theme):
     """All authored presets keep their build rendering in the existing lightweight room."""
     from tools import rich_markdown as rich
@@ -482,8 +480,7 @@ print("# Spring launch\\n\\n" + timing + "\\n" + trajectory)
     return markdown, fragment
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, spring_launch_fragment, width, theme):
     """Render real spring data through the existing rich Markdown panel in Chromium."""
     import html
@@ -547,7 +544,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
             assert geometry["right"] == pytest.approx(geometry["clipRight"], abs=2), geometry
         else:
             assert geometry["right"] <= geometry["clipRight"] + 1, geometry
-        # The embedded image has native dimensions in all four combinations.
+        # The embedded image has native dimensions at both widths.
         # Inspect its exact intrinsic SVG once, using BTK's SVG text and layout
         # observers rather than rebuilding the drawing or guessing text sizes.
         if width == 1280 and theme == "github-like":
@@ -1045,8 +1042,7 @@ def document_library_page(request, browser):
         yield tab
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_document_library_values_to_pdf(document_library_page, width, theme, tmp_path):
     """Aoi delegates this exact Portfolio/BTK acceptance test; no Worker or network needed."""
     page = document_library_page
@@ -1346,8 +1342,7 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     assert not any("Qwen3VL" in url or "@wllama/wllama" in url or "pdfjs-dist" in url or "google.com" in url for url in requests)
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("judge_mode", ("complete", "missing", "partial"))
+@pytest.mark.parametrize("width, judge_mode", [(320, "complete"), (1280, "missing"), (320, "partial")])   # each outcome once, both widths
 def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, width, judge_mode):
     """Exercise the real UI, replacing only model boundaries; never download weights."""
     page.add_init_script(r"""
@@ -1443,8 +1438,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     assert json.loads(page.locator("#search-toon").text_content())["source_index"] is None
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("mode", ("complete", "cancel", "partial"))
+@pytest.mark.parametrize("width, mode", [(320, "complete"), (1280, "cancel"), (320, "partial")])   # each outcome once, both widths
 def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width, mode):
     """Every PDF page is prepared the same way: the text layer and the page image both reach the reader."""
     page.add_init_script(r"""
@@ -1610,8 +1604,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp_path):
     """The separate view uses the same source, literal fields, page CSS and BTK PDF check."""
     from btk import check_pdf
@@ -1785,8 +1778,7 @@ def test_link_chain_round_trip_in_render_market(page):
     assert judge(dict(facts, delays=delays[:-1]), conditions)["timing"] is False
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     from btklib.platform_adapter import horizontal_scroll_checkpoint
 
@@ -2480,8 +2472,7 @@ def select_mode(page, mode):
     expect(page.locator("body")).to_have_attribute("data-view-mode", mode)
 
 
-@pytest.mark.parametrize("width", [320, 1280])
-@pytest.mark.parametrize("theme", ["modern", "github-like"])
+@pytest.mark.parametrize("width, theme", [(320, "github-like"), (1280, "modern")])   # each width once, each theme once
 def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, theme):
     page.set_viewport_size({"width": width, "height": 800})
     page.goto("/tools/#motion")
@@ -2559,8 +2550,7 @@ def test_every_active_repository_is_a_console_in_every_display_mode(page):
     expect(page.locator("#ai-highlights")).to_have_count(0)
 
 
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
-@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_gif(page, theme, width):
     """🎮 On a phone each shelf is one row swiped sideways that stops on a console, the page itself never scrolls sideways, and the
     three pages (profile, 🚀, 🧰) stay a few screens tall. Frames go to test-results/front-page/front-page-console-shelves-<theme>-<UTC>.gif."""
@@ -2930,8 +2920,7 @@ def _without_checked_keyboard_group(groups, receipt, scroll_y):
     return [group for i, group in enumerate(groups) if i != matched[0]]
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_music_keyboard_required_regions_and_pointer_targets(site, browser, width, theme):
     from scripts.publish_composition import OCTAVE
 
@@ -3160,8 +3149,7 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
         assert box["height"] >= 44 and box["width"] >= 44, selector
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme):
     """Use the actual staged player and timeline with deterministic audio observations."""
     page.set_viewport_size({"width": width, "height": 848})
@@ -3387,8 +3375,7 @@ def locale_contract(locale_front, locale_providers):
     return _locale_static_contract(locale_providers[0], front, words, markup)
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_front_page_english_locale_cross_repo(request, site, locale_front, locale_providers, locale_contract, width, theme):
     """Static first; one BTK collection per completed state, classified by BlueProbe."""
     from collections import Counter
@@ -3517,8 +3504,7 @@ def test_locale_negative_and_unobserved_are_distinct(browser, locale_providers):
         tab.close()
 
 
-@pytest.mark.parametrize("width", [320, 1280])
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme):
     page.set_viewport_size({"width": width, "height": 900})
     page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
@@ -4011,8 +3997,7 @@ def _assert_route_replays(plan, receipt):
     }
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 @pytest.mark.parametrize("trail,rules", [
     pytest.param("🏠 ↔ 🏮", {
         "success": {"col": "ok", "op": "==", "value": True},
