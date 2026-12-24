@@ -2051,7 +2051,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -2074,7 +2074,7 @@ ui-mock:
         - [3]: 0.35,2.66,0.3
         - [3]: 1.98,2.72,0.3
         - [3]: 4.76,1.68,0.3
-      face_wear[2]: glasses,hat-left
+      face_wear[3]: look-happy,glasses,hat-left
       face_colors:
         head: "#93c5fd"
         hat: "#065f46"
@@ -2772,7 +2772,7 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
 
 ```toon
 blocks[7]:
@@ -2801,6 +2801,64 @@ blocks[7]:
       head: "#93c5fd"
     size: 128
     label: 王さま
+```
+
+丸顔の表情は `expression` で選びます。`happy` 😄・`calm` 😌・`wink` 😉・`love` 😍・`star` 🤩・`sleepy` 😴・`surprised` 😲・`neutral` 😐・`sad` 🙁・`worried` 😟・`dizzy` 😵・`eyeroll` 🙄・`smirk` 😏・`tongue` 😜・`grimace` 😬・`silent` 😶・`zipped` 🤐 があり、書かなければいつもの笑顔（`smile`）です。身につけるものや色とそのまま組み合わせられます。
+
+```toon
+blocks[8]:
+  - type: face
+    expression: happy
+    label: うれしい
+  - type: face
+    expression: wink
+    label: ウインク
+  - type: face
+    expression: love
+    label: 大好き
+  - type: face
+    expression: surprised
+    label: びっくり
+  - type: face
+    expression: sad
+    wear[1]: tear
+    label: かなしい
+  - type: face
+    expression: sleepy
+    wear[1]: mask
+    label: おやすみ
+  - type: face
+    expression: star
+    wear[2]: glasses,crown-left
+    colors:
+      head: "#93c5fd"
+    label: きらきら
+  - type: face
+    expression: smirk
+    wear[3]: brows,mustache,hat
+    label: にやり
+```
+
+目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`x`・`up`・`side`・`hearts`・`stars`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`none` です。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
+
+```toon
+blocks[4]:
+  - type: face
+    eyes: x
+    mouth: grin
+    label: 目がバツで笑う
+  - type: face
+    expression: happy
+    mouth: tongue
+    label: 笑って舌を出す
+  - type: face
+    eyes: up
+    mouth: wavy
+    wear[1]: sweat
+    label: 困った
+  - type: face
+    emoji: 🥳
+    label: お祝い
 ```
 
 `ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
@@ -3035,7 +3093,7 @@ slides[2]:
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`mouth-frown` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -3156,7 +3214,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
