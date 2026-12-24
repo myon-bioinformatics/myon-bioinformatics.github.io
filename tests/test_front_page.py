@@ -3749,7 +3749,22 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     expect(menu).to_be_hidden()
     assert menu.evaluate("el=>el.inert")
     spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
-    box = spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
+    # A mobile board may wrap its route-specific title to a second row.
+    # Measure both fixed slots within their sidebar, not the board's height.
+    # The original absolute BTK resize/navigation and occlusion test is unchanged.
+    relative_slots = """el => {
+      const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
+      const relative = node => {
+        const r = node.getBoundingClientRect();
+        return [r.x-origin.x, r.y-origin.y, r.width, r.height];
+      };
+      const library = [...side.querySelectorAll("details[data-menu=tool]")].find(
+        node => node.querySelector("summary").textContent === "📚");
+      return {spots: relative(el), library: relative(library.querySelector("summary"))};
+    }"""
+    box = spots.evaluate(relative_slots)
+    assert box["spots"][2:] == box["library"][2:]
+    assert all(size >= 40 for size in box["library"][2:])
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
                                  ("simulation", "simulation-case", "circuit-0"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
@@ -3760,12 +3775,12 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
         assert not menu.evaluate("el=>el.inert")
-        assert spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}") == box
+        assert spots.evaluate(relative_slots) == box
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
     expect(menu).to_be_hidden()
     assert menu.evaluate("el=>el.inert")
-    assert spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}") == box
+    assert spots.evaluate(relative_slots) == box
     expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
 
