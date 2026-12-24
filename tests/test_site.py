@@ -651,8 +651,8 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
-    # as written only: the 3D ones (grid-height, xyz, structure), the moving GIFs, and range-screen (its row labels are cut in a still image)
-    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure', 'range-screen'}, offered - kinds
+    # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
+    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure'}, offered - kinds
     shown = rich.render_fragment(part, build_time={}, heading_ids=True)
     assert 'language-toon' not in shown and 'rich-fence-error' not in shown
     for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):
