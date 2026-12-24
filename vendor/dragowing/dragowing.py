@@ -737,6 +737,40 @@ def _clear(layout):
     return layout
 
 
+def _ink(spec, ink):
+    """🖋️ One text colour (#RRGGBB) for every word of a drawn figure: the layout font, title, axes, legend, annotations,
+    3D scenes, plus the grid/zero lines and the neutral dark strokes (anchors, dials) that stood for the old ink, so the figure
+    reads on a dark page too. Annotation boxes lose their white fill. ``None`` leaves the spec as built; GIFs keep their canvas."""
+    if ink is None or spec["layout"].get("meta", {}).get("gif"):
+        return spec
+    ink = _figure_color(ink)
+    neutral = {"#1a1a1a", "#182b43", "#222222", "#444", "#444444", "#555555"}
+
+    def walk(node, key=""):
+        if isinstance(node, list):
+            for item in node:
+                walk(item, key)
+            return
+        if not isinstance(node, dict):
+            return
+        if key in ("font", "tickfont") and "color" in node:
+            node["color"] = ink
+        if key in ("line", "marker") and str(node.get("color", "")).lower() in neutral:
+            node["color"] = ink
+        if key == "annotations":
+            node.update(bgcolor="rgba(0,0,0,0)", arrowcolor=ink)
+        if re.fullmatch(r"[xyz]axis\d*", key):
+            node.update(gridcolor=_rgba(ink, .25), zerolinecolor=_rgba(ink, .6), linecolor=ink)
+        for k, v in node.items():
+            walk(v, k)
+
+    layout = spec["layout"]
+    layout["font"] = {**layout.get("font", {}), "color": ink}
+    walk(layout)
+    walk(spec["data"])
+    return spec
+
+
 def _base_layout(**extra):
     layout = dict(
         template={},
@@ -3496,7 +3530,8 @@ def figure_fence_spec(source: str) -> dict:
         elif value is not None and type(value) is not bool:
             raise ValueError("invalid figure JSON value")
 
-    args = record["args"]
+    args = dict(record["args"])
+    ink = args.pop("ink", None)   # 🖋️ any kind: one text colour for the whole figure (e.g. on a dark page)
     check(args)
     # Display-only formatting must not let a short format string allocate
     # an arbitrarily large label (e.g. 999999999f).
@@ -3506,9 +3541,10 @@ def figure_fence_spec(source: str) -> dict:
                                 or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
-        return builders[record["kind"]](**args)
+        spec = builders[record["kind"]](**args)
     except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
+    return _ink(spec, ink)
 
 
 def figure_markdown(kind: str, **args) -> str:
@@ -3594,12 +3630,15 @@ def _chain_readings(spec):
     return axes, interval, readings
 
 
-def figure_fence_html(source: str) -> str:
+def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
     SVG is embedded as an image (no temporary asset, no active SVG document).
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
     its existing Plotly renderer, never silently flatten it to 2D.
+    🌗 ``dark_ink`` (#RRGGBB), for a host whose theme can be dark: the one image also holds the figure drawn in that ink,
+    shown where the <img>'s colour-scheme is dark (``prefers-color-scheme`` inside an SVG image follows its embedding
+    element). Where it is light the image draws exactly what it draws without it.
     """
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
@@ -3608,7 +3647,15 @@ def figure_fence_html(source: str) -> str:
     raw = figure_gif(spec) if animated else figure_svg(spec)
     mime = "image/gif" if animated else "image/svg+xml"
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
-    data = base64.b64encode(raw).decode("ascii")
+    shown = raw
+    if dark_ink is not None and not animated:
+        dark = figure_svg(_ink(deepcopy(spec), dark_ink), id_prefix="dw-dark")
+        head = re.match(rb"<svg[^>]*>", raw).group()
+        shown = (head + b"<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}"
+                 b"@media (prefers-color-scheme:dark){.dw-light{display:none}}</style>"
+                 + raw.replace(b"<svg ", b'<svg class="dw-light" ', 1)
+                 + dark.replace(b"<svg ", b'<svg class="dw-dark" ', 1) + b"</svg>")
+    data = base64.b64encode(shown).decode("ascii")
     # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
     width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
                      map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))

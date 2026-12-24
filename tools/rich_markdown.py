@@ -1000,8 +1000,13 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)}
+    # 🌗 The site's themes can be dark: each still figure's one image also holds its drawing in the dark palette's text colour
+    # (PSWB's modern --ui-fg, the dark half of `auto`), which DRAgoWing shows only where the page's colour-scheme is dark.
+    # A light page draws exactly what it drew before.
+    inked = SimpleNamespace(FIGURE_KINDS=dragowing.FIGURE_KINDS, figure_fence_spec=dragowing.figure_fence_spec,
+                            figure_fence_html=functools.partial(dragowing.figure_fence_html, dark_ink="#d1f7c4"))
     composed.update(market.fence_renderers(
-        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
         kinds=kinds,
     ))
     return composed
