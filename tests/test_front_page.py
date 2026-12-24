@@ -1644,7 +1644,11 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
                          if op == "parse" else rich._toon_codec().dumps(value))
     page.evaluate("""document.addEventListener("ui-toon",event=>{
       event.preventDefault();event.stopImmediatePropagation();
-      const {op,input,resolve,reject}=event.detail;window.pdfToonFixture(op,input).then(resolve,reject);
+      const {op,input,resolve,reject}=event.detail;
+      const run=()=>window.pdfToonFixture(op,input).then(resolve,reject);
+      if(window.pdfHoldParse && op==="parse"){
+        window.pdfHoldParse=false;window.pdfResumeImport=()=>{window.pdfResumeImport=null;run();};
+      }else run();
     },true)""")
     editor = page.locator("#pdf-studio-text")
     editor.locator("summary").click()
@@ -1662,6 +1666,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
     page.locator("#pdf-studio-text-visible").uncheck()
     expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
+    with page.expect_download() as event:
+        save("geometry-toon")
+    working = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    assert working["fields"][0]["value"] == "PDF-VALUE-NAME"  # editable source, not the frames-only projection
     page.locator("#pdf-studio-text-visible").check()
     expect(fill).to_have_value("PDF-VALUE-NAME")
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
@@ -1727,6 +1735,43 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
     expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
     expect(fill).to_have_value("PDF-VALUE-NAME")
+    expect(value).to_be_disabled()
+    upload = page.locator("#pdf-studio-text-file")
+    badge = page.locator("#pdf-studio-status")
+    def start_slow_import():
+        page.evaluate("window.pdfHoldParse=true")
+        upload.set_input_files(reset_path)
+        page.wait_for_function("typeof window.pdfResumeImport === 'function'")
+    def reject_stale_import():
+        page.evaluate("window.pdfResumeImport()")
+        expect(badge).to_contain_text("置き換えませんでした")
+    # Same-form typing and away/back selection each protect newer work even
+    # though the parse finishes with the same selected library ID.
+    start_slow_import()
+    fill.fill("TYPED-DURING-LOAD")
+    reject_stale_import()
+    expect(fill).to_have_value("TYPED-DURING-LOAD")
+    expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["TYPED-DURING-LOAD"]*2)
+    start_slow_import()
+    page.locator("#pdf-studio-text-unlock").check()
+    edit(first, "NEW-LABEL-DURING-LOAD")
+    reject_stale_import()
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("NEW-LABEL-DURING-LOAD")
+    start_slow_import()
+    choose_library(page, "pdf-studio-case", "jusho")
+    choose_library(page, "pdf-studio-case", "geometry")
+    reject_stale_import()
+    expect(fill).to_have_value("TYPED-DURING-LOAD")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("NEW-LABEL-DURING-LOAD")
+    # Explicit re-open works, and does not force a frames-only preview back to form mode.
+    page.locator("#pdf-studio-text-visible").uncheck()
+    upload.set_input_files(reset_path)
+    expect(badge).to_have_text("📂 文字の修正を読み込みました")
+    expect(page.locator("#pdf-studio-text-visible")).not_to_be_checked()
+    expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
+    page.locator("#pdf-studio-text-visible").check()
+    expect(fill).to_have_value("PDF-VALUE-NAME")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
     expect(value).to_be_disabled()
     page.locator("#pdf-studio-text-unlock").check()
     edited["pages"][0]["geometry"]["page"]["width"] += 1
