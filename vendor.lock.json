@@ -603,6 +603,33 @@
       "destination": "vendor/ontolib/knowledgegraph.py",
       "blob_sha": "8671b0907adc69309327a975e8d8d26dfdefb05e",
       "sha256": "677470c28178306b30abb13ee9f4a8617e5210a98d4cbad6648b060db7445ef8"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "source": "LICENSE",
+      "destination": "vendor/taxontoy-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "source": "taxolib/emoji_moods.py",
+      "destination": "vendor/taxolib/emoji_moods.py",
+      "blob_sha": "e59b64b4495ed62d77d7443816d71e183b950d24",
+      "sha256": "d948694c763170311e0f19f91cf9f1a56d1720e667bb4646d82ee51fb6a72c6c"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "source": "taxolib/emoji-moods.toon",
+      "destination": "vendor/taxolib/emoji-moods.toon",
+      "blob_sha": "a6025cd5967c288e695e9011848c037e3d6eb438",
+      "sha256": "8b1dad0c90396f693703d1244e54cb64de9f29ca076a04c988615bb2cd4f445e"
     }
   ]
 }
