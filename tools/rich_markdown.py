@@ -785,8 +785,8 @@ def toon_sources(root=ROOT):
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    extra = set(data) - {"presets", "simulations", "documentFields", "pdfGeometry", "pdfForms"} if isinstance(data, dict) else {"?"}
-    if (not isinstance(data, dict) or "presets" not in data or any(not key.startswith("pdfForm_") for key in extra)
+    extra = set(data) - {"presets", "simulations", "documentFields", "pdfForms"} if isinstance(data, dict) else {"?"}
+    if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
     entries = {}
@@ -850,10 +850,15 @@ def paged_fragment(text, render):
 
     if not text.strip():
         raise ValueError("原稿が空です / Empty manuscript")
+    return paged_sections(render(page["content"]) for page in md.split_slides(text))
+
+
+def paged_sections(pages):
+    """The same page wrappers for rendered Markdown and source-coordinate SVGs."""
     return "".join(
         f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
-        + render(page["content"]) + "</section>\n"
-        for number, page in enumerate(md.split_slides(text), 1)
+        + content + "</section>\n"
+        for number, content in enumerate(pages, 1)
     )
 
 
@@ -1445,11 +1450,6 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
 
-def pdf_geometry():
-    """Quantized black-frame data, verified in Aoi; no PDF parser or OCR here."""
-    return _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfGeometry"]
-
-
 def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字なし）"):
     """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
     xml = _module("pdf_geometry_xml", ROOT / "vendor/ironlib/xml_structure.py")
@@ -1498,48 +1498,67 @@ def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字な�
         "aria-label": label}, children)]}).decode("utf-8")
 
 
-def pdf_geometry_case(data=None, *, ident="geometry", title="教員免許様式・枠線の再現（学習用）",
-                      note="文字なし・提出用ではない。 [Aoiの検証原本](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)"):
-    data = pdf_geometry() if data is None else data
+def pdf_geometry_case(data):
+    """All original pages, stored in order in one TOON document. Text/images/unsupported shapes are omitted."""
+    if (not isinstance(data, dict) or set(data) != {"id", "label", "href", "source_sha256", "pages"}
+            or not isinstance(data["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*", data["id"])
+            or data["id"] == "library" or not isinstance(data["label"], str) or not data["label"].strip()
+            or not isinstance(data["href"], str) or not data["href"].startswith("https://www.kyoiku.metro.tokyo.lg.jp/")
+            or not isinstance(data["source_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", data["source_sha256"])
+            or not isinstance(data["pages"], list) or not 1 <= len(data["pages"]) <= 32):
+        raise ValueError("invalid PDF form document")
+    pages, omissions, sizes = [], [], []
+    for number, row in enumerate(data["pages"], 1):
+        if (not isinstance(row, dict) or set(row) != {"number", "omitted_drawings", "omitted_images", "geometry"}
+                or type(row["number"]) is not int or row["number"] != number
+                or any(type(row[key]) is not int or row[key] < 0 for key in ("omitted_drawings", "omitted_images"))):
+            raise ValueError("invalid PDF form page order or omission count")
+        geometry = row["geometry"]
+        svg = pdf_geometry_svg(geometry, f'{data["label"]} {number}頁の枠線のみ（文字なし）')
+        sizes.append(geometry["page"])
+        # The print projection is frames only. The preview makes omitted objects explicit on each affected page.
+        note = (f'{number} / {len(data["pages"])} 頁'
+                + (f'（未対応図形 {row["omitted_drawings"]}・画像 {row["omitted_images"]} を省略）'
+                   if row["omitted_drawings"] or row["omitted_images"] else ""))
+        if row["omitted_drawings"] or row["omitted_images"]:
+            omissions.append(note)
+        pages.append(f'<p class="pdf-geometry-page-note">{html.escape(note)}</p>' + svg)
+    if any(size != sizes[0] for size in sizes):
+        # Current library originals have one physical page size per source. Never silently scale mixed sizes.
+        raise ValueError("mixed PDF form page sizes")
+    w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
     toon = _toon_codec().dumps(data).rstrip() + "\n"
-    w, h = data["page"]["width"]/100, data["page"]["height"]/100
-    label = title.replace("・枠線の再現（学習用）", "の枠線のみ（文字なし）")
+    title = data["label"] + f'・全{len(pages)}頁の枠線'
+    note = "文字なし・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。"
+    if data["id"] == "geometry":
+        note += " [Aoiの第1頁検証記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)。"
+    if omissions:
+        note += " " + "、".join(omissions) + "。"
     return {
-        "id": ident,
-        "label": title.replace("の再現（学習用）", "（文字なし）") if ident == "geometry" else title,
+        "id": data["id"], "label": title + ("（一部図形省略）" if omissions else "（文字なし）"),
         "source": f"# {title}\n\n{note}\n\n```toon\n" + toon.rstrip() + "\n```\n",
         "toon": toon,
-        "paged": pdf_geometry_svg(data, label),
-        "css": f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
+        "paged": paged_sections(pages),
+        "css": PAGED_CSS + f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
                "svg{display:block;width:100%;height:auto;background:white;margin:auto}"
-               f"@media screen{{svg{{max-width:{w:.2f}pt}}}}"
-               # Chromium rounds the printable viewport to CSS pixels; preserve the physical coordinates.
-               f"@media print{{svg{{position:absolute;left:0;top:0;margin:0;width:{w:.2f}pt;"
-               f"height:{h:.2f}pt;max-width:none;max-height:none}}}}",
+               f"@media screen{{svg{{max-width:{w:.2f}pt}}.pdf-geometry-page-note{{text-align:center;color:#374151;margin:.5rem 0}}}}"
+               # Reuse the Markdown page break, but keep the absolutely positioned SVG at the original physical coordinates.
+               # The flow box is slightly shorter than the page to avoid Chromium's fractional-pixel extra blank page.
+               f"@media print{{.markdown-page{{position:relative;width:100%;max-width:none;height:calc({h:.2f}pt - 1px);margin:0;padding:0}}"
+               ".pdf-geometry-page-note{display:none}"
+               f"svg{{position:absolute;left:0;top:0;margin:0;width:{w:.2f}pt;height:{h:.2f}pt;max-width:none;max-height:none}}}}",
     }
 
 
 def pdf_form_cases():
-    """Border-only cases: the verified license form, then other Tokyo forms that fit the same schema."""
-    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)
-    cases = [pdf_geometry_case()]
-    rows = data.get("pdfForms") or []
-    if not isinstance(rows, list):
+    """The ordered original documents, not separate dropdown items per page."""
+    rows = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    if not isinstance(rows, list) or not rows:
         raise ValueError("invalid PDF form list")
-    seen = {"geometry", "library"}
-    for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"id", "label", "href"}
-                or not isinstance(row["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*", row["id"])
-                or row["id"] in seen or not isinstance(row["label"], str) or not row["label"].strip()
-                or not isinstance(row["href"], str) or not row["href"].startswith("https://www.kyoiku.metro.tokyo.lg.jp/")):
-            raise ValueError(f"invalid PDF form: {row!r}")
-        seen.add(row["id"])
-        geometry = data.get(f"pdfForm_{row['id']}")
-        if not isinstance(geometry, dict):
-            raise ValueError(f"missing PDF form geometry: {row['id']}")
-        cases.append(pdf_geometry_case(
-            geometry, ident=row["id"], title=row["label"],
-            note=f"文字なし・提出用ではない。原本は[東京都教育委員会の様式]({row['href']})。枠線だけを座標TOONにした学習用です。"))
+    cases = [pdf_geometry_case(row) for row in rows]
+    ids = [case["id"] for case in cases]
+    if ids[0] != "geometry" or len(ids) != len(set(ids)):
+        raise ValueError("invalid PDF form order or duplicate ID")
     return cases
 
 
@@ -1636,14 +1655,14 @@ def pdf_panel(ui):
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
     geometries = pdf_form_cases()
     geometry = geometries[0]
-    config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
+    config = json.dumps({"fields": fields, "paged": paged, "source": source,
                          "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
     body = (
         '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
         + library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case") +
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
-        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。ほかの東京都教育委員会の様式も、黒い矩形と直線だけでできている頁は同じ座標TOONで枠線を出します。公式様式の複製・提出用ではありません。</p>'
+        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形と直線の枠線のみで、文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2>'

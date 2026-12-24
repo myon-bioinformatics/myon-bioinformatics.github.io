@@ -791,22 +791,40 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     from xml.etree import ElementTree as ET
 
     rich = _front()._rich_markdown()
-    geometry = rich.pdf_geometry()
-    case = rich.pdf_geometry_case()
-    assert rich._toon_codec().loads(case["toon"], strict=True) == geometry
-    assert len(case["toon"].encode()) == 2217
-    svg = ET.fromstring(case["paged"])
-    assert svg.attrib["viewBox"] == "0 0 59532 84204"
+    forms = rich.pdf_form_cases()
+    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
     ns = "{http://www.w3.org/2000/svg}"
-    rects = svg.findall(ns + "rect")
-    assert len(rects) == len(geometry["rects"]) == 113
-    for node, row in zip(rects, geometry["rects"], strict=True):
-        x, y = geometry["x"], geometry["y"]
-        assert [int(node.attrib[k]) for k in ("x", "y", "width", "height")] == [
-            x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
-        ]
-    assert len(svg.findall(ns + "line")) == 1
-    assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
+    docs = [rich._toon_codec().loads(case["toon"], strict=True) for case in forms]
+    assert docs == rich._toon_codec().loads((ROOT / rich.PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    assert [len(doc["pages"]) for doc in docs] == [2, 2, 2, 2, 1, 1, 2]
+    assert sum(len(doc["pages"]) for doc in docs) == 12
+    # Original 1st-page coordinate dictionary remains unchanged.
+    geometry = docs[0]["pages"][0]["geometry"]
+    assert len((rich._toon_codec().dumps(geometry).rstrip() + "\n").encode()) == 2217
+    assert len(geometry["rects"]) == 113 and len(geometry["strokes"]) == 1
+    for case, doc in zip(forms, docs, strict=True):
+        pages = ET.fromstring("<root>" + case["paged"] + "</root>").findall("section")
+        assert len(pages) == len(doc["pages"])
+        for section, authored in zip(pages, doc["pages"], strict=True):
+            shape = authored["geometry"]
+            assert section.attrib["id"] == f'page-{authored["number"]}'
+            svg = section.find(ns + "svg")
+            size = shape["page"]
+            assert svg.attrib["viewBox"] == f'0 0 {size["width"]} {size["height"]}'
+            rects = svg.findall(ns + "rect")
+            assert len(rects) == len(shape["rects"])
+            for node, row in zip(rects, shape["rects"], strict=True):
+                x, y = shape["x"], shape["y"]
+                assert [int(node.attrib[k]) for k in ("x", "y", "width", "height")] == [
+                    x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
+                ]
+            assert len(svg.findall(ns + "line")) == len(shape["strokes"])
+            assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
+            note = section.find("p").text
+            assert ("省略" in note) == bool(authored["omitted_drawings"] or authored["omitted_images"])
+    assert docs[0]["pages"][1]["omitted_drawings"] == 4
+    assert docs[2]["pages"][1]["omitted_images"] == 11
+    assert docs[-1]["pages"][1]["omitted_images"] == 18
     for edit in ("axis", "index", "stroke"):
         bad = deepcopy(geometry)
         if edit == "axis":
@@ -817,13 +835,20 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
             bad["strokes"][0]["dash"] = [-1]
         with pytest.raises(ValueError, match="PDF geometry"):
             rich.pdf_geometry_svg(bad)
-    forms = rich.pdf_form_cases()
-    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
-    for case in forms[1:]:
-        drawn = ET.fromstring(case["paged"])
-        assert drawn.findall(ns + "rect") and drawn.findall(ns + "line")
-        assert not drawn.findall(".//" + ns + "text")
-        assert rich._toon_codec().loads(case["toon"], strict=True)["rects"]
+    for edit in ("order", "duplicate", "omitted", "size", "source"):
+        invalid = deepcopy(docs[0])
+        if edit == "order":
+            invalid["pages"].reverse()
+        elif edit == "duplicate":
+            invalid["pages"][1]["number"] = 1
+        elif edit == "omitted":
+            invalid["pages"][1]["omitted_images"] = -1
+        elif edit == "size":
+            invalid["pages"][1]["geometry"]["page"]["width"] += 1
+        else:
+            invalid["source_sha256"] = "missing"
+        with pytest.raises(ValueError, match="PDF form"):
+            rich.pdf_geometry_case(invalid)
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):

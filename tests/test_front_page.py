@@ -1602,9 +1602,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(picker).to_have_value("geometry")
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
-    expect(frame.locator("svg rect")).to_have_count(113)
-    expect(frame.locator("svg line")).to_have_count(1)
-    expect(frame.locator("svg text")).to_have_count(0)
+    expect(frame.locator(".markdown-page")).to_have_count(2)
+    expect(frame.locator("#page-1 svg rect")).to_have_count(113)
+    expect(frame.locator("#page-1 svg line")).to_have_count(1)
+    expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_contain_text("未対応図形 4")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
     def save(key):
@@ -1612,43 +1613,62 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
             menu.locator("> summary").click()
         menu.locator(f'[data-chrome-action="{key}"]:visible').click()
 
-    with page.expect_download() as event:
-        save("geometry-toon")
-    assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
-    picker.select_option("kantei")
-    expect(frame.locator("svg rect")).to_have_count(33)
-    expect(frame.locator("svg line")).to_have_count(24)
-    expect(frame.locator("svg text")).to_have_count(0)
+    cases = rich.pdf_form_cases()
+    from playwright.sync_api import Error
+    evidence = ROOT / "test-results" / "pdf-studio"
+    evidence.mkdir(parents=True, exist_ok=True)
+    for case in cases:
+        picker.select_option(case["id"])
+        doc = rich._toon_codec().loads(case["toon"], strict=True)
+        pages = doc["pages"]
+        expect(frame.locator(".markdown-page")).to_have_count(len(pages))
+        for entry in pages:
+            section = frame.locator(f'#page-{entry["number"]}')
+            geo = entry["geometry"]
+            expect(section.locator("svg rect")).to_have_count(len(geo["rects"]))
+            expect(section.locator("svg line")).to_have_count(len(geo["strokes"]))
+            expect(section.locator("svg text")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        with page.expect_download() as event:
+            save("geometry-toon")
+        assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == doc
+        with page.expect_download() as event:
+            save("paged-html")
+        html_path = tmp_path / (case["id"] + ".html")
+        event.value.save_as(html_path)
+        assert html_path.read_bytes().startswith(b"<!doctype html>")
+        exported = page.context.new_page()
+        try:
+            exported.goto(html_path.as_uri())
+            expect(exported.locator(".markdown-page")).to_have_count(len(pages))
+            exported.emulate_media(media="print")
+            for entry in pages:
+                section = exported.locator(f'#page-{entry["number"]}')
+                bounds = section.locator("svg").bounding_box()
+                origin = section.bounding_box()
+                dimensions = entry["geometry"]["page"]
+                assert bounds is not None and origin is not None
+                assert bounds["x"] - origin["x"] == pytest.approx(0)
+                assert bounds["y"] - origin["y"] == pytest.approx(0)
+                assert bounds["width"] * 0.75 == pytest.approx(dimensions["width"] / 100, abs=0.02)
+                assert bounds["height"] * 0.75 == pytest.approx(dimensions["height"] / 100, abs=0.02)
+                expect(section.locator(".pdf-geometry-page-note")).to_be_hidden()
+            target = tmp_path / (case["id"] + ".pdf")
+            exported.pdf(path=target, prefer_css_page_size=True)
+            check_pdf(target.read_bytes())
+            shutil.copyfile(target, evidence / f'{case["id"]}-{width}.pdf')
+            if shutil.which("pdfinfo"):
+                import subprocess
+                assert re.search(rf"^Pages:\s+{len(pages)}\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+            else:
+                # Chromium's native page-range contract checks the exact count without a new PDF parser.
+                check_pdf(exported.pdf(page_ranges=str(len(pages)), prefer_css_page_size=True))
+                with pytest.raises(Error, match="Page range exceeds page count"):
+                    exported.pdf(page_ranges=str(len(pages) + 1), prefer_css_page_size=True)
+        finally:
+            exported.close()
     picker.select_option("geometry")
-    expect(frame.locator("svg rect")).to_have_count(113)
-    with page.expect_download() as event:
-        save("paged-html")
-    html_path = tmp_path / "downloaded.html"
-    event.value.save_as(html_path)
-    assert html_path.read_bytes().startswith(b"<!doctype html>")
-    exported = page.context.new_page()
-    try:
-        exported.goto(html_path.as_uri())
-        expect(exported.locator("svg rect")).to_have_count(113)
-        expect(exported.locator("svg line")).to_have_count(1)
-        exported.emulate_media(media="print")
-        bounds = exported.locator("svg").bounding_box()
-        dimensions = rich.pdf_geometry()["page"]
-        assert bounds is not None and bounds["x"] == pytest.approx(0) and bounds["y"] == pytest.approx(0)
-        assert bounds["width"] * 0.75 == pytest.approx(dimensions["width"] / 100, abs=0.02)
-        assert bounds["height"] * 0.75 == pytest.approx(dimensions["height"] / 100, abs=0.02)
-        target = tmp_path / "geometry.pdf"
-        exported.pdf(path=target, prefer_css_page_size=True)
-        check_pdf(target.read_bytes())
-        # Retain the actual print output in the existing browser-evidence artifact.
-        evidence = ROOT / "test-results" / "pdf-studio"
-        evidence.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(target, evidence / f"geometry-{width}.pdf")
-        if shutil.which("pdfinfo"):
-            import subprocess
-            assert re.search(r"^Pages:\s+1\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
-    finally:
-        exported.close()
+    expect(frame.locator(".markdown-page")).to_have_count(2)
     save("pdf-print")
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
 
