@@ -431,7 +431,7 @@ def test_world_from_stdin_reports_bad_specs_without_a_traceback(bad):
 
 
 def test_world_from_stdin_is_bounded():
-    result = _cli("page", "-", stdin=" " * (ui.PATTERN_MAX_INPUT + 10))
+    result = _cli("page", "-", stdin=" " * (W.WORLD_MAX_INPUT + 10))
     assert result.returncode == 2 and b"larger than" in result.stderr
 
 

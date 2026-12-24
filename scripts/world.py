@@ -6901,7 +6901,7 @@ def _oneliner(page, cam, tmp):
     cam.hold(1400)
 
 
-from pysaiyanweboo import PATTERN_MAX_INPUT  # noqa: E402
+WORLD_MAX_INPUT = 2_000_000
 
 
 def record(out, names=None, *, chrome=None, width=None, force=False, browser=None, prefix="", suffix="", run_details=()):
@@ -6980,9 +6980,9 @@ def main(argv=None):
     if args.command == "page":
         try:
             if args.spec == "-":
-                raw = sys.stdin.buffer.read(PATTERN_MAX_INPUT + 1)
-                if len(raw) > PATTERN_MAX_INPUT:
-                    raise ValueError(f"spec is larger than {PATTERN_MAX_INPUT} bytes")
+                raw = sys.stdin.buffer.read(WORLD_MAX_INPUT + 1)
+                if len(raw) > WORLD_MAX_INPUT:
+                    raise ValueError(f"spec is larger than {WORLD_MAX_INPUT} bytes")
                 text = raw.decode("utf-8")
             else:
                 text = Path(args.spec).read_text(encoding="utf-8")
