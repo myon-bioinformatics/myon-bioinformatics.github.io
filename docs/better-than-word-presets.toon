@@ -185,7 +185,7 @@ pdfForms[7]:
               width: 48
               dash[2]: 144,48
       - number: 2
-        omitted_drawings: 4
+        omitted_drawings: 0
         omitted_images: 0
         geometry:
           unit: 0.01pt
@@ -315,6 +315,29 @@ pdfForms[7]:
               y2: 14894
               width: 48
               dash[2]: 144,48
+          overlays[4]:
+            - kind: white-rect
+              bounds[4]: 23035,5515,37960,9415
+              width: 75
+            - kind: white-rect
+              bounds[4]: 7250,23049,54935,33989
+              width: 75
+            - kind: cubic
+              start[2]: 33470,15443
+              segments[4]:
+                - [6]: 33470,14660,34105,14025,34888,14025
+                - [6]: 35670,14025,36305,14660,36305,15443
+                - [6]: 36305,16225,35670,16860,34888,16860
+                - [6]: 34105,16860,33470,16225,33470,15443
+              width: 225
+            - kind: cubic
+              start[2]: 31610,11629
+              segments[4]:
+                - [6]: 31610,10846,32245,10212,33028,10212
+                - [6]: 33810,10212,34445,10846,34445,11629
+                - [6]: 34445,12412,33810,13047,33028,13047
+                - [6]: 32245,13047,31610,12412,31610,11629
+              width: 225
   - id: kantei
     label: 鑑定申請書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/10kantei"

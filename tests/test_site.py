@@ -822,7 +822,29 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
             assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
             note = section.find("p").text
             assert ("省略" in note) == bool(authored["omitted_drawings"] or authored["omitted_images"])
-    assert docs[0]["pages"][1]["omitted_drawings"] == 4
+    # The teacher-license example's callouts follow the compressed base rectangles/lines in source order.
+    page2 = docs[0]["pages"][1]
+    assert page2["omitted_drawings"] == 0
+    overlay = page2["geometry"]["overlays"]
+    assert [row["kind"] for row in overlay] == ["white-rect", "white-rect", "cubic", "cubic"]
+    svg = ET.fromstring(rich.pdf_geometry_svg(page2["geometry"]))
+    group = svg[-1]
+    assert group.tag == ns + "g" and group.attrib["data-pdf-overlay"] == "true"
+    assert [node.tag for node in group] == [ns + "rect", ns + "rect", ns + "path", ns + "path"]
+    assert [node.attrib["fill"] for node in group] == ["#FFFFFF", "#FFFFFF", "none", "none"]
+    for node, authored in zip(list(group)[2:], overlay[2:], strict=True):
+        assert node.attrib["d"].count(" C ") == len(authored["segments"]) == 4
+        assert node.attrib["stroke-width"] == "225"
+    for edit in ("kind", "coordinate", "empty", "stroke", "raw"):
+        bad = deepcopy(page2["geometry"])
+        target = bad["overlays"][2]
+        if edit == "kind": target["kind"] = "script"
+        elif edit == "coordinate": target["segments"][0][0] = -1
+        elif edit == "empty": target["segments"] = []
+        elif edit == "stroke": target["width"] = 1001
+        else: target["d"] = "M 1 1"
+        with pytest.raises(ValueError, match="PDF geometry overlay"):
+            rich.pdf_geometry_svg(bad)
     assert docs[2]["pages"][1]["omitted_images"] == 11
     assert docs[-1]["pages"][1]["omitted_images"] == 18
     for edit in ("axis", "index", "stroke"):

@@ -1454,7 +1454,8 @@ def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字な�
     """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
     xml = _module("pdf_geometry_xml", ROOT / "vendor/ironlib/xml_structure.py")
 
-    if set(data) != {"unit", "page", "x", "y", "rects", "strokes"} or data["unit"] != "0.01pt":
+    keys = {"unit", "page", "x", "y", "rects", "strokes"}
+    if set(data) not in (keys, keys | {"overlays"}) or data["unit"] != "0.01pt":
         raise ValueError("invalid PDF geometry schema")
     page = data["page"]
     if set(page) != {"width", "height"} or any(type(v) is not int or not 0 < v <= 200000 for v in page.values()):
@@ -1492,6 +1493,42 @@ def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字な�
         if line["dash"]:
             attrs["stroke-dasharray"] = " ".join(map(str, line["dash"]))
         children.append(element("line", attrs))
+    # The original drawing order places these annotations AFTER the compressed base geometry.
+    # Keep the overlay in native SVG; never inject raw path or SVG text from TOON.
+    overlays = data.get("overlays", [])
+    if not isinstance(overlays, list) or len(overlays) > 256:
+        raise ValueError("invalid PDF geometry overlay count")
+    def points(values, count):
+        if (not isinstance(values, list) or len(values) != count
+                or any(type(v) is not int or not 0 <= v <= (w if i % 2 == 0 else h)
+                       for i, v in enumerate(values))):
+            raise ValueError("invalid PDF geometry overlay coordinates")
+        return values
+    overlay_nodes = []
+    for row in overlays:
+        if (not isinstance(row, dict) or type(row.get("width")) is not int
+                or not 0 < row["width"] <= 1000):
+            raise ValueError("invalid PDF geometry overlay width")
+        stroke = {"stroke": "#000000", "stroke-width": row["width"]}
+        if row.get("kind") == "white-rect" and set(row) == {"kind", "bounds", "width"}:
+            a, b, c, d = points(row["bounds"], 4)
+            if a >= c or b >= d:
+                raise ValueError("invalid PDF geometry overlay rectangle")
+            overlay_nodes.append(element("rect", {**stroke, "x": a, "y": b, "width": c-a, "height": d-b,
+                                                     "fill": "#FFFFFF"}))
+        elif row.get("kind") == "cubic" and set(row) == {"kind", "start", "segments", "width"}:
+            segments = row["segments"]
+            if not isinstance(segments, list) or not 1 <= len(segments) <= 1024:
+                raise ValueError("invalid PDF geometry overlay segments")
+            # SVG's native absolute move and cubic commands; typed integer inputs only.
+            path = "M " + " ".join(map(str, points(row["start"], 2)))
+            path += "".join(" C " + " ".join(map(str, points(segment, 6))) for segment in segments)
+            overlay_nodes.append(element("path", {**stroke, "d": path, "fill": "none",
+                                                    "stroke-linecap": "butt", "stroke-linejoin": "round"}))
+        else:
+            raise ValueError("invalid PDF geometry overlay kind")
+    if overlay_nodes:
+        children.append(element("g", {"data-pdf-overlay": "true"}, overlay_nodes))
     return xml.structure_to_xml({"schema": xml.SCHEMA, "children": [element("svg", {
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {w} {h}",
         "width": f"{w/100:.2f}pt", "height": f"{h/100:.2f}pt", "role": "img",
@@ -1662,7 +1699,7 @@ def pdf_panel(ui):
         + library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case") +
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
-        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形と直線の枠線のみで、文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
+        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2>'

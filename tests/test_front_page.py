@@ -1605,7 +1605,9 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator(".markdown-page")).to_have_count(2)
     expect(frame.locator("#page-1 svg rect")).to_have_count(113)
     expect(frame.locator("#page-1 svg line")).to_have_count(1)
-    expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_contain_text("未対応図形 4")
+    expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_have_text("2 / 2 頁")
+    expect(frame.locator("#page-2 svg g[data-pdf-overlay] rect")).to_have_count(2)
+    expect(frame.locator("#page-2 svg g[data-pdf-overlay] path")).to_have_count(2)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
     def save(key):
@@ -1625,7 +1627,8 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         for entry in pages:
             section = frame.locator(f'#page-{entry["number"]}')
             geo = entry["geometry"]
-            expect(section.locator("svg rect")).to_have_count(len(geo["rects"]))
+            expect(section.locator("svg > rect")).to_have_count(len(geo["rects"]))
+            expect(section.locator("svg g[data-pdf-overlay] > *")).to_have_count(len(geo.get("overlays", [])))
             expect(section.locator("svg line")).to_have_count(len(geo["strokes"]))
             expect(section.locator("svg text")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
