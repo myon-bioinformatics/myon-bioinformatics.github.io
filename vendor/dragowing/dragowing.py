@@ -3012,7 +3012,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
                  layout=None, shell=None, edge_widths=None, node_size=None,
-                 legend=None, legend_orientation=None, edge_opacity=None):
+                 legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3032,7 +3032,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     edge_opacity (0..1) fades every edge line with its arrowhead and loop, so edge_labels and node labels drawn above
     stay readable. It is each line trace's own ``opacity`` (composited once, so a line, its head and crossings within
     the trace do not darken); nodes and labels stay opaque. A line under 2 px keeps at least .8 so it does not vanish.
-    Omitted: 0.6 with edge_labels (the labels are what fading is for), else 1 (structure diagrams unchanged).
+    Omitted with edge_labels (the labels are what fading is for): 0.45, and an edge without edge_widths is 3 px, so the
+    lines are thick and light; else 1 and 2 px (structure diagrams unchanged).
+    🖍️ edge_outline (#RRGGBB) frames every edge line, arrowhead and loop: one opaque underlay trace (2 px each side,
+    solid even under dashes) is drawn just before its line trace, and that line is then drawn opaque in its colour
+    already lightened by the fade (mixed toward white), so the outline never shows through it, no head/line joint has a
+    seam, and Plotly and static_svg agree without grouping. Omitted: no outline, the figure unchanged.
     🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
     Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
     for a node colour, a line for an edge colour, both when shared. legend_orientation "h"/"v" (needs legend) as in
@@ -3080,6 +3085,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("node_size must be 2..32 px")
     if edge_opacity is not None and (type(edge_opacity) not in (int, float) or not 0 <= edge_opacity <= 1):
         raise ValueError("edge_opacity must be 0..1")
+    edge_outline = None if edge_outline is None else _figure_color(edge_outline)
     if legend is not None:
         used = set(node_colors or ()) | set(edge_colors or ())
         if (not isinstance(legend, (list, tuple)) or not 1 <= len(legend) <= 16
@@ -3246,20 +3252,29 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             type=kind, mode="markers", name="殻", hoverinfo="skip",
             marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
             **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
-    fade = (.6 if edge_labels is not None else 1) if edge_opacity is None else edge_opacity
+    fade = (.45 if edge_labels is not None else 1) if edge_opacity is None else edge_opacity
     for (color, dash, width), lines in line_groups.items():
         indices = line_indices[color, dash, width]
         meta = {"edges": [list(edges[i]) for i in indices]}
         if styled:
             meta["edge_indices"] = indices
-        line = dict(color=color or "#7794a0", width=2 if width is None else width)
+        if width is None:
+            width = 2 if edge_labels is None else 3
+        line = dict(color=color or "#7794a0", width=width)
         if dash is not None:
             line["dash"] = dash
         edge = dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
                     meta=meta, line=line, **lines)
         # A line under 2 px hides little of a label but would nearly vanish faded (on a dark page above all): ≥ .8.
-        if fade < 1:
-            edge["opacity"] = fade if width is None or width >= 2 else max(fade, .8)
+        opacity = fade if width >= 2 else max(fade, .8)
+        if edge_outline is not None:
+            # 🖍️ Opaque underlay, then the line opaque and pre-lightened: nothing composites through anything.
+            traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
+                               meta={"role": "outline"}, line=dict(color=edge_outline, width=width + 4), **lines))
+            line["color"] = "#" + "".join(f"{round(int(line['color'][k:k + 2], 16) * opacity + 255 * (1 - opacity)):02x}"
+                                          for k in (1, 3, 5))
+        elif opacity < 1:
+            edge["opacity"] = opacity
         traces.append(edge)
     marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
                         text=display_labels, textposition="top center", customdata=values,
