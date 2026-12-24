@@ -2468,7 +2468,35 @@ preview:
 ```
 ````
 
-#### `frame`：画像の枠（border-image）で中身を囲む
+#### `frame`：枠線・影・背景で中身を強調する（画像の枠も）
+
+囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白です。色は `#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
+
+```toon
+frame:
+  border: 2
+  radius: 8
+  shadow: soft
+  markdown: "**お知らせ**：枠線と影で囲みました。"
+```
+
+影は `soft`（うすい）・`lifted`（浮いて見える）・`hard`（ずらしたくっきりした影）の3つです。図やグラフもそのまま囲めます。
+
+```toon
+frame:
+  border: 4
+  line: double
+  color: "#C0392B"
+  shadow: hard
+  background: "#FFF8E180"
+  padding: 24
+  bar:
+    labels[3]: 4月,5月,6月
+    values[3]: 12,18,9
+    title: 月別の記事数
+```
+
+枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。
 
 ```toon
 frame:
@@ -2810,7 +2838,7 @@ panel:
 | `math` | 式の木。節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`）、`align`（`start`・`center`・`end`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
-| `frame` | `image`・`slice`（1〜4個、それぞれ 1〜64）と、囲む中身を1つ（`markdown` か部品の名前） | `repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
+| `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`background`（`#RRGGBB`、透かすなら `#RRGGBBAA`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
 | `montage` | `items`（1〜16） | `title`、`columns`（1〜4、既定 3） |
 | └ `items` の1件 | 部品を1〜3個（部品の名前がキー） | `tag` |
 | `document-block` | `id`・`text` | `label`、`appearance`（`color`・`font`・`size`・`bold`・`italic`） |
