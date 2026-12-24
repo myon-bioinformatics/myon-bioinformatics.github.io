@@ -12,7 +12,7 @@ import runpy
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#simulation"
 TOOL = "simulation"
-MODULES = {"plotly": "./vendor/plotly.min.mjs", "np": "./vendor/numpy-ts.mjs", "gifenc": "./vendor/gifenc.mjs",
+MODULES = {"plotly": "./vendor/plotly.js", "np": "./vendor/numpy-ts.mjs", "gifenc": "./vendor/gifenc.mjs",
            "tone": "./vendor/tone-studio.min.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}

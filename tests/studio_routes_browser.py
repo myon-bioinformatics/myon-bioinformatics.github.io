@@ -23,9 +23,17 @@ from btklib import gif_recorder
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
 
 
+def choose_library(page, source_id, value):
+    menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+    expect(menu).to_be_visible()
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    menu.locator(f'[data-library-source="{source_id}"]').select_option(value)
+
+
 def open_document(page, path):
-    """📚 Open a shipped document from the pull-down at the top of the page, as 📄 PDF工房's."""
-    page.locator("#rich-markdown-case").select_option(path.partition('#')[2] or Path(path).stem)
+    """📚 Open a shipped document from its sidebar."""
+    choose_library(page, "rich-markdown-case", path.partition('#')[2] or Path(path).stem)
 
 
 @pytest.fixture(scope="module")
@@ -339,13 +347,13 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
     try:
         studio = _studio(page, studio_origin, "slide-studio")
         picker = studio.locator("#pixel-library")
-        expect(picker).to_be_visible()
-        picker.select_option("triangle")  # opening the library entry also opens the pixel editor
+        expect(picker).to_be_hidden()
+        choose_library(page, "pixel-library", "triangle")  # opening the library entry also opens the pixel editor
         studio.wait_for_function("() => !!window.IronmateWorkbench?.grid")
         expect(studio.locator("#mask")).to_have_value("triangle")
         assert studio.locator("#pixel-editor").evaluate("el => el.open")
         triangle = studio.locator("#grid").evaluate("el => el.toDataURL()")
-        picker.select_option("diamond")
+        choose_library(page, "pixel-library", "diamond")
         expect(studio.locator("#mask")).to_have_value("diamond")
         assert studio.locator("#grid").evaluate("el => el.toDataURL()") != triangle
         studio.locator("#generate").click()  # the existing manual control remains usable
@@ -944,7 +952,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         runtime_pattern = "**/pyodide*"
         page.route(runtime_pattern, lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.on("request", lambda request: toon_sources.append(request.url) if request.url.endswith("/model/python.json") else None)
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
@@ -962,11 +970,11 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         source.fill(json.dumps(mesh))
         expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
         page.once("dialog", lambda dialog: dialog.dismiss())
-        picker.select_option("json")
+        choose_library(page, "model-case", "json")
         expect(source).to_have_value(json.dumps(mesh))
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
-        picker.select_option("json")
+        choose_library(page, "model-case", "json")
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == sample
         expect(picker).to_have_value("json")
@@ -991,7 +999,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert json.loads(source.input_value()) == mesh
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
-        picker.select_option("json")
+        choose_library(page, "model-case", "json")
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
@@ -1039,7 +1047,7 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
         page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
         expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
@@ -1066,7 +1074,7 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         for index in range(5):
             expect(cards.nth(index).locator("[role=status]")).to_contain_text("✅", timeout=60000)
             expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
-        assert {"plotly.min.mjs", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
+        assert {"plotly.js", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
         heat = page.locator('[data-sim="heat"]')
         before = heat.locator("[data-readout]").text_content()
         heat.locator("[data-t]").fill("0")
@@ -1165,7 +1173,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
             'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
             .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
         assert all(height == 48 for _, height in heights), heights
-        page.locator("#rich-markdown-case").select_option("document-library")  # 📚 a shipped note with one article, shown in the live frame
+        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")

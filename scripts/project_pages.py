@@ -394,7 +394,71 @@ def add_skip_link(page: str) -> str:
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS}))   # 📦 after the last part
+    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
+
+
+# The site's placement of existing chrome controls: no new clipboard or preset
+# state. A sidebar choice delegates to its view's native select (whose change
+# handler owns draft confirmation, import, and rendering), including framed views.
+LIBRARY_CHROME_JS = r"""
+const chrome = document.querySelector('[data-ui-chrome]');
+const clip = chrome?.querySelector('[data-menu="clip"]');
+const head = chrome?.querySelector(':scope > .ui-world-tools');
+if (head && clip) head.insertBefore(clip, head.querySelector('[data-menu="settings"]'));
+const menu = [...(chrome?.querySelectorAll(':scope > .ui-world-side > details[data-menu="tool"]') || [])]
+  .find(node => node.querySelector('summary')?.textContent === '📚');
+if (menu) {
+  const panel = menu.querySelector('.ui-world-panel');
+  const binding = new Map();
+  const sync = () => {
+    for (const [pick, choice] of binding) {
+      if (choice.innerHTML !== pick.innerHTML) {
+        choice.replaceChildren(...[...pick.children].map(node => document.importNode(node, true)));
+      }
+      choice.selectedIndex = pick.selectedIndex;
+      choice.disabled = pick.disabled;
+    }
+  };
+  const adopt = root => {
+    for (const pick of binding.keys()) pick.closest('.library-picker').hidden = false;
+    binding.clear();
+    panel.replaceChildren();
+    for (const pick of root?.querySelectorAll('.library-picker select') || []) {
+      const wrapper = pick.closest('.library-picker');
+      if (wrapper.hidden || wrapper.parentElement.closest('[hidden]')) continue;
+      const label = document.createElement('label'), choice = document.createElement('select');
+      label.className = 'ui-world-lang';
+      label.textContent = '📚 ';
+      choice.setAttribute('aria-label', wrapper.querySelector('label')?.textContent.trim() || '📚 ライブラリから選択');
+      choice.dataset.librarySource = pick.id;
+      label.append(choice);
+      panel.append(label);
+      binding.set(pick, choice);
+      wrapper.hidden = true;
+      choice.addEventListener('change', () => {
+        if (!pick.isConnected || pick.disabled) return;
+        pick.selectedIndex = choice.selectedIndex;
+        pick.dispatchEvent(new pick.ownerDocument.defaultView.Event('change', {bubbles: true}));
+        sync();
+        menu.open = false;
+      });
+    }
+    menu.hidden = !binding.size;
+    if (menu.hidden) menu.open = false;
+    sync();
+  };
+  menu.querySelector('summary').addEventListener('click', sync);
+  menu.addEventListener('toggle', () => { if (menu.open) sync(); });
+  document.addEventListener('ui-chrome-view', event => { menu.open = false; adopt(event.detail?.root); });
+  const view = document.getElementById(globalThis.uiViews?.current || '');
+  adopt(view?.querySelector('iframe.ui-view-frame')?.contentDocument || view);
+}
+"""
+LIBRARY_CHROME_CSS = (
+    '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
+    '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
+    '.library-picker[hidden]{display:none!important}'
+)
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
@@ -407,7 +471,11 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
     tools = {**(tools or {}), "🔔": progress_tool(path)}
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views))
+    if views is not None:
+        tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
+                       "body": "この画面のライブラリ"}
+    built = ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views)
+    return add_skip_link(built)
 
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
