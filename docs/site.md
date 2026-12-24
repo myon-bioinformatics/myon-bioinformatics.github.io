@@ -2772,7 +2772,7 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`heart` 💕・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
 
 ```toon
 blocks[7]:
@@ -2803,7 +2803,7 @@ blocks[7]:
     label: 王さま
 ```
 
-丸顔の表情は `expression` で選びます。`happy` 😄・`calm` 😌・`wink` 😉・`love` 😍・`star` 🤩・`sleepy` 😴・`surprised` 😲・`neutral` 😐・`sad` 🙁・`worried` 😟・`dizzy` 😵・`eyeroll` 🙄・`smirk` 😏・`tongue` 😜・`grimace` 😬・`silent` 😶・`zipped` 🤐 があり、書かなければいつもの笑顔（`smile`）です。身につけるものや色とそのまま組み合わせられます。
+丸顔の表情は `expression` で選びます。`happy` 😄・`calm` 😌・`wink` 😉・`love` 😍・`star` 🤩・`sleepy` 😴・`surprised` 😲・`neutral` 😐・`sad` 🙁・`worried` 😟・`dizzy` 😵・`eyeroll` 🙄・`smirk` 😏・`tongue` 😜・`grimace` 😬・`silent` 😶・`zipped` 🤐・`cry` 😭・`kiss` 😘 があり、書かなければいつもの笑顔（`smile`）です。身につけるものや色とそのまま組み合わせられます。
 
 ```toon
 blocks[8]:
@@ -2839,7 +2839,7 @@ blocks[8]:
     label: にやり
 ```
 
-目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`x`・`up`・`side`・`hearts`・`stars`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`none` です。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
+目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
 
 ```toon
 blocks[4]:
@@ -2860,6 +2860,69 @@ blocks[4]:
     emoji: 🥳
     label: お祝い
 ```
+
+気持ちや場面の言葉から顔を選ぶこともできます。`mood` に言葉を書くと、その言葉に結びついた顔が出ます。丸顔で描ける顔（28 個）は丸顔で、まだ描けない顔は絵文字のまま出ます。同じ言葉が複数の顔にあるときは、最初の顔になります（「悲しい」は 🙁、もっと泣かせたいときは「号泣」で 😭）。描ける顔には `wear` や `colors` を足せます。
+
+```toon
+blocks[6]:
+  - type: face
+    mood: 悲しい
+    label: 悲しい
+  - type: face
+    mood: 号泣
+    label: 号泣
+  - type: face
+    mood: ファンサ
+    label: ファンサ
+  - type: face
+    mood: 冷や汗
+    label: 冷や汗
+  - type: face
+    mood: 変装
+    wear[1]: hat-left
+    label: 変装
+  - type: face
+    mood: お祝い
+    label: お祝い
+```
+
+| 顔 | 言葉 | 顔 | 言葉 |
+| --- | --- | --- | --- |
+| 😃 | 笑顔・あいさつ・こんにちは | 😄 | うれしい・楽しい・喜び |
+| 😌 | 安心・ほっとした・穏やか | 😉 | ウインク・冗談・内緒 |
+| 😍 | 大好き・推し・ときめき | 🤩 | 憧れ・感激・すごい |
+| 😘 | ファンサ・投げキッス・愛情表現 | 😴 | 眠い・おやすみ・就寝 |
+| 😲 | 驚き・びっくり・発見 | 😐 | 無表情・真顔・どちらでもない |
+| 🙁 | 悲しい・残念・しょんぼり | 😢 | 涙・悲しい・ほろり |
+| 😭 | 号泣・大泣き・悲しい・感動 | 😟 | 心配・不安・気がかり |
+| 😵 | 目が回る・混乱・限界 | 🙄 | あきれた・やれやれ・うんざり |
+| 😏 | にやり・得意・たくらみ | 😜 | おどけ・いたずら・てへぺろ |
+| 😬 | 気まずい・やらかした・苦笑い | 😶 | 無言・ノーコメント・絶句 |
+| 🤐 | 秘密・口外禁止・黙秘 | 😅 | 冷や汗・危なかった・あせあせ |
+| 😷 | 風邪・マスク・予防 | 🤓 | 勉強・解説・メガネ |
+| 😎 | 余裕・かっこいい・夏 | 🥸 | 変装・なりすまし・お忍び |
+| 🤠 | 冒険・陽気・西部 | 🤴 | 王さま・優勝・一番 |
+
+ここまでが丸顔で描ける顔です。次の顔は、いまは絵文字のまま出ます。
+
+| 顔 | 言葉 | 顔 | 言葉 |
+| --- | --- | --- | --- |
+| 🥳 | お祝い・誕生日・達成 | 🤔 | 考え中・検討・疑問 |
+| 😂 | 爆笑・ウケる・笑い泣き | 🥺 | お願い・うるうる・懇願 |
+| 😤 | ふんす・やる気・鼻息 | 😱 | 恐怖・絶叫・ホラー |
+| 🥶 | 寒い・凍える・冷房 | 🥵 | 暑い・のぼせ・猛暑 |
+| 🤯 | 衝撃・頭が爆発・キャパオーバー | 😳 | 照れ・赤面・恥ずかしい |
+| 🤗 | ハグ・歓迎・ありがとう | 🤫 | 静かに・しーっ・図書館 |
+| 🤭 | うふふ・くすくす・口元を隠す | 🫣 | こわごわ・見ちゃった・チラ見 |
+| 🫠 | 溶ける・脱力・とろける | 🥱 | あくび・退屈・眠気 |
+| 🤧 | くしゃみ・花粉・鼻水 | 🤒 | 発熱・体調不良・病欠 |
+| 😇 | 善行・天使・いい子 | 😈 | 小悪魔・わるだくみ・いたずら心 |
+| 🙃 | 逆さ・皮肉・やけくそ | 🥲 | 強がり・泣き笑顔・じーん |
+| 😋 | おいしい・ごはん・舌つづみ | 🥰 | しあわせ・愛されてる・ほっこり |
+| 😩 | ぐったり・もう無理・疲れた | 😔 | 反省・落ち込み・しゅん |
+| 😒 | 不満・じと目・しらけ | 😮‍💨 | ため息・ひと安心・疲労 |
+| 🤥 | うそ・ごまかし・鼻が伸びる | 🫨 | 震える・激震・がくがく |
+| 🤪 | はちゃめちゃ・ふざけ・テンション高い | 😺 | ねこ・上機嫌・にゃー |
 
 `ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
 
@@ -3214,7 +3277,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
