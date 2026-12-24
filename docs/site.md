@@ -2051,7 +2051,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。ターミナルでは頭は 😃 になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -2074,9 +2074,10 @@ ui-mock:
         - [3]: 0.35,2.66,0.3
         - [3]: 1.98,2.72,0.3
         - [3]: 4.76,1.68,0.3
+      face_wear[2]: glasses,hat
       face_colors:
         head: "#93c5fd"
-        mouth: "#be123c"
+        hat: "#065f46"
     - kind: segments
       items[2]: 発光,カラー
       selected: 2
@@ -2771,6 +2772,28 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+
+```toon
+blocks[4]:
+  - type: face
+    label: ふつうの顔
+  - type: face
+    wear[2]: glasses,hat
+    label: 案内役
+  - type: face
+    wear[2]: sunglasses,cap
+    colors:
+      cap: "#be123c"
+    label: 休日
+  - type: face
+    wear[2]: crown,ribbon
+    colors:
+      head: "#93c5fd"
+    size: 128
+    label: 王さま
+```
+
 `ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
 
 ```toon
@@ -3003,7 +3026,7 @@ slides[2]:
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` ごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -3124,6 +3147,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
+| `face` | | `wear`（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
