@@ -2861,7 +2861,7 @@ blocks[4]:
     label: お祝い
 ```
 
-丸顔は `style` で描き方を変えられます。`solid` は立体（球に見える陰影・つや・足もとの影）、`kaomoji` は顔文字です。表情・身につけるもの・`emoji`・`mood` はそのまま使えます。顔文字は目と口を1文字ずつ組み立てたもので、汗は `;`、涙は `｡`、ハートは後ろに付きます。ターミナルでも同じ文字で出ます。色（`colors`）は立体には使えて、顔文字には使えません。
+丸顔は `style` で描き方を変えられます。`solid` は立体（球に見える陰影・つや・足もとの影）、`kaomoji` は顔文字です。表情・身につけるもの・`emoji`・`mood` はそのまま使えます。顔文字は目と口を1文字ずつ組み立てたもので、汗は `;`、涙は `｡`、ハートは後ろに付きます。ターミナルでも同じ文字で出ます。色（`colors`）は立体にも顔文字にも使えます。顔文字では `head` が文字の後ろの地色、`eyes`・`mouth` がその文字の色です。
 
 ```toon
 blocks[8]:
@@ -2965,6 +2965,38 @@ blocks[8]:
     colors:
       head: "#e5e7eb"
     label: 雲
+```
+
+`badge` に絵文字を1つ書くと、顔の右下に小さく添えられます（💤・💬・🔔 など）。どの描き方の顔にも付き、ターミナルでは顔の後ろに並びます。`face` の項目はどれも任意で、書かなければ何も変わりません。
+
+```toon
+blocks[4]:
+  - type: face
+    style: solid
+    expression: sleepy
+    badge: 💤
+    label: おやすみ中
+  - type: face
+    shape: cloud
+    style: solid
+    badge: 💬
+    colors:
+      head: "#bae6fd"
+    label: 横断チャット
+  - type: face
+    shape: heart
+    badge: 🔔
+    colors:
+      head: "#f9a8d4"
+    label: 通知あり
+  - type: face
+    style: kaomoji
+    expression: sleepy
+    badge: 💤
+    colors:
+      head: "#e0e7ff"
+      eyes: "#4338ca"
+    label: 顔文字のおやすみ
 ```
 
 気持ちや場面の言葉から顔を選ぶこともできます。`mood` に言葉を書くと、その言葉に結びついた顔が出ます。言葉は、ひらがな・カタカナの読み（「かなしい」）でも、送り仮名ちがい（「悲しみ」）でも引けます。丸顔で描ける顔（28 個）は丸顔で、まだ描けない顔は絵文字のまま出ます。同じ言葉が複数の顔にあるときは、最初の顔になります（「悲しい」は 🙁、もっと泣かせたいときは「号泣」で 😭）。描ける顔には `wear` や `colors` を足せます。
@@ -3413,7 +3445,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
