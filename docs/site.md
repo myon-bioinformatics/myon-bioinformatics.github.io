@@ -2051,7 +2051,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -2074,7 +2074,7 @@ ui-mock:
         - [3]: 0.35,2.66,0.3
         - [3]: 1.98,2.72,0.3
         - [3]: 4.76,1.68,0.3
-      face_wear[2]: glasses,hat
+      face_wear[2]: glasses,hat-left
       face_colors:
         head: "#93c5fd"
         hat: "#065f46"
@@ -2772,22 +2772,28 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
 
 ```toon
-blocks[4]:
+blocks[6]:
   - type: face
     label: ふつうの顔
   - type: face
     wear[2]: glasses,hat
     label: 案内役
   - type: face
+    wear[1]: hat-left
+    label: 左上に載せる
+  - type: face
+    wear[1]: hat-eyes
+    label: 目深にかぶる
+  - type: face
     wear[2]: sunglasses,cap
     colors:
       cap: "#be123c"
     label: 休日
   - type: face
-    wear[2]: crown,ribbon
+    wear[2]: crown-full,ribbon-left
     colors:
       head: "#93c5fd"
     size: 128
@@ -3147,7 +3153,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `wear`（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `wear`（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |

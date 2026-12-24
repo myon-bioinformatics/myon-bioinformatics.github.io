@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#3d45bfb9665c4f0439b7e844f0364d2c5c346a3b" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#58ca8c3fd168f7697b2b437dc05f128bd2fc48fe" }
 
 [[package]]
 name = "browserbase"
@@ -673,7 +673,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#55c204858b90259f610442603c1edbf54ee089ac" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#f75f60fe560e92f795f192e9fcbcb1b53e8f53f1" }
 
 [[package]]
 name = "pytest"
