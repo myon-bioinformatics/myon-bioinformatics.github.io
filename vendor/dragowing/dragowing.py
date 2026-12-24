@@ -3160,7 +3160,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     styled = edge_colors is not None or edge_dashes is not None or edge_widths is not None
     line_groups = ({(None, None, None): {axis: [] for axis in axes}} if not styled or not edges else {})
     line_indices = {style: [] for style in line_groups}
-    relation_points, relation_hover = [], []
+    relation_points, relation_hover, slots = [], [], []
     routes = []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
@@ -3208,7 +3208,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             arrow_scale = 2 * radius
             # Keep loop labels away from the node-label baseline. Nested loops
             # retain their separate coordinates and paths; only text moves.
-            label = point(.25)
+            at = .25
         else:
             reverse = counts[b, a]
             lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2
@@ -3221,7 +3221,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             tangent = tuple(d + .88 * lane * (1 - 2 * .78) * n
                             for d, n in zip(delta, side))
             arrow_scale = math.hypot(*delta)
-            label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
+            at = .5 if lane else .25 + .2 * seen[key] / (counts[key] + 1)
+        label = point(at)
         append_path(path, lines)
         routes.append(path)
         if directed:
@@ -3236,6 +3237,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if edge_labels is not None:
             relation_points.append(label)
             relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
+            # 🏷️ Other spots on this edge's own curve (with its direction there), for a label that lands on something.
+            slots.append([(point(t), tuple(q - p for p, q in zip(point(t - .01), point(t + .01))))
+                          for t in (at + d for d in (0, -.05, .05, -.1, .1, -.15, .15, -.2, .2)) if .08 <= t <= .72])
     kind = "scatter" if dims == 2 else "scatter3d"
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine"
@@ -3285,6 +3289,100 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if labels != "all" or node_labels is not None:
         hover = node_names if node_labels is None else [escape(f"{node_labels[n]} ({n})") for n in nodes]
         marker_trace.update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    if edge_labels is not None and dims == 2:
+        # 🏷️ Nudge only a label whose text box lands on a node, a node name, a line or arrowhead (its own included) or
+        # another label: to the nearest clear spot along its own edge (t ± .05….2) and/or 8…40 px to either side,
+        # where its own curve stays within 16 px and every other curve is ≥ 8 px farther; no clear spot, the least
+        # covered one; none better, it stays. Boxes are px on the static renderer's default 700×500 canvas from this
+        # figure's margins, legend and autorange (5 % pad, equal x/y units); text 12 px above its point (static_svg's
+        # metrics). The moved point is plain data, so Plotly and static_svg draw it at the same place.
+        sv, size = static_svg(), 12
+        side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
+        if legend is not None and legend_orientation == "h":
+            side["b"] += 20 * len(sv._legend_rows([{"name": escape(e["label"])} for e in legend],
+                                                  700 - side["l"] - side["r"], size)) + 8
+        elif legend is not None:
+            side["r"] += max(sv._text_width(escape(e["label"]), size) for e in legend) + 40
+        spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*(p for t in traces for p in zip(t["x"], t["y"])
+                                                              if None not in p), *relation_points)]
+        k = min((700 - side["l"] - side["r"]) / spans[0], (500 - side["t"] - side["b"]) / spans[1])
+
+        def box(point, text):
+            half = sv._text_width(text, size) / 2 + 1
+            return point[0] * k - half, -point[1] * k - 17, point[0] * k + half, -point[1] * k - 7
+
+        def crosses(a, b, edge):
+            # Liang–Barsky: px of segment a→b inside the box (already grown by the line's half width)
+            lo, hi = 0., 1.
+            for p, q in ((a[0] - b[0], a[0] - edge[0]), (b[0] - a[0], edge[2] - a[0]),
+                         (a[1] - b[1], a[1] - edge[1]), (b[1] - a[1], edge[3] - a[1])):
+                if p == 0 and q < 0:
+                    return 0
+                if p:
+                    lo, hi = (max(lo, q / p), hi) if p < 0 else (lo, min(hi, q / p))
+            return max(hi - lo, 0) * math.hypot(b[0] - a[0], b[1] - a[1])
+
+        def reach(point, path):
+            # px from a box centre to the nearest point of an edge's own curve
+            x, y = point
+            return min(math.hypot(x - a[0] - u * (b[0] - a[0]), y - a[1] - u * (b[1] - a[1]))
+                       for a, b in zip(path, path[1:])
+                       for u in [min(max(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]))
+                                         / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 or 1), 0), 1)])
+
+        segments = [(t["line"]["width"] / 2, (x0 * k, -y0 * k), (x1 * k, -y1 * k)) for t in traces if "lines" in t["mode"]
+                    for x0, y0, x1, y1 in zip(t["x"], t["y"], t["x"][1:], t["y"][1:]) if None not in (x0, y0, x1, y1)]
+        curves = [[(p[0] * k, -p[1] * k) for p in route] for route in routes]
+        dots = [(p[0] * k, -p[1] * k) for p in points]
+        radius = (16 if node_size is None else node_size) / 2 + 1
+        # node names keep twice the room above and below (16 px), so a page drawing larger text still has them clear
+        taken = [(x0, y0 - 8, x1, y1 + 8) for p, name in zip(points, display_labels) if name
+                 for x0, y0, x1, y1 in [box(p, name)]]
+
+        def hits(edge):
+            # px of line (grown by its half width, outline underlay included) under the text, and 64 for each node or
+            # label it touches (labels keep an 8 px gap from one another)
+            x0, y0, x1, y1 = edge
+            return (64 * sum((max(x0 - x, 0, x - x1) ** 2 + max(y0 - y, 0, y - y1) ** 2) < radius ** 2 for x, y in dots)
+                    + 64 * sum(x0 < o[2] + 8 and o[0] < x1 + 8 and y0 < o[3] + 8 and o[1] < y1 + 8 for o in taken)
+                    + sum(crosses(a, b, (x0 - w, y0 - w, x1 + w, y1 + w)) for w, a, b in segments))
+
+        texts = [escape(v) for v in edge_labels]
+        fixed = [hits(box(home, text)) for home, text in zip(relation_points, texts)]
+        crowded = []
+        for i, home in enumerate(relation_points):
+            # a graze of a few px (a curve across a box corner) is no collision; a label that clears everything stays
+            if hits(box(home, texts[i])) <= 8:
+                taken.append(box(home, texts[i]))
+            else:
+                crowded.append(i)
+        # The most covered label picks its spot first, so one that barely touches something cannot take it away.
+        for i in sorted(crowded, key=lambda i: -fixed[i]):
+            home, text = relation_points[i], texts[i]
+            best, worst = home, hits(box(home, text))
+            spots = []
+            for (x, y), (dx, dy) in slots[i]:
+                norm = math.hypot(dx, dy) or 1
+                for shift in (0, 8, -8, 16, -16, 24, -24, 32, -32, 40, -40):
+                    spot = (x - dy / norm * shift / k, y + dx / norm * shift / k)
+                    spots.append((math.hypot(spot[0] - home[0], spot[1] - home[1]), spot))
+            for _far, spot in sorted(spots, key=lambda s: s[0]):
+                edge = box(spot, text)
+                centre = ((edge[0] + edge[2]) / 2, (edge[1] + edge[3]) / 2)
+                own = reach(centre, curves[i])
+                # still read as this edge's label: its own curve within 16 px of the text, every other curve
+                # at least 8 px farther from the text's centre than its own
+                if (not any(crosses(a, b, (edge[0] - 16, edge[1] - 16, edge[2] + 16, edge[3] + 16))
+                            for a, b in zip(curves[i], curves[i][1:]))
+                        or any(reach(centre, curve) < own + 8 for j, curve in enumerate(curves) if j != i)):
+                    continue
+                score = hits(edge)
+                if score < worst:
+                    best, worst = spot, score
+                if score <= 8:
+                    break
+            relation_points[i] = best
+            taken.append(box(best, text))
     if edge_labels is not None:
         traces.append(dict(type=kind, mode="text", name="関係",
                            text=[escape(v) for v in edge_labels], textposition="top center",

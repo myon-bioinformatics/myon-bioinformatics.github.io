@@ -1983,6 +1983,74 @@ ui-mock:
       text: このアプリの評価
 ```
 
+絵のプレビューに操作パネルを付けた形です。`image` の `art` には、🖼 の代わりに出す文字を 4 文字まで書けます（`웃` は棒人間に見える文字です）。`text` の `look: muted` は注記、`segments` は切り替えボタン、`select` はラベルの後ろに閉じたプルダウンを並べます。
+
+```toon
+ui-mock:
+  title: 棒人間のプレビューと操作パネル
+  chrome: plain
+  parts[6]:
+    - kind: image
+      art: 웃웃웃
+    - kind: text
+      text: 棒人間の構成プレビュー（標準 SVG による試作）
+      look: muted
+    - kind: segments
+      items[3]: 発光,カラー,白黒
+      selected: 1
+    - kind: select
+      text: 姿勢
+      items[2]: 歩行,眼鏡
+    - kind: slider
+      text: Seed
+      value: 21
+    - kind: buttons
+      items[2]{label}:
+        🔀 配色変更
+        ⧉ 生成条件をコピー
+```
+
+検証する組み合わせをカードで並べる形です。`gallery` はサムネイル・題・補足のカードを `columns` 列（1〜3、省くと 2）に並べ、`thumb: handheld` でサムネイルが小さな携帯機になります。`text` の `look: heading` は見出しです。
+
+```toon
+ui-mock:
+  title: 実ブラウザでの検証対象
+  chrome: plain
+  parts[4]:
+    - kind: text
+      text: 実ブラウザでの検証対象
+      look: heading
+    - kind: gallery
+      thumb: handheld
+      items[4]{title,note,art,tone}:
+        320 px,modern・検証待ち,웃웃웃,accent
+        1280 px,modern・検証待ち,웃웃웃,accent
+        320 px,github-like・検証待ち,웃웃웃,neutral
+        1280 px,github-like・検証待ち,웃웃웃,neutral
+    - kind: text
+      text: 検証構成のイメージ。実際の CI スクリーンショットではない。
+      look: muted
+    - kind: table
+      rows[3]:
+        - [2]: 検証項目,試験の登録
+        - [2]: 携帯機型・標準型,済み
+        - [2]: タッチ・キーボード・方向キー,済み
+```
+
+`chrome: handheld` にすると、モック全体が携帯機（左に方向キー、右に丸いキー）になります。
+
+```toon
+ui-mock:
+  title: 携帯機型の画面
+  chrome: handheld
+  parts[2]:
+    - kind: image
+      art: 웃웃웃
+    - kind: segments
+      items[2]: 発光,カラー
+      selected: 2
+```
+
 #### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
 `art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。
@@ -2883,7 +2951,7 @@ slides[2]:
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`note`・`plain`）、`window_title`（`note`・`plain` では書けない） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）、`window_title`（`handheld`・`note`・`plain` では書けない） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
 | `bento` | `title`・`cards`（1〜16） | `columns`、`narrow`（中は `columns`）、`layout`（`grid`・`hub`）、`center` |
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
@@ -2896,14 +2964,15 @@ slides[2]:
 
 | `kind` | 必ず書く | 省ける |
 | --- | --- | --- |
-| `text`・`chip` | `text` | |
+| `text` | `text` | `look`（`muted`・`heading`） |
+| `chip` | `text` | |
 | `bubble` | `text` | `side`（`left`・`right`） |
 | `input` | | `text`、`icon` |
 | `buttons` | `items`（1件は `label`、省ける `tone`・`mark`（`cursor`）） | |
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken` |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字） |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -2920,6 +2989,9 @@ slides[2]:
 | `nav` | `items`（2〜5。1件は `label`、省ける `icon`） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
 | `divider` | | `text` |
+| `segments` | `items`（2〜4） | `selected`（省くと1番目） |
+| `select` | `items`（1〜3。1つが1個のプルダウン） | `text`（前に置くラベル） |
+| `gallery` | `items`（1〜6。1件は `title`、省ける `note`・`art`・`tone`） | `columns`（1〜3）、`thumb`（`image`・`handheld`） |
 
 `grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
 
@@ -2968,7 +3040,7 @@ panel:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。省くと枠なし） |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。省くと枠なし） |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
 | `waterfall` | `labels`・`values`（1〜64） | `title`、`measures`（`relative`・`absolute`・`total`）、`y_title`、`value_format` |
