@@ -3388,13 +3388,13 @@ blocks[8]:
 
 目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`oval`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`oval` は縦長の目で、色は `colors` の `eyes` です。頬は `cheeks` で、`round` がいつもの頬、`none` は頬を描きません。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
 
-かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。
+かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。 この見本は繰り返し配置でも同じSVGのグラデーションIDを作らないよう `flat` で描きます。立体表示は `style: solid` です。
 
 ```toon
 blocks[1]:
   - type: face
     shape: blob
-    style: solid
+    style: flat
     eyes: oval
     mouth: none
     cheeks: none
