@@ -723,16 +723,62 @@ def class_mark(upper) -> tuple[str, str]:
     return "#888888", ""
 
 
+def _clear(layout):
+    """🪟 Transparent by default (paper, plot area, every 3D scene): the page, light or dark, shows through.
+
+    A background the constructor or caller already set wins; the browser (Plotly.js) and the static SVG
+    (plotly_min) read the same explicit values, so neither falls back to its own white.
+    """
+    for key in ("paper_bgcolor", "plot_bgcolor"):
+        layout.setdefault(key, "rgba(0,0,0,0)")
+    for key, scene in layout.items():
+        if key.startswith("scene") and isinstance(scene, dict):
+            scene.setdefault("bgcolor", "rgba(0,0,0,0)")
+    return layout
+
+
+def _ink(spec, ink):
+    """🖋️ One text colour (#RRGGBB) for every word of a drawn figure: the layout font, title, axes, legend, annotations,
+    3D scenes, plus the grid/zero lines and the neutral dark strokes (anchors, dials) that stood for the old ink, so the figure
+    reads on a dark page too. Annotation boxes lose their white fill. ``None`` leaves the spec as built; GIFs keep their canvas."""
+    if ink is None or spec["layout"].get("meta", {}).get("gif"):
+        return spec
+    ink = _figure_color(ink)
+    neutral = {"#1a1a1a", "#182b43", "#222222", "#444", "#444444", "#555555"}
+
+    def walk(node, key=""):
+        if isinstance(node, list):
+            for item in node:
+                walk(item, key)
+            return
+        if not isinstance(node, dict):
+            return
+        if key in ("font", "tickfont") and "color" in node:
+            node["color"] = ink
+        if key in ("line", "marker") and str(node.get("color", "")).lower() in neutral:
+            node["color"] = ink
+        if key == "annotations":
+            node.update(bgcolor="rgba(0,0,0,0)", arrowcolor=ink)
+        if re.fullmatch(r"[xyz]axis\d*", key):
+            node.update(gridcolor=_rgba(ink, .25), zerolinecolor=_rgba(ink, .6), linecolor=ink)
+        for k, v in node.items():
+            walk(v, k)
+
+    layout = spec["layout"]
+    layout["font"] = {**layout.get("font", {}), "color": ink}
+    walk(layout)
+    walk(spec["data"])
+    return spec
+
+
 def _base_layout(**extra):
     layout = dict(
         template={},
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
         font=dict(family=FONT, size=13, color="#1a1a1a"),
         margin=dict(l=60, r=30, t=88, b=50),
     )
     layout.update(extra)
-    return layout
+    return _clear(layout)
 
 
 def _team_label(league: str, team_name: str, team: str) -> str:
@@ -1035,9 +1081,9 @@ def _rgba(color: str, alpha: float) -> str:
 
 def _fig(title: str, data: list, **layout) -> dict:
     """720×448 px（8 の倍数）、余白も 8 の倍数。文字は plotly_min の既定（メイリオ）。"""
-    layout = {"title": {"text": title}, "width": 720, "height": 448,
+    layout = {"template": {}, "title": {"text": title}, "width": 720, "height": 448,
               "margin": layout.pop("margin", {"l": 72, "r": 32, "t": 64, "b": 64}), **layout}
-    return {"data": data, "layout": layout}
+    return {"data": data, "layout": _clear(layout)}
 
 
 def _sankey(title: str, rows: list[dict]) -> dict:
@@ -1371,9 +1417,9 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
         raise ValueError("unsupported mode")
     spec = {"data": [{"type": "scatter", "x": deepcopy(x), "y": deepcopy(y),
                       "name": name, "mode": mode, "connectgaps": False}],
-            "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
-                       "xaxis": {"title": {"text": x_title}},
-                       "yaxis": {"title": {"text": y_title}}}}
+            "layout": _clear({"template": {}, "font": {"family": FONT}, "title": {"text": title},
+                              "xaxis": {"title": {"text": x_title}},
+                              "yaxis": {"title": {"text": y_title}}})}
     if point_labels is not None:
         if (not isinstance(point_labels, (list, tuple)) or len(point_labels) != len(x)
                 or any(not isinstance(label, str) for label in point_labels)):
@@ -1722,8 +1768,7 @@ def pie_figure(labels, values, *, title="", colors=None, hole=0, textinfo="label
         if not isinstance(colors, (list, tuple)) or len(colors) != len(labels):
             raise ValueError("pie colors needs one color per label")
         trace["marker"] = {"colors": [_figure_color(c) for c in colors]}
-    layout = _base_layout(title={"text": escape(title)}, showlegend=True,
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    layout = _base_layout(title={"text": escape(title)}, showlegend=True)
     spec = {"data": [trace], "layout": layout}
     _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
@@ -1934,10 +1979,10 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
         raise TypeError("colorbar_title must be a string")
     spec = {"data": [{"type": "heatmap", "x": deepcopy(x), "y": deepcopy(y),
                       "z": z, "zsmooth": False, "hoverongaps": False}],
-            "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
-                       "xaxis": {"type": "category", "title": {"text": x_title}},
-                       "yaxis": {"type": "category", "categoryorder": "array",
-                                 "categoryarray": deepcopy(y), "title": {"text": y_title}}}}
+            "layout": _clear({"template": {}, "font": {"family": FONT}, "title": {"text": title},
+                              "xaxis": {"type": "category", "title": {"text": x_title}},
+                              "yaxis": {"type": "category", "categoryorder": "array",
+                                        "categoryarray": deepcopy(y), "title": {"text": y_title}}})}
     if color_range is not None:
         low, high = _matrix_color_range(color_range)
         for row in z:
@@ -2521,7 +2566,7 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     trace = dict(type="scatter3d", mode="markers", text=labels, marker=dict(size=4),
                  hovertemplate="%{text}<br>(%{x}, %{y}, %{z})<extra></extra>", **coords)
     scene = {axis + "axis": {"title": {"text": escape(column)}} for axis, column in zip("xyz", columns)}
-    return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
+    return {"data": [trace], "layout": _clear({"scene": {**scene, "aspectmode": "data"}, "height": 570})}
 
 
 def xyz_rows_figure(points, columns=("x", "y", "z"), *, label=None):
@@ -2686,7 +2731,7 @@ def structure_figure(graph, *, group_by="element", backbone_paths=None):
     layout = {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}
     if group_by == "chain":
         layout["legend"] = {"groupclick": "toggleitem"}
-    return {"data": traces, "layout": layout}
+    return {"data": traces, "layout": _clear(layout)}
 
 
 def graph_spine_positions(nodes, edges, spine, *, dims=2):
@@ -3144,11 +3189,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # 🪟 Transparent: the page (light or dark) shows through; hidden axes draw no grid or zero line
         # in the static SVG either, which does not read ``visible``.
         clear = {**hidden, "tickvals": [], "showgrid": False, "zeroline": False}
-        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"},
-                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"})
     else:
         figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
-    spec = {"data": traces, "layout": figure_layout}
+    spec = {"data": traces, "layout": _clear(figure_layout)}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -3329,6 +3373,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
 
     if dims == 2:
         layout = {
+            "template": {},  # Plotly.js's own (no-template) grid, as the browser draws it; the SVG then agrees
             "xaxis": {"zeroline": False, **({"title": {"text": escape(x_title)}} if x_title else {})},
             "yaxis": {"zeroline": False, "scaleanchor": "x", "scaleratio": 1,
                       **({"title": {"text": escape(y_title)}} if y_title else {})},
@@ -3389,7 +3434,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
     if margin is not None:
         layout["margin"] = dict(margin)
 
-    spec = {"data": traces, "layout": layout}
+    spec = {"data": traces, "layout": _clear(layout)}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -3485,7 +3530,8 @@ def figure_fence_spec(source: str) -> dict:
         elif value is not None and type(value) is not bool:
             raise ValueError("invalid figure JSON value")
 
-    args = record["args"]
+    args = dict(record["args"])
+    ink = args.pop("ink", None)   # 🖋️ any kind: one text colour for the whole figure (e.g. on a dark page)
     check(args)
     # Display-only formatting must not let a short format string allocate
     # an arbitrarily large label (e.g. 999999999f).
@@ -3495,9 +3541,10 @@ def figure_fence_spec(source: str) -> dict:
                                 or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
-        return builders[record["kind"]](**args)
+        spec = builders[record["kind"]](**args)
     except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
+    return _ink(spec, ink)
 
 
 def figure_markdown(kind: str, **args) -> str:
@@ -3583,12 +3630,16 @@ def _chain_readings(spec):
     return axes, interval, readings
 
 
-def figure_fence_html(source: str) -> str:
+def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
     SVG is embedded as an image (no temporary asset, no active SVG document).
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
     its existing Plotly renderer, never silently flatten it to 2D.
+    🌗 ``dark_ink`` (#RRGGBB), for a host whose theme can be dark: the one image also holds the figure drawn in that ink,
+    shown where the <img>'s colour-scheme is dark (``prefers-color-scheme`` inside an SVG image follows its embedding
+    element). Where it is light the image draws exactly what it draws without it: the plain drawing keeps its elements
+    and their order; the inked one is a single ``<image class="dw-dark">`` of its own SVG, appended last.
     """
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
@@ -3597,7 +3648,16 @@ def figure_fence_html(source: str) -> str:
     raw = figure_gif(spec) if animated else figure_svg(spec)
     mime = "image/gif" if animated else "image/svg+xml"
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
-    data = base64.b64encode(raw).decode("ascii")
+    shown = raw
+    if dark_ink is not None and not animated:
+        dark = base64.b64encode(figure_svg(_ink(deepcopy(spec), dark_ink)))
+        size = re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw)
+        shown = raw[:raw.rindex(b"</svg>")] + (
+            b'<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}'
+            b'@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}</style>'
+            b'<image class="dw-dark" x="0" y="0" width="' + size[1] + b'" height="' + size[2]
+            + b'" href="data:image/svg+xml;base64,' + dark + b'"/></svg>')
+    data = base64.b64encode(shown).decode("ascii")
     # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
     width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
                      map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))

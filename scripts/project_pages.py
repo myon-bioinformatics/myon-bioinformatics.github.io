@@ -1262,7 +1262,8 @@ const python = async (name, args = [], kwargs) => {
 };
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
-let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false;
+let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
+const lightweight = () => liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
 // /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
 const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli|--lite))?(?=\s|$)/i;
 const unknownMemory = () => generateAnswer.plan().gb === undefined;
@@ -1305,16 +1306,23 @@ async function judgeAsk(text,reply){
 const proposition = text => text.match(/^[ \t]*(?:前提|premise)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*[ \t]*(?:命題|hypothesis)[ \t]*[:：][ \t]*([^\r\n]+)$/i);
 const labeledProposition = text => /^(?:前提|premise|命題|hypothesis)[ \t]*[:：]/i.test(text);
 async function judgeVerdict(pair,reply){
- if (!judgeFits()) {reply.text(unavailableJudge());return;}
+ // Safari does not expose a usable memory estimate; consent can be renewed after a Qwen trial or judge failure.
+ if (liteWorking || judgeWarming) {reply.text(words.script_lite_wait);return;}
+ const trial = unknownMemory() && !unknownJudgeReady;
+ if (!judgeFits() && !trial) {reply.text(unavailableJudge());return;}
+ if (trial && !globalThis.confirm(words.script_warm_unknown)) {reply.text(unavailableJudge());return;}
  const epoch = generation, label = words.script_nli_loading;
  reply.text(label);status({model:label,gauge:{}});
  try {
+   if (trial) await generateAnswer.unload();
+   if (epoch !== generation || !room.ready) throw new DOMException("Chat closed","AbortError");
    const judge = await getJudge();
    const scores = await judge.classify(pair[1].trim(), pair[2].trim());
    if (epoch !== generation || !room.ready) throw new DOMException("Chat closed","AbortError");
    const labels = ["entailment","contradiction","neutral"], values = labels.map(key => scores[key]);
    if (!values.every(v => Number.isFinite(v) && v >= 0 && v <= 1) || Math.abs(values.reduce((a,b)=>a+b,0)-1)>1e-6)
      throw new Error("Invalid NLI scores");
+   if (trial) unknownJudgeReady = true;
    const verdict = scores.entailment >= .8 ? "yes" : scores.contradiction >= .8 ? "no" : "unknown";
    reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
  } catch (error) {
@@ -1329,35 +1337,40 @@ async function askLite(text,question,reply){
  const gb = generateAnswer.plan().gb;
  if (gb !== undefined && gb < 1) {reply.text(words.script_lite_blocked);return;}
  if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
- if (!globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
- liteWorking = true; unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;
+ const keepWarm = unknownMemory() && liteWarmReady;
+ if (!keepWarm && !globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
+ liteWorking = true;
+ if (!keepWarm) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
  const epoch = generation, closed = () => epoch !== generation || !room.ready;
  const requireLive = () => { if (closed()) throw new DOMException("Chat closed","AbortError"); };
  let trialModel, released = false;
  try {
-   // Never hold the usual GGUF and the judge alongside this trial.
+   // Never hold the two GGUFs. The explicitly warmed lightweight session may share memory with NLI.
    await generateAnswer.unload(); requireLive();
    const messages = JSON.parse(await python("ask_messages",[text],{lite:true})); requireLive();
-   trialModel = liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+   trialModel = lightweight();
    const {output,tokens,seconds,llm} = await trialModel(messages,(s,gauge)=>{
      if (closed()) return;
      reply.text(s); if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
    requireLive();
    const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
-   await trialModel.unload(); released = true; requireLive();
+   if (!keepWarm) {await trialModel.unload(); released = true; requireLive();}
    const answer = await python("ask_html",[output,tokens,seconds],receipt);
-   requireLive(); return answer;
+   requireLive(); if (keepWarm) released = true; return answer;
  } finally {
    if (!closed()) status({model:"",gauge:undefined});
-   try { if (trialModel && !released) await trialModel.unload(); } finally { liteWorking = false; }
+   try { if (trialModel && (!released || closed())) {liteWarmReady = false; await trialModel.unload();} } finally { liteWorking = false; }
  }
 }
 async function ask(text,reply){
+ if (judgeWarming) {reply.text(words.script_lite_wait);return;}
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
  if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
+ // Unobserved memory is not measured shortage. The existing, consent-bound lightweight llama.cpp path serves ordinary short questions too.
+ if (!generateAnswer.plan().model && unknownMemory()) return askLite(text,question,reply);
  if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
@@ -1406,30 +1419,91 @@ choose();
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
-// 🔥 On consent warm only the smaller judge. Do not decompress llama until an actual answer needs it.
-const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), offer = both(uncertain ? "script_warm_unknown" : "script_warm"), slow = both("script_warm_frugal");
-chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
-  ...(uncertain ? {yes: {ja:"⚖️ 判定だけ試す", en:"⚖️ Try judge only"}} : {}),
-  run: async () => {
-    if (liteWorking) return;
+// 🔥 The first download is explicit (hundreds of MB); later chat openings prepare the same model pair automatically.
+// Unknown-memory devices use only the bounded Qwen model; known devices below 3 GiB keep the judge-only offer.
+// The pending marker prevents a crash/reload loop on Safari. No auto-start at page idle, on hover, or with data saver.
+const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), dual = uncertain || (generateAnswer.plan().gb ?? 0) >= 3;
+const offer = both(uncertain ? "script_warm_both_unknown" : dual ? "script_warm" : "script_warm_judge_only"), slow = both("script_warm_frugal");
+const privacy = both("script_warm_privacy"), next = both("script_warm_next");
+const offerText = {ja:offer.ja+privacy.ja+next.ja+(frugal?slow.ja:""), en:offer.en+privacy.en+next.en+(frugal?slow.en:"")};
+const warmKey = "portfolio-warm-v1:"+JSON.stringify([uncertain?"lite":dual?"full":"judge",cfg.runtime.wllama,uncertain?liteUrl:normalRuntime.model,new URL(cfg.nli,location.href).pathname]);
+const readWarm = () => {try{return localStorage.getItem(warmKey)}catch{return null}};
+const saveWarm = state => {try{if(state)localStorage.setItem(warmKey,state);else localStorage.removeItem(warmKey)}catch{}};
+const autoWarmSwitch = picker.querySelector("#chat-auto-warm");
+const refreshWarmLabels = () => {
+  autoWarmSwitch.nextElementSibling.textContent = say("script_warm_switch");
+  picker.querySelector("[data-chat-model-privacy]").textContent = say("script_warm_privacy");
+};
+refreshWarmLabels(); document.addEventListener("ui-lang", refreshWarmLabels);
+let autoStarted = false;
+autoWarmSwitch.checked = readWarm() === "ready";
+const warmBusy = () => liteWorking || judgeWarming || chat.busy;
+const deferWarm = () => {
+  // A busy attempt must not present a saved opt-in or suppress a later idle attempt.
+  const saved = readWarm();
+  autoWarmSwitch.checked = saved === "ready" || (saved === "pending" && judgeWarming);
+  chat.bubble("bot",{text:say("script_warm_busy")});
+};
+async function runWarm(){
+    if (warmBusy()) {deferWarm();return;}
+    autoStarted = true;
     judgeWarming = true;
+    autoWarmSwitch.checked = true;
+    saveWarm("pending");
+    let succeeded = false;
     const epoch = generation, trial = uncertain && unknownMemory();
+    const live = () => epoch === generation;
+    let judgeReady = false, warmingModel;
     try {
       if (!judgeFits() && !trial) {status({model:words.script_nli_unavailable,gauge:undefined});return;}
       status({model:words.script_nli_loading,gauge:{}});
       await (await getJudge()).warm();
-      if (epoch !== generation) return;
+      if (!live()) return;
+      judgeReady = true;
       if (trial) unknownJudgeReady = true; // consent plus successful warm; never an inferred memory estimate
-      status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});
+      // Recheck the memory plan. Do not start the normal GGUF on an unobserved device.
+      const plan = generateAnswer.plan();
+      if ((trial && (plan.gb === undefined || plan.gb >= 1)) || (dual && plan.gb >= 3 && plan.model)) {
+        warmingModel = trial ? lightweight() : generateAnswer;
+        const messages = JSON.parse(await python("ask_messages",["/ask"],{lite:trial,trace:false}));
+        if (!live()) return;
+        await warmingModel.warm(messages,(s,gauge)=>{if(live())status({model:s,gauge})});
+        if (!live()) {await warmingModel.unload();return;}
+        if (trial) liteWarmReady = true;
+        status({model:"",python:said.python+" · 🔥 ⚖️ 🤖",gauge:undefined});
+        succeeded = true;
+      } else {status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});succeeded = true;}
     } catch (error) {
-      if (epoch !== generation) return;
-      if (trial) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
-      status({model:"⚠️ ⚖️ "+(error?.message ?? error),gauge:undefined});
-    } finally { judgeWarming = false; }
-  }});
+      if (warmingModel) {liteWarmReady = false; try {await warmingModel.unload();} catch {}}
+      if (!live()) return;
+      if (!judgeReady) {unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined;}
+      status({model:"⚠️ "+(judgeReady?"🤖 ":"⚖️ ")+(error?.message ?? error),gauge:undefined});
+    } finally {
+      judgeWarming = false;
+      if (!live()) return; // a crashed/interrupted first load leaves "pending" rather than auto-reloading
+      if (succeeded && autoWarmSwitch.checked) saveWarm("ready");
+      else {saveWarm(""); autoWarmSwitch.checked = false;}
+    }
+
+}
+const autoWarmAllowed = () => autoWarmSwitch.checked && readWarm() === "ready" && !generateAnswer.frugal() && (unknownMemory() || generateAnswer.plan().gb >= 1);
+const autoWarm = () => {
+  if (!talk.open || autoStarted || !autoWarmAllowed() || warmBusy()) return;
+  chat.bubble("bot",{text:say("script_warm_auto_note")+say("script_warm_privacy")});
+  runWarm();
+};
+if (!autoWarmAllowed()) chat.warm({ask:offerText,
+  ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
+  run:runWarm});
+autoWarmSwitch.addEventListener("change",()=>{
+  if (!autoWarmSwitch.checked) {saveWarm("");return;}
+  if (warmBusy()) {deferWarm();return;}
+  if (!globalThis.confirm(offerText[lang()==="ja"?"ja":"en"])) {autoWarmSwitch.checked=false;saveWarm("");return;}
+  runWarm();
+});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
-const opened = () => { if (talk.open) boot().catch(() => {}); };
+const opened = () => { if (talk.open) {boot().catch(() => {});autoWarm();} };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { keep(); talk.open = true; opened(); inbox(); });
@@ -1513,8 +1587,8 @@ function boot() {
   }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
-addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; liteWarmReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
+addEventListener("pageshow", (event) => { if (event.persisted && started) {autoStarted=false;opened();if(!talk.open)boot().catch(() => {});} });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
 """
@@ -1605,7 +1679,9 @@ def chat_command_options(ui) -> str:
             + ui.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
             + '<p class="ui-muted" data-chat-command-detail></p>'
             + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
-            + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button></details>')
+            + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button>'
+            + ui.switch_html(words["script_warm_switch"], id="chat-auto-warm")
+            + f'<p class="ui-muted" data-chat-model-privacy>{html.escape(words["script_warm_privacy"])}</p></details>')
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:

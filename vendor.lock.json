@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "ebaab7dd551d1ce3f97ff23839dd5f3b41ea4fa9",
+      "commit": "225e4b1a2fb7029cf5bb4bf3da67254464fed82d",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "a3afa5055eb00a79d93bca178acf2f74f9a6b058",
-      "sha256": "a41edcdf0260a74526627b6a4050e77b261295951bc493cd8dd8893ca421134a"
+      "blob_sha": "9805855707dc80234cc2d5ed71017f5907dcc6d6",
+      "sha256": "3089d8fde2982f24a7f4ebd7c1ec6d29af90fb3de0e7d7e48f2131178ba020dd"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
