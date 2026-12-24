@@ -3319,7 +3319,7 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`heart` 💕・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`heart` 💕・`monocle` 🧐・`bowtie` 🤵・`headphones` 🎧・`beret` 🧢・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`・`beret`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。`shape` は輪郭（`round`・`blob`・`cloud`・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`style` は描き方（`flat`・`solid`・`kaomoji`）です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
 
 ```toon
 blocks[7]:
@@ -3386,7 +3386,24 @@ blocks[8]:
     label: にやり
 ```
 
-目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
+目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`oval`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`oval` は縦長の目で、色は `colors` の `eyes` です。頬は `cheeks` で、`round` がいつもの頬、`none` は頬を描きません。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
+
+かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。 この見本は繰り返し配置でも同じSVGのグラデーションIDを作らないよう `flat` で描きます。立体表示は `style: solid` です。
+
+```toon
+blocks[1]:
+  - type: face
+    shape: blob
+    style: flat
+    eyes: oval
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#83deed"
+      eyes: "#172f40"
+    label: 旧い丸顔
+```
+
 
 ```toon
 blocks[4]:
@@ -3733,7 +3750,7 @@ slides[2]:
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`mouth-frown` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -4507,7 +4524,7 @@ hints[4]{target,title,text}:
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,どのページからでも開けます。/help で一覧、打ち間違えると「もしかして」が出ます。
   "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、そのまま打てる例が並びます。コピーして 💬 に貼れます。
   "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま横の 💬 で /here と打つと、その道具の説明と見出しが分かります。
-  "[data-chat-report] > summary",🧾 テスト結果,開いて XML を貼るかファイルを選ぶと、前の回と比べて相談できます。
+  "[data-chat-report] > summary",🧾 テスト結果,開いて XML を貼るかファイルを選ぶと、前の回と比べられます。明示した共有操作で集計と失敗名だけをチャットへ渡し、原文・失敗メッセージは共有しません。共通履歴とページ保存にも含めません。
 ```
 
 ---
