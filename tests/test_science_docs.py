@@ -266,6 +266,12 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
                    and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
                    for figure in figures), tool
         assert sheet.count('class="aa-guide"') == (count > 1), tool
+        if tool == "slide-studio":
+            # The framed editor allows stylesheet hashes, not style attributes.
+            import ascii_artist as aa
+            assert not re.search(r'<[^>]+\sstyle=', sheet)
+            assert "<style>" not in sheet
+            assert aa.figure_css("ui-mock") in manual["css"]
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
     source = rich_markdown.read(rich_markdown.SOURCE)

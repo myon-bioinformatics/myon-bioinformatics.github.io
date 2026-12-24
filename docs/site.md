@@ -4277,11 +4277,10 @@ app: slide-studio
   chrome: window
   window_title: 操作の見取り図
   parts[4]:
-    - kind: gallery
-      items[2]{title,art,note}:
+    - kind: rows
+      items[2]{text,icon,note}:
         1枚目,📄,編集対象
         2枚目,📄,別スライド
-      columns: 2
     - kind: image
       art: 🔷
       text: 選択中のスライド
@@ -4289,11 +4288,11 @@ app: slide-studio
       items[2]{text,note}:
         文字,上のレイヤー
         図形,下のレイヤー
-    - kind: buttons
-      items[3]{label,tone}:
-        重ね順,accent
-        複製,neutral
-        書き出す,neutral
+    - kind: rows
+      items[3]{text,icon}:
+        重ね順,⬆
+        複製,⧉
+        書き出す,💾
 ```
 
 ## 💡 ヒント
