@@ -422,6 +422,12 @@ def test_world_page_from_stdin_equals_the_page_from_a_file(tmp_path):
     assert _cli("page", str(tmp_path / "w.json"), stdin="").stdout.decode("utf-8") == expected
     piped = _cli("page", "-", stdin=_cli("example", "school", stdin="").stdout.decode("utf-8"))   # the pipe in one line
     assert piped.returncode == 0 and piped.stdout.decode("utf-8") == W.world_document(W.example_data("school"))
+    # 📜 The same spec written as TOON (Ironmate's writer) is the same page, from stdin and from a file.
+    toon = W._load_module("test_world_json_structure", "vendor/ironlib/json_structure.py").dump_toon(ONE_LINER)
+    assert not toon.lstrip().startswith("{")
+    assert _cli("page", "-", stdin=toon).stdout.decode("utf-8") == expected
+    (tmp_path / "w.toon").write_text(toon, encoding="utf-8")
+    assert _cli("page", str(tmp_path / "w.toon"), stdin="").stdout.decode("utf-8") == expected
 
 
 @pytest.mark.parametrize("bad", ["not json", "", "[]", json.dumps({**ONE_LINER, "floors": [{"id": "r", "label": "x", "classroom": {"rows": 99}}]})])

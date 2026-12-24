@@ -694,7 +694,9 @@ def _module(name, path):
 
 @functools.cache
 def _dragowing():
-    """📈 DRAgoWing by its vendored file: it draws the charts and names the chart kinds (``FIGURE_KINDS``)."""
+    """📈 DRAgoWing by its vendored file: it draws the charts and names the chart kinds (``FIGURE_KINDS``). 📜 The pinned codec
+    is admitted first, so DRAgoWing's Ironmate copy reuses it for a TOON fence (the same bytes) instead of loading its own."""
+    _toon_codec()
     return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
 
 
@@ -1027,6 +1029,7 @@ def preview(text, languages=(), paged=False):
     import dragowing
     import markdown as md
 
+    _toon_codec()   # 📜 before any figure, as in _dragowing: DRAgoWing's Ironmate copy reuses this same codec
     drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing, studio=True)
     deferred = set(languages) - set(live)
 

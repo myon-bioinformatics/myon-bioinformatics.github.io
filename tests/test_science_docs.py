@@ -190,6 +190,32 @@ def test_gif_series_with_smear_renders_animated_gif_via_vendored_dragowing() -> 
 
 
 
+def test_a_dragowing_figure_fence_written_as_toon_draws_what_its_json_draws() -> None:
+    """📜 The vendored DRAgoWing reads a TOON fence through its locked Ironmate copy (vendor/dragowing/vendor/ironmate), and it
+    draws the same figure as the JSON fence; the site's codec loader still admits the codec whichever reads first."""
+    import json
+    import random
+    import subprocess
+    import sys
+
+    rng = random.Random()
+    ys = [round(rng.randint(1, 9) * 10 ** -rng.randint(1, 6), 9) for _ in range(5)]    # A×10^-N
+    record = {"kind": "series", "args": {"x": [1, 2, 3, 4, 5], "y": ys, "name": "toon", "title": "📜", "x_title": "step"}}
+    toon = rich_markdown._toon_codec().dumps(record)
+    assert not toon.lstrip().startswith("{")
+    fence = lambda body: f"```dragowing-figure\n{body.rstrip()}\n```\n"
+    drawn = rich_markdown.render_fragment(fence(toon), build_time={}, raw_html=True)
+    assert "language-dragowing-figure" not in drawn and 'class="dragowing-figure"' in drawn
+    assert drawn == rich_markdown.render_fragment(fence(json.dumps(record)), build_time={}, raw_html=True)
+    for name in ("ironlib/json_structure.py", "toon_format/__init__.py", "toon_format/_decoder.py"):
+        assert (ROOT / "vendor/dragowing/vendor/ironmate" / name).is_file(), name
+    order = (f"import sys; sys.path.insert(0, {str(ROOT)!r}); from tools import rich_markdown as rm; "
+             f"rm._dragowing()._figure_record({toon!r}); rm._toon_codec(); print(sys.modules['toon_format'].__file__)")
+    done = subprocess.run([sys.executable, "-c", order], capture_output=True, text=True, timeout=60, cwd=ROOT)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == str(ROOT / "vendor/toon_format/__init__.py")
+
+
 def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> None:
     for name in (
         "nursing-exam-formulas.md",
