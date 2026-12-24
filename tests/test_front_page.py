@@ -1650,6 +1650,19 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     editor.locator("summary").click()
     choice = page.locator("#pdf-studio-text-choice")
     value = page.locator("#pdf-studio-text-value")
+    # Long native-select options may inflate its intrinsic width even when a short row is selected.
+    # Retain full option text, but both controls must fit the open editor at the mobile viewport.
+    def assert_page_fits():
+        observed = page.evaluate("""() => {
+          const root = document.documentElement, panel = document.querySelector('#pdf-studio-panel');
+          return {viewport: innerWidth, scrollWidth: root.scrollWidth,
+                  overflowing: [...panel.querySelectorAll('select,input,iframe,details')]
+                    .filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1)
+                    .map(el => ({id: el.id, width: el.getBoundingClientRect().width,
+                                right: el.getBoundingClientRect().right}))};
+        }""")
+        assert observed["scrollWidth"] <= observed["viewport"] + 1 and not observed["overflowing"], observed
+    assert_page_fits()
     original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
     rows = original["pages"][0]["geometry"]["texts"]
     first, second = rows[:2]
@@ -1745,7 +1758,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
             expect(section.locator("svg g[data-pdf-overlay] > *")).to_have_count(len(geo.get("overlays", [])))
             expect(section.locator("svg line")).to_have_count(len(geo["strokes"]))
             expect(section.locator("svg text")).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_page_fits()
         with page.expect_download() as event:
             save("geometry-toon")
         assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == doc
