@@ -283,6 +283,9 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
     assert "data-mock-right" in figures[0] and "未送信の下書き" in figures[1]
+    assert "aa-mock-reaction" in figures[0] and "❤️" in figures[0]
+    for figure in figures[:4]:
+        assert "aa-mock-statusbar" in figure and "aa-mock-appbar" in figure and "aa-mock-avatar" in figure
     for figure in figures[2:4]:
         assert all(label in figure for label in ("資料を確認中", "参照資料を整理して", "…", "■ 停止"))
     assert "ABC" in figures[2] and "タスク" not in figures[2]
@@ -399,6 +402,21 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
         fields |= {kind, *required, *optional}
     assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ ascii_artist の図"])
+    # A global union would miss a field documented under the wrong part.
+    mock_table = tables["✏️ ascii_artist の図"].split("`ui-mock` の `parts` は", 1)[1].split("`grid` は", 1)[0]
+    mock_rows = {}
+    for line in mock_table.splitlines():
+        if not line.startswith("| `") or line.startswith("| `kind` |"):
+            continue
+        _, kind, required, optional, _ = line.split("|")
+        for name in ticked(kind):
+            mock_rows[name] = (ticked(required), ticked(optional))
+    assert set(mock_rows) == set(aa._MOCK_PART_FIELDS)
+    for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
+        documented_required, documented_optional = mock_rows[kind]
+        top_level = set(required) | set(optional)
+        assert documented_required & top_level == set(required), kind
+        assert documented_optional & top_level == set(optional), kind
 
     rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
     assert set(rows) == set(dragowing.FIGURE_KINDS)
