@@ -4524,7 +4524,7 @@ hints[4]{target,title,text}:
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,どのページからでも開けます。/help で一覧、打ち間違えると「もしかして」が出ます。
   "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、そのまま打てる例が並びます。コピーして 💬 に貼れます。
   "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま横の 💬 で /here と打つと、その道具の説明と見出しが分かります。
-  "[data-chat-report] > summary",🧾 テスト結果,開いて XML を貼るかファイルを選ぶと、集計と失敗名だけをチャットに共有して相談できます。
+  "[data-chat-report] > summary",🧾 テスト結果,開いて XML を貼るかファイルを選ぶと、前の回と比べられます。明示した共有操作で集計と失敗名だけをチャットへ渡し、原文・失敗メッセージは共有しません。共通履歴とページ保存にも含めません。
 ```
 
 ---

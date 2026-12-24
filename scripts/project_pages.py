@@ -1301,8 +1301,7 @@ def _raw(repository: str, commit: str, path: str) -> bytes | None:
 # what it knows of the other repositories is recorded at deploy time (media/chat/, not kept in git) ──
 CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
-CHAT_CSS = ('.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
-            '[data-chat-report] textarea{width:100%;box-sizing:border-box;min-height:96px;font-family:var(--ui-font-mono,monospace)}')
+CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
@@ -1587,27 +1586,19 @@ document.addEventListener("ui-workshop-evidence", event => {
   event.preventDefault();
   python("workshop_evidence", [term, lang], {context_terms: terms}).then(value => resolve(JSON.parse(value)), reject).catch(reject);
 });
-// The chat owns report consultation. chat.py reads the JUnit with Ironmate and returns only the share projection.
-document.addEventListener("change", async event => {
-  const file = event.target.closest('[data-report-file]');
-  if (!file || !file.files?.[0]) return;
-  const panel = file.closest('[data-chat-report]');
-  const note = panel.querySelector('[data-report-chat-status]');
-  const chosen = file.files[0];
-  if (chosen.size > 1000000) { note.textContent = words.script_report_invalid; return; }
-  panel.querySelector('[data-report-input]').value = await chosen.text();
-});
+// The chat owns report consultation. Its lazily mounted PSWB reader stays local.
 document.addEventListener("click", async event => {
   const button = event.target.closest('[data-report-chat-share]');
   if (!button || button.disabled) return;
-  const panel = button.closest('[data-chat-report]');   // 🧾 the pasted report and the chat's share, side by side
+  const panel = button.closest('[data-chat-report]');   // 🧾 PySaiyanWeBoo's report and the chat's share, side by side
   const note = panel.querySelector('[data-report-chat-status]');
   let payload;
   try {
     const input = panel.querySelector('[data-report-input]').value.trim();
-    payload = await python("shared_junit_report", [input]);
-    if (typeof payload === "string") payload = JSON.parse(payload);
-    if (!payload || !payload.counts || !Array.isArray(payload.failures)) throw new Error("Invalid report");
+    const report = globalThis.pswbReport.junitReport(input, false);
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, cfg.report.cell).join('');
+    payload = {counts: report.counts, failures: report.failures.slice(0, cfg.report.rows)
+      .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
   } catch {
     note.textContent = words.script_report_invalid;
     return;
@@ -1686,7 +1677,6 @@ def chat_sources() -> dict[str, str]:
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
-               'xml_structure.py': (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8'),   # 🏷 Ironmate reads the pasted JUnit
                **_rich().toon_sources()}                                   # 📦 the pinned TOON codec the manuscript is read with
     for name in chat.MODULES:
         spec = importlib.util.find_spec(name)
@@ -1726,23 +1716,21 @@ def chat_document(ui) -> str:
     page = ui.page_document({'schema': 'pswb-page/1', 'title': f"💬 {words['page_label']}", 'description': words['page_description'],
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': words['page_index'], 'books': chat_books()}]}, module_base=shipped_modules())
+    report = ui.component_parts('report', module_base=shipped_modules())
     said = lambda name: html.escape(words[name], quote=False)
-    # 🧾 The chat keeps its own paste field. PySaiyanWeBoo retired the generic report component; the share still sends only the projection.
-    reader = ('<label for="chat-report-input">JUnit XML</label>'
-              '<textarea class="ui-input" id="chat-report-input" data-report-input spellcheck="false" autocomplete="off" rows="4"></textarea>'
-              '<label for="chat-report-file">ファイル</label>'
-              '<input class="ui-input" id="chat-report-file" data-report-file type="file" accept=".xml,application/xml,text/xml">')
+    # 🧾 The chat's own share and its note follow PySaiyanWeBoo's report as it is, in the same <details>: nothing is written into its HTML.
     share = (f'<p><button class="ui-button" type="button" data-report-chat-share>{said("page_report_share")}</button></p>'
              '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
              f'{said("page_report_scope")}</p>')
     summary = _rich().abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})
     body = (f'<p><a class="ui-button" href="#tools-chat">{said("page_open")}</a>{said("page_open_note")}</p>'
             f'<details data-chat-report><summary>{summary}</summary>'
-            + reader + share + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
+            + report['html'] + share + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
-    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    page = page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    return ui.add_part(page, {'css': report['css'], 'js': report['js']})
 
 
 def chat_tool() -> dict:
