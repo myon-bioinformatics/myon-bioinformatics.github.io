@@ -768,6 +768,15 @@ def _ink(spec, ink):
     layout["font"] = {**layout.get("font", {}), "color": ink}
     walk(layout)
     walk(spec["data"])
+    if sum(int(ink[k:k + 2], 16) for k in (1, 3, 5)) > 382:
+        # 🌗 a light ink means a dark page: graph_figure's edge_outline "auto" lines turn the other way, the fill
+        # toward black (toward the page) and the outline 20 % lighter (away from it); a line with no outline keeps
+        # ≥ .8 of its hue, as a thin one does, or a dark hue would vanish into the page
+        for trace in spec["data"]:
+            meta = trace.get("meta")
+            if isinstance(meta, dict) and "hue" in meta:
+                trace["line"]["color"] = (_mix(meta["hue"], "#ffffff", .8) if meta.get("role") == "outline" else
+                                          _mix(meta["hue"], "#000000", meta["pale"] if meta["framed"] else max(meta["pale"], .8)))
     return spec
 
 
@@ -1077,6 +1086,12 @@ _PLANT = {"coal": "🪨", "lng": "🌀"}
 def _rgba(color: str, alpha: float) -> str:
     h = color.lstrip("#")
     return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha:g})"
+
+
+def _mix(color: str, toward: str, keep: float) -> str:
+    """#RRGGBB keeping ``keep`` (0..1) of ``color`` and the rest of ``toward``: an opaque tint or shade."""
+    return "#" + "".join(f"{round(int(color[k:k + 2], 16) * keep + int(toward[k:k + 2], 16) * (1 - keep)):02x}"
+                         for k in (1, 3, 5))
 
 
 def _fig(title: str, data: list, **layout) -> dict:
@@ -3033,11 +3048,18 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     stay readable. It is each line trace's own ``opacity`` (composited once, so a line, its head and crossings within
     the trace do not darken); nodes and labels stay opaque. A line under 2 px keeps at least .8 so it does not vanish.
     Omitted with edge_labels (the labels are what fading is for): 0.45, and an edge without edge_widths is 3 px, so the
-    lines are thick and light; else 1 and 2 px (structure diagrams unchanged).
+    lines are thick and light (2D: drawn opaque by edge_outline "auto", below); else 1 and 2 px (structure diagrams unchanged).
     🖍️ edge_outline (#RRGGBB) frames every edge line, arrowhead and loop: one opaque underlay trace (2 px each side,
     solid even under dashes) is drawn just before its line trace, and that line is then drawn opaque in its colour
     already lightened by the fade (mixed toward white), so the outline never shows through it, no head/line joint has a
-    seam, and Plotly and static_svg agree without grouping. Omitted: no outline, the figure unchanged.
+    seam, and Plotly and static_svg agree without grouping. "auto" frames each ribbon (a solid line ≥ 4 px) in its own
+    hue instead: the underlay 1 px each side, the hue 20 % darker, and the line opaque keeping edge_opacity (default
+    .3) of the hue mixed toward white, so wide lines are pale and their shape is the thin outline. A narrower line is
+    its own contour (framed, it would read as two hairlines): no underlay, as pale as unframed but opaque; a dashed
+    line has no underlay and keeps its hue (the gaps pale it). The default for 2D edge_labels when neither edge_opacity
+    nor edge_outline is given; an ink lighter than mid grey (a dark page) mixes every line toward black and the outline
+    20 % toward white instead. Explicit node/edge colours keep their hue; the legend shows the hue itself.
+    Omitted otherwise: no outline.
     🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
     Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
     for a node colour, a line for an edge colour, both when shared. legend_orientation "h"/"v" (needs legend) as in
@@ -3085,7 +3107,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("node_size must be 2..32 px")
     if edge_opacity is not None and (type(edge_opacity) not in (int, float) or not 0 <= edge_opacity <= 1):
         raise ValueError("edge_opacity must be 0..1")
-    edge_outline = None if edge_outline is None else _figure_color(edge_outline)
+    if edge_outline is None and edge_labels is not None and edge_opacity is None and dims == 2:
+        edge_outline = "auto"   # 🖍️ labels to read: pale lines, their shape kept by a thin outline in their own hue
+    elif edge_outline not in (None, "auto"):
+        edge_outline = _figure_color(edge_outline)
     if legend is not None:
         used = set(node_colors or ()) | set(edge_colors or ())
         if (not isinstance(legend, (list, tuple)) or not 1 <= len(legend) <= 16
@@ -3271,12 +3296,26 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                     meta=meta, line=line, **lines)
         # A line under 2 px hides little of a label but would nearly vanish faded (on a dark page above all): ≥ .8.
         opacity = fade if width >= 2 else max(fade, .8)
-        if edge_outline is not None:
+        if edge_outline == "auto":
+            # 🖍️ A ribbon (solid, ≥ 4 px) in its own hue: an opaque underlay 1 px each side, 20 % darker (away from a
+            # light page), then the line opaque, keeping .3 (or edge_opacity) of the hue mixed toward white (toward the
+            # page). A narrower line is its own contour (framed, it would read as two hairlines): no underlay, as pale
+            # as it is unframed, only opaque. A dashed line takes none either (a solid one would fill its gaps): its
+            # dashes in the hue itself, the gaps doing the paling. meta.hue/pale let _ink redraw them for a dark page.
+            hue = line["color"]
+            ribbon = dash in (None, "solid") and width >= 4
+            meta.update(hue=hue, pale=(.3 if ribbon and edge_opacity is None else opacity)
+                        if dash in (None, "solid") else 1, framed=ribbon)
+            if ribbon:
+                traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
+                                   meta={"role": "outline", "hue": hue}, line=dict(color=_mix(hue, "#000000", .8),
+                                                                                  width=width + 2), **lines))
+            line["color"] = _mix(hue, "#ffffff", meta["pale"])
+        elif edge_outline is not None:
             # 🖍️ Opaque underlay, then the line opaque and pre-lightened: nothing composites through anything.
             traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
                                meta={"role": "outline"}, line=dict(color=edge_outline, width=width + 4), **lines))
-            line["color"] = "#" + "".join(f"{round(int(line['color'][k:k + 2], 16) * opacity + 255 * (1 - opacity)):02x}"
-                                          for k in (1, 3, 5))
+            line["color"] = _mix(line["color"], "#ffffff", opacity)
         elif opacity < 1:
             edge["opacity"] = opacity
         traces.append(edge)
