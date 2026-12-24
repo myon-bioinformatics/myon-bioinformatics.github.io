@@ -1101,6 +1101,10 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     fields.locator('[data-ontology="urn:portfolio:document-field:catalogRecorder"]').fill("DEMO-REC")
     # An exact duplicate of another variable marker is literal, not recursively expanded.
     fields.locator('[name="catalogNote"]').fill("［applicantName］")
+    fields.locator('[name="catalogNote"]').press("Tab")  # commit native change, not just input
+    private_values = ("DEMO-LIC", "架空 花子", "TEST-ADDR", "DEMO-REC", "［applicantName］")
+    saved_history = page.evaluate("localStorage.getItem('pswb-clip') || ''")
+    assert all(text not in saved_history for text in private_values)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
     # Leaving the document screen must park, not reset, the field form.
@@ -1174,6 +1178,19 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     fields.locator('[name="applicantName"]').fill("TEST-RESET")
     fields.locator('button[type="reset"]').click()
     expect(fields.locator('[name="applicantName"]')).to_have_value("")
+
+    # The ordinary input history still works, across navigation and a reload.
+    page.goto("/tools/#search")
+    normal = page.locator("#search-text")
+    normal.fill("PUBLIC-HISTORY-CONTROL")
+    normal.press("Tab")
+    history = page.locator('.ui-chrome [data-clip-held] [data-clip-copy]')
+    expect(history.first).to_contain_text("PUBLIC-HISTORY-CONTROL")
+    page.reload()
+    expect(history.first).to_contain_text("PUBLIC-HISTORY-CONTROL")
+    saved_history = page.evaluate("localStorage.getItem('pswb-clip') || ''")
+    assert "PUBLIC-HISTORY-CONTROL" in saved_history
+    assert all(text not in saved_history for text in private_values)
 
     if not shutil.which("pdfinfo") or not shutil.which("pdftotext"):
         pytest.skip("BTK PDF rendered; page count and text require existing Poppler executables")
@@ -1707,6 +1724,9 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     changed["fields"][0]["value"] = "PDF-VALUE-NAME"
     edit(first, "<b>修正</b>")
     edit(second, "EDIT-B")
+    value.press("Tab")  # commit the label's native change event
+    stored = page.evaluate("localStorage.getItem('pswb-clip') || ''")
+    assert all(text not in stored for text in ("PDF-VALUE-NAME", "<b>修正</b>", "EDIT-B"))
     for row, text in zip(changed["pages"][0]["geometry"]["texts"][:2], ("<b>修正</b>", "EDIT-B")):
         row.update(text=text, source="edited")
     assert frame.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg

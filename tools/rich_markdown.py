@@ -1698,7 +1698,7 @@ def document_field_form(fields, *, scope, state, geometry=False):
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
         + ('<p>値だけを入力。未入力の欄はPDFで空欄になります。値は端末内のみで、自動保存しません。</p>' if geometry else
          '<p>変数名とローカル概念IDの対応を示します。必須欄を記入し、💾 から改ページHTMLまたは PDF（印刷）を選びます。値は原稿や履歴に自動保存されません。</p>')
-        + f'<form id="{scope}-field-form">' + field_controls
+        + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
 
@@ -1947,7 +1947,7 @@ def pdf_panel(ui):
         + ui.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
         + ui.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
                     id="pdf-studio-text-choice", label="修正する文字")
-        + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" placeholder="文字を修正">'
+        + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private placeholder="文字を修正">'
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
         '<p>編集は端末内のみで、💾のTOON・Markdownに保存できます。同じ様式のTOONは📂で読み直せます。表示オフは印刷にも反映します。</p></details>'
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
