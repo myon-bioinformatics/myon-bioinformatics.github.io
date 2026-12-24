@@ -77,7 +77,7 @@ moving actors, no-JS reading and experience shared with the existing RPG protago
 
 ## From another repository (one line)
 
-A consuming repository keeps only JSON; Python makes the page (a Node script can run the same command).
+A consuming repository keeps only JSON or 📜 TOON (the same spec: `page` reads either through Ironmate's `parse_json_or_toon`); Python makes the page (a Node script can run the same command).
 `page -` reads the spec from stdin (at most 2 MB), so no temporary file is needed:
 
 ```

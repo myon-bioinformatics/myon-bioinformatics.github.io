@@ -6947,8 +6947,8 @@ def main(argv=None):
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 JSON spec (`-` reads stdin)")
-    page.add_argument("spec", metavar="SPEC", help="a JSON file, or - for stdin")
+    page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 spec in JSON or 📜 TOON (`-` reads stdin)")
+    page.add_argument("spec", metavar="SPEC", help="📄 a JSON or 📜 TOON file, or - for stdin")
     page.add_argument("--theme", default="modern", help="PySaiyanWeBoo theme (default %(default)s)")
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
     example.add_argument("name", choices=tuple(EXAMPLES))
@@ -6986,7 +6986,9 @@ def main(argv=None):
                 text = raw.decode("utf-8")
             else:
                 text = Path(args.spec).read_text(encoding="utf-8")
-            sys.stdout.write(world_document(json.loads(text), theme=args.theme))
+            # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
+            spec = _load_module(f"{__name__}_json_structure", "vendor/ironlib/json_structure.py").parse_json_or_toon(text)
+            sys.stdout.write(world_document(spec, theme=args.theme))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         return 0

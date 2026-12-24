@@ -26,25 +26,34 @@
 ## 状態遷移の整理（DRAgoWing）
 
 ```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["cart", "polar", "small", "elliptic", "tanh"],
-    "edges": [["cart", "polar"], ["polar", "small"], ["polar", "elliptic"], ["polar", "tanh"]],
-    "positions": {"cart": [-2.2, 0.4], "polar": [-0.4, 0.4], "small": [1.6, 1.3], "elliptic": [1.6, 0.4], "tanh": [1.6, -0.5]},
-    "node_labels": {
-      "cart": "台(a) + 振り子",
-      "polar": "極座標 θ + atan2(a,g)",
-      "small": "小振幅: arccos / arcsin",
-      "elliptic": "大振幅: 楕円積分 K(k)",
-      "tanh": "臨界: tanh / sech"
-    },
-    "edge_labels": ["ラグランジアン", "小角近似", "一般振幅", "セパラトリクス"],
-    "directed": true,
-    "margin": {"l": 80, "r": 80, "t": 64, "b": 64},
-    "title": "極座標から各領域の解析解への機械的分岐"
-  }
-}
+kind: graph
+args:
+  nodes[5]: cart,polar,small,elliptic,tanh
+  edges[4]:
+    - [2]: cart,polar
+    - [2]: polar,small
+    - [2]: polar,elliptic
+    - [2]: polar,tanh
+  positions:
+    cart[2]: -2.2,0.4
+    polar[2]: -0.4,0.4
+    small[2]: 1.6,1.3
+    elliptic[2]: 1.6,0.4
+    tanh[2]: 1.6,-0.5
+  node_labels:
+    cart: 台(a) + 振り子
+    polar: "極座標 θ + atan2(a,g)"
+    small: "小振幅: arccos / arcsin"
+    elliptic: "大振幅: 楕円積分 K(k)"
+    tanh: "臨界: tanh / sech"
+  edge_labels[4]: ラグランジアン,小角近似,一般振幅,セパラトリクス
+  directed: true
+  margin:
+    l: 80
+    r: 80
+    t: 64
+    b: 64
+  title: 極座標から各領域の解析解への機械的分岐
 ```
 
 ## 運動方程式・駆動力・解析式（SSIS `moving_pendulum_reference`）
