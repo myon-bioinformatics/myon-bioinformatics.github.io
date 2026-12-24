@@ -37,6 +37,21 @@ def _module(name, path, monkeypatch):
     return module
 
 
+@pytest.fixture(autouse=True)
+def _own_dragowing_helpers():
+    """The provider checkout and the vendored DRAgoWing load their helpers under the same module names (dragolib,
+    dragowing_cli_args, ...), and DRAgoWing refuses a name already bound to another file. So the checkout gets a clean
+    set here, and the ones another test loaded are put back afterwards."""
+    def helper(name):
+        return name.split(".")[0] in ("dragolib", "draglib") or name.startswith("dragowing_")
+
+    kept = {name: sys.modules.pop(name) for name in list(sys.modules) if helper(name)}
+    yield
+    for name in [name for name in sys.modules if helper(name)]:
+        del sys.modules[name]
+    sys.modules.update(kept)
+
+
 def _fences(source):
     # Test only: all producer fences are the canonical complete fence format.
     return re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", source, re.M | re.S)
