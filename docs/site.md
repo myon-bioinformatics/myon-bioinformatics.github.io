@@ -2145,6 +2145,34 @@ grid-height:
 ```
 ````
 
+#### `sankey`：流れの分かれ方（サンキー図）
+
+`flows` に「どこから・どこへ・どれだけ」を書きます。箱は出てきた順に左から並び、箱のラベルは名前と、入りと出の大きい方です。値はそのまま使い、釣り合わせたりまとめたりしません。もとへ戻る流れ（循環）は描けません。単位は題に書きます。`colors` で箱ごとの色、`value_format` でラベルの数字の書式（既定 `.1f`）を変えられます。
+
+```toon
+sankey:
+  title: 燃料 100 の行き先（%）
+  flows[5]{source,target,value}:
+    燃料,ボイラ,100
+    ボイラ,蒸気,88
+    ボイラ,煙突,12
+    蒸気,送電,41
+    蒸気,海,47
+```
+
+#### `waterfall`：合計から次の合計までの段（ウォーターフォール）
+
+`values` を順に足し引きして、棒を前の合計の高さから描きます。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
+
+```toon
+waterfall:
+  title: 売上から営業利益まで
+  y_title: 億円
+  labels[4]: 売上,原価,販管費,営業利益
+  values[4]: 100,-62,-23,0
+  measures[4]: absolute,relative,relative,total
+```
+
 #### 📋 ほかのリポジトリが作った記録を描く（8つ）
 
 ここからの8つは、SSIS・PythDRagoras・Aoi が出した記録をそのまま渡して描く部品です。値は作り直さず、判定もやり直しません。ふだんは道具が出した記録を貼りますが、形が合えば手で書いても描けます。
@@ -2762,6 +2790,8 @@ panel:
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
 | `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
+| `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
+| `waterfall` | `labels`・`values`（1〜64） | `title`、`measures`（`relative`・`absolute`・`total`）、`y_title`、`value_format` |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
 | `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
 | `contact-distance` | `geometry`（SSIS の `structure-geometry/1`） | |

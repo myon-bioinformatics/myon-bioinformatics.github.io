@@ -11,7 +11,7 @@ y は窓付き DFT 振幅 |X[k]| の 20*log10（単位 dB）。-120 dB 未満（
 NaN や inf は出さない（json.dumps(..., allow_nan=False) で書き出す）。
 
 スペクトルの静止画は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を
-plotly_min の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く（パネルはサイトのテーマ、なければ OS に合わせる）。文字・線と背景のコントラストは 4.5 以上。
+static_svg の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く（パネルはサイトのテーマ、なければ OS に合わせる）。文字・線と背景のコントラストは 4.5 以上。
 null の y は線を切る（null をはさむ区間ごとに別の線にする）。🧰 Tools の 🎧 カード（listen_panel）はビルド時に同じものを作る。
 🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
 🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
@@ -35,7 +35,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "vendor"))
 from ssislib import signal
 from ssislib.wave import sample_wave
-# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の draglib/plotly_min.py から読む。
+# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。static_svg はその隣の dragolib/static_svg.py から読む。
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
 _DW_SPEC.loader.exec_module(dw)
@@ -224,7 +224,7 @@ def _runs(x, y):
 def spectrum_figure(x, y, *, theme, title):
     """DRAgoWing's series_figure, coloured for ``theme``; a None in y breaks the line.
 
-    plotly_min joins the points on either side of a None, so each stretch between Nones is its own trace (same colour, no
+    static_svg joins the points on either side of a None, so each stretch between Nones is its own trace (same colour, no
     legend; a stretch of one point is a dot). With no point at all, the axes are still drawn from x alone (y is empty)."""
     colors = THEMES[theme]
     spec = dw.series_figure(x, y, name=title, title=title, x_title=WORDS["x_title"], y_title=WORDS["y_title"], mode="lines")
