@@ -2672,6 +2672,32 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
+`ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
+
+```toon
+blocks[4]:
+  - type: stepper
+    steps[3]: 入力,確認,完了
+    current: 2
+  - type: notice
+    title: 確認
+    text: 入力した内容を確かめてください。
+  - type: notice
+    tone: warn
+    text: メールの形式が正しくありません。
+  - type: list
+    items[3]:
+      - text: 書き方の手引き
+        icon: 📗
+        note: 原稿
+        href: "#better-than-word?edit=handbook"
+      - text: 見積もりの件
+        icon: 田
+        note: "10:24"
+      - text: 請求書を送りました
+        note: 12/20
+```
+
 `media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
 
 ```toon
@@ -2994,6 +3020,9 @@ panel:
 | `table` | `headers`・`rows` | `caption` |
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
+| `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
+| `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
+| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
 | `links` | `items`（1件は `label`・`href`） | |
 | `image` | `src`・`alt` | `width`、`height` |
