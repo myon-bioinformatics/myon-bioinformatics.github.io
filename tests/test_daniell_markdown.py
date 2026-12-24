@@ -100,7 +100,7 @@ def replay(tmp_path, monkeypatch):
 
 
 def _series(dw, records, field):
-    source = dw.ffss_series_markdown(records, "E34", x="step", y=field)
+    source = dw.ffss_series_markdown(records, "E34", x="step", y=field, to="toon")   # 📜 the note's fences are TOON
     bodies = _fences(source)
     assert len(bodies) == 3
     for body, run in zip(bodies, RUNS, strict=True):
@@ -149,7 +149,7 @@ def _assert_external_document(dw, bp, records):
     fields = sorted(set(row) - {"id", "slug", "run", "step"})
     generated = {field: _series(dw, records, field) for field in fields}
     source = DOC.read_text(encoding="utf-8")
-    published = [body for body in _fences(source) if json.loads(body)["kind"] == "series"]
+    published = [body for body in _fences(source) if body.startswith("kind: series\n")]
     assert published == [body for field in PUBLISHED_FIELDS for body in _fences(generated[field])]
     # Check both the existing note and the remaining electron/charge projections.
     extra = "\n".join(generated[field] for field in FIELDS if field not in PUBLISHED_FIELDS)
