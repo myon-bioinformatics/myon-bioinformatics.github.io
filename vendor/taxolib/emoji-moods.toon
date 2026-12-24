@@ -1,0 +1,363 @@
+schema: taxontoy-emoji-moods/1
+faces[60]:
+  - emoji: 😃
+    feelings[1]{word,kana}:
+      笑顔,えがお
+    scenes[2]{word,kana}:
+      あいさつ,""
+      こんにちは,""
+  - emoji: 😄
+    feelings[3]{word,kana}:
+      うれしい,""
+      楽しい,たのしい
+      喜び,よろこび
+    scenes: []
+  - emoji: 😌
+    feelings[2]{word,kana}:
+      安心,あんしん
+      穏やか,おだやか
+    scenes[1]{word,kana}:
+      ほっとした,""
+  - emoji: 😉
+    feelings[1]{word,kana}:
+      冗談,じょうだん
+    scenes[2]{word,kana}:
+      ウインク,""
+      内緒,ないしょ
+  - emoji: 😍
+    feelings[2]{word,kana}:
+      大好き,だいすき
+      ときめき,""
+    scenes[1]{word,kana}:
+      推し,おし
+  - emoji: 🤩
+    feelings[2]{word,kana}:
+      憧れ,あこがれ
+      感激,かんげき
+    scenes[1]{word,kana}:
+      すごい,""
+  - emoji: 😘
+    feelings[1]{word,kana}:
+      愛情表現,あいじょうひょうげん
+    scenes[2]{word,kana}:
+      ファンサ,""
+      投げキッス,なげきっす
+  - emoji: 😴
+    feelings[1]{word,kana}:
+      眠い,ねむい
+    scenes[2]{word,kana}:
+      おやすみ,""
+      就寝,しゅうしん
+  - emoji: 😲
+    feelings[2]{word,kana}:
+      驚き,おどろき
+      びっくり,""
+    scenes[1]{word,kana}:
+      発見,はっけん
+  - emoji: 😐
+    feelings[2]{word,kana}:
+      無表情,むひょうじょう
+      真顔,まがお
+    scenes[1]{word,kana}:
+      どちらでもない,""
+  - emoji: 🙁
+    feelings[2]{word,kana}:
+      悲しい,かなしい
+      残念,ざんねん
+    scenes[1]{word,kana}:
+      しょんぼり,""
+  - emoji: 😢
+    feelings[1]{word,kana}:
+      悲しい,かなしい
+    scenes[2]{word,kana}:
+      涙,なみだ
+      ほろり,""
+  - emoji: 😭
+    feelings[2]{word,kana}:
+      悲しい,かなしい
+      感動,かんどう
+    scenes[2]{word,kana}:
+      号泣,ごうきゅう
+      大泣き,おおなき
+  - emoji: 😟
+    feelings[3]{word,kana}:
+      心配,しんぱい
+      不安,ふあん
+      気がかり,きがかり
+    scenes: []
+  - emoji: 😵
+    feelings[1]{word,kana}:
+      混乱,こんらん
+    scenes[2]{word,kana}:
+      目が回る,めがまわる
+      限界,げんかい
+  - emoji: 🙄
+    feelings[2]{word,kana}:
+      あきれた,""
+      うんざり,""
+    scenes[1]{word,kana}:
+      やれやれ,""
+  - emoji: 😏
+    feelings[1]{word,kana}:
+      得意,とくい
+    scenes[2]{word,kana}:
+      にやり,""
+      たくらみ,""
+  - emoji: 😜
+    feelings[1]{word,kana}:
+      おどけ,""
+    scenes[2]{word,kana}:
+      いたずら,""
+      てへぺろ,""
+  - emoji: 😬
+    feelings[1]{word,kana}:
+      気まずい,きまずい
+    scenes[2]{word,kana}:
+      やらかした,""
+      苦笑い,にがわらい
+  - emoji: 😶
+    feelings[1]{word,kana}:
+      絶句,ぜっく
+    scenes[2]{word,kana}:
+      無言,むごん
+      ノーコメント,""
+  - emoji: 🤐
+    feelings: []
+    scenes[3]{word,kana}:
+      秘密,ひみつ
+      口外禁止,こうがいきんし
+      黙秘,もくひ
+  - emoji: 😅
+    feelings[1]{word,kana}:
+      あせあせ,""
+    scenes[2]{word,kana}:
+      冷や汗,ひやあせ
+      危なかった,あぶなかった
+  - emoji: 😷
+    feelings: []
+    scenes[3]{word,kana}:
+      風邪,かぜ
+      マスク,""
+      予防,よぼう
+  - emoji: 🤓
+    feelings: []
+    scenes[3]{word,kana}:
+      勉強,べんきょう
+      解説,かいせつ
+      メガネ,""
+  - emoji: 😎
+    feelings[2]{word,kana}:
+      余裕,よゆう
+      かっこいい,""
+    scenes[1]{word,kana}:
+      夏,なつ
+  - emoji: 🥸
+    feelings: []
+    scenes[3]{word,kana}:
+      変装,へんそう
+      なりすまし,""
+      お忍び,おしのび
+  - emoji: 🤠
+    feelings[1]{word,kana}:
+      陽気,ようき
+    scenes[2]{word,kana}:
+      冒険,ぼうけん
+      西部,せいぶ
+  - emoji: 🤴
+    feelings: []
+    scenes[3]{word,kana}:
+      王さま,おうさま
+      優勝,ゆうしょう
+      一番,いちばん
+  - emoji: 🥳
+    feelings: []
+    scenes[3]{word,kana}:
+      お祝い,おいわい
+      誕生日,たんじょうび
+      達成,たっせい
+  - emoji: 🤔
+    feelings[1]{word,kana}:
+      疑問,ぎもん
+    scenes[2]{word,kana}:
+      考え中,かんがえちゅう
+      検討,けんとう
+  - emoji: 😂
+    feelings[1]{word,kana}:
+      ウケる,""
+    scenes[2]{word,kana}:
+      爆笑,ばくしょう
+      笑い泣き,わらいなき
+  - emoji: 🥺
+    feelings[1]{word,kana}:
+      うるうる,""
+    scenes[2]{word,kana}:
+      お願い,おねがい
+      懇願,こんがん
+  - emoji: 😤
+    feelings[1]{word,kana}:
+      やる気,やるき
+    scenes[2]{word,kana}:
+      ふんす,""
+      鼻息,はないき
+  - emoji: 😱
+    feelings[1]{word,kana}:
+      恐怖,きょうふ
+    scenes[2]{word,kana}:
+      絶叫,ぜっきょう
+      ホラー,""
+  - emoji: 🥶
+    feelings[1]{word,kana}:
+      寒い,さむい
+    scenes[2]{word,kana}:
+      凍える,こごえる
+      冷房,れいぼう
+  - emoji: 🥵
+    feelings[1]{word,kana}:
+      暑い,あつい
+    scenes[2]{word,kana}:
+      のぼせ,""
+      猛暑,もうしょ
+  - emoji: 🤯
+    feelings[1]{word,kana}:
+      衝撃,しょうげき
+    scenes[2]{word,kana}:
+      頭が爆発,あたまがばくはつ
+      キャパオーバー,""
+  - emoji: 😳
+    feelings[2]{word,kana}:
+      照れ,てれ
+      恥ずかしい,はずかしい
+    scenes[1]{word,kana}:
+      赤面,せきめん
+  - emoji: 🤗
+    feelings[1]{word,kana}:
+      ありがとう,""
+    scenes[2]{word,kana}:
+      ハグ,""
+      歓迎,かんげい
+  - emoji: 🤫
+    feelings: []
+    scenes[3]{word,kana}:
+      静かに,しずかに
+      しーっ,""
+      図書館,としょかん
+  - emoji: 🤭
+    feelings: []
+    scenes[3]{word,kana}:
+      うふふ,""
+      くすくす,""
+      口元を隠す,くちもとをかくす
+  - emoji: 🫣
+    feelings[1]{word,kana}:
+      こわごわ,""
+    scenes[2]{word,kana}:
+      見ちゃった,みちゃった
+      チラ見,ちらみ
+  - emoji: 🫠
+    feelings[1]{word,kana}:
+      脱力,だつりょく
+    scenes[2]{word,kana}:
+      溶ける,とける
+      とろける,""
+  - emoji: 🥱
+    feelings[2]{word,kana}:
+      退屈,たいくつ
+      眠気,ねむけ
+    scenes[1]{word,kana}:
+      あくび,""
+  - emoji: 🤧
+    feelings: []
+    scenes[3]{word,kana}:
+      くしゃみ,""
+      花粉,かふん
+      鼻水,はなみず
+  - emoji: 🤒
+    feelings: []
+    scenes[3]{word,kana}:
+      発熱,はつねつ
+      体調不良,たいちょうふりょう
+      病欠,びょうけつ
+  - emoji: 😇
+    feelings: []
+    scenes[3]{word,kana}:
+      善行,ぜんこう
+      天使,てんし
+      いい子,いいこ
+  - emoji: 😈
+    feelings[1]{word,kana}:
+      いたずら心,いたずらごころ
+    scenes[2]{word,kana}:
+      小悪魔,こあくま
+      わるだくみ,""
+  - emoji: 🙃
+    feelings[2]{word,kana}:
+      皮肉,ひにく
+      やけくそ,""
+    scenes[1]{word,kana}:
+      逆さ,さかさ
+  - emoji: 🥲
+    feelings[2]{word,kana}:
+      強がり,つよがり
+      じーん,""
+    scenes[1]{word,kana}:
+      泣き笑顔,なきえがお
+  - emoji: 😋
+    feelings[1]{word,kana}:
+      おいしい,""
+    scenes[2]{word,kana}:
+      ごはん,""
+      舌つづみ,したつづみ
+  - emoji: 🥰
+    feelings[2]{word,kana}:
+      しあわせ,""
+      ほっこり,""
+    scenes[1]{word,kana}:
+      愛されてる,あいされてる
+  - emoji: 😩
+    feelings[1]{word,kana}:
+      疲れた,つかれた
+    scenes[2]{word,kana}:
+      ぐったり,""
+      もう無理,もうむり
+  - emoji: 😔
+    feelings[1]{word,kana}:
+      落ち込み,おちこみ
+    scenes[2]{word,kana}:
+      反省,はんせい
+      しゅん,""
+  - emoji: 😒
+    feelings[1]{word,kana}:
+      不満,ふまん
+    scenes[2]{word,kana}:
+      じと目,じとめ
+      しらけ,""
+  - emoji: 😮‍💨
+    feelings[2]{word,kana}:
+      ひと安心,ひとあんしん
+      疲労,ひろう
+    scenes[1]{word,kana}:
+      ため息,ためいき
+  - emoji: 🤥
+    feelings: []
+    scenes[3]{word,kana}:
+      うそ,""
+      ごまかし,""
+      鼻が伸びる,はながのびる
+  - emoji: 🫨
+    feelings: []
+    scenes[3]{word,kana}:
+      震える,ふるえる
+      激震,げきしん
+      がくがく,""
+  - emoji: 🤪
+    feelings: []
+    scenes[3]{word,kana}:
+      はちゃめちゃ,""
+      ふざけ,""
+      テンション高い,てんしょんたかい
+  - emoji: 😺
+    feelings[1]{word,kana}:
+      上機嫌,じょうきげん
+    scenes[2]{word,kana}:
+      ねこ,""
+      にゃー,""

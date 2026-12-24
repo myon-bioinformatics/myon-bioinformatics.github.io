@@ -189,6 +189,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
