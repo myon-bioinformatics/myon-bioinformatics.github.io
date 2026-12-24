@@ -1901,6 +1901,553 @@ ui-mock:
       selected: 1
 ```
 
+
+#### スマホの会話・添付・動画のコメント欄（UI設計の見本）
+
+実際の画面や利用者の会話ではなく、吹き出し・添付候補・処理状態・返信関係の構造を試す架空のモックです。図内のアイコンはボタンではなく、添付・送信・再生・返信を実行しません。背景色は現在の表示テーマに従います。
+
+会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表し、入力欄の外に返信状態を置きます。
+
+```toon
+frames:
+  title: スマホの会話と添付候補
+  guide: true
+  frames[2]:
+    - label: 会話を表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 相談室 ☎
+        parts[6]:
+          - kind: bubble
+            side: right
+            text: この図の見方を教えて
+          - kind: text
+            text: 既読
+            look: muted
+          - kind: bubble
+            text: 横軸は時刻、縦軸は観測値です。
+          - kind: chip
+            text: ♥ リアクション
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: nav
+            items[3]{label,icon}:
+              ホーム,🏠
+              会話,💬
+              一覧,▦
+            selected: 2
+      note: 送受信を左右に分け、受信した文章とリアクションを区別する。
+    - label: 添付を準備
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 相談室 ☎
+        parts[6]:
+          - kind: bubble
+            text: 観測グラフを添付すると説明しやすくなります。
+          - kind: image
+            art: ▦
+            text: 添付候補・架空の観測図
+          - kind: chip
+            text: × 添付候補を外す
+          - kind: input
+            icon: ＋
+            text: 図について質問する
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ↑ 送信,accent
+          - kind: text
+            text: 未送信の下書き
+            look: muted
+      note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
+```
+
+長くかかる処理には、アバターを示す記号の下に実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
+
+```toon
+frames:
+  title: 作業中の会話・下部表示の切替案
+  guide: true
+  frames[2]:
+    - label: キーボード表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 🤖 相談室 ☎
+        parts[9]:
+          - kind: chip
+            text: 🤖 アシスタント・資料を確認中
+          - kind: bubble
+            side: right
+            text: 参照資料を整理して
+          - kind: bubble
+            text: …
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ■ 停止,accent
+          - kind: buttons
+            items[3]{label,tone}:
+              あ,neutral
+              か,neutral
+              さ,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              た,neutral
+              な,neutral
+              は,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ま,neutral
+              や,neutral
+              ら,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ABC,neutral
+              わ,neutral
+              ⌫,neutral
+      note: 入力中はかなキーの見本。状態と停止の位置は動かさない。
+    - label: 下部ナビ表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 🤖 相談室 ☎
+        parts[6]:
+          - kind: chip
+            text: 🤖 アシスタント・資料を確認中
+          - kind: bubble
+            side: right
+            text: 参照資料を整理して
+          - kind: bubble
+            text: …
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ■ 停止,accent
+          - kind: nav
+            items[5]{label,icon}:
+              会話,💬
+              資料,📄
+              ヒント,💡
+              タスク,✅
+              一覧,▦
+            selected: 1
+      note: キーボードを閉じても同じ実行中の表示・停止を残す。下部ナビは図としてだけ描く。
+```
+
+動画の見本は同じ枠の中に映像・再生位置・コメント欄を置きます。返信の所属は矢印と本文で明示した簡略図です。実際の返信ツリー、動画や音声、時刻リンクはこのモックでは実装しません。
+
+```toon
+ui-mock:
+  title: 動画と返信コメントの見本
+  chrome: phone
+  window_title: 🎬 学習動画
+  parts[8]:
+    - kind: image
+      art: ▶
+      text: 架空の解説動画
+    - kind: slider
+      value: 65
+      text: 03:15 / 05:00
+    - kind: buttons
+      items[3]{label,tone}:
+        ⏮,neutral
+        ▶,accent
+        ⏭,neutral
+    - kind: divider
+      text: コメント ✕
+    - kind: segments
+      items[2]: 人気順,新着順
+      selected: 1
+    - kind: rows
+      items[2]{text,icon,note}:
+        "03:10 図の意味が分かりました",👤,親コメント
+        ↳ 軸の単位を確認するとよいですね,👤,上のコメントへの返信
+    - kind: chip
+      text: 👍 4　💬 1
+    - kind: input
+      icon: ＋
+      text: コメントを書く
+```
+
+#### 科学・編集工房の設計例
+
+次の図は既存のTOONで描く構想例で、実稼働の画面、計算結果、外部サービスの実装状況を保証するものではない。図中の入力・再生・コピーなどは操作できない。棒人間の姿勢・丸顔・配色の例は後述の「歩行姿勢のプレビュー」と同じ座標線画を使う。
+
+計算や取得を共通化する前後は、`diagram` の同じ分岐を並べると担当処理の数を比較できる。RGBから輝度への変換や投影の数学的正しさは別途検証する。
+
+```toon
+diagram:
+  title: 変更前・投影別に輝度計算する模式図
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[7]{id,label,tone}:
+    rgb,元画像,info
+    a,輝度計算,danger
+    b,輝度計算,danger
+    c,輝度計算,danger
+    scan,走査線,info
+    region,領域投影,info
+    angles,多角度投影,info
+  rows[3]:
+    - [1]: rgb
+    - [3]: a,b,c
+    - [3]: scan,region,angles
+  edges[6]{source,target}:
+    rgb,a
+    rgb,b
+    rgb,c
+    a,scan
+    b,region
+    c,angles
+```
+
+```toon
+diagram:
+  title: 変更後・共通輝度を投影へ渡す模式図
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[5]{id,label,tone}:
+    rgb,元画像,info
+    luma,共通輝度波形,success
+    scan,走査線,info
+    region,領域投影,info
+    angles,多角度投影,info
+  rows[3]:
+    - [1]: rgb
+    - [1]: luma
+    - [3]: scan,region,angles
+  edges[4]{source,target}:
+    rgb,luma
+    luma,scan
+    luma,region
+    luma,angles
+```
+
+波形と入力パネルの見取り図。折れ線の値は描画確認用の架空の無音データであり、音声や周波数の実測・合成ではない。キーや位相・振幅の表示だけを試す。
+
+```toon
+ui-mock:
+  title: 波形と入力パネルの見本
+  chrome: plain
+  parts[9]:
+    - kind: buttons
+      items[3]{label,tone}:
+        音 OFF,neutral
+        保持,accent
+        リセット,neutral
+    - kind: image
+      text: 無音の波形模式図
+      lines[2]:
+        - [18]: 0,0,1,1,2,-1,3,2,4,-2,5,1,6,-1,7,2,8,0
+        - [18]: 0,0,1,0.4,2,-0.4,3,0.4,4,-0.4,5,0.4,6,-0.4,7,0.4,8,0
+    - kind: divider
+      text: キー入力（見本）
+    - kind: buttons
+      items[3]{label,tone}:
+        Q,neutral
+        W,neutral
+        E,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        A,neutral
+        S,accent
+        D,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        Z,neutral
+        X,neutral
+        C,neutral
+    - kind: divider
+      text: 位相・振幅
+    - kind: slider
+      text: 位相 50%
+      value: 50
+    - kind: slider
+      text: 振幅 50%
+      value: 50
+```
+
+シミュレーションはカテゴリ→実験→条件と観測という粒度を検討する。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
+
+```toon
+ui-mock:
+  title: シミュレーションのカテゴリ選択案
+  chrome: plain
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        🌊 物理,accent
+        🧪 化学,neutral
+        🧬 生命,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        🏦 経済,neutral
+        🧠 情報,neutral
+        🎲 確率,neutral
+    - kind: divider
+      text: 物理の実験候補
+    - kind: rows
+      items[3]{text,note}:
+        流体・水循環,▶
+        ばね・振子・力学,▶
+        波動・熱伝導,▶
+    - kind: text
+      text: 計算担当の候補：FFSS・SSIS
+      look: muted
+```
+
+水槽の液面を配置する見本は標準の `scene` レイヤーで描く。数値は水位の実測ではない。矢印と液面に続く共通の操作・観測パネルは別のUIモックで表す。
+
+```toon
+scene:
+  width: 380
+  height: 135
+  background: "#f2f6fa"
+  layers[11]:
+    - id: tank1
+      kind: rect
+      x: 16
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water1
+      kind: rect
+      x: 18
+      y: 30
+      w: 88
+      h: 78
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: tank2
+      kind: rect
+      x: 144
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water2
+      kind: rect
+      x: 146
+      y: 65
+      w: 88
+      h: 43
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: tank3
+      kind: rect
+      x: 272
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water3
+      kind: rect
+      x: 274
+      y: 88
+      w: 88
+      h: 20
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: arrow1
+      kind: arrow
+      x: 110
+      y: 56
+      w: 32
+      h: 12
+      fill: "#1d4ed8"
+      stroke: "#1d4ed8"
+      strokeWidth: 0
+    - id: arrow2
+      kind: arrow
+      x: 238
+      y: 56
+      w: 32
+      h: 12
+      fill: "#1d4ed8"
+      stroke: "#1d4ed8"
+      strokeWidth: 0
+    - id: label1
+      kind: text
+      x: 16
+      y: 113
+      w: 92
+      h: 20
+      text: 供給槽
+      fontSize: 13
+      fill: "#172554"
+    - id: label2
+      kind: text
+      x: 144
+      y: 113
+      w: 92
+      h: 20
+      text: 観測槽
+      fontSize: 13
+      fill: "#172554"
+    - id: label3
+      kind: text
+      x: 272
+      y: 113
+      w: 92
+      h: 20
+      text: 回収槽
+      fontSize: 13
+      fill: "#172554"
+```
+
+```toon
+ui-mock:
+  title: シミュレーション共通操作案
+  chrome: plain
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        📂 開く,neutral
+        💾 保存,neutral
+        ↩ 戻す,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        ▶ 再生,accent
+        Ⅱ 停止,neutral
+        ⏭ 次へ,neutral
+    - kind: segments
+      items[4]: 2D,3D,履歴,文書
+      selected: 1
+    - kind: rows
+      items[3]{text,note}:
+        実験条件,パラメータ
+        観測結果,保存則・解析解との差
+        提供元,計算と描画
+    - kind: text
+      text: 時間のない実験には再生を置かない
+      look: muted
+```
+
+ボトルネックの模式図。初期滞留0台、14秒間に流入6台/秒・通過上限4台/秒を一定と仮定した単純な収支例。流入84台、流出56台、滞留28台、通過率約67%で、台数保存は84 = 56 + 28。実交通の観測値ではない。
+
+```toon
+diagram:
+  title: 流入・滞留・流出のモデル
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[3]{id,label,tone,note}:
+    in,流入,info,84台
+    queue,滞留,warning,28台
+    out,流出,success,56台
+  rows[1]:
+    - [3]: in,queue,out
+  edges[2]{source,target,label}:
+    in,queue,6台/秒
+    queue,out,4台/秒
+```
+
+```toon
+ui-mock:
+  title: 流入と通過上限の観測パネル
+  chrome: plain
+  parts[5]:
+    - kind: slider
+      text: 流入 6台/秒（上限10）
+      value: 60
+    - kind: slider
+      text: 通過上限 4台/秒（上限10）
+      value: 40
+    - kind: stats
+      items[3]{label,value}:
+        滞留,28台
+        通過率,約67%
+        状態,滞留あり
+    - kind: chip
+      text: 台数保存 84 = 56 + 28
+    - kind: text
+      text: 14秒後・初期滞留0台・一定流入の模式値
+      look: muted
+```
+
+画像工房のレイヤーと選択を説明する見本。標準の座標図を作り、選択枠は破線ではなく枠線・四隅で簡略表示する。実際のキャンバスの編集機能とは別である。
+
+```toon
+ui-mock:
+  title: 画像編集の選択と共通操作案
+  chrome: window
+  window_title: 画像工房
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        📂 開く,neutral
+        💾 保存,neutral
+        📋 コピー,neutral
+    - kind: image
+      text: 風景のレイヤーと選択枠（線画）
+      lines[4]:
+        - [6]: 0,0,3,3,6,0
+        - [6]: 3,0,7,2,10,0
+        - [10]: 0.5,0.5,0.5,3.5,5.5,3.5,5.5,0.5,0.5,0.5
+        - [4]: 0,0,10,0
+      dots[5]:
+        - [3]: 8,3,0.4
+        - [3]: 0.5,0.5,0.08
+        - [3]: 0.5,3.5,0.08
+        - [3]: 5.5,3.5,0.08
+        - [3]: 5.5,0.5,0.08
+    - kind: buttons
+      items[3]{label,tone}:
+        T 文字,neutral
+        図形,neutral
+        画像,neutral
+    - kind: rows
+      items[2]{text,note}:
+        選択中の図形,上のレイヤー
+        背景,下のレイヤー
+    - kind: buttons
+      items[2]{label,tone}:
+        ↩ 元に戻す,neutral
+        重ね順,accent
+```
+
+成果物ごとの共通メニュー切り替えは `menu` で候補を示し、選択後の対応形式を一覧にする。追加候補も含むデザイン案で、すべての形式が現行で使えるという意味ではない。
+
+```toon
+ui-mock:
+  title: 共通ヘッダー・成果物メニュー案
+  chrome: window
+  window_title: 共通ヘッダー
+  parts[4]:
+    - kind: menu
+      items[5]: 📝 文書生成,🖼 画像・スライド,🎞 動画・GIF,🎵 音楽,⚙ サイト設定
+      selected: 2
+    - kind: divider
+      text: 画像の入出力候補
+    - kind: rows
+      items[3]{text,note}:
+        開く,画像・編集原稿
+        保存,PNG・SVG・TOON
+        コピー,画像・Base64
+    - kind: text
+      text: 選択した成果物に必要な操作だけを表示する構想
+      look: muted
+```
+
+
 `chrome: browser` はアドレス欄つきのブラウザです。現在地（`breadcrumb`）、数値のタイル（`stats`）、表（`table`、1行目が見出し）、ページ送り（`pagination`）の例です。
 
 ```toon
@@ -3526,6 +4073,33 @@ tokyo[2]{name,text}:
 | 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
 | 📤 共有 | サイドの ⋯ に地点リンク、Google・Apple の URL、共有テキスト、地点の共有が並ぶ |
 
+### 地点から共有する（モック）
+
+説明図です。緯度・経度と地点名を確認し、実際の地点の共有は ⋯ から行います。
+
+```toon
+"ui-mock":
+  title: 地点の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[5]:
+    - kind: field
+      label: 地点名
+      text: 東京駅
+    - kind: field
+      label: 緯度・経度
+      text: "35.681,139.767"
+    - kind: chip
+      text: 📌 ピン留め
+    - kind: rows
+      items[2]{text,note}:
+        Apple Maps,共有URL
+        Google Maps,共有URL
+    - kind: buttons
+      items[1]{label,tone}:
+        ⋯ この画面の操作,accent
+```
+
 ## 💡 ヒント
 
 ```toon
@@ -3555,6 +4129,30 @@ app: worlds
 | 🚶 歩く | 矢印キー / WASD で歩く。人・落ちもの・宝箱・魔物はクリックでも近づける |
 | 📜 ⚔️ | 冒険手帳でクエスト・実績・図鑑・装備を見る。⚔️ 探索で周りの魔物をさがして戦う |
 | 📖 | 攻略ガイドで、探索の巻物をいつ使うか、戦闘でぼうぎょと薬草のどちらを先にするか |
+
+### エリアと階を移る（モック）
+
+説明図です。ワールド内部の場所と、別エリア・階への移動を区別します。
+
+```toon
+"ui-mock":
+  title: ワールド移動の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[3]:
+    - kind: breadcrumb
+      items[3]: 🌍 ワールド,大阪,この階
+    - kind: rows
+      items[3]{text,note}:
+        🛗 エリア・階,別の空間へ
+        📍 この階の場所,選んで歩く
+        📜 冒険手帳,進み具合を確認
+    - kind: nav
+      items[3]{label,icon}:
+        主人公,🧑
+        持ち物,🎒
+        設定,🕹️
+```
 
 ## 💡 ヒント
 
@@ -3590,6 +4188,55 @@ app: pdf-studio
 | 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
 | 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
 
+### 枠線と様式の切替（モック）
+
+見本の切替で表示の違いを確認できます。図は操作の説明用で、実際の帳票や入力欄ではありません。
+
+```toon
+frames:
+  title: 枠線と様式の見取り図
+  guide: true
+  frames[2]:
+    - label: 枠線のみ
+      "ui-mock":
+        title: 枠線だけ
+        chrome: window
+        window_title: 操作の見取り図
+        parts[3]:
+          - kind: segments
+            items[2]: 枠線のみ,枠＋様式
+            selected: 1
+          - kind: table
+            rows[3]:
+              - [2]: "",""
+              - [2]: "",""
+              - [2]: "",""
+          - kind: text
+            text: 項目名や記入値は表示しない
+            look: muted
+      note: 座標の原本とページ順はそのまま。
+    - label: 枠＋様式
+      "ui-mock":
+        title: 項目名と値
+        chrome: window
+        window_title: 操作の見取り図
+        parts[4]:
+          - kind: segments
+            items[2]: 枠線のみ,枠＋様式
+            selected: 2
+          - kind: field
+            label: 氏名（項目名は固定）
+            text: 見本の値
+          - kind: field
+            label: 住所（未入力）
+            text: ""
+            note: 印刷では空欄
+          - kind: buttons
+            items[1]{label,tone}:
+              PDF（印刷）,accent
+      note: 項目名と記入値を分離し、未入力の仮表示は印刷しません。
+```
+
 ## 💡 ヒント
 
 ```toon
@@ -3619,6 +4266,34 @@ app: slide-studio
 | 🆕 📥 📤 | 新しく作る・取り込む・書き出す（PNG・SVG・PPTX） |
 | 🔽 🔄 🔼 🎛️ 🔲 | 縮小・元の大きさ・拡大、詳細設定、グリッド |
 | 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、画像に重ねる |
+
+### スライドとレイヤーの関係（モック）
+
+説明図です。実際の編集は工房のキャンバスと操作ボタンで行います。
+
+```toon
+"ui-mock":
+  title: スライド編集の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[4]:
+    - kind: rows
+      items[2]{text,icon,note}:
+        1枚目,📄,編集対象
+        2枚目,📄,別スライド
+    - kind: image
+      art: 🔷
+      text: 選択中のスライド
+    - kind: rows
+      items[2]{text,note}:
+        文字,上のレイヤー
+        図形,下のレイヤー
+    - kind: rows
+      items[3]{text,icon}:
+        重ね順,⬆
+        複製,⧉
+        書き出す,💾
+```
 
 ## 💡 ヒント
 
@@ -3658,6 +4333,36 @@ words[5]{name,text}:
 | 保存・コピー | 💾 で CSV・Excel・行列 JSON を保存し、📋 で CSV・Markdown 表をコピー。CSV は表示順の計算値、Excel・行列 JSON は元の行列順の数式とラベルを保持（A1 は Excel の B2） |
 
 設定と入力はこのブラウザに一時保存するだけで、外へは送りません。
+
+### 原本の式と表示値（モック）
+
+説明図です。式は数値の表示に置き換えず、原稿に保持します。
+
+```toon
+"ui-mock":
+  title: 式と値の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[5]:
+    - kind: table
+      rows[2]:
+        - [3]: A,B,C
+        - [3]: "2","3","5"
+    - kind: field
+      label: C1 の原本
+      text: =A1+B1
+      note: 表示値は5
+    - kind: segments
+      items[2]: 値の配色,セルの塗り
+      selected: 1
+    - kind: text
+      text: セルを塗っても値と式は変わらない
+      look: muted
+    - kind: buttons
+      items[2]{label,tone}:
+        TOON,accent
+        CSV,neutral
+```
 
 ## 💡 ヒント
 
@@ -3706,6 +4411,33 @@ words[15]{name,text}:
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
+### 頂点と面の関係（モック）
+
+説明図です。三角形の3頂点は表の0始まりの添字で指定し、プレビュー更新で反映します。
+
+```toon
+"ui-mock":
+  title: 三角形の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[4]:
+    - kind: table
+      rows[4]:
+        - [4]: 添字,x,y,z
+        - [4]: "0","0","0","0"
+        - [4]: "1","1","0","0"
+        - [4]: "2","0","1","0"
+    - kind: field
+      label: "面 i,j,k"
+      text: "0,1,2"
+    - kind: buttons
+      items[1]{label,tone}:
+        プレビュー更新,accent
+    - kind: image
+      art: 🔺
+      text: 立体プレビュー（概念図）
+```
+
 ## 💡 ヒント
 
 ```toon
@@ -3739,6 +4471,34 @@ app: chat
 | ⌨️ もしかして | コマンドを打ち間違えると、近いものを出す |
 | 🧾 テスト結果 | JUnit XML を貼るか選ぶと、前の回と比べて相談できる |
 | 💾 📂 | やりとりの記録を JSON で保存・読み込み |
+
+### 例を入力してから送る（モック）
+
+説明図です。機能・オプションから例を選んでも入力欄が埋まるだけで、自動送信やモデル起動はしません。
+
+```toon
+"ui-mock":
+  title: コマンド選択の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[5]:
+    - kind: select
+      text: 🧰 機能・オプション
+      items[1]: /ask
+    - kind: radio
+      items[4]: 通常,判定のみ,NLIなし,Qwen軽量試行
+      selected: 1
+    - kind: field
+      label: 入力欄
+      text: /ask 質問
+    - kind: buttons
+      items[2]{label,tone}:
+        入力欄へ,accent
+        送信,neutral
+    - kind: text
+      text: 送信するまでは下書き
+      look: muted
+```
 
 ## 💡 ヒント
 
@@ -3924,6 +4684,32 @@ words[149]{name,text}:
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
+
+### 原稿からタイムラインへ（モック）
+
+説明図です。原稿の見出しと図から作ったコマをタイムラインで確認し、必要な形式だけ書き出します。
+
+```toon
+"ui-mock":
+  title: タイムラインの見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[4]:
+    - kind: stepper
+      items[4]: 原稿,コマにする,プレビュー,書き出す
+      selected: 3
+    - kind: rows
+      items[3]{text,note}:
+        🗣️ 読み上げ,プレビュー
+        💿 効果音,開始位置を指定
+        🎞 GIF・画像,表示時間を指定
+    - kind: buttons
+      items[2]{label,tone}:
+        ▶ プレビュー,accent
+        ■ 停止,neutral
+    - kind: chip
+      text: 💾 WebM / GIF
+```
 
 ## 💡 ヒント
 
@@ -4559,6 +5345,33 @@ song:
 | 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
+### 全体とトラックの設定（モック）
+
+説明図です。全体設定と個々のトラックの見た目を区別し、再生は実際の工房で押したときだけ行います。
+
+```toon
+"ui-mock":
+  title: トラック設定の見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[4]:
+    - kind: select
+      text: 🎨 見た目
+      items[2]: 🌐 全体,トラック
+    - kind: rows
+      items[2]{text,note}:
+        全体,既定の色・書体・大きさ
+        トラック,上書きする設定だけ
+    - kind: buttons
+      items[3]{label,tone}:
+        ▶ 再生,accent
+        ■ 停止,neutral
+        💾 TOON,neutral
+    - kind: text
+      text: 書かない設定は全体から引き継ぐ
+      look: muted
+```
+
 ## 💡 ヒント
 
 ```toon
@@ -4690,6 +5503,33 @@ abbr[6]{name,text}:
 | 🔗 | 候補線（推定した相互作用）を出す・消す |
 
 候補線と原子間の関係は座標から計算した候補で、結合の確定ではありません。
+
+### 端末内ファイルと外部取得（モック）
+
+説明図です。ファイルを開く操作と、PDB IDで外部から取り寄せる操作は別です。
+
+```toon
+"ui-mock":
+  title: 分子ビューアの見取り図
+  chrome: window
+  window_title: 操作の見取り図
+  parts[5]:
+    - kind: tabs
+      items[2]: 📂 ファイル,🔎 PDB ID
+      selected: 1
+    - kind: chip
+      text: 端末内のファイル
+    - kind: image
+      art: ⚛️
+      text: 構造プレビュー（概念図）
+    - kind: buttons
+      items[2]{label,tone}:
+        📏 計測,accent
+        🔗 候補線,neutral
+    - kind: text
+      text: 候補線は結合の確定ではない
+      look: muted
+```
 
 ## 💡 ヒント
 
@@ -4886,6 +5726,55 @@ judge:
 | 🗑️ | そのカードを消す |
 | 📜 TOON にする | 種類・名前・時刻・寸法・切り取りと、PDF ではページごとの文字レイヤーを TOON で出す（画像そのものは入れない） |
 | ⚖️ 資料の行を判定 | 押したときだけ読む。テキストと HTML は行を判定し、画像と PDF はモデルが書き写してから行を判定する |
+
+### 根拠検索と行の判定（モック）
+
+説明図です。検索の送信と端末内の判定は別の操作です。候補や結果は例示であり、実際の検索結果ではありません。
+
+```toon
+frames:
+  title: 根拠を探す・資料を判定する
+  guide: true
+  frames[2]:
+    - label: 概念候補を選ぶ
+      "ui-mock":
+        title: 選んだ概念だけ検索
+        chrome: window
+        window_title: 操作の見取り図
+        parts[4]:
+          - kind: field
+            label: 質問
+            text: 資料Aと資料Bの違い
+          - kind: rows
+            items[3]{text,note}:
+              比較対象,選択
+              適用条件,選択
+              別の候補,未選択
+          - kind: buttons
+            items[1]{label,tone}:
+              🔎 根拠を探す,accent
+          - kind: text
+            text: MCP検索は外部通信
+            look: muted
+      note: 取得した出典と未取得を区別します。
+    - label: 行を判定する
+      "ui-mock":
+        title: 端末内の判定
+        chrome: window
+        window_title: 操作の見取り図
+        parts[3]:
+          - kind: rows
+            items[2]{text,note}:
+              資料A,読み取り済み
+              資料B,未判定
+          - kind: buttons
+            items[1]{label,tone}:
+              ⚖️ 資料の行を判定,accent
+          - kind: text
+            text: 取り消し・失敗・未実行は完了と区別
+            look: muted
+      note: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。
+```
 
 ## 💡 ヒント
 

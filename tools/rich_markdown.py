@@ -2506,8 +2506,17 @@ def help_parts(ui, text, key):
         title = title.strip()
         if mark == "❓":
             fragment = render_fragment(body, build_time={}).strip()
+            # Standalone mock sheets may be hosted inside Ironmate's strict-CSP frame.
+            # Move only an exact, provider-owned stylesheet into the host part;
+            # PSWB add_part registers its hash without allowing inline styles.
+            import ascii_artist as aa
+            mock_css = aa.figure_css("ui-mock")
+            embedded = f"<style>{mock_css}</style>"
+            shared_mock_css = mock_css if embedded in fragment else ""
+            if shared_mock_css:
+                fragment = fragment.replace(embedded, "")
             sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
-            sheet["css"] += studio_css(fragment)
+            sheet["css"] += studio_css(fragment) + shared_mock_css
             parts.append(sheet)
         else:
             fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)
