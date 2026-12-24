@@ -668,6 +668,35 @@ def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, width, theme):
+    """The handbook's design sketches are inert, with native frames navigation."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word'")
+    choose(page, COLOURS, theme)
+    article = page.locator("#rich-markdown-document")
+    expect(article).to_be_visible()
+    guide = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="会話を表示／☰ 相談室"]'))
+    expect(guide).to_have_count(1)
+    figures = guide.locator(".aa-mock")
+    expect(figures.nth(0)).to_be_visible()
+    expect(figures.nth(1)).to_be_hidden()
+    guide.get_by_role("radio").nth(1).click()
+    expect(figures.nth(0)).to_be_hidden()
+    expect(figures.nth(1)).to_be_visible()
+    expect(figures.nth(1)).to_contain_text("未送信の下書き")
+    progress = article.locator('figure[aria-label^="スマホの処理中チャット／"]')
+    reply = article.locator('figure[aria-label^="動画と返信コメントの見本／"]')
+    expect(progress).to_contain_text("資料を確認中")
+    expect(reply).to_contain_text("上のコメントへの返信")
+    for figure in (figures.nth(1), progress, reply):
+        expect(figure).to_be_visible()
+        expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
+        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
     """Select a mock panel, not the drawn controls of the real workshop."""
     errors = []

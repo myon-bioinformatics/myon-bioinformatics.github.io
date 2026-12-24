@@ -1901,6 +1901,142 @@ ui-mock:
       selected: 1
 ```
 
+
+#### スマホの会話・添付・動画のコメント欄（UI設計の見本）
+
+実際の画面や利用者の会話ではなく、吹き出し・添付候補・処理状態・返信関係の構造を試す架空のモックです。図内のアイコンはボタンではなく、添付・送信・再生・返信を実行しません。背景色は現在の表示テーマに従います。
+
+会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表し、入力欄の外に返信状態を置きます。
+
+```toon
+frames:
+  title: スマホの会話と添付候補
+  guide: true
+  frames[2]:
+    - label: 会話を表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 相談室 ☎
+        parts[6]:
+          - kind: bubble
+            side: right
+            text: この図の見方を教えて
+          - kind: text
+            text: 既読
+            look: muted
+          - kind: bubble
+            text: 横軸は時刻、縦軸は観測値です。
+          - kind: chip
+            text: ♥ リアクション
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: nav
+            items[3]{label,icon}:
+              ホーム,🏠
+              会話,💬
+              一覧,▦
+            selected: 2
+      note: 送受信を左右に分け、受信した文章とリアクションを区別する。
+    - label: 添付を準備
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 相談室 ☎
+        parts[6]:
+          - kind: bubble
+            text: 観測グラフを添付すると説明しやすくなります。
+          - kind: image
+            art: ▦
+            text: 添付候補・架空の観測図
+          - kind: chip
+            text: × 添付候補を外す
+          - kind: input
+            icon: ＋
+            text: 図について質問する
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ↑ 送信,accent
+          - kind: text
+            text: 未送信の下書き
+            look: muted
+      note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
+```
+
+長くかかる処理には、何を実行中かを示す状態表示を付けます。割合が分からない場合は数字を推測せず、会話と区別した状態ラベルにします。かな入力中の配列も3列の絵で示します（実際のキーボードは端末が提供します）。
+
+```toon
+ui-mock:
+  title: スマホの処理中チャット
+  chrome: phone
+  window_title: ☰ 相談室
+  parts[8]:
+    - kind: bubble
+      side: right
+      text: 参照資料を整理して
+    - kind: chip
+      text: 🔄 資料を確認中
+    - kind: bubble
+      text: 確認できた資料から整理します。
+    - kind: input
+      icon: ＋
+      text: 続けて質問
+    - kind: buttons
+      items[2]{label,tone}:
+        ■ 停止,neutral
+        🎙 入力,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        あ,neutral
+        か,neutral
+        さ,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        た,neutral
+        な,neutral
+        は,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        ま,neutral
+        や,neutral
+        ら,neutral
+```
+
+動画の見本は同じ枠の中に映像・再生位置・コメント欄を置きます。返信の所属は矢印と本文で明示した簡略図です。実際の返信ツリー、動画や音声、時刻リンクはこのモックでは実装しません。
+
+```toon
+ui-mock:
+  title: 動画と返信コメントの見本
+  chrome: phone
+  window_title: 🎬 学習動画
+  parts[8]:
+    - kind: image
+      art: ▶
+      text: 架空の解説動画
+    - kind: slider
+      value: 65
+      text: 03:15 / 05:00
+    - kind: buttons
+      items[3]{label,tone}:
+        ⏮,neutral
+        ▶,accent
+        ⏭,neutral
+    - kind: divider
+      text: コメント ✕
+    - kind: segments
+      items[2]: 人気順,新着順
+      selected: 1
+    - kind: rows
+      items[2]{text,icon,note}:
+        "03:10 図の意味が分かりました",👤,親コメント
+        ↳ 軸の単位を確認するとよいですね,👤,上のコメントへの返信
+    - kind: chip
+      text: 👍 4　💬 1
+    - kind: input
+      icon: ＋
+      text: コメントを書く
+```
+
 `chrome: browser` はアドレス欄つきのブラウザです。現在地（`breadcrumb`）、数値のタイル（`stats`）、表（`table`、1行目が見出し）、ページ送り（`pagination`）の例です。
 
 ```toon
