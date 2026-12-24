@@ -651,8 +651,8 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
-    # as written only: the 3D ones (grid-height, xyz, structure), the moving GIFs, and range-screen (its row labels are cut in a still image)
-    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure', 'range-screen'}, offered - kinds
+    # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
+    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure'}, offered - kinds
     shown = rich.render_fragment(part, build_time={}, heading_ids=True)
     assert 'language-toon' not in shown and 'rich-fence-error' not in shown
     for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):
@@ -1981,7 +1981,7 @@ globalThis.Worker = class extends EventTarget {
 };
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
-  warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
+  warm(offer) { this.offer = offer; }, bubble(role, payload) { this.lastBubble = payload.text; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
   detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
 const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
@@ -2004,6 +2004,19 @@ await import("./chat.mjs");
 await settled();
 assert.equal(autoWarmSwitch.checked, false);
 assert.match(privacy.textContent, /推論サーバーへ送信しません/);
+let confirms = 0;
+globalThis.confirm = () => { confirms++; return false; };
+chat.busy = true;
+autoWarmSwitch.checked = true;
+autoWarmSwitch.dispatchEvent(new Event("change"));
+assert.equal(autoWarmSwitch.checked, false);
+assert.equal(confirms, 0);
+assert.match(chat.lastBubble, /処理中はモデルの自動準備を開始できません/);
+chat.busy = false;
+autoWarmSwitch.checked = true;
+autoWarmSwitch.dispatchEvent(new Event("change"));
+assert.equal(confirms, 1); // idle retries the actual consent, not a latched autoStarted flag
+assert.equal(autoWarmSwitch.checked, false);
 assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
 assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
 assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);

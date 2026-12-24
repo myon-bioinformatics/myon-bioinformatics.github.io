@@ -2165,9 +2165,8 @@ contact-distance:
 
 #### `range-screen`：範囲のふるい分けの記録（PythDRagoras の記録）
 
-`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。止まった図では左の見出しが切れるので、ここには原稿だけ載せます。
+`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。
 
-````markdown
 ```toon
 range-screen:
   report:
@@ -2205,7 +2204,6 @@ range-screen:
         violated_hard[0]:
         outside_typical[0]:
 ```
-````
 
 #### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
 
@@ -4591,7 +4589,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[211]:
+words[213]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -4936,6 +4934,10 @@ words[211]:
     text: "🔥 次回から自動準備"
   - name: "script_warm_switch_en"
     text: "🔥 Prepare automatically next time"
+  - name: "script_warm_busy"
+    text: "⏳ 処理中はモデルの自動準備を開始できません。終了後に機能・オプションからもう一度選んでください。"
+  - name: "script_warm_busy_en"
+    text: "⏳ Model preparation cannot start while processing. Try again from Functions & options when finished."
   - name: "script_warm_frugal"
     text: " · ⚠️ いまはデータ節約中か低速回線"
   - name: "script_warm_frugal_en"

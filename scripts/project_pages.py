@@ -1437,8 +1437,16 @@ const refreshWarmLabels = () => {
 refreshWarmLabels(); document.addEventListener("ui-lang", refreshWarmLabels);
 let autoStarted = false;
 autoWarmSwitch.checked = readWarm() === "ready";
+const warmBusy = () => liteWorking || judgeWarming || chat.busy;
+const deferWarm = () => {
+  // A busy attempt must not present a saved opt-in or suppress a later idle attempt.
+  const saved = readWarm();
+  autoWarmSwitch.checked = saved === "ready" || (saved === "pending" && judgeWarming);
+  chat.bubble("bot",{text:say("script_warm_busy")});
+};
 async function runWarm(){
-    if (liteWorking || judgeWarming || chat.busy) return;
+    if (warmBusy()) {deferWarm();return;}
+    autoStarted = true;
     judgeWarming = true;
     autoWarmSwitch.checked = true;
     saveWarm("pending");
@@ -1480,18 +1488,18 @@ async function runWarm(){
 }
 const autoWarmAllowed = () => autoWarmSwitch.checked && readWarm() === "ready" && !generateAnswer.frugal() && (unknownMemory() || generateAnswer.plan().gb >= 1);
 const autoWarm = () => {
-  if (!talk.open || autoStarted || !autoWarmAllowed()) return;
-  autoStarted = true;
+  if (!talk.open || autoStarted || !autoWarmAllowed() || warmBusy()) return;
   chat.bubble("bot",{text:say("script_warm_auto_note")+say("script_warm_privacy")});
   runWarm();
 };
 if (!autoWarmAllowed()) chat.warm({ask:offerText,
   ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
-  run:()=>{autoStarted=true;return runWarm();}});
+  run:runWarm});
 autoWarmSwitch.addEventListener("change",()=>{
   if (!autoWarmSwitch.checked) {saveWarm("");return;}
+  if (warmBusy()) {deferWarm();return;}
   if (!globalThis.confirm(offerText[lang()==="ja"?"ja":"en"])) {autoWarmSwitch.checked=false;saveWarm("");return;}
-  autoStarted=true;runWarm();
+  runWarm();
 });
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
