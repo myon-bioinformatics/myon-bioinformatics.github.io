@@ -2051,7 +2051,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -2772,10 +2772,10 @@ blocks[9]:
     text: 見出しと本文をひとまとめにします。
 ```
 
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
 
 ```toon
-blocks[6]:
+blocks[7]:
   - type: face
     label: ふつうの顔
   - type: face
@@ -2787,6 +2787,9 @@ blocks[6]:
   - type: face
     wear[1]: hat-eyes
     label: 目深にかぶる
+  - type: face
+    wear[3]: glasses,brows,mustache
+    label: 変装
   - type: face
     wear[2]: sunglasses,cap
     colors:
@@ -3032,7 +3035,7 @@ slides[2]:
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -3153,7 +3156,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `wear`（`glasses`・`sunglasses`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
