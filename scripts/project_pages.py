@@ -1677,7 +1677,8 @@ def chat_sources() -> dict[str, str]:
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
-               **_rich().toon_sources()}                                   # 📦 the pinned TOON codec the manuscript is read with
+               **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
+               'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:
         spec = importlib.util.find_spec(name)
         if spec.submodule_search_locations:              # 📦 a package (errlib): every module of it, under its folder
@@ -1840,7 +1841,7 @@ def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
 
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
-    (observed JSON / JSONL paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
+    (observed JSON / JSONL / TOON paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
     shorthand compressor (talkcompress/) and the MAKIMONO code the page's MCP server runs (lab/: ``chat.LAB``).
     Repositories in commits without a scan error were fully listed."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
@@ -1859,7 +1860,7 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
             scan_errors[name] = 'truncated_tree'
             missed.append(f'⚠️ {name}: truncated_tree')
         commits[name] = commit
-        files += [[name, path, size] for path, size in blobs if path.lower().endswith(('.json', '.jsonl', '.ndjson'))]
+        files += [[name, path, size] for path, size in blobs if path.lower().endswith(('.json', '.jsonl', '.ndjson', '.toon'))]
         try:
             if name == 'MAKIMONO':                 # 🔌 the code the page's MCP server runs (chat.LAB), all or nothing
                 provider = _chat()
@@ -1900,7 +1901,7 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
     if guide:
         index['error_guide'] = guide
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 MAKIMONO {lab} · 🗂 TalkCompress {compressor}', *missed]
+    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL/TOON · 🔌 MAKIMONO {lab} · 🗂 TalkCompress {compressor}', *missed]
 
 
 # ── 🧰 道具 from other repositories (each card's ``build``: Ironmate's studios, the format lab, DRAgoWing's heatmap), built

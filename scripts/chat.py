@@ -7,7 +7,7 @@ ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRun
 resolved in uv.lock for pyproject.toml's pages group. The vendor-locked xprobe.py owns literal text matching, and
 ``mcp_inprocess.py`` provides the local MCP session; optional Wikipedia tools,
 PokéAPI readers and Jev routing are loaded from the lab commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
-written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL file of every active repository at its
+written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL / TOON file of every active repository at its
 commit, and the MAKIMONO code the MCP server runs. TalkCompress's shorthand compressor is fetched on first use.
 
 ``respond(text)`` → Markdown, ``reply_html(text)`` → HTML (markdown.py escapes raw HTML), ``configure(index, base)``
@@ -23,7 +23,6 @@ import argparse
 import contextlib
 import difflib
 import hashlib
-import importlib.util
 import io
 import json
 import re
@@ -48,6 +47,9 @@ mcp_inprocess = cli_args.load_vendored('mcp_inprocess', _MCP_SOURCE)
 _SEARCH_SOURCE = (_CHAT_SOURCE.parent.parent / 'vendor/xprobe.py'
                   if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('xprobe.py'))
 xprobe = cli_args.load_vendored('xprobe', _SEARCH_SOURCE)
+# 📜 Ironmate's TOON reader (parse_toon), which finds the pinned codec (toon_format) beside its ironlib folder
+toon = cli_args.load_vendored('chat_json_structure', _CHAT_SOURCE.parent.parent / 'vendor/ironlib/json_structure.py'
+                              if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('ironlib') / 'json_structure.py')
 
 OWNER = 'myon-bioinformatics'
 MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide
@@ -73,27 +75,6 @@ _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jscon
 # the help table, the parser, the page's
 # chips and its 📇 index come from COMMANDS, and the page writes the manuscript and the pinned TOON codec
 # next to this file in Pyodide.
-def _toon_codec():
-    """The pinned TOON codec (vendor/toon_format), admitted only from its reviewed place, as in rich_markdown."""
-    package = (_CHAT_SOURCE.parent.parent / 'vendor/toon_format/__init__.py'
-               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('toon_format') / '__init__.py')
-    module = sys.modules.get('toon_format')
-    if module is not None:
-        if Path(module.__file__).resolve() != package.resolve():
-            raise RuntimeError('unexpected TOON provider')
-        return module
-    spec = importlib.util.spec_from_file_location('toon_format', package,
-                                                  submodule_search_locations=[str(package.parent)])
-    module = importlib.util.module_from_spec(spec)
-    sys.modules['toon_format'] = module
-    try:
-        spec.loader.exec_module(module)
-    except BaseException:
-        sys.modules.pop('toon_format', None)
-        raise
-    return module
-
-
 class Command(NamedTuple):
     """💬 One command of the manuscript, read by name wherever it is used (help, parser, 📇 index, chips; #650)."""
     icon: str
@@ -116,7 +97,7 @@ def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, d
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
-    data = _toon_codec().loads(blocks[0], strict=True)
+    data = toon.parse_toon(blocks[0])
     if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds', 'words'}:
         raise ValueError('💬 the block is commands, typos, tools, kinds and words')
     commands = {}
@@ -737,7 +718,7 @@ def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
 
 
 def summarize(path: str, text: str) -> str:
-    """👀 JSON / JSONL as tables: top-level keys, the first records, and the size of a graph (nodes, edges, @graph)."""
+    """👀 JSON / JSONL / TOON as tables: top-level keys, the first records, and the size of a graph (nodes, edges, @graph)."""
     if path.lower().endswith(('.jsonl', '.ndjson')):
         records, bad = [], 0
         for line in text.splitlines():
@@ -749,9 +730,11 @@ def summarize(path: str, text: str) -> str:
         head = _kv([(WORDS['show_lines'], len(records)), *([(WORDS['show_bad_lines'], bad)] if bad else [])])
         return head + '\n\n' + _records(records)
     try:
-        data = json.loads(text)
+        data = toon.parse_toon(text) if path.lower().endswith('.toon') else json.loads(text)
     except json.JSONDecodeError as exc:
         return _say('show_bad_json', error=exc.msg, line=exc.lineno)
+    except ValueError as exc:                  # 📜 parse_toon's error names the line
+        return _say('show_bad_toon', error=exc)
     if isinstance(data, list):
         return _kv([(WORDS['show_array'], _say('show_count', n=len(data)))]) + '\n\n' + _records(data)
     if not isinstance(data, dict):
