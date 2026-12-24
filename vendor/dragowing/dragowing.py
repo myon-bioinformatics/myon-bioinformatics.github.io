@@ -805,10 +805,15 @@ def _legible(spec, trace, page, ink):
     beneath it ([trace index, "line" | "fill" | node index], colours read from ``spec`` as drawn). If any item's WCAG
     contrast is under 4.5 (AA, normal text) against the page, each thing under it alone or all of them stacked, the
     whole kind (every item alike) escalates one step at a time until it passes: ① colour #1a1a1a when no ink was
-    given (an ink is the document's own colour and stays), ② a halo in the page colour (plotly's textfont.shadow;
-    static_svg strokes it beneath), after which the page is what the text reads against. Bold or a larger size would
-    not lift a 12 px text's ratio (WCAG's large text starts at 18.66 px bold) and would outgrow the boxes the label
-    nudge measured, so the steps stop there. The textfont is the pass's own, redone for each page and ink (_ink)."""
+    given (an ink is the document's own colour and stays), ② a halo (text outline) weak → medium → strong, the weakest
+    that passes. The halo is white or black, whichever contrasts more with the text colour (figures are transparent, so
+    it comes from the text, not the page). Level k (1..3) is k rings of 8 shadows .75 px apart (blur .5 px per ring:
+    plotly's textfont.shadow; static_svg strokes a copy 1.5k px wide beneath) and counts as covering k / 3 of what
+    lies right around the glyph: the text is judged against the halo mixed at k / 3 over each of those colours, so
+    strong is the text against the halo alone, ≥ 4.58 for any colour (the mid grey's best of black or white): the steps
+    end there. Bold or a larger size would not lift a 12 px text's ratio (WCAG's large text starts at 18.66 px bold)
+    and would outgrow the boxes the label nudge measured. meta.halo (graph_figure's text_halo) fixes the level
+    instead, applied even where the text passes. The textfont is the pass's own, redone for each page and ink (_ink)."""
     trace.pop("textfont", None)
     color = ink or static_svg()._INK
 
@@ -824,19 +829,26 @@ def _legible(spec, trace, page, ink):
 
     unders = [[paint(*u) for u in under] for under in trace["meta"]["under"]]
 
-    def worst(color):
-        return min(_contrast(color, c) for under in unders for c in [page] + [
+    def halo(color):
+        return max(("#ffffff", "#000000"), key=lambda c: _contrast(color, c))
+
+    def worst(color, level=0):
+        return min(_contrast(color, _mix(halo(color), c, level / 3)) for under in unders for c in [page] + [
             _mix(hue, page, alpha) for hue, alpha in under] + [
             reduce(lambda bottom, top: _mix(top[0], bottom, top[1]), under, page)])
-    if worst(color) >= 4.5:
+    fixed = trace["meta"].get("halo")
+    if fixed is None and worst(color) >= 4.5:
         return
-    if ink is None and worst("#1a1a1a") > worst(color):
+    if worst(color) < 4.5 and ink is None and worst("#1a1a1a") > worst(color):
         color = "#1a1a1a"
         trace["textfont"] = {"color": color}
-        if worst(color) >= 4.5:
-            return
-    trace.setdefault("textfont", {})["shadow"] = ", ".join(f"{x}px {y}px 1px {page}" for x, y in
-                                                            ((1, 1), (-1, -1), (1, -1), (-1, 1)))
+    level = ("none", "weak", "medium", "strong").index(fixed) if fixed else next(
+        (k for k in range(3) if worst(color, k) >= 4.5), 3)
+    if level:
+        trace.setdefault("textfont", {})["shadow"] = ", ".join(
+            f"{round(.75 * ring * x, 2):g}px {round(.75 * ring * y, 2):g}px {.5 * ring:g}px {halo(color)}"
+            for ring in range(1, level + 1)
+            for x, y in ((1, 0), (0, 1), (-1, 0), (0, -1), (.7071, .7071), (-.7071, .7071), (-.7071, -.7071), (.7071, -.7071)))
 
 
 def _base_layout(**extra):
@@ -3109,7 +3121,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
                  layout=None, shell=None, edge_widths=None, node_size=None,
-                 legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None):
+                 legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None, text_halo=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3148,7 +3160,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     hue; the legend shows the hue itself.
     🔤 2D edge_labels also make the text legible: each node name and edge label records what its box covers (meta.under)
     and each kind escalates as a whole until WCAG AA 4.5:1 holds against the page and all of that: #1a1a1a (no ink
-    given), then a halo in the page colour (textfont.shadow) — see _legible; an ink re-judges it on its own page.
+    given), then the weakest halo (text outline: weak, medium, strong) in white or black, whichever is farther from
+    the text colour (textfont.shadow) — see _legible; an ink re-judges it on its own page. A kind that passes gets no
+    halo. text_halo ("none" | "weak" | "medium" | "strong"; default "auto") fixes the halo of both kinds instead, as
+    given, even where the text passes (needs 2D edge_labels).
     Omitted otherwise: no outline.
     🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
     Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
@@ -3197,6 +3212,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("node_size must be 2..32 px")
     if edge_opacity is not None and (type(edge_opacity) not in (int, float) or not 0 <= edge_opacity <= 1):
         raise ValueError("edge_opacity must be 0..1")
+    if text_halo not in (None, "auto", "none", "weak", "medium", "strong") or text_halo not in (None, "auto") and (
+            edge_labels is None or dims != 2):
+        raise ValueError("text_halo must be auto, none, weak, medium or strong, with 2D edge_labels")
     if edge_outline is None and edge_labels is not None and edge_opacity is None and dims == 2:
         edge_outline = "auto"   # 🖍️ labels to read: pale lines, their shape kept by a thin outline in their own hue
     elif edge_outline not in (None, "auto"):
@@ -3580,6 +3598,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         traces[-1]["meta"] = {"under": [under(box(p, text)) for p, text in zip(relation_points, texts)]}
         spec = {"data": traces}
         for trace in (marker_trace, traces[-1]):
+            if text_halo not in (None, "auto"):
+                trace["meta"]["halo"] = text_halo   # 🔤 fixed by the caller: _legible keeps it on every page
             _legible(spec, trace, "#ffffff", None)
     hidden = {"visible": False}
     brain_layout = layout == "brain"
