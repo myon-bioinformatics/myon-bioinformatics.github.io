@@ -3975,7 +3975,7 @@ panel:
 | `latex` | TeX の数式。ビルド時に MathML になる |
 | `python`・`markdown` など | コード。ビルド時に色が付く |
 | `text`・言語名なし | そのままの文字 |
-| `ascii-figure`・`dragowing-figure`・`pswb-blocks` | `toon` と同じ部品を JSON で書く形。新しく書くときは `toon` を使う |
+| `ascii-figure`・`dragowing-figure`・`pswb-blocks` | `toon` と同じ部品を、各道具の形のまま TOON（JSON も可）で書く形。新しく書くときは `toon` を使う |
 
 ## 🧰 道具のページを足す・作り直す
 
@@ -4551,7 +4551,7 @@ app: chat
 | 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 のボタンと「機能・オプション」から選べる |
 | 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
 | 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
-| 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL を探し、中身を表にまとめる |
+| 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる |
 | 🧯 /triage 🧭 /guide | 失敗のログを調べ、エラー名から対処の候補と横断 CI の事例を探す（/guide はモデルも通信も使わない） |
 | 🤖 /ask | ページの中で動く LLM に聞く。初回だけモデルを読み込む |
 | ⌨️ もしかして | コマンドを打ち間違えると、近いものを出す |
@@ -5960,15 +5960,15 @@ commands[18]:
   - name: "find"
     icon: "🔎"
     args: "WORDS [--repo R] [--kind K]"
-    does: "リポジトリ横断で JSON / JSONL を探す（K: onto jsonl lock config test data）"
-    book: "🔎 JSON / JSONL"
+    does: "リポジトリ横断で JSON / JSONL / TOON を探す（K: onto jsonl lock config test data）"
+    book: "🔎 JSON / JSONL / TOON"
     examples[8]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find --kind lock","/find --kind config","/find --kind test","/find --kind data","/find TaxOntOy"
   - name: "show"
     icon: "👀"
     args: "REPO/PATH"
-    does: "JSON / JSONL の中身を表にまとめる（そのコミットの raw を読む）"
-    book: "🔎 JSON / JSONL"
-    examples[1]: "/show TaxOntOy/otl-relations.json"
+    does: "JSON / JSONL / TOON の中身を表にまとめる（そのコミットの raw を読む）"
+    book: "🔎 JSON / JSONL / TOON"
+    examples[1]: "/show TaxOntOy/otl-relations.toon"
   - name: "onto"
     icon: "🧬"
     args: "[WORD | 要素 + 要素]"
@@ -6014,7 +6014,7 @@ commands[18]:
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
   - name: "find"
-    does: "リポジトリ横断で JSON / JSONL のファイルを探す（パスの語・リポジトリ・種類）"
+    does: "リポジトリ横断で JSON / JSONL / TOON のファイルを探す（パスの語・リポジトリ・種類）"
     args[3]:
       - name: "words"
         type: "array"
@@ -6066,7 +6066,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[213]:
+words[214]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6193,6 +6193,8 @@ words[213]:
     text: "⚠️ 読めない行"
   - name: "show_bad_json"
     text: "⚠️ JSON として読めない（{error}, {line} 行目）"
+  - name: "show_bad_toon"
+    text: "⚠️ TOON として読めない（{error}）"
   - name: "show_array"
     text: "📚 配列"
   - name: "show_count"
@@ -6450,13 +6452,13 @@ words[213]:
   - name: "script_command_replace_en"
     text: "Replace the draft with the selected example?"
   - name: "page_books"
-    text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
+    text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL / TOON、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
   - name: "page_expect_compress"
     text: "🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）"
   - name: "page_expect_mcp"
     text: "🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。MAKIMONO のコードは公開時に記録）"
   - name: "page_expect_find"
-    text: "🔎 公開時に取得できた JSON / JSONL の索引から検索"
+    text: "🔎 公開時に取得できた JSON / JSONL / TOON の索引から検索"
   - name: "page_expect_show"
     text: "👀 そのコミットの raw を読んで表に"
   - name: "page_expect_here"
@@ -6474,7 +6476,7 @@ words[213]:
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"
-    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL を索引から検索できる。`/guide` はエラーの手がかり、`/test-results` は共有したテスト結果の確認。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
+    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。`/guide` はエラーの手がかり、`/test-results` は共有したテスト結果の確認。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
   - name: "page_index"
     text: "📇 道具"
   - name: "page_report_share"
