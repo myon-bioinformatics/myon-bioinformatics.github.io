@@ -1873,6 +1873,116 @@ ui-mock:
       count: 3
 ```
 
+よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試して、使えそうなものを本物の表示機能に育てるための下書きです。押せるボタンや入力欄は出ません（全体が1枚の絵です）。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
+
+```toon
+ui-mock:
+  title: スマホの一覧画面
+  chrome: phone
+  window_title: 受信箱
+  parts[4]:
+    - kind: tabs
+      items[3]: すべて,未読,重要
+      selected: 2
+    - kind: rows
+      items[3]{text,icon,note}:
+        見積もりの件,田,"10:24"
+        来週の打ち合わせ,佐,昨日
+        請求書を送りました,,12/20
+    - kind: toast
+      text: 1件をアーカイブしました
+      tone: success
+      icon: ✓
+    - kind: nav
+      items[3]{label,icon}:
+        ホーム,🏠
+        検索,🔍
+        設定,⚙
+      selected: 1
+```
+
+`chrome: browser` はアドレス欄つきのブラウザです。現在地（`breadcrumb`）、数値のタイル（`stats`）、表（`table`、1行目が見出し）、ページ送り（`pagination`）の例です。
+
+```toon
+ui-mock:
+  title: ブラウザのダッシュボード
+  chrome: browser
+  window_title: example.com/dashboard
+  parts[4]:
+    - kind: breadcrumb
+      items[3]: ホーム,レポート,12月
+    - kind: stats
+      items[3]{label,value}:
+        記事,"12"
+        閲覧,"1,240"
+        反応,"87"
+    - kind: table
+      rows[3]:
+        - [3]: 記事,閲覧,反応
+        - [3]: TOON の書き方,"420","31"
+        - [3]: 枠と影,"310","22"
+    - kind: pagination
+      count: 5
+      selected: 2
+```
+
+`chrome: dialog` は浮いたダイアログです。手順（`stepper`）、ラベルつきの入力欄（`field`、`invalid: true` でエラーの見た目）、選択肢（`radio`）、進み具合（`progress`）の例です。
+
+```toon
+ui-mock:
+  title: 登録のダイアログ
+  chrome: dialog
+  window_title: アカウントを作る
+  parts[6]:
+    - kind: stepper
+      items[3]: 入力,確認,完了
+      selected: 2
+    - kind: field
+      label: 名前
+      text: みょん
+    - kind: field
+      label: メール
+      text: myon@example
+      note: 形式が正しくありません
+      invalid: true
+    - kind: radio
+      items[2]: 個人,チーム
+      selected: 1
+    - kind: progress
+      text: 入力の進み具合
+      value: 60
+    - kind: buttons
+      items[2]{label,tone,mark}:
+        戻る,neutral,
+        次へ,accent,cursor
+```
+
+設定の画面の例です。スイッチ（`toggle`）、スライダー（`slider`）、区切り（`divider`）、折りたたみ（`accordion`）、評価（`rating`）を使っています。
+
+```toon
+ui-mock:
+  title: 設定の画面
+  window_title: 設定
+  parts[6]:
+    - kind: toggle
+      text: 通知を受け取る
+      on: true
+    - kind: toggle
+      text: 暗いテーマ
+    - kind: slider
+      text: 文字の大きさ
+      value: 40
+    - kind: divider
+      text: くわしい設定
+    - kind: accordion
+      items[2]{text,open}:
+        プライバシー,true
+        データの書き出し,false
+    - kind: rating
+      value: 4
+      text: このアプリの評価
+```
+
 #### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
 `art` で描き方を選び、その描き方の項目を続けて書きます。HTML でもターミナルでも、同じ文字がそのまま出ます。数字は 0〜80、できあがりは 200 行までです。
@@ -2747,7 +2857,7 @@ slides[2]:
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`note`・`plain`）、`window_title` |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`note`・`plain`）、`window_title`（`note`・`plain` では書けない） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
 | `bento` | `title`・`cards`（1〜16） | `columns`、`narrow`（中は `columns`）、`layout`（`grid`・`hub`）、`center` |
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
@@ -2768,6 +2878,22 @@ slides[2]:
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
 | `image` | | `text`、`broken` |
+| `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
+| `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
+| `breadcrumb` | `items`（2〜5。最後が今のページ） | |
+| `stepper` | `items`（2〜5） | `selected`（今の手順。それより前は ✓） |
+| `pagination` | `count`（2〜9） | `selected` |
+| `toggle` | `text` | `on` |
+| `slider`・`progress` | `value`（0〜100） | `text` |
+| `rating` | `value`（0〜5） | `text` |
+| `toast` | `text` | `tone`、`icon` |
+| `field` | `label` | `text`、`note`、`invalid` |
+| `rows` | `items`（1〜5。1件は `text`、省ける `icon`・`note`） | |
+| `table` | `rows`（2〜6行。1行は同じ数の 2〜4 個、1行目が見出し） | |
+| `stats` | `items`（1〜3。1件は `label`・`value`） | |
+| `nav` | `items`（2〜5。1件は `label`、省ける `icon`） | `selected` |
+| `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
+| `divider` | | `text` |
 
 `grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
 
