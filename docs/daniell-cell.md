@@ -5,21 +5,16 @@
 ## 3 つの仕切り状態の比較
 
 ```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "仕切りごとの挙動（SSIS / FFSS）",
-    "sections": [{
-      "heading": "外部導線への電流とイオン移動",
-      "items": [
-        {"label": "仕切りなし", "state": "todo", "note": "Cu2+ が Zn 板に直接触れて電子を奪うため、外部に電流を取り出せない。"},
-        {"label": "イオンを通さない壁", "state": "doing", "note": "混合は防ぐが、左が正・右が負に帯電してすぐ電流が止まる。"},
-        {"label": "素焼き板（多孔質）", "state": "done", "note": "Cu2+ の大量混合を抑えつつ SO4^2- / Zn2+ を通して電荷を中和し、電流が続く。"}
-      ]
-    }]
-  }
-}
+schema: ascii-artist-figure/1
+kind: checklist
+data:
+  title: 仕切りごとの挙動（SSIS / FFSS）
+  sections[1]:
+    - heading: 外部導線への電流とイオン移動
+      items[3]{label,state,note}:
+        仕切りなし,todo,Cu2+ が Zn 板に直接触れて電子を奪うため、外部に電流を取り出せない。
+        イオンを通さない壁,doing,混合は防ぐが、左が正・右が負に帯電してすぐ電流が止まる。
+        素焼き板（多孔質）,done,Cu2+ の大量混合を抑えつつ SO4^2- / Zn2+ を通して電荷を中和し、電流が続く。
 ```
 
 ## イオンと電子の流れ
