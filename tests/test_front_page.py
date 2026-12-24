@@ -547,9 +547,8 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         # The embedded image has native dimensions at both widths.
         # Inspect its exact intrinsic SVG, using BTK's SVG text and layout
         # observers rather than rebuilding the drawing or guessing text sizes.
-        # 🌗 The one image holds a light and a dark drawing (DRAgoWing dark_ink): each theme's own is read, the dark one
-        # with the dark colour scheme that the terminal theme gives the <img>.
-        drawing, scheme = ("dw-dark", "dark") if theme == "terminal" else ("dw-light", "light")
+        # 🌗 The one image holds the light drawing and, as its last <image class="dw-dark">, the same figure in the dark
+        # palette's ink (DRAgoWing dark_ink): each theme's own drawing is read against that theme's page.
         # 🪟 DRAgoWing figures are transparent: the labels are read against the page colour the image sits on
         # (the nearest painted ancestor), composed under the intrinsic SVG as its CSS backdrop.
         backdrop = figure.evaluate("""e => {
@@ -561,19 +560,23 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         }""")
         svg_page = page.context.new_page()
         try:
-            svg_page.emulate_media(color_scheme=scheme)
+            svg_page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
             svg_page.goto(image.get_attribute("src"))
-            assert svg_page.locator(f"svg.{drawing} > rect:first-child").get_attribute("fill") == "rgba(0,0,0,0)"
-            assert svg_page.locator("svg.dw-light, svg.dw-dark").evaluate_all(
-                "es => es.filter(e => getComputedStyle(e).display !== 'none').map(e => e.getAttribute('class'))") == [drawing]
+            shown = svg_page.locator("svg > *").evaluate_all(
+                "es => es.filter(e => e.localName !== 'style' && getComputedStyle(e).display !== 'none').map(e => e.localName)")
+            if theme == "terminal":   # only the dark drawing shows: read it as its own SVG
+                assert shown == ["image"], shown
+                svg_page.goto(svg_page.locator("svg > image.dw-dark").get_attribute("href"))
+            else:
+                assert "image" not in shown and "text" in shown, shown
+            assert svg_page.locator("svg > rect:first-child").get_attribute("fill") == "rgba(0,0,0,0)"
             svg_page.evaluate("c => { document.documentElement.style.backgroundColor = c; }", backdrop)
-            selectors = svg_page.locator(f"svg.{drawing} > text").evaluate_all(
-                "(elements, [labels, drawing]) => elements.flatMap((e,i) => labels.includes(e.textContent) ? "
-                "['svg.' + drawing + ' > text:nth-of-type('+(i+1)+')'] : [])",
-                [list(labels), drawing])
+            selectors = svg_page.locator("svg > text").evaluate_all(
+                "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
+                list(labels))
             assert len(selectors) == len(labels), selectors
             receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
-                                       background_selector=":root",
+                                       background_selector="svg",
                                        background_kind="css_ancestor",
                                        minimum_css_px=12, minimum_contrast=4.5)
             assert {item["label"] for item in receipt["items"]} == set(labels), receipt

@@ -3638,7 +3638,8 @@ def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     its existing Plotly renderer, never silently flatten it to 2D.
     🌗 ``dark_ink`` (#RRGGBB), for a host whose theme can be dark: the one image also holds the figure drawn in that ink,
     shown where the <img>'s colour-scheme is dark (``prefers-color-scheme`` inside an SVG image follows its embedding
-    element). Where it is light the image draws exactly what it draws without it.
+    element). Where it is light the image draws exactly what it draws without it: the plain drawing keeps its elements
+    and their order; the inked one is a single ``<image class="dw-dark">`` of its own SVG, appended last.
     """
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
@@ -3649,12 +3650,13 @@ def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     shown = raw
     if dark_ink is not None and not animated:
-        dark = figure_svg(_ink(deepcopy(spec), dark_ink), id_prefix="dw-dark")
-        head = re.match(rb"<svg[^>]*>", raw).group()
-        shown = (head + b"<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}"
-                 b"@media (prefers-color-scheme:dark){.dw-light{display:none}}</style>"
-                 + raw.replace(b"<svg ", b'<svg class="dw-light" ', 1)
-                 + dark.replace(b"<svg ", b'<svg class="dw-dark" ', 1) + b"</svg>")
+        dark = base64.b64encode(figure_svg(_ink(deepcopy(spec), dark_ink)))
+        size = re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw)
+        shown = raw[:raw.rindex(b"</svg>")] + (
+            b'<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}'
+            b'@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}</style>'
+            b'<image class="dw-dark" x="0" y="0" width="' + size[1] + b'" height="' + size[2]
+            + b'" href="data:image/svg+xml;base64,' + dark + b'"/></svg>')
     data = base64.b64encode(shown).decode("ascii")
     # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
     width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else

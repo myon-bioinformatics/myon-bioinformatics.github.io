@@ -256,10 +256,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
     assert [(s['x0'], s['x1']) for s in wave['shapes']] == [(0.5, 2.5), (4.5, 5.5)]
     encoded = re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', drawn[wave_key])[1]
-    image = ET.fromstring(base64.b64decode(encoded))
+    svg = ET.fromstring(base64.b64decode(encoded))
     ns = '{http://www.w3.org/2000/svg}'
-    # 🌗 one image, two drawings: the light one as it always was, the dark one in the dark palette's ink (the same marks)
-    svg, dark = (next(s for s in image.iter(ns + 'svg') if s.get('class') == name) for name in ('dw-light', 'dw-dark'))
+    # 🌗 one image: the light drawing as it always was, then the same marks in the dark palette's ink as one <image>
+    shade, = [node for node in svg if node.get('class') == 'dw-dark']
+    dark = ET.fromstring(base64.b64decode(shade.get('href').partition(',')[2]))
     import pysaiyanweboo as ui
     assert ui.auto_theme_tokens()['dark']['--ui-fg'] == '#d1f7c4'            # rich_markdown's dark_ink is that palette's text
     assert {t.get('fill') for t in dark.iter(ns + 'text')} == {'#d1f7c4'}
