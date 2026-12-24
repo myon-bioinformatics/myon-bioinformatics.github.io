@@ -1963,43 +1963,81 @@ frames:
       note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
 ```
 
-長くかかる処理には、何を実行中かを示す状態表示を付けます。割合が分からない場合は数字を推測せず、会話と区別した状態ラベルにします。かな入力中の配列も3列の絵で示します（実際のキーボードは端末が提供します）。
+長くかかる処理には、アバターを示す記号の下に実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
 
 ```toon
-ui-mock:
-  title: スマホの処理中チャット
-  chrome: phone
-  window_title: ☰ 相談室
-  parts[8]:
-    - kind: bubble
-      side: right
-      text: 参照資料を整理して
-    - kind: chip
-      text: 🔄 資料を確認中
-    - kind: bubble
-      text: 確認できた資料から整理します。
-    - kind: input
-      icon: ＋
-      text: 続けて質問
-    - kind: buttons
-      items[2]{label,tone}:
-        ■ 停止,neutral
-        🎙 入力,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        あ,neutral
-        か,neutral
-        さ,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        た,neutral
-        な,neutral
-        は,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        ま,neutral
-        や,neutral
-        ら,neutral
+frames:
+  title: 作業中の会話・下部表示の切替案
+  guide: true
+  frames[2]:
+    - label: キーボード表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 🤖 相談室 ☎
+        parts[9]:
+          - kind: chip
+            text: 🤖 アシスタント・資料を確認中
+          - kind: bubble
+            side: right
+            text: 参照資料を整理して
+          - kind: bubble
+            text: …
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ■ 停止,accent
+          - kind: buttons
+            items[3]{label,tone}:
+              あ,neutral
+              か,neutral
+              さ,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              た,neutral
+              な,neutral
+              は,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ま,neutral
+              や,neutral
+              ら,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ABC,neutral
+              わ,neutral
+              ⌫,neutral
+      note: 入力中はかなキーの見本。状態と停止の位置は動かさない。
+    - label: 下部ナビ表示
+      ui-mock:
+        chrome: phone
+        window_title: ☰ 🤖 相談室 ☎
+        parts[6]:
+          - kind: chip
+            text: 🤖 アシスタント・資料を確認中
+          - kind: bubble
+            side: right
+            text: 参照資料を整理して
+          - kind: bubble
+            text: …
+          - kind: input
+            icon: ＋
+            text: メッセージ
+          - kind: buttons
+            items[2]{label,tone}:
+              🎙 入力,neutral
+              ■ 停止,accent
+          - kind: nav
+            items[5]{label,icon}:
+              会話,💬
+              資料,📄
+              ヒント,💡
+              タスク,✅
+              一覧,▦
+            selected: 1
+      note: キーボードを閉じても同じ実行中の表示・停止を残す。下部ナビは図としてだけ描く。
 ```
 
 動画の見本は同じ枠の中に映像・再生位置・コメント欄を置きます。返信の所属は矢印と本文で明示した簡略図です。実際の返信ツリー、動画や音声、時刻リンクはこのモックでは実装しません。

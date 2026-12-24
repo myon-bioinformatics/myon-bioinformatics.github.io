@@ -272,15 +272,18 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
     section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("`chrome: browser`", 1)[0]
     html = rich_markdown.render_fragment(section, build_time={})
     figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 4 and html.count('class="aa-guide"') == 1
+    assert len(figures) == 5 and html.count('class="aa-guide"') == 2
     for figure in figures:
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
     assert "data-mock-right" in figures[0] and "未送信の下書き" in figures[1]
-    assert "資料を確認中" in figures[2] and "あ" in figures[2]
-    assert "上のコメントへの返信" in figures[3] and "03:10" in figures[3]
+    for figure in figures[2:4]:
+        assert all(label in figure for label in ("資料を確認中", "参照資料を整理して", "…", "■ 停止"))
+    assert "ABC" in figures[2] and "タスク" not in figures[2]
+    assert "タスク" in figures[3] and "ABC" not in figures[3]
+    assert "上のコメントへの返信" in figures[4] and "03:10" in figures[4]
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
-    for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "上のコメントへの返信", "03:10"):
+    for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
         assert label in terminal and label in html
 
 
