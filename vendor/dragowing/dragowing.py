@@ -1086,22 +1086,27 @@ def _fig(title: str, data: list, **layout) -> dict:
     return {"data": data, "layout": _clear(layout)}
 
 
+def _sankey_trace(rows: list[dict], color, size_format: str = ".1f") -> dict:
+    """サンキーのトレース 1 本。ノードは出てきた順、ラベルは 名前 + 入りと出の大きい方。color(名前) がノードの色。"""
+    order = list(dict.fromkeys(name for r in rows for name in (r["source"], r["target"])))
+    size = {n: max(sum(r["value"] for r in rows if r["source"] == n), sum(r["value"] for r in rows if r["target"] == n))
+            for n in order}
+    return {"type": "sankey",
+            "node": {"label": [f"{n} {format(size[n], size_format)}" for n in order],
+                     "color": [color(n) for n in order], "pad": 16, "thickness": 16},
+            "link": {"source": [order.index(r["source"]) for r in rows],
+                     "target": [order.index(r["target"]) for r in rows],
+                     "value": [r["value"] for r in rows],
+                     "color": [_rgba(color(r["target"]), 0.35) for r in rows]}}
+
+
 def _sankey(title: str, rows: list[dict]) -> dict:
-    """リンクの行（source・target・組・value・unit）からサンキー図。ノードは出てきた順、ラベルは 名前 + 入りと出の大きい方。"""
+    """リンクの行（source・target・組・value・unit）からサンキー図。色は組（source_group・target_group）で決める。"""
     names: dict[str, str] = {}
     for r in rows:
         names.setdefault(r["source"], r["source_group"])
         names.setdefault(r["target"], r["target_group"])
-    order = list(names)
-    size = {n: max(sum(r["value"] for r in rows if r["source"] == n), sum(r["value"] for r in rows if r["target"] == n))
-            for n in order}
-    return _fig(title, [{"type": "sankey",  # 単位（% ・L/min）は題に書く
-                         "node": {"label": [f"{n} {size[n]:.1f}" for n in order],
-                                  "color": [_COLORS[names[n]] for n in order], "pad": 16, "thickness": 16},
-                         "link": {"source": [order.index(r["source"]) for r in rows],
-                                  "target": [order.index(r["target"]) for r in rows],
-                                  "value": [r["value"] for r in rows],
-                                  "color": [_rgba(_COLORS[r["target_group"]], 0.35) for r in rows]}}],
+    return _fig(title, [_sankey_trace(rows, lambda name: _COLORS[names[name]])],   # 単位（% ・L/min）は題に書く
                 margin={"l": 16, "r": 16, "t": 64, "b": 24})
 
 
@@ -1773,6 +1778,89 @@ def pie_figure(labels, values, *, title="", colors=None, hole=0, textinfo="label
     _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
+
+SANKEY_COLORS = ("#3c66ae", "#e17055", "#00b894", "#fdcb6e", "#6c5ce7", "#00cec9", "#d63031", "#636e72")
+WATERFALL_MEASURES = ("relative", "absolute", "total")
+
+
+def sankey_figure(flows, *, title="", colors=None, value_format=".1f") -> dict:
+    """🔀 Named flows as a Sankey: each flow is {source, target, value}, drawn in the given order.
+
+    Nodes appear in first-mention order; a node's label is its name and the larger of what enters and
+    what leaves it (value_format). Values are kept as given: nothing is balanced, merged or inferred, and a
+    flow back to an earlier stage (a cycle) is refused because it has no left-to-right place. colors is an
+    optional {name: "#RRGGBB"}; other nodes take the palette in order. Write the unit in the title.
+    """
+    if not isinstance(flows, (list, tuple)) or not 1 <= len(flows) <= 256:
+        raise ValueError("sankey needs 1..256 flows")
+    rows = []
+    for flow in flows:
+        if not isinstance(flow, dict) or set(flow) != {"source", "target", "value"}:
+            raise ValueError("each sankey flow is {source, target, value}")
+        source, target, value = flow["source"], flow["target"], flow["value"]
+        if any(not isinstance(name, str) or not name.strip() or len(name) > 80 for name in (source, target)) or source == target:
+            raise ValueError("sankey source and target must be different nonempty names")
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError("sankey values must be finite and positive")
+        rows.append({"source": source, "target": target, "value": value})
+    order = list(dict.fromkeys(name for row in rows for name in (row["source"], row["target"])))
+    after = {name: {row["target"] for row in rows if row["source"] == name} for name in order}
+    reach, grew = {name: set(after[name]) for name in order}, True
+    while grew:
+        grew = False
+        for name in order:
+            more = set().union(*(reach[step] for step in reach[name])) - reach[name]
+            if more:
+                reach[name] |= more
+                grew = True
+    if any(name in reach[name] for name in order):
+        raise ValueError("sankey flows must not form a cycle")
+    if colors is not None and (not isinstance(colors, dict) or set(colors) - set(order)):
+        raise ValueError("sankey colors maps node names to colors")
+    if not isinstance(value_format, str):
+        raise TypeError("value_format must be a string")
+    paint = {name: _figure_color(colors[name]) if colors and name in colors else SANKEY_COLORS[index % len(SANKEY_COLORS)]
+             for index, name in enumerate(order)}
+    trace = _sankey_trace(rows, paint.__getitem__, value_format)
+    trace["meta"] = {"names": order}
+    spec = {"data": [trace], "layout": _base_layout(title={"text": escape(title)}, margin=dict(l=16, r=16, t=64, b=24))}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
+def waterfall_figure(labels, values, *, title="", measures=None, y_title="", value_format=None) -> dict:
+    """🪜 Steps from one total to the next as a waterfall, in the given order.
+
+    measures marks each step as "relative" (the default: added to the running total), "absolute" (a new
+    starting total) or "total" (the running total so far; its value is not used). Values are kept as given;
+    the label on a bar is its value, or the running total on a "total" bar (value_format, e.g. ",.1f").
+    """
+    labels, values = list(labels), list(values)
+    if not 1 <= len(labels) <= 64 or len(labels) != len(values):
+        raise ValueError("waterfall needs 1..64 aligned labels and values")
+    if any(not isinstance(label, str) or not label.strip() for label in labels) or len(set(labels)) != len(labels):
+        raise ValueError("waterfall labels must be unique nonempty strings")
+    if any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
+        raise ValueError("waterfall values must be finite numbers")
+    measures = ["relative"] * len(labels) if measures is None else list(measures)
+    if len(measures) != len(labels) or any(m not in WATERFALL_MEASURES for m in measures):
+        raise ValueError("waterfall measures needs one of " + ", ".join(WATERFALL_MEASURES) + " per label")
+    if value_format is not None and not isinstance(value_format, str):
+        raise TypeError("value_format must be a string or None")
+    running, totals = 0, []
+    for value, measure in zip(values, measures):
+        running = value if measure == "absolute" else running if measure == "total" else running + value
+        totals.append(running)
+    shown = [total if measure == "total" else value for value, measure, total in zip(values, measures, totals)]
+    trace = {"type": "waterfall", "x": [escape(label) for label in labels], "y": deepcopy(values), "measure": measures,
+             "text": [str(v) if value_format is None else format(v, value_format) for v in shown],
+             "meta": {"totals": totals}}
+    layout = _base_layout(title={"text": escape(title)}, showlegend=False,
+                          yaxis={"title": {"text": escape(y_title)}}, xaxis={"automargin": True})
+    spec = {"data": [trace], "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
 
 def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
                   value_format=None, tick_format=None) -> dict:
@@ -3449,6 +3537,7 @@ FIGURE_KINDS = MappingProxyType({
     "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure, "spatial": spatial_figure,
+    "sankey": sankey_figure, "waterfall": waterfall_figure,
     # Records another repository produced (never rejudged here): XYZ rows, SSIS structures and contacts,
     # PythDRagoras regions and range screens, season ranks.
     "xyz": xyz_rows_figure, "structure": structure_figure, "contact-distance": contact_distance_figure,
@@ -4191,6 +4280,16 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(value))).split())
 
         for index, trace in enumerate(data, 1):
+            if trace.get("type") == "sankey":          # 🔀 every flow, by the names it was written with
+                names, link = trace["meta"]["names"], trace["link"]
+                table(["から", "へ", "値"], [(plain(names[a]), plain(names[b]), value)
+                                          for a, b, value in zip(link["source"], link["target"], link["value"])])
+                continue
+            if trace.get("type") == "waterfall":       # 🪜 every step with its measure and the running total after it
+                table(["項目", "区分", "値", "累計"],
+                      [(plain(label), measure, "" if measure == "total" else value, total)
+                       for label, measure, value, total in zip(trace["x"], trace["measure"], trace["y"], trace["meta"]["totals"])])
+                continue
             axes = [axis for axis in "xyz" if isinstance(trace.get(axis), list)]
             if not axes:
                 continue

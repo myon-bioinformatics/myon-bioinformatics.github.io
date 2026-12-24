@@ -148,8 +148,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?>([^<]+)</option>', picker) == notes
     assert '<option value="handbook" selected>' in picker and panel.index('class="library-picker"') < panel.index('id="rich-markdown-workspace"')
     assert '<option' not in open_slot
-    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
-        ('site-pages', '🗂️ サイトの全ページ')]   # 🗂️ is made of the other pages
+    assert not re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot)  # 📂 only opens files; 📚 has the presets
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
@@ -829,14 +828,37 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
                     x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
                 ]
             assert len(svg.findall(ns + "line")) == len(shape["strokes"])
-            text_nodes = svg.findall(".//" + ns + "text")
+            text_nodes = svg.findall(".//" + ns + "text[@data-pdf-text-id]")
             assert [node.text for node in text_nodes] == [row["text"] for row in shape.get("texts", [])]
             for node, row in zip(text_nodes, shape.get("texts", []), strict=True):
                 assert node.attrib["data-pdf-text-id"] == row["id"]
                 assert node.attrib["font-size"] == str(row["size"])
+            values = svg.findall(".//" + ns + "text[@data-pdf-field-name]")
+            expected = [(f["name"], f["value"], pos) for f in doc["fields"] for pos in f["placements"] if pos["page"] == authored["number"]]
+            assert [(node.attrib["data-pdf-field-name"], node.text or "") for node in values] == [(name, value) for name, value, _ in expected]
+            for node, (_, _, pos) in zip(values, expected, strict=True):
+                assert int(node.attrib["data-pdf-field-width"]) == pos["width"]
+                assert node.attrib.get("writing-mode") == ("vertical-rl" if pos.get("direction") == "vertical" else None)
             assert not svg.findall(".//" + ns + "script")
             note = section.find("p").text
             assert ("省略" in note) == bool(authored["omitted_drawings"] or authored["omitted_images"])
+    assert all(case["texts"] and len(case["fields"]) == 2 for case in forms)
+    populated = deepcopy(docs[0])
+    populated["fields"][0]["value"] = "<b>値</b>"
+    tree = ET.fromstring("<root>" + rich.pdf_geometry_case(populated)["paged"] + "</root>")
+    assert [n.text for n in tree.findall(".//" + ns + "text[@data-pdf-field-name='applicantName']")] == ["<b>値</b>"] * 2
+    assert not tree.findall(".//" + ns + "b")
+    for change in ("unknown", "duplicate", "bounds", "value", "direction", "page"):
+        invalid = deepcopy(docs[0])
+        field = invalid["fields"][0]
+        if change == "unknown": field["name"] = "unknown"
+        elif change == "duplicate": invalid["fields"].append(deepcopy(field))
+        elif change == "bounds": field["placements"][0]["width"] = 200001
+        elif change == "value": field["value"] = "a"*101
+        elif change == "direction": field["placements"][0]["direction"] = "arbitrary"
+        else: field["placements"][0]["page"] = 99
+        with pytest.raises(ValueError, match="PDF form field"):
+            rich.pdf_geometry_case(invalid)
     edited = deepcopy(geometry)
     edited["texts"][0]["text"] = "<script>修正</script>"
     edited["texts"][0]["source"] = "edited"
@@ -1799,7 +1821,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -1925,9 +1947,12 @@ def test_door_to_door_in_chromium_with_a_gif():
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
                         assert page.locator('[data-ui-nav="handbook"]').count() == 0
-                        library = page.locator("#rich-markdown-case")   # 📚 the pull-down at the top of the page
+                        menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+                        menu.locator("> summary").click()
+                        library = menu.locator('[data-library-source="rich-markdown-case"]')
                         library.select_option("document-library")
                         page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
+                        menu.locator("> summary").click()
                         library.select_option("handbook")
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')

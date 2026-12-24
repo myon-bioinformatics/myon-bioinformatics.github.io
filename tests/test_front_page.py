@@ -343,7 +343,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     disclosure.locator("summary").click()
     expect(box).to_be_hidden()
     expect(box).to_have_value(edited)
-    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the side's clipboard copies the draft as it is now
+    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the header's clipboard copies the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
     expect(copy).to_have_text(["📋 Markdown 原稿"])
@@ -370,7 +370,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
-    notes = page.locator('#rich-markdown-case option')                 # 📚 the page's own pull-down at its top, as 📄 PDF工房's
+    notes = page.locator('#rich-markdown-case option')                 # 📚 the native picker hosted in the sidebar
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
@@ -1628,7 +1628,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_have_text("2 / 2 頁")
     expect(frame.locator("#page-2 svg g[data-pdf-overlay] rect")).to_have_count(2)
     expect(frame.locator("#page-2 svg g[data-pdf-overlay] path")).to_have_count(2)
-    expect(frame.locator("#page-1 svg text")).to_have_count(66)
+    expect(frame.locator("#page-1 svg text[data-pdf-text-id]")).to_have_count(66)
     expect(frame.locator("#page-2 svg text")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
@@ -1648,6 +1648,24 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     },true)""")
     editor = page.locator("#pdf-studio-text")
     editor.locator("summary").click()
+    expect(page.locator("#pdf-studio-text-value")).to_be_disabled()
+    expect(page.locator("#pdf-studio-text-choice")).to_be_disabled()
+    toc = page.locator("#pdf-studio-page-toc button")
+    expect(toc).to_have_count(2)
+    toc.nth(1).click()
+    assert frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top < innerHeight")
+    fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
+    expect(fill).to_have_value("")
+    expect(fill).to_have_attribute("placeholder", "値を入力")
+    expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_count(2)
+    fill.fill("PDF-VALUE-NAME")
+    expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
+    page.locator("#pdf-studio-text-visible").uncheck()
+    expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
+    page.locator("#pdf-studio-text-visible").check()
+    expect(fill).to_have_value("PDF-VALUE-NAME")
+    expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
+    page.locator("#pdf-studio-text-unlock").check()
     choice = page.locator("#pdf-studio-text-choice")
     value = page.locator("#pdf-studio-text-value")
     # Long native-select options may inflate its intrinsic width even when a short row is selected.
@@ -1678,6 +1696,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(row["text"])
     from copy import deepcopy
     changed = deepcopy(original)
+    changed["fields"][0]["value"] = "PDF-VALUE-NAME"
     edit(first, "<b>修正</b>")
     edit(second, "EDIT-B")
     for row, text in zip(changed["pages"][0]["geometry"]["texts"][:2], ("<b>修正</b>", "EDIT-B")):
@@ -1707,6 +1726,9 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-status")).to_have_text("📂 文字の修正を読み込みました")
     expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
     expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
+    expect(fill).to_have_value("PDF-VALUE-NAME")
+    expect(value).to_be_disabled()
+    page.locator("#pdf-studio-text-unlock").check()
     edited["pages"][0]["geometry"]["page"]["width"] += 1
     edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
     page.locator("#pdf-studio-text-file").set_input_files(edited_path)
@@ -1725,6 +1747,9 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         printed.goto(edited_html.as_uri())
         printed.emulate_media(media="print")
         expect(printed.locator(".markdown-page")).to_have_count(2)
+        expect(printed.locator("#pdf-studio-page-toc, input, button, nav")).to_have_count(0)
+        expect(printed.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
+        expect(printed.locator('[data-pdf-field-name="address"]')).to_have_text("")
         expect(printed.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text("PDF-EDIT-SECOND")
         assert printed.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
         receipt = ROOT / "test-results" / "pdf-studio" / f"geometry-edited-{width}.pdf"
@@ -1737,20 +1762,24 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
             texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), str(receipt), "-"],
                                              text=True, timeout=30) for n in (1, 2)]
             assert "PDF-EDIT-SECOND" in "".join(texts[0].split())
+            assert "".join(texts[0].split()).count("PDF-VALUE-NAME") == 2
+            assert "値を入力" not in texts[0]
             assert not texts[1].strip()
     finally:
         printed.close()
     reset(second)
+    fill.fill("")
     page.locator("#pdf-studio-text-visible").uncheck()
     expect(frame.locator("svg text")).to_have_count(0)
     from playwright.sync_api import Error
     evidence = ROOT / "test-results" / "pdf-studio"
     evidence.mkdir(parents=True, exist_ok=True)
     for case in cases:
-        picker.select_option(case["id"])
+        choose_library(page, "pdf-studio-case", case["id"])
         doc = rich._toon_codec().loads(case["toon"], strict=True)
         pages = doc["pages"]
         expect(frame.locator(".markdown-page")).to_have_count(len(pages))
+        expect(toc).to_have_count(len(pages))
         for entry in pages:
             section = frame.locator(f'#page-{entry["number"]}')
             geo = entry["geometry"]
@@ -1797,7 +1826,38 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
                     exported.pdf(page_ranges=str(len(pages) + 1), prefer_css_page_size=True)
         finally:
             exported.close()
-    picker.select_option("geometry")
+        page.locator("#pdf-studio-text-visible").check()
+        field = page.locator(f'[data-pdf-value-case="{case["id"]}"] input[name="applicantName"]')
+        expect(field).to_have_value("")
+        expect(frame.locator("svg [data-pdf-text-id]")).to_have_count(len(case["texts"]))
+        field.fill("PDF-FIELD-TEST")
+        cells = frame.locator('[data-pdf-field-name="applicantName"]')
+        expect(cells.first).to_have_text("PDF-FIELD-TEST")
+        with page.expect_download() as event:
+            save("paged-html")
+        event.value.save_as(html_path)
+        exported = page.context.new_page()
+        try:
+            exported.goto(html_path.as_uri())
+            exported.emulate_media(media="print")
+            expect(exported.locator("[data-pdf-field-name=applicantName]").first).to_have_text("PDF-FIELD-TEST")
+            expect(exported.locator("[data-pdf-field-name=address]")).to_have_text("")
+            expect(exported.locator("nav, input, button")).to_have_count(0)
+            target = evidence / f'{case["id"]}-form-{width}.pdf'
+            check_pdf(exported.pdf(path=target, prefer_css_page_size=True))
+            if shutil.which("pdfinfo"):
+                import subprocess
+                assert re.search(rf"^Pages:\s+{len(pages)}\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+            if shutil.which("pdftotext"):
+                import subprocess
+                printed_text = subprocess.check_output(["pdftotext", str(target), "-"], text=True, timeout=30)
+                assert "PDF-FIELD-TEST" in "".join(printed_text.split())
+                assert "値を入力" not in printed_text
+        finally:
+            exported.close()
+        field.fill("")
+        page.locator("#pdf-studio-text-visible").uncheck()
+    choose_library(page, "pdf-studio-case", "geometry")
     expect(frame.locator(".markdown-page")).to_have_count(2)
     save("pdf-print")
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
@@ -1814,8 +1874,8 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     choose(page, COLOURS, theme)
     panel = page.locator("#pdf-studio-panel")
-    panel.locator("#pdf-studio-case").select_option("library")
-    fields = panel.locator("form")
+    choose_library(page, "pdf-studio-case", "library")
+    fields = panel.locator("#pdf-studio-field-form")
     expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
@@ -1988,13 +2048,13 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
-    # 📚 one pull-down at the top: the 5 simulations, then the library; one shown at a time
+    # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
     expect(picker.locator("option")).to_have_count(26)
     expect(picker).to_have_value("heat")
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
     expect(pocket.locator("[data-sim='heat']")).to_be_visible()
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
-    picker.select_option("circuit-0")
+    choose_library(page, "simulation-case", "circuit-0")
     expect(pocket.locator("[data-sim]:visible")).to_have_count(0)
     expect(pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")).to_have_count(1)
     first = pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")
@@ -2022,7 +2082,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         expect(items.last).to_contain_text("血液" if is_state else label + " 24")
         if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
-    picker.select_option("circuit-2")
+    choose_library(page, "simulation-case", "circuit-2")
     heat = pocket.locator("[data-library-case='circuit-2'] .ffss-experiment")
     expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
     for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
@@ -2031,7 +2091,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         expect(axis.locator(".dw-read li").last).to_contain_text(value)
     expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
     # Navigate by experiment, not by the repeated headings for the plot axes.
-    picker.select_option("first-order-relaxation")
+    choose_library(page, "simulation-case", "first-order-relaxation")
     late_heading = pocket.get_by_role("heading", level=2, name="コンデンサの放電と一次の緩和", exact=True)
     expect(late_heading).to_be_visible()
     assert page.evaluate("uiViews.current") == "simulation"
@@ -2452,11 +2512,11 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     script.fill(draft)
     expect(picker).to_have_value("")  # no selected example, even with only one option
     page.once("dialog", lambda dialog: dialog.dismiss())
-    picker.select_option("0")
+    choose_library(page, "motion-case", "0")
     expect(script).to_have_value(draft)
     expect(picker).to_have_value("")
     page.once("dialog", lambda dialog: dialog.accept())
-    picker.select_option("0")
+    choose_library(page, "motion-case", "0")
     expect(script).to_have_value(original)
     expect(picker).to_have_value("0")
     expect(page.locator("#motion-draw")).to_be_enabled()
@@ -2586,10 +2646,8 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     cam = gif_recorder.GifCamera(page)
-    menu = page.locator('#tools-chrome [data-menu="open"]')
-    menu.locator("> summary").click()
+    choose_library(page, "rich-markdown-case", "site-pages")
     cam.hold(500)
-    menu.locator('[data-chrome-action="site-pages"]').click()
     text = rich.preset_documents()["docs/site-pages.md"]
     expect(page.locator("#rich-markdown-source")).to_have_value(text, timeout=60000)
     live = page.frame_locator("#rich-markdown-live")
@@ -2652,10 +2710,19 @@ def edit_manuscript(page):
     return page.locator("#rich-markdown-source")
 
 
+def choose_library(page, source_id, value):
+    """Pick from 📚 in the current view's sidebar, not the hidden native select."""
+    menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+    expect(menu).to_be_visible()
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    menu.locator(f'[data-library-source="{source_id}"]').select_option(value)
+
+
 def open_document(page, path):
-    """📚 Open a shipped document as a visitor does: from the pull-down at the top of the page."""
+    """📚 Open a shipped document as a visitor does: from the sidebar."""
     from tools import rich_markdown as rich
-    page.locator("#rich-markdown-case").select_option(rich.page_key(path))
+    choose_library(page, "rich-markdown-case", rich.page_key(path))
 
 
 def choose(page, control, value):
@@ -3671,6 +3738,53 @@ def test_locale_negative_and_unobserved_are_distinct(browser, locale_providers):
         tab.close()
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#home")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+    expect(menu).to_be_hidden()
+    assert menu.evaluate("el=>el.inert")
+    spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
+    # A mobile board may wrap its route-specific title to a second row.
+    # Measure both fixed slots within their sidebar, not the board's height.
+    # The original absolute BTK resize/navigation and occlusion test is unchanged.
+    relative_slots = """el => {
+      const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
+      const relative = node => {
+        const r = node.getBoundingClientRect();
+        return [r.x-origin.x, r.y-origin.y, r.width, r.height];
+      };
+      const library = [...side.querySelectorAll("details[data-menu=tool]")].find(
+        node => node.querySelector("summary").textContent === "📚");
+      return {spots: relative(el), library: relative(library.querySelector("summary"))};
+    }"""
+    box = spots.evaluate(relative_slots)
+    assert box["spots"][2:] == box["library"][2:]
+    assert all(size >= 40 for size in box["library"][2:])
+    for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
+                                 ("simulation", "simulation-case", "circuit-0"),
+                                 ("pdf-studio", "pdf-studio-case", "geometry")):
+        page.evaluate("id => { location.hash=id }", view)
+        expect(page.locator(f"#{view}")).to_be_visible()
+        expect(page.locator(f"#{source}")).to_be_hidden()
+        choose_library(page, source, choice)
+        expect(page.locator(f"#{source}")).to_have_value(choice)
+        expect(menu.locator("[data-library-source]")).to_have_count(1)
+        assert not menu.evaluate("el=>el.inert")
+        assert spots.evaluate(relative_slots) == box
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.evaluate("location.hash='home'")
+    expect(menu).to_be_hidden()
+    assert menu.evaluate("el=>el.inert")
+    assert spots.evaluate(relative_slots) == box
+    expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
+    expect(page.locator('[data-menu="clip"]')).to_have_count(1)
+
+
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme):
     page.set_viewport_size({"width": width, "height": 900})
@@ -3681,6 +3795,9 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     chrome = page.locator("#tools-chrome")
     header = chrome.locator(":scope > .ui-world-tools")
     settings = header.locator('[data-menu="settings"] > summary')
+    expect(header.locator('[data-menu="clip"] > summary')).to_be_visible()
+    expect(chrome.locator('[data-menu="clip"]')).to_have_count(1)
+    expect(chrome.locator('.ui-world-side [data-menu="clip"]')).to_have_count(0)
     expect(header.locator('[data-menu="favorites"]')).to_be_attached()
     settings.click()
     chrome.locator("[data-lang]").select_option("ja")

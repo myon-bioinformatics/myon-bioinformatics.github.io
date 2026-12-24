@@ -405,6 +405,16 @@ pdfForms[7]:
                 - [6]: 34445,12412,33810,13047,33028,13047
                 - [6]: 32245,13047,31610,12412,31610,11629
               width: 225
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[2]{page,x,y,width,size}:
+          1,9600,16910,17000,900
+          1,13500,41069,15500,996
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,13500,38597,40000,996
   - id: kantei
     label: 鑑定申請書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/10kantei"
@@ -599,6 +609,197 @@ pdfForms[7]:
               y2: 77620
               width: 14
               dash: []
+          texts[190]{id,text,x,y,size,width,font,source}:
+            p1-t001,"5",26753,12326,1104,552,MS-PGothic,pdf-text
+            p1-t002,"4",31169,12326,1104,552,MS-PGothic,pdf-text
+            p1-t003,"3",35587,12326,1104,552,MS-PGothic,pdf-text
+            p1-t004,"2",40003,12326,1104,552,MS-PGothic,pdf-text
+            p1-t005,"1",44422,12326,1104,552,MS-PGothic,pdf-text
+            p1-t006,・,26753,32045,1104,552,MS-PGothic,pdf-text
+            p1-t007,・,31169,32045,1104,552,MS-PGothic,pdf-text
+            p1-t008,・,35587,32045,1104,552,MS-PGothic,pdf-text
+            p1-t009,・,40003,32045,1104,552,MS-PGothic,pdf-text
+            p1-t010,・,44422,32045,1104,552,MS-PGothic,pdf-text
+            p1-t011,セ,26525,33269,1104,1009,MS-PGothic,pdf-text
+            p1-t012,セ,30941,33269,1104,1009,MS-PGothic,pdf-text
+            p1-t013,セ,35359,33269,1104,1009,MS-PGothic,pdf-text
+            p1-t014,セ,39775,33269,1104,1009,MS-PGothic,pdf-text
+            p1-t015,セ,44194,33269,1104,1009,MS-PGothic,pdf-text
+            p1-t016,ン,26549,34505,1104,953,MS-PGothic,pdf-text
+            p1-t017,ン,30965,34505,1104,953,MS-PGothic,pdf-text
+            p1-t018,ン,35383,34505,1104,953,MS-PGothic,pdf-text
+            p1-t019,ン,39799,34505,1104,953,MS-PGothic,pdf-text
+            p1-t020,ン,44218,34505,1104,953,MS-PGothic,pdf-text
+            p1-t021,チ,26525,35753,1104,1005,MS-PGothic,pdf-text
+            p1-t022,チ,30941,35753,1104,1005,MS-PGothic,pdf-text
+            p1-t023,チ,35359,35753,1104,1005,MS-PGothic,pdf-text
+            p1-t024,チ,39775,35753,1104,1005,MS-PGothic,pdf-text
+            p1-t025,チ,44194,35753,1104,1005,MS-PGothic,pdf-text
+            p1-t026,審査時間の,3624,76234,1104,5520,MS-PGothic,pdf-text
+            p1-t027,希望欄,3624,77458,1104,3312,MS-PGothic,pdf-text
+            p1-t028,※,4896,79114,996,996,MS-PGothic,pdf-text
+            p1-t029,審査時間申込みの希望の方法は、裏面に説明があります。,8642,79114,996,24708,MS-PGothic,pdf-text
+            p1-t030,時　　　分第２希望         時　　　分　第３希望,20006,76798,1104,22300,MS-PGothic,pdf-text
+            p1-t031,東,12950,15218,1596,1596,MS-PGothic,pdf-text
+            p1-t032,京,12950,16934,1596,1596,MS-PGothic,pdf-text
+            p1-t033,都,12950,18650,1596,1596,MS-PGothic,pdf-text
+            p1-t034,教,12950,20366,1596,1596,MS-PGothic,pdf-text
+            p1-t035,育,12950,22082,1596,1596,MS-PGothic,pdf-text
+            p1-t036,委,12950,23798,1596,1596,MS-PGothic,pdf-text
+            p1-t037,員,12950,25514,1596,1596,MS-PGothic,pdf-text
+            p1-t038,会,12950,27233,1596,1596,MS-PGothic,pdf-text
+            p1-t039,殿,12950,30665,1596,1596,MS-PGothic,pdf-text
+            p1-t040,令,17162,19706,1104,1104,MS-PGothic,pdf-text
+            p1-t041,和,17162,20930,1104,1104,MS-PGothic,pdf-text
+            p1-t042,年,17162,24602,1104,1104,MS-PGothic,pdf-text
+            p1-t043,月,17162,28277,1104,1104,MS-PGothic,pdf-text
+            p1-t044,日,17162,31949,1104,1104,MS-PGothic,pdf-text
+            p1-t045,ふ,16946,40601,600,600,MS-PGothic,pdf-text
+            p1-t046,り,17018,41321,600,448,MS-PGothic,pdf-text
+            p1-t047,が,16946,42041,600,600,MS-PGothic,pdf-text
+            p1-t048,な,16970,42761,600,541,MS-PGothic,pdf-text
+            p1-t049,第,54658,6768,900,900,MS-PGothic,pdf-text
+            p1-t050,十,54658,7790,900,900,MS-PGothic,pdf-text
+            p1-t051,号,54658,8810,900,900,MS-PGothic,pdf-text
+            p1-t052,様,54658,9830,900,900,MS-PGothic,pdf-text
+            p1-t053,式,54658,10850,900,900,MS-PGothic,pdf-text
+            p1-t054,（,54639,12200,900,900,MS-PGothic,pdf-text
+            p1-t055,第,54658,12890,900,900,MS-PGothic,pdf-text
+            p1-t056,八,54658,13910,900,900,MS-PGothic,pdf-text
+            p1-t057,条,54658,14930,900,900,MS-PGothic,pdf-text
+            p1-t058,関,54658,15950,900,900,MS-PGothic,pdf-text
+            p1-t059,係,54658,16970,900,900,MS-PGothic,pdf-text
+            p1-t060,）,54639,18320,900,900,MS-PGothic,pdf-text
+            p1-t061,刀,22673,20318,1104,1104,MS-PGothic,pdf-text
+            p1-t062,剣,22673,26441,1104,1104,MS-PGothic,pdf-text
+            p1-t063,類,22673,33785,1104,1104,MS-PGothic,pdf-text
+            p1-t064,種,48406,16598,1104,1104,MS-PGothic,pdf-text
+            p1-t065,別,48406,17822,1104,1104,MS-PGothic,pdf-text
+            p1-t066,銘,48406,44323,1104,1104,MS-PGothic,pdf-text
+            p1-t067,文,48406,47995,1104,1104,MS-PGothic,pdf-text
+            p1-t068,（,48382,49616,1104,1104,MS-PGothic,pdf-text
+            p1-t069,ふ,48406,50443,1104,1104,MS-PGothic,pdf-text
+            p1-t070,り,48538,51667,1104,824,MS-PGothic,pdf-text
+            p1-t071,が,48406,52891,1104,1104,MS-PGothic,pdf-text
+            p1-t072,な,48454,54115,1104,996,MS-PGothic,pdf-text
+            p1-t073,）,48382,55736,1104,1104,MS-PGothic,pdf-text
+            p1-t074,長,49450,25877,1104,1104,MS-PGothic,pdf-text
+            p1-t075,さ,49582,27101,1104,846,MS-PGothic,pdf-text
+            p1-t076,（,49426,28721,1104,1104,MS-PGothic,pdf-text
+            p1-t077,刀,49450,29549,1104,1104,MS-PGothic,pdf-text
+            p1-t078,剣,49450,30773,1104,1104,MS-PGothic,pdf-text
+            p1-t079,類,49450,31997,1104,1104,MS-PGothic,pdf-text
+            p1-t080,）,49426,33617,1104,1104,MS-PGothic,pdf-text
+            p1-t081,ひ,20801,20318,1104,1061,MS-PGothic,pdf-text
+            p1-t082,な,20825,21542,1104,996,MS-PGothic,pdf-text
+            p1-t083,わ,20777,22766,1104,1104,MS-PGothic,pdf-text
+            p1-t084,式,20777,23990,1104,1104,MS-PGothic,pdf-text
+            p1-t085,銃,20777,25214,1104,1104,MS-PGothic,pdf-text
+            p1-t086,砲,20777,26441,1104,1104,MS-PGothic,pdf-text
+            p1-t087,等,20777,27665,1104,1104,MS-PGothic,pdf-text
+            p1-t088,の,20777,28889,1104,1104,MS-PGothic,pdf-text
+            p1-t089,古,20777,30113,1104,1104,MS-PGothic,pdf-text
+            p1-t090,式,20777,31337,1104,1104,MS-PGothic,pdf-text
+            p1-t091,銃,20777,32561,1104,1104,MS-PGothic,pdf-text
+            p1-t092,砲,20777,33785,1104,1104,MS-PGothic,pdf-text
+            p1-t093,（,19426,39466,900,900,MS-PGothic,pdf-text
+            p1-t094,申,19445,40157,900,900,MS-PGothic,pdf-text
+            p1-t095,請,19445,41177,900,900,MS-PGothic,pdf-text
+            p1-t096,者,19445,42197,900,900,MS-PGothic,pdf-text
+            p1-t097,）,19426,43546,900,900,MS-PGothic,pdf-text
+            p1-t098,鑑,51670,14498,2196,2196,MS-PGothic,pdf-text
+            p1-t099,定,51670,21446,2196,2196,MS-PGothic,pdf-text
+            p1-t100,申,51670,28397,2196,2196,MS-PGothic,pdf-text
+            p1-t101,請,51670,35345,2196,2196,MS-PGothic,pdf-text
+            p1-t102,書,51670,42293,2196,2196,MS-PGothic,pdf-text
+            p1-t103,の,21593,38177,1404,1404,MS-PGothic,pdf-text
+            p1-t104,鑑,21593,39701,1404,1404,MS-PGothic,pdf-text
+            p1-t105,定,21593,41225,1404,1404,MS-PGothic,pdf-text
+            p1-t106,を,21701,42749,1404,1200,MS-PGothic,pdf-text
+            p1-t107,申,21593,44275,1404,1404,MS-PGothic,pdf-text
+            p1-t108,請,21593,45799,1404,1404,MS-PGothic,pdf-text
+            p1-t109,し,21761,47323,1404,1075,MS-PGothic,pdf-text
+            p1-t110,ま,21677,48847,1404,1251,MS-PGothic,pdf-text
+            p1-t111,す,21629,50371,1404,1349,MS-PGothic,pdf-text
+            p1-t112,。,21575,52177,1404,1404,MS-PGothic,pdf-text
+            p1-t113,右,21593,13946,1404,1404,MS-PGothic,pdf-text
+            p1-t114,の,21593,16994,1404,1404,MS-PGothic,pdf-text
+            p1-t115,全,47362,25877,1104,1104,MS-PGothic,pdf-text
+            p1-t116,長,47362,27101,1104,1104,MS-PGothic,pdf-text
+            p1-t117,（,47338,28721,1104,1104,MS-PGothic,pdf-text
+            p1-t118,銃,47362,29549,1104,1104,MS-PGothic,pdf-text
+            p1-t119,砲,47362,31997,1104,1104,MS-PGothic,pdf-text
+            p1-t120,）,47338,33617,1104,1104,MS-PGothic,pdf-text
+            p1-t121,（,5249,52548,900,900,MS-PGothic,pdf-text
+            p1-t122,）,5249,58668,900,900,MS-PGothic,pdf-text
+            p1-t123,❘,17954,47395,1104,1104,MS-PGothic,pdf-text
+            p1-t124,（,11876,52548,900,900,MS-PGothic,pdf-text
+            p1-t125,）,11876,58668,900,900,MS-PGothic,pdf-text
+            p1-t126,郵,18074,37913,804,804,MS-PGothic,pdf-text
+            p1-t127,便,18074,38837,804,804,MS-PGothic,pdf-text
+            p1-t128,番,18074,39761,804,804,MS-PGothic,pdf-text
+            p1-t129,号,18074,40685,804,804,MS-PGothic,pdf-text
+            p1-t130,電,11894,42005,900,900,MS-PGothic,pdf-text
+            p1-t131,話,11894,44045,900,900,MS-PGothic,pdf-text
+            p1-t132,住,15938,40253,900,900,MS-PGothic,pdf-text
+            p1-t133,所,15938,43313,900,900,MS-PGothic,pdf-text
+            p1-t134,氏,13610,40253,900,900,MS-PGothic,pdf-text
+            p1-t135,名,13610,43313,900,900,MS-PGothic,pdf-text
+            p1-t136,受　  　付,7190,5268,1104,4344,MS-PGothic,pdf-text
+            p1-t137,氏,6866,40253,900,900,MS-PGothic,pdf-text
+            p1-t138,名,6866,43313,900,900,MS-PGothic,pdf-text
+            p1-t139,〔,3580,28964,996,996,MS-PGothic,pdf-text
+            p1-t140,注,3600,29717,996,996,MS-PGothic,pdf-text
+            p1-t141,意,3600,30833,996,996,MS-PGothic,pdf-text
+            p1-t142,〕,3580,32312,996,996,MS-PGothic,pdf-text
+            p1-t143,代,3600,33065,996,996,MS-PGothic,pdf-text
+            p1-t144,理,3600,34181,996,996,MS-PGothic,pdf-text
+            p1-t145,人,3600,35297,996,996,MS-PGothic,pdf-text
+            p1-t146,が,3600,36413,996,996,MS-PGothic,pdf-text
+            p1-t147,手,3600,37529,996,996,MS-PGothic,pdf-text
+            p1-t148,続,3600,38645,996,996,MS-PGothic,pdf-text
+            p1-t149,き,3672,39761,996,841,MS-PGothic,pdf-text
+            p1-t150,を,3672,40877,996,852,MS-PGothic,pdf-text
+            p1-t151,す,3612,41993,996,957,MS-PGothic,pdf-text
+            p1-t152,る,3660,43109,996,860,MS-PGothic,pdf-text
+            p1-t153,場,3600,44227,996,996,MS-PGothic,pdf-text
+            p1-t154,合,3600,45343,996,996,MS-PGothic,pdf-text
+            p1-t155,は,3600,46459,996,996,MS-PGothic,pdf-text
+            p1-t156,、,3580,47771,996,996,MS-PGothic,pdf-text
+            p1-t157,委,3600,48691,996,996,MS-PGothic,pdf-text
+            p1-t158,任,3600,49807,996,996,MS-PGothic,pdf-text
+            p1-t159,状,3600,50923,996,996,MS-PGothic,pdf-text
+            p1-t160,を,3672,52039,996,852,MS-PGothic,pdf-text
+            p1-t161,添,3600,53155,996,996,MS-PGothic,pdf-text
+            p1-t162,付,3600,54271,996,996,MS-PGothic,pdf-text
+            p1-t163,す,3612,55387,996,957,MS-PGothic,pdf-text
+            p1-t164,る,3660,56503,996,860,MS-PGothic,pdf-text
+            p1-t165,こ,3696,57619,996,794,MS-PGothic,pdf-text
+            p1-t166,と,3708,58735,996,763,MS-PGothic,pdf-text
+            p1-t167,。,3580,60047,996,996,MS-PGothic,pdf-text
+            p1-t168,ふ,7874,40601,600,600,MS-PGothic,pdf-text
+            p1-t169,り,7946,41321,600,448,MS-PGothic,pdf-text
+            p1-t170,が,7874,42041,600,600,MS-PGothic,pdf-text
+            p1-t171,な,7898,42761,600,541,MS-PGothic,pdf-text
+            p1-t172,電,5268,42005,900,900,MS-PGothic,pdf-text
+            p1-t173,話,5268,44045,900,900,MS-PGothic,pdf-text
+            p1-t174,時　　　分,44371,76798,1104,4404,MS-PGothic,pdf-text
+            p1-t175,代,10238,40157,900,900,MS-PGothic,pdf-text
+            p1-t176,理,10238,41177,900,900,MS-PGothic,pdf-text
+            p1-t177,人,10238,42197,900,900,MS-PGothic,pdf-text
+            p1-t178,住,8582,40253,900,900,MS-PGothic,pdf-text
+            p1-t179,所,8582,43313,900,900,MS-PGothic,pdf-text
+            p1-t180,ふ,9590,40601,600,600,MS-PGothic,pdf-text
+            p1-t181,り,9662,41321,600,448,MS-PGothic,pdf-text
+            p1-t182,が,9590,42041,600,600,MS-PGothic,pdf-text
+            p1-t183,な,9614,42761,600,541,MS-PGothic,pdf-text
+            p1-t184,ふ,14618,40601,600,600,MS-PGothic,pdf-text
+            p1-t185,り,14690,41321,600,448,MS-PGothic,pdf-text
+            p1-t186,が,14618,42041,600,600,MS-PGothic,pdf-text
+            p1-t187,な,14642,42761,600,541,MS-PGothic,pdf-text
+            p1-t188,第１希望,11907,76798,1104,4067,MS-PGothic,pdf-text
+            p1-t189,備,48406,66406,1104,1104,MS-PGothic,pdf-text
+            p1-t190,考,48406,70078,1104,1104,MS-PGothic,pdf-text
       - number: 2
         omitted_drawings: 0
         omitted_images: 0
@@ -681,6 +882,15 @@ pdfForms[7]:
               y2: 47317
               width: 14
               dash: []
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,14060,44600,22000,900,vertical
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,16390,44600,22000,900,vertical
   - id: toroku
     label: 登録申請書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/32toroku"
@@ -945,6 +1155,203 @@ pdfForms[7]:
               y2: 79240
               width: 14
               dash: []
+          texts[196]{id,text,x,y,size,width,font,source}:
+            p1-t001,５　所持許可,43279,5748,900,4810,MS-PGothic,pdf-text
+            p1-t002,６　申　立　書,43279,7022,900,5108,MS-PGothic,pdf-text
+            p1-t003,４　登録依頼書,32239,9470,900,5710,MS-PGothic,pdf-text
+            p1-t004,８　その他の証明書,43279,9470,900,7439,MS-PGothic,pdf-text
+            p1-t005,"5",27425,12062,1104,552,MS-PGothic,pdf-text
+            p1-t006,"4",32947,12062,1104,552,MS-PGothic,pdf-text
+            p1-t007,"3",36259,12062,1104,552,MS-PGothic,pdf-text
+            p1-t008,"2",40675,12062,1104,552,MS-PGothic,pdf-text
+            p1-t009,"1",45094,12062,1104,552,MS-PGothic,pdf-text
+            p1-t010,ｃｍ,26801,34337,1200,1798,MS-PGothic,pdf-text
+            p1-t011,ｃｍ,35707,34301,1104,1660,MS-PGothic,pdf-text
+            p1-t012,ｃｍ,40123,34301,1104,1660,MS-PGothic,pdf-text
+            p1-t013,ｃｍ,44542,34301,1104,1660,MS-PGothic,pdf-text
+            p1-t014,審査時間の,2496,77854,1104,5520,MS-PGothic,pdf-text
+            p1-t015,希望欄,2496,79078,1104,3312,MS-PGothic,pdf-text
+            p1-t016,※,5544,80734,996,996,MS-PGothic,pdf-text
+            p1-t017,審査時間申込みの希望の方法は、裏面に説明があります。,7874,80734,996,24708,MS-PGothic,pdf-text
+            p1-t018,第,56256,4584,804,804,MS-PGothic,pdf-text
+            p1-t019,一,56256,5508,804,804,MS-PGothic,pdf-text
+            p1-t020,号,56256,6432,804,804,MS-PGothic,pdf-text
+            p1-t021,様,56256,7358,804,804,MS-PGothic,pdf-text
+            p1-t022,式,56256,8282,804,804,MS-PGothic,pdf-text
+            p1-t023,（,56239,9501,804,804,MS-PGothic,pdf-text
+            p1-t024,第,56256,10130,804,804,MS-PGothic,pdf-text
+            p1-t025,一,56256,11054,804,804,MS-PGothic,pdf-text
+            p1-t026,条,56256,11978,804,804,MS-PGothic,pdf-text
+            p1-t027,関,56256,12902,804,804,MS-PGothic,pdf-text
+            p1-t028,係,56256,13826,804,804,MS-PGothic,pdf-text
+            p1-t029,）,56239,15045,804,804,MS-PGothic,pdf-text
+            p1-t030,平,56256,15674,804,804,MS-PGothic,pdf-text
+            p1-t031,一,56256,16598,804,804,MS-PGothic,pdf-text
+            p1-t032,二,56256,17522,804,804,MS-PGothic,pdf-text
+            p1-t033,文,56256,18446,804,804,MS-PGothic,pdf-text
+            p1-t034,令,56256,19370,804,804,MS-PGothic,pdf-text
+            p1-t035,一,56256,20294,804,804,MS-PGothic,pdf-text
+            p1-t036,五,56256,21218,804,804,MS-PGothic,pdf-text
+            p1-t037,・,56448,22142,804,402,MS-PGothic,pdf-text
+            p1-t038,全,56256,23066,804,804,MS-PGothic,pdf-text
+            p1-t039,改,56256,23990,804,804,MS-PGothic,pdf-text
+            p1-t040,受　  　付,5928,5784,1104,4344,MS-PGothic,pdf-text
+            p1-t041,東,12866,15758,1404,1404,MS-PGothic,pdf-text
+            p1-t042,京,12866,17282,1404,1404,MS-PGothic,pdf-text
+            p1-t043,都,12866,18806,1404,1404,MS-PGothic,pdf-text
+            p1-t044,教,12866,20330,1404,1404,MS-PGothic,pdf-text
+            p1-t045,育,12866,21854,1404,1404,MS-PGothic,pdf-text
+            p1-t046,委,12866,23378,1404,1404,MS-PGothic,pdf-text
+            p1-t047,員,12866,24902,1404,1404,MS-PGothic,pdf-text
+            p1-t048,会,12866,26429,1404,1404,MS-PGothic,pdf-text
+            p1-t049,殿,12866,29477,1404,1404,MS-PGothic,pdf-text
+            p1-t050,長,50122,25673,1104,1104,MS-PGothic,pdf-text
+            p1-t051,さ,50254,26897,1104,846,MS-PGothic,pdf-text
+            p1-t052,（,50098,28517,1104,1104,MS-PGothic,pdf-text
+            p1-t053,刀,50122,29345,1104,1104,MS-PGothic,pdf-text
+            p1-t054,剣,50122,30569,1104,1104,MS-PGothic,pdf-text
+            p1-t055,類,50122,31793,1104,1104,MS-PGothic,pdf-text
+            p1-t056,）,50098,33413,1104,1104,MS-PGothic,pdf-text
+            p1-t057,（,11391,35885,1104,1104,MS-PGothic,pdf-text
+            p1-t058,代,11414,36713,1104,1104,MS-PGothic,pdf-text
+            p1-t059,理,11414,37937,1104,1104,MS-PGothic,pdf-text
+            p1-t060,人,11414,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t061,）,11391,40781,1104,1104,MS-PGothic,pdf-text
+            p1-t062,氏,13370,35489,1104,1104,MS-PGothic,pdf-text
+            p1-t063,名,13370,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t064,全,48034,25673,1104,1104,MS-PGothic,pdf-text
+            p1-t065,長,48034,26897,1104,1104,MS-PGothic,pdf-text
+            p1-t066,（,48010,28517,1104,1104,MS-PGothic,pdf-text
+            p1-t067,銃,48034,29345,1104,1104,MS-PGothic,pdf-text
+            p1-t068,砲,48034,31793,1104,1104,MS-PGothic,pdf-text
+            p1-t069,）,48010,33413,1104,1104,MS-PGothic,pdf-text
+            p1-t070,添  付  書  類,38719,4464,1104,6433,MS-PGothic,pdf-text
+            p1-t071,２　製作承認・完了報告,32239,6974,900,8867,MS-PGothic,pdf-text
+            p1-t072,種,49078,15122,1104,1104,MS-PGothic,pdf-text
+            p1-t073,別,49078,18794,1104,1104,MS-PGothic,pdf-text
+            p1-t074,３　輸入(                 )  ７　不起訴処分告知書（写）,32239,8198,900,19012,MS-PGothic,pdf-text
+            p1-t075,ふ,17690,35837,804,804,MS-PGothic,pdf-text
+            p1-t076,り,17786,36761,804,600,MS-PGothic,pdf-text
+            p1-t077,が,17690,37685,804,804,MS-PGothic,pdf-text
+            p1-t078,な,17726,38609,804,725,MS-PGothic,pdf-text
+            p1-t079,令,18086,18218,1104,1104,MS-PGothic,pdf-text
+            p1-t080,和,18086,19442,1104,1104,MS-PGothic,pdf-text
+            p1-t081,年,18086,23114,1104,1104,MS-PGothic,pdf-text
+            p1-t082,月,18086,26789,1104,1104,MS-PGothic,pdf-text
+            p1-t083,日,18086,30461,1104,1104,MS-PGothic,pdf-text
+            p1-t084,登,52846,27821,2196,2196,MS-PGothic,pdf-text
+            p1-t085,録,52846,34769,2196,2196,MS-PGothic,pdf-text
+            p1-t086,申,52846,41717,2196,2196,MS-PGothic,pdf-text
+            p1-t087,請,52846,48667,2196,2196,MS-PGothic,pdf-text
+            p1-t088,書,52846,55615,2196,2196,MS-PGothic,pdf-text
+            p1-t089,ふ,6794,35885,804,804,MS-PGothic,pdf-text
+            p1-t090,り,6890,36809,804,600,MS-PGothic,pdf-text
+            p1-t091,が,6794,37733,804,804,MS-PGothic,pdf-text
+            p1-t092,な,6830,38657,804,725,MS-PGothic,pdf-text
+            p1-t093,ふ,14690,35885,804,804,MS-PGothic,pdf-text
+            p1-t094,り,14786,36809,804,600,MS-PGothic,pdf-text
+            p1-t095,が,14690,37733,804,804,MS-PGothic,pdf-text
+            p1-t096,な,14726,38657,804,725,MS-PGothic,pdf-text
+            p1-t097,銘,49078,42893,1104,1104,MS-PGothic,pdf-text
+            p1-t098,文,49078,46567,1104,1104,MS-PGothic,pdf-text
+            p1-t099,（,49054,48188,1104,1104,MS-PGothic,pdf-text
+            p1-t100,ふ,49078,49015,1104,1104,MS-PGothic,pdf-text
+            p1-t101,り,49210,50239,1104,824,MS-PGothic,pdf-text
+            p1-t102,が,49078,51463,1104,1104,MS-PGothic,pdf-text
+            p1-t103,な,49126,52687,1104,996,MS-PGothic,pdf-text
+            p1-t104,）,49054,54308,1104,1104,MS-PGothic,pdf-text
+            p1-t105,（,19781,35885,1104,1104,MS-PGothic,pdf-text
+            p1-t106,申,19805,36713,1104,1104,MS-PGothic,pdf-text
+            p1-t107,請,19805,37937,1104,1104,MS-PGothic,pdf-text
+            p1-t108,者,19805,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t109,）,19781,40781,1104,1104,MS-PGothic,pdf-text
+            p1-t110,住,8474,35489,1104,1104,MS-PGothic,pdf-text
+            p1-t111,所,8474,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t112,ふ,9758,35837,804,804,MS-PGothic,pdf-text
+            p1-t113,り,9854,36761,804,600,MS-PGothic,pdf-text
+            p1-t114,が,9758,37685,804,804,MS-PGothic,pdf-text
+            p1-t115,な,9794,38609,804,725,MS-PGothic,pdf-text
+            p1-t116,電,13370,56971,1104,1104,MS-PGothic,pdf-text
+            p1-t117,話,13370,58195,1104,1104,MS-PGothic,pdf-text
+            p1-t118,手,16478,7178,900,900,MS-PGothic,pdf-text
+            p1-t119,数,16478,8198,900,900,MS-PGothic,pdf-text
+            p1-t120,料,16478,9218,900,900,MS-PGothic,pdf-text
+            p1-t121,１　発 見 届 出 済 証,32239,5700,900,7988,MS-PGothic,pdf-text
+            p1-t122,住,16370,35489,1104,1104,MS-PGothic,pdf-text
+            p1-t123,所,16370,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t124,（,18692,33190,900,900,MS-PGothic,pdf-text
+            p1-t125,郵,18710,33881,900,900,MS-PGothic,pdf-text
+            p1-t126,便,18710,34901,900,900,MS-PGothic,pdf-text
+            p1-t127,番,18710,35921,900,900,MS-PGothic,pdf-text
+            p1-t128,号,18710,36941,900,900,MS-PGothic,pdf-text
+            p1-t129,）,18692,38290,900,900,MS-PGothic,pdf-text
+            p1-t130,❘,18638,44743,1104,1104,MS-PGothic,pdf-text
+            p1-t131,右,22049,12446,1404,1404,MS-PGothic,pdf-text
+            p1-t132,の,22049,15494,1404,1404,MS-PGothic,pdf-text
+            p1-t133,刀,23321,18830,1104,1104,MS-PGothic,pdf-text
+            p1-t134,剣,23321,24950,1104,1104,MS-PGothic,pdf-text
+            p1-t135,類,23321,31073,1104,1104,MS-PGothic,pdf-text
+            p1-t136,火,21149,18830,1104,1104,MS-PGothic,pdf-text
+            p1-t137,縄,21149,20054,1104,1104,MS-PGothic,pdf-text
+            p1-t138,式,21149,21278,1104,1104,MS-PGothic,pdf-text
+            p1-t139,銃,21149,22502,1104,1104,MS-PGothic,pdf-text
+            p1-t140,砲,21149,23726,1104,1104,MS-PGothic,pdf-text
+            p1-t141,等,21149,24950,1104,1104,MS-PGothic,pdf-text
+            p1-t142,の,21149,26177,1104,1104,MS-PGothic,pdf-text
+            p1-t143,古,21149,27401,1104,1104,MS-PGothic,pdf-text
+            p1-t144,式,21149,28625,1104,1104,MS-PGothic,pdf-text
+            p1-t145,銃,21149,29849,1104,1104,MS-PGothic,pdf-text
+            p1-t146,砲,21149,31073,1104,1104,MS-PGothic,pdf-text
+            p1-t147,〔,2465,28618,900,900,MS-PGothic,pdf-text
+            p1-t148,注,2484,29309,900,900,MS-PGothic,pdf-text
+            p1-t149,意,2484,30329,900,900,MS-PGothic,pdf-text
+            p1-t150,〕,2465,31678,900,900,MS-PGothic,pdf-text
+            p1-t151,電,3696,56983,996,996,MS-PGothic,pdf-text
+            p1-t152,話,3696,58099,996,996,MS-PGothic,pdf-text
+            p1-t153,時　　　分,45623,78418,1104,4403,MS-PGothic,pdf-text
+            p1-t154,時　　　分,19793,78418,1104,4403,MS-PGothic,pdf-text
+            p1-t155,備,49078,64954,1104,1104,MS-PGothic,pdf-text
+            p1-t156,考,49078,71074,1104,1104,MS-PGothic,pdf-text
+            p1-t157,の,22049,36137,1404,1404,MS-PGothic,pdf-text
+            p1-t158,登,22049,37661,1404,1404,MS-PGothic,pdf-text
+            p1-t159,録,22049,39185,1404,1404,MS-PGothic,pdf-text
+            p1-t160,を,22157,40709,1404,1200,MS-PGothic,pdf-text
+            p1-t161,申,22049,42233,1404,1404,MS-PGothic,pdf-text
+            p1-t162,請,22049,43757,1404,1404,MS-PGothic,pdf-text
+            p1-t163,し,22217,45283,1404,1075,MS-PGothic,pdf-text
+            p1-t164,ま,22133,46807,1404,1251,MS-PGothic,pdf-text
+            p1-t165,す,22085,48331,1404,1349,MS-PGothic,pdf-text
+            p1-t166,。,22031,50137,1404,1404,MS-PGothic,pdf-text
+            p1-t167,ｃｍ,31289,34253,1104,1660,MS-PGothic,pdf-text
+            p1-t168,代,2484,34889,900,900,MS-PGothic,pdf-text
+            p1-t169,理,2484,35909,900,900,MS-PGothic,pdf-text
+            p1-t170,人,2484,36929,900,900,MS-PGothic,pdf-text
+            p1-t171,が,2484,37949,900,900,MS-PGothic,pdf-text
+            p1-t172,手,2484,38969,900,900,MS-PGothic,pdf-text
+            p1-t173,続,2484,39989,900,900,MS-PGothic,pdf-text
+            p1-t174,き,2556,41009,900,760,MS-PGothic,pdf-text
+            p1-t175,を,2544,42029,900,770,MS-PGothic,pdf-text
+            p1-t176,行,2484,43049,900,900,MS-PGothic,pdf-text
+            p1-t177,う,2616,44069,900,636,MS-PGothic,pdf-text
+            p1-t178,場,2484,45091,900,900,MS-PGothic,pdf-text
+            p1-t179,合,2484,46111,900,900,MS-PGothic,pdf-text
+            p1-t180,は,2484,47131,900,900,MS-PGothic,pdf-text
+            p1-t181,、,2465,48324,900,900,MS-PGothic,pdf-text
+            p1-t182,委,2484,49171,900,900,MS-PGothic,pdf-text
+            p1-t183,任,2484,50191,900,900,MS-PGothic,pdf-text
+            p1-t184,状,2484,51211,900,900,MS-PGothic,pdf-text
+            p1-t185,が,2484,52231,900,900,MS-PGothic,pdf-text
+            p1-t186,必,2484,53251,900,900,MS-PGothic,pdf-text
+            p1-t187,要,2484,54271,900,900,MS-PGothic,pdf-text
+            p1-t188,で,2520,55291,900,812,MS-PGothic,pdf-text
+            p1-t189,す,2496,56311,900,865,MS-PGothic,pdf-text
+            p1-t190,。,2465,57504,900,900,MS-PGothic,pdf-text
+            p1-t191,氏,5472,35489,1104,1104,MS-PGothic,pdf-text
+            p1-t192,名,5472,39161,1104,1104,MS-PGothic,pdf-text
+            p1-t193,第１希望,11798,78418,1104,4067,MS-PGothic,pdf-text
+            p1-t194,時　　　分,33224,78418,1104,4403,MS-PGothic,pdf-text
+            p1-t195,第３希望,38911,78418,1104,4067,MS-PGothic,pdf-text
+            p1-t196,第２希望,25661,78418,1104,4067,MS-PGothic,pdf-text
       - number: 2
         omitted_drawings: 47
         omitted_images: 11
@@ -1001,6 +1408,15 @@ pdfForms[7]:
             42,14,43,15
             44,1,45,38
           strokes: []
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,13920,41000,29000,900,vertical
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,16920,41000,29000,900,vertical
   - id: saikofu
     label: 再交付申請書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/33saikohu"
@@ -1256,6 +1672,277 @@ pdfForms[7]:
               y2: 79240
               width: 14
               dash: []
+          texts[270]{id,text,x,y,size,width,font,source}:
+            p1-t001,教,38059,14966,1104,1104,MS-PGothic,pdf-text
+            p1-t002,都,42355,14966,1104,1104,MS-PGothic,pdf-text
+            p1-t003,教,46222,14966,1104,1104,MS-PGothic,pdf-text
+            p1-t004,第,36343,16298,1104,1104,MS-PGothic,pdf-text
+            p1-t005,第,44506,16298,1104,1104,MS-PGothic,pdf-text
+            p1-t006,号,36343,25613,1104,1104,MS-PGothic,pdf-text
+            p1-t007,号,44506,25613,1104,1104,MS-PGothic,pdf-text
+            p1-t008,ｃｍ,38059,64306,1104,1660,MS-PGothic,pdf-text
+            p1-t009,ｃｍ,46222,64306,1104,1660,MS-PGothic,pdf-text
+            p1-t010,審査時間の,2688,77854,1104,5520,MS-PGothic,pdf-text
+            p1-t011,希望欄,2688,79078,1104,3312,MS-PGothic,pdf-text
+            p1-t012,※ 審査時間申込みの希望の方法は、裏面に説明があります。,4884,80734,996,26364,MS-PGothic,pdf-text
+            p1-t013,手,19193,5700,1104,1104,MS-PGothic,pdf-text
+            p1-t014,数,19193,6924,1104,1104,MS-PGothic,pdf-text
+            p1-t015,料,19193,8150,1104,1104,MS-PGothic,pdf-text
+            p1-t016,銘,33715,46675,1104,1104,MS-PGothic,pdf-text
+            p1-t017,文,33715,47899,1104,1104,MS-PGothic,pdf-text
+            p1-t018,裏,32671,49291,1104,1104,MS-PGothic,pdf-text
+            p1-t019,表,34759,49291,1104,1104,MS-PGothic,pdf-text
+            p1-t020,盗,28049,45547,1104,1104,MS-PGothic,pdf-text
+            p1-t021,み,28049,46771,1104,1104,MS-PGothic,pdf-text
+            p1-t022,取,28049,47995,1104,1104,MS-PGothic,pdf-text
+            p1-t023,ら,28157,49219,1104,889,MS-PGothic,pdf-text
+            p1-t024,れ,28049,50443,1104,1104,MS-PGothic,pdf-text
+            p1-t025,年,36475,35033,1104,1104,MS-PGothic,pdf-text
+            p1-t026,月,36475,38705,1104,1104,MS-PGothic,pdf-text
+            p1-t027,日,36475,42377,1104,1104,MS-PGothic,pdf-text
+            p1-t028,都,33739,14918,1104,1104,MS-PGothic,pdf-text
+            p1-t029,東,36475,12350,1104,1104,MS-PGothic,pdf-text
+            p1-t030,京,36475,13574,1104,1104,MS-PGothic,pdf-text
+            p1-t031,た,28085,54739,1104,1018,MS-PGothic,pdf-text
+            p1-t032,か,28049,55963,1104,1104,MS-PGothic,pdf-text
+            p1-t033,ら,28157,57187,1104,889,MS-PGothic,pdf-text
+            p1-t034,再,28049,58411,1104,1104,MS-PGothic,pdf-text
+            p1-t035,交,28049,59635,1104,1104,MS-PGothic,pdf-text
+            p1-t036,付,28049,60859,1104,1104,MS-PGothic,pdf-text
+            p1-t037,を,28121,62083,1104,944,MS-PGothic,pdf-text
+            p1-t038,申,28049,63310,1104,1104,MS-PGothic,pdf-text
+            p1-t039,請,28049,64534,1104,1104,MS-PGothic,pdf-text
+            p1-t040,し,28181,65758,1104,846,MS-PGothic,pdf-text
+            p1-t041,ま,28109,66982,1104,984,MS-PGothic,pdf-text
+            p1-t042,す,28073,68206,1104,1061,MS-PGothic,pdf-text
+            p1-t043,。,28025,69646,1104,1104,MS-PGothic,pdf-text
+            p1-t044,右,28001,17678,1200,1200,MS-PGothic,pdf-text
+            p1-t045,の,28001,18998,1200,1200,MS-PGothic,pdf-text
+            p1-t046,登,28001,20318,1200,1200,MS-PGothic,pdf-text
+            p1-t047,録,28001,21638,1200,1200,MS-PGothic,pdf-text
+            p1-t048,証,28001,22958,1200,1200,MS-PGothic,pdf-text
+            p1-t049,を,28085,24278,1200,1026,MS-PGothic,pdf-text
+            p1-t050,年,28001,32225,1200,1200,MS-PGothic,pdf-text
+            p1-t051,月,28001,36185,1200,1200,MS-PGothic,pdf-text
+            p1-t052,日,28001,40145,1200,1200,MS-PGothic,pdf-text
+            p1-t053,滅,26189,45439,1104,1104,MS-PGothic,pdf-text
+            p1-t054,失,26189,46663,1104,1104,MS-PGothic,pdf-text
+            p1-t055,し,26321,47887,1104,846,MS-PGothic,pdf-text
+            p1-t056,令,24377,20102,1104,1104,MS-PGothic,pdf-text
+            p1-t057,和,24377,21326,1104,1104,MS-PGothic,pdf-text
+            p1-t058,年,24377,24998,1104,1104,MS-PGothic,pdf-text
+            p1-t059,月,24377,28673,1104,1104,MS-PGothic,pdf-text
+            p1-t060,日,24377,32345,1104,1104,MS-PGothic,pdf-text
+            p1-t061,（,22894,36358,900,900,MS-PGothic,pdf-text
+            p1-t062,申,22913,37049,900,900,MS-PGothic,pdf-text
+            p1-t063,請,22913,38069,900,900,MS-PGothic,pdf-text
+            p1-t064,者,22913,39089,900,900,MS-PGothic,pdf-text
+            p1-t065,）,22894,40438,900,900,MS-PGothic,pdf-text
+            p1-t066,ふ,19973,40133,600,600,MS-PGothic,pdf-text
+            p1-t067,り,20045,40853,600,448,MS-PGothic,pdf-text
+            p1-t068,が,19973,41573,600,600,MS-PGothic,pdf-text
+            p1-t069,な,19997,42293,600,541,MS-PGothic,pdf-text
+            p1-t070,）,19960,43228,600,600,MS-PGothic,pdf-text
+            p1-t071,❘,21209,49915,1104,1104,MS-PGothic,pdf-text
+            p1-t072,銘,41839,46675,1104,1104,MS-PGothic,pdf-text
+            p1-t073,文,41839,47899,1104,1104,MS-PGothic,pdf-text
+            p1-t074,表,42919,49291,1104,1104,MS-PGothic,pdf-text
+            p1-t075,裏,40771,49291,1104,1104,MS-PGothic,pdf-text
+            p1-t076,記,4764,11822,996,996,MS-PGothic,pdf-text
+            p1-t077,載,4764,12938,996,996,MS-PGothic,pdf-text
+            p1-t078,上,4764,14054,996,996,MS-PGothic,pdf-text
+            p1-t079,の,4764,15170,996,996,MS-PGothic,pdf-text
+            p1-t080,注,4764,16286,996,996,MS-PGothic,pdf-text
+            p1-t081,意,4764,17402,996,996,MS-PGothic,pdf-text
+            p1-t082,備,4872,21314,804,804,MS-PGothic,pdf-text
+            p1-t083,考,4872,22238,804,804,MS-PGothic,pdf-text
+            p1-t084,の,4872,23162,804,804,MS-PGothic,pdf-text
+            p1-t085,欄,4872,24086,804,804,MS-PGothic,pdf-text
+            p1-t086,に,4896,25010,804,757,MS-PGothic,pdf-text
+            p1-t087,は,4872,25937,804,804,MS-PGothic,pdf-text
+            p1-t088,、,4855,27023,804,804,MS-PGothic,pdf-text
+            p1-t089,種,4872,27785,804,804,MS-PGothic,pdf-text
+            p1-t090,別,4872,28709,804,804,MS-PGothic,pdf-text
+            p1-t091,、,4855,29795,804,804,MS-PGothic,pdf-text
+            p1-t092,長,4872,30557,804,804,MS-PGothic,pdf-text
+            p1-t093,さ,4968,31481,804,616,MS-PGothic,pdf-text
+            p1-t094,（,4855,32699,804,804,MS-PGothic,pdf-text
+            p1-t095,全,4872,33329,804,804,MS-PGothic,pdf-text
+            p1-t096,長,4872,34253,804,804,MS-PGothic,pdf-text
+            p1-t097,）,4855,35471,804,804,MS-PGothic,pdf-text
+            p1-t098,及,4872,36101,804,804,MS-PGothic,pdf-text
+            p1-t099,び,4884,37025,804,773,MS-PGothic,pdf-text
+            p1-t100,銘,4872,37949,804,804,MS-PGothic,pdf-text
+            p1-t101,文,4872,38873,804,804,MS-PGothic,pdf-text
+            p1-t102,並,4872,39797,804,804,MS-PGothic,pdf-text
+            p1-t103,び,4884,40721,804,773,MS-PGothic,pdf-text
+            p1-t104,に,4896,41645,804,757,MS-PGothic,pdf-text
+            p1-t105,登,4872,42569,804,804,MS-PGothic,pdf-text
+            p1-t106,録,4872,43493,804,804,MS-PGothic,pdf-text
+            p1-t107,証,4872,44419,804,804,MS-PGothic,pdf-text
+            p1-t108,を,4932,45343,804,687,MS-PGothic,pdf-text
+            p1-t109,亡,4872,46267,804,804,MS-PGothic,pdf-text
+            p1-t110,失,4872,47191,804,804,MS-PGothic,pdf-text
+            p1-t111,し,4968,48115,804,616,MS-PGothic,pdf-text
+            p1-t112,、,4855,49202,804,804,MS-PGothic,pdf-text
+            p1-t113,盗,4872,49963,804,804,MS-PGothic,pdf-text
+            p1-t114,み,4872,50887,804,804,MS-PGothic,pdf-text
+            p1-t115,取,4872,51811,804,804,MS-PGothic,pdf-text
+            p1-t116,ら,4944,52735,804,647,MS-PGothic,pdf-text
+            p1-t117,れ,4872,53659,804,804,MS-PGothic,pdf-text
+            p1-t118,、,4855,54746,804,804,MS-PGothic,pdf-text
+            p1-t119,又,4872,55507,804,804,MS-PGothic,pdf-text
+            p1-t120,は,4872,56431,804,804,MS-PGothic,pdf-text
+            p1-t121,滅,4872,57355,804,804,MS-PGothic,pdf-text
+            p1-t122,失,4872,58279,804,804,MS-PGothic,pdf-text
+            p1-t123,し,4968,59203,804,616,MS-PGothic,pdf-text
+            p1-t124,た,4896,60127,804,741,MS-PGothic,pdf-text
+            p1-t125,事,4872,61051,804,804,MS-PGothic,pdf-text
+            p1-t126,情,4872,61975,804,804,MS-PGothic,pdf-text
+            p1-t127,を,4932,62902,804,687,MS-PGothic,pdf-text
+            p1-t128,亡,29921,45439,1104,1104,MS-PGothic,pdf-text
+            p1-t129,失,29921,46663,1104,1104,MS-PGothic,pdf-text
+            p1-t130,し,30053,47887,1104,846,MS-PGothic,pdf-text
+            p1-t131,（,16503,52148,1104,1104,MS-PGothic,pdf-text
+            p1-t132,）,16503,59492,1104,1104,MS-PGothic,pdf-text
+            p1-t133,長,46354,55735,1104,1104,MS-PGothic,pdf-text
+            p1-t134,さ,46486,56959,1104,846,MS-PGothic,pdf-text
+            p1-t135,登,52246,33365,2196,2196,MS-PGothic,pdf-text
+            p1-t136,録,52246,35681,2196,2196,MS-PGothic,pdf-text
+            p1-t137,証,52246,37997,2196,2196,MS-PGothic,pdf-text
+            p1-t138,再,52246,40313,2196,2196,MS-PGothic,pdf-text
+            p1-t139,交,52246,42629,2196,2196,MS-PGothic,pdf-text
+            p1-t140,付,52246,44947,2196,2196,MS-PGothic,pdf-text
+            p1-t141,申,52246,47263,2196,2196,MS-PGothic,pdf-text
+            p1-t142,請,52246,49579,2196,2196,MS-PGothic,pdf-text
+            p1-t143,書,52246,51895,2196,2196,MS-PGothic,pdf-text
+            p1-t144,第,56014,11738,804,804,MS-PGothic,pdf-text
+            p1-t145,四,56014,12662,804,804,MS-PGothic,pdf-text
+            p1-t146,号,56014,13586,804,804,MS-PGothic,pdf-text
+            p1-t147,様,56014,14510,804,804,MS-PGothic,pdf-text
+            p1-t148,式,56014,15434,804,804,MS-PGothic,pdf-text
+            p1-t149,（,55996,16653,804,804,MS-PGothic,pdf-text
+            p1-t150,第,56014,17282,804,804,MS-PGothic,pdf-text
+            p1-t151,八,56014,18206,804,804,MS-PGothic,pdf-text
+            p1-t152,条,56014,19130,804,804,MS-PGothic,pdf-text
+            p1-t153,関,56014,20054,804,804,MS-PGothic,pdf-text
+            p1-t154,係,56014,20978,804,804,MS-PGothic,pdf-text
+            p1-t155,）,55996,22197,804,804,MS-PGothic,pdf-text
+            p1-t156,平,56014,22826,804,804,MS-PGothic,pdf-text
+            p1-t157,一,56014,23750,804,804,MS-PGothic,pdf-text
+            p1-t158,〇,56014,24674,804,804,MS-PGothic,pdf-text
+            p1-t159,文,56014,25601,804,804,MS-PGothic,pdf-text
+            p1-t160,令,56014,26525,804,804,MS-PGothic,pdf-text
+            p1-t161,四,56014,27449,804,804,MS-PGothic,pdf-text
+            p1-t162,五,56014,28373,804,804,MS-PGothic,pdf-text
+            p1-t163,・,56208,29297,804,402,MS-PGothic,pdf-text
+            p1-t164,全,56014,30221,804,804,MS-PGothic,pdf-text
+            p1-t165,改,56014,31145,804,804,MS-PGothic,pdf-text
+            p1-t166,登,49246,15686,1200,1200,MS-PGothic,pdf-text
+            p1-t167,録,49246,17006,1200,1200,MS-PGothic,pdf-text
+            p1-t168,記,49246,18326,1200,1200,MS-PGothic,pdf-text
+            p1-t169,号,49246,19646,1200,1200,MS-PGothic,pdf-text
+            p1-t170,番,49246,20966,1200,1200,MS-PGothic,pdf-text
+            p1-t171,号,49246,22286,1200,1200,MS-PGothic,pdf-text
+            p1-t172,交,49246,32885,1200,1200,MS-PGothic,pdf-text
+            p1-t173,付,49246,34205,1200,1200,MS-PGothic,pdf-text
+            p1-t174,年,49246,35525,1200,1200,MS-PGothic,pdf-text
+            p1-t175,月,49246,36845,1200,1200,MS-PGothic,pdf-text
+            p1-t176,日,49246,38165,1200,1200,MS-PGothic,pdf-text
+            p1-t177,備,49246,57883,1200,1200,MS-PGothic,pdf-text
+            p1-t178,考,49246,64486,1200,1200,MS-PGothic,pdf-text
+            p1-t179,種,46282,46675,1104,1104,MS-PGothic,pdf-text
+            p1-t180,別,46282,47899,1104,1104,MS-PGothic,pdf-text
+            p1-t181,受　　　　付,3624,4224,1104,5136,MS-PGothic,pdf-text
+            p1-t182,記,3768,21314,804,804,MS-PGothic,pdf-text
+            p1-t183,載,3768,22238,804,804,MS-PGothic,pdf-text
+            p1-t184,す,3780,23162,804,773,MS-PGothic,pdf-text
+            p1-t185,る,3816,24086,804,694,MS-PGothic,pdf-text
+            p1-t186,も,3840,25010,804,647,MS-PGothic,pdf-text
+            p1-t187,の,3768,25937,804,804,MS-PGothic,pdf-text
+            p1-t188,と,3864,26861,804,616,MS-PGothic,pdf-text
+            p1-t189,す,3780,27785,804,773,MS-PGothic,pdf-text
+            p1-t190,る,3816,28709,804,694,MS-PGothic,pdf-text
+            p1-t191,。,3751,29795,804,804,MS-PGothic,pdf-text
+            p1-t192,年,44638,35033,1104,1104,MS-PGothic,pdf-text
+            p1-t193,月,44638,38705,1104,1104,MS-PGothic,pdf-text
+            p1-t194,日,44638,42377,1104,1104,MS-PGothic,pdf-text
+            p1-t195,東,44638,12350,1104,1104,MS-PGothic,pdf-text
+            p1-t196,京,44638,13574,1104,1104,MS-PGothic,pdf-text
+            p1-t197,書,2664,21314,804,804,MS-PGothic,pdf-text
+            p1-t198,き,2724,22238,804,679,MS-PGothic,pdf-text
+            p1-t199,き,2724,23162,804,679,MS-PGothic,pdf-text
+            p1-t200,れ,2664,24086,804,804,MS-PGothic,pdf-text
+            p1-t201,な,2700,25010,804,725,MS-PGothic,pdf-text
+            p1-t202,い,2688,25937,804,760,MS-PGothic,pdf-text
+            p1-t203,場,2664,26861,804,804,MS-PGothic,pdf-text
+            p1-t204,合,2664,27785,804,804,MS-PGothic,pdf-text
+            p1-t205,は,2664,28709,804,804,MS-PGothic,pdf-text
+            p1-t206,、,2647,29795,804,804,MS-PGothic,pdf-text
+            p1-t207,別,2664,30557,804,804,MS-PGothic,pdf-text
+            p1-t208,添,2664,31481,804,804,MS-PGothic,pdf-text
+            p1-t209,資,2664,32405,804,804,MS-PGothic,pdf-text
+            p1-t210,料,2664,33329,804,804,MS-PGothic,pdf-text
+            p1-t211,を,2724,34253,804,687,MS-PGothic,pdf-text
+            p1-t212,添,2664,35177,804,804,MS-PGothic,pdf-text
+            p1-t213,付,2664,36101,804,804,MS-PGothic,pdf-text
+            p1-t214,す,2676,37025,804,773,MS-PGothic,pdf-text
+            p1-t215,る,2712,37949,804,694,MS-PGothic,pdf-text
+            p1-t216,も,2736,38873,804,647,MS-PGothic,pdf-text
+            p1-t217,の,2664,39797,804,804,MS-PGothic,pdf-text
+            p1-t218,と,2760,40721,804,616,MS-PGothic,pdf-text
+            p1-t219,す,2676,41645,804,773,MS-PGothic,pdf-text
+            p1-t220,る,2712,42569,804,694,MS-PGothic,pdf-text
+            p1-t221,。,2647,43655,804,804,MS-PGothic,pdf-text
+            p1-t222,東,7022,17378,1596,1596,MS-PGothic,pdf-text
+            p1-t223,京,7022,19094,1596,1596,MS-PGothic,pdf-text
+            p1-t224,都,7022,20810,1596,1596,MS-PGothic,pdf-text
+            p1-t225,教,7022,22526,1596,1596,MS-PGothic,pdf-text
+            p1-t226,育,7022,24242,1596,1596,MS-PGothic,pdf-text
+            p1-t227,委,7022,25961,1596,1596,MS-PGothic,pdf-text
+            p1-t228,員,7022,27677,1596,1596,MS-PGothic,pdf-text
+            p1-t229,会,7022,29393,1596,1596,MS-PGothic,pdf-text
+            p1-t230,殿,7022,32825,1596,1596,MS-PGothic,pdf-text
+            p1-t231,長,38191,55735,1104,1104,MS-PGothic,pdf-text
+            p1-t232,さ,38323,56959,1104,846,MS-PGothic,pdf-text
+            p1-t233,種,38191,46675,1104,1104,MS-PGothic,pdf-text
+            p1-t234,別,38191,47899,1104,1104,MS-PGothic,pdf-text
+            p1-t235,住,12278,39785,900,900,MS-PGothic,pdf-text
+            p1-t236,所,12278,42845,900,900,MS-PGothic,pdf-text
+            p1-t237,第２希望,28157,78418,1104,4067,MS-PGothic,pdf-text
+            p1-t238,時　　　分,35829,78418,1104,4403,MS-PGothic,pdf-text
+            p1-t239,第３希望,42967,78418,1104,4067,MS-PGothic,pdf-text
+            p1-t240,（,21274,38470,900,900,MS-PGothic,pdf-text
+            p1-t241,郵,21293,39161,900,900,MS-PGothic,pdf-text
+            p1-t242,便,21293,40181,900,900,MS-PGothic,pdf-text
+            p1-t243,番,21293,41201,900,900,MS-PGothic,pdf-text
+            p1-t244,号,21293,42221,900,900,MS-PGothic,pdf-text
+            p1-t245,）,21274,43570,900,900,MS-PGothic,pdf-text
+            p1-t246,（,14025,36491,804,804,MS-PGothic,pdf-text
+            p1-t247,代,14042,37121,804,804,MS-PGothic,pdf-text
+            p1-t248,理,14042,38045,804,804,MS-PGothic,pdf-text
+            p1-t249,人,14042,38969,804,804,MS-PGothic,pdf-text
+            p1-t250,）,14025,40187,804,804,MS-PGothic,pdf-text
+            p1-t251,氏,10526,39785,900,900,MS-PGothic,pdf-text
+            p1-t252,名,10526,42845,900,900,MS-PGothic,pdf-text
+            p1-t253,時　　　分,50677,78418,1104,4403,MS-PGothic,pdf-text
+            p1-t254,電,8786,40289,900,900,MS-PGothic,pdf-text
+            p1-t255,話,8786,42329,900,900,MS-PGothic,pdf-text
+            p1-t256,（,8655,52148,1104,1104,MS-PGothic,pdf-text
+            p1-t257,）,8655,59492,1104,1104,MS-PGothic,pdf-text
+            p1-t258,住,18854,38933,1104,1104,MS-PGothic,pdf-text
+            p1-t259,所,18854,42605,1104,1104,MS-PGothic,pdf-text
+            p1-t260,電,15590,38369,900,900,MS-PGothic,pdf-text
+            p1-t261,話,15590,42449,900,900,MS-PGothic,pdf-text
+            p1-t262,ふ,17642,40133,600,600,MS-PGothic,pdf-text
+            p1-t263,り,17714,40853,600,448,MS-PGothic,pdf-text
+            p1-t264,が,17642,41573,600,600,MS-PGothic,pdf-text
+            p1-t265,な,17666,42293,600,541,MS-PGothic,pdf-text
+            p1-t266,）,17630,43228,600,600,MS-PGothic,pdf-text
+            p1-t267,氏,16634,38645,900,900,MS-PGothic,pdf-text
+            p1-t268,名,16634,42725,900,900,MS-PGothic,pdf-text
+            p1-t269,第１希望,14090,78418,1104,4067,MS-PGothic,pdf-text
+            p1-t270,時　　　分,21424,78418,1104,4403,MS-PGothic,pdf-text
       - number: 2
         omitted_drawings: 0
         omitted_images: 0
@@ -1338,6 +2025,15 @@ pdfForms[7]:
               y2: 45949
               width: 14
               dash: []
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,17080,44300,24000,900,vertical
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size,direction}:
+          1,19405,44300,24000,900,vertical
   - id: jusho
     label: 住所変更届出書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09_2jyusyo"
@@ -1467,6 +2163,52 @@ pdfForms[7]:
               y2: 42649
               width: 14
               dash: []
+          texts[36]{id,text,x,y,size,width,font,source}:
+            p1-t001,第9号様式の2（第7条関係）,6720,4140,1104,12696,MS-PGothic,pdf-text
+            p1-t002,住　　所　　変　　更　　届　　出　　書,24068,6204,2004,38473,MS-Mincho,pdf-text
+            p1-t003,内　　　　　　　　　　　　容,49927,9002,1200,16800,MS-Mincho,pdf-text
+            p1-t004,種　　　別,34577,11498,1200,6000,MS-Mincho,pdf-text
+            p1-t005,長さ（全長）,58075,11498,1200,7200,MS-Mincho,pdf-text
+            p1-t006,ｃｍ,74878,11498,1200,2400,MS-Mincho,pdf-text
+            p1-t007,東京都,7332,14102,1200,3600,MS-Mincho,pdf-text
+            p1-t008,反　　　り,34577,14102,1200,6000,MS-Mincho,pdf-text
+            p1-t009,目くぎ穴,58075,14102,1200,4800,MS-Mincho,pdf-text
+            p1-t010,個,74878,14102,1200,1200,MS-Mincho,pdf-text
+            p1-t011,（銃 身 長）,33977,15842,1200,7200,MS-Mincho,pdf-text
+            p1-t012,（口 径）,58075,15842,1200,5400,MS-Mincho,pdf-text
+            p1-t013,ｃｍ,74878,15842,1200,2400,MS-Mincho,pdf-text
+            p1-t014,第　  　　　　　　　  　　 　　号,10932,17474,1200,19800,MS-Mincho,pdf-text
+            p1-t015,銘　　　文,35777,19073,1200,6000,MS-Mincho,pdf-text
+            p1-t016,交付年月日,7332,20537,1200,6000,MS-Mincho,pdf-text
+            p1-t017,（表）,37577,21749,1200,3600,MS-Mincho,pdf-text
+            p1-t018,年　　　月　　　日,19332,22961,1200,10800,MS-Mincho,pdf-text
+            p1-t019,（裏）,37577,24377,1200,3600,MS-Mincho,pdf-text
+            p1-t020,刀            剣            類,17052,28937,1404,14580,MS-PGothic,pdf-text
+            p1-t021,上記の,10284,30437,1404,4212,MS-PGothic,pdf-text
+            p1-t022,火縄式銃砲等の古式銃砲,17052,31939,1404,15446,MS-PGothic,pdf-text
+            p1-t023,令和　　   年　   　月　　   日,12300,35839,1404,16525,MS-PGothic,pdf-text
+            p1-t024,郵便番号,24470,38731,1404,5616,MS-PGothic,pdf-text
+            p1-t025,都道府県,34001,38731,1404,5616,MS-PGothic,pdf-text
+            p1-t026,住　　所,43865,38731,1404,4678,MS-PGothic,pdf-text
+            p1-t027,－,24962,41323,1404,1404,MS-PGothic,pdf-text
+            p1-t028,ふ　り　が　な,34457,43699,804,4518,MS-PGothic,pdf-text
+            p1-t029,氏      名,34001,45562,1404,5394,MS-PGothic,pdf-text
+            p1-t030,電      話,34001,48718,1404,5394,MS-PGothic,pdf-text
+            p1-t031,（　　　　　　）,48847,48718,1404,7019,MS-PGothic,pdf-text
+            p1-t032,東 京 都 教 育 委 員 会　殿,6780,52078,1596,19039,MS-PGothic,pdf-text
+            p1-t033,※　この届を提出する際には、登録証の写しを添付してください。,17532,54718,1200,32290,MS-PGothic,pdf-text
+            p1-t034,の所有者住所が変更になりましたので、届け出ます。,36803,30389,1404,31169,MS-PGothic,pdf-text
+            p1-t035,登  録  記  号  番  号,13598,8954,1200,13200,MS-Mincho,pdf-text
+            p1-t036,ｃｍ,52039,14054,1200,2400,MS-Mincho,pdf-text
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,40500,45500,28000,1200
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,44500,41400,25000,1000
   - id: naiyo
     label: 内容変更事項届出書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/01naiyo"
@@ -1610,6 +2352,52 @@ pdfForms[7]:
               y2: 49115
               width: 14
               dash: []
+          texts[36]{id,text,x,y,size,width,font,source}:
+            p1-t001,第1号様式（第3条関係）,6514,4555,796,7976,MS-PGothic,pdf-text
+            p1-t002,内  容  変  更  事  項  届  出  書,15603,9220,1604,27706,MS-Mincho,pdf-text
+            p1-t003,届出の理由,6563,13090,1200,6000,MS-PGothic,pdf-text
+            p1-t004,（銘消し・○○の変更、等と御記入ください。）,12566,13090,1200,26400,MS-Mincho,pdf-text
+            p1-t005,変更箇所の変更項目を,8758,27345,1102,10860,MS-PGothic,pdf-text
+            p1-t006,○で囲んでください。,19619,27345,1102,11020,MS-Mincho,pdf-text
+            p1-t007,上記のとおり、銃砲刀剣類の内容変更を届け出ます。,6563,54374,1200,28800,MS-Mincho,pdf-text
+            p1-t008,東 京 都 教 育 委 員 会　殿,6588,58317,1396,19040,MS-Mincho,pdf-text
+            p1-t009,令和　　　年　　　月　　　日,30997,60842,1200,16800,MS-Mincho,pdf-text
+            p1-t010,住　　　所,18504,64344,1200,4790,MS-PGothic,pdf-text
+            p1-t011,氏      名,18504,67699,1200,4601,MS-PGothic,pdf-text
+            p1-t012,電話番号,18504,71054,1200,4800,MS-PGothic,pdf-text
+            p1-t013,(                  ),32834,71054,1200,7346,MS-PGothic,pdf-text
+            p1-t014,(携帯),19607,73724,1004,2620,MS-PGothic,pdf-text
+            p1-t015,－　　　　　　　　　－,32589,73724,1200,9562,MS-PGothic,pdf-text
+            p1-t016,＜注　意＞,6551,76200,1102,5140,MS-PGothic,pdf-text
+            p1-t017,⑴ 変更前の欄には登録証の記載内容を,6526,77363,906,15857,MS-Mincho,pdf-text
+            p1-t018,全て、変更後には変えた項目のみ,22389,77363,906,13592,MS-Gothic,pdf-text
+            p1-t019,記入し、登録証の写しを添付してください。,35983,77363,906,18122,MS-Mincho,pdf-text
+            p1-t020,⑵ この届出書には、内容の変更前と後の押し型･写真等（変更前後の状態が分かるもの）を 添付してください。,6526,79065,906,45759,MS-Mincho,pdf-text
+            p1-t021,※登録証原本は、審査当日、審査を受けた教育委員会へ返納することになります。,7886,80290,906,33526,MS-Mincho,pdf-text
+            p1-t022,⑶ この書類は、登録申請書に添付して提出してください。,6526,81992,906,24012,MS-Mincho,pdf-text
+            p1-t023,種　　　　別,27262,33164,1200,7200,MS-Mincho,pdf-text
+            p1-t024,反り（銃身長）,26662,40119,1200,8400,MS-Mincho,pdf-text
+            p1-t025,登  録  証  記  号  番  号,9762,23598,1200,12802,MS-PGothic,pdf-text
+            p1-t026,変　　　更　　　前,10766,29684,1200,10800,MS-Mincho,pdf-text
+            p1-t027,変更箇所,28156,29684,1200,4800,MS-PGothic,pdf-text
+            p1-t028,変　　　更　　　後,39852,29684,1200,10800,MS-Mincho,pdf-text
+            p1-t029,東京都  第　              　　　　 　　号,26821,23598,1200,17809,MS-PGothic,pdf-text
+            p1-t030,目くぎ穴（口径）,25756,43597,1200,9600,MS-Mincho,pdf-text
+            p1-t031,長さ（全長）,27262,36641,1200,7200,MS-Mincho,pdf-text
+            p1-t032,裏）,6551,48423,1102,2204,MS-Mincho,pdf-text
+            p1-t033,表),35358,46366,1102,1586,MeiryoUI,pdf-text
+            p1-t034,裏）,35358,48448,1102,2204,MeiryoUI,pdf-text
+            p1-t035,銘　　　　文,26956,47419,1200,7200,MS-Mincho,pdf-text
+            p1-t036,表),6551,46342,1102,1653,MS-Mincho,pdf-text
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,24500,67800,28500,1200
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,24500,64400,28500,1200
   - id: shoyusha
     label: 所有者変更届出書
     href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09syoyusya"
@@ -1767,6 +2555,51 @@ pdfForms[7]:
               y2: 45448
               width: 14
               dash: []
+          texts[44]{id,text,x,y,size,width,font,source}:
+            p1-t001,第9号様式（第7条関係）,6360,4560,1104,11040,MS-PGothic,pdf-text
+            p1-t002,所　　有　　者　　変　　更　　届　　出　　書,25334,7322,2004,34930,MS-PGothic,pdf-text
+            p1-t003,登  録  記  号  番  号,8414,10322,1200,13200,MS-Mincho,pdf-text
+            p1-t004,種　　　別,24578,13094,1200,6000,MS-Mincho,pdf-text
+            p1-t005,東京都,6972,15866,1200,3600,MS-Mincho,pdf-text
+            p1-t006,長さ（全長）,24578,15866,1200,7200,MS-Mincho,pdf-text
+            p1-t007,第　    　　 　　号,8172,18638,1200,11400,MS-Mincho,pdf-text
+            p1-t008,反り（銃身長）,24578,18638,1200,8400,MS-Mincho,pdf-text
+            p1-t009,交付年月日,6972,21413,1200,6000,MS-Mincho,pdf-text
+            p1-t010,目くぎ穴,24578,21413,1200,4800,MS-Mincho,pdf-text
+            p1-t011,個,45713,21413,1200,1200,MS-Mincho,pdf-text
+            p1-t012,（口径）,23978,24185,1200,4800,MS-Mincho,pdf-text
+            p1-t013,ｃｍ,45713,24185,1200,2400,MS-Mincho,pdf-text
+            p1-t014,年　　月　　日,13572,26369,1200,8400,MS-Mincho,pdf-text
+            p1-t015,（表）,34385,26369,1200,3600,MS-Mincho,pdf-text
+            p1-t016,（裏）,34385,29561,1200,3600,MS-Mincho,pdf-text
+            p1-t017,刀  　　     剣 　　      類,16692,32527,1404,14004,MS-PGothic,pdf-text
+            p1-t018,譲　 り　 受　 け,41365,32527,1404,9282,MS-PGothic,pdf-text
+            p1-t019,上記の,9924,34027,1404,4212,MS-PGothic,pdf-text
+            p1-t020,を,35081,34027,1404,1200,MS-PGothic,pdf-text
+            p1-t021,たので届け出ます。,53659,34027,1404,11637,MS-PGothic,pdf-text
+            p1-t022,火縄式銃砲等の古式銃砲,16692,35527,1404,15446,MS-PGothic,pdf-text
+            p1-t023,相続により取得し,41365,35527,1404,10272,MS-PGothic,pdf-text
+            p1-t024,令和　　   年　   　月　　   日,11940,38527,1404,16525,MS-PGothic,pdf-text
+            p1-t025,郵便番号,25613,41527,1404,5616,MS-PGothic,pdf-text
+            p1-t026,都道府県,33209,41527,1404,5616,MS-PGothic,pdf-text
+            p1-t027,－,27092,44122,1404,1404,MS-PGothic,pdf-text
+            p1-t028,ふ　　り　　が　　な,24302,46414,600,4561,MS-PGothic,pdf-text
+            p1-t029,氏      名,24002,48358,1404,5394,MS-PGothic,pdf-text
+            p1-t030,電      話,24002,51514,1404,5394,MS-PGothic,pdf-text
+            p1-t031,東 京 都 教 育 委 員 会　殿,6420,54310,1596,19039,MS-PGothic,pdf-text
+            p1-t032,※　この届を提出する際には、登録証の写しを添付してください。,17172,56868,1200,32290,MS-PGothic,pdf-text
+            p1-t033,ｃｍ,45593,15818,1200,2400,MS-Mincho,pdf-text
+            p1-t034,（             ）,39833,51466,1404,7009,MS-PGothic,pdf-text
+            p1-t035,ｃｍ,45593,18590,1200,2400,MS-Mincho,pdf-text
+            p1-t036,住　　所,52303,41479,1404,4678,MS-PGothic,pdf-text
+            p1-t037,内　　　　　　　　　　　　容,28085,10274,1200,16800,MS-Mincho,pdf-text
+            p1-t038,年　  　月　  　日,68455,22757,1200,10800,MS-Mincho,pdf-text
+            p1-t039,銘　　　文,24578,27917,1200,6000,MS-Mincho,pdf-text
+            p1-t040,旧所有者の,52255,13118,1200,6000,MS-Mincho,pdf-text
+            p1-t041,住   所,53155,14438,1200,4200,MS-Mincho,pdf-text
+            p1-t042,氏   名,53155,15758,1200,4200,MS-Mincho,pdf-text
+            p1-t043,譲受け又は相続によ,49855,22097,1200,10800,MS-Mincho,pdf-text
+            p1-t044,り取得した年月日,50455,23417,1200,9600,MS-Mincho,pdf-text
       - number: 2
         omitted_drawings: 29
         omitted_images: 18
@@ -1792,3 +2625,12 @@ pdfForms[7]:
             9,5,10,6
             12,1,13,12
           strokes: []
+    fields[2]:
+      - name: applicantName
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,30500,48400,40000,1200
+      - name: address
+        value: ""
+        placements[1]{page,x,y,width,size}:
+          1,40500,44300,35000,1000
