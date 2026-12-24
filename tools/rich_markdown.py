@@ -1015,7 +1015,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
                             figure_fence_html=functools.partial(dragowing.figure_fence_html, dark_ink="#d1f7c4"))
     composed.update(market.fence_renderers(
         markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
-        kinds=kinds,
+        kinds=kinds, moods=_emoji_for,
     ))
     return composed
 
@@ -1456,7 +1456,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
         kinds={"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)},
-        color=color, width=width,
+        color=color, width=width, moods=_emoji_for,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
@@ -2115,6 +2115,7 @@ def panel(ui):
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
+    room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
@@ -2170,6 +2171,21 @@ def _ffss_engine():
     elif [Path(path).resolve() for path in package.__path__] != [folder.resolve()]:
         raise RuntimeError("🪄 another fluidlib is already loaded")
     return importlib.import_module("fluidlib.moniac_engine")
+
+
+@functools.cache
+def _emoji_moods():
+    """💭 TaxOntOy's emoji vocabulary from vendor/taxolib (pinned in vendor.lock.json), or the room's copy beside this file:
+    its module and its table, read with the pinned TOON codec."""
+    path = ROOT / "vendor/taxolib/emoji_moods.py"
+    moods = _module("rich_markdown_emoji_moods", path if path.is_file() else Path(__file__).resolve().with_name("taxolib") / "emoji_moods.py")
+    return moods, moods.table(_toon_codec().decode)
+
+
+def _emoji_for(word):
+    """💭 The face of a feeling or scene word (a ``face`` block's ``mood``): TaxOntOy's best match, by spelling, reading or stem."""
+    moods, table = _emoji_moods()
+    return moods.emoji_for(word, table)
 
 
 @functools.cache

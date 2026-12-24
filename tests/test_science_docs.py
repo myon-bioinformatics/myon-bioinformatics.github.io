@@ -292,19 +292,30 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     assert rich_markdown.app_named(shown.format("app: maps")) == []
 
 
-def test_the_handbook_lists_every_face_and_its_words_as_the_round_face_ties_them() -> None:
-    """💭 The mood table is the provider's (PySaiyanWeBoo ``round_face_moods``): a face or word added there must be written here."""
+def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them() -> None:
+    """💭 The mood table is TaxOntOy's vocabulary (``taxolib/emoji-moods.toon``): a face or word added there must be written here,
+    under the half that says whether the round face (PySaiyanWeBoo ``round_face_emoji``) draws it."""
     import pysaiyanweboo as ui
+    moods, table = rich_markdown._emoji_moods()
+    assert moods.validate(table) == []
     handbook = rich_markdown.read(rich_markdown.SOURCE)
     section = handbook[handbook.index('気持ちや場面の言葉から顔を選ぶこともできます'):handbook.index('`ui-mock` で絵として試した形のうち、お知らせ')]
-    rows = re.findall(r'\| (\S+) \| ([^|]+?) (?=\|)', section)
-    written = {face: tuple(words.strip().split('・')) for face, words in rows if face not in ('顔', '---')}
-    assert written == {emoji: words for emoji, _, _, words in ui.round_face_moods()}
+    rows = re.findall(r'^\| (\S+) \| ([^|]+?) \| ([^|]+?) \|$', section, re.M)
+    words = lambda cell: () if cell == '—' else tuple(cell.split('・'))   # noqa: E731
+    written = {face: (words(feelings), words(scenes)) for face, feelings, scenes in rows if face not in ('顔', '---')}
+    assert written == {face['emoji']: tuple(tuple(entry['word'] for entry in face[kind]) for kind in moods.KINDS) for face in table['faces']}
     drawn = section[:section.index('ここまでが丸顔で描ける顔です')]
-    assert {emoji for emoji, expression, _, _ in ui.round_face_moods() if expression} == {face for face in written if f'| {face} |' in drawn}
+    assert set(ui.round_face_emoji()) == {face for face in written if f'| {face} |' in drawn}
+    assert set(ui.round_face_emoji()) <= set(written)                     # every face the round face draws has words
     for name in list(ui.round_face_expressions()) + [look for part in ui.round_face_looks().values() for look in part] \
             + [item['id'] for item in ui.round_face_wear()]:
         assert f'`{name}`' in handbook, name
+    assert rich_markdown._emoji_for('かなしい') == rich_markdown._emoji_for('悲しみ') == '🙁'
+    html = rich_markdown.render_fragment('```toon\nblocks[1]:\n  - type: face\n    mood: ごうきゅう\n```', build_time={})
+    assert ui.round_face_html(expression='cry') in html
+    assert rich_markdown.render_terminal('```toon\nblocks[1]:\n  - type: face\n    mood: ふぁんさ\n```', color=False).strip() == '😘'
+    with pytest.raises(ValueError):
+        rich_markdown._emoji_for('ぬるぽ')
 
 
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:
