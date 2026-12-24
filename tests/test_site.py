@@ -800,7 +800,10 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     assert sum(len(doc["pages"]) for doc in docs) == 12
     # Original 1st-page coordinate dictionary remains unchanged.
     geometry = docs[0]["pages"][0]["geometry"]
-    assert len((rich._toon_codec().dumps(geometry).rstrip() + "\n").encode()) == 2217
+    assert len((rich._toon_codec().dumps({k:v for k,v in geometry.items() if k != "texts"}).rstrip() + "\n").encode()) == 2217
+    assert len(geometry["texts"]) == 66
+    assert {row["size"] for row in geometry["texts"]} == {900, 996}
+    assert {row["source"] for row in geometry["texts"]} == {"pdf-text"}
     assert len(geometry["rects"]) == 113 and len(geometry["strokes"]) == 1
     for case, doc in zip(forms, docs, strict=True):
         pages = ET.fromstring("<root>" + case["paged"] + "</root>").findall("section")
@@ -819,9 +822,25 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
                     x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
                 ]
             assert len(svg.findall(ns + "line")) == len(shape["strokes"])
-            assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
+            text_nodes = svg.findall(".//" + ns + "text")
+            assert [node.text for node in text_nodes] == [row["text"] for row in shape.get("texts", [])]
+            for node, row in zip(text_nodes, shape.get("texts", []), strict=True):
+                assert node.attrib["data-pdf-text-id"] == row["id"]
+                assert node.attrib["font-size"] == str(row["size"])
+            assert not svg.findall(".//" + ns + "script")
             note = section.find("p").text
             assert ("省略" in note) == bool(authored["omitted_drawings"] or authored["omitted_images"])
+    edited = deepcopy(geometry)
+    edited["texts"][0]["text"] = "<script>修正</script>"
+    edited["texts"][0]["source"] = "edited"
+    svg = ET.fromstring(rich.pdf_geometry_svg(edited))
+    assert svg.findall(".//" + ns + "text")[0].text == "<script>修正</script>"
+    assert not svg.findall(".//" + ns + "script")
+    for key, value in (("id", "x"), ("x", -1), ("size", 0), ("source", "guess"), ("text", "a"*201)):
+        bad = deepcopy(geometry)
+        bad["texts"][0][key] = value
+        with pytest.raises(ValueError, match="PDF geometry text"):
+            rich.pdf_geometry_svg(bad)
     # The teacher-license example's callouts follow the compressed base rectangles/lines in source order.
     page2 = docs[0]["pages"][1]
     assert page2["omitted_drawings"] == 0

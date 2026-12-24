@@ -1608,6 +1608,8 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_have_text("2 / 2 頁")
     expect(frame.locator("#page-2 svg g[data-pdf-overlay] rect")).to_have_count(2)
     expect(frame.locator("#page-2 svg g[data-pdf-overlay] path")).to_have_count(2)
+    expect(frame.locator("#page-1 svg text")).to_have_count(66)
+    expect(frame.locator("#page-2 svg text")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
     def save(key):
@@ -1616,6 +1618,45 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         menu.locator(f'[data-chrome-action="{key}"]:visible').click()
 
     cases = rich.pdf_form_cases()
+    # Exercise an actual editable overlay and canonical TOON serialization without a remote runtime download.
+    page.expose_function("pdfToonFixture", lambda op, value: rich._toon_codec().loads(value, strict=True)
+                         if op == "parse" else rich._toon_codec().dumps(value))
+    page.evaluate("""document.addEventListener("ui-toon",event=>{
+      event.preventDefault();event.stopImmediatePropagation();
+      const {op,input,resolve,reject}=event.detail;window.pdfToonFixture(op,input).then(resolve,reject);
+    },true)""")
+    editor = page.locator("#pdf-studio-text")
+    editor.locator("summary").click()
+    page.locator("#pdf-studio-text-choice").select_option("p1-t001")
+    page.locator("#pdf-studio-text-value").fill("<b>修正</b>")
+    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator("#page-2 svg text")).to_have_count(0)
+    with page.expect_download() as event:
+        save("geometry-toon")
+    edited = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
+    original["pages"][0]["geometry"]["texts"][0].update(text="<b>修正</b>", source="edited")
+    assert edited == original
+    edited_path=tmp_path / "edited.toon"
+    edited_path.write_text(rich._toon_codec().dumps(edited),encoding="utf-8")
+    with page.expect_download() as event:
+        save("paged-html")
+    html = Path(event.value.path()).read_text(encoding="utf-8")
+    assert "&lt;b&gt;修正&lt;/b&gt;" in html
+    editor.locator("[data-pdf-text-reset]").click()
+    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("別記")
+    page.locator("#pdf-studio-text-file").set_input_files(edited_path)
+    expect(page.locator("#pdf-studio-status")).to_have_text("📂 文字の修正を読み込みました")
+    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
+    edited["pages"][0]["geometry"]["page"]["width"] += 1
+    edited_path.write_text(rich._toon_codec().dumps(edited),encoding="utf-8")
+    page.locator("#pdf-studio-text-file").set_input_files(edited_path)
+    expect(page.locator("#pdf-studio-status")).to_contain_text("原本の座標または頁が一致しません")
+    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
+    editor.locator("[data-pdf-text-reset]").click()
+    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("別記")
+    page.locator("#pdf-studio-text-visible").uncheck()
+    expect(frame.locator("svg text")).to_have_count(0)
     from playwright.sync_api import Error
     evidence = ROOT / "test-results" / "pdf-studio"
     evidence.mkdir(parents=True, exist_ok=True)
