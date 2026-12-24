@@ -1555,7 +1555,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
+    assert len({tool["id"] for tool in tools}) == len(tools) == 17 and len(front.PORTAL) == 17
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]

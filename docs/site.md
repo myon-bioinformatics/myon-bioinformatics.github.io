@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[17]{id,in,title,text,text_en}:
+tools[18]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
@@ -241,8 +241,9 @@ tools[17]{id,in,title,text,text_en}:
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
+  stick-figure,"",🧍 棒人間,携帯ゲーム機の枠で、棒人間の3つの姿勢を切り替える。,"Switch three stick-figure poses in a handheld frame."
   search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
-words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[23]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -260,12 +261,13 @@ words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   tetris-board,テトリス風盤面,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  stick-figure,棒人間,Stick figure,Bonhomme,Figura de palitos,Boneco de palitos,شخصية عصوية,火柴人,Человечек из палочек,Figur tongkat,Strichmännchen,Mchoro wa mtu
   search,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[16]{tool,from}:
+pages[17]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,PySaiyanWeBoo Ironmate
@@ -281,6 +283,7 @@ pages[16]{tool,from}:
   pyramid-sort-wave,PySaiyanWeBoo
   tetris-board,PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  stick-figure,PySaiyanWeBoo DRAgoWing
   search,PySaiyanWeBoo markdown
 progress[1]{tool,state}:
   search,done
@@ -5644,6 +5647,193 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
+```
+
+---
+
+# 🧍 棒人間
+
+携帯ゲーム機の枠で、棒人間の3つの姿勢を切り替える。姿勢の線と円は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の検査用の姿勢で、歩容の計算ではない。画面は同じリポジトリの `preview` が組み立て、図は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `spatial` が描く。このサイトはその原稿を置くだけで、描画の部品は持たない。
+
+```toon
+preview:
+  layout: handheld
+  revision: stick-pose/1; DRAgoWing dc89355af896c448bef267183315c05bb9ad56b1
+  seed: 1
+  direction: true
+  slider: true
+  choices: true
+  spell: true
+  buttons[2]{action,label}:
+    reset,リセット
+    next,次へ
+  frames[3]:
+    - label: 両手を広げる
+      screen:
+        spatial:
+          elements[6]:
+            - type: circle
+              name: 頭
+              center[2]: 0,2.9
+              rx: 0.4
+              steps: 24
+              color: "#e85d75"
+              width: 3
+            - type: line
+              name: 体
+              points[2]:
+                - [2]: 0,2.5
+                - [2]: 0,0.8
+              color: "#287bdb"
+              width: 3
+            - type: line
+              name: 左腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: -1,2
+              color: "#e85d75"
+              width: 3
+            - type: line
+              name: 右腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: 1,2
+              color: "#287bdb"
+              width: 3
+            - type: line
+              name: 左脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: -0.6,0
+              color: "#e85d75"
+              width: 3
+            - type: line
+              name: 右脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: 0.6,0
+              color: "#287bdb"
+              width: 3
+          show_anchors: false
+          title: 両手を広げる
+    - label: 片手を上げる
+      screen:
+        spatial:
+          elements[6]:
+            - type: circle
+              name: 頭
+              center[2]: 0,2.9
+              rx: 0.4
+              steps: 24
+              color: "#2a9d8f"
+              width: 3
+            - type: line
+              name: 体
+              points[2]:
+                - [2]: 0,2.5
+                - [2]: 0,0.8
+              color: "#f4a261"
+              width: 3
+            - type: line
+              name: 左腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: -1,2
+              color: "#2a9d8f"
+              width: 3
+            - type: line
+              name: 右腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: 0.6,2.8
+              color: "#f4a261"
+              width: 3
+            - type: line
+              name: 左脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: -0.6,0
+              color: "#2a9d8f"
+              width: 3
+            - type: line
+              name: 右脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: 0.6,0
+              color: "#f4a261"
+              width: 3
+          show_anchors: false
+          title: 片手を上げる
+    - label: 両手を上げる
+      screen:
+        spatial:
+          elements[6]:
+            - type: circle
+              name: 頭
+              center[2]: 0,2.9
+              rx: 0.4
+              steps: 24
+              color: "#7c3aed"
+              width: 3
+            - type: line
+              name: 体
+              points[2]:
+                - [2]: 0,2.5
+                - [2]: 0,0.8
+              color: "#f59e0b"
+              width: 3
+            - type: line
+              name: 左腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: -0.6,2.8
+              color: "#7c3aed"
+              width: 3
+            - type: line
+              name: 右腕
+              points[2]:
+                - [2]: 0,2
+                - [2]: 0.6,2.8
+              color: "#f59e0b"
+              width: 3
+            - type: line
+              name: 左脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: -0.6,0
+              color: "#7c3aed"
+              width: 3
+            - type: line
+              name: 右脚
+              points[2]:
+                - [2]: 0,0.8
+                - [2]: 0.6,0
+              color: "#f59e0b"
+              width: 3
+          show_anchors: false
+          title: 両手を上げる
+```
+
+正本へのリンク：枠と操作は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.interactive_preview`、線と円の図は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) が持ち、ここには複製しない。姿勢は `tests/fixtures/interactive_preview.json` の `stick-pose/1` と同じ並びである。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| ← → | 前と次の姿勢へ進む。端では反対側へ戻る |
+| ↑ ↓ | シードを1つ進め、その番号の姿勢を出す |
+| フレーム | 姿勢を直接選ぶ |
+| 画面 | 姿勢の名前から選ぶ |
+| リセット | 最初の姿勢とシードに戻す |
+| 次へ | 次の姿勢へ進む |
+| 保存・復元 | 復活の呪文で、いまの姿勢とシードを残して戻す |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  ".ui-preview-screen",🧍 画面,棒人間の姿勢が1つ出ます。線と円の絵で、歩いている計算ではありません。
+  ".ui-preview-controls",🎛️ 操作,十字キー、フレーム、画面の名前で姿勢を切り替えます。
 ```
 
 ---

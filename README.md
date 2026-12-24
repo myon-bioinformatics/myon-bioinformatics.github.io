@@ -132,6 +132,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 | 🧱 テトリス風盤面 | 記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation | [開く](https://myon-bioinformatics.github.io/tools/#tetris-board) |
 | ✏️ バーチャル・マジックスケッチ | 左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [開く](https://myon-bioinformatics.github.io/tools/#etch-sketch) |
+| 🧍 棒人間 | 携帯ゲーム機の枠で、棒人間の3つの姿勢を切り替える。 | このサイト | PySaiyanWeBoo · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#stick-figure) |
 | ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
 <!-- /🧰 tools -->
 
