@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -383,6 +384,25 @@ def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeyp
         assert 'rich-markdown-contents' not in made + rich.preview('本文だけ\n')
     finally:
         rich._drawn.cache_clear()
+
+
+def test_rich_markdown_room_draws_a_toon_ascii_figure_with_its_one_codec(monkeypatch, tmp_path):
+    """📜 The room ships ``ascii_artist.py`` alone, with no codec beside it: a TOON ``ascii-figure`` typed there is read by the
+    room's one pinned codec, and draws what its JSON spelling draws."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    shutil.copy(importlib.util.find_spec('ascii_artist').origin, tmp_path / 'ascii_artist.py')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    for name in ('ascii_artist', '_ascii_artist_toon_format'):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setitem(sys.modules, '_ascii_artist_toon', None)   # as in the room: no installed codec either
+    figure = {'schema': 'ascii-artist-figure/1', 'kind': 'checklist',
+              'data': {'title': 't', 'sections': [{'heading': 'h', 'items': [{'label': 'a, b', 'state': 'done'}]}]}}
+    toon = rich._toon_codec().dumps(figure)
+    made = rich.preview(f'```ascii-figure\n{toon}\n```\n')
+    assert 'ascii-artist-checklist' in made and 'rich-fence-error' not in made
+    assert made == rich.preview(f'```ascii-figure\n{json.dumps(figure)}\n```\n')
+    assert sys.modules['_ascii_artist_toon_format'] is rich._toon_codec()
 
 
 NOTATION_SAMPLE = (

@@ -5,22 +5,17 @@
 ## 座標変換と解法の分岐（条件より数学で機械化）
 
 ```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "極座標 θ による機械的な解法パイプライン",
-    "sections": [{
-      "heading": "4 つのフェーズ",
-      "items": [
-        {"label": "1. 有効重力と平衡角 α = atan2(a, g)", "state": "done", "note": "張力 T を消去せずに極座標で U_eff = -ml√(g²+a²)cos(θ-α) を組めば見かけの重力が自動で出る。"},
-        {"label": "2. 小振幅の時刻・逆算 (arccos / arcsin)", "state": "done", "note": "ω_eff = √(g_eff / l) より T0 = 2π√(l / g_eff)、任意角への到達時刻も arccos で直接求まる。"},
-        {"label": "3. 大振幅の厳密周期 (第1種楕円積分 K(k))", "state": "done", "note": "振幅 θ_max に対し k = sin(θ_max / 2) とおくと T = 4√(l / g_eff) K(k)。AGM で機械的に収束する。"},
-        {"label": "4. 臨界軌道 (セパラトリクス: tanh / sech)", "state": "done", "note": "頂点 θ = α + π に達する臨界解は θ(t) = α + 2 arcsin(tanh(ω_eff t)) で厳密に閉じる。"}
-      ]
-    }]
-  }
-}
+schema: ascii-artist-figure/1
+kind: checklist
+data:
+  title: 極座標 θ による機械的な解法パイプライン
+  sections[1]:
+    - heading: 4 つのフェーズ
+      items[4]{label,state,note}:
+        "1. 有効重力と平衡角 α = atan2(a, g)",done,張力 T を消去せずに極座標で U_eff = -ml√(g²+a²)cos(θ-α) を組めば見かけの重力が自動で出る。
+        2. 小振幅の時刻・逆算 (arccos / arcsin),done,ω_eff = √(g_eff / l) より T0 = 2π√(l / g_eff)、任意角への到達時刻も arccos で直接求まる。
+        3. 大振幅の厳密周期 (第1種楕円積分 K(k)),done,振幅 θ_max に対し k = sin(θ_max / 2) とおくと T = 4√(l / g_eff) K(k)。AGM で機械的に収束する。
+        "4. 臨界軌道 (セパラトリクス: tanh / sech)",done,頂点 θ = α + π に達する臨界解は θ(t) = α + 2 arcsin(tanh(ω_eff t)) で厳密に閉じる。
 ```
 
 ## 状態遷移の整理（DRAgoWing）

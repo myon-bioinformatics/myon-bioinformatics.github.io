@@ -1029,7 +1029,9 @@ def preview(text, languages=(), paged=False):
     import dragowing
     import markdown as md
 
-    _toon_codec()   # 📜 before any figure, as in _dragowing: DRAgoWing's Ironmate copy reuses this same codec
+    # 📜 before any figure, as in _dragowing: DRAgoWing's Ironmate copy reuses this same codec, and so does the room's
+    # ascii_artist.py, which comes alone (a TOON ascii-figure fence looks for its codec by this name first)
+    sys.modules.setdefault(aa._TOON_MODULE, _toon_codec())
     drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing, studio=True)
     deferred = set(languages) - set(live)
 
