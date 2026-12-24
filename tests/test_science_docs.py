@@ -269,7 +269,7 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
     source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("`chrome: browser`", 1)[0]
+    section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]
     html = rich_markdown.render_fragment(section, build_time={})
     figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
     assert len(figures) == 5 and html.count('class="aa-guide"') == 2
@@ -284,6 +284,38 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
     assert "上のコメントへの返信" in figures[4] and "03:10" in figures[4]
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
+        assert label in terminal and label in html
+
+
+def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
+    source = rich_markdown.read(rich_markdown.SOURCE)
+    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
+    specs = [rich_markdown._toon_codec().loads(fence, strict=True)
+             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
+    outputs = {"scan", "region", "angles"}
+    assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs
+    assert {edge["target"] for edge in after["edges"] if edge["source"] == "luma"} == outputs
+    desire = [node["label"] for node in before["nodes"]]
+    assert desire.count("輝度計算") == 3
+    assert [node["label"] for node in after["nodes"]].count("共通輝度波形") == 1
+    amounts = {node["id"]: int(node["note"].removesuffix("台")) for node in queue["nodes"]}
+    assert amounts == {"in": 6 * 14, "queue": (6 - 4) * 14, "out": 4 * 14}
+    assert amounts["in"] == amounts["queue"] + amounts["out"]
+    assert round(100 * amounts["out"] / amounts["in"]) == 67
+    scene = next(spec["scene"] for spec in specs if "scene" in spec)
+    assert [layer["h"] for layer in scene["layers"] if layer["id"].startswith("water")] == [78, 43, 20]
+    html = rich_markdown.render_fragment(section, build_time={})
+    assert "language-toon" not in html and "rich-fence-error" not in html
+    assert html.count('class="ascii-artist-card-diagram"') == 3
+    assert html.count('class="rich-studio-image"') == 1
+    figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
+    assert len(figures) == 6
+    for figure in figures:
+        assert 'role="img"' in figure and 'aria-label=' in figure
+        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|video|audio)\b', figure)
+    terminal = rich_markdown.render_terminal(section, color=False, width=80)
+    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "位相 50%", "28台", "約67%", "上のレイヤー", "成果物メニュー案"):
         assert label in terminal and label in html
 
 

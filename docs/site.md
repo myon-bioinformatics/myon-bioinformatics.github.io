@@ -2075,6 +2075,379 @@ ui-mock:
       text: コメントを書く
 ```
 
+#### 科学・編集工房の設計例
+
+次の図は既存のTOONで描く構想例で、実稼働の画面、計算結果、外部サービスの実装状況を保証するものではない。図中の入力・再生・コピーなどは操作できない。棒人間の姿勢・丸顔・配色の例は後述の「歩行姿勢のプレビュー」と同じ座標線画を使う。
+
+計算や取得を共通化する前後は、`diagram` の同じ分岐を並べると担当処理の数を比較できる。RGBから輝度への変換や投影の数学的正しさは別途検証する。
+
+```toon
+diagram:
+  title: 変更前・投影別に輝度計算する模式図
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[7]{id,label,tone}:
+    rgb,元画像,info
+    a,輝度計算,danger
+    b,輝度計算,danger
+    c,輝度計算,danger
+    scan,走査線,info
+    region,領域投影,info
+    angles,多角度投影,info
+  rows[3]:
+    - [1]: rgb
+    - [3]: a,b,c
+    - [3]: scan,region,angles
+  edges[6]{source,target}:
+    rgb,a
+    rgb,b
+    rgb,c
+    a,scan
+    b,region
+    c,angles
+```
+
+```toon
+diagram:
+  title: 変更後・共通輝度を投影へ渡す模式図
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[5]{id,label,tone}:
+    rgb,元画像,info
+    luma,共通輝度波形,success
+    scan,走査線,info
+    region,領域投影,info
+    angles,多角度投影,info
+  rows[3]:
+    - [1]: rgb
+    - [1]: luma
+    - [3]: scan,region,angles
+  edges[4]{source,target}:
+    rgb,luma
+    luma,scan
+    luma,region
+    luma,angles
+```
+
+波形と入力パネルの見取り図。折れ線の値は描画確認用の架空の無音データであり、音声や周波数の実測・合成ではない。キーや位相・振幅の表示だけを試す。
+
+```toon
+ui-mock:
+  title: 波形と入力パネルの見本
+  chrome: plain
+  parts[9]:
+    - kind: buttons
+      items[3]{label,tone}:
+        音 OFF,neutral
+        保持,accent
+        リセット,neutral
+    - kind: image
+      text: 無音の波形模式図
+      lines[2]:
+        - [18]: 0,0,1,1,2,-1,3,2,4,-2,5,1,6,-1,7,2,8,0
+        - [18]: 0,0,1,0.4,2,-0.4,3,0.4,4,-0.4,5,0.4,6,-0.4,7,0.4,8,0
+    - kind: divider
+      text: キー入力（見本）
+    - kind: buttons
+      items[3]{label,tone}:
+        Q,neutral
+        W,neutral
+        E,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        A,neutral
+        S,accent
+        D,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        Z,neutral
+        X,neutral
+        C,neutral
+    - kind: divider
+      text: 位相・振幅
+    - kind: slider
+      text: 位相 50%
+      value: 50
+    - kind: slider
+      text: 振幅 50%
+      value: 50
+```
+
+シミュレーションはカテゴリ→実験→条件と観測という粒度を検討する。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
+
+```toon
+ui-mock:
+  title: シミュレーションのカテゴリ選択案
+  chrome: plain
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        🌊 物理,accent
+        🧪 化学,neutral
+        🧬 生命,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        🏦 経済,neutral
+        🧠 情報,neutral
+        🎲 確率,neutral
+    - kind: divider
+      text: 物理の実験候補
+    - kind: rows
+      items[3]{text,note}:
+        流体・水循環,▶
+        ばね・振子・力学,▶
+        波動・熱伝導,▶
+    - kind: text
+      text: 計算担当の候補：FFSS・SSIS
+      look: muted
+```
+
+水槽の液面を配置する見本は標準の `scene` レイヤーで描く。数値は水位の実測ではない。矢印と液面に続く共通の操作・観測パネルは別のUIモックで表す。
+
+```toon
+scene:
+  width: 380
+  height: 135
+  background: "#f2f6fa"
+  layers[11]:
+    - id: tank1
+      kind: rect
+      x: 16
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water1
+      kind: rect
+      x: 18
+      y: 30
+      w: 88
+      h: 78
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: tank2
+      kind: rect
+      x: 144
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water2
+      kind: rect
+      x: 146
+      y: 65
+      w: 88
+      h: 43
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: tank3
+      kind: rect
+      x: 272
+      y: 10
+      w: 92
+      h: 100
+      fill: "#ffffff"
+      stroke: "#334155"
+      strokeWidth: 2
+    - id: water3
+      kind: rect
+      x: 274
+      y: 88
+      w: 88
+      h: 20
+      fill: "#3b82f6"
+      stroke: "#3b82f6"
+      strokeWidth: 0
+    - id: arrow1
+      kind: arrow
+      x: 110
+      y: 56
+      w: 32
+      h: 12
+      fill: "#1d4ed8"
+      stroke: "#1d4ed8"
+      strokeWidth: 0
+    - id: arrow2
+      kind: arrow
+      x: 238
+      y: 56
+      w: 32
+      h: 12
+      fill: "#1d4ed8"
+      stroke: "#1d4ed8"
+      strokeWidth: 0
+    - id: label1
+      kind: text
+      x: 16
+      y: 113
+      w: 92
+      h: 20
+      text: 供給槽
+      fontSize: 13
+      fill: "#172554"
+    - id: label2
+      kind: text
+      x: 144
+      y: 113
+      w: 92
+      h: 20
+      text: 観測槽
+      fontSize: 13
+      fill: "#172554"
+    - id: label3
+      kind: text
+      x: 272
+      y: 113
+      w: 92
+      h: 20
+      text: 回収槽
+      fontSize: 13
+      fill: "#172554"
+```
+
+```toon
+ui-mock:
+  title: シミュレーション共通操作案
+  chrome: plain
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        📂 開く,neutral
+        💾 保存,neutral
+        ↩ 戻す,neutral
+    - kind: buttons
+      items[3]{label,tone}:
+        ▶ 再生,accent
+        Ⅱ 停止,neutral
+        ⏭ 次へ,neutral
+    - kind: segments
+      items[4]: 2D,3D,履歴,文書
+      selected: 1
+    - kind: rows
+      items[3]{text,note}:
+        実験条件,パラメータ
+        観測結果,保存則・解析解との差
+        提供元,計算と描画
+    - kind: text
+      text: 時間のない実験には再生を置かない
+      look: muted
+```
+
+ボトルネックの模式図。初期滞留0台、14秒間に流入6台/秒・通過上限4台/秒を一定と仮定した単純な収支例。流入84台、流出56台、滞留28台、通過率約67%で、台数保存は84 = 56 + 28。実交通の観測値ではない。
+
+```toon
+diagram:
+  title: 流入・滞留・流出のモデル
+  layout: cards
+  connections: lines
+  appearance: tinted
+  nodes[3]{id,label,tone,note}:
+    in,流入,info,84台
+    queue,滞留,warning,28台
+    out,流出,success,56台
+  rows[1]:
+    - [3]: in,queue,out
+  edges[2]{source,target,label}:
+    in,queue,6台/秒
+    queue,out,4台/秒
+```
+
+```toon
+ui-mock:
+  title: 流入と通過上限の観測パネル
+  chrome: plain
+  parts[5]:
+    - kind: slider
+      text: 流入 6台/秒（上限10）
+      value: 60
+    - kind: slider
+      text: 通過上限 4台/秒（上限10）
+      value: 40
+    - kind: stats
+      items[3]{label,value}:
+        滞留,28台
+        通過率,約67%
+        状態,滞留あり
+    - kind: chip
+      text: 台数保存 84 = 56 + 28
+    - kind: text
+      text: 14秒後・初期滞留0台・一定流入の模式値
+      look: muted
+```
+
+画像工房のレイヤーと選択を説明する見本。標準の座標図を作り、選択枠は破線ではなく枠線・四隅で簡略表示する。実際のキャンバスの編集機能とは別である。
+
+```toon
+ui-mock:
+  title: 画像編集の選択と共通操作案
+  chrome: window
+  window_title: 画像工房
+  parts[5]:
+    - kind: buttons
+      items[3]{label,tone}:
+        📂 開く,neutral
+        💾 保存,neutral
+        📋 コピー,neutral
+    - kind: image
+      text: 風景のレイヤーと選択枠（線画）
+      lines[4]:
+        - [6]: 0,0,3,3,6,0
+        - [6]: 3,0,7,2,10,0
+        - [10]: 0.5,0.5,0.5,3.5,5.5,3.5,5.5,0.5,0.5,0.5
+        - [4]: 0,0,10,0
+      dots[5]:
+        - [3]: 8,3,0.4
+        - [3]: 0.5,0.5,0.08
+        - [3]: 0.5,3.5,0.08
+        - [3]: 5.5,3.5,0.08
+        - [3]: 5.5,0.5,0.08
+    - kind: buttons
+      items[3]{label,tone}:
+        T 文字,neutral
+        図形,neutral
+        画像,neutral
+    - kind: rows
+      items[2]{text,note}:
+        選択中の図形,上のレイヤー
+        背景,下のレイヤー
+    - kind: buttons
+      items[2]{label,tone}:
+        ↩ 元に戻す,neutral
+        重ね順,accent
+```
+
+成果物ごとの共通メニュー切り替えは `menu` で候補を示し、選択後の対応形式を一覧にする。追加候補も含むデザイン案で、すべての形式が現行で使えるという意味ではない。
+
+```toon
+ui-mock:
+  title: 共通ヘッダー・成果物メニュー案
+  chrome: window
+  window_title: 共通ヘッダー
+  parts[4]:
+    - kind: menu
+      items[5]: 📝 文書生成,🖼 画像・スライド,🎞 動画・GIF,🎵 音楽,⚙ サイト設定
+      selected: 2
+    - kind: divider
+      text: 画像の入出力候補
+    - kind: rows
+      items[3]{text,note}:
+        開く,画像・編集原稿
+        保存,PNG・SVG・TOON
+        コピー,画像・Base64
+    - kind: text
+      text: 選択した成果物に必要な操作だけを表示する構想
+      look: muted
+```
+
+
 `chrome: browser` はアドレス欄つきのブラウザです。現在地（`breadcrumb`）、数値のタイル（`stats`）、表（`table`、1行目が見出し）、ページ送り（`pagination`）の例です。
 
 ```toon

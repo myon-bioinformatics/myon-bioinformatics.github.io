@@ -712,6 +712,42 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word'")
+    choose(page, COLOURS, theme)
+    article = page.locator("#rich-markdown-document")
+    for title, phrase in (
+        ("変更前・投影別に輝度計算する模式図", "多角度投影"),
+        ("変更後・共通輝度を投影へ渡す模式図", "共通輝度波形"),
+        ("流入・滞留・流出のモデル", "28台"),
+    ):
+        figure = article.locator("figure.ascii-artist-card-diagram").filter(has_text=title)
+        expect(figure).to_have_count(1)
+        expect(figure).to_be_visible()
+        expect(figure).to_contain_text(phrase)
+    tanks = article.locator("img.rich-studio-image[alt*='供給槽'][alt*='回収槽']")
+    expect(tanks).to_be_visible()
+    expect(tanks).to_have_js_property("naturalWidth", 380)
+    for title, phrase in (
+        ("波形と入力パネルの見本", "位相 50%"),
+        ("シミュレーションのカテゴリ選択案", "波動・熱伝導"),
+        ("シミュレーション共通操作案", "保存則・解析解との差"),
+        ("流入と通過上限の観測パネル", "84 = 56 + 28"),
+        ("画像編集の選択と共通操作案", "上のレイヤー"),
+        ("共通ヘッダー・成果物メニュー案", "画像・Base64"),
+    ):
+        figure = article.locator(f'figure.aa-mock[aria-label^="{title}／"]')
+        expect(figure).to_have_count(1)
+        expect(figure).to_be_visible()
+        expect(figure).to_contain_text(phrase)
+        expect(figure.locator("button,input,select,textarea,form,a,video,audio")).to_have_count(0)
+        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
     """Select a mock panel, not the drawn controls of the real workshop."""
     errors = []
