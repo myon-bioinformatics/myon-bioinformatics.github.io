@@ -545,26 +545,46 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         else:
             assert geometry["right"] <= geometry["clipRight"] + 1, geometry
         # The embedded image has native dimensions at both widths.
-        # Inspect its exact intrinsic SVG once, using BTK's SVG text and layout
+        # Inspect its exact intrinsic SVG, using BTK's SVG text and layout
         # observers rather than rebuilding the drawing or guessing text sizes.
-        if width == 1280 and theme == "github-like":
-            svg_page = page.context.new_page()
-            try:
-                svg_page.goto(image.get_attribute("src"))
-                selectors = svg_page.locator("svg > text").evaluate_all(
-                    "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
-                    list(labels))
-                assert len(selectors) == len(labels), selectors
-                receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
-                                           background_selector=":scope > rect:first-child",
-                                           background_kind="svg_rect",
-                                           minimum_css_px=12, minimum_contrast=4.5)
-                assert {item["label"] for item in receipt["items"]} == set(labels), receipt
-                assert receipt["status"] == "pass", receipt
-                layout = layout_checkpoint(svg_page, selectors, duration_ms=100, targets=[])
-                assert layout["ok"], layout
-            finally:
-                svg_page.close()
+        # 🌗 The one image holds the light drawing and, as its last <image class="dw-dark">, the same figure in the dark
+        # palette's ink (DRAgoWing dark_ink): each theme's own drawing is read against that theme's page.
+        # 🪟 DRAgoWing figures are transparent: the labels are read against the page colour the image sits on
+        # (the nearest painted ancestor), composed under the intrinsic SVG as its CSS backdrop.
+        backdrop = figure.evaluate("""e => {
+            for (let n = e; n; n = n.parentElement) {
+                const c = getComputedStyle(n).backgroundColor;
+                if (c && !/^rgba\\(.*,\\s*0\\)$/.test(c) && c !== 'transparent') return c;
+            }
+            return 'rgb(255, 255, 255)';
+        }""")
+        svg_page = page.context.new_page()
+        try:
+            svg_page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
+            svg_page.goto(image.get_attribute("src"))
+            shown = svg_page.locator("svg > *").evaluate_all(
+                "es => es.filter(e => e.localName !== 'style' && getComputedStyle(e).display !== 'none').map(e => e.localName)")
+            if theme == "terminal":   # only the dark drawing shows: read it as its own SVG
+                assert shown == ["image"], shown
+                svg_page.goto(svg_page.locator("svg > image.dw-dark").get_attribute("href"))
+            else:
+                assert "image" not in shown and "text" in shown, shown
+            assert svg_page.locator("svg > rect:first-child").get_attribute("fill") == "rgba(0,0,0,0)"
+            svg_page.evaluate("c => { document.documentElement.style.backgroundColor = c; }", backdrop)
+            selectors = svg_page.locator("svg > text").evaluate_all(
+                "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
+                list(labels))
+            assert len(selectors) == len(labels), selectors
+            receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
+                                       background_selector="svg",
+                                       background_kind="css_ancestor",
+                                       minimum_css_px=12, minimum_contrast=4.5)
+            assert {item["label"] for item in receipt["items"]} == set(labels), receipt
+            assert receipt["status"] == "pass", receipt
+            layout = layout_checkpoint(svg_page, selectors, duration_ms=100, targets=[])
+            assert layout["ok"], layout
+        finally:
+            svg_page.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0")
     assert not errors, errors
     evidence = ROOT / "test-results/rich-markdown"
@@ -1618,7 +1638,8 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         menu.locator(f'[data-chrome-action="{key}"]:visible').click()
 
     cases = rich.pdf_form_cases()
-    # Exercise an actual editable overlay and canonical TOON serialization without a remote runtime download.
+    # Exercise the real browser editor with a mocked UI-TOON host delegating to the real locked Python codec.
+    # This does not claim a browser Pyodide runtime startup or OCR inference.
     page.expose_function("pdfToonFixture", lambda op, value: rich._toon_codec().loads(value, strict=True)
                          if op == "parse" else rich._toon_codec().dumps(value))
     page.evaluate("""document.addEventListener("ui-toon",event=>{
@@ -1627,34 +1648,86 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     },true)""")
     editor = page.locator("#pdf-studio-text")
     editor.locator("summary").click()
-    page.locator("#pdf-studio-text-choice").select_option("p1-t001")
-    page.locator("#pdf-studio-text-value").fill("<b>修正</b>")
-    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
-    expect(frame.locator("#page-2 svg text")).to_have_count(0)
+    choice = page.locator("#pdf-studio-text-choice")
+    value = page.locator("#pdf-studio-text-value")
+    original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
+    rows = original["pages"][0]["geometry"]["texts"]
+    first, second = rows[:2]
+    page2_svg = frame.locator("#page-2 svg").evaluate("node => node.outerHTML")
+    def edit(row, text):
+        choice.select_option(row["id"])
+        value.fill(text)
+        expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(text)
+    def reset(row):
+        choice.select_option(row["id"])
+        editor.locator("[data-pdf-text-reset]").click()
+        expect(value).to_have_value(row["text"])
+        expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(row["text"])
+    from copy import deepcopy
+    changed = deepcopy(original)
+    edit(first, "<b>修正</b>")
+    edit(second, "EDIT-B")
+    for row, text in zip(changed["pages"][0]["geometry"]["texts"][:2], ("<b>修正</b>", "EDIT-B")):
+        row.update(text=text, source="edited")
+    assert frame.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
     with page.expect_download() as event:
         save("geometry-toon")
     edited = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
-    original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
-    original["pages"][0]["geometry"]["texts"][0].update(text="<b>修正</b>", source="edited")
-    assert edited == original
-    edited_path=tmp_path / "edited.toon"
-    edited_path.write_text(rich._toon_codec().dumps(edited),encoding="utf-8")
+    assert edited == changed
+    edited_path = tmp_path / "edited.toon"
+    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
+    reset(second)
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    with page.expect_download() as event:
+        save("geometry-toon")
+    reset_saved = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    changed["pages"][0]["geometry"]["texts"][1] = deepcopy(second)
+    assert reset_saved == changed
+    reset_path = tmp_path / "one-edit.toon"
+    reset_path.write_text(rich._toon_codec().dumps(reset_saved), encoding="utf-8")
     with page.expect_download() as event:
         save("paged-html")
     html = Path(event.value.path()).read_text(encoding="utf-8")
-    assert "&lt;b&gt;修正&lt;/b&gt;" in html
-    editor.locator("[data-pdf-text-reset]").click()
-    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("別記")
-    page.locator("#pdf-studio-text-file").set_input_files(edited_path)
+    assert "&lt;b&gt;修正&lt;/b&gt;" in html and "EDIT-B" not in html
+    reset(first)
+    page.locator("#pdf-studio-text-file").set_input_files(reset_path)
     expect(page.locator("#pdf-studio-status")).to_have_text("📂 文字の修正を読み込みました")
-    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
     edited["pages"][0]["geometry"]["page"]["width"] += 1
-    edited_path.write_text(rich._toon_codec().dumps(edited),encoding="utf-8")
+    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
     page.locator("#pdf-studio-text-file").set_input_files(edited_path)
     expect(page.locator("#pdf-studio-status")).to_contain_text("原本の座標または頁が一致しません")
-    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("<b>修正</b>")
-    editor.locator("[data-pdf-text-reset]").click()
-    expect(frame.locator('[data-pdf-text-id="p1-t001"]')).to_have_text("別記")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
+    # A text-enabled print receipt, separate from the text-free frame geometry evidence.
+    reset(first)
+    edit(second, "PDF-EDIT-SECOND")
+    with page.expect_download() as event:
+        save("paged-html")
+    edited_html = tmp_path / "geometry-edited.html"
+    event.value.save_as(edited_html)
+    printed = page.context.new_page()
+    try:
+        printed.goto(edited_html.as_uri())
+        printed.emulate_media(media="print")
+        expect(printed.locator(".markdown-page")).to_have_count(2)
+        expect(printed.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text("PDF-EDIT-SECOND")
+        assert printed.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
+        receipt = ROOT / "test-results" / "pdf-studio" / f"geometry-edited-{width}.pdf"
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        printed.pdf(path=receipt, prefer_css_page_size=True)
+        check_pdf(receipt.read_bytes())
+        if shutil.which("pdfinfo") and shutil.which("pdftotext"):
+            import subprocess
+            assert re.search(r"^Pages:\s+2\s*$", subprocess.check_output(["pdfinfo", str(receipt)], text=True), re.M)
+            texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), str(receipt), "-"],
+                                             text=True, timeout=30) for n in (1, 2)]
+            assert "PDF-EDIT-SECOND" in "".join(texts[0].split())
+            assert not texts[1].strip()
+    finally:
+        printed.close()
+    reset(second)
     page.locator("#pdf-studio-text-visible").uncheck()
     expect(frame.locator("svg text")).to_have_count(0)
     from playwright.sync_api import Error

@@ -723,7 +723,7 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "chat-command-choice", "chat-command-example",
+    "chat-command-choice", "chat-command-example", "chat-auto-warm",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
@@ -1006,8 +1006,13 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)}
+    # 🌗 The site's themes can be dark: each still figure's one image also holds its drawing in the dark palette's text colour
+    # (PSWB's modern --ui-fg, the dark half of `auto`), which DRAgoWing shows only where the page's colour-scheme is dark.
+    # A light page draws exactly what it drew before.
+    inked = SimpleNamespace(FIGURE_KINDS=dragowing.FIGURE_KINDS, figure_fence_spec=dragowing.figure_fence_spec,
+                            figure_fence_html=functools.partial(dragowing.figure_fence_html, dark_ink="#d1f7c4"))
     composed.update(market.fence_renderers(
-        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
         kinds=kinds,
     ))
     return composed
@@ -1726,8 +1731,11 @@ textValue.addEventListener("input",()=>{
   preview.srcdoc=projection(false);
 });
 textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
-  const item=geometryCase();if(!item)return;
-  textEdits.delete(item.id);readText();preview.srcdoc=projection(false);
+  const row=currentText(),item=geometryCase();if(!row||!item)return;
+  const edits=editsFor(item);
+  edits.delete(row.id);
+  if(!edits.size)textEdits.delete(item.id);
+  readText();preview.srcdoc=projection(false);
 });
 picker.addEventListener('change', update);
 fieldForm.addEventListener('submit', event => event.preventDefault());

@@ -258,6 +258,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     encoded = re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', drawn[wave_key])[1]
     svg = ET.fromstring(base64.b64decode(encoded))
     ns = '{http://www.w3.org/2000/svg}'
+    # 🌗 one image: the light drawing as it always was, then the same marks in the dark palette's ink as one <image>
+    shade, = [node for node in svg if node.get('class') == 'dw-dark']
+    dark = ET.fromstring(base64.b64decode(shade.get('href').partition(',')[2]))
+    import pysaiyanweboo as ui
+    assert ui.auto_theme_tokens()['dark']['--ui-fg'] == '#d1f7c4'            # rich_markdown's dark_ink is that palette's text
+    assert {t.get('fill') for t in dark.iter(ns + 'text')} == {'#d1f7c4'}
+    assert len([p for p in dark.iter(ns + 'path') if p.get('stroke') == '#b91c1c']) == 2
     red_paths = [p for p in svg.iter(ns + 'path') if p.get('stroke') == '#b91c1c']
     assert len(red_paths) == 2
     for path in red_paths:
@@ -651,8 +658,8 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
-    # as written only: the 3D ones (grid-height, xyz, structure), the moving GIFs, and range-screen (its row labels are cut in a still image)
-    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure', 'range-screen'}, offered - kinds
+    # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
+    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure'}, offered - kinds
     shown = rich.render_fragment(part, build_time={}, heading_ids=True)
     assert 'language-toon' not in shown and 'rich-fence-error' not in shown
     for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):
@@ -2047,11 +2054,12 @@ globalThis.Worker = class extends EventTarget {
 };
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
-  warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
+  warm(offer) { this.offer = offer; }, bubble(role, payload) { this.lastBubble = payload.text; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
-  detail = {}, insert = new EventTarget();
+  detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
 const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
-  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert})[selector]};
+  "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert,
+  "#chat-auto-warm":autoWarmSwitch,"[data-chat-model-privacy]":privacy})[selector]};
 globalThis.Option = class {constructor(text,value){this.text=text;this.value=value}};
 const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input :
   selector === "[data-chat-command-picker]" ? picker : status,
@@ -2059,7 +2067,7 @@ const talk = Object.assign(new EventTarget(), {open: true, querySelector: select
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
-const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model", lite: "lite"}, nli: "vendor/pswb/js/nli-judge.js", sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
 globalThis.document = {
   documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
@@ -2067,6 +2075,21 @@ globalThis.document = {
 const settled = () => new Promise(resolve => setImmediate(resolve));
 await import("./chat.mjs");
 await settled();
+assert.equal(autoWarmSwitch.checked, false);
+assert.match(privacy.textContent, /推論サーバーへ送信しません/);
+let confirms = 0;
+globalThis.confirm = () => { confirms++; return false; };
+chat.busy = true;
+autoWarmSwitch.checked = true;
+autoWarmSwitch.dispatchEvent(new Event("change"));
+assert.equal(autoWarmSwitch.checked, false);
+assert.equal(confirms, 0);
+assert.match(chat.lastBubble, /処理中はモデルの自動準備を開始できません/);
+chat.busy = false;
+autoWarmSwitch.checked = true;
+autoWarmSwitch.dispatchEvent(new Event("change"));
+assert.equal(confirms, 1); // idle retries the actual consent, not a latched autoStarted flag
+assert.equal(autoWarmSwitch.checked, false);
 assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
 assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
 assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);
@@ -2138,7 +2161,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
                 # 🔥 the offer speaks the English page's language too, its buttons beside 😀＋ on one row (#761)
                 offer = page.locator('.ui-chrome .ui-chat-msg').first
-                sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(CHAT.WORDS['script_warm_en'])
+                sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(
+                    CHAT.WORDS['script_warm_en'] + CHAT.WORDS['script_warm_privacy_en'] + CHAT.WORDS['script_warm_next_en'])
                 sync_api.expect(offer.locator('[data-chat-warm] button')).to_have_text(['🔥 Warm up', 'Later'])
                 assert offer.evaluate("m => new Set([...m.querySelectorAll('[data-chat-warm] button, [data-chat-react]')]"
                                       ".map(e => Math.round(e.getBoundingClientRect().top))).size") == 1
@@ -2190,7 +2214,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
     gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
     — and goes when the wait is over. 🔥 The chat offers the model when it opens: on 🔥 温める the weights load before any question
-    for the judge only; the first answer needing llama loads its weights afterward. Stand-ins
+    for the judge first and llama.cpp afterward; the first answer reuses the warmed weights. Stand-ins
     hold each load until the test lets it go. A GIF is kept."""
     sync_api = pytest.importorskip('playwright.sync_api')
     import pysaiyanweboo as ui
@@ -2248,16 +2272,16 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 assert models == model_runtime == []                                               # … and fetched neither weights nor runtime
                 cam.hold(900)
                 page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
-                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️')")
-                assert page.evaluate('window.judgeWarm') == 1 and models == model_runtime == []
+                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
+                assert page.evaluate('window.judgeWarm') == 1 and models == [CHAT.RUNTIME['model']]
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]
+                cam.hold(1100)
+                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️ 🤖')")
+                assert model_runtime and page.evaluate("window.tokens") == [1]
                 cam.hold(700)
                 page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
                 page.keyboard.press('Enter')
-                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
-                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
-                cam.hold(1100)
-                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
-                assert model_runtime
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
@@ -2270,8 +2294,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     assert gif[:6] == b'GIF89a'
 
 
-@pytest.mark.parametrize('width, memory', [(390, 'known'), (1280, 'known'), (390, 'unknown'), (390, 'low')])
-def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
+@pytest.mark.parametrize('width, memory, dual_warm', [(390, 'known', False), (1280, 'known', False), (390, 'unknown', False), (390, 'low', False), (390, 'unknown', True)])
+def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
@@ -2305,7 +2329,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
       async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
-        onData({choices:[{delta:{content:'Model answered'}}]})}
+        if (onData) onData({choices:[{delta:{content:'Model answered'}}]});
+        else return {choices:[{message:{content:''}}]}}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
@@ -2320,6 +2345,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
                   Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
+                  // Safari does not report Network Information API hints. This is not proof of Wi-Fi.
+                  if ({str(memory == "unknown").lower()}) Object.defineProperty(navigator,'connection',{{value:undefined}});
                   Object.defineProperty(performance,'memory',{{value:{heap}}});""")
                 # The Python mock executes inside a Worker, not the document. Count the actual
                 # outgoing RPC in the document instead of reading window from Pyodide.
@@ -2370,47 +2397,105 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                 assert models == model_runtime == []
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
+                    if memory == "unknown":
+                        page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill(pair)
                     box.press('Enter')
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_be_visible()
                     assert judges == models == model_runtime == []
                     warm = drawer.locator('[data-chat-warm] button')
-                    warm.filter(has_text="判定だけ試す" if memory == "unknown" else "温める").click()
                     if memory == "low":
+                        warm.filter(has_text="温める").click()
                         sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("判定モデル")
                         assert judges == models == model_runtime == []
                         box.fill('/ask --lite 短い質問'); box.press('Enter')
                         sync_api.expect(drawer.get_by_text("観測されたメモリが1 GiB未満", exact=False)).to_be_visible()
                         assert lite_models == models == model_runtime == []
                         return
-                    page.wait_for_function("window.judgeWarms===1")
-                    sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️")
+                    if dual_warm:
+                        warm.filter(has_text="両方温める").click()
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
+                        assert page.evaluate("window.judgeWarms") == 1
+                        assert lite_models == [CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.liteContexts") == [512]
+                        assert page.evaluate("window.liteOutputLimit") == 1
+                        assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
+                        box.fill(pair); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                        box.fill('/ask 短い質問'); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
+                        assert lite_models == [CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
+                        assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
+                        box.fill(pair); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)
+                        key = page.evaluate("Object.keys(localStorage).find(k=>k.startsWith('portfolio-warm-v1:'))")
+                        assert key and page.evaluate("k=>localStorage.getItem(k)", key) == "ready"
+                        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+                        page.wait_for_function("window.modelExits===1 && window.judgeCloses===1")
+                        # The saved opt-in is not a provider cache receipt: the mock fetches on every page.
+                        # On Safari with no connection hint a cache miss can therefore fetch again.
+                        page.reload()
+                        assert page.evaluate("navigator.connection === undefined")
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(0)
+                        assert lite_models == [CHAT.RUNTIME['lite'], CHAT.RUNTIME['lite']] and models == []
+                        assert page.evaluate("window.judgeWarms") == 1
+                        picker = drawer.locator('[data-chat-command-picker]')
+                        picker.locator('summary').click()
+                        sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_contain_text("キャッシュ不足・削除・版更新時は再取得")
+                        sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_be_visible()
+                        picker.locator('#chat-auto-warm').uncheck()
+                        assert page.evaluate("k=>localStorage.getItem(k)", key) is None
+                        page.reload()
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
+                        assert len(lite_models) == 2
+                        # An interrupted previous start (e.g. iOS tab eviction) cannot trigger an automatic reload loop.
+                        page.evaluate("k=>localStorage.setItem(k,'pending')", key)
+                        page.reload()
+                        sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
+                        assert len(lite_models) == 2
+                        return
+                    warm.filter(has_text="あとで").click()
+                    page.once("dialog", lambda dialog: dialog.accept())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill('/ask 普通の質問'); box.press('Enter')
-                    sync_api.expect(drawer.get_by_text("軽量判定モデルは使用できます", exact=False)).to_be_visible()
+                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
                     assert len(judges) == 1 and models == model_runtime == []
                     # Failed NLI must not silently start a fresh worker without renewed consent.
                     box.fill('/ask 前提: 意図的な失敗\n命題: 青い'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("判定できませんでした", exact=False)).to_be_visible()
+                    page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill(pair); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_have_count(2)
-                    assert page.evaluate("window.judgeWarms") == 1 and models == model_runtime == []
+                    assert page.evaluate("window.judgeWarms??0") == 0 and models == model_runtime == []
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(2)
+                    assert page.evaluate("window.judgeCloses") == 1
                     # Oversized and declined lite trials cause no request.
                     box.fill('/ask --lite ' + 'あ'*100); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("256 UTF-8バイト以内", exact=False)).to_be_visible()
                     page.once("dialog", lambda dialog: dialog.dismiss())
                     box.fill('/ask --lite 短い質問'); box.press('Enter')
-                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
+                    sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_have_count(2)
                     assert lite_models == models == model_runtime == []
                     page.once("dialog", lambda dialog: dialog.accept())
-                    box.fill('/ask --lite 短い質問'); box.press('Enter')
+                    box.fill('/ask 短い質問'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
                     assert lite_models == [CHAT.RUNTIME['lite']] and models == []
                     assert page.evaluate("window.liteContexts") == [512]
                     assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
                     assert page.evaluate("window.modelExits") == 1
+                    assert page.evaluate("window.judgeCloses") == 2
                     assert page.evaluate("window.liteReceipts") == 1
+                    # The one-shot warm button is gone: the next premise can renew consent.
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_have_count(3)
+                    assert models == [] and page.evaluate("window.modelExits") == 1
                     # A held inference returning after pagehide may unload but must never format a stale answer.
                     page.evaluate("window.holdLite=true")
                     page.once("dialog", lambda dialog: dialog.accept())
@@ -3494,7 +3579,18 @@ def test_chat_manuscript_says_what_the_code_does():
     # 🌐 #761: what the chat says of itself has its English words (🔥 the offer, ⏳ 🐍 loading, 💤 asleep), none Japanese
     for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep'):
         assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', CHAT.WORDS[name + '_en']), name
-    assert 'chat.warm({ask: frugal ?' in script and 'sayPython("script_python_loading", {busy: true})' in script
+    assert 'chat.warm({ask:offerText' in script and 'sayPython("script_python_loading", {busy: true})' in script
+    assert 'autoWarmAllowed()' in script and 'saveWarm("pending")' in script
+    assert '推論サーバーへ送信しません' in CHAT.WORDS['script_warm_privacy'] and 'CDN' in CHAT.WORDS['script_warm_privacy']
+    assert 'MCP' in CHAT.WORDS['script_warm_privacy']
+    for lang, cache, may_reload, reported in (
+        ('', 'キャッシュ', '再取得する場合', 'ブラウザから分かる場合'),
+        ('_en', 'cache', 'may be downloaded', 'browser reports'),
+    ):
+        assert cache in CHAT.WORDS['script_warm_privacy' + lang]
+        assert may_reload in CHAT.WORDS['script_warm_privacy' + lang]
+        assert reported in CHAT.WORDS['script_warm_next' + lang]
+
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 
