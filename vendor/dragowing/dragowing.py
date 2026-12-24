@@ -20,7 +20,7 @@ import urllib.error, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
 from fractions import Fraction
-from functools import lru_cache
+from functools import lru_cache, reduce
 from html import escape
 from html.parser import HTMLParser
 from math import ceil
@@ -769,15 +769,74 @@ def _ink(spec, ink):
     walk(layout)
     walk(spec["data"])
     if sum(int(ink[k:k + 2], 16) for k in (1, 3, 5)) > 382:
-        # 🌗 a light ink means a dark page: graph_figure's edge_outline "auto" lines turn the other way, the fill
-        # toward black (toward the page) and the outline 20 % lighter (away from it); a line with no outline keeps
-        # ≥ .8 of its hue, as a thin one does, or a dark hue would vanish into the page
+        # 🌗 a light ink means a dark page: graph_figure's edge_outline "auto" outlines turn 20 % lighter (away from
+        # it); a 2D ribbon's inside keeps its alpha (the page shows through) and a line with no outline ≥ .8 of it,
+        # as a thin one does, or a dark hue would vanish into the page (3D, still opaque: mixed toward black)
         for trace in spec["data"]:
             meta = trace.get("meta")
             if isinstance(meta, dict) and "hue" in meta:
-                trace["line"]["color"] = (_mix(meta["hue"], "#ffffff", .8) if meta.get("role") == "outline" else
-                                          _mix(meta["hue"], "#000000", meta["pale"] if meta["framed"] else max(meta["pale"], .8)))
+                if meta.get("role") == "outline" or "fillcolor" in trace:
+                    trace["line"]["color"] = _mix(meta["hue"], "#ffffff", .8)
+                elif trace["type"] == "scatter":
+                    if "opacity" in trace:
+                        trace["opacity"] = max(meta["pale"], .8)
+                else:
+                    trace["line"]["color"] = _mix(meta["hue"], "#000000",
+                                                  meta["pale"] if meta["framed"] else max(meta["pale"], .8))
+    for trace in spec["data"]:
+        if "under" in (trace.get("meta") or {}):
+            # 🔤 graph text judged again for this ink on its page (a light ink: a dark page, taken as black)
+            _legible(spec, trace, "#000000" if sum(int(ink[k:k + 2], 16) for k in (1, 3, 5)) > 382 else "#ffffff", ink)
     return spec
+
+
+def _contrast(a, b):
+    """WCAG 2 contrast ratio of two #RRGGBB colours (1..21)."""
+    def lum(c):
+        v = [int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+        v = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def _legible(spec, trace, page, ink):
+    """🔤 Make one kind of text read on ``page``: a graph's text trace whose meta.under lists, per item, what is drawn
+    beneath it ([trace index, "line" | "fill" | node index], colours read from ``spec`` as drawn). If any item's WCAG
+    contrast is under 4.5 (AA, normal text) against the page, each thing under it alone or all of them stacked, the
+    whole kind (every item alike) escalates one step at a time until it passes: ① colour #1a1a1a when no ink was
+    given (an ink is the document's own colour and stays), ② a halo in the page colour (plotly's textfont.shadow;
+    static_svg strokes it beneath), after which the page is what the text reads against. Bold or a larger size would
+    not lift a 12 px text's ratio (WCAG's large text starts at 18.66 px bold) and would outgrow the boxes the label
+    nudge measured, so the steps stop there. The textfont is the pass's own, redone for each page and ink (_ink)."""
+    trace.pop("textfont", None)
+    color = ink or static_svg()._INK
+
+    def paint(j, part):
+        t = spec["data"][j]
+        if part == "fill":
+            r, g, b, a = re.findall(r"[\d.]+", t["fillcolor"])
+            return "#" + "".join(f"{int(v):02x}" for v in (r, g, b)), float(a) * t.get("opacity", 1)
+        if part == "line":
+            return t["line"]["color"], t.get("opacity", 1)
+        colors = t["marker"]["color"]
+        return colors[part] if isinstance(colors, list) else colors, 1
+
+    unders = [[paint(*u) for u in under] for under in trace["meta"]["under"]]
+
+    def worst(color):
+        return min(_contrast(color, c) for under in unders for c in [page] + [
+            _mix(hue, page, alpha) for hue, alpha in under] + [
+            reduce(lambda bottom, top: _mix(top[0], bottom, top[1]), under, page)])
+    if worst(color) >= 4.5:
+        return
+    if ink is None and worst("#1a1a1a") > worst(color):
+        color = "#1a1a1a"
+        trace["textfont"] = {"color": color}
+        if worst(color) >= 4.5:
+            return
+    trace.setdefault("textfont", {})["shadow"] = ", ".join(f"{x}px {y}px 1px {page}" for x, y in
+                                                            ((1, 1), (-1, -1), (1, -1), (-1, 1)))
 
 
 def _base_layout(**extra):
@@ -1092,6 +1151,29 @@ def _mix(color: str, toward: str, keep: float) -> str:
     """#RRGGBB keeping ``keep`` (0..1) of ``color`` and the rest of ``toward``: an opaque tint or shade."""
     return "#" + "".join(f"{round(int(color[k:k + 2], 16) * keep + int(toward[k:k + 2], 16) * (1 - keep)):02x}"
                          for k in (1, 3, 5))
+
+
+def _ribbon(path, tip, head, half, barb):
+    """🎀 One ribbon's closed outline in data units: the sampled centreline ``path`` widened ``half`` to each side and,
+    over the ``head`` (arc length) before the sample ``tip``, a further ``barb`` narrowing to 0 at the tip, so the
+    arrowhead is part of the same shape (one fill, no seam). Left side forward, right side back, first point repeated:
+    every ring turns the same way, so where rings overlap a nonzero fill still covers once."""
+    cum = [0.]
+    for a, b in zip(path, path[1:]):
+        cum.append(cum[-1] + math.dist(a, b))
+    rows = []
+    for j, p in enumerate(path):
+        a, b = path[max(j - 1, 0)], path[min(j + 1, len(path) - 1)]
+        norm = math.dist(a, b) or 1
+        n = ((a[1] - b[1]) / norm, (b[0] - a[0]) / norm)
+        if tip is not None and j and cum[j - 1] < cum[tip] - head < cum[j]:
+            u = (cum[tip] - head - cum[j - 1]) / (cum[j] - cum[j - 1])
+            q = tuple(x + u * (y - x) for x, y in zip(path[j - 1], p))
+            rows += [(q, n, half), (q, n, half + barb)]
+        flare = tip is not None and cum[tip] - head <= cum[j] <= cum[tip]
+        rows.append((p, n, half + (barb * (cum[tip] - cum[j]) / head if flare else 0)))
+    left = [(p[0] + n[0] * w, p[1] + n[1] * w) for p, n, w in rows]
+    return left + [(p[0] - n[0] * w, p[1] - n[1] * w) for p, n, w in reversed(rows)] + left[:1]
 
 
 def _fig(title: str, data: list, **layout) -> dict:
@@ -3048,17 +3130,25 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     stay readable. It is each line trace's own ``opacity`` (composited once, so a line, its head and crossings within
     the trace do not darken); nodes and labels stay opaque. A line under 2 px keeps at least .8 so it does not vanish.
     Omitted with edge_labels (the labels are what fading is for): 0.45, and an edge without edge_widths is 3 px, so the
-    lines are thick and light (2D: drawn opaque by edge_outline "auto", below); else 1 and 2 px (structure diagrams unchanged).
+    lines are thick and light (2D: edge_outline "auto", below); else 1 and 2 px (structure diagrams unchanged).
     🖍️ edge_outline (#RRGGBB) frames every edge line, arrowhead and loop: one opaque underlay trace (2 px each side,
     solid even under dashes) is drawn just before its line trace, and that line is then drawn opaque in its colour
     already lightened by the fade (mixed toward white), so the outline never shows through it, no head/line joint has a
-    seam, and Plotly and static_svg agree without grouping. "auto" frames each ribbon (a solid line ≥ 4 px) in its own
-    hue instead: the underlay 1 px each side, the hue 20 % darker, and the line opaque keeping edge_opacity (default
-    .3) of the hue mixed toward white, so wide lines are pale and their shape is the thin outline. A narrower line is
-    its own contour (framed, it would read as two hairlines): no underlay, as pale as unframed but opaque; a dashed
-    line has no underlay and keeps its hue (the gaps pale it). The default for 2D edge_labels when neither edge_opacity
-    nor edge_outline is given; an ink lighter than mid grey (a dark page) mixes every line toward black and the outline
-    20 % toward white instead. Explicit node/edge colours keep their hue; the legend shows the hue itself.
+    seam, and Plotly and static_svg agree without grouping. "auto" draws each ribbon (a solid line ≥ 4 px) in 2D as
+    one closed shape (fill "toself"): the centreline ± half its width + ½ px, its arrowhead a flare in the same ring,
+    its border the hue 20 % darker (1 px) and its inside a real alpha of the hue (edge_opacity, default .25), so any
+    page (white, grey, black, a picture) shows through. One ring per edge and every ring turning the same way, so a
+    head on its line, a loop's own overlap or two ribbons of a colour are filled once (no darker joints), and no
+    outline lies under a fill to muddy it. Widths are px on the static renderer's 700×500 canvas (as the label nudge
+    measures them); a browser drawing it larger scales ribbons and heads together. A narrower line is its own contour
+    (framed, it would read as two hairlines): no ring, its hue under its trace opacity (as unframed); a dashed line
+    keeps its hue (the gaps pale it). 3D keeps the opaque underlay and the hue mixed toward white. The default for 2D
+    edge_labels when neither edge_opacity nor edge_outline is given; an ink lighter than mid grey (a dark page) turns
+    the outline 20 % toward white and keeps the alpha (an unframed line ≥ .8). Explicit node/edge colours keep their
+    hue; the legend shows the hue itself.
+    🔤 2D edge_labels also make the text legible: each node name and edge label records what its box covers (meta.under)
+    and each kind escalates as a whole until WCAG AA 4.5:1 holds against the page and all of that: #1a1a1a (no ink
+    given), then a halo in the page colour (textfont.shadow) — see _legible; an ink re-judges it on its own page.
     Omitted otherwise: no outline.
     🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
     Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
@@ -3185,7 +3275,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     styled = edge_colors is not None or edge_dashes is not None or edge_widths is not None
     line_groups = ({(None, None, None): {axis: [] for axis in axes}} if not styled or not edges else {})
     line_indices = {style: [] for style in line_groups}
-    relation_points, relation_hover, slots = [], [], []
+    relation_points, relation_hover, slots, bands = [], [], [], []
     routes = []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
@@ -3250,6 +3340,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         label = point(at)
         append_path(path, lines)
         routes.append(path)
+        if edge_outline == "auto" and dims == 2:
+            # 🎀 the curve finely sampled (its arrow tip one of the samples), for a ribbon drawn as one closed shape
+            grid = sorted({j / 64 for j in range(65)} | ({.75 if start == end else .78} if directed else set()))
+            bands.append(([point(t) for t in grid], grid.index(.75 if start == end else .78) if directed else None,
+                          .12 * arrow_scale))
         if directed:
             # The arrow follows the curve tangent, rather than the chord.
             tip = point(.75 if start == end else .78)
@@ -3281,6 +3376,21 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             type=kind, mode="markers", name="殻", hoverinfo="skip",
             marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
             **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
+    if dims == 2 and (edge_labels is not None or bands):
+        # 📏 px per data unit on the static renderer's default 700×500 canvas, from this figure's margins, legend and
+        # autorange (5 % pad, equal x/y units): ribbons are drawn and labels nudged at their px sizes there
+        sv, size = static_svg(), 12
+        side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
+        if legend is not None and legend_orientation == "h":
+            side["b"] += 20 * len(sv._legend_rows([{"name": escape(e["label"])} for e in legend],
+                                                  700 - side["l"] - side["r"], size)) + 8
+        elif legend is not None:
+            side["r"] += max(sv._text_width(escape(e["label"]), size) for e in legend) + 40
+        extent = [*(shell_points or ()), *points, *relation_points,
+                  *(p for lines in line_groups.values() for p in zip(lines["x"], lines["y"]) if None not in p)]
+        spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*extent)]
+        k = min((700 - side["l"] - side["r"]) / spans[0], (500 - side["t"] - side["b"]) / spans[1])
+    bodies = []   # 🎀 a ribbon's line as it was before its closed shape: the label nudge reads what it covers from it
     fade = (.45 if edge_labels is not None else 1) if edge_opacity is None else edge_opacity
     for (color, dash, width), lines in line_groups.items():
         indices = line_indices[color, dash, width]
@@ -3297,20 +3407,31 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # A line under 2 px hides little of a label but would nearly vanish faded (on a dark page above all): ≥ .8.
         opacity = fade if width >= 2 else max(fade, .8)
         if edge_outline == "auto":
-            # 🖍️ A ribbon (solid, ≥ 4 px) in its own hue: an opaque underlay 1 px each side, 20 % darker (away from a
-            # light page), then the line opaque, keeping .3 (or edge_opacity) of the hue mixed toward white (toward the
-            # page). A narrower line is its own contour (framed, it would read as two hairlines): no underlay, as pale
-            # as it is unframed, only opaque. A dashed line takes none either (a solid one would fill its gaps): its
-            # dashes in the hue itself, the gaps doing the paling. meta.hue/pale let _ink redraw them for a dark page.
+            # 🖍️ A ribbon (solid, ≥ 4 px) in its own hue, alpha .25 (or edge_opacity); a narrower line is its own
+            # contour (framed, it would read as two hairlines), as pale as unframed; a dashed line its hue (the gaps
+            # pale it). meta.hue/pale/framed let _ink redraw them for a dark page.
             hue = line["color"]
             ribbon = dash in (None, "solid") and width >= 4
-            meta.update(hue=hue, pale=(.3 if ribbon and edge_opacity is None else opacity)
+            meta.update(hue=hue, pale=(.25 if ribbon and edge_opacity is None else opacity)
                         if dash in (None, "solid") else 1, framed=ribbon)
-            if ribbon:
-                traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
-                                   meta={"role": "outline", "hue": hue}, line=dict(color=_mix(hue, "#000000", .8),
-                                                                                  width=width + 2), **lines))
-            line["color"] = _mix(hue, "#ffffff", meta["pale"])
+            if dims == 2 and ribbon:
+                # 🎀 2D: each ribbon one closed shape (centreline ± half its width + 1/2 px, the arrowhead in it), its
+                # border the 1 px outline (20 % darker) and its inside a real alpha of the hue, so any page shows
+                # through; one shape per edge, so neither its head nor a loop's own crossing doubles the alpha
+                bodies += [dict(line=dict(width=width + 2), **lines), dict(line=dict(width=width), **lines)]
+                ring = [p for i in indices for p in (*_ribbon(bands[i][0], bands[i][1], bands[i][2],
+                                                               (width / 2 + .5) / k, bands[i][2] / 2), (None, None))]
+                edge.update(fill="toself", fillcolor=_rgba(hue, meta["pale"]), x=[p[0] for p in ring],
+                            y=[p[1] for p in ring], line=dict(color=_mix(hue, "#000000", .8), width=1))
+            elif dims == 2:
+                if meta["pale"] < 1:
+                    edge["opacity"] = meta["pale"]   # 🪟 a real alpha (one layer per trace), not a tint toward white
+            else:
+                if ribbon:
+                    traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
+                                       meta={"role": "outline", "hue": hue},
+                                       line=dict(color=_mix(hue, "#000000", .8), width=width + 2), **lines))
+                line["color"] = _mix(hue, "#ffffff", meta["pale"])
         elif edge_outline is not None:
             # 🖍️ Opaque underlay, then the line opaque and pre-lightened: nothing composites through anything.
             traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
@@ -3335,20 +3456,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # covered one; none better, it stays. Boxes are px on the static renderer's default 700×500 canvas from this
         # figure's margins, legend and autorange (5 % pad, equal x/y units); text 12 px above its point (static_svg's
         # metrics). The moved point is plain data, so Plotly and static_svg draw it at the same place.
-        sv, size = static_svg(), 12
-        side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
-        if legend is not None and legend_orientation == "h":
-            side["b"] += 20 * len(sv._legend_rows([{"name": escape(e["label"])} for e in legend],
-                                                  700 - side["l"] - side["r"], size)) + 8
-        elif legend is not None:
-            side["r"] += max(sv._text_width(escape(e["label"]), size) for e in legend) + 40
-        spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*(p for t in traces for p in zip(t["x"], t["y"])
-                                                              if None not in p), *relation_points)]
-        k = min((700 - side["l"] - side["r"]) / spans[0], (500 - side["t"] - side["b"]) / spans[1])
 
-        def box(point, text):
+        def box(point, text, rise=12):
             half = sv._text_width(text, size) / 2 + 1
-            return point[0] * k - half, -point[1] * k - 17, point[0] * k + half, -point[1] * k - 7
+            return point[0] * k - half, -point[1] * k - rise - 5, point[0] * k + half, -point[1] * k - rise + 5
 
         def crosses(a, b, edge):
             # Liang–Barsky: px of segment a→b inside the box (already grown by the line's half width)
@@ -3369,14 +3480,17 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                        for u in [min(max(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]))
                                          / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 or 1), 0), 1)])
 
-        segments = [(t["line"]["width"] / 2, (x0 * k, -y0 * k), (x1 * k, -y1 * k)) for t in traces if "lines" in t["mode"]
+        segments = [(t["line"]["width"] / 2, (x0 * k, -y0 * k), (x1 * k, -y1 * k))
+                    for t in bodies + [t for t in traces if "lines" in t["mode"] and "fill" not in t]
                     for x0, y0, x1, y1 in zip(t["x"], t["y"], t["x"][1:], t["y"][1:]) if None not in (x0, y0, x1, y1)]
         curves = [[(p[0] * k, -p[1] * k) for p in route] for route in routes]
         dots = [(p[0] * k, -p[1] * k) for p in points]
         radius = (16 if node_size is None else node_size) / 2 + 1
         # node names keep twice the room above and below (16 px), so a page drawing larger text still has them clear
+        # (above its marker as static_svg and plotly place it: the marker's radius / .8 + 1, plus .6 em)
+        rise = max(12, (16 if node_size is None else node_size) / 1.6 + 1 + .6 * size)
         taken = [(x0, y0 - 8, x1, y1 + 8) for p, name in zip(points, display_labels) if name
-                 for x0, y0, x1, y1 in [box(p, name)]]
+                 for x0, y0, x1, y1 in [box(p, name, rise)]]
 
         def hits(edge):
             # px of line (grown by its half width, outline underlay included) under the text, and 64 for each node or
@@ -3427,6 +3541,46 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                            text=[escape(v) for v in edge_labels], textposition="top center",
                            hovertext=relation_hover, hovertemplate="%{hovertext}<extra></extra>",
                            **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
+    if edge_labels is not None and dims == 2:
+        # 🔤 What lies under each text, in drawing order, as [trace index, "line" | "fill" | node index]: a line its
+        # box (grown by half the line's width) crosses ≥ 4 px, a closed ribbon one of its sample points (every 4 px,
+        # 3 rows) is inside, a node it overlaps ≥ 1 px. Kept in the text trace's meta.under, so _legible reads the
+        # colours as drawn (a dark ink redraws them) and judges the text on any page.
+        def inside(x, y, ring):
+            return sum((a[1] > y) != (b[1] > y) and x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+                       for a, b in zip(ring, ring[1:] + ring[:1])) % 2
+
+        drawn = []
+        for j, t in enumerate(traces):
+            if "lines" in t["mode"]:
+                pairs = [((x0 * k, -y0 * k), (x1 * k, -y1 * k)) for x0, y0, x1, y1 in zip(t["x"], t["y"], t["x"][1:], t["y"][1:])
+                         if None not in (x0, y0, x1, y1)]
+                rings = [[]] if "fill" in t else []
+                for x, y in zip(t["x"], t["y"]) if rings else ():
+                    if x is None:
+                        rings.append([])
+                    else:
+                        rings[-1].append((x * k, -y * k))
+                drawn.append((j, t["line"]["width"] / 2, pairs, [r for r in rings if r]))
+
+        def under(edge):
+            x0, y0, x1, y1 = edge
+            found = []
+            for j, half, pairs, rings in drawn:
+                if any(inside(x0 + 2 + 4 * c, y, ring) for ring in rings for y in (y0 + 2, (y0 + y1) / 2, y1 - 2)
+                       for c in range(int((x1 - x0 - 4) // 4) + 1)):
+                    found.append([j, "fill"])   # a ribbon's inside, beneath its own border
+                if sum(crosses(a, b, (x0 - half, y0 - half, x1 + half, y1 + half)) for a, b in pairs) >= 4:
+                    found.append([j, "line"])
+            return found + [[traces.index(marker_trace), n] for n, (x, y) in enumerate(dots)
+                            if (max(x0 - x, 0, x - x1) ** 2 + max(y0 - y, 0, y - y1) ** 2) < (radius - 1) ** 2]
+
+        marker_trace["meta"] = {"under": [under(box(p, name, rise)) if name else []
+                                          for p, name in zip(points, display_labels)]}
+        traces[-1]["meta"] = {"under": [under(box(p, text)) for p, text in zip(relation_points, texts)]}
+        spec = {"data": traces}
+        for trace in (marker_trace, traces[-1]):
+            _legible(spec, trace, "#ffffff", None)
     hidden = {"visible": False}
     brain_layout = layout == "brain"
     figure_layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
