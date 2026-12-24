@@ -2424,9 +2424,14 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert all(counts.values()), counts
     counts["math"] += 1
     counts["code.language-dragowing-figure"] = 1
-    typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
+    addition = ("\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
              "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
-    box.fill(typed)
+    typed = box.input_value() + addition
+    # Append using the actual editor instead of replacing its entire large manuscript.
+    # This keeps the same full preview/export coverage without a growing fill payload.
+    box.press("Control+End")
+    page.keyboard.insert_text(addition)
+    assert box.input_value() == typed
     expect(live).to_be_visible(timeout=180000)                    # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")

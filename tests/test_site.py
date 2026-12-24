@@ -4280,6 +4280,7 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report
+    assert 'data-ui-report data-chrome-private data-chrome-no-export' in report
     assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
     assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
@@ -4635,6 +4636,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             ]})
             page.evaluate("(value) => localStorage.setItem('ui-chat:tools-chat', value)", old_history)
             page.locator('[data-report-input]').fill(report_xml)
+            page.locator('[data-report-input]').blur()  # change event: do not enter the common clipboard history
+            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL'))")
             assert page.evaluate('globalThis.sharedReportPayloads') == []
             assert not header.evaluate('(e) => e.open')
             header.locator(':scope > summary').click()
@@ -4649,6 +4652,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert header.locator('[data-chat-export]').count() == 0
             assert page.evaluate("Object.keys(localStorage).filter(key => key.startsWith('ui-chat:'))") == ['ui-chat:tools-chat']
             assert page.evaluate("localStorage.getItem('ui-chat:tools-chat')") == old_history
+            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL') && !v.includes('MESSAGE_SENTINEL') && !v.includes('TestTimeout'))")
             assert page.evaluate('globalThis.sharedReportPayloads') == [{
                 'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
