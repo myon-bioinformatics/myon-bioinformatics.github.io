@@ -3747,6 +3747,9 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
     expect(menu).to_be_hidden()
+    assert menu.evaluate("el=>el.inert")
+    spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
+    box = spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
                                  ("simulation", "simulation-case", "circuit-0"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
@@ -3756,9 +3759,13 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         choose_library(page, source, choice)
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
+        assert not menu.evaluate("el=>el.inert")
+        assert spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}") == box
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
     expect(menu).to_be_hidden()
+    assert menu.evaluate("el=>el.inert")
+    assert spots.evaluate("el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}") == box
     expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
 

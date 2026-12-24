@@ -443,8 +443,11 @@ if (menu) {
         menu.open = false;
       });
     }
-    menu.hidden = !binding.size;
-    if (menu.hidden) menu.open = false;
+    // Keep the chrome's fixed slot even where a view has no library. Removing
+    // the flex item moves the adjacent locations by an entire button + gap.
+    menu.inert = !binding.size;
+    menu.toggleAttribute("data-library-unavailable", menu.inert);
+    if (menu.inert) menu.open = false;
     sync();
   };
   menu.querySelector('summary').addEventListener('click', sync);
@@ -457,6 +460,7 @@ if (menu) {
 LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
     '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
+    '#tools-chrome .ui-world-side [data-library-unavailable]{visibility:hidden;pointer-events:none}'
     '.library-picker[hidden]{display:none!important}'
 )
 
