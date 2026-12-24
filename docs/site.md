@@ -1906,7 +1906,7 @@ ui-mock:
 
 実際の画面や利用者の会話ではなく、吹き出し・添付候補・処理状態・返信関係の構造を試す架空のモックです。図内のアイコンはボタンではなく、添付・送信・再生・返信を実行しません。背景色は現在の表示テーマに従います。
 
-会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表し、入力欄の外に返信状態を置きます。
+会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表します。提供元 ascii_artist の `statusbar`・`appbar`・`bubble.reaction`・`input.leading`／`trailing` を組み合わせ、時計とアバター、リアクション、入力時の操作を同じ枠に収めます。
 
 ```toon
 frames:
@@ -1916,21 +1916,29 @@ frames:
     - label: 会話を表示
       ui-mock:
         chrome: phone
-        window_title: ☰ 相談室 ☎
-        parts[6]:
+        parts[7]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 相談室
+            leading: ☰
+            avatar: 🤖
+            actions[1]: ☎
           - kind: bubble
             side: right
+            tone: accent
             text: この図の見方を教えて
           - kind: text
             text: 既読
             look: muted
           - kind: bubble
             text: 横軸は時刻、縦軸は観測値です。
-          - kind: chip
-            text: ♥ リアクション
+            reaction: ❤️
           - kind: input
-            icon: ＋
+            leading: ＋
             text: メッセージ
+            trailing: 🎙
           - kind: nav
             items[3]{label,icon}:
               ホーム,🏠
@@ -1941,8 +1949,15 @@ frames:
     - label: 添付を準備
       ui-mock:
         chrome: phone
-        window_title: ☰ 相談室 ☎
-        parts[6]:
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 相談室
+            leading: ☰
+            avatar: 🤖
+            actions[1]: ☎
           - kind: bubble
             text: 観測グラフを添付すると説明しやすくなります。
           - kind: image
@@ -1951,8 +1966,9 @@ frames:
           - kind: chip
             text: × 添付候補を外す
           - kind: input
-            icon: ＋
+            leading: ＋
             text: 図について質問する
+            trailing: ↑
           - kind: buttons
             items[2]{label,tone}:
               🎙 入力,neutral
@@ -1963,7 +1979,7 @@ frames:
       note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
 ```
 
-長くかかる処理には、アバターを示す記号の下に実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
+長くかかる処理には、アバター付きアプリバーに実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
 
 ```toon
 frames:
@@ -1973,18 +1989,25 @@ frames:
     - label: キーボード表示
       ui-mock:
         chrome: phone
-        window_title: ☰ 🤖 相談室 ☎
-        parts[9]:
-          - kind: chip
-            text: 🤖 アシスタント・資料を確認中
+        parts[10]:
+          - kind: statusbar
+            time: "10:31"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 相談室・資料を確認中
+            leading: ☰
+            avatar: 🤖
+            actions[2]: ☎,🎁
           - kind: bubble
             side: right
+            tone: accent
             text: 参照資料を整理して
           - kind: bubble
             text: …
           - kind: input
-            icon: ＋
+            leading: ＋
             text: メッセージ
+            trailing: 🎙
           - kind: buttons
             items[2]{label,tone}:
               🎙 入力,neutral
@@ -2013,18 +2036,25 @@ frames:
     - label: 下部ナビ表示
       ui-mock:
         chrome: phone
-        window_title: ☰ 🤖 相談室 ☎
-        parts[6]:
-          - kind: chip
-            text: 🤖 アシスタント・資料を確認中
+        parts[7]:
+          - kind: statusbar
+            time: "10:31"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 相談室・資料を確認中
+            leading: ☰
+            avatar: 🤖
+            actions[2]: ☎,🎁
           - kind: bubble
             side: right
+            tone: accent
             text: 参照資料を整理して
           - kind: bubble
             text: …
           - kind: input
-            icon: ＋
+            leading: ＋
             text: メッセージ
+            trailing: 🎙
           - kind: buttons
             items[2]{label,tone}:
               🎙 入力,neutral
@@ -2557,7 +2587,7 @@ ui-mock:
         ⧉ 生成条件をコピー
 ```
 
-検証する組み合わせをカードで並べる形です。`gallery` はサムネイル・題・補足のカードを `columns` 列（1〜3、省くと 2）に並べ、`thumb: handheld` でサムネイルが小さな携帯機になります。`text` の `look: heading` は見出しです。
+検証する組み合わせをカードで並べる形です。`gallery` はサムネイル・題・補足のカードを `columns` 列（1〜4、省くと 2）に並べ、`thumb: handheld` でサムネイルが小さな携帯機になります。`text` の `look: heading` は見出しです。
 
 ```toon
 ui-mock:
@@ -2582,6 +2612,40 @@ ui-mock:
         - [2]: 検証項目,試験の登録
         - [2]: 携帯機型・標準型,済み
         - [2]: タッチ・キーボード・方向キー,済み
+```
+
+カード（`card`）、文字キャンバス（`canvas`）、浮動ボタン（`fab`）を組み合わせると、実験の観測メモも1枚のモックとして試せます。ここでの波形は模式的な文字列で、計算や測定の結果ではありません。下部ナビの項目はアイコンだけでも書けます。
+
+```toon
+ui-mock:
+  title: 観測メモの画面
+  chrome: phone
+  parts[5]:
+    - kind: appbar
+      title: 観測メモ
+      leading: ☰
+      actions[1]: ⋯
+    - kind: card
+      title: 記録 A
+      text: 輝度波形を比較する
+      note: 合成例・未検証
+      action: 詳細
+    - kind: canvas
+      text: 模式的な波形
+      tone: accent
+      lines[2]:
+        - "╭─╮    ╭──╮"
+        - "╯ ╰────╯  ╰─"
+    - kind: fab
+      icon: ＋
+      label: 記録を追加
+      tone: accent
+    - kind: nav
+      items[3]{icon}:
+        🏠
+        📊
+        ⚙
+      selected: 2
 ```
 
 `chrome: handheld` にすると、モック全体が携帯機（左に方向キー、右に丸いキー）になります。
@@ -3388,13 +3452,13 @@ blocks[8]:
 
 目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`oval`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`oval` は縦長の目で、色は `colors` の `eyes` です。頬は `cheeks` で、`round` がいつもの頬、`none` は頬を描きません。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
 
-かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。 この見本は繰り返し配置でも同じSVGのグラデーションIDを作らないよう `flat` で描きます。立体表示は `style: solid` です。
+かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。 立体表示は `style: solid`、平面表示は `style: flat` です。
 
 ```toon
 blocks[1]:
   - type: face
     shape: blob
-    style: flat
+    style: solid
     eyes: oval
     mouth: none
     cheeks: none
@@ -3729,7 +3793,7 @@ slides[2]:
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）、`window_title`（`handheld`・`note`・`plain` では書けない） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）、`window_title`（`handheld`・`note`・`plain` では書けない）、`theme`（`light`・`dark`、`note` では書けない） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
 | `bento` | `title`・`cards`（1〜16） | `columns`、`narrow`（中は `columns`）、`layout`（`grid`・`hub`）、`center` |
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
@@ -3744,8 +3808,10 @@ slides[2]:
 | --- | --- | --- |
 | `text` | `text` | `look`（`muted`・`heading`） |
 | `chip` | `text` | |
-| `bubble` | `text` | `side`（`left`・`right`） |
-| `input` | | `text`、`icon` |
+| `statusbar` | `time` | `icons`（1〜4、各1〜2文字） |
+| `appbar` | `title` | `leading`、`avatar`、`actions`（1〜3、各1〜2文字） |
+| `bubble` | `text` | `side`（`left`・`right`）、`tone`、`reaction`（1〜2文字） |
+| `input` | | `text`、`icon` または `leading`、`trailing`（各1〜2文字） |
 | `buttons` | `items`（1件は `label`、省ける `tone`・`mark`（`cursor`）） | |
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
@@ -3763,13 +3829,16 @@ slides[2]:
 | `field` | `label` | `text`、`note`、`invalid` |
 | `rows` | `items`（1〜5。1件は `text`、省ける `icon`・`note`） | |
 | `table` | `rows`（2〜6行。1行は同じ数の 2〜4 個、1行目が見出し） | |
-| `stats` | `items`（1〜3。1件は `label`・`value`） | |
-| `nav` | `items`（2〜5。1件は `label`、省ける `icon`） | `selected` |
+| `stats` | `items`（1〜4。1件は `label`・`value`） | |
+| `nav` | `items`（2〜5。1件は `label` または `icon`、両方も可） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
 | `divider` | | `text` |
 | `segments` | `items`（2〜4） | `selected`（省くと1番目） |
 | `select` | `items`（1〜3。1つが1個のプルダウン） | `text`（前に置くラベル） |
-| `gallery` | `items`（1〜6。1件は `title`、省ける `note`・`art`・`tone`） | `columns`（1〜3）、`thumb`（`image`・`handheld`） |
+| `gallery` | `items`（1〜8。1件は `title`、省ける `note`・`art`・`tone`） | `columns`（1〜4）、`thumb`（`image`・`handheld`） |
+| `card` | `title` | `text`、`note`、`action`、`tone` |
+| `fab` | `icon` | `label`、`tone` |
+| `canvas` | `lines`（1〜8行、各1〜48文字） | `text`、`tone` |
 
 `grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
 
