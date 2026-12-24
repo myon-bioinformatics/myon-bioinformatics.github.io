@@ -136,7 +136,7 @@ projects[21]:
     topics[3]: baseball,hypothesis-testing,rule-search
   - name: DRAgoWing
     emoji: 🐉
-    desc: "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by its own standard-library plotly_min (no browser) and no Python plotting libraries."
+    desc: "Turns numbers, nodes, edges and research records into Plotly figure JSON, Plotly.js HTML reports, proposition tables and rich Markdown from one standard-library file, with optional static SVG drawn by its own static_svg renderer (no browser) and GIF output, and no Python plotting libraries."
     topics[3]: baseball,visualization,plotly
   - name: NagoyAction
     emoji: 🏭
@@ -3070,7 +3070,7 @@ hints[4]{target,title,text}:
 
 # 📄 PDF工房
 
-枠線の座標TOONを原本にして、教員免許様式の黒枠線を表示・印刷できます。同じ座標の書き方で、東京都教育委員会のほかの様式のうち、黒い矩形と直線だけでできている頁の枠線も出します。色のついた塗り、曲線、文字は出しません。文字・項目の意味は未復元です。別の文書ライブラリ事例は変数の値を記入して帳票に仕上げます。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
+枠線の座標TOONを原本にして、教員免許様式の黒枠線を表示・印刷できます。同じ座標の書き方で、東京都教育委員会の7様式の全12頁を順に表示します。記入例の頁も黒い矩形・直線を基本にし、教員免許様式の第2頁では白塗りの枠とベジェ曲線をオーバーレイします。教員免許様式の第1頁では文字レイヤーから読み取った文字を表示・修正できます。文字の配置やフォントは端末によって異なり、記入例の文字・画像・未対応図形は出しません。未対応図形や画像の省略は頁ごとに示します。項目の意味や正式提出は保証しません。別の文書ライブラリ事例は変数の値を記入して帳票に仕上げます。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
 
 ```toon
 app: pdf-studio
@@ -3084,7 +3084,8 @@ app: pdf-studio
 | 文書の値を入力 | 変数名と概念IDに対応する値を記入する |
 | 📑 改ページプレビュー | 印刷前の各ページを確認する |
 | 💾 PDF（印刷） | ブラウザの印刷画面でPDFを保存する |
-| 💾 枠線TOON | 元の座標データを保存する |
+| 📝 文字の表示・編集 | 教員免許の第1頁の文字を選択して修正・表示切替（試作） |
+| 📂 / 💾 座標・文字TOON | 同じ原本の座標を保ち、修正済みの文字データを保存・再読込する |
 | 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
 | 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
 

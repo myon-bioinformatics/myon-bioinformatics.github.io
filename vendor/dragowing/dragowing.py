@@ -6,7 +6,7 @@
     python dragowing.py PAGE.html [--tag div]           # 🔢 HTML の要素を数える（ブラウザなし）
 
 判定はやり直さない。図は plotly の figure JSON で、HTML はブラウザの plotly.js、SVG は親の
-``plotly_min``（draglib/plotly_min.py、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
+``static_svg``（dragolib/static_svg.py、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
 ``python -m dragowing`` もこの単一ファイルを実行する。
@@ -69,8 +69,8 @@ def read_jsonl(path: Path) -> list[dict]:
 
 @lru_cache(maxsize=1)
 def _json_structure():
-    return _draglib().load_vendored("dragowing_json_structure", _distribution_source(
-        "vendor/ironmate/ironlib/json_structure.py", "draglib/_iron_backend/ironlib/json_structure.py"))
+    return _dragolib().load_vendored("dragowing_json_structure", _distribution_source(
+        "vendor/ironmate/ironlib/json_structure.py", "dragolib/_iron_backend/ironlib/json_structure.py"))
 
 
 def read_rows(path: Path, *, context: str = "stdlib overlap") -> list[dict]:
@@ -651,9 +651,9 @@ def _overlap_region(pattern: tuple, labeled: list[dict], indexes: list[int]) -> 
 
 def _overlap_regions(labeled: list[dict], bits: list[list[bool]], row_count: int) -> list[dict]:
     """Attach drawing labels to the canonical finite row-index partition."""
-    provider = _draglib().load_vendored("dragowing_finite_partition", _distribution_source(
+    provider = _dragolib().load_vendored("dragowing_finite_partition", _distribution_source(
         "vendor/pythdragoras/pythlib/finite_partition.py",
-        "draglib/_partition_backend/pythlib/finite_partition.py"))
+        "dragolib/_partition_backend/pythlib/finite_partition.py"))
     signatures = (tuple(column[index] for column in bits) for index in range(row_count))
     return [_overlap_region(pattern, labeled, indices) for pattern, indices in
             provider.partition_signatures(signatures, width=len(labeled))]
@@ -701,7 +701,7 @@ def _overlap_from_rows(rows: list[dict], conds: list[dict]) -> dict:
 
 
 # ====================================================================================================
-# 📈 図の JSON（軌跡・球団×年）、📊 FFSS の図、🖼️ SVG（plotly_min）
+# 📈 図の JSON（軌跡・球団×年）、📊 FFSS の図、🖼️ SVG（static_svg）
 # 記録された値の Plotly 図 JSON（data / layout）。あてはめ、平滑化、階級への丸めはしない。
 # ====================================================================================================
 
@@ -727,7 +727,7 @@ def _clear(layout):
     """🪟 Transparent by default (paper, plot area, every 3D scene): the page, light or dark, shows through.
 
     A background the constructor or caller already set wins; the browser (Plotly.js) and the static SVG
-    (plotly_min) read the same explicit values, so neither falls back to its own white.
+    (static_svg) read the same explicit values, so neither falls back to its own white.
     """
     for key in ("paper_bgcolor", "plot_bgcolor"):
         layout.setdefault(key, "rgba(0,0,0,0)")
@@ -1044,7 +1044,7 @@ def heatmap_figure(rows: list[dict], column: str = "wins_vs_pythag", team_order=
         texttemplate="%{text}",
         textfont=dict(family=FONT, size=14, color="#1a1a1a"),
         customdata=custom,
-        colorscale="Viridis",   # 🎨 Plotly・plotly_min の名前付きの Viridis（10 段の写しを持たない）
+        colorscale="Viridis",   # 🎨 Plotly・static_svg の名前付きの Viridis（10 段の写しを持たない）
         zmin=zmin,
         zmax=zmax,
         zsmooth=False,
@@ -1080,7 +1080,7 @@ def _rgba(color: str, alpha: float) -> str:
 
 
 def _fig(title: str, data: list, **layout) -> dict:
-    """720×448 px（8 の倍数）、余白も 8 の倍数。文字は plotly_min の既定（メイリオ）。"""
+    """720×448 px（8 の倍数）、余白も 8 の倍数。文字は static_svg の既定（メイリオ）。"""
     layout = {"template": {}, "title": {"text": title}, "width": 720, "height": 448,
               "margin": layout.pop("margin", {"l": 72, "r": 32, "t": 64, "b": 64}), **layout}
     return {"data": data, "layout": _clear(layout)}
@@ -1249,21 +1249,21 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
     return out
 
 
-# --- 🖼️ 図の JSON → SVG（plotly_min、Chrome なし） -----------------------------------------------
+# --- 🖼️ 図の JSON → SVG（static_svg、Chrome なし） -----------------------------------------------
 
-def _draglib(name="draglib"):
-    """draglib (or one of its modules) beside this file, also when this file is
+def _dragolib(name="dragolib"):
+    """dragolib (or one of its modules) beside this file, also when this file is
     loaded by path or run with -I, where its folder is not on sys.path."""
     try:
         return importlib.import_module(name)
     except ModuleNotFoundError as exc:
-        if exc.name != "draglib":
+        if exc.name != "dragolib":
             raise
-    folder = Path(__file__).resolve().parent / "draglib"
+    folder = Path(__file__).resolve().parent / "dragolib"
     spec = importlib.util.spec_from_file_location(
-        "draglib", folder / "__init__.py", submodule_search_locations=[str(folder)])
+        "dragolib", folder / "__init__.py", submodule_search_locations=[str(folder)])
     module = importlib.util.module_from_spec(spec)
-    sys.modules["draglib"] = module
+    sys.modules["dragolib"] = module
     spec.loader.exec_module(module)
     return importlib.import_module(name)
 
@@ -1276,12 +1276,12 @@ def _distribution_source(checkout_path, installed_path):
 
 
 @lru_cache(maxsize=1)
-def plotly_min():
-    """draglib/plotly_min.py（DRAgoWing が正本、Chrome なし）。名前は子どうしでぶつからないように。"""
-    path = Path(__file__).resolve().parent / "draglib" / "plotly_min.py"
+def static_svg():
+    """dragolib/static_svg.py（DRAgoWing が正本、Chrome なし）。名前は子どうしでぶつからないように。"""
+    path = Path(__file__).resolve().parent / "dragolib" / "static_svg.py"
     if not path.is_file():
-        raise FileNotFoundError(f"plotly_min.py is missing: {path}")
-    spec = importlib.util.spec_from_file_location("dragowing_plotly_min", path)
+        raise FileNotFoundError(f"static_svg.py is missing: {path}")
+    spec = importlib.util.spec_from_file_location("dragowing_static_svg", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1323,7 +1323,7 @@ def _apply_annotations(spec, annotations):
 
 
 def _colorbar_title(title):
-    """A nonempty colour-legend label for heatmap traces (Plotly / plotly_min)."""
+    """A nonempty colour-legend label for heatmap traces (Plotly / static_svg)."""
     if not isinstance(title, str) or not title.strip():
         raise ValueError("colorbar_title must be nonempty text")
     if len(title) > 256 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in title):
@@ -1503,7 +1503,7 @@ def gif_series_figure(
     highlights=None,
 ) -> dict:
     """🎞️ Animated trajectory with optional ring/box marks on source vertices."""
-    gif = _draglib("draglib.gif")
+    gif = _dragolib("dragolib.gif")
     parsed, *_ = gif._prepare_series(
         series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
@@ -1532,7 +1532,7 @@ def gif_chain_figure(
     axes=None,
 ) -> dict:
     """🎞️ Animated articulated link-chain / snake-block figure rendered as a looping GIF89a."""
-    gif = _draglib("draglib.gif")
+    gif = _dragolib("dragolib.gif")
     if not all(isinstance(v, str) for v in (title, x_title, y_title, color)):
         raise ValueError("chain labels and color must be text")
     parsed_frames, steps, *_ = gif._prepare_chain(
@@ -1585,7 +1585,7 @@ def _chain_record(spec):
 
 def figure_gif(spec: dict) -> bytes:
     """Render a gif_series_figure or gif_chain_figure spec as animated GIF89a bytes (stdlib only)."""
-    gif_mod = _draglib("draglib.gif")
+    gif_mod = _dragolib("dragolib.gif")
     gif_opts = spec.get("layout", {}).get("meta", {}).get("gif", {})
     if gif_opts.get("mode") == "chain":
         return gif_mod.chain_gif_bytes(
@@ -1665,7 +1665,7 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
 
 
 def _figure_color(color):
-    """A finite, literal display color usable by Plotly and plotly_min."""
+    """A finite, literal display color usable by Plotly and static_svg."""
     if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise ValueError("figure color must be #RRGGBB")
     return color.lower()
@@ -1679,7 +1679,7 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
     Each series has a name, values aligned with labels and an optional literal
     color. Stack requires nonnegative values; relative stacks positive and
     negative values separately from zero. Reuse bar_figure and the existing
-    Plotly/plotly_min renderers without inferring totals or status.
+    Plotly/static_svg renderers without inferring totals or status.
     annotations are optional display-only paper labels (0..1).
     """
     if barmode not in ("stack", "relative", "group"):
@@ -1785,7 +1785,7 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
     あればそれ、なければ str(値)。ticks を省くと lo から hi まで 5 つの等間隔
     （割り切れるときは int、そうでなければ最も近い float）。
     描くのは bar_figure と同じ plotly の figure JSON で、図形の座標だけが針の角度から計算した幾何。
-    HTML の plotly.js も、固定済み plotly_min の SVG（figure_svg）も同じ JSON を読む。
+    HTML の plotly.js も、固定済み static_svg の SVG（figure_svg）も同じ JSON を読む。
     動き・ホバーに頼る情報は無い（hoverinfo は skip）。
     """
     def number(name, v):
@@ -1917,8 +1917,8 @@ def clock_figure(local_time, *, timezone=None, title="アナログ時計") -> di
 
 @lru_cache(maxsize=1)
 def _matrix_statistics():
-    return _draglib().load_vendored("dragowing_saka_metrics", _distribution_source(
-        "vendor/sakanalytics/metrics.py", "draglib/_saka_backend/metrics.py"))
+    return _dragolib().load_vendored("dragowing_saka_metrics", _distribution_source(
+        "vendor/sakanalytics/metrics.py", "dragolib/_saka_backend/metrics.py"))
 
 
 def _matrix_color_range(color_range):
@@ -1989,7 +1989,7 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
             for value in row:
                 if value is not None:
                     _matrix_color_value(value, low, high)
-        # Existing Plotly / plotly_min handle the color axis. Use the same
+        # Existing Plotly / static_svg handle the color axis. Use the same
         # five stops as heat_color; exact raster colors may round differently.
         spec["data"][0].update(zmin=low, zmax=high, zauto=False,
                                colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
@@ -2005,13 +2005,13 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
 
 def figure_svg(spec: dict, *, id_prefix: str = "") -> bytes:
     """🖼️ 図の JSON を SVG に。野球の図（サブプロット・積み上げ・マスの文字）も FFSS の図も同じ道。"""
-    return plotly_min().Figure(spec).to_image("svg", id_prefix=id_prefix)
+    return static_svg().Figure(spec).to_image("svg", id_prefix=id_prefix)
 
 
 def write_ffss(records_path, out_dir, *, svg: bool = True) -> list[Path]:
-    """📊 FFSS の記録から ffss.html（plotly.js）と svg/F<NN>_<識別子>.svg（plotly_min、Chrome なし）を書く。"""
+    """📊 FFSS の記録から ffss.html（plotly.js）と svg/F<NN>_<識別子>.svg（static_svg、Chrome なし）を書く。"""
 
-    pm = plotly_min()
+    pm = static_svg()
     figs = ffss_figures(read_ffss(records_path))
     if not figs:
         raise ValueError("FFSS の図にする記録が無い（run E30・E31・E32 か verify の --jsonl）")
@@ -2360,8 +2360,8 @@ def _markdown_library():
 
     名前は子どうしでぶつからないように dragowing_markdown。Python-Markdown（PyPI）は使わない。
     """
-    return _draglib().load_vendored("dragowing_markdown", _distribution_source(
-        "vendor/markdown/markdown.py", "draglib/_markdown_backend/markdown.py"))
+    return _dragolib().load_vendored("dragowing_markdown", _distribution_source(
+        "vendor/markdown/markdown.py", "dragolib/_markdown_backend/markdown.py"))
 
 
 def render_md(source: str) -> str:
@@ -3266,8 +3266,8 @@ def grid_height_figure(matrix, *, title="", connect=False):
 
 @lru_cache(maxsize=1)
 def _spatial_geometry():
-    return _draglib().load_vendored("dragowing_ssis_spatial_paths", _distribution_source(
-        "vendor/ssislib/spatial_paths.py", "draglib/_ssis_backend/spatial_paths.py"))
+    return _dragolib().load_vendored("dragowing_ssis_spatial_paths", _distribution_source(
+        "vendor/ssislib/spatial_paths.py", "dragolib/_ssis_backend/spatial_paths.py"))
 
 
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
@@ -3605,7 +3605,7 @@ def figure_fence_alt(spec: dict, *, animated: bool = False) -> str:
     text = title.get("text", "") if isinstance(title, dict) else title
     if not isinstance(text, str):
         return fallback
-    visible = " ".join(" ".join(line for line, _bold in plotly_min()._lines(text)).split())
+    visible = " ".join(" ".join(line for line, _bold in static_svg()._lines(text)).split())
     return visible or fallback
 
 
@@ -3723,7 +3723,7 @@ def _series_scrub(spec: dict, svg: bytes, image: str) -> str:
     x が数値で 2 つ以上あり、各系列が x ごとに一意なときだけ（それ以外は空文字）。
     同一 x の複数観測は静的な図と原稿に残し、一つの点へ黙って縮約しない。
     """
-    pm = plotly_min()
+    pm = static_svg()
     traces, layout = spec["data"], spec["layout"]
     numeric = lambda v: type(v) in (int, float)
     if (any(t.get("type") != "scatter" or t.get("xaxis", "x") != "x" or t.get("yaxis", "y") != "y" for t in traces)
@@ -3743,7 +3743,7 @@ def _series_scrub(spec: dict, svg: bytes, image: str) -> str:
     width, height, left, top, plot_w, plot_h = map(float, found.groups())
     marks = any("markers" in t.get("mode", "lines") or "text" in t.get("mode", "lines") for t in traces)
     ranges = {}
-    for axis in ("x", "y"):   # the same range plotly_min draws (pad, shapes and all), so the cursor sits on the lines
+    for axis in ("x", "y"):   # the same range static_svg draws (pad, shapes and all), so the cursor sits on the lines
         values = [v for t in traces for v in t[axis]]
         values += [s.get(k) for s in layout.get("shapes", []) if s.get(axis + "ref", axis) == axis
                    for k in (axis + "0", axis + "1")]
@@ -3800,7 +3800,7 @@ def _graph_scrub(spec: dict, svg: bytes, image: str) -> str:
     最初のカードは出発前、以降は手順ごと。スクロールの位置で点（パケット）が辺の曲線に沿って進み、
     カードに着いたところで行き先に止まる。同時に複数へ送る手順は点を複数出す。図の画像は変えない。
     """
-    pm = plotly_min()
+    pm = static_svg()
     traces, layout = spec["data"], spec["layout"]
     steps = layout["meta"]["steps"]
     found = re.search(rb'<svg[^>]* width="([^"]+)" height="([^"]+)".*?<clipPath id="plot-area-0"><rect x="([^"]+)" '
@@ -3808,7 +3808,7 @@ def _graph_scrub(spec: dict, svg: bytes, image: str) -> str:
     if not found:
         raise ValueError("graph steps need the 2D plot area")
     width, height, left, top, plot_w, plot_h = map(float, found.groups())
-    # the same axes plotly_min draws: every scatter value, marker padding, then scaleanchor
+    # the same axes static_svg draws: every scatter value, marker padding, then scaleanchor
     ax = pm._Axis(layout["xaxis"], [v for t in traces for v in t["x"]], left, left + plot_w, zero=False, pad=0.05)
     ay = pm._Axis(layout["yaxis"], [v for t in traces for v in t["y"]], top + plot_h, top, zero=False, pad=0.05)
     if ay.unit() > ax.unit():
@@ -4546,11 +4546,11 @@ draw();
 # python -m dragowing RESULTS
 #
 # HTML を --out（省略時は新しい一時ディレクトリ）に書き、書いたものをリンクで1行ずつ表示する。
-# 重なりは標準ライブラリの経路を使う。SVG は --svg で、plotly_min が描く（Chrome なし）。
+# 重なりは標準ライブラリの経路を使う。SVG は --svg で、static_svg が描く（Chrome なし）。
 # ====================================================================================================
 
 def write_svg(spec: dict, path: Path) -> None:
-    """🖼️ 図の JSON を SVG に。描くのは plotly_min（標準ライブラリ、Chrome なし）。"""
+    """🖼️ 図の JSON を SVG に。描くのは static_svg（標準ライブラリ、Chrome なし）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(figure_svg(spec))
 
@@ -4682,7 +4682,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="内訳で「その他」にまとめず別の色で残す値。繰り返せる。例: d（件数にかかわらず残す）",
     )
     parser.add_argument("--svg", action="store_true",
-                        help="🖼️ RESULTS の図の SVG も書く（plotly_min、Chrome なし）。既定では HTML だけ。"
+                        help="🖼️ RESULTS の図の SVG も書く（static_svg、Chrome なし）。既定では HTML だけ。"
                              " --ffss は既定で SVG を書き、--no-svg で HTML だけ")
     parser.add_argument(
         "--embed",

@@ -1622,9 +1622,14 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(picker).to_have_value("geometry")
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
-    expect(frame.locator("svg rect")).to_have_count(113)
-    expect(frame.locator("svg line")).to_have_count(1)
-    expect(frame.locator("svg text")).to_have_count(0)
+    expect(frame.locator(".markdown-page")).to_have_count(2)
+    expect(frame.locator("#page-1 svg rect")).to_have_count(113)
+    expect(frame.locator("#page-1 svg line")).to_have_count(1)
+    expect(frame.locator("#page-2 .pdf-geometry-page-note")).to_have_text("2 / 2 頁")
+    expect(frame.locator("#page-2 svg g[data-pdf-overlay] rect")).to_have_count(2)
+    expect(frame.locator("#page-2 svg g[data-pdf-overlay] path")).to_have_count(2)
+    expect(frame.locator("#page-1 svg text")).to_have_count(66)
+    expect(frame.locator("#page-2 svg text")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
     def save(key):
@@ -1632,43 +1637,168 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
             menu.locator("> summary").click()
         menu.locator(f'[data-chrome-action="{key}"]:visible').click()
 
+    cases = rich.pdf_form_cases()
+    # Exercise the real browser editor with a mocked UI-TOON host delegating to the real locked Python codec.
+    # This does not claim a browser Pyodide runtime startup or OCR inference.
+    page.expose_function("pdfToonFixture", lambda op, value: rich._toon_codec().loads(value, strict=True)
+                         if op == "parse" else rich._toon_codec().dumps(value))
+    page.evaluate("""document.addEventListener("ui-toon",event=>{
+      event.preventDefault();event.stopImmediatePropagation();
+      const {op,input,resolve,reject}=event.detail;window.pdfToonFixture(op,input).then(resolve,reject);
+    },true)""")
+    editor = page.locator("#pdf-studio-text")
+    editor.locator("summary").click()
+    choice = page.locator("#pdf-studio-text-choice")
+    value = page.locator("#pdf-studio-text-value")
+    # Long native-select options may inflate its intrinsic width even when a short row is selected.
+    # Retain full option text, but both controls must fit the open editor at the mobile viewport.
+    def assert_page_fits():
+        observed = page.evaluate("""() => {
+          const root = document.documentElement, panel = document.querySelector('#pdf-studio-panel');
+          return {viewport: innerWidth, scrollWidth: root.scrollWidth,
+                  overflowing: [...panel.querySelectorAll('select,input,iframe,details')]
+                    .filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1)
+                    .map(el => ({id: el.id, width: el.getBoundingClientRect().width,
+                                right: el.getBoundingClientRect().right}))};
+        }""")
+        assert observed["scrollWidth"] <= observed["viewport"] + 1 and not observed["overflowing"], observed
+    assert_page_fits()
+    original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
+    rows = original["pages"][0]["geometry"]["texts"]
+    first, second = rows[:2]
+    page2_svg = frame.locator("#page-2 svg").evaluate("node => node.outerHTML")
+    def edit(row, text):
+        choice.select_option(row["id"])
+        value.fill(text)
+        expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(text)
+    def reset(row):
+        choice.select_option(row["id"])
+        editor.locator("[data-pdf-text-reset]").click()
+        expect(value).to_have_value(row["text"])
+        expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(row["text"])
+    from copy import deepcopy
+    changed = deepcopy(original)
+    edit(first, "<b>修正</b>")
+    edit(second, "EDIT-B")
+    for row, text in zip(changed["pages"][0]["geometry"]["texts"][:2], ("<b>修正</b>", "EDIT-B")):
+        row.update(text=text, source="edited")
+    assert frame.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
     with page.expect_download() as event:
         save("geometry-toon")
-    assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
-    picker.select_option("kantei")
-    expect(frame.locator("svg rect")).to_have_count(33)
-    expect(frame.locator("svg line")).to_have_count(24)
-    expect(frame.locator("svg text")).to_have_count(0)
-    picker.select_option("geometry")
-    expect(frame.locator("svg rect")).to_have_count(113)
+    edited = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    assert edited == changed
+    edited_path = tmp_path / "edited.toon"
+    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
+    reset(second)
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    with page.expect_download() as event:
+        save("geometry-toon")
+    reset_saved = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    changed["pages"][0]["geometry"]["texts"][1] = deepcopy(second)
+    assert reset_saved == changed
+    reset_path = tmp_path / "one-edit.toon"
+    reset_path.write_text(rich._toon_codec().dumps(reset_saved), encoding="utf-8")
     with page.expect_download() as event:
         save("paged-html")
-    html_path = tmp_path / "downloaded.html"
-    event.value.save_as(html_path)
-    assert html_path.read_bytes().startswith(b"<!doctype html>")
-    exported = page.context.new_page()
+    html = Path(event.value.path()).read_text(encoding="utf-8")
+    assert "&lt;b&gt;修正&lt;/b&gt;" in html and "EDIT-B" not in html
+    reset(first)
+    page.locator("#pdf-studio-text-file").set_input_files(reset_path)
+    expect(page.locator("#pdf-studio-status")).to_have_text("📂 文字の修正を読み込みました")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
+    edited["pages"][0]["geometry"]["page"]["width"] += 1
+    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
+    page.locator("#pdf-studio-text-file").set_input_files(edited_path)
+    expect(page.locator("#pdf-studio-status")).to_contain_text("原本の座標または頁が一致しません")
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
+    expect(frame.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text(second["text"])
+    # A text-enabled print receipt, separate from the text-free frame geometry evidence.
+    reset(first)
+    edit(second, "PDF-EDIT-SECOND")
+    with page.expect_download() as event:
+        save("paged-html")
+    edited_html = tmp_path / "geometry-edited.html"
+    event.value.save_as(edited_html)
+    printed = page.context.new_page()
     try:
-        exported.goto(html_path.as_uri())
-        expect(exported.locator("svg rect")).to_have_count(113)
-        expect(exported.locator("svg line")).to_have_count(1)
-        exported.emulate_media(media="print")
-        bounds = exported.locator("svg").bounding_box()
-        dimensions = rich.pdf_geometry()["page"]
-        assert bounds is not None and bounds["x"] == pytest.approx(0) and bounds["y"] == pytest.approx(0)
-        assert bounds["width"] * 0.75 == pytest.approx(dimensions["width"] / 100, abs=0.02)
-        assert bounds["height"] * 0.75 == pytest.approx(dimensions["height"] / 100, abs=0.02)
-        target = tmp_path / "geometry.pdf"
-        exported.pdf(path=target, prefer_css_page_size=True)
-        check_pdf(target.read_bytes())
-        # Retain the actual print output in the existing browser-evidence artifact.
-        evidence = ROOT / "test-results" / "pdf-studio"
-        evidence.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(target, evidence / f"geometry-{width}.pdf")
-        if shutil.which("pdfinfo"):
+        printed.goto(edited_html.as_uri())
+        printed.emulate_media(media="print")
+        expect(printed.locator(".markdown-page")).to_have_count(2)
+        expect(printed.locator(f'[data-pdf-text-id="{second["id"]}"]')).to_have_text("PDF-EDIT-SECOND")
+        assert printed.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
+        receipt = ROOT / "test-results" / "pdf-studio" / f"geometry-edited-{width}.pdf"
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        printed.pdf(path=receipt, prefer_css_page_size=True)
+        check_pdf(receipt.read_bytes())
+        if shutil.which("pdfinfo") and shutil.which("pdftotext"):
             import subprocess
-            assert re.search(r"^Pages:\s+1\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+            assert re.search(r"^Pages:\s+2\s*$", subprocess.check_output(["pdfinfo", str(receipt)], text=True), re.M)
+            texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), str(receipt), "-"],
+                                             text=True, timeout=30) for n in (1, 2)]
+            assert "PDF-EDIT-SECOND" in "".join(texts[0].split())
+            assert not texts[1].strip()
     finally:
-        exported.close()
+        printed.close()
+    reset(second)
+    page.locator("#pdf-studio-text-visible").uncheck()
+    expect(frame.locator("svg text")).to_have_count(0)
+    from playwright.sync_api import Error
+    evidence = ROOT / "test-results" / "pdf-studio"
+    evidence.mkdir(parents=True, exist_ok=True)
+    for case in cases:
+        picker.select_option(case["id"])
+        doc = rich._toon_codec().loads(case["toon"], strict=True)
+        pages = doc["pages"]
+        expect(frame.locator(".markdown-page")).to_have_count(len(pages))
+        for entry in pages:
+            section = frame.locator(f'#page-{entry["number"]}')
+            geo = entry["geometry"]
+            expect(section.locator("svg > rect")).to_have_count(len(geo["rects"]))
+            expect(section.locator("svg g[data-pdf-overlay] > *")).to_have_count(len(geo.get("overlays", [])))
+            expect(section.locator("svg line")).to_have_count(len(geo["strokes"]))
+            expect(section.locator("svg text")).to_have_count(0)
+        assert_page_fits()
+        with page.expect_download() as event:
+            save("geometry-toon")
+        assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == doc
+        with page.expect_download() as event:
+            save("paged-html")
+        html_path = tmp_path / (case["id"] + ".html")
+        event.value.save_as(html_path)
+        assert html_path.read_bytes().startswith(b"<!doctype html>")
+        exported = page.context.new_page()
+        try:
+            exported.goto(html_path.as_uri())
+            expect(exported.locator(".markdown-page")).to_have_count(len(pages))
+            exported.emulate_media(media="print")
+            for entry in pages:
+                section = exported.locator(f'#page-{entry["number"]}')
+                bounds = section.locator("svg").bounding_box()
+                origin = section.bounding_box()
+                dimensions = entry["geometry"]["page"]
+                assert bounds is not None and origin is not None
+                assert bounds["x"] - origin["x"] == pytest.approx(0)
+                assert bounds["y"] - origin["y"] == pytest.approx(0)
+                assert bounds["width"] * 0.75 == pytest.approx(dimensions["width"] / 100, abs=0.02)
+                assert bounds["height"] * 0.75 == pytest.approx(dimensions["height"] / 100, abs=0.02)
+                expect(section.locator(".pdf-geometry-page-note")).to_be_hidden()
+            target = tmp_path / (case["id"] + ".pdf")
+            exported.pdf(path=target, prefer_css_page_size=True)
+            check_pdf(target.read_bytes())
+            shutil.copyfile(target, evidence / f'{case["id"]}-{width}.pdf')
+            if shutil.which("pdfinfo"):
+                import subprocess
+                assert re.search(rf"^Pages:\s+{len(pages)}\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+            else:
+                # Chromium's native page-range contract checks the exact count without a new PDF parser.
+                check_pdf(exported.pdf(page_ranges=str(len(pages)), prefer_css_page_size=True))
+                with pytest.raises(Error, match="Page range exceeds page count"):
+                    exported.pdf(page_ranges=str(len(pages) + 1), prefer_css_page_size=True)
+        finally:
+            exported.close()
+    picker.select_option("geometry")
+    expect(frame.locator(".markdown-page")).to_have_count(2)
     save("pdf-print")
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
 

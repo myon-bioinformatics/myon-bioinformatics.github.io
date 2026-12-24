@@ -732,6 +732,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
     "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
+    "pdf-studio-text", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
     "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
     "rich-markdown-appearance-add", "rich-markdown-appearance-note",
@@ -785,8 +786,8 @@ def toon_sources(root=ROOT):
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    extra = set(data) - {"presets", "simulations", "documentFields", "pdfGeometry", "pdfForms"} if isinstance(data, dict) else {"?"}
-    if (not isinstance(data, dict) or "presets" not in data or any(not key.startswith("pdfForm_") for key in extra)
+    extra = set(data) - {"presets", "simulations", "documentFields", "pdfForms"} if isinstance(data, dict) else {"?"}
+    if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
     entries = {}
@@ -850,10 +851,15 @@ def paged_fragment(text, render):
 
     if not text.strip():
         raise ValueError("原稿が空です / Empty manuscript")
+    return paged_sections(render(page["content"]) for page in md.split_slides(text))
+
+
+def paged_sections(pages):
+    """The same page wrappers for rendered Markdown and source-coordinate SVGs."""
     return "".join(
         f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
-        + render(page["content"]) + "</section>\n"
-        for number, page in enumerate(md.split_slides(text), 1)
+        + content + "</section>\n"
+        for number, content in enumerate(pages, 1)
     )
 
 
@@ -1450,16 +1456,12 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
 
-def pdf_geometry():
-    """Quantized black-frame data, verified in Aoi; no PDF parser or OCR here."""
-    return _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfGeometry"]
-
-
 def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字なし）"):
     """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
     xml = _module("pdf_geometry_xml", ROOT / "vendor/ironlib/xml_structure.py")
 
-    if set(data) != {"unit", "page", "x", "y", "rects", "strokes"} or data["unit"] != "0.01pt":
+    keys = {"unit", "page", "x", "y", "rects", "strokes"}
+    if not keys <= set(data) <= keys | {"overlays", "texts"} or data["unit"] != "0.01pt":
         raise ValueError("invalid PDF geometry schema")
     page = data["page"]
     if set(page) != {"width", "height"} or any(type(v) is not int or not 0 < v <= 200000 for v in page.values()):
@@ -1497,54 +1499,140 @@ def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字な�
         if line["dash"]:
             attrs["stroke-dasharray"] = " ".join(map(str, line["dash"]))
         children.append(element("line", attrs))
+    # The original drawing order places these annotations AFTER the compressed base geometry.
+    # Keep the overlay in native SVG; never inject raw path or SVG text from TOON.
+    overlays = data.get("overlays", [])
+    if not isinstance(overlays, list) or len(overlays) > 256:
+        raise ValueError("invalid PDF geometry overlay count")
+    def points(values, count):
+        if (not isinstance(values, list) or len(values) != count
+                or any(type(v) is not int or not 0 <= v <= (w if i % 2 == 0 else h)
+                       for i, v in enumerate(values))):
+            raise ValueError("invalid PDF geometry overlay coordinates")
+        return values
+    overlay_nodes = []
+    for row in overlays:
+        if (not isinstance(row, dict) or type(row.get("width")) is not int
+                or not 0 < row["width"] <= 1000):
+            raise ValueError("invalid PDF geometry overlay width")
+        stroke = {"stroke": "#000000", "stroke-width": row["width"]}
+        if row.get("kind") == "white-rect" and set(row) == {"kind", "bounds", "width"}:
+            a, b, c, d = points(row["bounds"], 4)
+            if a >= c or b >= d:
+                raise ValueError("invalid PDF geometry overlay rectangle")
+            overlay_nodes.append(element("rect", {**stroke, "x": a, "y": b, "width": c-a, "height": d-b,
+                                                     "fill": "#FFFFFF"}))
+        elif row.get("kind") == "cubic" and set(row) == {"kind", "start", "segments", "width"}:
+            segments = row["segments"]
+            if not isinstance(segments, list) or not 1 <= len(segments) <= 1024:
+                raise ValueError("invalid PDF geometry overlay segments")
+            # SVG's native absolute move and cubic commands; typed integer inputs only.
+            path = "M " + " ".join(map(str, points(row["start"], 2)))
+            path += "".join(" C " + " ".join(map(str, points(segment, 6))) for segment in segments)
+            overlay_nodes.append(element("path", {**stroke, "d": path, "fill": "none",
+                                                    "stroke-linecap": "butt", "stroke-linejoin": "round"}))
+        else:
+            raise ValueError("invalid PDF geometry overlay kind")
+    if overlay_nodes:
+        children.append(element("g", {"data-pdf-overlay": "true"}, overlay_nodes))
+    texts = data.get("texts", [])
+    if not isinstance(texts, list) or len(texts) > 1024:
+        raise ValueError("invalid PDF geometry text count")
+    text_nodes, seen = [], set()
+    for row in texts:
+        if (not isinstance(row, dict) or set(row) != {"id", "text", "x", "y", "size", "width", "font", "source"}
+                or not isinstance(row["id"], str) or not re.fullmatch(r"p[1-9][0-9]*-t[0-9]{3,4}", row["id"])
+                or row["id"] in seen or row["font"] != "MS-Mincho" or row["source"] not in ("pdf-text", "edited")
+                or not isinstance(row["text"], str) or len(row["text"]) > 200
+                or any(type(row[k]) is not int or not 0 <= row[k] <= limit for k, limit in (("x", w), ("y", h)))
+                or type(row["size"]) is not int or not 0 < row["size"] <= 10000
+                or type(row["width"]) is not int or not 0 < row["width"] <= w):
+            raise ValueError("invalid PDF geometry text")
+        seen.add(row["id"])
+        attrs = {"x": row["x"], "y": row["y"], "font-size": row["size"],
+                 "font-family": "MS Mincho, Noto Serif CJK JP, Hiragino Mincho ProN, serif", "fill": "#000000",
+                 "textLength": row["width"], "lengthAdjust": "spacingAndGlyphs",
+                 "xml:space": "preserve", "data-pdf-text-id": row["id"]}
+        text_nodes.append(element("text", attrs, [{"kind": "text", "text": row["text"]}] if row["text"] else []))
+    if text_nodes:
+        children.append(element("g", {"data-pdf-text": "true"}, text_nodes))
     return xml.structure_to_xml({"schema": xml.SCHEMA, "children": [element("svg", {
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {w} {h}",
         "width": f"{w/100:.2f}pt", "height": f"{h/100:.2f}pt", "role": "img",
         "aria-label": label}, children)]}).decode("utf-8")
 
 
-def pdf_geometry_case(data=None, *, ident="geometry", title="教員免許様式・枠線の再現（学習用）",
-                      note="文字なし・提出用ではない。 [Aoiの検証原本](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)"):
-    data = pdf_geometry() if data is None else data
+def pdf_geometry_case(data):
+    """All original pages, stored in order in one TOON document. Text/images/unsupported shapes are omitted."""
+    if (not isinstance(data, dict) or set(data) != {"id", "label", "href", "source_sha256", "pages"}
+            or not isinstance(data["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*", data["id"])
+            or data["id"] == "library" or not isinstance(data["label"], str) or not data["label"].strip()
+            or not isinstance(data["href"], str) or not data["href"].startswith("https://www.kyoiku.metro.tokyo.lg.jp/")
+            or not isinstance(data["source_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", data["source_sha256"])
+            or not isinstance(data["pages"], list) or not 1 <= len(data["pages"]) <= 32):
+        raise ValueError("invalid PDF form document")
+    pages, omissions, sizes, text_rows = [], [], [], []
+    for number, row in enumerate(data["pages"], 1):
+        if (not isinstance(row, dict) or set(row) != {"number", "omitted_drawings", "omitted_images", "geometry"}
+                or type(row["number"]) is not int or row["number"] != number
+                or any(type(row[key]) is not int or row[key] < 0 for key in ("omitted_drawings", "omitted_images"))):
+            raise ValueError("invalid PDF form page order or omission count")
+        geometry = row["geometry"]
+        page_texts = geometry.get("texts", [])
+        svg = pdf_geometry_svg(geometry, f'{data["label"]} {number}頁の座標表示（学習用）')
+        if any(not row["id"].startswith(f"p{number}-") for row in page_texts):
+            raise ValueError("invalid PDF form text page")
+        text_rows.extend({"id": row["id"], "text": row["text"], "page": number} for row in page_texts)
+        sizes.append(geometry["page"])
+        # The print projection is frames only. The preview makes omitted objects explicit on each affected page.
+        note = (f'{number} / {len(data["pages"])} 頁'
+                + (f'（未対応図形 {row["omitted_drawings"]}・画像 {row["omitted_images"]} を省略）'
+                   if row["omitted_drawings"] or row["omitted_images"] else ""))
+        if row["omitted_drawings"] or row["omitted_images"]:
+            omissions.append(note)
+        pages.append(f'<p class="pdf-geometry-page-note">{html.escape(note)}</p>' + svg)
+    if any(size != sizes[0] for size in sizes):
+        # Current library originals have one physical page size per source. Never silently scale mixed sizes.
+        raise ValueError("mixed PDF form page sizes")
+    w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
     toon = _toon_codec().dumps(data).rstrip() + "\n"
-    w, h = data["page"]["width"]/100, data["page"]["height"]/100
-    label = title.replace("・枠線の再現（学習用）", "の枠線のみ（文字なし）")
+    title = data["label"] + f'・全{len(pages)}頁の枠線'
+    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。"
+    if text_rows:
+        note += " 第1頁の印刷文字はPDFの文字レイヤー由来（MS明朝、代替フォントあり）。第2頁の記入例の文字は収録しません。"
+    else:
+        note += " 文字なし。"
+    if data["id"] == "geometry":
+        note += " [Aoiの第1頁検証記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)。"
+    if omissions:
+        note += " " + "、".join(omissions) + "。"
     return {
-        "id": ident,
-        "label": title.replace("の再現（学習用）", "（文字なし）") if ident == "geometry" else title,
+        "id": data["id"], "label": title + ("（文字編集試作）" if text_rows else "（一部図形省略）" if omissions else "（文字なし）"),
+        "texts": text_rows,
+        "source_note": f"# {title}\n\n{note}\n\n```toon\n",
         "source": f"# {title}\n\n{note}\n\n```toon\n" + toon.rstrip() + "\n```\n",
         "toon": toon,
-        "paged": pdf_geometry_svg(data, label),
-        "css": f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
+        "paged": paged_sections(pages),
+        "css": PAGED_CSS + f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
                "svg{display:block;width:100%;height:auto;background:white;margin:auto}"
-               f"@media screen{{svg{{max-width:{w:.2f}pt}}}}"
-               # Chromium rounds the printable viewport to CSS pixels; preserve the physical coordinates.
-               f"@media print{{svg{{position:absolute;left:0;top:0;margin:0;width:{w:.2f}pt;"
-               f"height:{h:.2f}pt;max-width:none;max-height:none}}}}",
+               f"@media screen{{svg{{max-width:{w:.2f}pt}}.pdf-geometry-page-note{{text-align:center;color:#374151;margin:.5rem 0}}}}"
+               # Reuse the Markdown page break, but keep the absolutely positioned SVG at the original physical coordinates.
+               # The flow box is slightly shorter than the page to avoid Chromium's fractional-pixel extra blank page.
+               f"@media print{{.markdown-page{{position:relative;width:100%;max-width:none;height:calc({h:.2f}pt - 1px);margin:0;padding:0}}"
+               ".pdf-geometry-page-note{display:none}"
+               f"svg{{position:absolute;left:0;top:0;margin:0;width:{w:.2f}pt;height:{h:.2f}pt;max-width:none;max-height:none}}}}",
     }
 
 
 def pdf_form_cases():
-    """Border-only cases: the verified license form, then other Tokyo forms that fit the same schema."""
-    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)
-    cases = [pdf_geometry_case()]
-    rows = data.get("pdfForms") or []
-    if not isinstance(rows, list):
+    """The ordered original documents, not separate dropdown items per page."""
+    rows = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    if not isinstance(rows, list) or not rows:
         raise ValueError("invalid PDF form list")
-    seen = {"geometry", "library"}
-    for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"id", "label", "href"}
-                or not isinstance(row["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*", row["id"])
-                or row["id"] in seen or not isinstance(row["label"], str) or not row["label"].strip()
-                or not isinstance(row["href"], str) or not row["href"].startswith("https://www.kyoiku.metro.tokyo.lg.jp/")):
-            raise ValueError(f"invalid PDF form: {row!r}")
-        seen.add(row["id"])
-        geometry = data.get(f"pdfForm_{row['id']}")
-        if not isinstance(geometry, dict):
-            raise ValueError(f"missing PDF form geometry: {row['id']}")
-        cases.append(pdf_geometry_case(
-            geometry, ident=row["id"], title=row["label"],
-            note=f"文字なし・提出用ではない。原本は[東京都教育委員会の様式]({row['href']})。枠線だけを座標TOONにした学習用です。"))
+    cases = [pdf_geometry_case(row) for row in rows]
+    ids = [case["id"] for case in cases]
+    if ids[0] != "geometry" or len(ids) != len(set(ids)):
+        raise ValueError("invalid PDF form order or duplicate ID")
     return cases
 
 
@@ -1573,18 +1661,82 @@ const status = panel.querySelector('[role=status]'), preview = panel.querySelect
 const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('textarea');
 const geometryCase = () => config.geometries.find(item => item.id === picker.value);
 const selected = () => geometryCase() || config;
+const textPanel = panel.querySelector('#pdf-studio-text'), textVisible = panel.querySelector('#pdf-studio-text-visible');
+const textChoice = panel.querySelector('#pdf-studio-text-choice'), textValue = panel.querySelector('#pdf-studio-text-value');
+const textEdits = new Map(); // only in this view; no storage or network access
+const editsFor = item => textEdits.get(item.id) || new Map();
+const currentText = () => geometryCase()?.texts.find(row => row.id === textChoice.value);
+const readText = () => {
+  const row = currentText(), item = geometryCase();
+  textValue.value = row ? (editsFor(item).get(row.id) ?? row.text) : "";
+};
+const geometryProjection = item => {
+  const template = document.createElement('template');
+  template.innerHTML = item.paged;
+  if (!textVisible.checked) template.content.querySelectorAll('[data-pdf-text]').forEach(node => node.remove());
+  else for (const node of template.content.querySelectorAll('[data-pdf-text-id]')) {
+    const value = editsFor(item).get(node.dataset.pdfTextId);
+    if (value !== undefined) node.textContent = value; // literal text; no markup or arbitrary geometry
+  }
+  return template.innerHTML;
+};
 const projection = (required = true) => {
   const item = selected();
-  return pagedDocument(item.paged && item !== config ? item.paged : fillDocumentFields(config, fieldForm, fieldsPanel, required), item.css);
+  return pagedDocument(item !== config ? geometryProjection(item) : fillDocumentFields(config, fieldForm, fieldsPanel, required), item.css);
 };
+// Use the existing Ironmate room only when exporting edited structured data.
+const askToon = (op,input) => new Promise((resolve,reject)=>{
+  const claim = document.dispatchEvent(new CustomEvent("ui-toon",{cancelable:true,detail:{op,input,resolve,reject}}));
+  if (claim) reject(new Error("TOON変換を利用できません"));
+});
+async function editedToon(item) {
+  const edits = new Map(editsFor(item));
+  if (!edits.size) return item.toon;
+  const doc = await askToon("parse",item.toon);
+  for (const page of doc.pages) for (const row of page.geometry.texts || []) {
+    if (edits.has(row.id)) {
+      row.text = edits.get(row.id);
+      // Retain the origin but distinguish a correction from an unedited extracted value.
+      row.source = "edited";
+      edits.delete(row.id);
+    }
+  }
+  if (edits.size) throw new Error("文書の文字IDが一致しません");
+  return (await askToon("dump",doc)).trimEnd() + "\n";
+}
 const update = () => {
   const item = selected();
   const geometry = item !== config;
   fieldsPanel.hidden = geometry;
+  textPanel.hidden = !geometry || !item.texts.length;
+  if (!textPanel.hidden) {
+    const before = textChoice.value;
+    textChoice.replaceChildren(...item.texts.map(row => new Option(row.page + "頁 " + row.id + " " + row.text.slice(0,24),row.id)));
+    if (item.texts.some(row=>row.id===before)) textChoice.value=before;
+    readText();
+  }
   panel.querySelector("#pdf-studio-edit-library").hidden = geometry;
-  source.value = item.source;
+  source.value = item.source; // immutable source; edited values are saved as a separate exported TOON
   preview.srcdoc = projection(false);
 };
+textChoice.addEventListener("change",readText);
+textVisible.addEventListener("change",()=>{preview.srcdoc=projection(false);});
+textValue.addEventListener("input",()=>{
+  const row=currentText(),item=geometryCase();
+  if (!row || !item || textValue.value.length>200) return;
+  if (!textEdits.has(item.id)) textEdits.set(item.id,new Map());
+  const edits=textEdits.get(item.id);
+  if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
+  // Avoid resetting the selector, input focus or original on each edit.
+  preview.srcdoc=projection(false);
+});
+textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
+  const row=currentText(),item=geometryCase();if(!row||!item)return;
+  const edits=editsFor(item);
+  edits.delete(row.id);
+  if(!edits.size)textEdits.delete(item.id);
+  readText();preview.srcdoc=projection(false);
+});
 picker.addEventListener('change', update);
 fieldForm.addEventListener('submit', event => event.preventDefault());
 fieldForm.addEventListener('input', update);
@@ -1594,6 +1746,35 @@ preview.addEventListener('load', () => {
   if (body) preview.style.height = Math.min(1100, Math.max(320, body.scrollHeight + 32)) + 'px';
 });
 let busy = false;
+const textFile = panel.querySelector('#pdf-studio-text-file');
+textFile.addEventListener("change",async()=>{
+  const file = textFile.files[0]; textFile.value="";
+  if (!file || busy) return;
+  if (file.size > 256*1024) {status.textContent="⚠️ TOONは256KBまでです";return;}
+  busy=true;
+  const selectedBefore=picker.value;
+  try {
+    const incoming=await askToon("parse",await file.text());
+    const item=config.geometries.find(row=>row.id===incoming?.id);
+    if (!item || !item.texts.length) throw new Error("文字編集に対応する様式ではありません");
+    const original=await askToon("parse",item.toon), edits=new Map();
+    // Only the text values and their provenance may differ from the selected library original.
+    // Reject changed coordinates/pages, missing/unknown text IDs or any arbitrary SVG/HTML payload.
+    const base=new Map(original.pages.flatMap(page=>page.geometry.texts||[]).map(row=>[row.id,row]));
+    for (const page of incoming.pages) for (const row of page.geometry.texts||[]) {
+      const prior=base.get(row.id);
+      if (!prior || typeof row.text!=="string" || row.text.length>200 || !["pdf-text","edited"].includes(row.source))
+        throw new Error("文字データが一致しません");
+      if (row.text!==prior.text) edits.set(row.id,row.text);
+      row.text=prior.text;row.source=prior.source;
+    }
+    if (JSON.stringify(incoming)!==JSON.stringify(original)) throw new Error("原本の座標または頁が一致しません");
+    if (picker.value!==selectedBefore) return;
+    textEdits.set(item.id,edits);picker.value=item.id;textVisible.checked=true;update();
+    status.textContent="📂 文字の修正を読み込みました";
+  } catch(error) {status.textContent="⚠️ "+String(error?.message??error);}
+  finally {busy=false;}
+});
 document.addEventListener('ui-chrome-action', async event => {
   const {key} = event.detail || {};
   if (!event.target.contains?.(panel)) return;
@@ -1605,12 +1786,13 @@ document.addEventListener('ui-chrome-action', async event => {
     if (key === 'markdown') {
       const geometry = geometryCase();
       const name = geometry ? geometry.id + '-geometry.md' : 'document-library.md';
-      downloadPagedFile(selected().source, name, 'text/markdown;charset=utf-8');
+      const manuscript = geometry ? geometry.source_note + (await editedToon(geometry)).trimEnd() + "\n```\n" : config.source;
+      downloadPagedFile(manuscript, name, 'text/markdown;charset=utf-8');
       status.textContent = '💾 ' + name;
     } else if (key === 'geometry-toon') {
       const geometry = geometryCase() || config.geometries[0];
       const name = geometry.id + '-geometry.toon';
-      downloadPagedFile(geometry.toon, name, 'text/plain;charset=utf-8');
+      downloadPagedFile(await editedToon(geometry), name, 'text/plain;charset=utf-8');
       status.textContent = '💾 ' + name;
     } else {
       const document = projection();
@@ -1641,15 +1823,24 @@ def pdf_panel(ui):
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
     geometries = pdf_form_cases()
     geometry = geometries[0]
-    config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
+    config = json.dumps({"fields": fields, "paged": paged, "source": source,
                          "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
     body = (
         '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
         + library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case") +
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
-        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。ほかの東京都教育委員会の様式も、黒い矩形と直線だけでできている頁は同じ座標TOONで枠線を出します。公式様式の複製・提出用ではありません。</p>'
+        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。教員免許の第1頁では抽出した文字を表示・修正できます。ほかの頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
+        + '<details id="pdf-studio-text"><summary>📝 文字の表示・編集（試作）</summary>'
+        '<p>教員免許の第1頁の文字レイヤーを読み取った見本です。MS明朝がなければ代替明朝を使います。文字と元の幅を保つだけで、正確さや正式な提出を保証しません。第2頁の記入例は文字なしです。</p>'
+        + ui.switch_html("文字を表示", id="pdf-studio-text-visible", checked=True)
+        + ui.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
+                    id="pdf-studio-text-choice", label="修正する文字")
+        + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" placeholder="文字を修正">'
+        '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
+        '<p>編集は端末内のみで、💾のTOON・Markdownに保存できます。同じ様式のTOONは📂で読み直せます。表示オフは印刷にも反映します。</p></details>'
+        '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
         + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2>'
         '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
@@ -1664,11 +1855,14 @@ def pdf_panel(ui):
                                            {"label": "📚 ライブラリ：文書事例集", "key": "pdf-library"}],
                                  "save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]
-                                         + [{"key": "geometry-toon", "label": "🗂️ 枠線TOON"}]}) + '</main>'
+                                         + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]}) + '</main>'
     )
     page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
-                              "#pdf-studio-preview{display:block;width:100%;border:1px solid var(--ui-border);min-height:320px}"
+                              "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
+                              "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS})
 

@@ -187,7 +187,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawing_paths = {path.relative_to(drawing_root).as_posix(): path
                      for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
-    assert {'dragowing.py', 'draglib/__init__.py', 'draglib/plotly_min.py'} <= drawing_paths.keys()
+    assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
@@ -798,22 +798,81 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     from xml.etree import ElementTree as ET
 
     rich = _front()._rich_markdown()
-    geometry = rich.pdf_geometry()
-    case = rich.pdf_geometry_case()
-    assert rich._toon_codec().loads(case["toon"], strict=True) == geometry
-    assert len(case["toon"].encode()) == 2217
-    svg = ET.fromstring(case["paged"])
-    assert svg.attrib["viewBox"] == "0 0 59532 84204"
+    forms = rich.pdf_form_cases()
+    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
     ns = "{http://www.w3.org/2000/svg}"
-    rects = svg.findall(ns + "rect")
-    assert len(rects) == len(geometry["rects"]) == 113
-    for node, row in zip(rects, geometry["rects"], strict=True):
-        x, y = geometry["x"], geometry["y"]
-        assert [int(node.attrib[k]) for k in ("x", "y", "width", "height")] == [
-            x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
-        ]
-    assert len(svg.findall(ns + "line")) == 1
-    assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
+    docs = [rich._toon_codec().loads(case["toon"], strict=True) for case in forms]
+    assert docs == rich._toon_codec().loads((ROOT / rich.PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    assert [len(doc["pages"]) for doc in docs] == [2, 2, 2, 2, 1, 1, 2]
+    assert sum(len(doc["pages"]) for doc in docs) == 12
+    # Original 1st-page coordinate dictionary remains unchanged.
+    geometry = docs[0]["pages"][0]["geometry"]
+    assert len((rich._toon_codec().dumps({k:v for k,v in geometry.items() if k != "texts"}).rstrip() + "\n").encode()) == 2217
+    assert len(geometry["texts"]) == 66
+    assert {row["size"] for row in geometry["texts"]} == {900, 996}
+    assert {row["source"] for row in geometry["texts"]} == {"pdf-text"}
+    assert len(geometry["rects"]) == 113 and len(geometry["strokes"]) == 1
+    for case, doc in zip(forms, docs, strict=True):
+        pages = ET.fromstring("<root>" + case["paged"] + "</root>").findall("section")
+        assert len(pages) == len(doc["pages"])
+        for section, authored in zip(pages, doc["pages"], strict=True):
+            shape = authored["geometry"]
+            assert section.attrib["id"] == f'page-{authored["number"]}'
+            svg = section.find(ns + "svg")
+            size = shape["page"]
+            assert svg.attrib["viewBox"] == f'0 0 {size["width"]} {size["height"]}'
+            rects = svg.findall(ns + "rect")
+            assert len(rects) == len(shape["rects"])
+            for node, row in zip(rects, shape["rects"], strict=True):
+                x, y = shape["x"], shape["y"]
+                assert [int(node.attrib[k]) for k in ("x", "y", "width", "height")] == [
+                    x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
+                ]
+            assert len(svg.findall(ns + "line")) == len(shape["strokes"])
+            text_nodes = svg.findall(".//" + ns + "text")
+            assert [node.text for node in text_nodes] == [row["text"] for row in shape.get("texts", [])]
+            for node, row in zip(text_nodes, shape.get("texts", []), strict=True):
+                assert node.attrib["data-pdf-text-id"] == row["id"]
+                assert node.attrib["font-size"] == str(row["size"])
+            assert not svg.findall(".//" + ns + "script")
+            note = section.find("p").text
+            assert ("省略" in note) == bool(authored["omitted_drawings"] or authored["omitted_images"])
+    edited = deepcopy(geometry)
+    edited["texts"][0]["text"] = "<script>修正</script>"
+    edited["texts"][0]["source"] = "edited"
+    svg = ET.fromstring(rich.pdf_geometry_svg(edited))
+    assert svg.findall(".//" + ns + "text")[0].text == "<script>修正</script>"
+    assert not svg.findall(".//" + ns + "script")
+    for key, value in (("id", "x"), ("x", -1), ("size", 0), ("source", "guess"), ("text", "a"*201)):
+        bad = deepcopy(geometry)
+        bad["texts"][0][key] = value
+        with pytest.raises(ValueError, match="PDF geometry text"):
+            rich.pdf_geometry_svg(bad)
+    # The teacher-license example's callouts follow the compressed base rectangles/lines in source order.
+    page2 = docs[0]["pages"][1]
+    assert page2["omitted_drawings"] == 0
+    overlay = page2["geometry"]["overlays"]
+    assert [row["kind"] for row in overlay] == ["white-rect", "white-rect", "cubic", "cubic"]
+    svg = ET.fromstring(rich.pdf_geometry_svg(page2["geometry"]))
+    group = svg[-1]
+    assert group.tag == ns + "g" and group.attrib["data-pdf-overlay"] == "true"
+    assert [node.tag for node in group] == [ns + "rect", ns + "rect", ns + "path", ns + "path"]
+    assert [node.attrib["fill"] for node in group] == ["#FFFFFF", "#FFFFFF", "none", "none"]
+    for node, authored in zip(list(group)[2:], overlay[2:], strict=True):
+        assert node.attrib["d"].count(" C ") == len(authored["segments"]) == 4
+        assert node.attrib["stroke-width"] == "225"
+    for edit in ("kind", "coordinate", "empty", "stroke", "raw"):
+        bad = deepcopy(page2["geometry"])
+        target = bad["overlays"][2]
+        if edit == "kind": target["kind"] = "script"
+        elif edit == "coordinate": target["segments"][0][0] = -1
+        elif edit == "empty": target["segments"] = []
+        elif edit == "stroke": target["width"] = 1001
+        else: target["d"] = "M 1 1"
+        with pytest.raises(ValueError, match="PDF geometry overlay"):
+            rich.pdf_geometry_svg(bad)
+    assert docs[2]["pages"][1]["omitted_images"] == 11
+    assert docs[-1]["pages"][1]["omitted_images"] == 18
     for edit in ("axis", "index", "stroke"):
         bad = deepcopy(geometry)
         if edit == "axis":
@@ -824,13 +883,20 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
             bad["strokes"][0]["dash"] = [-1]
         with pytest.raises(ValueError, match="PDF geometry"):
             rich.pdf_geometry_svg(bad)
-    forms = rich.pdf_form_cases()
-    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
-    for case in forms[1:]:
-        drawn = ET.fromstring(case["paged"])
-        assert drawn.findall(ns + "rect") and drawn.findall(ns + "line")
-        assert not drawn.findall(".//" + ns + "text")
-        assert rich._toon_codec().loads(case["toon"], strict=True)["rects"]
+    for edit in ("order", "duplicate", "omitted", "size", "source"):
+        invalid = deepcopy(docs[0])
+        if edit == "order":
+            invalid["pages"].reverse()
+        elif edit == "duplicate":
+            invalid["pages"][1]["number"] = 1
+        elif edit == "omitted":
+            invalid["pages"][1]["omitted_images"] = -1
+        elif edit == "size":
+            invalid["pages"][1]["geometry"]["page"]["width"] += 1
+        else:
+            invalid["source_sha256"] = "missing"
+        with pytest.raises(ValueError, match="PDF form"):
+            rich.pdf_geometry_case(invalid)
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
@@ -1057,7 +1123,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
-    assert 'plotly.min.mjs' in panel and 'type="file" id="model-file"' in panel
+    assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
     # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
@@ -5542,7 +5608,7 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     panel = shell_panel('simulation')
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
         assert label in panel, label
-    assert panel.count('data-sim=') == 5 and 'plotly.min.mjs' in panel and 'gifenc.mjs' in panel
+    assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 
 
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])

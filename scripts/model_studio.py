@@ -227,7 +227,7 @@ def encode(text):
         return "null"
 """
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
               "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
     page = ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS + rich["LIBRARY_PICKER_CSS"])
     return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}

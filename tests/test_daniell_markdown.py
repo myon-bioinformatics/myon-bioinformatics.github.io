@@ -42,8 +42,7 @@ def _fences(source):
     return re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", source, re.M | re.S)
 
 
-@pytest.fixture
-def replay(tmp_path, monkeypatch):
+def _replay(tmp_path, monkeypatch):
     """Generate CLI JSONL, then compare with the independent simulator history."""
     dw = _module("portfolio_e34_dragowing", DRA / "dragowing.py", monkeypatch)
     assert BLUE.is_file(), "CI must stage its existing pinned BlueProbe"
@@ -95,6 +94,11 @@ def replay(tmp_path, monkeypatch):
     return dw, bp, records
 
 
+@pytest.fixture
+def replay(tmp_path, monkeypatch):
+    return _replay(tmp_path, monkeypatch)
+
+
 def _series(dw, records, field):
     source = dw.ffss_series_markdown(records, "E34", x="step", y=field)
     bodies = _fences(source)
@@ -133,8 +137,13 @@ def _document(dw, source, theme):
                                   dragowing=dw, theme=theme, title="E34")
 
 
-def test_e34_actual_jsonl_and_rich_markdown(replay, monkeypatch):
-    dw, bp, records = replay
+def _assert_external_replay(tmp_path):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        dw, bp, records = _replay(tmp_path, monkeypatch)
+        _assert_external_document(dw, bp, records)
+
+
+def _assert_external_document(dw, bp, records):
     # Every numerical column, not only the two displayed in the public note.
     row = records[("E34", RUNS[0])][0]
     fields = sorted(set(row) - {"id", "slug", "run", "step"})
@@ -150,6 +159,22 @@ def test_e34_actual_jsonl_and_rich_markdown(replay, monkeypatch):
         for theme in THEMES:
             _observe(bp, _document(dw, text, theme), expected)
 
+
+def test_e34_actual_jsonl_and_rich_markdown(tmp_path, monkeypatch):
+    # The historical flow checkout and the current Portfolio vendor can bind the
+    # same canonical CLI module name to different source files. Run the actual
+    # historical replay in a fresh interpreter; keep the vendored projection in
+    # this test worker. A failed child still fails this same JUnit testcase.
+    result = subprocess.run(
+        [sys.executable, "-c",
+         "import runpy, sys; from pathlib import Path; "
+         "runpy.run_path(sys.argv[1])['_assert_external_replay'](Path(sys.argv[2]))",
+         str(Path(__file__).resolve()), str(tmp_path)],
+        cwd=ROOT, capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    source = DOC.read_text(encoding="utf-8")
+    bp = _module("portfolio_e34_blueprobe", BLUE, monkeypatch)
     # Portfolio's existing static rich Markdown path must also accept the note
     # using its locked vendored renderer, without a special page or converter.
     rich = _module("portfolio_e34_rich_markdown", ROOT / "tools/rich_markdown.py", monkeypatch)
