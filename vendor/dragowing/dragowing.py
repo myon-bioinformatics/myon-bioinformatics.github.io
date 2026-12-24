@@ -3011,7 +3011,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
-                 layout=None, shell=None, edge_widths=None, node_size=None):
+                 layout=None, shell=None, edge_widths=None, node_size=None,
+                 legend=None, legend_orientation=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3028,6 +3029,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
     the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
     node_size is the marker size in px (2..32, default 16) for every node, e.g. smaller atoms in a dense 3D structure.
+    🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
+    Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
+    for a node colour, a line for an edge colour, both when shared. legend_orientation "h"/"v" (needs legend) as in
+    spatial_figure. Omitted: no legend, the figure unchanged.
     2D graphs have a transparent background (no plot area, grid or zero line), so the page shows through.
     annotations are optional 2D display-only {x, y, text} labels in normalized
     plot-area coordinates (0..1); they never introduce nodes or edges.
@@ -3069,6 +3074,15 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("edge_widths needs one width (0.5..16 px) per input edge")
     if node_size is not None and (type(node_size) not in (int, float) or not 2 <= node_size <= 32):
         raise ValueError("node_size must be 2..32 px")
+    if legend is not None:
+        used = set(node_colors or ()) | set(edge_colors or ())
+        if (not isinstance(legend, (list, tuple)) or not 1 <= len(legend) <= 16
+                or any(not isinstance(e, dict) or set(e) != {"color", "label"} or not isinstance(e["label"], str)
+                       or not e["label"].strip() or _figure_color(e["color"]) not in used for e in legend)
+                or len({e["color"].lower() for e in legend}) != len(legend)):
+            raise ValueError("legend needs 1..16 {color, label} entries, each a distinct node or edge color")
+    if legend_orientation not in (None, "h", "v") or legend_orientation is not None and legend is None:
+        raise ValueError("legend_orientation must be h or v, with a legend")
     if annotations is not None and dims != 2:
         raise ValueError("annotations require a 2D graph and at most 64 labels")
     notes = _paper_annotations(annotations) or []
@@ -3253,6 +3267,19 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     hidden = {"visible": False}
     brain_layout = layout == "brain"
     figure_layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    if legend is not None:
+        for trace in traces:
+            trace["showlegend"] = False
+        for entry in legend:
+            color = entry["color"].lower()
+            mode = "+".join(m for m, colors in (("lines", edge_colors), ("markers", node_colors))
+                            if color in (colors or ()))
+            traces.append(dict(type=kind, mode=mode, name=escape(entry["label"]), hoverinfo="skip",
+                               line=dict(color=color, width=3), marker=dict(color=color, size=12),
+                               meta={"role": "legend"}, **{axis: [None] for axis in axes}))
+        figure_layout["showlegend"] = True
+        if legend_orientation is not None:
+            figure_layout["legend"] = {"orientation": legend_orientation}
     if notes:
         figure_layout["annotations"] = notes
     meta = {}
@@ -4222,6 +4249,8 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         lines.append("節点: " + ", ".join(label(n) for n in args["nodes"]))
         for (a, b, *_), name in zip(args["edges"], relation):
             lines.append(f"{label(a)} {arrow} {label(b)}" + (f" ({name})" if name else ""))
+        for entry in args.get("legend") or ():   # 🏷️ no colour in a terminal: the colour's code stands for it
+            lines.append(f"凡例: {entry['color'].lower()} {entry['label']}")
         if args.get("values") is not None or names or args.get("positions") is not None:
             lines.append("節点の記録（入力順）")
             headers = ["ID", "表示名"]
