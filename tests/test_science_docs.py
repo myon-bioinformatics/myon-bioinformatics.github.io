@@ -242,6 +242,21 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     assert rich_markdown.app_named(shown.format("app: maps")) == []
 
 
+def test_the_handbook_lists_every_face_and_its_words_as_the_round_face_ties_them() -> None:
+    """💭 The mood table is the provider's (PySaiyanWeBoo ``round_face_moods``): a face or word added there must be written here."""
+    import pysaiyanweboo as ui
+    handbook = rich_markdown.read(rich_markdown.SOURCE)
+    section = handbook[handbook.index('気持ちや場面の言葉から顔を選ぶこともできます'):handbook.index('`ui-mock` で絵として試した形のうち、お知らせ')]
+    rows = re.findall(r'\| (\S+) \| ([^|]+?) (?=\|)', section)
+    written = {face: tuple(words.strip().split('・')) for face, words in rows if face not in ('顔', '---')}
+    assert written == {emoji: words for emoji, _, _, words in ui.round_face_moods()}
+    drawn = section[:section.index('ここまでが丸顔で描ける顔です')]
+    assert {emoji for emoji, expression, _, _ in ui.round_face_moods() if expression} == {face for face in written if f'| {face} |' in drawn}
+    for name in list(ui.round_face_expressions()) + [look for part in ui.round_face_looks().values() for look in part] \
+            + [item['id'] for item in ui.round_face_wear()]:
+        assert f'`{name}`' in handbook, name
+
+
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
     validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
