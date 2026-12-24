@@ -243,6 +243,30 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
             assert "実際の職員配置や保育の判断には使わないでください" in html
 
 
+
+def test_workshop_manual_mocks_are_readable_inert_explanations():
+    """Use the existing help sheet and provider; a mock must not replace the live app."""
+    import pysaiyanweboo as ui
+
+    cases = {
+        "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
+        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
+        "molecule": 1, "search": 2,
+    }
+    for tool, count in cases.items():
+        source = rich_markdown.read(f"docs/site.md#{tool}")
+        before = rich_markdown.app_named(source)
+        body, (manual, _hint) = rich_markdown.help_parts(ui, source, tool)
+        assert rich_markdown.app_named(body) == before == [tool], tool
+        assert '（モック）' not in body and 'class="aa-mock ' not in body, tool
+        sheet = manual["html"]
+        figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', sheet, re.S)
+        assert len(figures) == count and "language-toon" not in sheet, tool
+        assert all('role="img"' in figure and re.search(r'aria-label="[^"]+"', figure)
+                   and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
+                   for figure in figures), tool
+        assert sheet.count('class="aa-guide"') == (count > 1), tool
+
 def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
     """📗 The handbook is the whole list: every figure ascii_artist and DRAgoWing name, every PySaiyanWeBoo page block and
     tool-screen pattern, and every fence language the build draws is written in it (as a fence's key or in backticks), so a part
