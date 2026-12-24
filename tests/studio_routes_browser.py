@@ -944,7 +944,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         runtime_pattern = "**/pyodide*"
         page.route(runtime_pattern, lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.on("request", lambda request: toon_sources.append(request.url) if request.url.endswith("/model/python.json") else None)
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
@@ -1039,7 +1039,7 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
         page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
         expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
@@ -1066,7 +1066,7 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         for index in range(5):
             expect(cards.nth(index).locator("[role=status]")).to_contain_text("✅", timeout=60000)
             expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
-        assert {"plotly.min.mjs", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
+        assert {"plotly.js", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
         heat = page.locator('[data-sim="heat"]')
         before = heat.locator("[data-readout]").text_content()
         heat.locator("[data-t]").fill("0")

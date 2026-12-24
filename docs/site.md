@@ -136,7 +136,7 @@ projects[21]:
     topics[3]: baseball,hypothesis-testing,rule-search
   - name: DRAgoWing
     emoji: 🐉
-    desc: "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by its own standard-library plotly_min (no browser) and no Python plotting libraries."
+    desc: "Turns numbers, nodes, edges and research records into Plotly figure JSON, Plotly.js HTML reports, proposition tables and rich Markdown from one standard-library file, with optional static SVG drawn by its own static_svg renderer (no browser) and GIF output, and no Python plotting libraries."
     topics[3]: baseball,visualization,plotly
   - name: NagoyAction
     emoji: 🏭

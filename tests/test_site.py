@@ -187,7 +187,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawing_paths = {path.relative_to(drawing_root).as_posix(): path
                      for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
-    assert {'dragowing.py', 'draglib/__init__.py', 'draglib/plotly_min.py'} <= drawing_paths.keys()
+    assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
@@ -1123,7 +1123,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
-    assert 'plotly.min.mjs' in panel and 'type="file" id="model-file"' in panel
+    assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
     # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
@@ -5608,7 +5608,7 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     panel = shell_panel('simulation')
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
         assert label in panel, label
-    assert panel.count('data-sim=') == 5 and 'plotly.min.mjs' in panel and 'gifenc.mjs' in panel
+    assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 
 
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
