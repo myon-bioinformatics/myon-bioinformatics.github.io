@@ -4280,8 +4280,24 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report
-    assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
-    assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
+    assert 'shared_junit_report' in PAGES.CHAT_JS
+    assert 'pswbReport' not in PAGES.CHAT_JS
+    shared = CHAT.shared_junit_report(
+        '<?xml version="1.0"?><testsuite tests="3" failures="2">'
+        '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">STACK_SENTINEL</failure></testcase>'
+        '<testcase classname="tests.chat" name="UnrelatedFailure"><failure message="OTHER_SENTINEL"/></testcase>'
+        '<testcase name="TestPassed"/></testsuite>')
+    assert json.loads(shared) == {'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
+                                  'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
+                                  'failure_count': 2}
+    assert 'MESSAGE_SENTINEL' not in shared and 'STACK_SENTINEL' not in shared
+    for invalid in ('<testsuite>', '{"type": "done"}'):
+        try:
+            CHAT.shared_junit_report(invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(invalid)
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
     assert 'if (!box.value.trim()) box.value = words.script_report_question;' in PAGES.CHAT_JS
@@ -4380,6 +4396,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
+                       'xml_structure.py': (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8'),
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
@@ -4666,6 +4683,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             for invalid in ('\n'.join(json.dumps(event) for event in events), '<testsuite>'):
                 page.locator('[data-report-input]').fill(invalid)
                 page.locator('[data-report-chat-share]').click()
+                page.wait_for_function('() => document.querySelector("[data-report-chat-status]").textContent.includes("共有していません")')
                 assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
                 assert page.locator('[data-report-input]').input_value() == invalid
                 assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1

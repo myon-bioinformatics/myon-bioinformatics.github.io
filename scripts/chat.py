@@ -48,6 +48,10 @@ mcp_inprocess = cli_args.load_vendored('mcp_inprocess', _MCP_SOURCE)
 _SEARCH_SOURCE = (_CHAT_SOURCE.parent.parent / 'vendor/xprobe.py'
                   if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('xprobe.py'))
 xprobe = cli_args.load_vendored('xprobe', _SEARCH_SOURCE)
+# 🏷 Ironmate's bounded XML parse: the chat reads a pasted JUnit report with it (vendor/ironlib, or the file beside chat.py in Pyodide).
+_XML_SOURCE = (_CHAT_SOURCE.parent.parent / 'vendor/ironlib/xml_structure.py'
+               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('xml_structure.py'))
+xml_structure = cli_args.load_vendored('xml_structure', _XML_SOURCE)
 
 OWNER = 'myon-bioinformatics'
 MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide
@@ -450,8 +454,11 @@ def _lab(fetch=None, base: str | None = None):
 
 
 _REPORT_COUNTS = ('passed', 'failed', 'skipped', 'xfailed', 'xpassed', 'error')
-# 🧾 a shared report's bounds: failure rows kept, characters per cell (the page cuts to them before it shares: chat-config's report)
+# 🧾 a shared report's bounds: failure rows kept, characters per cell (shared_junit_report cuts to them; chat-config carries the same bounds)
 REPORT_LIMITS, _REPORT_HITS = {'rows': 100, 'cell': 120}, 8
+_JUNIT_MAX_BYTES = 1_000_000
+_JUNIT_ENCODING = re.compile(r'\A(<\?xml\b[^>]*?)\s+encoding\s*=\s*("[^"]*"|\'[^\']*\')')
+_JUNIT_CONTROLS = re.compile(r'[\x00-\x1f\x7f]')
 
 
 def attach_test_report(data: str) -> bool:
@@ -477,6 +484,53 @@ def attach_test_report(data: str) -> bool:
         return False
     _STATE['test_report'] = {'counts': {k: counts[k] for k in _REPORT_COUNTS}, 'failures': rows, 'failure_count': total}
     return True
+
+
+def shared_junit_report(text: str) -> str:
+    """🧾 The projection the chat may keep from a pasted JUnit report, as JSON: outcome counts and failing class, name and kind.
+
+    The XML, messages and stack text stay out of the result. The page's Python room posts JSON text for a result larger
+    than a string, number, bool or None. Ironmate's ``parse_xml_element`` reads the document (1 MB, no DTD).
+    A missing name, a root that is not a testsuite, or no testcase is a ``ValueError``.
+    """
+    if not isinstance(text, str):
+        raise ValueError('JUnit text must be a string')
+    if text.startswith('\ufeff'):
+        text = text[1:]
+    if len(text.encode('utf-8', 'surrogatepass')) > _JUNIT_MAX_BYTES:
+        raise ValueError('JUnit exceeds the byte limit')
+    # The text is already decoded, so a declared encoding is inert; Ironmate reads UTF-8.
+    raw = _JUNIT_ENCODING.sub(r'\1', text).encode('utf-8', 'surrogatepass')
+    try:
+        root = xml_structure.parse_xml_element(raw, max_bytes=_JUNIT_MAX_BYTES)
+    except ValueError:
+        raise ValueError('missing or malformed JUnit XML') from None
+    if root.tag not in ('testsuite', 'testsuites'):
+        raise ValueError('not a JUnit testsuite')
+    counts = dict.fromkeys(_REPORT_COUNTS, 0)
+    failures = []
+    for case in root.iter('testcase'):
+        name = case.get('name') or ''
+        if not name:
+            raise ValueError('JUnit testcase without name')
+        problem = next((child for child in case if child.tag in ('failure', 'error')), None)
+        skip = case.find('skipped')
+        if problem is not None:
+            outcome = 'failed' if problem.tag == 'failure' else 'error'
+        elif skip is not None:
+            reason = skip.get('message') or ''
+            outcome = 'xfailed' if skip.get('type') == 'pytest.xfail' or reason.lower().startswith(('known:', 'xfail:')) else 'skipped'
+        else:
+            outcome = 'passed'
+        counts[outcome] += 1
+        if problem is not None:
+            failures.append((case.get('classname') or '', name, problem.tag))
+    if sum(counts.values()) <= 0:
+        raise ValueError('JUnit report contains no testcases')
+    cell = REPORT_LIMITS['cell']
+    short = lambda value: _JUNIT_CONTROLS.sub(' ', value)[:cell]
+    rows = [[short(classname), short(name), kind] for classname, name, kind in failures[:REPORT_LIMITS['rows']]]
+    return json.dumps({'counts': counts, 'failures': rows, 'failure_count': len(failures)}, ensure_ascii=False)
 
 
 def test_results_reply(query: str = '') -> str:
