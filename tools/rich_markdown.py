@@ -1717,6 +1717,7 @@ const valuePanels = [...panel.querySelectorAll("[data-pdf-value-case]")];
 const valuesPanelFor = item => valuePanels.find(node=>node.dataset.pdfValueCase===item.id);
 const valuesFor = item => new Map([...(valuesPanelFor(item)?.querySelectorAll("input[name]")||[])].map(input=>[input.name,input.value]));
 const textEdits = new Map(); // only in this view; no storage or network access
+let editRevision = 0; // no persistence; prevents an older async import replacing newer edits
 const editsFor = item => textEdits.get(item.id) || new Map();
 const currentText = () => geometryCase()?.texts.find(row => row.id === textChoice.value);
 const readText = () => {
@@ -1790,18 +1791,19 @@ const update = () => {
   source.value = item.source; // immutable source; edited values are saved as a separate exported TOON
   preview.srcdoc = projection(false);
 };
-textChoice.addEventListener("change",readText);
-textVisible.addEventListener("change",update);
-unlock.addEventListener("change",update);
+textChoice.addEventListener("change",()=>{++editRevision;readText();});
+textVisible.addEventListener("change",()=>{++editRevision;update();});
+unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
   form.addEventListener("submit",event=>event.preventDefault());
-  form.addEventListener("input",()=>{preview.srcdoc=projection(false);});
-  form.addEventListener("reset",()=>setTimeout(()=>{preview.srcdoc=projection(false);},0));
+  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);});
+  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);},0);});
 }
 textValue.addEventListener("input",()=>{
   const row=currentText(),item=geometryCase();
   if (!unlock.checked || !row || !item || textValue.value.length>200) return;
+  ++editRevision;
   if (!textEdits.has(item.id)) textEdits.set(item.id,new Map());
   const edits=textEdits.get(item.id);
   if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
@@ -1810,15 +1812,16 @@ textValue.addEventListener("input",()=>{
 });
 textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   const row=currentText(),item=geometryCase();if(!unlock.checked||!row||!item)return;
+  ++editRevision;
   const edits=editsFor(item);
   edits.delete(row.id);
   if(!edits.size)textEdits.delete(item.id);
   readText();preview.srcdoc=projection(false);
 });
-picker.addEventListener('change', () => {unlock.checked=false;update();});
+picker.addEventListener('change', () => {++editRevision;unlock.checked=false;update();});
 fieldForm.addEventListener('submit', event => event.preventDefault());
-fieldForm.addEventListener('input', update);
-fieldForm.addEventListener('reset', () => setTimeout(update, 0));
+fieldForm.addEventListener('input', () => {++editRevision;update();});
+fieldForm.addEventListener('reset', () => {++editRevision;setTimeout(update, 0);});
 preview.addEventListener('load', () => {
   const body = preview.contentDocument?.body;
   if (body) {
@@ -1840,10 +1843,12 @@ let busy = false;
 const textFile = panel.querySelector('#pdf-studio-text-file');
 textFile.addEventListener("change",async()=>{
   const file = textFile.files[0]; textFile.value="";
-  if (!file || busy) return;
+  if (!file) return;
+  if (busy) {++editRevision;status.textContent="⚠️ 処理中です。完了後にもう一度開いてください。";return;}
   if (file.size > 256*1024) {status.textContent="⚠️ TOONは256KBまでです";return;}
   busy=true;
-  const selectedBefore=picker.value;
+  const selectedBefore=picker.value, revisionBefore=editRevision;
+  status.textContent="📂 読み込み中";
   try {
     const incoming=await askToon("parse",await file.text());
     const item=config.geometries.find(row=>row.id===incoming?.id);
@@ -1865,10 +1870,14 @@ textFile.addEventListener("change",async()=>{
       values.set(field.name,field.value);field.value=prior.value;
     }
     if (JSON.stringify(incoming)!==JSON.stringify(original)) throw new Error("原本の座標または頁が一致しません");
-    if (picker.value!==selectedBefore) return;
+    if (picker.value!==selectedBefore || editRevision!==revisionBefore || !panel.isConnected) {
+      status.textContent="⚠️ 読み込み中に新しい入力または選択があったため、置き換えませんでした。";
+      return;
+    }
+    ++editRevision;
     textEdits.set(item.id,edits);
     for (const input of valuesPanelFor(item)?.querySelectorAll("input[name]")||[]) input.value=values.get(input.name)??"";
-    picker.value=item.id;textVisible.checked=true;unlock.checked=false;update();
+    picker.value=item.id;unlock.checked=false;update(); // keep the chosen PDF/HTML projection
     status.textContent="📂 文字の修正を読み込みました";
   } catch(error) {status.textContent="⚠️ "+String(error?.message??error);}
   finally {busy=false;}
@@ -1928,7 +1937,7 @@ def pdf_panel(ui):
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
         '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。各様式の第1頁では抽出した横書き文字を表示します。回転文字・第2頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
-        + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式を切り替えます。未入力の値は印刷しません。</p>'
+        + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
         + ui.switch_html("枠＋様式（項目名付き）", id="pdf-studio-text-visible", checked=True) + '</div>'
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
