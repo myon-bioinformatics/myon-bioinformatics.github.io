@@ -1987,7 +1987,7 @@ clock:
 
 #### `graph`：関係図・遷移図（矢印の太さ）
 
-`edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。
+`edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。色に意味があるときは `legend` に `{color, label}` を並べると、ふつうの凡例（節の色は点・辺の色は線）が付きます。
 
 ```toon
 graph:
@@ -2788,7 +2788,7 @@ panel:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に） |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
 | `waterfall` | `labels`・`values`（1〜64） | `title`、`measures`（`relative`・`absolute`・`total`）、`y_title`、`value_format` |
