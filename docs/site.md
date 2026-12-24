@@ -2051,7 +2051,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。ターミナルでは頭は 😃 になります。
 
 ```toon
 ui-mock:
@@ -2074,6 +2074,9 @@ ui-mock:
         - [3]: 0.35,2.66,0.3
         - [3]: 1.98,2.72,0.3
         - [3]: 4.76,1.68,0.3
+      face_colors:
+        head: "#93c5fd"
+        mouth: "#be123c"
     - kind: segments
       items[2]: 発光,カラー
       selected: 2
@@ -3000,7 +3003,7 @@ slides[2]:
 | `menu` | `items` | `selected`（何番目か） |
 | `checklist` | `items`（1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` ごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
