@@ -1,0 +1,198 @@
+schema: units-in-use/1
+sources[3]{label,commit,files,functions,names,with_unit}:
+  SSIS,a48f8ce6d573ba548b6a48272e2017fcc8cc7d6b,301,1499,3837,1491
+  FFSS,cf20465a11287ae56de2799a48d1d82e8c13efaf,284,1770,3794,959
+  Aoi,3f558064155e1eff33a030e80683eddef132ceab,282,4567,5843,202
+units[192]{unit,dim,factor,names,SSIS,FFSS,Aoi,examples}:
+  m,m,"1",413,232,156,25,a0_m altitude_m amp_x_m
+  kg,kg,"1",71,32,29,10,bead_mass_kg big_mass_kg bob_mass_kg
+  s,s,"1",170,91,62,17,T_s acceleration_time_s analytic_min_period_s
+  A,A,"1",31,18,12,1,armature_current_a current1_a current2_a
+  K,K,"1",80,47,25,8,boiling_elevation_k critical_temp_k debye_temperature_k
+  mol,mol,"1",13,9,3,1,amount_mol capacity_mol cu_deposited_mol
+  m/s,m·s⁻¹,"1",166,101,61,4,bar_speed_mps belt_speed_mps bottom_speed_mps
+  J,kg·m²·s⁻²,"1",118,51,57,10,antinode_potential_j capacitor_energy_j chemical_potential_j
+  rad/s,s⁻¹,"1",87,61,24,2,angular_freq_rad_s angular_frequency_rad_s angular_speed_rad_s
+  V,kg·m²·s⁻³·A⁻¹,"1",82,44,36,2,accelerating_voltage_v analytic_emf_v anode_v
+  rad,無次元,"1",79,41,33,5,amp_phi_rad amplitude_after_cycles_rad amplitude_rad
+  Pa,kg·m⁻¹·s⁻²,"1",62,36,17,9,amplitude_pa bulk_modulus_pa critical_pressure_pa
+  Hz,s⁻¹,"1",41,29,10,2,bandwidth_hz base_hz beat_freq_hz
+  1/s,s⁻¹,"1",38,26,9,3,cooling_constant_per_s coriolis_f_per_s decay_constant_per_s
+  W,kg·m²·s⁻³,"1",34,16,17,1,analytic_max_power_w avg_delivered_w avg_loss_w
+  N,kg·m·s⁻²,"1",33,20,12,1,accelerating_force_n closed_form_trap_force_abs_n drag_down_n
+  ohm,kg·m²·s⁻³·A⁻²,"1",28,18,8,2,dynamic_resistance_ohm impedance_ohm internal_resistance_ohm
+  m^2,m²,"1",27,16,6,5,area1_m2 area2_m2 area_m2
+  C,s·A,"1",22,11,7,4,carrier_charge_c charge1_c charge2_c
+  kg/m^3,kg·m⁻³,"1",21,14,6,1,density_kg_m3 density_kg_per_m3 fluid_density_kg_m3
+  kg*m^2,kg·m²,"1",17,11,5,1,i1_kg_m2 i2_kg_m2 i3_kg_m2
+  V/m,kg·m·s⁻³·A⁻¹,"1",14,7,5,2,amplitude_v_per_m e_field_v_m e_field_v_per_m
+  1/m,m⁻¹,"1",13,7,4,2,cells_per_m k_per_m kappa_per_m
+  m/s^2,m·s⁻²,"1",13,5,5,3,acceleration_mps2 final_net_outward_accel_mps2 g_m_s2
+  m^3,m³,"1",13,6,1,6,displaced_volume_m3 original_volume_m3 volume1_m3
+  F,kg⁻¹·m⁻²·s⁴·A²,"1",12,6,4,2,c1_f c2_f c_m_f
+  kg*m/s,kg·m·s⁻¹,"1",12,6,5,1,initial_momentum_kg_mps initial_momentum_x_kg_mps max_momentum_error_kg_mps
+  T,kg·s⁻²·A⁻¹,"1",11,6,4,1,b_field_t center_field_t edge_field_t
+  N/m,kg·s⁻²,"1",9,7,1,1,coupling_k_n_per_m k_gas_n_per_m k_n_m
+  H,kg·m²·s⁻²·A⁻²,"1",8,5,2,1,inductance1_h inductance2_h inductance_h
+  kg/mol,kg·mol⁻¹,"1",7,5,1,1,buoyant_molar_mass_kg_per_mol molar_mass_kg_mol molar_mass_kg_per_mol
+  J/kg,m²·s⁻²,"1",6,2,3,1,initial_energy_j_per_kg latent_heat_j_per_kg max_energy_error_j_per_kg
+  N*m,kg·m²·s⁻²,"1",5,2,2,1,bending_moment_nm moment_n_m torque_n_m
+  Pa*s,kg·m⁻¹·s⁻¹,"1",3,1,1,1,viscosity_pa_s
+  deg,無次元,≈0.0175,71,35,34,2,angle_deg angles_deg axis1_max_tilt_deg
+  ms,s,1/1000,29,10,3,16,canonical_report_median_ms combined_warm_ms cross_domain_query_median_ms
+  eV,kg·m²·s⁻²,801088317/5000000000000000000000000000,23,15,7,1,activation_energy_ev barrier_height_ev delta_energy_ev
+  pct,無次元,1/100,20,3,12,5,abv_percent added_percent amplitude_pct
+  g,kg,1/1000,12,1,9,2,amount_g basis_g cleaned_removed_g
+  yr,s,"31557600",8,2,5,1,age_years max_age_recovery_error_yr recovered_age_years
+  degC,K,"1",31,13,18,0,cold_c delta_temp_c final_probe_temp_c
+  J/mol,kg·m²·s⁻²·mol⁻¹,"1",18,11,7,0,activation_energy_j_per_mol delta_g0_j_mol delta_g_fold_j_mol
+  J/K,kg·m²·s⁻²·K⁻¹,"1",15,7,8,0,c1_j_per_k c2_j_per_k c_v_j_per_k
+  W/m^2,kg·s⁻³,"1",15,9,6,0,absorbed_flux_w_m2 absorbed_solar_w_m2 dissipation_w_m2
+  m^2/s,m²·s⁻¹,"1",15,10,5,0,circulation_m2_s diffusion_coeff_m2_s diffusivity_m2_s
+  m^3/s,m³·s⁻¹,"1",10,4,6,0,cooling_m3_s exact_flow_rate_m3_s flow_error_m3_s
+  Wb,kg·m²·s⁻²·A⁻¹,"1",9,3,6,0,flux_11_wb flux_quantum_wb flux_wb
+  kg*m^2/s,kg·m²·s⁻¹,"1",8,5,3,0,angular_momentum_z_kg_m2_s l1_kg_m2_s l2_kg_m2_s
+  m^3/mol,m³·mol⁻¹,"1",7,3,4,0,b_m3_per_mol critical_molar_volume_m3_per_mol molar_volume_m3_per_mol
+  A/m^2,m⁻²·A,"1",6,4,2,0,anodic_current_a_m2 cathodic_current_a_m2 exchange_current_a_m2
+  J/(kg*K),m²·s⁻²·K⁻¹,"1",6,3,0,3,specific_heat1_j_per_kg_k specific_heat2_j_per_kg_k specific_heat_j_per_kg_k
+  J/(mol*K),kg·m²·s⁻²·K⁻¹·mol⁻¹,"1",5,4,0,1,cv_j_mol_k delta_s_j_mol_k delta_s_j_per_mol_k
+  K/m,m⁻¹·K,"1",5,4,1,0,dry_adiabatic_lapse_k_m lapse_rate_dt_dz_k_m lapse_rate_k_per_m
+  W/K,kg·m²·s⁻³·K⁻¹,"1",5,3,2,0,conductance_w_k conductance_w_per_k radiative_conductance_w_per_k
+  mg/mL,kg·m⁻³,"1",5,4,1,0,plasma_conc_mg_ml plasma_glucose_mg_ml urine_conc_mg_ml
+  mol/kg,kg⁻¹·mol,"1",5,2,3,0,final_ionic_strength_mol_kg ionic_strength_mol_kg molality_mol_kg
+  1/K,K⁻¹,"1",4,3,0,1,linear_coefficient_per_k thermal_expansivity_per_k volume_coefficient_per_k
+  1/m^3,m⁻³,"1",4,2,2,0,carrier_density_per_m3 electron_density_m3
+  S,kg⁻¹·m⁻²·s³·A²,"1",4,2,2,0,dynamic_conductance_s g_l_s g_m_s
+  kg/(m*s),kg·m⁻¹·s⁻¹,"1",4,1,3,0,ekman_mass_transport_kg_m_s mass_transport_x_kg_m_s mass_transport_y_kg_m_s
+  mEq/L,m⁻³·mol,"1",4,2,2,0,dissolved_co2_meq_l final_hco3_meq_l hco3_meq_l
+  J*s,kg·m²·s⁻¹,"1",3,1,2,0,final_uncertainty_product_j_s uncertainty_product_j_s
+  J/T,m²·A,"1",3,2,1,0,bohr_magneton_j_t magnetic_moment_j_per_t
+  Pa/m,kg·m⁻²·s⁻²,"1",3,1,2,0,final_pressure_gradient_pa_m pressure_gradient_pa_m
+  W/(m*K),kg·m·s⁻³·K⁻¹,"1",3,2,0,1,conductivity_w_m_k conductivity_w_per_m_k
+  mmol/L,m⁻³·mol,"1",3,1,2,0,c_plasma0_mmol_per_l plasma_urea_mmol_per_l
+  1/(Pa*s),kg⁻¹·m·s,"1",2,1,1,0,k_ads_per_pa_s
+  1/m^2,m⁻²,"1",2,1,1,0,gradient_alpha_per_m2
+  C/m,m⁻¹·s·A,"1",2,1,0,1,linear_density_c_per_m
+  C/m^2,m⁻²·s·A,"1",2,1,0,1,surface_density_c_per_m2
+  J/(m^2*K),kg·s⁻²·K⁻¹,"1",2,1,1,0,heat_capacity_j_per_m2_k
+  N*m/rad,kg·m²·s⁻²,"1",2,1,1,0,torsion_k_nm_per_rad
+  Pa*m^6/mol^2,kg·m⁵·s⁻²·mol⁻²,"1",2,1,1,0,a_pa_m6_per_mol2
+  W/m^3,kg·m⁻¹·s⁻³,"1",2,1,1,0,radiogenic_heat_w_m3 spectral_exitance_w_m3
+  kg/s,kg·s⁻¹,"1",2,1,1,0,burn_rate_kg_s
+  m^3/s^2,m³·s⁻²,"1",2,1,1,0,mu_m3_s2
+  ohm*m,kg·m³·s⁻³·A⁻²,"1",2,1,0,1,resistivity_ohm_m
+  mmHg,kg·m⁻¹·s⁻²,26664477483/200000000,32,21,11,0,alveolar_pco2_mmhg alveolar_po2_mmhg arterial_po2_mmhg
+  mol/L,m⁻³·mol,"1000",28,16,12,0,a_in0_mol_l a_in_mol_l added_base_mol_l
+  L,m³,1/1000,25,7,18,0,acid_volume_l base_volume_l blood_l
+  nm,m,1/1000000000,24,22,2,0,coordinates_nm distance_nm lattice_d_nm
+  nM,m⁻³·mol,1/1000000,23,16,7,0,bound_complex_nm bound_ligand_nm c0_nm
+  ns,s,1/1000000000,23,2,0,21,after_ns before_ns budget_preparation_ns
+  L/min,m³·s⁻¹,1/60000,18,7,11,0,aeration_l_per_min alveolar_ventilation_l_min cardiac_output_l_min
+  M,m⁻³·mol,"1000",18,11,7,0,a_minus_m acid_conc_m base_conc_m
+  mg,kg,1/1000000,18,10,8,0,amount_mg central_mg dose_mg
+  mV,kg·m²·s⁻³·A⁻¹,1/1000,16,9,7,0,end_voltage_mv final_pmf_mv half_activation_mv
+  angstrom,m,1/10000000000,15,14,0,1,anchor_max_error_angstrom bin_angstrom bond_max_deviation_angstrom
+  kJ/(mol*nm),kg·m·s⁻²·mol⁻¹,"1000000000000",12,11,0,1,abs_tol_kj_mol_nm absolute_error_kj_mol_nm analytic_kj_mol_nm
+  mL,m³,1/1000000,12,3,9,0,dead_space_ml equivalence_v_base_ml max_v_base_ml
+  1/h,s⁻¹,1/3600,11,8,3,0,alpha_per_h beta_per_h dilution_rate_per_h
+  kJ/mol,kg·m²·s⁻²·mol⁻¹,"1000",11,8,0,3,delta_g_h_kj_mol energy_abs_tol_kj_mol energy_kj_mol
+  h,s,"3600",9,5,4,0,duration_h foucault_period_h initial_half_life_h
+  mg/min,kg·s⁻¹,1/60000000,9,5,4,0,excreted_mg_min filtered_load_mg_min final_excreted_mg_min
+  1/min,s⁻¹,1/60,6,3,3,0,glucose_effectiveness_per_min hr_bpm medullary_return_rate_per_min
+  cm,m,1/100,6,5,1,0,depth_cm distance_cm lead_half_value_cm
+  km,m,"1000",6,2,4,0,echo_200us_km printed_ranges_km printed_unambiguous_range_km
+  mmol/min,s⁻¹·mol,1/60000,6,5,1,0,excretion_rate_mmol_per_min filtered_load_mmol_per_min medullary_recycle_flux_mmol_per_min
+  us,s,1/1000000,6,3,0,3,delay_us duration_us printed_delays_us
+  1/d,s⁻¹,1/86400,5,4,1,0,beta_per_day gamma_per_day initial_growth_rate_per_day
+  kPa,kg·m⁻¹·s⁻²,"1000",5,3,2,0,final_total_pressure_kpa p_star_a_kpa p_star_b_kpa
+  mL/dL,無次元,1/100,5,2,3,0,o2_capacity_ml_per_dl o2_content_ml_per_dl o2_extracted_ml_per_dl
+  pA,A,1/1000000000000,3,1,2,0,channel_current_pa final_channel_current_pa
+  mg*h,kg·s,9/2500,2,1,1,0,auc_mg_h auc_total_mg_h
+  mM,m⁻³·mol,"1",14,14,0,0,apparent_km_mm bicarbonate_mm cl_in_mm
+  rad/s^2,s⁻²,"1",6,6,0,0,omega1_dot_rad_s2 omega2_dot_rad_s2 omega3_dot_rad_s2
+  g/L,kg·m⁻³,"1",4,4,0,0,ks_g_l s_in_g_l steady_biomass_g_l
+  1/Pa,kg⁻¹·m·s²,"1",3,3,0,0,equilibrium_constant_per_pa k_ads_a_per_pa k_ads_b_per_pa
+  J/m^3,kg·m⁻¹·s⁻²,"1",3,3,0,0,dissipated_energy_j_m3 elastic_energy_j_m3 energy_density_j_m3
+  mM/s,m⁻³·s⁻¹·mol,"1",3,3,0,0,apparent_vmax_mm_s initial_rate_mm_s vmax_mm_s
+  J/(mol*m),kg·m·s⁻²·mol⁻¹,"1",2,2,0,0,m_f_j_mol_m m_u_j_mol_m
+  K*kg/mol,kg·K·mol⁻¹,"1",2,2,0,0,kb_k_kg_mol kf_k_kg_mol
+  degC/m,m⁻¹·K,"1",2,2,0,0,dry_lapse_c_per_m moist_lapse_c_per_m
+  1/(kg*m/s^2),kg⁻¹·m⁻¹·s²,"1",1,1,0,0,normal_per_kg_mps2
+  1/(m*s),m⁻¹·s⁻¹,"1",1,1,0,0,rate_const_per_m_s
+  1/rad,無次元,"1",1,0,1,0,px_per_rad
+  1/s^2,s⁻²,"1",1,1,0,0,n_squared_per_s2
+  A/s,s⁻¹·A,"1",1,0,1,0,self_di_dt_a_s
+  C*m,m·s·A,"1",1,1,0,0,dipole_c_m
+  C/kg,kg⁻¹·s·A,"1",1,1,0,0,specific_charge_c_kg
+  F/m,kg⁻¹·m⁻³·s⁴·A²,"1",1,0,1,0,permittivity_f_per_m
+  J/m^2,kg·s⁻²,"1",1,0,1,0,max_energy_error_j_per_m2
+  J/m^4,kg·m⁻²·s⁻²,"1",1,1,0,0,quartic_j_per_m4
+  N*m*s,kg·m²·s⁻¹,"1",1,1,0,0,viscous_load_n_m_s
+  N*m/A,kg·m²·s⁻²·A⁻¹,"1",1,1,0,0,motor_constant_n_m_a
+  N*m^2,kg·m³·s⁻²,"1",1,1,0,0,flexural_rigidity_nm2
+  N*s/m,kg·s⁻¹,"1",1,1,0,0,damping_c_n_s_m
+  Pa^2,kg²·m⁻²·s⁻⁴,"1",1,1,0,0,pressure_rms2_pa2
+  S/m,kg⁻¹·m⁻³·s³·A²,"1",1,1,0,0,conductivity_s_m
+  T/s,kg·s⁻³·A⁻¹,"1",1,1,0,0,avg_b_rate_t_s
+  V/K,kg·m²·s⁻³·A⁻¹·K⁻¹,"1",1,1,0,0,seebeck_coeff_v_k
+  W/(m^3*sr),kg·m⁻¹·s⁻³,"1",1,1,0,0,spectral_radiance_w_m3_sr
+  W/kg,m²·s⁻³,"1",1,1,0,0,mass_specific_rate_w_kg
+  kg/m,kg·m⁻¹,"1",1,1,0,0,drag_coeff_kg_m
+  kg/m^2,kg·m⁻²,"1",1,0,1,0,column_mass_kg_per_m2
+  kg^2*m^4/s^2,kg²·m⁴·s⁻²,"1",1,1,0,0,l_squared_kg2_m4_s2
+  m^2/(V*s),kg⁻¹·s²·A,"1",1,1,0,0,ionic_mobility_m2_v_s
+  m^2/kg,kg⁻¹·m²,"1",1,1,0,0,opacity_m2_kg
+  m^2/s^2,m²·s⁻²,"1",1,1,0,0,velocity_rms2_m2_s2
+  m^2/sr,m²,"1",1,1,0,0,differential_cross_section_m2_per_sr
+  m^3/C,m³·s⁻¹·A⁻¹,"1",1,1,0,0,hall_coefficient_m3_per_c
+  mol/m^3,m⁻³·mol,"1",1,1,0,0,molarity_mol_per_m3
+  rad/m,m⁻¹,"1",1,1,0,0,wavenumber_rad_m
+  kW,kg·m²·s⁻³,"1000",5,0,5,0,compressor_kw load_iso_kw load_jis_kw
+  mL/min,m³·s⁻¹,1/60000000,5,5,0,0,clearance_ml_min gfr_ml_min glucose_clearance_ml_min
+  MW,kg·m²·s⁻³,"1000000",4,0,4,0,feed_pump_mw q_in_mw q_mw
+  atm,kg·m⁻¹·s⁻²,"101325",4,4,0,0,kp_atm p_product_atm p_reactant_atm
+  1/yr,s⁻¹,1/31557600,3,3,0,0,decay_constant_per_yr growth_rate_per_yr initial_rate_per_yr
+  GeV,kg·m²·s⁻²,801088317/5000000000000000000,3,0,3,0,M_H_GEV M_W_GEV M_Z_GEV
+  fmol/mL,m⁻³·mol,1/1000000000,3,0,3,0,basal_loss_fmol_per_ml fmol_per_ml mirna_loss_fmol_per_ml
+  mg/L,kg·m⁻³,1/1000,3,3,0,0,c0_mg_l km_mg_l target_conc_mg_l
+  min,s,"60",3,0,3,0,duration_min dye_lap_min time_min
+  mmol,mol,1/1000,3,0,3,0,excreted_urea_mmol m_medulla0_mmol medulla_urea_mmol
+  um,m,1/1000000,3,3,0,0,decay_length_um position_um threshold_position_um
+  1/ms,s⁻¹,"1000",2,2,0,0,alpha_n_per_ms beta_n_per_ms
+  d,s,"86400",2,0,2,0,clean_interval_days intact_mrna_postpeak_half_life_days
+  mL/L,無次元,1/1000,2,2,0,0,arterial_o2_ml_l venous_o2_ml_l
+  mM/mmHg,kg⁻¹·m⁻²·s²·mol,200000000/26664477483,2,2,0,0,co2_solubility_mm_mmhg solubility_mm_mmhg
+  mS/cm^2,kg⁻¹·m⁻⁴·s³·A²,"10",2,2,0,0,conductance_ms_cm2 g_k_max_ms_cm2
+  mg/dL,kg·m⁻³,1/100,2,2,0,0,basal_glucose_mg_dl steady_glucose_mg_dl
+  nS,kg⁻¹·m⁻²·s³·A²,1/1000000000,2,2,0,0,conductance_ns max_conductance_ns
+  u,null,null,2,2,0,0,mass1_amu mass2_amu
+  1/(nm*s),m⁻¹·s⁻¹,"1000000000",1,1,0,0,k_on_per_nm_s
+  1/MW,kg⁻¹·m⁻²·s³,1/1000000,1,0,1,0,t_h_per_mw
+  1/mL,m⁻³,"1000000",1,0,1,0,max_slope_ph_per_ml
+  1/uL,m⁻³,"1000000000",1,0,1,0,copies_per_ul
+  F/cm^2,kg⁻¹·m⁻⁴·s⁴·A²,"10000",1,1,0,0,c_m_f_per_cm2
+  L/(min*mmHg),kg⁻¹·m⁴·s,10000/79993432449,1,1,0,0,starling_slope_l_min_mmhg
+  L/(mol*cm),m²·mol⁻¹,1/10,1,1,0,0,molar_absorptivity_l_mol_cm
+  g/(L*h),kg·m⁻³·s⁻¹,1/3600,1,1,0,0,productivity_g_l_h
+  g/d,kg·s⁻¹,1/86400000,1,0,1,0,waste_load_g_per_day
+  g/mol,kg·mol⁻¹,1/1000,1,1,0,0,molar_mass_g_per_mol
+  g/s,kg·s⁻¹,1/1000,1,0,1,0,flow_g_s
+  kJ/(mol*nm^2),kg·s⁻²·mol⁻¹,"1000000000000000000000",1,1,0,0,k_kj_mol_nm2
+  kJ/(mol*rad^2),kg·m²·s⁻²·mol⁻¹,"1000",1,1,0,0,k_kj_mol_rad2
+  kW/K,kg·m²·s⁻³·K⁻¹,"1000",1,0,1,0,ua_kw_k
+  mL/(L*mmHg),kg⁻¹·m·s²,200000/26664477483,1,1,0,0,o2_solubility_ml_l_mmhg
+  mL/(dL*s),s⁻¹,1/100,1,0,1,0,unload_rate_ml_per_dl_s
+  mL/(min*mmHg),kg⁻¹·m⁴·s,10/79993432449,1,1,0,0,diffusing_capacity_ml_min_mmhg
+  mL/d,m³·s⁻¹,1/86400000000,1,0,1,0,blocked_gain_ml_per_day
+  mL/mmHg,kg⁻¹·m⁴·s²,200/26664477483,1,1,0,0,arterial_compliance_ml_mmhg
+  mL/s,m³·s⁻¹,1/1000000,1,1,0,0,mean_cardiac_output_ml_s
+  mg/(L*h),kg·m⁻³·s⁻¹,1/3600000,1,1,0,0,v_max_mg_l_h
+  mm,m,1/1000,1,0,1,0,pupil_mm
+  mmHg*min/L,kg·m⁻⁴·s⁻¹,79993432449/10000,1,1,0,0,venous_resistance_mmhg_min_l
+  mmHg*s/mL,kg·m⁻⁴·s⁻¹,26664477483/200,1,1,0,0,peripheral_resistance_mmhg_s_ml
+  nM/s,m⁻³·s⁻¹·mol,1/1000000,1,1,0,0,receptor_synthesis_nm_s
+  ohm*cm,kg·m³·s⁻³·A⁻²,1/100,1,1,0,0,r_i_ohm_cm
+  ohm*cm^2,kg·m⁴·s⁻³·A⁻²,1/10000,1,1,0,0,r_m_ohm_cm2
+  pmol,mol,1/1000000000000,1,0,1,0,total_pmol
+  t/h,kg·s⁻¹,5/18,1,0,1,0,steam_t_h
+  um^2/s,m²·s⁻¹,1/1000000000000,1,1,0,0,diffusion_um2_s
