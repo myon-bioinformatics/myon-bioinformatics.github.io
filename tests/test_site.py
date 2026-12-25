@@ -2218,7 +2218,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                         page.wait_for_function(shown + " === '🏠 Tools'")
                         entries = page.locator('#home .ui-view-index a')
                         assert entries.count() == len(PAGES.tools_places())
-                        scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+                        scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), PAGES.whole_screen(SITE))
                         assert entries.first.inner_text() == f'📝 文書生成工房 · {PAGES.centrality_note(scores["better-than-word"])}'
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()

@@ -2670,10 +2670,8 @@ def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | N
 
 
 def _link_subpage(href: str, base: str, tools: set[str], worlds: set[str]) -> str | None:
-    if href.startswith('#'):
-        return _subpage_id(href[1:], tools, worlds)
     parts = urlsplit(urljoin(base, href))
-    if parts.scheme in {'http', 'https'} and parts.netloc not in {'', 'myon-bioinformatics.github.io'}:
+    if parts.scheme not in {'http', 'https'} or parts.netloc != 'myon-bioinformatics.github.io':
         return None
     path = parts.path or '/'
     if path in {'/', '/index.html'}:
@@ -2683,48 +2681,47 @@ def _link_subpage(href: str, base: str, tools: set[str], worlds: set[str]) -> st
     return None
 
 
+def _navigation_links(page: str):
+    """Read published anchors in their owning UI view, including deferred templates."""
+    snapshot = load_module('html_snapshot', 'tools/vendor/lab/html_snapshot.py')
+    reader = snapshot.Parser()
+    reader.feed(page)
+    reader.close()
+
+    def visit(node, panel=None):
+        if node.tag in {'script', 'style', 'noscript'}:
+            return
+        if 'data-ui-view' in node.attrs:
+            panel = node.attrs.get('id') or panel
+        if node.tag == 'a' and node.attrs.get('href'):
+            yield panel, node.attrs['href']
+        # Unlike the snapshot's visible-text walk, published deferred views count.
+        for child in node.children:
+            if isinstance(child, snapshot.Node):
+                yield from visit(child, panel)
+
+    yield from visit(reader.root)
+
+
 def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[str, float]]:
     """Centrality of this site's subpages, from the links those pages publish.
 
     Nodes are the front page, the tools screen, and each tool panel. A published
     link is an edge, including a link inside a deferred tool view. ONTO computes
-    the undirected projection: degree, closeness, harmonic, betweenness, PageRank
-    and eigenvector centrality. The scores describe navigation among these pages.
+    degree as incident directed links, and closeness, harmonic, betweenness,
+    PageRank and eigenvector centrality with both link directions.
     """
-    from html.parser import HTMLParser
-
     front = _front_module()
     tools = {tool['id'] for tool in front.portal_tools()}
     worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)
     nodes = ['front', 'tools', *sorted(tools)]
 
-    class _Links(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.stack: list[str | None] = []
-            self.found: list[tuple[str | None, str]] = []
-
-        def handle_starttag(self, tag, attrs):
-            attrs = dict(attrs)
-            self.stack.append(attrs.get('id'))
-            if tag == 'a' and attrs.get('href'):
-                panel = next((item for item in reversed(self.stack) if item), None)
-                self.found.append((panel, attrs['href']))
-
-        def handle_endtag(self, tag):
-            if self.stack:
-                self.stack.pop()
-
     edges: set[tuple[str, str]] = set()
-    reader = _Links()
-    reader.feed(front_html)
-    for _panel, href in reader.found:
+    for _panel, href in _navigation_links(front_html):
         dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/', tools, worlds)
         if dest and dest != 'front':
             edges.add(('front', dest))
-    reader = _Links()
-    reader.feed(tools_html)
-    for panel, href in reader.found:
+    for panel, href in _navigation_links(tools_html):
         source = _subpage_id(panel, tools, worlds) or 'tools'
         dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/tools/', tools, worlds)
         if dest and dest != source and source in nodes and dest in nodes:
