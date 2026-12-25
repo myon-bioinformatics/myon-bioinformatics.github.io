@@ -2647,6 +2647,167 @@ def build(output: Path, root: Path = ROOT) -> None:
     _write_site(output, root, generate(root))
 
 
+def _onto_centrality():
+    """ONTO's typed graph and centrality measures, from the locked vendor copies."""
+    onto = load_module('onto', 'vendor/onto.py')
+    sys.modules['onto'] = onto
+    algorithms = load_module('graph_algorithms', 'vendor/ontolib/graph_algorithms.py')
+    return onto.Graph, algorithms
+
+
+def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | None:
+    """Map a panel id or hash to a published subpage. World internals stay with worlds."""
+    if not token or token in {'home', 'tools'}:
+        return 'tools'
+    name = token.split('?', 1)[0]
+    if name in tools:
+        return name
+    if (name in worlds or name.split('-', 1)[0] in worlds
+            or name.startswith(tuple(f'{area}-' for area in worlds))
+            or name.startswith(('cities-', 'overworld-', 'school-', 'nagoya-', 'world-'))):
+        return 'worlds'
+    return None
+
+
+def _link_subpage(href: str, base: str, tools: set[str], worlds: set[str]) -> str | None:
+    parts = urlsplit(urljoin(base, href))
+    if parts.scheme not in {'http', 'https'} or parts.netloc != 'myon-bioinformatics.github.io':
+        return None
+    path = parts.path or '/'
+    if path in {'/', '/index.html'}:
+        return 'front'
+    if path in {'/tools', '/tools/', '/tools/index.html'}:
+        return _subpage_id(parts.fragment, tools, worlds)
+    return None
+
+
+def _navigation_links(page: str):
+    """Read published anchors in their owning UI view, including deferred templates."""
+    snapshot = load_module('html_snapshot', 'tools/vendor/lab/html_snapshot.py')
+    reader = snapshot.Parser()
+    reader.feed(page)
+    reader.close()
+
+    def visit(node, panel=None):
+        if node.tag in {'script', 'style', 'noscript'}:
+            return
+        if 'data-ui-view' in node.attrs:
+            panel = node.attrs.get('id') or panel
+        if node.tag == 'a' and node.attrs.get('href'):
+            yield panel, node.attrs['href']
+        # Unlike the snapshot's visible-text walk, published deferred views count.
+        for child in node.children:
+            if isinstance(child, snapshot.Node):
+                yield from visit(child, panel)
+
+    yield from visit(reader.root)
+
+
+def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[str, float]]:
+    """Centrality of this site's subpages, from the links those pages publish.
+
+    Nodes are the front page, the tools screen, and each tool panel. A published
+    link is an edge, including a link inside a deferred tool view. ONTO computes
+    degree as incident directed links, and closeness, harmonic, betweenness,
+    PageRank and eigenvector centrality with both link directions.
+    """
+    front = _front_module()
+    tools = {tool['id'] for tool in front.portal_tools()}
+    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)
+    nodes = ['front', 'tools', *sorted(tools)]
+
+    edges: set[tuple[str, str]] = set()
+    for _panel, href in _navigation_links(front_html):
+        dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/', tools, worlds)
+        if dest and dest != 'front':
+            edges.add(('front', dest))
+    for panel, href in _navigation_links(tools_html):
+        source = _subpage_id(panel, tools, worlds) or 'tools'
+        dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/tools/', tools, worlds)
+        if dest and dest != source and source in nodes and dest in nodes:
+            edges.add((source, dest))
+
+    Graph, algorithms = _onto_centrality()
+    graph = Graph()
+    for node in nodes:
+        graph.add(node, 'Page')
+    for left, right in sorted(edges):
+        graph.link(left, 'links', right)
+    pagerank = algorithms.pagerank(graph, direction='both')
+    eigenvector = algorithms.eigenvector_centrality(graph, direction='both')
+    if not pagerank['converged'] or not eigenvector['converged']:
+        raise ValueError('page centrality did not converge')
+    measured = {
+        'degree': algorithms.degree_centrality(graph, direction='both'),
+        'closeness': algorithms.closeness_centrality(graph, direction='both'),
+        'harmonic': algorithms.harmonic_centrality(graph, direction='both'),
+        'betweenness': algorithms.betweenness_centrality(graph, direction='both'),
+        'pagerank': pagerank['scores'],
+        'eigenvector': eigenvector['scores'],
+    }
+    return {node: {name: float(scores[node]) for name, scores in measured.items()} for node in nodes}
+
+
+def _centrality_number(score: float) -> str:
+    return f'{score:.3f}'.rstrip('0').rstrip('.')
+
+
+def centrality_parts(scores: dict[str, float]) -> tuple[str, ...]:
+    betweenness = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.')
+    return (
+        f'次数 {_centrality_number(scores["degree"])}',
+        f'近接 {_centrality_number(scores["closeness"])}',
+        f'調和 {_centrality_number(scores["harmonic"])}',
+        f'媒介 {betweenness}',
+        f'ページランク {_centrality_number(scores["pagerank"])}',
+        f'固有 {_centrality_number(scores["eigenvector"])}',
+    )
+
+
+def centrality_note(scores: dict[str, float]) -> str:
+    return ' · '.join(centrality_parts(scores))
+
+
+def centrality_markup(scores: dict[str, float]) -> str:
+    """The same note, with each measure kept whole so a narrow line breaks between measures."""
+    return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
+
+
+def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
+    """The tools screen with each deferred view file put back, the links a visitor can follow."""
+    base = posixpath.dirname(SHELL_PAGE)
+
+    def restore(found: re.Match[str]) -> str:
+        name = posixpath.normpath(posixpath.join(base, html.unescape(found[1])))
+        return '<template>' + files[name].decode('utf-8') + '</template>'
+
+    return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
+
+
+def bind_page_centrality(front_html: str, tools_html: str, published_html: str | None = None) -> tuple[str, str]:
+    """Write each tool subpage's centrality beside the buttons that open it."""
+    scores = measure_page_centrality(front_html, published_html or tools_html)
+    front = _front_module()
+    for card in front.PORTAL:
+        href = card['links'][0][1]
+        page = href.partition('#')[2]
+        markup = centrality_markup(scores[page])
+        needle = f'<a class="ui-console" href="{href}">'
+        start = front_html.find(needle)
+        if start < 0:
+            raise ValueError(f'missing tool console for {href}')
+        end = front_html.find('</a>', start)
+        if end < 0 or front_html[end + 4:end + 28].startswith('<small class="ui-console-text"'):
+            raise ValueError(f'tool console text is already bound for {href}')
+        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{markup}</small>' + front_html[end + 4:]
+        old = f'href="#{page}">{html.escape(card["title"])}</a>'
+        new = f'href="#{page}">{html.escape(card["title"])} · {markup}</a>'
+        if old not in tools_html:
+            raise ValueError(f'missing home button for {page}')
+        tools_html = tools_html.replace(old, new, 1)
+    return front_html, tools_html
+
+
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
@@ -2672,6 +2833,10 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
+    shell_html = payload[SHELL_PAGE].decode('utf-8')
+    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), shell_html, published_tools_html(shell_html, payload))
+    payload['index.html'] = ui.stamp_page_size(front_html).encode('utf-8')
+    payload[SHELL_PAGE] = ui.stamp_page_size(tools_html).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():

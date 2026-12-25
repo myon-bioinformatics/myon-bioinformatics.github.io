@@ -97,6 +97,39 @@ def test_load_module_absolute_path():
     assert hasattr(html_snapshot, 'Parser')
 
 
+def test_page_centrality_keeps_link_ownership_through_nested_and_deferred_markup(monkeypatch):
+    from types import SimpleNamespace
+
+    tools = {'alpha', 'beta', 'gamma'}
+    monkeypatch.setattr(assets, '_front_module', lambda: SimpleNamespace(
+        portal_tools=lambda: [{'id': name} for name in tools]))
+    load = assets.load_module
+    monkeypatch.setattr(assets, 'load_module', lambda name, path: SimpleNamespace(SPACES={})
+                        if name == 'world_shell' else load(name, path))
+
+    front = '<a href="#tools">same front page</a><a href="/tools/">Tools</a>'
+    shell = (
+        '<section id="alpha" data-ui-view><template><div id="nested"><input>'
+        '<a id="link" href="#beta">beta</a><img src="x"/><a href="#gamma">gamma</a>'
+        '<a href="https://elsewhere.example/tools/#beta">external</a>'
+        '<a href="javascript:/tools/#beta">not navigation</a></div></template></section>'
+        '<section id="beta" data-ui-view><a href="#alpha">back</a></section>'
+        '<a href="#gamma">shell link</a>'
+    )
+    assert list(assets._navigation_links(shell)) == [
+        ('alpha', '#beta'), ('alpha', '#gamma'),
+        ('alpha', 'https://elsewhere.example/tools/#beta'),
+        ('alpha', 'javascript:/tools/#beta'), ('beta', '#alpha'), (None, '#gamma'),
+    ]
+    scores = assets.measure_page_centrality(front, shell)
+    assert {name: row['degree'] for name, row in scores.items()} == {
+        'front': 1, 'tools': 2, 'alpha': 3, 'beta': 2, 'gamma': 2,
+    }
+    assert assets._link_subpage('#tools', 'https://myon-bioinformatics.github.io/', tools, set()) == 'front'
+    assert assets._link_subpage('javascript:/tools/#beta', 'https://myon-bioinformatics.github.io/tools/', tools, set()) is None
+    assert assets._link_subpage('//elsewhere.example/tools/#beta', 'https://myon-bioinformatics.github.io/tools/', tools, set()) is None
+
+
 def test_load_module_not_found():
     with pytest.raises(FileNotFoundError) as exc_info:
         load_module('nonexistent', 'tools/vendor/nonexistent.py')
@@ -603,7 +636,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         *(path for path, _ in load_module('fixture_rich_markdown_simulations', 'tools/rich_markdown.py').simulation_entries()),
         'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
-        'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
+        'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
@@ -612,6 +645,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
+        'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
