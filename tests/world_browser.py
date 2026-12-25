@@ -6,7 +6,6 @@
 Invoked explicitly by the browser CI job; missing Playwright/browser is an error. PSWB_CHROME may name a local Chrome.
 """
 from contextlib import ExitStack
-import importlib.util
 from pathlib import Path
 import sys
 import tempfile
@@ -22,6 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine and the specs)
 from world_shell import SPACES  # noqa: E402  (route → (spec, label): the seven areas)
 import pysaiyanweboo as ui  # noqa: E402  (the pinned web UI: the tool page's chrome and add_part)
+from scripts.cli_support import load_module  # noqa: E402  (world.py put the repository root on sys.path)
 
 # What each area shows once a player is picked, beyond the player itself (the games' HUDs).
 HUD = {"world": ".ui-rpg-hud", "london": ".ui-rpg-hud", "paris": ".ui-rescue-hud", "osaka": ".ui-detective-hud", "nagoya": "[data-rpg-fame-btn]"}
@@ -52,9 +52,7 @@ class AreaTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
-        pages = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(pages)
+        pages = load_module("project_pages", "scripts/project_pages.py")
         site = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="portfolio-world-", ignore_cleanup_errors=True)))
         pages.stage(site)
         cls.server_url = cls.enterClassContext(serve_static(site))
