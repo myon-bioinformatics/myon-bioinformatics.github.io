@@ -926,6 +926,58 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         assert lyrics.evaluate("el => el.matches(':placeholder-shown')")
         expect(page.locator("iframe:visible")).to_have_count(0)
         assert not tone_requests
+        # The complete mock selection is a presentation preference, not another song/editor/player.
+        root = page.locator('[data-ui-design-scope="listen-compose"]')
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        choice = settings.locator('[data-chrome-choice="listen-compose-design"]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#listen-compose-design-choice")).to_be_hidden()
+        page.evaluate("""() => {
+          window.musicFixedNodes = [...document.querySelectorAll(
+            '#composition,[data-listen-preview],#song-timeline,[data-track-id],#song-lyrics,#song-sample-rec,#song-cochlea-canvas,#song-open-toon,[data-listen-preview] audio')];
+        }""")
+        lyrics.fill("編集確認")
+        lyrics.focus()
+        lyrics.press("End")
+        lyrics.press("Space")
+        lyrics.press("Shift+ArrowLeft")
+        selection = lyrics.evaluate("el=>[el.selectionStart,el.selectionEnd]")
+        lyrics.evaluate("el=>{window.musicBlur=0;el.addEventListener('blur',()=>window.musicBlur++)}")
+        for design in ("editing", "standard"):
+            root.locator("#listen-compose-design-choice").evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+            expect(root).to_have_attribute("data-ui-design", design)
+            expect(lyrics).to_be_focused()
+            expect(lyrics).to_have_value("編集確認 ")
+            assert lyrics.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+            assert page.evaluate("window.musicBlur") == 0
+        lyrics.press("Control+z")
+        expect(lyrics).to_have_value("編集確認")
+        lyrics.fill("")
+        for theme in ("github-like", "modern"):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            standard_gap = page.evaluate("getComputedStyle(document.documentElement).fontSize")
+            for design, gap, label in (("standard", standard_gap, "▶ 再生"), ("editing", "24px", "再生")):
+                choice.select_option(design)
+                expect(root).to_have_attribute("data-ui-design", design)
+                expect(melody).to_have_text(label)
+                expect(melody).to_have_attribute("aria-label", "▶ 再生")
+                assert track_grid.evaluate("el=>getComputedStyle(el).columnGap") == gap
+                assert root.locator("[data-ui-design-workspace] > [data-ui-design-region]").evaluate_all("els=>els.map(e=>e.dataset.uiDesignRegion)") == ["composer","listening"]
+                assert page.evaluate("""() => {
+                    const current = [...document.querySelectorAll(
+                      '#composition,[data-listen-preview],#song-timeline,[data-track-id],#song-lyrics,#song-sample-rec,#song-cochlea-canvas,#song-open-toon,[data-listen-preview] audio')];
+                    return current.length === window.musicFixedNodes.length && current.every((el,i)=>el===window.musicFixedNodes[i]);
+                }""")
+                expect(bpm).to_have_value("120")
+                bpm.focus()
+                bpm.press("Tab")
+                expect(order).to_be_focused()
+                assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+        if settings.evaluate("el=>el.open"):
+            settings.locator(":scope > summary").click()
+        # Continue the existing playback/stop test in the alternate presentation.
         for index, text in enumerate(("A4 C5 E5", "", "", "")):      # one track sounds; an empty one is silent
             tracks.nth(index).fill(text)
         melody.click()
@@ -2855,6 +2907,14 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(editor.locator("#song-status")).to_have_text("💾 song.toon")
         original = Path(saved.value.path()).read_bytes()
         assert b"track-6" in original and b"#aa0000" in original
+        root = page.locator('[data-ui-design-scope="listen-compose"]')
+        root.locator("#listen-compose-design-choice").evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "editing")
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as alternate:
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
+        assert alternate.value.suggested_filename == "song.toon"
+        assert Path(alternate.value.path()).read_bytes() == original
         editor.locator("#song-open-toon").set_input_files(
             {"name": "tracks.toon", "mimeType": "text/plain", "buffer": original.replace(b"track-7", b"track-8")}
         )

@@ -1,5 +1,6 @@
 """The music mount needs the listen panel alone; no other tool's page is read or changed."""
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -139,6 +140,47 @@ class CompositionMountTests(unittest.TestCase):
         self.assertTrue(all(pad["note"] for pad in bank))
         with self.assertRaises(ValueError):
             music.sound_bank({})
+
+    def test_live_music_design_mount_preserves_fixed_regions(self):
+        import pysaiyanweboo as ui
+        from scripts import listen_lab
+        from html.parser import HTMLParser
+        from unittest.mock import patch
+
+        # This mounts the real UI without generating or playing any audio.
+        doc = listen_lab.listen_document(ui, {"rate": 8000, "clips": []})
+        panels = {LISTEN: (doc.encode(), None)}
+        self.assertTrue(music.attach_music_view(panels))
+        self.assertFalse(music.attach_music_view(panels))
+        class Regions(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.regions, self.labels, self.spec = [], {}, None
+            def handle_starttag(self, tag, attrs):
+                row = dict(attrs)
+                if row.get("data-ui-design-scope") == "listen-compose":
+                    self.spec = json.loads(row["data-music-design"])
+                if "data-ui-design-region" in row:
+                    self.regions.append((row["data-ui-design-region"], "data-ui-design-live" in row))
+                if "data-ui-design-iconic" in row:
+                    self.labels[row.get("id", tag)] = (row["data-ui-design-iconic"], row["data-ui-design-words"])
+        result = Regions()
+        result.feed(panels[LISTEN][0].decode())
+        self.assertEqual(result.regions, [("composer", True), ("listening", True)])
+        self.assertEqual(result.spec["regions"], ["composer", "listening"])
+        self.assertEqual(result.spec["movable"], [])
+        self.assertEqual(result.spec["default"], "standard")
+        self.assertEqual([p["labels"] for p in result.spec["presets"]], ["iconic", "words"])
+        self.assertEqual(result.labels["song-play"], ("▶ 再生", "再生"))
+        self.assertEqual(result.labels["song-stop"], ("■ 停止", "停止"))
+        self.assertEqual(result.labels["summary"], ("🎧 試聴する", "試聴する"))
+        self.assertNotIn("song-sample-rec", result.labels)
+        js = music.audition_js("https://runtime.example/pyodide/")
+        self.assertIn("bindDesignPresets(home", js)
+        self.assertEqual(js.count("createAudioPlayer("), 1)
+        with patch.object(listen_lab._rm, "app_layout", return_value={"workspace": ["listening", "composer"]}):
+            with self.assertRaisesRegex(ValueError, "retain their order"):
+                listen_lab.listen_document(ui, {"rate": 8000, "clips": []})
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]

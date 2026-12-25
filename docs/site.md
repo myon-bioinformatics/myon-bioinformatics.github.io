@@ -5436,10 +5436,35 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
+⚙️ 画面デザインで標準と編集優先を切り替えられます。トラックと試聴カードの幅・間隔・文字ラベルだけが変わり、入力、再生、録音、保存形式は共通です。
+
 歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
+layout:
+  workspace[2]: composer,listening
+design:
+  schema: pswb-design-presets/1
+  scope: listen-compose
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 18rem
+        --ui-music-clip-min: 18rem
+        --ui-music-gap: 1rem
+    - id: editing
+      label: 編集優先（広いトラック・文字ラベル）
+      labels: words
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 24rem
+        --ui-music-clip-min: 20rem
+        --ui-music-gap: 24px
 words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード

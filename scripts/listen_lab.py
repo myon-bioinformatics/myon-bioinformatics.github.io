@@ -334,7 +334,8 @@ LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,
               ".ui-studio-track-appearance input[type=text]{width:16ch;min-width:0}"
               ".ui-studio-track-appearance :is(.ui-button,.ui-input,select){min-height:48px;box-sizing:border-box}"
               ".ui-studio-track-appearance input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}"
-              ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
+              ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-clip-min,18rem),100%),1fr));gap:var(--ui-music-gap,1rem)}"
+              "[data-song-tracks].listen-grid{grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-track-min,18rem),100%),1fr))}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
               ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}"
               ".listen-piano{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:3.2rem 2.3rem;gap:2px;width:100%;max-width:28rem;margin:.5rem 0;user-select:none}"
@@ -418,6 +419,13 @@ def abbr_html(text):
 
 def listen_document(ui, document, base="../" + SITE_FOLDER):
     """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
+    manuscript = _rm.read(MANUSCRIPT)
+    layout = _rm.app_layout(manuscript, "listen-compose", "workspace")["workspace"]
+    if layout != ["composer", "listening"]:
+        raise ValueError("The live composer and listening regions must retain their order")
+    design = _rm.app_design(ui, manuscript, "listen-compose", layout, movable=(),
+                            variables=("--ui-music-track-min", "--ui-music-clip-min", "--ui-music-gap"))
+    config = html.escape(json.dumps(design["data"], ensure_ascii=False), quote=True)
     rate = document["rate"]
     sections = []
     for source in SOURCES:
@@ -427,10 +435,14 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
     intro = f'<p>{abbr_html(WORDS["intro"].format_map({"rate": rate}))}</p>'
     said = html.escape(json.dumps({"play": WORDS["play"], "stop": WORDS["stop"]}, ensure_ascii=False), quote=True)
     text = lambda name: html.escape(WORDS[name], quote=False)
-    body = (f'<main class="ui-page" id="listen-lab" data-words="{said}"><h1>{html.escape(TITLE, quote=False)}</h1>'
-            f'<details class="ui-panel listen-preview" data-listen-preview><summary>{text("open")}</summary>'
-            f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></main>')
-    return ui.render_document(title=TITLE, trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
+    body = (f'<main class="ui-page" id="listen-lab" data-words="{said}" data-music-design="{config}"{design["root"]}><h1>{html.escape(TITLE, quote=False)}</h1>'
+            + design["chooser"] + '<div data-ui-design-workspace>'
+            f'<details class="ui-panel listen-preview" data-listen-preview data-ui-design-region="listening" data-ui-design-live>'
+            f'<summary{ui.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
+            f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></div></main>')
+    chrome = ui.chrome_rows_script({"settings": design["settings"]})
+    return ui.render_document(title=TITLE, trusted_html=body + chrome + ui.module_script(LISTEN_SCRIPT),
+                              css=ui.bundled_css() + LISTEN_CSS + design["css"])
 
 
 @functools.lru_cache(maxsize=1)
