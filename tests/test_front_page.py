@@ -2290,6 +2290,39 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     snapshot = forest.locator('[data-readout]').inner_text()
     saved = forest.locator('[data-gif]').get_attribute('href')
     assert forest.locator('canvas').evaluate("el => el.width === 96 && el.height === 96")
+    # One whole design changes actual DOM order, label presentation and spacing at both widths/themes.
+    workspace = forest.locator('[data-pocket-workspace]')
+    page.evaluate("""() => {const card=document.querySelector('[data-sim=forest]');
+      window.pocketBeforeDesign={card, result:card.pocket, canvas:card.querySelector('canvas'),
+        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=frames]')};}""")
+    design = '[data-chrome-choice="simulation-design"]'
+    main = pocket.locator('main[data-pocket-design]')
+    expect(main).to_have_attribute('data-pocket-design', 'iconic')
+    expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
+    assert workspace.locator(':scope > [data-pocket-region]').evaluate_all('es => es.map(e=>e.dataset.pocketRegion)') == ['conditions','observation']
+    previous_theme = page.locator('body').get_attribute('data-ui-theme')
+    choose(page, design, 'textual')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-pocket-design', 'textual')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
+    assert workspace.locator(':scope > [data-pocket-region]').evaluate_all('es => es.map(e=>e.dataset.pocketRegion)') == ['observation','conditions']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
+    assert workspace.locator('[data-pocket-region="observation"]').bounding_box()['y'] < workspace.locator('[data-pocket-region="conditions"]').bounding_box()['y']
+    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
+    choose(page, design, 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
+    assert workspace.locator(':scope > [data-pocket-region]').evaluate_all('es => es.map(e=>e.dataset.pocketRegion)') == ['conditions','observation']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
     choose_library(page, "simulation-case", "first-order-relaxation")
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "first-order-relaxation")
@@ -2356,6 +2389,12 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
     assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Only the design preference is kept by PSWB. A reload uses the same design for the default existing experiment.
+    choose(page, design, 'textual')
+    page.reload()
+    expect(pocket.locator('main[data-pocket-design="textual"]')).to_be_visible()
+    expect(picker).to_have_value('heat')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
 
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):

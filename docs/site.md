@@ -5009,12 +5009,13 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[13]{name,text}:
+words[14]{name,text}:
   lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
   categories,分野を選択
   experiments,実験・解説
   conditions,⚙️ 実験条件・パラメータ
   observation,📊 観測結果
+  design,🎛️ 工房デザイン
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -5023,6 +5024,22 @@ words[13]{name,text}:
   gif,💾 GIF
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
+designDefault: iconic
+designs[2]:
+  - id: iconic
+    label: A · 標準アイコン・条件先
+    labels: iconic
+    regions[2]: conditions,observation
+    vars:
+      "--ui-pocket-space": 8px
+      "--ui-pocket-card": 10rem
+  - id: textual
+    label: B · テキスト・観測先
+    labels: words
+    regions[2]: observation,conditions
+    vars:
+      "--ui-pocket-space": 14px
+      "--ui-pocket-card": 14rem
 categories[7]:
   - id: physics
     label: 🌊 物理・工学
@@ -5081,6 +5098,8 @@ params[26]{sim,name,label,value,min,max,step}:
 ```
 
 ## 🫙 槽と🚰 弁の回路
+
+⚙️ の「工房デザイン」で、標準アイコン・条件先とテキスト・観測先を切り替えられます。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
