@@ -233,7 +233,7 @@ tools[17]{id,in,title,text,text_en}:
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
   maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
-  chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage and MCP with Python and LLMs."
+  chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 シミュレーション工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
@@ -4673,7 +4673,7 @@ hints[2]{target,title,text}:
 
 # 💬 横断チャット
 
-Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を、Python と 🤖 LLM で相談します。`/help` でコマンドの一覧が出ます。
+Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を、Python と 🤖 LLM で相談します。`/help` でコマンドの一覧が出ます。
 
 ```toon
 app: chat
@@ -4689,7 +4689,7 @@ app: chat
 | 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
 | 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
 | 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる |
-| 🧯 /triage 🧭 /guide | 失敗のログを調べ、エラー名から対処の候補と横断 CI の事例を探す（/guide はモデルも通信も使わない） |
+| 🧭 /guide | エラー名や文の一部から、対処の候補と横断 CI の事例を探す（モデルも通信も使わない。エラーの文をそのまま貼っても同じ） |
 | 🤖 /ask | ページの中で動く LLM に聞く。初回だけモデルを読み込む |
 | ⌨️ もしかして | コマンドを打ち間違えると、近いものを出す |
 | 💾 📂 | やりとりの記録を JSON で保存・読み込み |
@@ -6034,7 +6034,7 @@ hints[4]{target,title,text}:
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
 ```toon
-commands[17]:
+commands[16]:
   - name: "help"
     icon: "❓"
     args: ""
@@ -6121,12 +6121,6 @@ commands[17]:
     does: "端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）"
     book: "🧷 OLNM"
     examples[7]: "/olnm ls","/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json","/olnm sections","/olnm net"
-  - name: "triage"
-    icon: "🧯"
-    args: "LOG"
-    does: "失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）"
-    book: "🧯 失敗 · 🤖 LLM"
-    examples[1]: "/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n    import numpy\nModuleNotFoundError: No module named 'numpy'"
   - name: "guide"
     icon: "🧭"
     args: "ERROR"
@@ -6187,7 +6181,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[192]:
+words[188]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6227,17 +6221,11 @@ words[192]:
   - name: "guide_usage"
     text: "🧭 例: `/guide ImportError` · `/guide No module named yaml`"
   - name: "guide_unpublished"
-    text: "⏸ 事前生成したエラーガイドが未公開です。/triage は引き続き利用できます。"
+    text: "⏸ 事前生成したエラーガイドが未公開です。"
   - name: "guide_heading"
     text: "🧭 **以下は原因候補です。修正前に確認してください。**"
   - name: "guide_unavailable"
-    text: "⏸ エラーガイドの検証または読み込みができません（{error}）。/triage は引き続き利用できます。"
-  - name: "triage_usage"
-    text: "🧯 `/triage` の後に失敗のログ（traceback・Node のスタック・JUnit XML・Actions のログ）を貼る"
-  - name: "triage_heading"
-    text: "### 🧯 Err-o-RoadRunner triage"
-  - name: "triage_ask_hint"
-    text: "🤖 `/ask この失敗は？` で 💡 を説明（推測）"
+    text: "⏸ エラーガイドの検証または読み込みができません（{error}）。"
   - name: "index_none"
     text: "⏸ 索引なし"
   - name: "compress_length"
@@ -6422,8 +6410,6 @@ words[192]:
     text: "記録にあるファイル: {files}"
   - name: "ask_tools"
     text: "資料が足りなければ道具（{tools}）を呼んでよい。道具の結果は事実として使う。"
-  - name: "ask_triage"
-    text: "直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:"
   - name: "ask_no_tools"
     text: "道具なし"
   - name: "ask_nli_failed"

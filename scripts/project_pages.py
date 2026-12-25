@@ -1586,7 +1586,7 @@ document.addEventListener("ui-workshop-evidence", event => {
   event.preventDefault();
   python("workshop_evidence", [term, lang], {context_terms: terms}).then(value => resolve(JSON.parse(value)), reject).catch(reject);
 });
-// 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
+// 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is.
 // A chat that #chat opened by itself closes when another view shows (#620: it would cover that view); one shut and opened again,
 // talked in, stays open beside whichever tool is in view.
 let byIndex = false;
@@ -1598,8 +1598,7 @@ const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
     if (!said || step.querySelector("[data-chat-say]")) continue;   // 💬 nothing to send: no button
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = said;
-    step.querySelector(".ui-code")?.after(button); }
-  if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
+    step.querySelector(".ui-code")?.after(button); } };
 document.addEventListener("ui-chrome-view", (event) => {
   if (event.detail?.name === "chat") index(event.detail.root);
   else if (byIndex) { byIndex = false; talk.open = false; } });

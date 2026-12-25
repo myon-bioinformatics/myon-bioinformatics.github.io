@@ -112,7 +112,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 `#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
 
-🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
+🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
 <!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
@@ -124,7 +124,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🧊 3D工房 | 頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#model-studio) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
 | 🪄 シミュレーション工房 | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
@@ -392,7 +392,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/find`・`/show`・`/guide`・`/triage`）は `docs/site.md` の 💬 横断チャットのコマンドのページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/find`・`/show`・`/guide`）は `docs/site.md` の 💬 横断チャットのコマンドのページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |

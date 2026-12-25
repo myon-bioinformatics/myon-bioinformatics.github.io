@@ -4150,23 +4150,13 @@ def test_chat_mcp_takes_words_without_json_or_quotes(mcp_session):
     assert '⚖️ **pokeapi ' in say('/mcp log')                                  # 🧾 Jev's decisions on the sentences join the trace
 
 
-def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
-    """🧯 /triage runs Err-o-RoadRunner's triage on a traceback, a JUnit XML or an Actions log, without the facts of the machine
-    it runs on (they would describe the page), and /ask gets the facts and hints."""
-    monkeypatch.setitem(CHAT._STATE, 'triage', None)
-    reply = CHAT.respond("/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n"
-                         "ModuleNotFoundError: No module named 'numpy'", index={})
-    assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
-    assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
-    junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
-                         '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
-    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[💬 横断チャット](#chat)' not in junit
-    system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
-    assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
-    assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
-    assert '🧯' in CHAT.respond('/triage', index={})
-    monkeypatch.setitem(CHAT._STATE, 'triage', None)
-    assert '直前の 🧯 triage' not in json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
+def test_chat_has_no_triage_command_and_plain_error_text_still_reaches_the_guide(monkeypatch):
+    """🧭 /triage is gone (no command, state or words for it); an error is asked about as it is, or with /guide."""
+    assert 'triage' not in CHAT.COMMANDS and 'triage' not in CHAT._STATE and not hasattr(CHAT, 'triage_reply')
+    assert not [name for name in CHAT.WORDS if 'triage' in name]
+    assert '❓' in CHAT.respond('/triage x', index={})                                       # an unknown command now
+    assert 'triage' not in json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
+    assert 'triage' not in PAGES.CHAT_JS and 'guide' in CHAT.COMMANDS
 
 
 @needs_lab
@@ -4238,7 +4228,7 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
 
 
 def test_the_chat_keeps_no_test_report_consultation():
-    """🧾 The JUnit consultation is gone from the chat: no panel, command, tool or page script for it (🧯 /triage still reads JUnit)."""
+    """🧾 The JUnit consultation is gone from the chat: no panel, command, tool or page script for it."""
     screen = shell_panel('chat')
     assert 'data-chat-report' not in screen and 'data-report-' not in screen and 'data-ui-report' not in screen
     assert 'test-results' not in CHAT.COMMANDS and 'test_results' not in CHAT.server_tools()
@@ -4431,8 +4421,7 @@ TOOL_ENGINE = """export class Wllama {
 
 
 def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
-    """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
-    (Err-o-RoadRunner), the 📇 index's 💬 button, raw HTML stays text, and
+    """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, the 📇 index's 💬 button, raw HTML stays text, and
     🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
@@ -4566,8 +4555,6 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 say(final_answer, expected)
             say('/olnm calc 6 mul 7', '42')                                  # 🧷 OLNM (olnm.py) in Pyodide
             say('/olnm show gp', 'git push')
-            say("/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\nKeyError: 'x'",
-                'python exception type: KeyError')                                    # 🧯 Err-o-RoadRunner's triage in the page
             compress = mirror and (mirror / 'talkcompress').is_dir()
             say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')

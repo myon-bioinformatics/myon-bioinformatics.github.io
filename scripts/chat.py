@@ -3,7 +3,7 @@
 
 The same file runs in CPython (tests, ``python scripts/chat.py "/flow 入力 > 圧縮 > 出力"``) and in the chat page
 (tools/chat/), where Pyodide loads it next to markdown.py (md-market), ascii_artist.py, cli_args.py,
-ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's errlib (triage) (🧯 /triage) — the commits
+ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's errlib (🧭 /guide) — the commits
 resolved in uv.lock for pyproject.toml's pages group. The vendor-locked xprobe.py owns literal text matching, and
 ``mcp_inprocess.py`` provides the local MCP session; optional Wikipedia tools,
 PokéAPI readers and Jev routing are loaded from the lab commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
@@ -212,7 +212,7 @@ POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 # ⚖️ Jev's tool families → the server's tools /ask offers ('none': no tool; another family or a low confidence: every tool)
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
-_STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
+_STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'calls': [],
           'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None}
 
 
@@ -1002,7 +1002,7 @@ def _saved_error_guide():
 
 def guide_reply(text: str, *, advice_only: bool = False) -> str:
     """🧭 Partial-word lookup, advice, and links to observed CI cases; hypotheses remain suggestions. Without advice it says how to
-    ask or why there is none — or, ``advice_only`` (/triage and plain error text), says nothing ('')."""
+    ask or why there is none — or, ``advice_only`` (plain error text), says nothing ('')."""
     why = WORDS['guide_usage']
     if text.strip():
         try:
@@ -1014,35 +1014,6 @@ def guide_reply(text: str, *, advice_only: bool = False) -> str:
         except (OSError, ImportError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
             why = WORDS['guide_unavailable'].format(error=type(exc).__name__)
     return '' if advice_only else why
-
-
-def triage_reply(text: str) -> str:
-    """🧯 Err-o-RoadRunner's triage on a pasted log: JUnit XML, a GitHub Actions log or stderr (a traceback, a Node stack, …).
-
-    Its facts about the machine that runs it (Python, environment, node / gh, lock files) would describe this page, not the
-    failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts."""
-    from errlib import triage
-    text = text.strip('\n')
-    if not text.strip():
-        return WORDS['triage_usage']
-    junit, path = [], Path(tempfile.gettempdir()) / 'junit.xml'
-    if text.lstrip().startswith(('<?xml', '<testsuite')):
-        path.write_text(text.strip(), encoding='utf-8')
-        junit = [str(path)]
-    actions = text if re.search(r'^(\S+Z )?##\[(error|group)\]', text, re.M) else None
-    runtime, triage.collect_runtime_facts = triage.collect_runtime_facts, lambda report, root: None
-    try:
-        report = triage.triage(exit_code=None, stderr_text=None if junit or actions else text, log_text=None,
-                               actions_log_text=actions, junit_paths=junit, project_root=None)
-    finally:
-        triage.collect_runtime_facts = runtime
-    tidy = lambda lines: [line.replace(f' ({path})', '') for line in lines if line.rpartition(': ')[2] != 'exit code']   # 📋 no exit code, no file
-    _STATE['triage'] = [line for line in tidy(report.lines()) if not line.startswith('NOT FOUND')]   # 🤖 for /ask: facts and hints
-    groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
-    out = [WORDS['triage_heading']] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
-    if advice := guide_reply(text, advice_only=True):
-        out.append(advice)
-    return '\n\n'.join(out + [WORDS['triage_ask_hint']])
 
 
 def abbr(name: str) -> str:
@@ -1106,8 +1077,8 @@ def ask_nli_hypotheses(text: str, fetch=None) -> str:
 
 
 def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True, lite: bool = False) -> str:
-    """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question and
-    the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
+    """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question.
+    A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
     ``trace=False`` (🔥 the page reading an /ask's start ahead) leaves the trail, the route and the 🧾 trace as they were."""
     question = _ask_question(text)
     if lite:
@@ -1133,9 +1104,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
               + lines(WORDS['ask_repo_summaries'], found['repos'])
               + lines(WORDS['ask_concepts'], found['concepts'])
               + ('\n' + _say('ask_files', files=', '.join(found['files'])) if found['files'] else '')
-              + ('\n' + _say('ask_tools', tools='・'.join(offered)) if offered else '')
-              + ('\n' + WORDS['ask_triage'] + '\n' + '\n'.join(_STATE['triage'][:16])
-                 if _STATE['triage'] else ''))
+              + ('\n' + _say('ask_tools', tools='・'.join(offered)) if offered else ''))
     return json.dumps([{'role': 'system', 'content': system}, {'role': 'user', 'content': question}], ensure_ascii=False)
 
 
@@ -1224,8 +1193,6 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         return olnm_reply(rest, index)
     if name == 'compress':
         return compress_reply(rest, fetch, commit=(index or {}).get('commits', {}).get('TalkCompress'))
-    if name == 'triage':
-        return triage_reply(text.strip()[len('/triage'):])
     if name == 'guide':
         return guide_reply(rest)
     if name == 'ask':                                   # the page answers it with wllama; here there is no model
