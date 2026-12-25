@@ -1,21 +1,13 @@
 """Song document as TOON: track order, names, voices, text, and appearance (a track's own fields over the song's; not MusicXML)."""
 from __future__ import annotations
 
-import importlib
-from pathlib import Path
+try:   # 📜 Ironmate's TOON reader and writer: the checkout's one copy (build, tests), or the one the Pyodide room mounts beside this
+    from scripts.cli_support import toon
+    dump_toon, parse_toon = toon.dump_toon, toon.parse_toon
+except ModuleNotFoundError:
+    from ironlib.json_structure import dump_toon, parse_toon
 
 
-def _beside(name, relative):
-    """A module the Pyodide room mounts beside this one, or the checkout's copy loaded by path (the build, the tests)."""
-    try:
-        return importlib.import_module(name)
-    except ImportError:
-        from scripts.cli_support import load_module   # 📦 the checkout's one sibling loader (#622)
-        return load_module("portfolio_song_" + name.replace(".", "_"), Path(__file__).resolve().parent / relative)
-
-
-_codec = _beside("ironlib.json_structure", "../vendor/ironlib/json_structure.py")   # Ironmate's TOON codec
-dump_toon, parse_toon = _codec.dump_toon, _codec.parse_toon
 def _explicit(raw):
     """🎨 PySaiyanWeBoo's checked appearance fields (the room mounts pswlib beside this; imported only when a song is read)."""
     from pswlib.element_appearance import explicit_appearance

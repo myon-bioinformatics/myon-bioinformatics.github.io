@@ -291,7 +291,7 @@ class MotionLabTests(unittest.TestCase):
                       '"video-plan.toon"', 'words.saved_plan_json'):
             self.assertIn(piece, self.player)
         self.assertIn('accept=".toon,application/json,.json"', self.page)
-        structure = _load("portfolio_json_structure_motion", "vendor/ironlib/json_structure.py")
+        from scripts.cli_support import toon as structure
         plan = {"schema": "portfolio-video-plan/1", "duration_us": 2400000,
                 "speech": [{"id": "speech-0", "label": "水位", "text": "水位を比較する, 2つ", "start_us": 0, "duration_us": 1200000},
                            {"id": "speech-1", "label": "次", "text": "次へ", "start_us": 1200000, "duration_us": 1200000}],

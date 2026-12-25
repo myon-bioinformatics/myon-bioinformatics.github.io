@@ -50,7 +50,7 @@ _SEARCH_SOURCE = (_CHAT_SOURCE.parent.parent / 'vendor/xprobe.py'
                   if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('xprobe.py'))
 xprobe = cli_args.load_vendored('xprobe', _SEARCH_SOURCE)
 # 📜 Ironmate's TOON reader (parse_toon), which finds the pinned codec (toon_format) beside its ironlib folder
-toon = cli_args.load_vendored('chat_json_structure', _CHAT_SOURCE.parent.parent / 'vendor/ironlib/json_structure.py'
+toon = cli_args.load_vendored('portfolio_toon', _CHAT_SOURCE.parent.parent / 'vendor/ironlib/json_structure.py'
                               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('ironlib') / 'json_structure.py')
 
 OWNER = 'myon-bioinformatics'

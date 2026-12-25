@@ -462,10 +462,7 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         with page.expect_download(timeout=180000) as pending:
             _studio_action(page, "save", "toon").click()
         assert pending.value.suggested_filename == "ironmate-slides.toon"
-        spec = importlib.util.spec_from_file_location(
-            "portfolio_json_structure_deck", Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py")
-        structure = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(structure)
+        from scripts.cli_support import toon as structure
         deck = structure.parse_toon(pending.value.path().read_bytes())
         assert deck["schema"] == "ironmate-slide-deck/1" and deck["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
         deck["slides"][0]["layers"][0]["text"] = "Imported fixture title"
@@ -1352,10 +1349,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         with page.expect_download() as download:   # 📜 a TOON original, written by Ironmate's dump_toon in the same room
             save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ TOON").click()
         assert download.value.suggested_filename == "mesh3d.toon"
-        spec = importlib.util.spec_from_file_location(
-            "portfolio_json_structure_model", Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py")
-        structure = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(structure)
+        from scripts.cli_support import toon as structure
         assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
         assert len(toon_sources) == 1
         for bad, message in (("type: mesh3d\nx[3]: 0,1", "有効な三角形"),

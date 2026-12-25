@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from osaka_guide import build, markdown
 from world import example_data
-from scripts.cli_support import load_module
+from scripts.cli_support import toon
 
-parse_toon = load_module("test_osaka_guide_json_structure", "vendor/ironlib/json_structure.py").parse_toon
+parse_toon = toon.parse_toon
 
 
 def city():

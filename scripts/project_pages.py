@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # file finds it however the caller loaded it (by path, as a script, or as scripts.project_pages).
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts.cli_support import load_module
+from scripts.cli_support import load_module, toon   # 📜 toon: Ironmate's TOON reader and writer
 
 
 @functools.cache
@@ -1082,7 +1082,7 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_onl
                     continue
                 base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
                 # 📜 the guide's TOON original at the pinned commit, through Ironmate's parse_toon
-                spec = _chat().toon.parse_toon(fetch(base + 'docs/guide.page.toon', 2 * 1024 * 1024, 'text/plain').decode('utf-8'))
+                spec = toon.parse_toon(fetch(base + 'docs/guide.page.toon', 2 * 1024 * 1024, 'text/plain').decode('utf-8'))
                 images = _guide_gifs(spec)
                 entries = []
                 for image in images:
@@ -1774,9 +1774,8 @@ def chat_sources() -> dict[str, str]:
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
                'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
-               'toon-contracts.toon': chat.toon.dump_toon(toon_contracts()),  # graph-derived provider facts
-               **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
-               'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
+               'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
+               **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
     for name in chat.MODULES:
         if '.' not in name:
             sources[f'{name}.py'] = Path(importlib.util.find_spec(name).origin).read_text(encoding='utf-8')
@@ -2455,7 +2454,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
     from importlib.resources import files
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
-               for name in ('json_structure', 'page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
+               for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
             **_rich().toon_sources(root)}
 
 
