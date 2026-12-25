@@ -1225,12 +1225,18 @@ def answer(text, digits=15, steps=False):
 
     末尾に単位のある名前（length_m）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
     例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。"""
-    reg, text = Reg(), str(text).strip()
+    expr = text.strip() if isinstance(text, str) else ''
     try:
-        if not 1 <= digits <= 1000:
-            raise CalcError('digits は 1..1000 が必要')
+        if not isinstance(text, str):
+            raise CalcError('text は文字列が必要')
+        if type(digits) is not int or not 1 <= digits <= 1000:
+            raise CalcError('digits は 1..1000 の整数が必要')
+        if type(steps) is not bool:
+            raise CalcError('steps は真偽値が必要')
+        text = expr
         if not text:
             raise CalcError('式がない')
+        reg = Reg()
         named = re.fullmatch(r'[^\W\d]\w*', text) and name_unit(text)
         try:
             named = named and not reg.unit(text)
@@ -1238,7 +1244,7 @@ def answer(text, digits=15, steps=False):
             pass
         lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps)
     except CalcError as e:
-        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': text, 'error': str(e)}
+        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e)}
     return {**rec, 'lines': lines}
 
 
