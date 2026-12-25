@@ -224,7 +224,6 @@ def model_panel(ui):
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
     sources = rich["toon_sources"]()
-    sources["ironlib/json_structure.py"] = (ROOT / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")
     sources["mesh_toon.py"] = """import json
 from ironlib.json_structure import dump_toon, parse_toon
 
@@ -242,7 +241,7 @@ def encode(text):
 """
     rooms = rich["room_bundles"](sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_toon"]().dump_toon(SAMPLE).rstrip("\n")},
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),

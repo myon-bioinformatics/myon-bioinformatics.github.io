@@ -67,8 +67,8 @@ def _load(name, path):
 
 def units_in_use(root: Path = ROOT) -> dict:
     """🔎 Aoi's record of the units in use, read with Ironmate's TOON reader (both vendored)."""
-    parse = _load("parse_toon", "vendor/ironlib/json_structure.py")
-    return parse((root / "vendor/units-in-use.toon").read_text(encoding="utf-8"))
+    from scripts.cli_support import toon
+    return toon.parse_toon((root / "vendor/units-in-use.toon").read_text(encoding="utf-8"))
 
 
 def python_sources(root: Path = ROOT) -> dict[str, str]:

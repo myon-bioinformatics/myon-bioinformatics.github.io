@@ -1,4 +1,5 @@
-"""Bootstrap the SHA-locked cli_args provider for Portfolio CI and tests, and load sibling modules by path (#622)."""
+"""Bootstrap the SHA-locked cli_args provider for Portfolio CI and tests, load sibling modules by path (#622), and 📜 the
+checkout's one TOON reader and writer (``toon``)."""
 
 import importlib.util, runpy, sys
 from pathlib import Path
@@ -24,11 +25,12 @@ def load_module(name: str, relative_path: str | Path) -> ModuleType:
 
 
 def __getattr__(name: str):
-    # cli_args is bootstrapped on first use, so importing load_module alone (world.py, publish_composition.py,
-    # project_pages.py) does not load the vendored provider.
-    if name != "cli_args":
+    # cli_args and toon are bootstrapped on first use, so importing load_module alone (world.py, publish_composition.py,
+    # project_pages.py) loads neither. 📜 toon is Ironmate's json_structure (parse_toon, dump_toon over the pinned
+    # toon_format beside it), registered once under one name: every script, test and tools/rich_markdown.py shares it.
+    if name not in ("cli_args", "toon"):
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     load = getattr(sys.modules.get("portfolio_cli_args"), "load_vendored", None) or runpy.run_path(str(_source))["load_vendored"]
     cli_args = load("portfolio_cli_args", _source)  # vendored cli_args loads and source-checks itself (its README bootstrap)
-    globals()["cli_args"] = cli_args
-    return cli_args
+    globals().update(cli_args=cli_args, toon=cli_args.load_vendored("portfolio_toon", ROOT / "vendor/ironlib/json_structure.py"))
+    return globals()[name]

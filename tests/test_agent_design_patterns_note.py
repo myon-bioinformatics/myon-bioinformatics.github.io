@@ -11,7 +11,7 @@ NOTE = (ROOT / "docs/ai-agent-design-patterns.md").read_text(encoding="utf-8")
 NEPHRON = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
 FENCE = re.compile(r"^```toon\n(.*?)\n```$", re.M | re.S)
 
-FIGURES = [rich_markdown._toon_codec().loads(body, strict=True) for body in FENCE.findall(NOTE)]
+FIGURES = [rich_markdown._toon().parse_toon(body) for body in FENCE.findall(NOTE)]
 
 
 def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:

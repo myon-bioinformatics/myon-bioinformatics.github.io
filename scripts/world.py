@@ -36,7 +36,7 @@ from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS,
 # file finds it however the caller loaded it (by path, as a script, or as scripts.world).
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.cli_support import load_module as _load_module
+from scripts.cli_support import load_module as _load_module, toon as _toon   # 📜 toon: Ironmate's TOON reader
 
 
 def _support_module(stem):
@@ -2310,13 +2310,8 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
             f'<div class="ui-board-track"><div class="ui-board-run"{duration_style}>{run}</div></div>{form}{shared}</div>')
 
 
-_MANUSCRIPT_BLOCK = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
-
-
-@functools.cache
-def _manuscript_codec():
-    """The pinned TOON codec (vendor/toon_format) through the rich Markdown tool that already admits it (loaded once)."""
-    return _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py")._toon_codec()
+# 📜 A manuscript's ```toon fences as the rich Markdown tool finds them (its one TOON_FENCE), each read with ``_toon.parse_toon``.
+_MANUSCRIPT_BLOCK = _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py").TOON_FENCE
 
 
 # The words of a shell world's chrome that are the world's own, from their manuscript (docs/world-text.md): the page shows icons; these
@@ -2332,7 +2327,7 @@ def world_text(text: str) -> dict[str, tuple[str, ...]]:
     blocks = _MANUSCRIPT_BLOCK.findall(text)
     if len(blocks) != 1:
         raise ValueError(f"🌐 a world-text manuscript has one ```toon text table, not {len(blocks)}")
-    data = _manuscript_codec().loads(blocks[0], strict=True)
+    data = _toon.parse_toon(blocks[0])
     codes = [code for code, _ in CHROME_LANGS]
     if not isinstance(data, dict) or set(data) != {"text"} or not isinstance(data["text"], list) or not data["text"]:
         raise ValueError("🌐 the block is a text table, a row per word")
@@ -2358,7 +2353,7 @@ def icon_registry(text: str) -> dict[str, Any]:
     blocks = _MANUSCRIPT_BLOCK.findall(text)
     if len(blocks) != 1:
         raise ValueError("icon manuscript requires one TOON block")
-    data = _manuscript_codec().loads(blocks[0], strict=True)
+    data = _toon.parse_toon(blocks[0])
     if not isinstance(data, dict) or set(data) != {"icons"} or not isinstance(data["icons"], list) or not data["icons"]:
         raise ValueError("icon manuscript requires a nonempty icons table")
     seen = set()
@@ -4676,8 +4671,7 @@ function pixelGridKeptParts(original,state,key){
 
 def dragon_grid() -> dict:
     """🐉 The London dragon's art (an Ironmate pixel grid): its TOON original, read with Ironmate's ``parse_toon``."""
-    toon = _load_module(f"{__name__}_json_structure", "vendor/ironlib/json_structure.py")
-    return toon.parse_toon((Path(__file__).parent / 'london-dragon.toon').read_text(encoding='utf-8'))
+    return _toon.parse_toon((Path(__file__).parent / 'london-dragon.toon').read_text(encoding='utf-8'))
 
 
 def _dragon_parts() -> tuple[dict, ...]:
@@ -6285,7 +6279,7 @@ def school_lessons(text: str) -> dict[str, list[dict[str, Any]]]:
     blocks = _MANUSCRIPT_BLOCK.findall(text)
     if len(blocks) != 1:
         raise ValueError(f"🏫 a lessons manuscript has one ```toon lessons: block, not {len(blocks)}")
-    data = _manuscript_codec().loads(blocks[0], strict=True)
+    data = _toon.parse_toon(blocks[0])
     if not isinstance(data, dict) or set(data) != {"lessons"} or not isinstance(data["lessons"], dict) or not data["lessons"]:
         raise ValueError("🏫 the block is lessons: with a topic per key")
     for topic, rows in data["lessons"].items():
@@ -6310,12 +6304,11 @@ def world_manuscript(text: str) -> dict[str, Any]:
     ``floor:`` adds a floor; any other world key (``rpg:``, ``rescue:`` …) adds its parts to that game, each part written once.
     ``quizzes: <topic>`` names a 🏫 blackboard topic of SCHOOL_LESSONS. A section with no block or two, a second ``world:``,
     a part written twice or an unknown topic is refused here; the rest by world_validate."""
-    codec = _manuscript_codec()
     head, *sections = re.split(r"^## .*$", text, flags=re.M)
     blocks = _MANUSCRIPT_BLOCK.findall(head)
     if len(blocks) != 1:
         raise ValueError(f"📝 a world manuscript has one ```toon world: block under its title, not {len(blocks)}")
-    world = codec.loads(blocks[0], strict=True)
+    world = _toon.parse_toon(blocks[0])
     if not isinstance(world, dict) or set(world) != {"world"} or not isinstance(world["world"], dict) or {"schema", "floors"} & set(world["world"]):
         raise ValueError("📝 the title's block is world: with every key but schema and floors")
     floors = []
@@ -6323,7 +6316,7 @@ def world_manuscript(text: str) -> dict[str, Any]:
         found = _MANUSCRIPT_BLOCK.findall(section)
         if len(found) != 1:
             raise ValueError(f"📝 floor section {number} has one ```toon floor: block, not {len(found)}")
-        block = codec.loads(found[0], strict=True)
+        block = _toon.parse_toon(found[0])
         if not isinstance(block, dict) or len(block) != 1 or not isinstance(next(iter(block.values())), dict):
             raise ValueError(f"📝 section {number}'s block is one key: floor: or a game's part")
         (key, value), = block.items()
@@ -6863,7 +6856,7 @@ def main(argv=None):
             else:
                 text = Path(args.spec).read_text(encoding="utf-8")
             # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
-            spec = _load_module(f"{__name__}_json_structure", "vendor/ironlib/json_structure.py").parse_json_or_toon(text)
+            spec = _toon.parse_json_or_toon(text)
             sys.stdout.write(world_document(spec, theme=args.theme))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))

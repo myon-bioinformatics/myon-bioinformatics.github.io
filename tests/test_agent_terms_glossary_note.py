@@ -20,7 +20,7 @@ def test_twelve_terms_are_a_term_to_effect_definition_list() -> None:
 def test_one_static_graph_whose_arrows_are_the_terms_it_compares() -> None:
     figures = re.findall(r"^```toon\n(.*?)\n```$", NOTE, re.M | re.S)
     assert len(figures) == 1
-    graph = rich_markdown._toon_codec().loads(figures[0], strict=True)["graph"]
+    graph = rich_markdown._toon().parse_toon(figures[0])["graph"]
     assert graph["directed"] is True and len(graph["edges"]) == len(graph["edge_labels"]) == 5
     assert graph["edge_labels"] == ["Invoke", "Spawn", "Fork", "Hook", "Webhook"]
     assert set(graph["node_labels"]) == set(graph["nodes"]) == set(graph["positions"])

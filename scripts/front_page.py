@@ -380,13 +380,13 @@ def manuscript(root: Path | None = None) -> dict:
     intro, *rest = _sections(_markdown_source(base, MANUSCRIPT))
     rest = [section for section in rest if not _rich_markdown().HELP_HEADING.match(section)]   # ❓ 💡 🧰 Tools 🏠's own help
     data = {'intro': intro}
-    codec = _rich_markdown()._toon_codec()
+    from scripts.cli_support import toon   # 📜 Ironmate's TOON reader
     for section in rest:
         heading = section.partition('\n')[0]
-        blocks = re.findall(r'^```toon\n(.*?)^```[ \t]*$', section, re.M | re.S)
+        blocks = _rich_markdown().TOON_FENCE.findall(section)
         if len(blocks) != 1:
             raise ValueError(f'{MANUSCRIPT}: {heading} holds exactly one toon block')
-        value = codec.loads(blocks[0], strict=True)
+        value = toon.parse_toon(blocks[0])
         if not isinstance(value, dict) or not value or set(value) & set(data):
             raise ValueError(f'{MANUSCRIPT}: {heading} names new page data as TOON keys')
         data |= value

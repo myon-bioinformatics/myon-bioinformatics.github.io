@@ -776,38 +776,30 @@ def document_html(text, fence_renderers=None):
                                fence_renderers=fence_renderers, definition_lists=True, **NOTATION_OPTIONS)
 
 
-def _toon_codec():
-    """Load the same pinned pure-Python codec in the build and Python room."""
-    package = ROOT / "vendor/toon_format/__init__.py"
-    if not package.is_file():
-        package = Path(__file__).resolve().with_name("toon_format") / "__init__.py"
-    if not package.is_file():
-        raise FileNotFoundError("pinned TOON provider is missing")
-    # Only the reviewed package is admitted in either environment. The
-    # browser room has the same files under /py/toon_format.
-    name = "toon_format"
-    module = sys.modules.get(name)
-    if module is not None:
-        if Path(module.__file__).resolve() != package.resolve():
-            raise RuntimeError("unexpected TOON provider")
-        return module
-    spec = importlib.util.spec_from_file_location(
-        name, package, submodule_search_locations=[str(package.parent)])
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
+@functools.cache
+def _toon():
+    """📜 Ironmate's TOON reader and writer (``parse_toon``, ``dump_toon``): in a checkout the one copy every script shares
+    (scripts/cli_support.py), in a Python room the ``ironlib`` it ships beside this file (``toon_sources``)."""
     try:
-        spec.loader.exec_module(module)
-    except BaseException:
-        sys.modules.pop(name, None)
-        raise
-    return module
+        from scripts.cli_support import toon
+    except ModuleNotFoundError:
+        from ironlib import json_structure as toon
+    return toon
+
+
+def _toon_codec():
+    """The pinned codec itself (``toon_format``) as Ironmate's reader admits it, for the providers that take a codec rather
+    than a reader: Markdown's TOON fence (``loads`` with ``object_hook``) and ascii_artist (which looks it up by name)."""
+    return _toon()._toon()
 
 
 def toon_sources(root=ROOT):
-    """The pinned TOON codec as a Python room lays it out (``toon_format/<file>`` → text): the official source subset MAKIMONO
-    selects, with its license. Every room that reads TOON (📝 this tool, 💬 the chat, 💾 the save room, 🧊 🎵) ships these (#622)."""
-    return {f"toon_format/{name}": (Path(root) / "vendor/toon_format" / name).read_text(encoding="utf-8")
-            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")}
+    """📜 Ironmate's TOON reader with the pinned codec beside it, as a Python room lays them out (file → text): the official
+    source subset MAKIMONO selects, with its license, then ``ironlib/json_structure.py``. Every room that reads TOON (📝 this
+    tool, 💬 the chat, 💾 the save room, 🧊 🎵) ships these (#622)."""
+    return {**{f"toon_format/{name}": (Path(root) / "vendor/toon_format" / name).read_text(encoding="utf-8")
+               for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
+            "ironlib/json_structure.py": (Path(root) / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")}
 
 
 # 📦 What several Python rooms load, each written once (tools/python/<name>.json) instead of once per room: the room that holds
@@ -840,9 +832,14 @@ def room_files(bundles):
     return {path: json.dumps(files, ensure_ascii=False) for path, files in bundles.items()}
 
 
+def _manifest():
+    """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields and pdfForms."""
+    return _toon().parse_toon((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+
+
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
-    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    data = _manifest()
     extra = set(data) - {"presets", "simulations", "documentFields", "pdfForms"} if isinstance(data, dict) else {"?"}
     if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
@@ -865,7 +862,7 @@ def preset_entries():
 
 def simulation_entries():
     """Science and exam notes opened from the simulation workshop, not from the document library."""
-    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    data = _manifest()
     rows = data.get("simulations") if isinstance(data, dict) else None
     if not isinstance(rows, list) or not rows:
         raise ValueError("expected a TOON simulations table")
@@ -885,8 +882,7 @@ def simulation_entries():
 
 def document_fields():
     """Local ontology identifiers and variables for the authored casebook (not an official schema)."""
-    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)
-    rows = data["documentFields"]
+    rows = _manifest()["documentFields"]
     if not isinstance(rows, list) or not rows:
         raise ValueError("documentFields must be a nonempty table")
     aliases = set()
@@ -1030,7 +1026,6 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
-    codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
     composed = {}
 
     def ffss(value):
@@ -1058,7 +1053,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         scenes = _studio_scenes(name, value)
         if not studio:
             return _studio_html(scenes)
-        source = html.escape(_toon_codec().dumps({name: value}))
+        source = html.escape(_toon().dump_toon({name: value}).removesuffix("\n"))
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
@@ -1069,7 +1064,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     inked = SimpleNamespace(FIGURE_KINDS=dragowing.FIGURE_KINDS, figure_fence_spec=dragowing.figure_fence_spec,
                             figure_fence_html=functools.partial(dragowing.figure_fence_html, dark_ink="#d1f7c4"))
     composed.update(market.fence_renderers(
-        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
+        markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
         kinds=kinds, moods=_emoji_for,
     ))
     return composed
@@ -1155,7 +1150,7 @@ def motion_look(text):
     for body in TOON_FENCE.findall(_outside_examples(text)):
         if not body.startswith("video:"):
             continue
-        video = _toon_codec().loads(body, strict=True)["video"] or {}
+        video = _toon().parse_toon(body)["video"] or {}
         if not isinstance(video, dict) or set(video) - {"appearance", "tracks"}:
             raise ValueError("video: takes appearance and tracks")
         look["appearance"] |= video.get("appearance") or {}
@@ -1300,7 +1295,6 @@ class _Outline(HTMLParser):
 def _appearance_blocks(text):
     """Find named prose with the canonical Markdown and Ironmate decoders."""
     import markdown as md
-    from ironlib.json_structure import parse_toon
     from pswlib.render_market import document_block
 
     if not isinstance(text, str) or len(text.encode("utf-8")) > MANUSCRIPT_MIB * 1024 * 1024:
@@ -1312,7 +1306,7 @@ def _appearance_blocks(text):
             continue
         if len(raw.encode("utf-8")) > 65_536:
             raise ValueError("文書ブロックは 65,536 バイトまでです")
-        authored = parse_toon(raw)
+        authored = _toon().parse_toon(raw)
         if not isinstance(authored, dict) or set(authored) != {"document-block"}:
             raise ValueError("見た目を編集するには、1ブロックに1つの document-block を指定してください")
         value = authored["document-block"]
@@ -1332,7 +1326,6 @@ def appearance_targets(text):
 
 def edit_block_appearance(text, ident, patch):
     """Rewrite only one uniquely identified TOON body, leaving nearby prose intact."""
-    from ironlib.json_structure import dump_toon
     from pswlib.render_market import document_block
 
     blocks = _appearance_blocks(text)
@@ -1351,7 +1344,7 @@ def edit_block_appearance(text, ident, patch):
     else:
         edited["appearance"] = {**original.get("appearance", {}), **patch}
     document_block(edited)
-    rewritten = text.replace(raw, dump_toon({"document-block": edited}).removesuffix("\n"), 1)
+    rewritten = text.replace(raw, _toon().dump_toon({"document-block": edited}).removesuffix("\n"), 1)
     found = _appearance_blocks(rewritten)
     if found.keys() != blocks.keys() or found[ident][1] != edited:
         raise ValueError("原稿内のブロックが変わるため適用しません")
@@ -1360,11 +1353,10 @@ def edit_block_appearance(text, ident, patch):
 
 def append_appearance_block(text):
     import markdown as md
-    from ironlib.json_structure import dump_toon
 
     blocks = _appearance_blocks(text)
     ident = next(f"block-{i}" for i in range(1, len(blocks) + 2) if f"block-{i}" not in blocks)
-    body = dump_toon({"document-block": {"id": ident, "text": "ここに本文を書く"}}).removesuffix("\n")
+    body = _toon().dump_toon({"document-block": {"id": ident, "text": "ここに本文を書く"}}).removesuffix("\n")
     if text and not text.endswith("\n"):
         text += "\n"
     appended = text + ("\n" if text else "") + md.code_block(body, "toon")
@@ -1495,7 +1487,6 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     import markdown as md
     from pswlib import render_market as market
 
-    codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
     composed = {}
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
@@ -1510,7 +1501,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         except (ValueError, TypeError):
             return None
     composed.update(market.terminal_fence_renderers(
-        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
+        markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
         kinds={"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for,
     ))
@@ -1703,7 +1694,7 @@ def pdf_geometry_case(data):
         # Current library originals have one physical page size per source. Never silently scale mixed sizes.
         raise ValueError("mixed PDF form page sizes")
     w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
-    toon = _toon_codec().dumps(data).rstrip() + "\n"
+    toon = _toon().dump_toon(data)
     title = data["label"] + f'・全{len(pages)}頁の枠線'
     note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。"
     if text_rows:
@@ -1734,7 +1725,7 @@ def pdf_geometry_case(data):
 
 def pdf_form_cases():
     """The ordered original documents, not separate dropdown items per page."""
-    rows = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    rows = _manifest()["pdfForms"]
     if not isinstance(rows, list) or not rows:
         raise ValueError("invalid PDF form list")
     cases = [pdf_geometry_case(row) for row in rows]
@@ -2262,7 +2253,7 @@ def _sub_outside_examples(pattern, fill, text):
 
 def ffss_blocks(text):
     """The values of a document's ``ffss:`` fences, in order; one that does not decode is refused (FFSS checks the rest)."""
-    return [_toon_codec().loads(body, strict=True)["ffss"] for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith("ffss:")]
+    return [_toon().parse_toon(body)["ffss"] for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith("ffss:")]
 
 
 @functools.cache
@@ -2290,7 +2281,7 @@ def _emoji_moods():
     its module and its table, read with the pinned TOON codec."""
     path = ROOT / "vendor/taxolib/emoji_moods.py"
     moods = _module("rich_markdown_emoji_moods", path if path.is_file() else Path(__file__).resolve().with_name("taxolib") / "emoji_moods.py")
-    return moods, moods.table(_toon_codec().decode)
+    return moods, moods.table(_toon().parse_toon)
 
 
 def _emoji_for(word):
@@ -2326,7 +2317,7 @@ def onto_markdown(value):
                "edges": [{"source": edge["source"], "target": edge["target"],
                           **({"label": str(edge["relation"])} if edge.get("relation") else {})} for edge in graph["edges"]],
                **({"caption": value["caption"]} if value.get("caption") else {})}
-    return "```toon\n" + _toon_codec().dumps({"diagram": diagram}) + "\n```\n"
+    return "```toon\n" + _toon().dump_toon({"diagram": diagram}) + "```\n"
 
 
 def ffss_markdown(value):
@@ -2354,7 +2345,7 @@ def _ffss_parts(value, *, both=False):
         raise ValueError("x_axis must be time or step")
     views = _ffss_engine().case_views(block)
     run, chart = views["simulation"], views["chart"]
-    screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
+    screens = "".join("\n```toon\n" + _toon().dump_toon({"terminal": screen}) + "```\n"
                       for screen in views["terminal"])
     requested = block.get("x", {}).get("quantity", "time")
     primary = requested if requested in ("time", "step") else "observation"
@@ -2371,8 +2362,7 @@ def _ffss_parts(value, *, both=False):
             for case in run["cases"]:
                 series.append({"name": case["label"], "x": case["step" if step else "t"], "y": case["y"]})
             projection = {**chart, "axes": {**chart["axes"], "x": axis}, "series": series}
-        source = _toon_codec().dumps({"multi-series": projection})
-        charts.append((projection["axes"]["x"]["label"], f"```toon\n{source}\n```\n\n"))
+        charts.append((projection["axes"]["x"]["label"], f"```toon\n{_toon().dump_toon({'multi-series': projection})}```\n\n"))
     table = md.table(["条件", f"最終観測値・{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
                      [[c["label"], f"{c['y'][-1]:.12g}", c["conservation_error_q"]] for c in run["cases"]])
     if checkpoints:
@@ -2424,7 +2414,7 @@ def _site_page(text, page):
         return pages[0]
     titles = {"document-library": "📚 文書ライブラリ", "handbook": "📗 書き方の手引き"}
     for body in TOON_FENCE.findall(pages[0]):
-        written = _toon_codec().loads(body, strict=True)
+        written = _toon().parse_toon(body)
         titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
     found = [one for one in pages[1:] if one.partition("\n")[0] == f"# {titles.get(page, page)}"]
     if len(found) != 1:
@@ -2452,7 +2442,7 @@ def _site_written():
     """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
     front, data = read(SITE), {}
     for body in TOON_FENCE.findall(front):
-        data |= _toon_codec().loads(body, strict=True)
+        data |= _toon().parse_toon(body)
     return front, data
 
 
@@ -2515,7 +2505,7 @@ def gathered_markdown(text, notes):
     the site itself (``site_pages``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
     empty is a mistake, not a page)."""
     def fill(match):
-        value = _toon_codec().loads("gather:\n" + match[1], strict=True)["gather"]
+        value = _toon().parse_toon("gather:\n" + match[1])["gather"]
         if value == {"manuscripts": "site"}:
             return _manuscript_map()
         if value == {"pages": "site"}:
@@ -2548,7 +2538,7 @@ def app_data(text, tool):
     if len(fences) != 1:
         raise ValueError(f"🧰 a manuscript holds one app: {tool} fence")
     body = fences[0][2]
-    data = _toon_codec().loads(body, strict=True) if body.strip() else {}
+    data = _toon().parse_toon(body) if body.strip() else {}
     if not isinstance(data, dict):
         raise ValueError(f"🧰 app: {tool} carries TOON keys")
     return data
@@ -2680,7 +2670,7 @@ def help_parts(ui, text, key):
             parts.append(sheet)
         else:
             fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)
-            steps = _toon_codec().loads(fence[1]).get("hints") if fence else None
+            steps = _toon().parse_toon(fence[1]).get("hints") if fence else None
             if not isinstance(steps, list) or not steps:
                 raise ValueError(f"💡 {title}: one toon fence of hints[n]{{target,title,text}}")
             parts.append(ui.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))

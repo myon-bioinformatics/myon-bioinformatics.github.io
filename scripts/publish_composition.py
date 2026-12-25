@@ -229,7 +229,7 @@ def python_sources(root: Path) -> dict[str, str]:
                   for name in ("__init__.py", "html.py", "element_appearance.py")},   # 🎨 PSWB's appearance, for song_toon
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
-                  for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py", "ironlib/json_structure.py")}}
+                  for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
     return sources | _rm.toon_sources(root)
 
 
