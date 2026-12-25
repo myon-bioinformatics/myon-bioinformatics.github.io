@@ -1732,7 +1732,8 @@ def toon_contracts() -> dict:
 
 
 def chat_sources() -> dict[str, str]:
-    """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
+    """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file:
+    only the modules ``chat.MODULES`` names and what they import of their package)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
@@ -1741,12 +1742,18 @@ def chat_sources() -> dict[str, str]:
                **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
                'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:
-        spec = importlib.util.find_spec(name)
-        if spec.submodule_search_locations:              # 📦 a package (errlib): every module of it, under its folder
-            for path in sorted(Path(spec.origin).parent.glob('*.py')):
-                sources[f'{name}/{path.name}'] = path.read_text(encoding='utf-8')
+        origin = Path(importlib.util.find_spec(name).origin)
+        if '.' in name:   # 📦 a package's module (errlib.guide): it and what it imports of its package, under its folder, not the
+            # modules of features the chat does not have. The parent's fleet_check follows the imports (also those inside
+            # functions) and refuses any other one the room would lack; onto/ontolib are graph_algorithms' typed-graph
+            # projections, which the guide does not call and the room never held.
+            parts = name.split('.')
+            base = origin.parents[len(parts) - 1]
+            reached = load_module('fleet_check', 'vendor/fleet_check.py').check_imports(
+                base, '/'.join(parts) + '.py', allow=('onto', 'ontolib'))['modules']
+            sources.update({rel: (base / rel).read_text(encoding='utf-8') for rel in reached if rel.startswith(parts[0] + '/')})
         else:
-            sources[f'{name}.py'] = Path(spec.origin).read_text(encoding='utf-8')
+            sources[f'{name}.py'] = origin.read_text(encoding='utf-8')
     return sources
 
 
