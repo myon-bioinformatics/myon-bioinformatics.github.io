@@ -2687,9 +2687,9 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[
     """Centrality of this site's subpages, from the links those pages publish.
 
     Nodes are the front page, the tools screen, and each tool panel. A published
-    link is an edge. ONTO computes the undirected projection: degree, closeness,
-    harmonic, betweenness, PageRank and eigenvector centrality. The scores
-    describe navigation among these pages.
+    link is an edge, including a link inside a deferred tool view. ONTO computes
+    the undirected projection: degree, closeness, harmonic, betweenness, PageRank
+    and eigenvector centrality. The scores describe navigation among these pages.
     """
     from html.parser import HTMLParser
 
@@ -2776,9 +2776,20 @@ def centrality_markup(scores: dict[str, float]) -> str:
     return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
 
 
-def bind_page_centrality(front_html: str, tools_html: str) -> tuple[str, str]:
+def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
+    """The tools screen with each deferred view file put back, the links a visitor can follow."""
+    base = posixpath.dirname(SHELL_PAGE)
+
+    def restore(found: re.Match[str]) -> str:
+        name = posixpath.normpath(posixpath.join(base, html.unescape(found[1])))
+        return '<template>' + files[name].decode('utf-8') + '</template>'
+
+    return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
+
+
+def bind_page_centrality(front_html: str, tools_html: str, published_html: str | None = None) -> tuple[str, str]:
     """Write each tool subpage's centrality beside the buttons that open it."""
-    scores = measure_page_centrality(front_html, tools_html)
+    scores = measure_page_centrality(front_html, published_html or tools_html)
     front = _front_module()
     for card in front.PORTAL:
         href = card['links'][0][1]
@@ -2825,7 +2836,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), payload[SHELL_PAGE].decode('utf-8'))
+    shell_html = payload[SHELL_PAGE].decode('utf-8')
+    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), shell_html, published_tools_html(shell_html, payload))
     payload['index.html'] = ui.stamp_page_size(front_html).encode('utf-8')
     payload[SHELL_PAGE] = ui.stamp_page_size(tools_html).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
