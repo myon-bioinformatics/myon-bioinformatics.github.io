@@ -212,8 +212,8 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
     import re
-    shell = (ROOT / "_site/tools/index.html").read_text(encoding="utf-8")
-    panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    from scripts.cli_support import load_module
+    panel = load_module("project_pages", "scripts/project_pages.py").view_markup(ROOT / "_site", "better-than-word")
     missing = [name for name, mark in (("Shiki", '<pre class="shiki'), ("Temml", "<msqrt>")) if mark not in panel]
     if missing or "language-latex" in panel or "language-python" in panel:
         raise SystemExit(f"rich Markdown was published without {missing or 'its build-time renderers'}")
