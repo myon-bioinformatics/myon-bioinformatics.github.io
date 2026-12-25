@@ -2610,8 +2610,14 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                 drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
+    # ✍️ how often each kind is written in docs/ apart from the handbook's own samples: where a kind that saves little is really used
+    kinds = lambda text: Counter((named[1] if (named := re.match(r'\s*([\w-]+)\s*[\[:{]', body)) else '(式)')
+                                 for ticks, lang, body in rich.FENCE.findall(text) if len(ticks) == 3 and lang.strip() == 'toon')  # noqa: E731
+    used = sum((kinds(path.read_text(encoding='utf-8')) for path in sorted((ROOT / 'docs').rglob('*.md'))), Counter())
+    used -= kinds(rich.read(rich.SOURCE))
     text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
-                              {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context])
+                              {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context],
+                              used=dict(used))
     fragment = rich.render_fragment(text, build_time={})
     css = market.fragment_css(fragment, ascii_artist=aa)
     page = page.replace(HONESTY_SLOT, fragment, 1)
