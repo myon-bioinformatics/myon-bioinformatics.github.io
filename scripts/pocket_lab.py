@@ -59,7 +59,11 @@ ENGINES["heat"] = {"uses": ('plotly', 'np'), "js": r'''
     for (let i = 0; i < n; i++) z.push(Array.from(g.subarray(i * n, (i + 1) * n)));
     const ax = { range: [-0.5, n - 0.5], showticklabels: false, ticks: "", showgrid: false, zeroline: false };
     return {
-      data: [{ type: "heatmap", z, zmin: 0, zmax: p.hot, colorscale: "Hot", colorbar: { title: { text: "℃" } } }],
+      // 🌡️ The range stays fixed across frames. More stops near the cold edge make the last few degrees visible.
+      data: [{ type: "heatmap", z, zmin: 0, zmax: p.hot,
+        colorscale: [[0, "#D6EAF8"], [0.01, "#A7D2F0"], [0.03, "#5A9DD8"], [0.1, "#2166AC"],
+          [0.25, "#38B8C0"], [0.5, "#FDE68A"], [0.75, "#F97316"], [1, "#B91C1C"]],
+        colorbar: { title: { text: "℃" } } }],
       layout: {
         uirevision: "heat",
         margin: { l: 48, r: 16, t: 16, b: 40 },
