@@ -79,6 +79,7 @@ __all__ = [
     "katz_walk_score",
     "label_propagation",
     "link_scores",
+    "longest_selected_shortest_path",
     "louvain",
     "maximal_cliques",
     "maximum_clique",
@@ -771,6 +772,32 @@ def shortest_path(graph, start, goal, *, predicates=None, direction="out", weigh
     return _restore_path(result["predecessor"], start, goal)
 
 
+def longest_selected_shortest_path(graph, nodes, *, predicates=None, direction="out"):
+    """Longest shortest unit-cost path among ordered pairs of selected nodes.
+
+    Each earlier node is a source for the later nodes, as in nested calls to
+    shortest_path without weights. Unreachable pairs are ignored; equal
+    lengths retain the first pair and the same Dijkstra predecessor choices.
+    One projection and one search per source suffice. No result is cached.
+    """
+    selected = tuple(nodes)
+    if len(selected) < 2:
+        return None
+    adj = _adjacency(graph, predicates, direction, nonnegative=True)
+    for node in selected:
+        _require_node(adj, node)
+    best_distance = -1
+    chosen = None
+    for index, left in enumerate(selected[:-1]):
+        result = _dijkstra(adj, left)
+        for right in selected[index + 1:]:
+            distance = result["distance"][right]
+            if distance is not None and distance > best_distance:
+                best_distance = distance
+                chosen = (result["predecessor"], left, right)
+    return _restore_path(*chosen) if chosen is not None else None
+
+
 def dijkstra(graph, start, *, predicates=None, direction="out", weights=None):
     """Nonnegative shortest distances and predecessors; unreachable = None.
 
@@ -1048,12 +1075,15 @@ def _unweighted(adj, start):
     while queue:
         node = queue.popleft()
         order.append(node)
+        # Each neighbour shares this distance and the number of paths to node.
+        next_distance, node_sigma = dist[node] + 1, sigma[node]
         for other in adj[node]:
-            if other not in dist:
-                dist[other], sigma[other], parents[other] = dist[node] + 1, 0, []
+            seen_distance = dist.get(other)
+            if seen_distance is None:
+                dist[other], sigma[other], parents[other] = next_distance, node_sigma, [node]
                 queue.append(other)
-            if dist[other] == dist[node] + 1:
-                sigma[other] += sigma[node]
+            elif seen_distance == next_distance:
+                sigma[other] += node_sigma
                 parents[other].append(node)
     return dist, sigma, parents, order
 
@@ -1066,8 +1096,9 @@ def betweenness_centrality(graph, *, predicates=None, direction="out"):
         _, sigma, parents, order = _unweighted(adj, start)
         delta = dict.fromkeys(order, 0.0)
         for node in reversed(order):
+            denominator, factor = sigma[node], 1 + delta[node]
             for parent in parents[node]:
-                delta[parent] += (sigma[parent] / sigma[node]) * (1 + delta[node])
+                delta[parent] += (sigma[parent] / denominator) * factor
             if node != start:
                 scores[node] += delta[node]
     if direction == "both":
@@ -1093,9 +1124,14 @@ def centrality_ranking(scores, *, limit=None):
         rows.append((node, _number(score)))
     rows.sort(key=lambda item: (-item[1], item[0]))
     ranked = []
-    for node, score in rows:
-        rank = 1 + sum(1 for _, other in rows if other > score)
+    previous = None
+    for position, (node, score) in enumerate(rows, 1):
+        # The sorted order makes each score group contiguous. Its first
+        # position is the competition rank; equal scores retain that rank.
+        if position == 1 or score != previous:
+            rank = position
         ranked.append({"node": node, "score": score, "rank": rank})
+        previous = score
     if limit is None:
         return ranked
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
