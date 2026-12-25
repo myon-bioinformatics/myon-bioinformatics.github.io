@@ -6184,7 +6184,8 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     (office / "slide_shell.json").write_bytes(shell_raw)
     (office / "studio_model.cjs").write_bytes(b"/* Test model: the publisher must not rewrite it. */")
     source = SITE_READ("docs/site.md#slide-studio")
-    authored = studio.slide_layout(source)
+    parse_layout = studio.slide_layout
+    authored = parse_layout(source)
     shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
     assert ui.workbench_pages(shell, presets, layout=authored) == ui.workbench_pages(shell, presets)
     output = tmp_path / "default"
@@ -6209,7 +6210,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     for invalid in (source.replace("page[2]: canvas,deck", "page[2]: canvas,canvas"),
                     source.replace("page[2]: canvas,deck", 'page[2]: canvas,"<script>"'),
                     source.replace("page[2]: canvas,deck", "page[1]: canvas")):
-        bad = studio.slide_layout(invalid)
+        bad = parse_layout(invalid)
         monkeypatch.setattr(studio, "slide_layout", lambda: bad)
         refused = tmp_path / "refused"
         with pytest.raises(ValueError, match="workbench layout"):
