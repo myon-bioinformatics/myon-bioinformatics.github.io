@@ -547,8 +547,21 @@ def mcp_reply(text: str, index: dict | None, fetch=None) -> str:
                 for t in listed]
         return '\n\n'.join(part for part in (WORDS['mcp_list_heading'], md.table(WORDS['mcp_list_columns'].split('、'), rows).strip(),
                                              '' if _lab(fetch) else WORDS['mcp_lab_unreadable'], WORDS['mcp_list_hint']) if part)
-    tools, said = server_tools(fetch), []
-    if name in tools or '_' in name or raw.lstrip().startswith('{'):   # 🔧 a tool's name (or a typo of one), then its arguments
+    said = []
+    # Explicit TOON argument mode; parse before creating a session or looking up a tool.
+    # The same tools/call input schema still checks types and rejects unknown keys.
+    match = re.match(r'^--toon(?:\s|$)', raw.lstrip())
+    if match:
+        source = raw.lstrip()[match.end():].strip()
+        try:
+            if len(source.encode('utf-8')) > 65_536:
+                return WORDS['mcp_toon_too_large']
+            arguments = toon.parse_toon(source)
+        except ValueError as exc:
+            return _say('mcp_bad_toon', error=exc)
+        if not isinstance(arguments, dict):
+            return WORDS['mcp_toon_object']
+    elif name in (tools := server_tools(fetch)) or '_' in name or raw.lstrip().startswith('{'):   # 🔧 a tool's name (or a typo of one), then its arguments
         try:
             arguments = mcp_inprocess.loose_arguments(tools[name]['inputSchema'] if name in tools else {}, raw)
         except json.JSONDecodeError as exc:

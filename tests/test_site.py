@@ -3537,6 +3537,35 @@ def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_s
     assert '✅ 2 · ⚠️ 0 · ❌ 1' in CHAT.mcp_log()
 
 
+def test_chat_mcp_toon_arguments_use_the_same_read_only_schema(mcp_session, monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'lab', False)
+    calls = []
+    run = CHAT._run_tool
+
+    def observe(name, arguments, index, fetch):
+        calls.append((name, arguments))
+        return run(name, arguments, index, fetch)
+
+    monkeypatch.setattr(CHAT, '_run_tool', observe)
+    say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_chat_fetch)
+    bad = [('/mcp find --toon\nwords[2]: .toon', 'TOON ではない'),
+           ('/mcp find --toon\nrepo: Aoi\nrepo: onto', 'TOON ではない'),
+           ('/mcp find --toon\n[1]: .toon', 'オブジェクト'),
+           ('/mcp find --toon\nwords: .toon', 'ではない'),
+           ('/mcp find --toon\nwords[1]: .toon\nextra: true', '❌'),
+           ('/mcp find --toon\nwords[1]: ' + 'あ' * 22000, '65,536')]
+    for message, expected in bad:
+        assert expected in say(message), message[:80]
+    assert not calls
+    found = say('/mcp find --toon\nwords[1]: .toon\nrepo: TaxOntOy')
+    assert '✅ tools/call' in found and 'otl-relations.toon' in found and '"words": [".toon"]' in found
+    shown = say('/mcp show --toon\ntarget: TaxOntOy/otl-relations.toon')
+    assert '✅ tools/call' in shown and '🧬 edges **2**' in shown and '/blob/' in shown
+    assert calls == [('find', {'words': ['.toon'], 'repo': 'TaxOntOy'}),
+                     ('show', {'target': 'TaxOntOy/otl-relations.toon'})]
+    assert all(example.startswith('/mcp ') for example in CHAT.COMMANDS['mcp'].examples if '--toon' in example)
+
+
 def test_shared_python_room_setup_survives_an_unavailable_or_invalid_index(monkeypatch):
     for key in ('index', 'base', 'fetch'):
         monkeypatch.setitem(CHAT._STATE, key, None)
@@ -4538,6 +4567,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             say('/mcp fetch_pokemon {"name": "ditto"}', 'imposter')
             say('/mcp Q6607 って何', '撥弦楽器')                               # 🗣️ in words; 🕸️ two requests from the page (the item, its labels)
             say('/mcp log', 'tools/call 2')
+            say('/mcp find --toon\nwords[1]: .toon\nrepo: TaxOntOy', 'otl-relations.toon')
+            say('/mcp show --toon\ntarget: TaxOntOy/otl-relations.toon', '🧬 edges 2')
+            say('/mcp find --toon\nwords[2]: .toon', 'TOON ではない')
             assert '部分取得 1 件・取得不可 1 件' in say('onto', 'docs/graph.json')
             assert '部分取得 1 件' in say('/find missing --repo onto', '0 件（索引内）')
             assert '取得不可 1 件' in say('/find --repo Broken', '0 件（索引内）')
