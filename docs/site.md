@@ -287,7 +287,7 @@ pages[17]{tool,from}:
 progress[1]{tool,state}:
   search,done
 site:
-  about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
+  about: myon-bioinformatics の道具を 1 つの画面で。文書・図・音・シミュレーションの道具を 🚪 で選び、🏠 で一覧へ。
   label: 🧰 道具
   not_recorded: このページはまだ撮れていません。次の公開で撮り直します。
   this_site: このサイト
