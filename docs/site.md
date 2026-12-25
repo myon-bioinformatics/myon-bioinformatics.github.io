@@ -6211,7 +6211,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[202]:
+words[204]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6503,7 +6503,11 @@ words[202]:
   - name: "script_lite_wait"
     text: "⏳ 判定・生成の処理が終わってから軽量Qwenを試してください。"
   - name: "script_lite_consent"
-    text: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデル・判定モデルを解放し、外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+    text: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+  - name: "script_lite_keep_judge"
+    text: "起動済みの判定モデルは保持します。"
+  - name: "script_lite_release_judge"
+    text: "判定モデルも解放します。"
   - name: "script_lite_cancel"
     text: "軽量Qwenの試行を取り消しました。モデルは読み込みません。"
   - name: "ask_lite_system"

@@ -2390,6 +2390,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
     engine = """export class Wllama {
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
+        this.kind = lite ? "lite" : "normal";
+        (window.modelEvents ??= []).push("load:"+this.kind);
         if (lite) (window.liteContexts ??= []).push(n_ctx);
         if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1 && !window.allowNormal) {
           progressCallback({loaded:1,total:1});
@@ -2397,8 +2399,9 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         }
         await (await fetch(url)).arrayBuffer();
       }
-      async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
-      async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
+      async exit(){window.modelExits=(window.modelExits ?? 0)+1;(window.modelEvents ??= []).push("exit:"+this.kind);}
+      async createChatCompletion({onData,max_tokens,tools}){if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
+        if(window.failLite) throw new Error("lite generation failed");}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
         if (onData) onData({choices:[{delta:{content:'Model answered'}}]});
         else return {choices:[{message:{content:''}}]}}
@@ -2411,7 +2414,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
-                gb = {"known": "8", "unknown": "undefined", "low": "0.5"}[memory]
+                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5"}[memory]
                 heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
@@ -2445,7 +2448,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
-                        export const createNliJudge = () => ({close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
+                        export const createNliJudge = () => {window.judgeCreates=(window.judgeCreates??0)+1;return {close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
                             if (premise === "TOONのchecklistのitemsのnoteは省略可能。" && hypothesis === "noteは必須。") return {entailment:.05,contradiction:.9,neutral:.05};
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
@@ -2455,7 +2458,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                             if (text === 'judge fails') throw new Error('offline');
                             if (text === 'empty candidate' && hypotheses.none) return {none:0.9};
                             throw new Error('unexpected input');
-                        }});
+                        }};};
                     ''')))
                 page.goto(base)
                 page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
@@ -2674,6 +2677,44 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Judge failed', exact=True)).to_be_visible()
                 assert len(judges) == 1
+                # Known normal-fit devices keep the exact same NLI instance while switching GGUFs.
+                page.evaluate("window.modelEvents=[]")
+                consent = []
+                page.once("dialog", lambda dialog: (consent.append(dialog.message), dialog.dismiss()))
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
+                assert "起動済みの判定モデルは保持します" in consent[0]
+                assert page.evaluate("window.modelEvents") == [] and not lite_models
+                assert page.evaluate("window.judgeCloses??0") == 0
+                page.once("dialog", lambda dialog: dialog.accept())
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
+                assert page.evaluate("window.judgeCloses??0") == 0
+                assert page.evaluate("window.judgeCreates") == 1
+                box.fill('/ask empty candidate'); box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_have_count(2)
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite", "load:normal"]
+                assert page.evaluate("window.judgeCreates") == 1
+                page.evaluate("window.failLite=true; window.modelEvents=[]")
+                page.once("dialog", lambda dialog: dialog.accept())
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("lite generation failed", exact=False)).to_be_visible()
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
+                assert page.evaluate("window.judgeCloses??0") == 0
+                box.fill('/ask empty candidate'); box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_have_count(3)
+                assert page.evaluate("window.judgeCreates") == 1
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite", "load:normal"]
+                # A new constrained memory hint keeps the conservative one-shot trial.
+                page.evaluate("""() => {window.failLite=false; window.modelEvents=[];
+                    Object.defineProperty(navigator,'deviceMemory',{value:2,configurable:true});}""")
+                page.once("dialog", lambda dialog: (consent.append(dialog.message), dialog.accept()))
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(2)
+                assert "判定モデルも解放します" in consent[1]
+                assert page.evaluate("window.judgeCloses") == 1
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
             finally:
                 browser.close()
 

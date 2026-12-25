@@ -1415,14 +1415,16 @@ async function askLite(text,question,reply){
  if (gb !== undefined && gb < 1) {reply.text(words.script_lite_blocked);return;}
  if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
  const keepWarm = unknownMemory() && liteWarmReady;
- if (!keepWarm && !globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
+ // Only an observed normal-fit device or an explicitly warmed unknown-memory pair may retain the NLI slot.
+ const keepJudge = keepWarm || gb >= 3;
+ if (!keepWarm && !globalThis.confirm(word("script_lite_consent", {judge:words[keepJudge?"script_lite_keep_judge":"script_lite_release_judge"]}))) {reply.text(words.script_lite_cancel);return;}
  liteWorking = true;
- if (!keepWarm) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
+ if (!keepJudge) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
  const epoch = generation, closed = () => epoch !== generation || !room.ready;
  const requireLive = () => { if (closed()) throw new DOMException("Chat closed","AbortError"); };
  let trialModel, released = false;
  try {
-   // Never hold the two GGUFs. The explicitly warmed lightweight session may share memory with NLI.
+   // Never hold the two GGUFs. The existing judge can remain in its separate slot on a normal-fit device.
    await generateAnswer.unload(); requireLive();
    const messages = JSON.parse(await python("ask_messages",[text],{lite:true})); requireLive();
    trialModel = lightweight();
@@ -1431,7 +1433,7 @@ async function askLite(text,question,reply){
      reply.text(s); if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
    requireLive();
    const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
-   if (!keepWarm) {await trialModel.unload(); released = true; requireLive();}
+   if (!keepWarm) {await trialModel.unload(); liteWarmReady = false; released = true; requireLive();}
    const answer = await python("ask_html",[output,tokens,seconds],receipt);
    requireLive(); if (keepWarm) released = true; return answer;
  } finally {
