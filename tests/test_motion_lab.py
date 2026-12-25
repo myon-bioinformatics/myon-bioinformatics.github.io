@@ -243,7 +243,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual([scene["caption"] for scene in scenes], ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"])
         self.assertEqual([scene["ms"] for scene in scenes], [1500, 2500, 2500])
         self.assertEqual([len(scene["frames"]) for scene in scenes], [0, 1, 1])               # ⬛ words alone, then a DRAgoWing figure each
-        self.assertTrue(all(frame.startswith("data:image/svg+xml;base64,") for scene in scenes for frame in scene["frames"]))
+        self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
         self.assertEqual(room["sources"], "rich-markdown/python.json")                           # 🐍 the room 📝 Better than Word ships
         for piece in ('["rich_markdown", "motion"', 'module: "makimono_pyodide"', "new DataTransfer()", '$("gif-names").checked = true'):
             self.assertIn(piece, self.player)
@@ -272,7 +272,7 @@ class MotionLabTests(unittest.TestCase):
         scenes = rich.motion(text, draw=draw)
         self.assertEqual([(scene["caption"], scene["ms"]) for scene in scenes], [("🎞 動く", 1200), ("📊 止まる", None), ("", None)])
         self.assertTrue(scenes[0]["frames"][0].startswith("data:image/gif;base64,R0lGOD"))
-        self.assertTrue(scenes[1]["frames"][0].startswith("data:image/svg+xml;base64,"))
+        self.assertTrue(scenes[1]["frames"][0].startswith("data:image/svg+xml,%3Csvg "))
         self.assertEqual(scenes[2]["frames"], [])
 
 

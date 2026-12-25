@@ -1070,7 +1070,8 @@ def preview(text, languages=(), paged=False):
 
 
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
-DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+)"')
+# 🖼️ a drawn picture's address: Base64 for the binary kinds and 🎨 the studio's SVG, readable text for DRAgoWing's SVG (``svg_data_uri``)
+DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+|svg\+xml,[^"]+))"')
 
 
 def motion(text, draw=None):
