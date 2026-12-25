@@ -1,0 +1,45 @@
+schema: project-metadata/1
+name: Ironmate
+repository: "https://github.com/myon-bioinformatics/Ironmate"
+summary: ブラウザの画像・スライド編集、PPTX出力、ドット絵・画像一覧とローカルCLI
+status: prototype_implemented
+pptx:
+  status: prototype
+  markdown_to_pptx:
+    cli: ironmate.py
+    input_modes[3]: Markdown file,inline --text,stdin -
+    requires[2]: python-pptx,preinstalled Marp CLI
+    optional[1]: Mermaid SVG preprocessing (--mmdc)
+    limitations[2]:
+      - Marp-generated slides may not have editable text
+      - visual fidelity is not guaranteed
+    args[1]: pipeline
+  existing_pptx_editing:
+    cli: ironmate.py
+    supported[6]:
+      - text replacement within each text run
+      - explicit RGB run text color
+      - explicit solid RGB slide background
+      - "font family, size, and bold"
+      - dry-run and optional TOML rules
+      - new output file without overwriting the original
+    unsupported[4]:
+      - text matching across runs
+      - theme/inherited text colors and slide backgrounds
+      - "grouped shapes, tables, notes, and masters"
+      - arrow attributes and advanced formatting
+    args[1]: replace
+plan: "https://github.com/myon-bioinformatics/Ironmate/issues/80"
+pixel_prototype: "https://github.com/myon-bioinformatics/Ironmate/pull/79"
+adapter_transfer: "https://github.com/myon-bioinformatics/MAKIMONO/pull/108"
+browser_tools:
+  studio: "https://myon-bioinformatics.github.io/tools/#slide-studio"
+  processing: browser-local
+  features[6]:
+    - image composition and heatmap/mosaic
+    - PNG/SVG/JSON/Base64 export
+    - procedural pixel-grid presets and nearest resizing
+    - image contact sheet PNG and self-contained HTML
+    - exact Base64 capacity calculation
+    - "multiple slides with editable text, shapes and triangle arrows exported as PPTX"
+  slides: "https://myon-bioinformatics.github.io/tools/#slide-studio"

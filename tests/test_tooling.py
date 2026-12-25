@@ -571,7 +571,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         *(path for path, _ in load_module('fixture_rich_markdown_simulations', 'tools/rich_markdown.py').simulation_entries()),
-        'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
+        'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads

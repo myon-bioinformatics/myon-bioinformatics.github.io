@@ -1705,8 +1705,7 @@ def test_portal_pages_stay_under_owned_pages_host():
 
 
 def test_ironmate_metadata_lives_with_the_portfolio():
-    import json
-    metadata = json.loads((ROOT / "project-ironmate.json").read_text())
+    metadata = CHAT.toon.parse_toon((ROOT / "project-ironmate.toon").read_text(encoding="utf-8"))
     assert metadata["schema"] == "project-metadata/1"
     assert metadata["repository"] == "https://github.com/myon-bioinformatics/Ironmate"
     parser = LinkParser()
@@ -1715,15 +1714,13 @@ def test_ironmate_metadata_lives_with_the_portfolio():
     parser.feed(tools[:tools.index("</section>")])          # the 🧰 Tools cards; the project list links every repository
     assert parser.links and metadata["repository"] not in parser.links
     # The former repository fallback is removed; metadata remains machine-readable.
-    assert "./project-ironmate.json" not in parser.links
-    assert (ROOT / "project-ironmate.json").is_file()
+    assert "./project-ironmate.toon" not in parser.links
+    assert (ROOT / "project-ironmate.toon").is_file()
     assert not any("/Ironmate/mcp-stub.html" in url for url in parser.links)
 
 
 def test_ironmate_pptx_status_is_prototype_not_product_ready():
-    import json
-
-    metadata = json.loads((ROOT / "project-ironmate.json").read_text(encoding="utf-8"))
+    metadata = CHAT.toon.parse_toon((ROOT / "project-ironmate.toon").read_text(encoding="utf-8"))
     assert metadata["status"] == "prototype_implemented"
     assert metadata["pptx"]["status"] == "prototype"
     conversion = metadata["pptx"]["markdown_to_pptx"]
