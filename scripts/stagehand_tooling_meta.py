@@ -1,8 +1,6 @@
 """Advisory dual-SDK tooling metadata. Portable versions are normalized by gh_identity."""
 import importlib.metadata
 import json
-import math
-import os
 from datetime import datetime, timezone
 
 import gh_identity
@@ -15,17 +13,8 @@ def package(name):
         return None
 
 
-def probe_timeout():
-    default = 10.0
-    try:
-        seconds = float(os.environ.get("STAGEHAND_TOOL_TIMEOUT", default))
-    except ValueError:
-        return default
-    return seconds if math.isfinite(seconds) and seconds > 0 else default
-
-
-def collect():
-    timeout = probe_timeout()
+def collect(timeout=10.0):
+    """⏱ ``timeout`` seconds per command probe."""
     commands = ("node", "npm", "npx", "git", "gh")
     versions = gh_identity.tool_versions(commands, include_python=True, stdout_only=True,
                                          timeout=timeout)

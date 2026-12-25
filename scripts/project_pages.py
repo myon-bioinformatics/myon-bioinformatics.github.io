@@ -1741,8 +1741,32 @@ def toon_contracts() -> dict:
     return {'providers': providers, 'fields': rows}
 
 
+def _chat_package_sources(base: Path, name: str, sources: dict[str, str]) -> dict[str, str]:
+    """Use the parent's import closure, and reject reached files the isolated room cannot import."""
+    parts = name.split('.')
+    checked = load_module('fleet_check', 'vendor/fleet_check.py').check_imports(
+        base, '/'.join(parts) + '.py', allow=('onto', 'ontolib'))
+    reached = {rel: (base / rel).read_text(encoding='utf-8') for rel in checked['modules']}
+    # onto/ontolib are the graph_algorithms typed-graph projections: /guide never calls them.
+    projections = {'onto.py', 'ontolib/__init__.py', 'ontolib/knowledgegraph.py'}
+    missing = sorted(rel for rel, code in reached.items()
+                     if not rel.startswith(parts[0] + '/') and rel not in projections and sources.get(rel) != code)
+    if missing:
+        raise ValueError(f'chat room would lack reached modules: {missing}')
+    for row in checked['dynamic']:
+        rel, line = row.rsplit(':', 1)
+        # guide._exception_class probes dotted exception names and handles unavailable modules.
+        # An unreviewed dynamic call is not proof of a complete closure.
+        if rel == 'errlib/guide.py' and reached[rel].splitlines()[int(line) - 1].strip() == (
+                'return getattr(importlib.import_module(module), attr)'):
+            continue
+        raise ValueError(f'chat room has unreviewed dynamic import: {row}')
+    return {rel: code for rel, code in reached.items() if rel.startswith(parts[0] + '/')}
+
+
 def chat_sources() -> dict[str, str]:
-    """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
+    """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file:
+    only the modules ``chat.MODULES`` names and what they import of their package)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
@@ -1751,12 +1775,13 @@ def chat_sources() -> dict[str, str]:
                **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
                'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:
-        spec = importlib.util.find_spec(name)
-        if spec.submodule_search_locations:              # 📦 a package (errlib): every module of it, under its folder
-            for path in sorted(Path(spec.origin).parent.glob('*.py')):
-                sources[f'{name}/{path.name}'] = path.read_text(encoding='utf-8')
-        else:
-            sources[f'{name}.py'] = Path(spec.origin).read_text(encoding='utf-8')
+        if '.' not in name:
+            sources[f'{name}.py'] = Path(importlib.util.find_spec(name).origin).read_text(encoding='utf-8')
+    for name in chat.MODULES:
+        if '.' in name:   # 📦 each package after the explicitly shipped single-file modules are known
+            origin = Path(importlib.util.find_spec(name).origin)
+            base = origin.parents[len(name.split('.')) - 1]
+            sources.update(_chat_package_sources(base, name, sources))
     return sources
 
 
@@ -2581,6 +2606,18 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
 HONESTY_SLOT = '<p>🪞 ここに、ビルドのたびに測った結果が入ります。</p>'
 
 
+def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
+    """Only a documented host requirement is a specification limitation, not an arbitrary rendering failure."""
+    messages = {
+        'grid-height': '3D figures require an explicit Plotly host',
+        'xyz': '3D figures require an explicit Plotly host',
+        'structure': '3D figures require an explicit Plotly host',
+        'app': 'TOON renderer is not selected by the host',
+        'gather': 'TOON renderer is not selected by the host',
+    }
+    return written and isinstance(error, ValueError) and messages.get(kind) == str(error)
+
+
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     """🪞 セルフ正直工房's page with what this build measured (scripts/honesty.py) in place of its one line that says so: the
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
@@ -2594,20 +2631,28 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         return shell
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
-    drawn, unsupported = [], []
-    for _, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
-        if lang.strip() != 'toon':
-            continue
-        named = re.match(r'\s*([\w-]+)\s*[\[:{]', body)
-        kind = named[1] if named else '(式)'
-        try:
-            drawn.append((kind, body, rich.render_fragment(f'```toon\n{body}```\n', build_time={})))
-        except Exception:                                      # 🚧 a sample that needs its neighbours: said, not hidden
-            unsupported.append(kind)
+    # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
+    solid = '立体の図。Plotly を載せたページだけで描ける'
+    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid,
+             'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
+             'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる'}
+    drawn, context, unsupported = [], set(), set()
+    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
+        written = len(ticks) > 3                               # 📄 a sample shown as written: tried, and not counted in 📏
+        for sample in ([found[2] for found in rich.FENCE.findall(body) if found[1].strip() == 'toon'] if written
+                       else [body] * (lang.strip() == 'toon')):
+            named = re.match(r'\s*([\w-]+)\s*[\[:{]', sample)
+            kind = named[1] if named else '(式)'
+            try:
+                output_html = rich.render_fragment(f'```toon\n{sample}```\n', build_time={})
+            except Exception as error:                         # 🚧 said, not hidden: only the known host requirement is context
+                (context if _honesty_needs_context(kind, written, error) else unsupported).add(kind)
+            else:
+                drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
-    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(set(unsupported)),
-                              {'all': len(cards), 'manuscript': alone})
+    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
+                              {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context])
     fragment = rich.render_fragment(text, build_time={})
     css = market.fragment_css(fragment, ascii_artist=aa)
     page = page.replace(HONESTY_SLOT, fragment, 1)

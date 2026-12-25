@@ -169,7 +169,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
-                      'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook',
+                      # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
+                      'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items() if path != 'docs/site.md#handbook'},
+                      'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
@@ -1038,6 +1040,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
     catalogue = [path for path, _ in rich.preset_entries()]
+    # 📗 the opened manuscript is the textarea's own text (the script puts it first among the presets), so it ships once
+    opened = html.unescape(re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', shell, re.S)[1])
+    assert catalogue[0] == rich.SOURCE == config['source'] and rich.SOURCE not in config['presets']
+    assert opened == rich.preset_documents()[rich.SOURCE] and not opened.startswith('\n') and '\r' not in opened
+    config['presets'] = {rich.SOURCE: opened, **config['presets']}
     assert list(config['presets']) == catalogue + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
     expected = []
     for path in catalogue:
@@ -1882,6 +1889,12 @@ def test_the_honesty_page_says_what_this_build_measured():
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
+    # 🚧 the handbook's samples, classified: five kinds shown as written need what is around them (each with its reason), and
+    # no other sample fails alone. A new failing sample shows up here as 単体では描けなかった種類.
+    reach = panel[panel.index('🚧 TOON がまだ届いていないところ</h2>'):]
+    assert re.findall(r'<li>((?:<code>[\w-]+</code>・?)+): ', reach) == [
+        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>']
+    assert '<li>それ以外の見本は、どれも単体で描けました。</li>' in reach and '単体では描けなかった種類' not in panel
 
 
 def test_tools_built_from_other_repositories_never_404():
@@ -4720,8 +4733,9 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
     sources = json.loads((SITE / PAGES.CHAT_SOURCES).read_text(encoding='utf-8'))       # 🐍 fetched when the chat opens
     import importlib.util as util
-    files = lambda n: ({f'{n}/{f.name}': f for f in Path(util.find_spec(n).origin).parent.glob('*.py')}     # 📦 errlib/: a package
-                       if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
+    errlib = Path(util.find_spec('errlib').origin).parent     # 📦 errlib.guide: it and what it imports of errlib, not the whole package
+    files = lambda n: ({f'errlib/{f}.py': errlib / f'{f}.py' for f in ('__init__', 'corpus', 'graph_algorithms', 'guide', 'knowledgegraph')}
+                       if n == 'errlib.guide' else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
@@ -4730,7 +4744,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
-    assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
+    assert 'errlib.guide' in CHAT.MODULES and not {'errlib/triage.py', 'errlib/squad.py', 'errlib/junit_redact.py', 'errlib/xml_structure.py'} & set(sources)   # 🧹 no chat command reads JUnit: those modules stay out of the room
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = PAGES.whole_screen(SITE)                   # 💬 the chat is the header's: what answers is the screen's, once
     assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')

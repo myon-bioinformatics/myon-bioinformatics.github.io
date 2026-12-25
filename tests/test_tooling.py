@@ -157,12 +157,9 @@ def test_tooling_metadata_omits_command_diagnostics(monkeypatch, tmp_path, retur
     assert "private diagnostic" not in json.dumps(result)
 
 
-@pytest.mark.parametrize(("configured", "expected"), [
-    ("0.03", 0.03), ("invalid", 10.0), ("nan", 10.0), ("inf", 10.0), ("0", 10.0),
-])
-def test_tooling_metadata_uses_one_finite_timeout(monkeypatch, configured, expected):
+@pytest.mark.parametrize(("configured", "expected"), [((), 10.0), ((0.03,), 0.03)])
+def test_tooling_metadata_uses_one_timeout(monkeypatch, configured, expected):
     module = load("scripts/stagehand_tooling_meta.py")
-    monkeypatch.setenv("STAGEHAND_TOOL_TIMEOUT", configured)
 
     def versions(commands, *, include_python, stdout_only, timeout):
         assert timeout == expected
@@ -174,7 +171,7 @@ def test_tooling_metadata_uses_one_finite_timeout(monkeypatch, configured, expec
 
     monkeypatch.setattr(module.gh_identity, "tool_versions", versions)
     monkeypatch.setattr(module.gh_identity, "checkout_sha", unavailable)
-    result = module.collect()
+    result = module.collect(*configured)
     assert result["sha"] is None and result["python"] == "3.15.2"
     assert "private diagnostic" not in json.dumps(result)
 
@@ -581,6 +578,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
+        'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
         'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']

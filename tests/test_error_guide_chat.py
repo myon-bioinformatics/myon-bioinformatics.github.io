@@ -44,6 +44,62 @@ def test_guide_recovers_precomputed_json_once(monkeypatch):
     assert '`/guide ERROR`' in chat.help_reply()
 
 
+def test_guide_answers_from_the_room_sources_alone(tmp_path):
+    """🐍 The room holds errlib.guide and what it imports of errlib, not the whole package: a fresh Python with only
+    ``chat_sources()`` on its path gives the guide's own advice from a real graph (``errlib.guide.build()``)."""
+    import subprocess
+    from errlib import guide
+    graph = json.dumps(guide.build(), ensure_ascii=False)
+    for name, source in assets.chat_sources().items():
+        path = tmp_path / 'room' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding='utf-8')
+    (tmp_path / 'error-guide.json').write_text(graph, encoding='utf-8')
+    asked = ["ModuleNotFoundError: No module named 'yaml'", 'subprocess.CalledProcessError: exit 1', 'AssertionError: assert 1 == 2']
+    code = '''
+import hashlib, json, sys
+from pathlib import Path
+assert sys.flags.no_site and sys.flags.isolated
+sys.path.insert(0, sys.argv[1])
+import chat
+graph = Path(sys.argv[2]).read_text(encoding='utf-8')
+chat.configure({'error_guide': {'path': 'error-guide.json', 'sha256': hashlib.sha256(graph.encode()).hexdigest()}},
+               'https://example.invalid/media/chat/', fetch=lambda url: graph if url.endswith('/error-guide.json') else None)
+print(json.dumps({'replies': [chat.respond('/guide ' + text) for text in json.loads(sys.argv[3])],
+                  'errlib': sorted(name for name in sys.modules if name.startswith('errlib.'))}))
+'''
+    done = subprocess.run([sys.executable, '-I', '-S', '-c', code, str(tmp_path / 'room'), str(tmp_path / 'error-guide.json'),
+                           json.dumps(asked)], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    assert done.returncode == 0, done.stderr
+    room = json.loads(done.stdout)
+    assert room['replies'] == [chat.WORDS['guide_heading'] + '\n\n' + guide.markdown(guide.explain(text, json.loads(graph))) for text in asked]
+    assert all('###' in reply for reply in room['replies'])                       # advice, not the "unavailable" line
+    assert set(room['errlib']) <= {'errlib.' + Path(name).stem for name in assets.chat_sources() if name.startswith('errlib/')}
+
+
+def test_room_import_closure_rejects_installed_but_unshipped_modules(tmp_path):
+    # A sibling in site-packages is internal to fleet_check, even if the room never ships it.
+    base = tmp_path / 'site-packages'
+    package = base / 'errlib'
+    package.mkdir(parents=True)
+    (package / '__init__.py').write_text('', encoding='utf-8')
+    guide = package / 'guide.py'
+    guide.write_text('import installed_dependency\n', encoding='utf-8')
+    dependency = 'def answer(): return 42\n'
+    (base / 'installed_dependency.py').write_text(dependency, encoding='utf-8')
+    checked = assets.load_module('fleet_check', 'vendor/fleet_check.py').check_imports(base, 'errlib/guide.py')
+    assert 'installed_dependency.py' in checked['modules'] and not checked['external']
+    with pytest.raises(ValueError, match='installed_dependency.py'):
+        assets._chat_package_sources(base, 'errlib.guide', {})
+    with pytest.raises(ValueError, match='installed_dependency.py'):
+        assets._chat_package_sources(base, 'errlib.guide', {'installed_dependency.py': 'different'})
+    assert assets._chat_package_sources(base, 'errlib.guide', {'installed_dependency.py': dependency}) == {
+        'errlib/guide.py': 'import installed_dependency\n'}
+    guide.write_text('import importlib\ndef run(name): return importlib.import_module(name)\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='unreviewed dynamic import'):
+        assets._chat_package_sources(base, 'errlib.guide', {})
+
+
 def test_invalid_checksum_or_schema_refuses_advice(monkeypatch):
     import errlib
     monkeypatch.setattr(errlib, 'guide', SimpleNamespace(explain=lambda *_: []), raising=False)
