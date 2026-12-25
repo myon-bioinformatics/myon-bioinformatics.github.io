@@ -814,18 +814,25 @@ def toon_sources(root=ROOT):
 # every file of a row (a name ending in / is a folder) lists that bundle before its own, and MAKIMONO's pythonRoom writes them in order.
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
-                "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py")}
+                "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",)}
 
 
 def room_bundles(sources, own):
     """📦 One room's files as the bundles it loads, in order: ``{site path: {file: text}}``, the shared ones (``SHARED_ROOMS``) it
-    holds whole first, then ``own`` (its site path) with the rest. A page hands the paths to ``pythonRoom({sources: [...]})``."""
+    holds whole first, then ``own`` (its site path) with the rest, if any. A page hands the paths to ``pythonRoom({sources: [...]})``.
+    ♻️ In ``own``, a file whose text another file of the room already holds (providers pin the same bytes under their own paths) is
+    ``{"same": that file}``: MAKIMONO's room writes it from that text, so both paths import and the bytes ship once."""
     rest, bundles = dict(sources), {}
     for name, rows in SHARED_ROOMS.items():
         held = [[file for file in rest if file == row or (row.endswith("/") and file.startswith(row))] for row in rows]
         if all(held):
             bundles[f"tools/python/{name}.json"] = {file: rest.pop(file) for file in sorted(sum(held, []))}
-    return {**bundles, own: rest}
+    first = {}
+    for files in bundles.values():
+        for file, text in files.items():
+            first.setdefault(text, file)
+    rest = {file: {"same": first[text]} if text and first.setdefault(text, file) != file else text for file, text in rest.items()}
+    return {**bundles, **({own: rest} if rest else {})}                    # a room the shared bundles fill has no file of its own
 
 
 def room_files(bundles):
