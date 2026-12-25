@@ -2648,10 +2648,10 @@ LIBRARY_PICKER_JS = (
 )
 
 
-def simulation_cases(source=None):
+def simulation_cases(source=None, *, text=None):
     """🪄 The library of シミュレーション工房: each workshop circuit (a ``## `` section of its manuscript with an ``ffss`` fence),
     then each moved science note, as ``(key, title, manuscript)``."""
-    text = read(source or f"{SITE}#simulation")
+    text = read(source or f"{SITE}#simulation") if text is None else text
     sections = re.split(r"^(?=## )", text, flags=re.M)[1:]
     circuits = [section for section in sections if "```toon\nffss:" in section]
     return ([(f"circuit-{index}", section.partition("\n")[0][3:].strip(), section) for index, section in enumerate(circuits)]

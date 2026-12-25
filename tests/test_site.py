@@ -5902,6 +5902,37 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
             lab.category_rows(broken, options)
 
 
+def test_pocket_graded_categories_project_only_explicit_derivatives():
+    from scripts import pocket_lab as lab
+    rich = lab._rich()
+    text = SITE_READ(lab.SOURCE)
+    original = rich["app_data"](text, lab.TOOL)
+    _, _, sims = lab.lab(text, rich)
+    full = lab.case_options(sims, rich, text)
+    for level in rich["GRADATION"]:
+        graded = rich["gradation"](text, level)
+        projected = lab.project_graded_categories(text, graded)
+        current = rich["app_data"](projected, lab.TOOL)
+        options = lab.case_options(sims, rich, projected)
+        groups = lab.category_rows(current, options)
+        assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
+        assert all(cases for _, _, cases in groups)
+        assert {k:v for k,v in current.items() if k != "categories"} == {k:v for k,v in original.items() if k != "categories"}
+        if level == "bare":
+            assert len(options) < len(full)
+            assert all(not key.startswith("circuit-") for key, _ in options)
+            # A hand-authored broken short manuscript is not implicitly a projection.
+            with pytest.raises(ValueError, match="unknown"):
+                lab.category_rows(original, options)
+        else:
+            assert options == full
+            assert projected == graded
+    # Canonical unknown circuit ID must fail even when a derivative would have removed it.
+    bad = text.replace("circuit-1", "circuit-999", 1)
+    with pytest.raises(ValueError, match="unknown"):
+        lab.project_graded_categories(bad, rich["gradation"](bad, "bare"))
+
+
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
 def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
     """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is

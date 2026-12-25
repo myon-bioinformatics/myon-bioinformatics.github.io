@@ -511,6 +511,34 @@ def category_rows(data, options):
     return tuple(resolved)
 
 
+def case_options(sims, rich, text):
+    """The existing app and library are the single authority for the picker choices."""
+    return [*((sim["id"], sim["title"]) for sim in sims),
+            *((key, label) for key, label, _ in rich["simulation_cases"](text=text))]
+
+
+def project_graded_categories(written, graded):
+    """Only stage_gradation calls this on a derived manuscript. Validate the original before projecting its categories."""
+    rich = _rich()
+    data = rich["app_data"](written, TOOL)
+    _, _, sims = lab(written, rich)
+    category_rows(data, case_options(sims, rich, written))
+    _, _, graded_sims = lab(graded, rich)
+    options = case_options(graded_sims, rich, graded)
+    keep = dict(options)
+    current = rich["app_data"](graded, TOOL)
+    projected = [dict(row, members=[key for key in row["members"] if key in keep]) for row in data["categories"]]
+    projected = [row for row in projected if row["members"]]
+    if projected == current["categories"]:
+        category_rows(current, options)
+        return graded
+    current["categories"] = projected
+    category_rows(current, options)
+    fence, = rich["_app_fences"](graded, TOOL)
+    body = "```toon\napp: simulation\n" + rich["_toon_codec"]().dumps(current).rstrip() + "\n```\n"
+    return graded.replace(fence[0], body, 1)
+
+
 def _navigator(ui, categories, words, selected):
     """Real buttons generated from the category mock's layout, bound only to known library IDs."""
     def button(label, attribute, key, pressed):
@@ -566,8 +594,7 @@ def pocket_panel(ui):
     text = rich["read"](SOURCE)
     title, words, sims = lab(text, rich)
     lead = html.escape(words["lead"], quote=False)
-    options = [*((sim["id"], sim["title"]) for sim in sims),
-               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    options = case_options(sims, rich, text)
     groups = category_rows(rich["app_data"](text, TOOL), options)
     selected = options[0][0]
     picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)

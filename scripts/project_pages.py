@@ -2638,8 +2638,15 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
         rich, wired = _rich(), _front_module().wiring(_front_module().manuscript(root), root)
         tools = {rich.read(wired[row['tool']]['source'], root) for row in _front_module().manuscript(root)['pages']}
         pages = rich.site_split((root / rich.SITE).read_text(encoding='utf-8'))
-        (copy / rich.SITE).write_text(rich.site_join(rich.gradation(page, level) if page in tools else page for page in pages),
-                                      encoding='utf-8')
+        def graded_page(page):
+            if page not in tools:
+                return page
+            graded = rich.gradation(page, level)
+            if 'simulation' in rich.app_named(page):
+                from scripts.pocket_lab import project_graded_categories
+                graded = project_graded_categories(page, graded)
+            return graded
+        (copy / rich.SITE).write_text(rich.site_join(graded_page(page) for page in pages), encoding='utf-8')
         subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve())],
                        check=True, cwd=copy)
 
