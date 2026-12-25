@@ -497,13 +497,13 @@ uv run --locked --only-group browser python -m pytest tests/test_maps.py -q
 
 このテストはピン保存・再読込・共有先の別ブラウザ・東京の対応地点を確認し、`test-results/maps/map-links-pins-<UTC>.gif` と実行結果JSONを自動保存します。CIの `portfolio-browser-evidence` artifactにも含まれ、`main` では最新の1枚を CI が `docs/evidence/maps.gif` にコミットします。共有メニューはブラウザAPIへの引き渡しをテストし、実機の共有先アプリでの受信は対象外です。
 
-BrowserTestKitの共通レコーダーでも操作プランから再生成できます（GIFと実行記録JSONを出力）。
+BrowserTestKitの共通レコーダーでも📜 TOON の操作プラン（`docs/evidence/maps-plan.toon`）から再生成できます（GIFと実行記録JSONを出力）。
 
 ```sh
 uv run --locked python scripts/project_pages.py --stage .generated-site
 uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif \
   test-results/maps/walkthrough.gif --serve .generated-site \
-  --plan docs/evidence/maps-plan.json --timestamp --git-commit
+  --plan docs/evidence/maps-plan.toon --timestamp --git-commit
 ```
 
 GIFは操作確認用です。テストの成否はpytestのアサーションと実行結果で確認します。
