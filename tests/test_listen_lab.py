@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ast
-import importlib.util
 import json
 import math
 import re
@@ -14,10 +13,10 @@ from pathlib import Path
 
 from pysaiyanweboo import contrast_ratio
 
+from scripts.cli_support import load_module
+
 ROOT = Path(__file__).resolve().parents[1]
-_SPEC = importlib.util.spec_from_file_location("portfolio_listen_lab", ROOT / "scripts" / "listen_lab.py")
-lab = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(lab)
+lab = load_module("portfolio_listen_lab", "scripts/listen_lab.py")
 
 NYQUIST = lab.RATE / 2.0
 PADDED_FRAMES = lab.PAD_LEADING + lab.PAD_TONE + lab.PAD_TRAILING
