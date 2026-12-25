@@ -47,12 +47,11 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
     assert "enforce-rfp: true" in lint
-    # 🎞️ One artifact per job: the home screen, the chat, the 🚪 door, the maps and the README's main GIF (a full run) from the front lane, the tool chrome
+    # 🎞️ One artifact per job: the home screen, the chat, the maps and the README's main GIF (a full run) from the front lane, the tool chrome
     # (a World run) from the levels lane, where those checks run. A glob without a match fails, so each is named only when recorded.
     recorded = {"evidence-front": ("portfolio-browser-evidence-front", [
                     "docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif", "docs/evidence/chat.gif=chat/chat-conversation-*.gif",
                     "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif",
-                    "docs/evidence/door-to-door.gif=door-to-door/door-to-door-pulldown-*.gif",
                     "docs/evidence/browser.gif=browser/browser.gif", "docs/evidence/browser.json=browser/browser.json"]),
                 "evidence-world": ("portfolio-browser-evidence-levels", [
                     "docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif"])}
@@ -236,8 +235,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
             ([], [], "tests/test_maps.py", []))] + [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
-         "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k",
-         "home_screen_in_chromium or chat_in_chromium or door_to_door_in_chromium or (in_chromium and not test_site.py)"],
+         "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"],
         ["python", "-m", "scripts.ci_checks", "browser-evidence"],
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
