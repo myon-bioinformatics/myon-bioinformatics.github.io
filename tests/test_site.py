@@ -6342,19 +6342,33 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     (office / "studio_model.cjs").write_bytes(b"/* Test model: the publisher must not rewrite it. */")
     source = SITE_READ("docs/site.md#slide-studio")
     parse_layout = studio.slide_layout
-    authored = parse_layout(source)
+    authored, design = studio.slide_app(source)
     shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
     assert ui.workbench_pages(shell, presets, layout=authored) == ui.workbench_pages(shell, presets)
+    # The same source design reaches HTML and CSS/JS, while a legacy layout is still byte-identical.
+    active = tmp_path / "active"
+    studio.publish(office.parent, active)
+    configured = (active / "index.html").read_bytes()
+    assert configured.count(b'data-ui-draft="workbench-design"') == 1
+    assert configured.count(b'data-ui-design-movable') == 1
+    assert b'data-ui-design-region="status" data-ui-design-movable' in configured
+    assert b'id="workbench-design-presets"' in configured
+    assets = ui.workbench_static_assets(design_presets=design)
+    for name, content in assets.items():
+        assert (active / name).read_bytes() == content
+    assert (active / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
+    source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
+    assert studio.slide_app(source) == (authored, None)
     output = tmp_path / "default"
-    studio.publish(office.parent, output)
+    studio.publish(office.parent, output, manuscript=source)
     normal = (output / "index.html").read_bytes()
     assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
     changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert changed != source
     alternate = studio.slide_layout(changed)
-    monkeypatch.setattr(studio, "slide_layout", lambda: alternate)
+    assert alternate != authored
     reordered = tmp_path / "reordered"
-    studio.publish(office.parent, reordered)
+    studio.publish(office.parent, reordered, manuscript=changed)
     moved = (reordered / "index.html").read_bytes()
     assert moved.index(b'id="slides-toolbar"') < moved.index(b'id="pixel-library"')
     assert normal.split(b'</head>')[0] == moved.split(b'</head>')[0]
@@ -6368,10 +6382,10 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
                     source.replace("page[2]: canvas,deck", 'page[2]: canvas,"<script>"'),
                     source.replace("page[2]: canvas,deck", "page[1]: canvas")):
         bad = parse_layout(invalid)
-        monkeypatch.setattr(studio, "slide_layout", lambda: bad)
+        assert bad != authored
         refused = tmp_path / "refused"
         with pytest.raises(ValueError, match="workbench layout"):
-            studio.publish(office.parent, refused)
+            studio.publish(office.parent, refused, manuscript=invalid)
         assert not refused.exists()
 
 
