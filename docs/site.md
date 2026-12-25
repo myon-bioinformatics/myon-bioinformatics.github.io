@@ -4955,7 +4955,7 @@ design:
   schema: pswb-design-presets/1
   scope: workbench
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（アイコン）
       labels: iconic
@@ -4963,6 +4963,7 @@ design:
       vars:
         --ui-workbench-gap: 16px
         --ui-workbench-padding: 16px
+        --ui-workbench-rail: 0px
     - id: compact
       label: 操作優先（文字・コンパクト）
       labels: words
@@ -4970,6 +4971,15 @@ design:
       vars:
         --ui-workbench-gap: 8px
         --ui-workbench-padding: 8px
+        --ui-workbench-rail: 0px
+    - id: cards
+      label: カード操作卓（編集・レイヤー）
+      labels: words
+      regions[7]: library,editor,pager,status,toolbar,paste,pixel
+      vars:
+        --ui-workbench-gap: 16px
+        --ui-workbench-padding: 16px
+        --ui-workbench-rail: 400px
 ```
 
 ## ❓ 使い方

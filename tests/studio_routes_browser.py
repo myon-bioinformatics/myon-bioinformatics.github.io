@@ -276,7 +276,7 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, studio_origin, width, scheme):
-    """Image and slide actions use one routed editor and the same model after either design."""
+    """Image and slide actions use one routed editor and the same model after each whole design."""
     page = _page(browser, studio_origin, mobile=width == 320)
     page.set_viewport_size({"width": width, "height": 900})
     page.emulate_media(color_scheme=scheme)
@@ -352,7 +352,10 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         before = studio.evaluate("IronmateSlideStudio.deck")
         active, selected = studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]")
         studio.evaluate("""() => { window.designNodes = ["slides-stage", "slides-grid", "slides-edit", "grid"].map(id => document.getElementById(id)); }""")
-        for preset, labels, gap, first in (("compact", "words", "8px", "status"), ("standard", "emoji", "16px", "library")):
+        for preset, labels, gap, first in (
+            ("compact", "words", "8px", "status"), ("cards", "words", "16px", "library"),
+            ("standard", "emoji", "16px", "library"),
+        ):
             choice.select_option(preset)
             expect(studio.locator("body")).to_have_attribute("data-ui-design", preset)
             expect(studio.locator("body")).to_have_attribute("data-ui-labels", labels)
@@ -362,23 +365,45 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
             assert studio.evaluate("IronmateSlideStudio.deck") == before
             assert studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]") == [active, selected]
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            assert studio.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if preset == "cards":
+                deck = studio.locator(".slides-deck").bounding_box()
+                stage = studio.locator("#slides-stage").bounding_box()
+                assert deck and stage
+                if width == 1280:
+                    assert abs(deck["width"] - 400) <= 1
+                    assert deck["x"] >= stage["x"] + stage["width"] - 1
+                else:
+                    assert deck["y"] >= stage["y"] + stage["height"] - 1
+                    assert deck["width"] <= width + 1
+                assert studio.evaluate("""() => {
+                    const groups = [...document.querySelectorAll("#slides-toolbar [data-ui-group]")]
+                        .filter(row => !row.hidden && row.getClientRects().length);
+                    return groups.length > 0 && groups.every(row =>
+                        getComputedStyle(row).borderTopStyle === "solid" && row.scrollWidth <= row.clientWidth + 1);
+                }""")
+                studio.locator('[data-act="grid"]').click()
+                expect(studio.locator("#slides-grid")).to_be_visible()
+                studio.locator('[data-act="grid"]').click()
+                expect(studio.locator("#slides-grid")).to_be_hidden()
+                assert studio.evaluate("IronmateSlideStudio.deck") == before
         studio.locator('[data-act="grid"]').click()
         expect(studio.locator("#slides-grid")).to_be_visible()
         studio.locator('[data-act="grid"]').click()
         expect(studio.locator("#slides-grid")).to_be_hidden()
         assert studio.evaluate("IronmateSlideStudio.deck") == before
-        choice.select_option("compact")
-        assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
-        saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
-        decoded = json.loads(saved)
-        assert decoded == before
+        for preset in ("compact", "cards"):
+            choice.select_option(preset)
+            assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
+            saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
+            assert json.loads(saved) == before
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function("deck => JSON.stringify(IronmateSlideStudio.deck) !== JSON.stringify(deck)", arg=before)
         _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": saved})
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
             layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
         assert studio.evaluate("IronmateSlideStudio.deck") == before
-        expect(choice).to_have_value("compact")
+        expect(choice).to_have_value("cards")
         assert not any("text is not iterable" in error for error in page_errors), page_errors
     finally:
         page.context.close()
