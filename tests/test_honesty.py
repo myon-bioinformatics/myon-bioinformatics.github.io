@@ -1,12 +1,9 @@
 """🪞 scripts/honesty.py: a site measured from its files alone, and the manuscript that says what was found."""
 import gzip
-import importlib.util
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('honesty', ROOT / 'scripts/honesty.py')
-honesty = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(honesty)
+from scripts.cli_support import load_module
+
+honesty = load_module('honesty', 'scripts/honesty.py')
 
 GOOD = ('<!doctype html><html lang="ja"><head><title>十文字以上のタイトルです</title>'
         '<meta name="description" content="' + '説' * 60 + '"><meta name="viewport" content="width=device-width">'

@@ -1,7 +1,6 @@
 """A badge or a tone is text in its own color: on every theme of the site, in the light and the dark preference, it reads at WCAG AA (4.5:1)
 against whatever is painted under it (the page, a table cell, a quote, an alert, and the badge's own background). The browser checks measure
 Chromium's computed styles; the unit checks read the same pairs against each theme's palette without a browser."""
-import importlib.util
 import json
 import os
 import re
@@ -12,19 +11,14 @@ import markdown as md
 import pysaiyanweboo as ui
 import pytest
 
+from scripts.front_page import _rich_markdown
+
 ROOT = Path(__file__).resolve().parents[1]
 AA = 4.5
 MARGIN = 5.0  # what each declared color keeps on the theme palettes themselves: the room for a tinted ground (an alert) and for the next palette
 TONES = ("neutral", "accent", "info", "success", "warning", "danger")
 THEMES = (*ui.THEMES, *ui.CANDIDATE_THEMES, ui.AUTO_THEME)  # every theme the pinned PySaiyanWeBoo offers the editing page's theme switch
 SCHEMES = ("light", "dark")  # the browser's preference: only `auto` follows it, and a page with no theme of its own does
-
-
-def _rich_markdown():
-    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module._rich_markdown()
 
 
 RICH = _rich_markdown()

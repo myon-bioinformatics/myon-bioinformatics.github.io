@@ -1,16 +1,13 @@
 """The music mount needs the listen panel alone; no other tool's page is read or changed."""
-import importlib.util
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 
-_SPEC = importlib.util.spec_from_file_location(
-    "portfolio_publish_composition", Path(__file__).resolve().parents[1] / "scripts/publish_composition.py",
-)
-music = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(music)
+from scripts.cli_support import load_module
+
+music = load_module("portfolio_publish_composition", "scripts/publish_composition.py")
 
 SLIDES = "tools/slide-studio/index.html"
 LISTEN = "tools/#listen-compose"

@@ -1,6 +1,5 @@
 """Alerts and footnotes get their styles only in the rich Markdown screens whose documents have them; the editing page also always
 carries the badge, tone and captioned-figure styles, since those can be typed into any document."""
-import importlib.util
 import json
 import os
 import re
@@ -10,17 +9,12 @@ import markdown as md
 import pysaiyanweboo as ui
 import pytest
 
+from scripts.front_page import _rich_markdown
+
 ROOT = Path(__file__).resolve().parents[1]
 ALERT = "> [!NOTE]\n> 注意の本文\n"
 FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
 PAGE = "tools/#better-than-word"
-
-
-def _rich_markdown():
-    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module._rich_markdown()
 
 
 RICH = _rich_markdown()

@@ -1,9 +1,10 @@
 """Every shipped rich Markdown document stays still: nothing moves, plays or runs in what the build draws."""
-import importlib.util
 import re
 from pathlib import Path
 
 import pytest
+
+from scripts.front_page import _rich_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -12,13 +13,6 @@ MOTION = re.compile(
     r"@keyframes|animation[\w-]*\s*:|transition[\w-]*\s*:|<script|image/gif|<video|<audio", re.IGNORECASE)
 # 🛑 Source that makes DRAgoWing draw an animated GIF: the gif-series or gif-chain figure, or a figure whose layout meta carries gif.
 ANIMATED_SOURCE = re.compile(r'gif-(?:series|chain)|"gif"\s*:', re.IGNORECASE)
-
-
-def _rich_markdown():
-    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module._rich_markdown()
 
 
 RICH = _rich_markdown()
