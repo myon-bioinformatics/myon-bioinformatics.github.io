@@ -16,7 +16,7 @@ from project_pages import load_module
 # ═══ 🎨 brand assets ══════════════════════════════════════════════════════════════════════════════════════
 # Verify supplied brand artwork and the browser favicon contract.
 
-Image = load_module('pillow_min', 'vendor/pillow_min.py').Image
+Image = load_module('png', 'vendor/png.py').Image
 ASSETS = ROOT / "assets" / "brand"
 
 
@@ -44,7 +44,7 @@ def test_source_crops_preserve_dimensions_and_rgb_background():
 
 
 def test_favicons_have_expected_sizes_and_ico_frames_match_pngs():
-    # Frozen RGB pixels from the reviewed Pillow LANCZOS exports. pillow_min
+    # Frozen RGB pixels from the reviewed Pillow LANCZOS exports. png
     # decodes PNG only; do not reintroduce Pillow for ICO or resampling here.
     expected_pixels = {16: '1c00e8a333b76ef0b844c3ba7f15c283b8898b5120bee12d2457f4232fe7910a', 32: 'a5db9cb07dc6bead53d116704fb4d186be146d1e4ca120f73d6e4e8e3c4978f4', 48: '4fc093c9f714a33d7c7dee668488bf1052a909ae6ed46ff1d0ae44a414db08bc'}
     with Image.open(ASSETS / 'myon-favicon-source.png') as source:
