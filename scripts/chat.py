@@ -1201,22 +1201,52 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
     return _bounded('\n'.join(result), limit)
 
 
+def _toon_query_tokens(question: str) -> tuple[list[str], list[str]]:
+    """Whole explicit filename/path tokens, not substring matches. Quote paths with spaces/non-ASCII names.
+
+    Retain suffixes (e.g. .toon.bak) and qualifiers (including unknown repositories) so a miss
+    never becomes a valid bare-filename lookup. Japanese particles after an ASCII name are not part of the path.
+    """
+    tokens, filenames = [], []
+    for match in re.finditer(r'`([^`\n]+)`|"([^"\n]+)"|「([^」\n]+)」|『([^』\n]+)』|([A-Za-z0-9_./%+~@:#-]+)', question):
+        token = next(value for value in match.groups() if value is not None)
+        tokens.append(token)
+        if '.toon' not in token.lower() or token.lower() == '.toon':
+            continue
+        if match.group(5) is not None:
+            # An unquoted non-ASCII prefix may be part of a path, not a standalone basename.
+            # Preserve it as a qualified miss rather than substituting a different indexed source.
+            prefix = re.split(r'[\s`"「」『』（）(),、。!?！？]', question[:match.start()])[-1]
+            if prefix and ('/' in prefix or ('/' not in token and not prefix[-1].isascii() and prefix[-1] not in 'のはがをにとで')):
+                token = prefix + token
+            # An earlier, unfinished qualifier separated by spaces also disqualifies an unquoted bare lookup.
+            if '/' not in token and any('/' in prior and '.toon' not in prior.lower() for prior in tokens[:-1]):
+                token = ' '.join([*tokens[:-1], token])
+        filenames.append(token)
+    return tokens, list(dict.fromkeys(filenames))
+
+
 def _toon_evidence(question: str, index=None, fetch=None, *, lite=False) -> tuple[str, list[tuple[str, str]]]:
     """Only explicit TOON questions. Guidance is local; an explicitly named recorded public file may be read once.
     Other file queries use the already recorded index. No model/tool-generated URL is fetched here."""
     index = (_STATE['index'] if index is None else index) or {}
     limit = 300 if lite else 600
     entries = [(name, path, size) for name, path, size in index.get('files', []) if path.lower().endswith('.toon')]
-    exact = [(name, path, size) for name, path, size in entries if _said(f'{name}/{path}', question)]
-    named_repos = {name for name in index.get('commits', {}) if _said(name, question)}
-    named = []
-    if not exact:
-        named = [(name, path, size) for name, path, size in entries
-                 if (not named_repos or name in named_repos) and _said(path.rsplit('/', 1)[-1], question)]
-        if len(named) == 1:
-            exact = named
-    if len(exact) == 1:
-        name, path, size = exact[0]
+    tokens, filenames = _toon_query_tokens(question)
+    words = {token.casefold() for token in tokens}
+    named_repos = {name for name in index.get('commits', {}) if name.casefold() in words}
+    matches = []
+    for filename in filenames:
+        repo, slash, path = filename.partition('/')
+        if slash:
+            # Qualified tokens select only that exact path in that repository. No basename fallback.
+            found = [entry for entry in entries if entry[0].casefold() == repo.casefold() and entry[1] == path]
+        else:
+            found = [entry for entry in entries if (not named_repos or entry[0] in named_repos)
+                     and entry[1].rsplit('/', 1)[-1] == filename]
+        matches.extend(entry for entry in found if entry not in matches)
+    if len(filenames) == 1 and len(matches) == 1:
+        name, path, size = matches[0]
         links = _file_links(index, name, path)
         label = f'{name}/{path}'
         if size > 65_536:
@@ -1238,10 +1268,8 @@ def _toon_evidence(question: str, index=None, fetch=None, *, lite=False) -> tupl
     if re.search(r'ファイル|file|\.toon|どこ', question, re.I):
         if 'files' not in index:
             return WORDS['ask_toon_no_index'], []
-        filename_named = bool(re.search(r'[A-Za-z0-9_/-][A-Za-z0-9_./-]*\.toon', question, re.I))
-        matches = named if filename_named or named else [entry for entry in entries if not named_repos or entry[0] in named_repos]
-        if len(exact) > 1:
-            matches = exact
+        if not filenames:
+            matches = [entry for entry in entries if not named_repos or entry[0] in named_repos]
         labels = [(f'{name}/{path}', _file_links(index, name, path)['blob']) for name, path, _ in matches[:4]]
         note = _index_note(index, next(iter(named_repos)) if len(named_repos) == 1 else None)
         return _bounded(_say('ask_toon_index_only', count=len(matches), files='、'.join(label for label, _ in labels)) + ('\n' + note if note else ''), limit), labels

@@ -1,0 +1,168 @@
+"""🪞 セルフ正直工房: a built static site, measured as it is and written up as a Markdown＋TOON manuscript.
+
+Standard library only and no knowledge of this site: ``measure`` reads a mapping of published path → bytes, ``gain`` reads
+(kind, source, drawn) triples, ``manuscript`` writes what they found. The caller draws the manuscript with whatever draws its
+other manuscripts, so the write-up uses no figure of its own."""
+import gzip
+from collections import Counter
+from html.parser import HTMLParser
+
+class _Read(HTMLParser):
+    """📖 What one HTML page says, read as a browser parses it: text inside <script> and <style> is not markup, and what sits in
+    a <template> is not in the document until a script puts it there (counted apart, as ``inert``)."""
+
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=True)
+        self.lang, self.title, self.meta, self.rel = '', '', {}, set()
+        self.h1, self.images, self.bare, self.inert = 0, 0, 0, 0
+        self.script, self.style, self.structured = 0, 0, False
+        self._template, self._inside = 0, None
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'template':
+            self._template += 1
+        elif tag == 'html':
+            self.lang = attrs.get('lang') or ''
+        elif tag == 'meta':
+            for key in ('name', 'property'):
+                if attrs.get(key):
+                    self.meta.setdefault(attrs[key], attrs.get('content') or '')
+        elif tag == 'link':
+            self.rel |= set((attrs.get('rel') or '').split())
+        elif tag == 'title' and not self._template:
+            self._inside = 'title'
+        elif tag == 'script':
+            self.structured |= attrs.get('type') == 'application/ld+json'
+            self._inside = None if 'src' in attrs else 'script'
+        elif tag == 'style':
+            self._inside = 'style'
+        elif tag in ('h1', 'img') and self._template:
+            self.inert += 1
+        elif tag == 'h1':
+            self.h1 += 1
+        elif tag == 'img':
+            self.images += 1
+            self.bare += 'alt' not in attrs
+
+    def handle_endtag(self, tag):
+        if tag == 'template':
+            self._template = max(self._template - 1, 0)
+        elif tag == self._inside:
+            self._inside = None
+
+    def handle_data(self, data):
+        if self._inside == 'title':
+            self.title += data
+        elif self._inside == 'script':
+            self.script += len(data.encode('utf-8'))
+        elif self._inside == 'style':
+            self.style += len(data.encode('utf-8'))
+
+
+# 🔎 what a page can be checked for from its own HTML: (id, label, test of what was read and its bytes). Self-inspection,
+# not a search engine's score.
+PAGE_CHECKS = (
+    ('lang', 'html に lang がある', lambda read, data: bool(read.lang)),
+    ('title', 'タイトルが 10〜60 字', lambda read, data: 10 <= len(read.title.strip()) <= 60),
+    ('description', '説明文が 50〜160 字', lambda read, data: 50 <= len(read.meta.get('description', '')) <= 160),
+    ('canonical', 'canonical がある', lambda read, data: 'canonical' in read.rel),
+    ('viewport', 'viewport がある', lambda read, data: bool(read.meta.get('viewport'))),
+    ('og', 'OG（title・description・image）がそろう',
+     lambda read, data: all(read.meta.get(f'og:{name}') for name in ('title', 'description', 'image'))),
+    ('h1', 'h1 が 1 つ', lambda read, data: read.h1 == 1),
+    ('alt', '画像すべてに alt', lambda read, data: read.bare == 0),
+    ('structured', '構造化データ（JSON-LD）がある', lambda read, data: read.structured),
+    ('light', 'gzip で 500 KB 以下', lambda read, data: len(gzip.compress(data, mtime=0)) <= 500_000),
+)
+# 🗺️ and for the site as a whole: (id, label, published path).
+SITE_CHECKS = (('robots', 'robots.txt がある', 'robots.txt'), ('sitemap', 'sitemap.xml がある', 'sitemap.xml'))
+
+
+def measure(files) -> dict:
+    """⚖️ ``files`` (published path → bytes) as numbers: each HTML page's weight and checks, bytes by kind of file, site checks."""
+    pages, kinds = [], Counter()
+    for path in sorted(files):
+        data = files[path]
+        kinds[path.rsplit('.', 1)[-1].lower() if '.' in path.rsplit('/', 1)[-1] else '(なし)'] += len(data)
+        if not path.endswith('.html'):
+            continue
+        read = _Read(data.decode('utf-8'))
+        pages.append({
+            'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)), 'script': read.script, 'style': read.style,
+            'title': read.title.strip(), 'h1': read.h1, 'images': read.images, 'inert': read.inert,
+            'checks': [{'id': name, 'label': label, 'ok': bool(test(read, data))} for name, label, test in PAGE_CHECKS]})
+    site = [{'id': name, 'label': label, 'ok': path in files} for name, label, path in SITE_CHECKS]
+    marks = [check['ok'] for page in pages for check in page['checks']] + [check['ok'] for check in site]
+    return {'pages': pages, 'kinds': dict(kinds.most_common()), 'site': site, 'bytes': sum(kinds.values()),
+            'passed': sum(marks), 'checked': len(marks)}
+
+
+def gain(drawn) -> list[dict]:
+    """📏 (kind, source, drawn) triples, by kind: how many characters of output one character of source became, most first."""
+    rows = {}
+    for kind, source, output in drawn:
+        row = rows.setdefault(kind, {'kind': kind, 'count': 0, 'source': 0, 'drawn': 0})
+        row['count'] += 1
+        row['source'] += len(source)
+        row['drawn'] += len(output)
+    return sorted(({**row, 'times': row['drawn'] / max(row['source'], 1)} for row in rows.values()),
+                  key=lambda row: (-row['times'], row['kind']))
+
+
+def _size(count: int) -> str:
+    return f'{count / 1_000_000:.2f} MB' if count >= 1_000_000 else f'{count / 1000:.0f} KB'
+
+
+def _cell(text: str) -> str:
+    return text.replace('|', '\\|').replace('\n', ' ')
+
+
+def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8) -> str:
+    """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet. ``unsupported`` names the
+    kinds that could not be drawn on their own; ``tools`` counts the site's tools (``all``) and those that are a manuscript
+    alone (``manuscript``)."""
+    passed, checked = report['passed'], report['checked']
+    heavy = max(report['pages'], key=lambda page: page['bytes'])
+    out = [f'## 🔎 点検 {passed}/{checked}', '',
+           '検索エンジンの採点ではなく、公開する HTML から機械的に確かめられる項目の自己点検です。', '',
+           '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目', '```', '']
+    for page in report['pages']:
+        out += ['```toon', 'checklist:', f'  title: "{page["path"]}"', '  sections[1]:', '    - heading: ページ',
+                f'      items[{len(page["checks"])}]{{label,state,note}}:']
+        out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in page['checks']]
+        out += ['```', '']
+    out += ['```toon', 'checklist:', '  title: サイト全体', '  sections[1]:', '    - heading: ファイル',
+            f'      items[{len(report["site"])}]{{label,state,note}}:']
+    out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in report['site']]
+    out += ['```', '',
+            '## ⚖️ 重さ', '', f'公開するファイルは合計 {_size(report["bytes"])}。いちばん重いページは `{heavy["path"]}` です。', '',
+            '| ページ | そのまま | gzip | 埋め込みスクリプト | 埋め込みスタイル | 開くまで出ない見出し・画像 |',
+            '| --- | ---: | ---: | ---: | ---: | ---: |']
+    out += [f'| `{_cell(page["path"])}` | {_size(page["bytes"])} | {_size(page["gzip"])} | {_size(page["script"])} | '
+            f'{_size(page["style"])} | {page["inert"]} |' for page in report['pages']]
+    out += ['', '見出しと画像の点検は、スクリプトなしで文書にあるものだけを数えます。`<template>` の中（道具を開くまで出ない分）は右端の列です。']
+    kinds = list(report['kinds'].items())[:top]
+    out += ['', '```toon', 'bar:', f'  labels[{len(kinds)}]: ' + ','.join(name for name, _ in kinds),
+            f'  values[{len(kinds)}]: ' + ','.join(f'{count / 1_000_000:.2f}' for _, count in kinds),
+            '  title: ファイルの種類ごとの合計', '  y_title: MB', '  value_suffix: " MB"', '```', '']
+    source, drawn = sum(row['source'] for row in gains), sum(row['drawn'] for row in gains)
+    out += ['## 📏 TOON で短く書けた分', '',
+            f'手引きの見本 {sum(row["count"] for row in gains)} 個を 1 つずつ描くと、原稿 {source:,} 字が HTML {drawn:,} 字に'
+            f'なります（約 {drawn / max(source, 1):.0f} 倍）。倍率が大きいほど TOON で書く得が大きく、同時にページを重くする側でもあります。', '']
+    best = gains[:top]
+    if best:
+        out += ['```toon', 'bar:', f'  labels[{len(best)}]: ' + ','.join(row['kind'] for row in best),
+                f'  values[{len(best)}]: ' + ','.join(f'{row["times"]:.0f}' for row in best),
+                '  title: 原稿 1 字が何字になるか（大きい順）', '  y_title: 倍', '  value_suffix: 倍', '```', '']
+    least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
+    out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。', '', '| 種類 | 見本 | 原稿 | 出力 | 倍率 |', '| --- | ---: | ---: | ---: | ---: |']
+    out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |' for row in least]
+    out += ['', '## 🚧 TOON がまだ届いていないところ', '',
+            f'- 道具 {tools["all"]} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {tools["manuscript"]} 個。'
+            f'残り {tools["all"] - tools["manuscript"]} 個は Python・JavaScript の作り込みを持ちます。']
+    out += ([f'- 手引きの見本のうち、単体では描けなかった種類: {"・".join(f"`{name}`" for name in unsupported)}。']
+            if unsupported else ['- 手引きの見本は、どれも単体で描けました。'])
+    return '\n'.join(out) + '\n'

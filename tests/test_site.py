@@ -1555,7 +1555,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
+    assert len({tool["id"] for tool in tools}) == len(tools) == 17 and len(front.PORTAL) == 17
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
@@ -1739,6 +1739,24 @@ def shell_panel(name: str) -> str:
     """🧰 The markup of the one screen's ``#name`` panel (inert in its <template> until it is opened)."""
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
     return re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template>(.*?)</template></section>', page, re.S)[1]
+
+
+def test_the_honesty_page_says_what_this_build_measured():
+    """🪞 セルフ正直工房 is a manuscript-only page whose one line is replaced, when the site is assembled, by what scripts/honesty.py
+    measured of this very build: the checks, the weight (the screen's own, stamped 📦 after), what TOON saves and does not reach."""
+    panel = shell_panel('honesty')
+    assert PAGES.HONESTY_SLOT not in panel and 'ビルドのたびに測った結果が入ります' in SITE_READ('docs/site.md#honesty')
+    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ'):
+        assert panel.count(f'{heading}</h2>') == 1, heading
+    honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
+    score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
+    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html'))
+    assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
+    for path in pages:                                                     # every published page is weighed and checked
+        assert f'<code>{path}</code>' in panel, path
+    tools = PAGES._front_module().portal_tools()
+    alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
+    assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
 
 
 def test_tools_built_from_other_repositories_never_404():
@@ -2701,6 +2719,27 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         assert '索引未取得' in json.loads(CHAT.ask_messages('/ask TOONファイルはどこ？', {}, read, lite=lite))[0]['content']
         assert not fetched
         assert '0件。本文未読' in say('TaxOntOy/not-found.toonの内容') and not fetched
+        for qualified_miss in ('TaxOntOy/missing/otl-relations.toon', 'WrongRepo/otl-relations.toon',
+                               'old-TaxOntOy/otl-relations.toon', 'TaxOntOy/otl-relations.toon.bak',
+                               'TaxOntOy/資料/otl-relations.toon', 'TaxOntOy/資料otl-relations.toon',
+                               'WrongRepo/with space otl-relations.toon'):
+            assert '0件。本文未読' in say(qualified_miss + 'のschemaは？'), qualified_miss
+            assert not fetched and not CHAT._STATE['toon_sources'], qualified_miss
+        assert 'schema' in say('otl-relations.toonのschemaは？') and len(fetched) == 1
+        fetched.clear()
+        assert 'schema' in say('`TaxOntOy/otl-relations.toon` のschemaは？') and len(fetched) == 1
+        assert 'TaxOntOy/otl-relations.toon' in say('教えてTaxOntOy/otl-relations.toonのschemaは？') and len(fetched) == 2
+        fetched.clear()
+        ambiguous = {**CHAT_INDEX, 'commits': {**CHAT_INDEX['commits'], 'Other': 'z' * 40},
+                     'files': [*CHAT_INDEX['files'], ['Other', 'nested/otl-relations.toon', 42]]}
+        result = json.loads(CHAT.ask_messages('/ask otl-relations.toonについて', ambiguous, read, lite=lite))[0]['content']
+        assert '2件。本文未読' in result and not fetched
+        # A qualified valid reference remains unique even when a different repository has the same basename.
+        exact = json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toonのschema', ambiguous, read, lite=lite))[0]['content']
+        assert 'schema' in exact and len(fetched) == 1 and 'TaxOntOy/' in fetched[0]
+        fetched.clear()
+        assert '1件。本文未読' in say('TaxOntOy/otl-relations.toon と WrongRepo/otl-relations.toon') and not fetched
+
         bad = lambda url: 'a[2]: 1'
         broken = json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toonの中身', CHAT_INDEX, bad, lite=lite))[0]['content']
         assert 'TOON として読めない' in broken
