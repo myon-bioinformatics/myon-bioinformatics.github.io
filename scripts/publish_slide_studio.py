@@ -21,24 +21,31 @@ def preset_catalog(ui):
                            grids=grids)
 
 
-def slide_layout(manuscript=None):
-    """The manuscript orders the existing PSWB regions; no second workbench UI."""
+def slide_app(manuscript=None):
+    """Read the existing PSWB layout and optional design from the same TOON fence."""
     rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
     text = rich["read"]("docs/site.md#slide-studio") if manuscript is None else manuscript
-    return rich["app_layout"](text, "slide-studio", "page", "deck", "toolbar")
+    layout = rich["app_layout"](text, "slide-studio", "page", "deck", "toolbar")
+    design = rich["app_data"](text, "slide-studio").get("design")
+    return layout, design
 
 
-def publish(office, output):
+def slide_layout(manuscript=None):
+    return slide_app(manuscript)[0]
+
+
+def publish(office, output, *, manuscript=None):
     import pysaiyanweboo as ui
 
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
     model = (office / "ironlib/studio_model.cjs").read_bytes()
-    page = ui.workbench_pages(shell, preset_catalog(ui), layout=slide_layout())["index.html"].decode()
+    layout, design = slide_app(manuscript)
+    page = ui.workbench_pages(shell, preset_catalog(ui), layout=layout, design_presets=design)["index.html"].decode()
     # The embedded editor has no standalone app, icon or manifest; Portfolio owns those.
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')
     page = page.replace('<title>Ironmate</title>', '<title>画像・スライド工房</title>')
-    assets = ui.workbench_static_assets()
+    assets = ui.workbench_static_assets(design_presets=design)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in {"index.html": page.encode(), "model.js": model,
                        "studio.js": assets["studio.js"], "style.css": assets["style.css"]}.items():
