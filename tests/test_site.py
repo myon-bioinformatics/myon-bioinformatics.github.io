@@ -1751,6 +1751,13 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
     for path in pages:                                                     # every published page is weighed and checked
         assert f'<code>{path}</code>' in panel, path
+    # 🗺️ what the checks ask of the site is there: the crawler's two files name both pages, each page says what it is
+    site = PAGES._site_url().rstrip('/') + '/'
+    assert (SITE / 'robots.txt').read_text(encoding='utf-8') == f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'
+    assert re.findall(r'<loc>(.*?)</loc>', (SITE / 'sitemap.xml').read_text(encoding='utf-8')) == [site, site + 'tools/']
+    report = honesty.measure({path.relative_to(SITE).as_posix(): path.read_bytes() for path in SITE.rglob('*') if path.is_file()})
+    failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
+    assert failing == {('tools/index.html', 'light')} and all(check['ok'] for check in report['site'])   # 🪶 the one still open
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel

@@ -2215,6 +2215,7 @@ def render_pages(ui, root: Path = ROOT) -> dict[str, bytes]:
 
 # ── 🧰 One screen: every tool is a #panel of tools/index.html, under one header, one foot and one ⚙️ ──
 SHELL_PAGE = 'tools/index.html'
+SHELL_TITLE = '🧰 Tools — myon-bioinformatics'   # the tab and what a search result shows; the screen itself says 🧰 Tools
 
 
 def _ironmate_frame_csp(page: str) -> str:
@@ -2383,16 +2384,17 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css,
-                              url=_site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/')   # 🔗 canonical + og:url (#735 C)
+    address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
+    page = ui.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
     meta = (f'<meta name="description" content="{html.escape(description, quote=True)}">'
             '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">'
             '<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">'
-            '<meta property="og:title" content="🧰 Tools">'
+            f'<meta property="og:title" content="{html.escape(SHELL_TITLE, quote=True)}">'
             f'<meta property="og:description" content="{html.escape(description, quote=True)}">'
             f'<meta property="og:image" content="{html.escape(_site_url().rstrip("/") + "/assets/brand/myon-profile-icon.png", quote=True)}">'
-            '<meta name="twitter:card" content="summary">')
+            '<meta name="twitter:card" content="summary">'
+            + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # Define redirects only for explicitly retained routes; there are none today.
     route_aliases: dict[str, str] = {}
@@ -2470,6 +2472,12 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
+    site = _site_url().rstrip('/') + '/'                                  # 🗺️ what a crawler may read and where the pages are
+    pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
+             for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
+    payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
+    payload['sitemap.xml'] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                              + ''.join(f'  <url><loc>{html.escape(page)}</loc></url>\n' for page in pages) + '</urlset>\n').encode()
     payload[SHELL_PAGE] = honest(render_shell(ui, panels, samples, doors=snapshot[1]), output, payload)
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
