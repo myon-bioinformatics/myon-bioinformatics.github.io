@@ -179,7 +179,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -204,7 +204,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'ascii_artist.py', 'cli_args.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
@@ -6657,7 +6657,7 @@ def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
 
 def test_python_rooms_load_what_they_share_from_one_bundle_each():
     """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
-    pythonRoom writes them in order), so nothing of 50 KB or more is under one path in two of the site's bundles. Bytes a room
+    pythonRoom writes them in order), so nothing of 50 KB or more ships twice in the site's bundles. Bytes a room
     holds under two paths (each provider's own pin) ship once too: the second is ``{same: file}``."""
     rich = _front()._rich_markdown()
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
@@ -6673,9 +6673,8 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
         for file, text in files.items():
             if isinstance(text, str):
                 held.setdefault(text, []).append((name, file))
-    twice = [places for text, places in held.items() if len(places) > 1 and len(text.encode()) >= 50_000]
-    # what is left: one module two rooms hold under different paths (💬 cli_args.py, 📝 DRAgoWing's own pin of it)
-    assert [places for places in twice if len({file for _, file in places}) == 1 or len({name for name, _ in places}) == 1] == []
+    assert [places for text, places in held.items() if len(places) > 1 and len(text.encode()) >= 50_000] == []   # whatever the path
+    assert same['vendor/cli_args/cli_args.py'] == 'cli_args.py'                 # 📦 DRAgoWing's own pin, from the bundle 💬 loads too
     whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5',
              'vendor/copy.py': '3'}
     split = rich.room_bundles(whole, 'tools/mine/python.json')                  # 📦 only a bundle held whole is taken out (words: no ascii_artist.py)

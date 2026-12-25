@@ -400,16 +400,16 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     import pysaiyanweboo as ui
     studio = assets.load_module('unit_studio', 'scripts/unit_studio.py')
     made = studio.unit_panel(ui)
-    assert set(made) == {'tools/#unit-studio', studio.SOURCES}
+    assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', studio.SOURCES}
     page, record = made['tools/#unit-studio'], studio.units_in_use()
     assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
     assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
     assert 'data-unit-studio-fill="3 kW * 2 h -&gt; kWh" data-unit-studio-run>' in page
-    assert './unit-studio/python.json' in page and 'cdn.jsdelivr.net/npm/pyodide' in page
-    sources = json.loads(made[studio.SOURCES])
-    assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'}
+    assert '["./python/room.json", "./unit-studio/python.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
+    sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
+    assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'} and set(json.loads(made[studio.SOURCES])) == {'unitcalc.py'}
     assert sources['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     for name, text in sources.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
