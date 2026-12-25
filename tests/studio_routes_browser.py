@@ -143,11 +143,18 @@ def _studio_action(page, menu, action):
     return drawer.locator(f'[data-chrome-native][data-chrome-action="{action}"]')
 
 
-def _imported(page, action, file):
+def _imported(page, action, file, *, chooser_trace=None):
     row = _studio_action(page, "open", action)
     with page.expect_file_chooser() as chosen:
         row.click()
-    chosen.value.set_files(file)
+    chooser = chosen.value
+    if chooser_trace is not None:
+        chooser_trace.update(chooser.element.evaluate("""el => ({
+            id: el.id, action: el.dataset.uiFile || "", accept: el.accept,
+            inToolbar: !!el.closest("#slides-toolbar"),
+            inFrame: el.ownerDocument.defaultView !== el.ownerDocument.defaultView.top
+        })"""))
+    chooser.set_files(file)
 
 
 def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
@@ -273,6 +280,8 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
     page = _page(browser, studio_origin, mobile=width == 320)
     page.set_viewport_size({"width": width, "height": 900})
     page.emulate_media(color_scheme=scheme)
+    page_errors = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)[:240]) if len(page_errors) < 8 else None)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
         studio.wait_for_function("() => !!window.IronmateSlideStudio")
@@ -282,9 +291,49 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         expect(page.locator('[data-library-source="pixel-library"]')).to_have_count(1)
         expect(page.locator('[data-library-source="workbench-design"]')).to_have_count(0)
         choice.select_option("standard")
-        _imported(page, "image", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()})
-        studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
-            layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
+        # Capture the actual synthetic file change before the native toolbar clears its input.
+        # Only metadata is recorded; never log the fixture bytes or the rendered image.
+        studio.evaluate("""() => {
+            window.workbenchFixtureChanges = [];
+            document.addEventListener("change", e => {
+                const el = e.target;
+                if (el.tagName !== "INPUT" || el.type !== "file" || window.workbenchFixtureChanges.length >= 4) return;
+                window.workbenchFixtureChanges.push({
+                    id: el.id, action: el.dataset.uiFile || "",
+                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size}))
+                });
+            }, true);
+        }""")
+        chooser_trace = {}
+        try:
+            _imported(page, "image", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()},
+                      chooser_trace=chooser_trace)
+            studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
+                layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
+        except sync_api_timeout as error:
+            # Keep the existing wait and native chooser. Expose why the actual route did not
+            # produce the expected PNG rather than retrying or hiding an import failure.
+            try:
+                state = studio.evaluate("""() => {
+                    const status = document.getElementById("slides-status"), model = window.IronmateSlideStudio;
+                    return {
+                        changes: window.workbenchFixtureChanges,
+                        readyState: document.readyState,
+                        status: status ? {error: status.dataset.error, code: status.dataset.code,
+                            text: status.textContent.slice(0, 160)} : null,
+                        active: model?.active, selected: model?.selected,
+                        layers: model?.deck.slides.slice(0, 4).map(s => ({
+                            count: s.layers.length,
+                            kinds: s.layers.slice(0, 8).map(l => ({
+                                kind: l.kind, png: l.kind === "image" && l.src?.startsWith("data:image/png")
+                            }))
+                        }))
+                    };
+                }""")
+            except Exception as inspection_error:
+                state = {"inspection_error": str(inspection_error)[:240]}
+            raise AssertionError(f"Native PNG import did not settle: chooser={chooser_trace!r}, "
+                                 f"frame={state!r}, page_errors={page_errors!r}") from error
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Design fixture")
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
