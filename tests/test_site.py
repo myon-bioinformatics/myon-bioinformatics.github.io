@@ -4379,6 +4379,39 @@ def test_chat_finds_and_shows_json_jsonl_and_toon_across_repositories():
     assert CHAT.find(index, ['']) == CHAT.find(index)
 
 
+def test_chat_canonical_ledger_from_generated_room_without_site_packages(tmp_path):
+    """The real published bundles keep OTL's strict reader available in a source-only Worker."""
+    addresses = [name.removeprefix('tools/') for name in PAGES.chat_rooms()]
+    sources = room_of(addresses)
+    for name, source in sources.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding='utf-8')
+    code = r"""
+import json, sys
+from pathlib import Path
+assert sys.flags.no_site
+sys.path.insert(0, str(Path.cwd()))
+import chat
+assert Path(chat.otl.__file__).resolve().parent == Path.cwd()
+chat._STATE['lab'] = False
+ledger = {'schema': chat.otl.CONCEPT_SCHEMA, 'concepts': {'食品': ['栄養']}}
+raw = json.dumps({'id': 'one', 'document': ledger}, ensure_ascii=False) + '\n'
+index = {'owner': chat.OWNER, 'commits': {'OnTautoLogy': 'd' * 40},
+         'files': [['OnTautoLogy', 'examples/concepts.jsonl', len(raw.encode())]]}
+fetch = lambda _: raw
+assert chat.concepts(index, fetch)['concepts'] == ledger['concepts']
+assert '栄養' in chat.respond('/onto 食品', index=index, fetch=fetch)
+for bad in (raw + raw, raw + '{', raw.replace('"栄養"', '"\\ud800"')):
+    assert chat.concepts(index, lambda _: bad) == {}, bad
+print('source-room concept ledger passed')
+"""
+    result = CHAT.cli_args.run_command(CHAT.cli_args.Command((sys.executable, '-S', '-c', code)),
+                                       cwd=tmp_path, timeout=15, max_output_bytes=16_384)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == 'source-room concept ledger passed'
+
+
 def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypatch):
     monkeypatch.setitem(CHAT._STATE, 'concepts', None)
     parse, view = CHAT.otl.parse_concept_corpora, CHAT.otl.concept_view

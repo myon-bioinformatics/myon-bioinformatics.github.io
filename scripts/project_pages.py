@@ -1796,6 +1796,13 @@ def chat_sources() -> dict[str, str]:
     for name in chat.MODULES:
         if '.' not in name:
             sources[f'{name}.py'] = Path(importlib.util.find_spec(name).origin).read_text(encoding='utf-8')
+    # OTL owns the strict reader's source-room closure as well as its installed wheel.
+    # Keep those provider paths (room_bundles aliases identical bytes to the shared codec).
+    from tautolib import embedded_sources
+    for name, source in embedded_sources().items():
+        if name in sources and sources[name] != source:
+            raise ValueError(f'conflicting chat provider source: {name}')
+        sources[name] = source
     for name in chat.MODULES:
         if '.' in name:   # 📦 each package after the explicitly shipped single-file modules are known
             origin = Path(importlib.util.find_spec(name).origin)
