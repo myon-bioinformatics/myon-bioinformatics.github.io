@@ -3618,7 +3618,7 @@ def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
 def test_home_screen_every_local_link_and_asset_resolves():
     import base64
     import binascii
-    from urllib.parse import unquote_to_bytes
+    from svg_image_contract import svg_image_bytes
     from xml.etree import ElementTree as ET
 
     # The generated site is immutable during this check; keep only fragment IDs for targets.
@@ -3630,14 +3630,8 @@ def test_home_screen_every_local_link_and_asset_resolves():
         if url.scheme == "data":
             # An SVG is embedded as an image, never as an active document or link: DRAgoWing's as readable text
             # (``svg_data_uri``), 🎨 the studio's as Base64.
-            header, _, payload = ref.partition(",")
-            assert (tag, attribute) == ("img", "src") and header in ("data:image/svg+xml", "data:image/svg+xml;base64"), (name, tag, attribute, header)
-            if header.endswith(";base64"):
-                drawn = base64.b64decode(payload, validate=True)
-            else:
-                assert not set('"\'<>&#') & set(payload), (name, header)        # nothing that ends the attribute or the address
-                drawn = unquote_to_bytes(payload)
-            assert ET.fromstring(drawn).tag == "{http://www.w3.org/2000/svg}svg"
+            assert (tag, attribute) == ("img", "src"), (name, tag, attribute)
+            svg_image_bytes(ref)
             return
         if url.scheme:                                            # 🌐 other sites
             assert url.scheme == "https", (name, ref)
@@ -3657,11 +3651,17 @@ def test_home_screen_every_local_link_and_asset_resolves():
             check_reference(name, tag, attribute, ref)
 
     prefix = "data:image/svg+xml;base64,"
-    svg = prefix + base64.b64encode(b'<svg xmlns="http://www.w3.org/2000/svg"/>').decode()
+    original = '<svg xmlns="http://www.w3.org/2000/svg"><text>申請状態ABC123長い日本語ラベル 50% # &amp;</text></svg>'.encode()
+    svg = prefix + base64.b64encode(original).decode()
+    text_svg = PAGES._rich()._dragowing().svg_data_uri(original)
+    assert svg_image_bytes(svg) == svg_image_bytes(text_svg) == original
+    for valid in (svg, text_svg):
+        check_reference(PAGES.SHELL_PAGE, *PageParser.of(f'<img src="{valid}">').refs[0])
     for markup in (f'<a href="{svg}">link</a>', f'<script src="{svg}"></script>',
                    '<img src="data:text/html;base64,PGh0bWwvPg==">',
                    f'<img src="{prefix}not-base64">', f'<img src="{prefix}PGh0bWwvPg==">',
                    '<img src="data:image/svg+xml,%3Chtml/%3E">', '<img src="data:image/svg+xml,<svg/>">',
+                   f'<img src="{text_svg.replace("%25", "%ZZ")}">', '<img src="data:image/svg+xml">',
                    '<a href="http://example.test/">link</a>'):
         with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
             check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])

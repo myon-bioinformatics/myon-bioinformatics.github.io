@@ -15,6 +15,7 @@ import zlib
 from xml.etree import ElementTree
 
 import pytest
+from svg_image_contract import svg_image_bytes
 from playwright.sync_api import TimeoutError as sync_api_timeout
 from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
@@ -2523,9 +2524,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert cells.all_text_contents() == ["MISS", "HIT", "MISS", "HIT", "MISS", "HIT", "HIT", "MISS", "MISS", "MISS", "HIT", "HIT"]
                 image = frame.locator("figure.dragowing-figure img")
                 expect(image).to_have_count(7)
-                import base64
-                svgs = [base64.b64decode(node.get_attribute("src").split(",", 1)[1]).decode("utf-8")
-                        for node in image.all()]
+                svgs = [svg_image_bytes(node.get_attribute("src")).decode("utf-8") for node in image.all()]
                 assert all(label in svgs[0] for label in ("区間1", "区間2", "区間3", "stroke-dasharray"))
                 for svg, title in zip(svgs[1:6], ("反射率と半値", "温度と波長スペクトル", "スリット数と回折強度",
                                                  "開閉条件と正規化包絡", "共振と半電力幅"), strict=True):

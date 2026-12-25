@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from svg_image_contract import svg_image_bytes
 
 sync_api = pytest.importorskip("playwright.sync_api")
 expect = sync_api.expect
@@ -150,7 +151,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
             assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
         else:                          # 🗂 a figure in a montage shrinks to its card instead
             assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
-        svg = ET.fromstring(base64.b64decode(image.get_attribute("src").partition(",")[2]))
+        svg = ET.fromstring(svg_image_bytes(image.get_attribute("src")))
         for node in svg.iter("{http://www.w3.org/2000/svg}text"):
             if "".join(node.itertext()) == long_label:
                 found_label = True
