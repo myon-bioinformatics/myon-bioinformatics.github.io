@@ -330,7 +330,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
 📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it). The installed generator must match that pin. The build creates the shared assets and publishes their commit and SHA-256 receipt in `tools/vendor/pswb/generated.lock.json`; the receipt is not a source lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`; the 🧰 panels are built from this repository's source. None of these generated browser files are kept in git. CI compares independent generations byte for byte. `uv run --locked python scripts/project_pages.py --stage .generated-site` builds the whole site for tests and local previews. To move the pin, run `uv lock --upgrade-package pysaiyanweboo` and review the resolved commit in `uv.lock`. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
-🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
+🔁 CI on `main` re-records it in the front lane from the receipt's plan (`evidence-gif … --plan docs/evidence/browser.json`) and commits the GIF and its receipt. By hand (the site as CI builds it; 🧾 the plan is the receipt's):
 
 ```sh
 uv run --locked python scripts/project_pages.py --stage .generated-site
@@ -378,7 +378,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 🎥 🧰 Tools の棚のゲーム機（🎮）の画面には、その道具の動く見本（GIF）が映ります。ゲーム機を押すと、その道具が開きます。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。🪐 仮想・拡張エリアはトップのゲーム機と 🚪 の各1項目だけです。「開く」で最初の空間（村）へ入り、内部の 🛗 で場所を選びます。見本の撮影先は `scripts/world_shell.py` の `SPACES` と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）から取得し、🌐 の訳語（`WORLD_TEXT`）も再利用します。空間や階を足してもトップの項目数は増えず、内部の選択肢と見本のコマが増えます。最初に選択を求めるページは、道具の `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。
 - 📊 別の `.md` を載せるときは `docs/site.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。
 
-📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）。
+📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）で、公開（Pages の build）が `--record-samples` で撮るたびに、その `media/pages/tools/worlds.gif` を CI が `docs/evidence/tools-sample-worlds.gif` にコミットします。
 
 ![🪐 仮想・拡張エリアの動く見本: ワールドの空間と 📷 実空間×仮想を 1 コマずつ](docs/evidence/tools-sample-worlds.gif)
 

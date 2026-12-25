@@ -195,6 +195,14 @@ def cmd_pages_record_samples(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_browser_evidence(_args: argparse.Namespace) -> int:
+    """🎞️ Stage the site as the tests do, then re-record the README's GIF from its receipt's plan (BrowserTestKit's evidence-gif):
+    test-results/browser/browser.gif and its new receipt browser.json, for the evidence commit on main. Its exit code is evidence-gif's."""
+    _run([sys.executable, "scripts/project_pages.py", "--stage", ".generated-site"])
+    return _run([sys.executable, "-m", "btklib.evidence_gif", "test-results/browser/browser.gif", "--plan", "docs/evidence/browser.json",
+                 "--serve", ".generated-site", "--force"], check=False).returncode
+
+
 def cmd_pages_record_cards(_args: argparse.Namespace) -> int:
     res = _run(["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/project_pages.py", "--record", "_site"], capture=True)
     print(res.stdout, end="")
@@ -319,6 +327,7 @@ def build_parser() -> argparse.ArgumentParser:
     pswb.add_argument("--with-suite", action="store_true", help="Then run the test suite (the follow-main check).")
     pswb.set_defaults(func=_cmd_verify_pswb_assets)
     for name, fn, h in (
+        ("browser-evidence", cmd_browser_evidence, "Stage the site and re-record the README's browser GIF from its receipt's plan."),
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages and 🧰 Tools cards."),
         ("pages-record-cards", cmd_pages_record_cards, "Record guide demos and the chat index, and build tools from other repositories."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),

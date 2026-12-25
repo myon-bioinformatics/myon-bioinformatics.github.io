@@ -1366,23 +1366,32 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
+@pytest.mark.parametrize("failure", ["webgl", "module"])
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failure, width):
     """🧊 #627: in a browser without WebGL the studio says it cannot draw (and still keeps 💾), never "描画しました" over Plotly's notice."""
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         errors, modules = [], []
-        page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
-            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        if failure == "webgl":
+            page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
+                HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        else:
+            page.route("**/vendor/plotly.js", lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
+        expect(status).to_have_text("TOON・JSON の編集・保存は引き続きできます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
-        expect(page.locator("#model-view")).to_have_text(status.inner_text())
+        view = page.locator("#model-view")
+        expect(view).to_have_attribute("data-state", "unavailable")
+        expect(view).to_contain_text("WebGL が使えません" if failure == "webgl" else "描画ライブラリを読み込めませんでした")
+        assert view.inner_text() != status.inner_text()
+        expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
-        assert not modules and not errors
+        assert bool(modules) == (failure == "module") and not errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
@@ -1771,7 +1780,12 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
         page = context.new_page()
         page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        modules = []
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/3dmol.mjs") else None)
         page.goto(f"{origin}/tools/#molecule")
+        view = page.locator("#molecule-view")
+        expect(view).to_have_attribute("data-state", "idle")
+        expect(view).to_contain_text("PDB ID")
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
             heights = page.locator("#molecule-id, #molecule-fetch, #molecule-style").evaluate_all(
@@ -1784,7 +1798,10 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
         assert "TypeError" not in status.inner_text()
         assert "clearDepth" not in status.inner_text()
         expect(page.locator("#molecule-measure")).to_be_disabled()
-        assert page.locator("#molecule-view").bounding_box()["height"] >= 280
+        assert view.bounding_box()["height"] >= 280
+        expect(view).to_have_attribute("data-state", "unavailable")
+        expect(view).to_contain_text("上の状態をご確認ください")
+        assert view.inner_text() != status.inner_text() and not modules
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
