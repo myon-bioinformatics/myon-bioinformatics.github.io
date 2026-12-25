@@ -21,6 +21,7 @@ PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
 PARENT_EVIDENCE_COMMIT_PIN = "de703cc2c1dbd71c867763f06432689febf183bf"  # 🔒 reviewed write-capable provider
+PARENT_JS_ADOPTION_PIN = "c5275c0ea3e9c2ebf4cbcebfada14c720e401504 # 📌 canonical JS adoption diagnostics (#792)"  # 📌 reviewed diagnostics provider
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -33,7 +34,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
+    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN, PARENT_JS_ADOPTION_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         assert "fleet_records.py" not in fleet.workflow_job(ROOT, job, workflow)      # 🧭 the operations view is retired
