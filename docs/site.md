@@ -328,9 +328,30 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
+design:
+  schema: pswb-design-presets/1
+  scope: better-than-word
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（原稿・アイコン）
+      labels: iconic
+      regions[2]: editor,preview
+      vars:
+        --ui-document-gap: 16px
+        --ui-document-preview: 2fr
+    - id: review
+      label: 仕上がり優先（広いプレビュー・文字）
+      labels: words
+      regions[2]: editor,preview
+      vars:
+        --ui-document-gap: 24px
+        --ui-document-preview: 3fr
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と仕上がり優先を切り替えられます。PCではプレビューの幅が広くなります。入力・保存はそのままです。
 
 | 操作 | 場所 | できること |
 | --- | --- | --- |
@@ -4404,9 +4425,30 @@ app: pdf-studio
 layout:
   page[3]: library,workspace,original
   workspace[2]: form,preview
+design:
+  schema: pswb-design-presets/1
+  scope: pdf-studio
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（記入・アイコン）
+      labels: iconic
+      regions[2]: form,preview
+      vars:
+        --ui-document-gap: 0px
+        --ui-document-preview: 2fr
+    - id: review
+      label: 横並び（PC・文字ラベル）
+      labels: words
+      regions[2]: form,preview
+      vars:
+        --ui-document-gap: 24px
+        --ui-document-preview: 2fr
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準の縦並びとPC横並びを切り替えられます。スマホでは縦並びのままです。入力・印刷・保存はそのままです。
 
 | 操作 | できること |
 | --- | --- |
@@ -4621,7 +4663,27 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
-words[15]{name,text}:
+design:
+  schema: pswb-design-presets/1
+  scope: model-studio
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（プレビュー・アイコン）
+      labels: iconic
+      regions[2]: preview,source
+      vars:
+        --ui-model-gap: 0.75rem
+        --ui-model-source: 1fr
+    - id: editing
+      label: 編集優先（文字・広めの間隔）
+      labels: words
+      regions[2]: preview,source
+      vars:
+        --ui-model-gap: 1rem
+        --ui-model-source: 1.5fr
+words[16]{name,text}:
+  design,画面デザイン
   preview,立体プレビュー
   source,メッシュ TOON / JSON
   apply,▶️ プレビュー更新
@@ -4647,6 +4709,8 @@ words[15]{name,text}:
 | 面 | i・j・k に頂点の添字（0 始まり）を並べる。各面は異なる3頂点 |
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
 | 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
+
+⚙️ 画面デザインは標準か編集優先を選べます。PCでの編集幅・操作ラベル・間隔をまとめて切り替えます。立体描画と入力途中の値はそのままです。
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
@@ -5013,12 +5077,13 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[13]{name,text}:
+words[14]{name,text}:
   lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
   categories,分野を選択
   experiments,実験・解説
   conditions,⚙️ 実験条件・パラメータ
   observation,📊 観測結果
+  design,🎛️ 工房デザイン
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -5027,6 +5092,25 @@ words[13]{name,text}:
   gif,💾 GIF
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: simulation
+  default: iconic
+  presets[2]:
+    - id: iconic
+      label: A · 標準アイコン・条件先
+      labels: iconic
+      regions[2]: conditions,observation
+      vars:
+        "--ui-pocket-space": 8px
+        "--ui-pocket-card": 10rem
+    - id: textual
+      label: B · テキスト・観測先
+      labels: words
+      regions[2]: observation,conditions
+      vars:
+        "--ui-pocket-space": 14px
+        "--ui-pocket-card": 14rem
 categories[7]:
   - id: physics
     label: 🌊 物理・工学
@@ -5085,6 +5169,8 @@ params[26]{sim,name,label,value,min,max,step}:
 ```
 
 ## 🫙 槽と🚰 弁の回路
+
+⚙️ の「工房デザイン」で、標準アイコン・条件先とテキスト・観測先を切り替えられます。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 

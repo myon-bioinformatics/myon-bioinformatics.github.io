@@ -82,9 +82,9 @@ FIELD_CSS = """
 CSS = """
 #rich-markdown-panel{min-width:0;max-width:72rem;margin:auto;padding:16px}
 #rich-markdown-panel *{box-sizing:border-box}
-#rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+#rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-document-gap,16px);align-items:start}
 #rich-markdown-workspace>*{min-width:0}
-@media(min-width:901px){#rich-markdown-workspace:has(>details[open]){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+@media(min-width:901px){#rich-markdown-workspace:has(>details[open]){grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview,2fr))}}
 #rich-markdown-document{overflow-wrap:anywhere}
 #rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:var(--ui-font-mono,monospace);color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document :is(h1,h2,h3,h4){text-wrap:balance}
@@ -727,12 +727,12 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
     "chat-command-choice", "chat-command-example", "chat-auto-warm",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
-    "better-than-word", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
+    "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
-    "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
+    "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
@@ -1935,7 +1935,9 @@ def pdf_panel(ui):
     geometry = geometries[0]
     config = json.dumps({"fields": fields, "paged": paged, "source": source,
                          "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
-    layout = app_layout(read(f"{SITE}#pdf-studio"), "pdf-studio", "page", "workspace")
+    manuscript = read(f"{SITE}#pdf-studio")
+    layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
+    design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case") +
@@ -1949,7 +1951,7 @@ def pdf_panel(ui):
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
-        + '<details id="pdf-studio-text"><summary>📝 項目名の修正（任意）</summary>'
+        + f'<details id="pdf-studio-text"><summary{ui.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
         '<p>原本の項目名は既定で固定です。読み取り結果を修正する場合だけロックを解除できます。代替フォントのため正確さや正式な提出を保証しません。</p>'
         + ui.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
         + ui.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
@@ -1961,7 +1963,7 @@ def pdf_panel(ui):
     )
     preview_region = (
         '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
-        '<h2>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
+        f'<h2{ui.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
         '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
     )
     original = (
@@ -1970,16 +1972,16 @@ def pdf_panel(ui):
         + html.escape(geometry["source"]) + '</textarea>'
         '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
     )
-    # Standard preset: preserve the original vertical flow; the same two real regions can be laid out
-    # differently by a later selectable UI preset without rebuilding the editor or preview iframe.
-    workspace = '<div id="pdf-studio-workspace">' + region_html(layout["workspace"], {
-        "form": '<div>' + form + '</div>', "preview": '<div>' + preview_region + '</div>',
+    # Both form and preview remain fixed; CSS alone changes the PC layout, preserving input focus/IME and the iframe.
+    workspace = '<div id="pdf-studio-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {
+        "form": '<div data-ui-design-region="form" data-ui-design-live>' + form + '</div>',
+        "preview": '<div data-ui-design-region="preview" data-ui-design-live>' + preview_region + '</div>',
     }) + '</div>'
     body = (
-        '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
-        + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
+        f'<main id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
+        + region_html(layout["page"], {"library": library + design["chooser"], "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"save": [{"key": key, "label": SAVES[key]}
+        + ui.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]
                                          + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
         + '</main>'
@@ -1987,13 +1989,16 @@ def pdf_panel(ui):
     page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
                               "#pdf-studio-workspace>*{min-width:0}"
+                              "#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
+                              "@media(min-width:901px){#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
+                              + design["css"] +
                               "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
-    return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS})
+    return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
 def panel(ui):
@@ -2092,15 +2097,17 @@ def panel(ui):
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
     library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
-    layout = app_layout(read(f"{SITE}#{TOOL}"), TOOL, "page", "workspace")
+    manuscript = read(f"{SITE}#{TOOL}")
+    layout = app_layout(manuscript, TOOL, "page", "workspace")
+    design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     editor = (
-        '<details><summary>✍️ Markdown 原稿を編集</summary>'
+        f'<details data-ui-design-region="editor" data-ui-design-live><summary{ui.design_label_attrs("✍️ Markdown 原稿を編集")}>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details>'
     )
     preview_region = (
-        '<div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        '<div id="rich-markdown-preview" data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
@@ -2115,22 +2122,22 @@ def panel(ui):
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
     )
-    workspace = '<div id="rich-markdown-workspace">' + region_html(layout["workspace"], {
+    workspace = '<div id="rich-markdown-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {
         "editor": editor, "preview": preview_region,
     }) + '</div>'
     body = (
-        '<main id="rich-markdown-panel">'
+        f'<main id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
-            "library": picker + library_form, "workspace": workspace, "inspector": inspector,
+            "library": picker + library_form + design["chooser"], "workspace": workspace, "inspector": inspector,
             "conversion": conversion, "equation": equation_exchange, "providers": providers,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
-        + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
+        + ui.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS
+                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
-    page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js()})
+    page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     # The locked provider layout is also the room layout; no second list of
     # DRAgoWing's Python files or transitive providers to keep in sync.
     drawing_root = ROOT / "vendor/dragowing"
@@ -2480,6 +2487,39 @@ def app_layout(text, tool, *groups):
     if not isinstance(layout, dict) or set(layout) != set(groups):
         raise ValueError(f"🧰 app: {tool} layout must name {', '.join(groups)}")
     return layout
+
+
+def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
+    """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
+    vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
+    spec = app_data(manuscript, tool)["design"]
+    design = ui.validate_design_presets(spec, **vocabulary)
+    if design["scope"] != tool or next(p for p in design["presets"] if p["id"] == design["default"])["regions"] != layout:
+        raise ValueError(f"{tool} default design must preserve the authored layout")
+    key = key or tool + "-design"
+    choices = tuple((p["id"], p["label"]) for p in design["presets"])
+    return {
+        "data": design, "key": key,
+        "root": f' data-ui-design-scope="{tool}" data-ui-design="{design["default"]}"',
+        "chooser": '<div data-ui-design-local>' + ui.draft_select(choices, key=key, id=key+"-choice",
+                         label=label, selected=design["default"]) + '</div>',
+        "settings": [{"label": label, "key": key,
+                      "options": [{"value": value, "label": text} for value, text in choices]}],
+        "css": ui.design_presets_css(spec, **vocabulary),
+    }
+
+
+def document_design_js(design, panel_id):
+    """Only the provider binding is added; the existing document/print controller stays unchanged."""
+    args = [panel_id, design["data"], design["key"]]
+    encoded = json.dumps(args, ensure_ascii=False).replace("<", "\\u003c")
+    return (r"""
+;((panelId, spec, key) => {
+  const root = document.getElementById(panelId);
+  import('./vendor/pswb/js/records.js').then(({bindDesignPresets}) => {
+    bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope});
+  });
+})(...""" + encoded + ");")
 
 
 def region_html(order, fragments):
