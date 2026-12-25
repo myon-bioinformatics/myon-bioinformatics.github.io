@@ -2243,8 +2243,8 @@ def simplex_cells_document(page: str, source: str) -> str:
     # formula/paint state, keyboard navigation and export scripts stay intact.
     summary = f'<summary>{escape(words["cells"])}</summary>'
     page = page.replace(summary, f'<summary{ui.design_label_attrs(words["cells"])}>{escape(words["cells"])}</summary>', 1)
-    page = re.sub(r'<button(?=[^>]*\bid="(?:add-row|add-col|paint-cell)")([^>]*)>([^<>]+)</button>',
-                  lambda m: f'<button{m[1]}{ui.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
+    page = re.sub(r'<button type="button"(?=[^>]*\bid="(?:add-row|add-col|paint-cell)")([^>]*)>([^<>]+)</button>',
+                  lambda m: f'<button type="button"{m[1]}{ui.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
                         '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
