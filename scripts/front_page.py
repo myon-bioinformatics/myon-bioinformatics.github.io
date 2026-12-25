@@ -352,6 +352,12 @@ def _markdown_source(root: Path, relative: str) -> str:
 MANUSCRIPT = 'docs/site.md'
 
 
+def structured(kind: str, name: str, url: str, description: str) -> str:
+    """🪞 A page's schema.org description as a JSON-LD block (data, not a script that runs): what it is, its name and address."""
+    data = {'@context': 'https://schema.org', '@type': kind, 'name': name, 'url': url, 'description': description, 'inLanguage': 'ja'}
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace('</', '<\\/') + '</script>'
+
+
 def _sections(text: str) -> list[str]:
     """The ``## `` sections of a Markdown manuscript, outside code fences, each with its heading line."""
     parts, fence = [[]], None
@@ -582,6 +588,7 @@ def head_html(style, *, description: str) -> str:
   <meta property="og:url" content="{_a(_site_url)}">
   <meta property="og:image" content="{_a(_site_url + 'assets/brand/myon-profile-icon.png')}">
   <meta name="twitter:card" content="summary">
+  {structured('WebSite', 'myon-bioinformatics — Portfolio', _site_url, description)}
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png">
