@@ -1,7 +1,6 @@
 """Alerts and footnotes get their styles only in the rich Markdown screens whose documents have them; the editing page also always
 carries the badge, tone and captioned-figure styles, since those can be typed into any document."""
 import json
-import os
 import re
 from pathlib import Path
 
@@ -261,7 +260,7 @@ def test_the_handbook_writes_its_mathml_one_tag_per_line_and_every_fence_draws()
 
 def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
     """🌳 In Chromium each formula written one tag per line has a box, a fraction's numerator stands above its denominator and
-    the matrix is 2 × 3. The walk through the formulas goes to $NESTED_MATHML_EVIDENCE (or test-results/rich-markdown) as
+    the matrix is 2 × 3. The walk through the formulas goes to test-results/rich-markdown as
     nested-mathml-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from btklib import gif_recorder
@@ -287,6 +286,5 @@ def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
         browser.close()
     assert len(boxes) == 6 and all(box["w"] > 0 and box["h"] > 0 for box in boxes), boxes
     assert fraction and cells == [3, 3]
-    folder = Path(os.environ.get("NESTED_MATHML_EVIDENCE") or ROOT / "test-results/rich-markdown")
-    target = gif_recorder.gif_targets(folder, ["nested-mathml"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results/rich-markdown", ["nested-mathml"], run_details=["timestamp"])
     target["nested-mathml"].write_bytes(gif_recorder.encode_gif(cam.shots, width=480))
