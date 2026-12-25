@@ -604,9 +604,11 @@ def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remain
         page.context.close()
 
 
-def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studio_origin):
-    """One native design selector replaces the old label-only row; common theme controls still reach the frame."""
-    page = _page(browser, studio_origin)
+@pytest.mark.parametrize("width", [320, 1280])
+def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studio_origin, width):
+    """One native design selector; the frame's actual palette follows the common theme controls."""
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
     try:
         studio = _studio(page, studio_origin, "slide-studio")
         rows = page.locator('.ui-chrome [data-chrome-hosted] [data-chrome-action="labels"]')
@@ -619,8 +621,12 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         choice.select_option("standard")
         expect(studio.locator("body")).to_have_attribute("data-ui-labels", "emoji")
         page.click('.ui-chrome [data-menu="settings"] > summary')
-        page.select_option(".ui-chrome [data-ui-theme-switch]", "purple")
-        assert studio.evaluate("document.body.dataset.uiTheme") == "purple"
+        palette = "()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color]"
+        for theme in ("purple", "github-like", "modern"):
+            page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+            expect(studio.locator("body")).to_have_attribute("data-ui-theme", theme)
+            assert studio.evaluate(palette) == page.evaluate(palette)
+            expect(studio.locator("#slides-stage")).to_have_css("background-color", "rgb(255, 255, 255)")
         page.select_option(".ui-chrome [data-ui-theme-switch]", "")
         assert studio.evaluate("document.body.dataset.uiTheme") == own
         page.evaluate("location.hash = 'home'")

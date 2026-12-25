@@ -1226,7 +1226,7 @@ def motion_document(ui) -> str:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
     design = _RM["app_design"](ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
-    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000)
+    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
     picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'

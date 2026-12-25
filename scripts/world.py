@@ -2567,10 +2567,10 @@ def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
     close = f'<button type="button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
     if shell:
         return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-                f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" '
+                f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
                 f'{_wt("other")}></label><button type="submit" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
     return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-            f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done"></label>'
+            f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀"></label>'
             f'<button type="submit">{confirm}</button>{close}</form></div></div>')
 
 

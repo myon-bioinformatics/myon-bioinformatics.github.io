@@ -453,6 +453,9 @@ if (menu) {
   };
   menu.querySelector('summary').addEventListener('click', sync);
   menu.addEventListener('toggle', () => { if (menu.open) sync(); });
+  // PSWB announces the requested route as soon as a deferred view starts
+  // loading. Drop the previous view's library rather than adopt its stale rows.
+  document.addEventListener('ui-view-loading', () => { menu.open = false; adopt(null); });
   document.addEventListener('ui-chrome-view', event => { menu.open = false; adopt(event.detail?.root); });
   const view = document.getElementById(globalThis.uiViews?.current || '');
   adopt(view?.querySelector('iframe.ui-view-frame')?.contentDocument || view);
@@ -1650,10 +1653,14 @@ const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = said;
     step.querySelector(".ui-code")?.after(button); } };
+// Close only a chat opened by its own route during a deferred transition.
+// PSWB deliberately leaves manually opened chat alone.
+document.addEventListener("ui-view-loading", (event) => {
+  if (event.detail?.name !== "chat" && byIndex) { byIndex = false; talk.open = false; } });
 document.addEventListener("ui-chrome-view", (event) => {
   if (event.detail?.name === "chat") index(event.detail.root);
   else if (byIndex) { byIndex = false; talk.open = false; } });
-addEventListener("hashchange", () => { if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
+addEventListener("hashchange", () => { if (!document.documentElement.dataset.uiViewLoading && globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
 document.addEventListener("click", (event) => {
   const chip = event.target.closest(".ui-step [data-chat-say]");
   if (chip) { keep(); talk.open = true; chat.say(chip.dataset.chatSay); }

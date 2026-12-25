@@ -1845,6 +1845,8 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     page = PAGES.whole_screen(SITE)
     chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
     assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
+    for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
+        assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
     assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang"]                     # the chrome keeps ⭐ and 🌐 only
 
@@ -2491,6 +2493,54 @@ def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
                 assert page.evaluate(opened)                                                            # …stays beside 🎵
             finally:
                 browser.close()
+
+
+@pytest.mark.parametrize("previous", ["chat", "model-studio", "manual-chat"])
+def test_chat_in_chromium_deferred_route_discards_previous_chrome_choices(previous):
+    """A real pending view must not expose the previous route's chat or library."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from btk import serve_static
+
+    with serve_static(SITE) as origin, sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.route(lambda url: url.startswith("https://"), lambda route: route.abort())
+            route = "home" if previous == "manual-chat" else previous
+            page.goto(f"{origin}/{PAGES.SHELL_PAGE}#{route}")
+            page.wait_for_function("name => uiViews.current === name", arg=route)
+            chat = page.locator('.ui-chrome [data-menu=chat]')
+            library = page.locator('.ui-chrome .ui-world-side [data-menu="tool"]').filter(has=page.locator("summary", has_text="📚"))
+            if previous == "chat":
+                sync_api.expect(chat).to_have_attribute("open", "")
+            elif previous == "manual-chat":
+                chat.locator("> summary").click()
+                sync_api.expect(chat).to_have_attribute("open", "")
+            else:
+                sync_api.expect(library.locator('[data-library-source="model-case"]')).to_have_count(1)
+                library.locator("> summary").click()
+                sync_api.expect(library).to_have_attribute("open", "")
+            target = page.locator('#better-than-word > template[data-src]')
+            address = target.get_attribute("data-src")
+            assert address
+            held = []
+            page.route("**/" + address, lambda route: held.append(route))
+            page.evaluate("location.hash='better-than-word'")
+            page.wait_for_function("document.documentElement.dataset.uiViewLoading === 'better-than-word'")
+            sync_api.expect(page.locator('#better-than-word [data-ui-view-wait]')).to_be_visible()
+            sync_api.expect(page.locator("#better-than-word")).to_have_attribute("aria-busy", "true")
+            assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
+            assert not library.evaluate("e=>e.open")
+            assert library.evaluate("e=>e.inert")
+            sync_api.expect(library.locator("[data-library-source]")).to_have_count(0)
+            assert len(held) == 1
+            held[0].continue_()
+            page.wait_for_function("uiViews.current === 'better-than-word' && !document.documentElement.dataset.uiViewLoading")
+            sync_api.expect(library.locator('[data-library-source="rich-markdown-case"]')).to_have_count(1)
+            assert not library.evaluate("e=>e.inert")
+            assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
+        finally:
+            browser.close()
 
 
 def test_the_header_chat_disables_storage_and_export_on_both_pages():

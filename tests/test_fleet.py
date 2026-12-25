@@ -26,7 +26,7 @@ PARENT_JS_ADOPTION_PIN = "c5275c0ea3e9c2ebf4cbcebfada14c720e401504 # 📌 canoni
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
-    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py',
+    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/png.py',
             'tools/vendor/pswb/LICENSE', 'vendor/queryu.py'} <= set(rows)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
     assert sources["cli-args-dev"]["branch"] == "main"
