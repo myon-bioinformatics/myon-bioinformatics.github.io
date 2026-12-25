@@ -14,7 +14,8 @@ GOOD = ('<!doctype html><html lang="ja"><head><title>十文字以上のタイト
         '<meta property="og:description" content="d"><meta property="og:image" content="i.png">'
         '<script type="application/ld+json">{}</script><style>a{color:red}</style></head>'
         '<body><h1>見出し</h1><img src="a.png" alt="絵"><script>let a = 1;</script><script src="x.js"></script></body></html>')
-BARE = '<html><head><title>短い</title></head><body><h1>a</h1><h1>b</h1><img src="a.png"></body></html>'
+BARE = ('<html><head><title>短い</title></head><body><h1>a</h1><h1>b</h1><img src="a.png">'
+        '<script>const text = "<h1>x</h1><img src=x>";</script><template><h1>c</h1><img src="b.png"></template></body></html>')
 
 
 def test_measure_counts_what_the_files_say_and_nothing_else():
@@ -27,6 +28,7 @@ def test_measure_counts_what_the_files_say_and_nothing_else():
     assert {check['id'] for check in bare['checks'] if check['ok']} == {'light'}          # every other check fails on the bare page
     assert good['bytes'] == len(GOOD.encode()) and good['gzip'] == len(gzip.compress(GOOD.encode(), mtime=0))
     assert good['script'] == len('let a = 1;') + len('{}') and good['style'] == len('a{color:red}') and (good['h1'], bare['h1']) == (1, 2)
+    assert (bare['images'], bare['inert'], good['inert']) == (1, 2, 0)   # markup in a script is text; a template's is inert
     assert report['kinds'] == {'html': len(GOOD.encode()) + len(BARE.encode()), 'js': 500, 'txt': 14, '(なし)': 3}
     assert [(check['id'], check['ok']) for check in report['site']] == [('robots', True), ('sitemap', False)]
     assert (report['passed'], report['checked']) == (len(honesty.PAGE_CHECKS) + 1 + 1, 2 * len(honesty.PAGE_CHECKS) + 2)
@@ -48,7 +50,7 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert text.startswith(f'## 🔎 点検 {report["passed"]}/{report["checked"]}\n')
     assert f'needle:\n  value: {report["passed"]}\n  lo: 0\n  hi: {report["checked"]}\n' in text
     assert text.count('checklist:') == 3 and '        "h1 が 1 つ",done,""' in text and '        "h1 が 1 つ",todo,""' in text
-    assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text
+    assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text                 # the two inert ones
     assert '  labels[2]: bar,hints\n  values[2]: 100,2\n' in text
     assert '道具 17 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 16 個は' in text
     assert '単体では描けなかった種類: `app`・`xyz`。' in text

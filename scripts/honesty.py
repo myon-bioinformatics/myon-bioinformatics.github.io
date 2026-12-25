@@ -4,38 +4,81 @@ Standard library only and no knowledge of this site: ``measure`` reads a mapping
 (kind, source, drawn) triples, ``manuscript`` writes what they found. The caller draws the manuscript with whatever draws its
 other manuscripts, so the write-up uses no figure of its own."""
 import gzip
-import re
 from collections import Counter
+from html.parser import HTMLParser
 
-# 🔎 what a page can be checked for from its own HTML: (id, label, test). Self-inspection, not a search engine's score.
+class _Read(HTMLParser):
+    """📖 What one HTML page says, read as a browser parses it: text inside <script> and <style> is not markup, and what sits in
+    a <template> is not in the document until a script puts it there (counted apart, as ``inert``)."""
+
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=True)
+        self.lang, self.title, self.meta, self.rel = '', '', {}, set()
+        self.h1, self.images, self.bare, self.inert = 0, 0, 0, 0
+        self.script, self.style, self.structured = 0, 0, False
+        self._template, self._inside = 0, None
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'template':
+            self._template += 1
+        elif tag == 'html':
+            self.lang = attrs.get('lang') or ''
+        elif tag == 'meta':
+            for key in ('name', 'property'):
+                if attrs.get(key):
+                    self.meta.setdefault(attrs[key], attrs.get('content') or '')
+        elif tag == 'link':
+            self.rel |= set((attrs.get('rel') or '').split())
+        elif tag == 'title' and not self._template:
+            self._inside = 'title'
+        elif tag == 'script':
+            self.structured |= attrs.get('type') == 'application/ld+json'
+            self._inside = None if 'src' in attrs else 'script'
+        elif tag == 'style':
+            self._inside = 'style'
+        elif tag in ('h1', 'img') and self._template:
+            self.inert += 1
+        elif tag == 'h1':
+            self.h1 += 1
+        elif tag == 'img':
+            self.images += 1
+            self.bare += 'alt' not in attrs
+
+    def handle_endtag(self, tag):
+        if tag == 'template':
+            self._template = max(self._template - 1, 0)
+        elif tag == self._inside:
+            self._inside = None
+
+    def handle_data(self, data):
+        if self._inside == 'title':
+            self.title += data
+        elif self._inside == 'script':
+            self.script += len(data.encode('utf-8'))
+        elif self._inside == 'style':
+            self.style += len(data.encode('utf-8'))
+
+
+# 🔎 what a page can be checked for from its own HTML: (id, label, test of what was read and its bytes). Self-inspection,
+# not a search engine's score.
 PAGE_CHECKS = (
-    ('lang', 'html に lang がある', lambda page: bool(re.search(r'<html\b[^>]*\blang="[^"]+"', page))),
-    ('title', 'タイトルが 10〜60 字', lambda page: 10 <= len(_title(page)) <= 60),
-    ('description', '説明文が 50〜160 字', lambda page: 50 <= len(_meta(page, 'name', 'description')) <= 160),
-    ('canonical', 'canonical がある', lambda page: bool(re.search(r'<link\b[^>]*\brel="canonical"', page))),
-    ('viewport', 'viewport がある', lambda page: bool(_meta(page, 'name', 'viewport'))),
+    ('lang', 'html に lang がある', lambda read, data: bool(read.lang)),
+    ('title', 'タイトルが 10〜60 字', lambda read, data: 10 <= len(read.title.strip()) <= 60),
+    ('description', '説明文が 50〜160 字', lambda read, data: 50 <= len(read.meta.get('description', '')) <= 160),
+    ('canonical', 'canonical がある', lambda read, data: 'canonical' in read.rel),
+    ('viewport', 'viewport がある', lambda read, data: bool(read.meta.get('viewport'))),
     ('og', 'OG（title・description・image）がそろう',
-     lambda page: all(_meta(page, 'property', f'og:{name}') for name in ('title', 'description', 'image'))),
-    ('h1', 'h1 が 1 つ', lambda page: len(re.findall(r'<h1\b', page)) == 1),
-    ('alt', '画像すべてに alt', lambda page: all(re.search(r'\balt=', tag) for tag in re.findall(r'<img\b[^>]*>', page))),
-    ('structured', '構造化データ（JSON-LD）がある', lambda page: 'application/ld+json' in page),
-    ('light', 'gzip で 500 KB 以下', lambda page: len(gzip.compress(page.encode('utf-8'), mtime=0)) <= 500_000),
+     lambda read, data: all(read.meta.get(f'og:{name}') for name in ('title', 'description', 'image'))),
+    ('h1', 'h1 が 1 つ', lambda read, data: read.h1 == 1),
+    ('alt', '画像すべてに alt', lambda read, data: read.bare == 0),
+    ('structured', '構造化データ（JSON-LD）がある', lambda read, data: read.structured),
+    ('light', 'gzip で 500 KB 以下', lambda read, data: len(gzip.compress(data, mtime=0)) <= 500_000),
 )
 # 🗺️ and for the site as a whole: (id, label, published path).
 SITE_CHECKS = (('robots', 'robots.txt がある', 'robots.txt'), ('sitemap', 'sitemap.xml がある', 'sitemap.xml'))
-
-
-def _title(page: str) -> str:
-    found = re.search(r'<title>(.*?)</title>', page, re.S)
-    return found[1].strip() if found else ''
-
-
-def _meta(page: str, key: str, name: str) -> str:
-    for tag in re.findall(r'<meta\b[^>]*>', page):
-        if re.search(rf'\b{key}="{re.escape(name)}"', tag):
-            found = re.search(r'\bcontent="([^"]*)"', tag)
-            return found[1] if found else ''
-    return ''
 
 
 def measure(files) -> dict:
@@ -46,13 +89,11 @@ def measure(files) -> dict:
         kinds[path.rsplit('.', 1)[-1].lower() if '.' in path.rsplit('/', 1)[-1] else '(なし)'] += len(data)
         if not path.endswith('.html'):
             continue
-        page = data.decode('utf-8')
+        read = _Read(data.decode('utf-8'))
         pages.append({
-            'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)),
-            'script': sum(len(body.encode('utf-8')) for body in re.findall(r'<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S)),
-            'style': sum(len(body.encode('utf-8')) for body in re.findall(r'<style\b[^>]*>(.*?)</style>', page, re.S)),
-            'title': _title(page), 'h1': len(re.findall(r'<h1\b', page)),
-            'checks': [{'id': name, 'label': label, 'ok': bool(test(page))} for name, label, test in PAGE_CHECKS]})
+            'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)), 'script': read.script, 'style': read.style,
+            'title': read.title.strip(), 'h1': read.h1, 'images': read.images, 'inert': read.inert,
+            'checks': [{'id': name, 'label': label, 'ok': bool(test(read, data))} for name, label, test in PAGE_CHECKS]})
     site = [{'id': name, 'label': label, 'ok': path in files} for name, label, path in SITE_CHECKS]
     marks = [check['ok'] for page in pages for check in page['checks']] + [check['ok'] for check in site]
     return {'pages': pages, 'kinds': dict(kinds.most_common()), 'site': site, 'bytes': sum(kinds.values()),
@@ -98,9 +139,11 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in report['site']]
     out += ['```', '',
             '## ⚖️ 重さ', '', f'公開するファイルは合計 {_size(report["bytes"])}。いちばん重いページは `{heavy["path"]}` です。', '',
-            '| ページ | そのまま | gzip | 埋め込みスクリプト | 埋め込みスタイル | `<h1>` |', '| --- | ---: | ---: | ---: | ---: | ---: |']
+            '| ページ | そのまま | gzip | 埋め込みスクリプト | 埋め込みスタイル | 開くまで出ない見出し・画像 |',
+            '| --- | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| `{_cell(page["path"])}` | {_size(page["bytes"])} | {_size(page["gzip"])} | {_size(page["script"])} | '
-            f'{_size(page["style"])} | {page["h1"]} |' for page in report['pages']]
+            f'{_size(page["style"])} | {page["inert"]} |' for page in report['pages']]
+    out += ['', '見出しと画像の点検は、スクリプトなしで文書にあるものだけを数えます。`<template>` の中（道具を開くまで出ない分）は右端の列です。']
     kinds = list(report['kinds'].items())[:top]
     out += ['', '```toon', 'bar:', f'  labels[{len(kinds)}]: ' + ','.join(name for name, _ in kinds),
             f'  values[{len(kinds)}]: ' + ','.join(f'{count / 1_000_000:.2f}' for _, count in kinds),
