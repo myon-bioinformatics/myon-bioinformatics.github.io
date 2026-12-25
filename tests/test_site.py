@@ -4379,6 +4379,39 @@ def test_chat_finds_and_shows_json_jsonl_and_toon_across_repositories():
     assert CHAT.find(index, ['']) == CHAT.find(index)
 
 
+def test_chat_canonical_ledger_from_generated_room_without_site_packages(tmp_path):
+    """The real published bundles keep OTL's strict reader available in a source-only Worker."""
+    addresses = [name.removeprefix('tools/') for name in PAGES.chat_rooms()]
+    sources = room_of(addresses)
+    for name, source in sources.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding='utf-8')
+    code = r"""
+import json, sys
+from pathlib import Path
+assert sys.flags.no_site
+sys.path.insert(0, str(Path.cwd()))
+import chat
+assert Path(chat.otl.__file__).resolve().parent == Path.cwd()
+chat._STATE['lab'] = False
+ledger = {'schema': chat.otl.CONCEPT_SCHEMA, 'concepts': {'食品': ['栄養']}}
+raw = json.dumps({'id': 'one', 'document': ledger}, ensure_ascii=False) + '\n'
+index = {'owner': chat.OWNER, 'commits': {'OnTautoLogy': 'd' * 40},
+         'files': [['OnTautoLogy', 'examples/concepts.jsonl', len(raw.encode())]]}
+fetch = lambda _: raw
+assert chat.concepts(index, fetch)['concepts'] == ledger['concepts']
+assert '栄養' in chat.respond('/onto 食品', index=index, fetch=fetch)
+for bad in (raw + raw, raw + '{', raw.replace('"栄養"', '"\\ud800"')):
+    assert chat.concepts(index, lambda _: bad) == {}, bad
+print('source-room concept ledger passed')
+"""
+    result = CHAT.cli_args.run_command(CHAT.cli_args.Command((sys.executable, '-S', '-c', code)),
+                                       cwd=tmp_path, timeout=15, max_output_bytes=16_384)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == 'source-room concept ledger passed'
+
+
 def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypatch):
     monkeypatch.setitem(CHAT._STATE, 'concepts', None)
     parse, view = CHAT.otl.parse_concept_corpora, CHAT.otl.concept_view
@@ -4993,6 +5026,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', PAGES.CHAT_SOURCES]
     sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
+    from tautolib import embedded_sources
     errlib = Path(util.find_spec('errlib').origin).parent     # 📦 errlib.guide: it and what it imports of errlib, not the whole package
     files = lambda n: ({f'errlib/{f}.py': errlib / f'{f}.py' for f in ('__init__', 'corpus', 'graph_algorithms', 'guide', 'knowledgegraph')}
                        if n == 'errlib.guide' else {f'{n}.py': Path(util.find_spec(n).origin)})
@@ -5003,7 +5037,12 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
-                       **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
+                       **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()},
+                       **embedded_sources()}
+    # The embedded provider's exact matching bytes are aliases, not a second delivery.
+    own = PAGES.chat_rooms()[PAGES.CHAT_SOURCES]
+    assert own['vendor/json_structure.py'] == {'same': 'ironlib/json_structure.py'}
+    assert own['vendor/toon_format/_decoder.py'] == {'same': 'toon_format/_decoder.py'}
     assert 'errlib.guide' in CHAT.MODULES and not {'errlib/triage.py', 'errlib/squad.py', 'errlib/junit_redact.py', 'errlib/xml_structure.py'} & set(sources)   # 🧹 no chat command reads JUnit: those modules stay out of the room
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = PAGES.whole_screen(SITE)                   # 💬 the chat is the header's: what answers is the screen's, once
