@@ -2276,6 +2276,18 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = (page[:target.end()] + design['chooser'] + f'<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>{workspace}</div>\n'
             + page[target.end():])
     escape = lambda value: html.escape(value, quote=True)
+    # 🎨 one colour picker: ⚙️'s このページの色 already sets pswb-theme, so the provider's own テーマ beside the h1 goes (#808)
+    theme = re.search(r'\s*<label class="ui-layout-switch">テーマ <select data-ui-theme-switch>.*?</select></label>', page, re.S)
+    # 🧮 opened on the provider's own 数式の例 (its 📚 library), not on a 2×3 of 欠測 that shows nothing yet (#808)
+    library = re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page, re.S)
+    empty = re.search(r'const DEFAULT_SOURCE = "(\[\[[^"<]*\]\])";', page)
+    if not theme or not library or not empty or page.count(f'spellcheck="false">{empty[1]}</textarea>') != 1:
+        raise ValueError('DRAgoWing header or library changed: cannot assemble simplex-cells')
+    page = page[:theme.start()] + page[theme.end():]
+    first = json.loads(library[1])['formulas']
+    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {json.dumps(first, ensure_ascii=False).replace("<", "\\u003c")};', 1)
+    page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
+    page = page.replace('<option value="formulas">', '<option value="formulas" selected>', 1)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
     page = page.replace('セルの数値・数式から表を作成しヒートマップをプレビュー。',
@@ -2297,6 +2309,8 @@ def simplex_cells_document(page: str, source: str) -> str:
                         '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
                         '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
                         '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
+                        # 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it (#810)
+                        '#paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}'
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
     # may be detached. The shared provider owns the one design preference.

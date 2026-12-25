@@ -1648,12 +1648,20 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             expect(canvas).to_be_visible()
             expect(root).to_have_attribute("data-ui-design", "standard")
             expect(root.locator(f"#{app}-design-choice")).to_be_hidden()
+            assert root.locator("h1, h2, strong").evaluate_all("es => es.map(e => e.textContent)").count(
+                root.locator("h1").first.inner_text()) == 1                       # 🔢 one title per view (#807)
+            if app == "tetris-board" and width >= 800:                           # 🧱 all of it above the 🚪 footer (#810)
+                assert demo.evaluate("el => el.getBoundingClientRect().bottom") <= page.locator(
+                    "footer.ui-door-foot").evaluate("el => el.getBoundingClientRect().top")
+            if app == "etch-sketch":                                             # 🎨 🫨 📳 in PSWB's red, not a greyed-out look
+                assert demo.locator(".es-btn").evaluate_all("es => es.map(e => getComputedStyle(e).backgroundColor)") == [
+                    "rgb(127, 29, 29)"] * 2
             if app == "pyramid-sort-wave":
                 control = demo.locator("[data-psw-speed]")
                 control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
                 algorithm = demo.locator("[data-psw-algo]")
                 algorithm.select_option(index=algorithm.locator("option").count() - 1)
-                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("Capped cleanly"), timeout=30000)
+                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("回で打ち切り"), timeout=30000)
                 state = demo.locator("[data-psw-ops]")
                 expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
                 assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops

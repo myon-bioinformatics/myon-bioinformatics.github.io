@@ -6544,8 +6544,20 @@ hints[3]{target,title,text}:
 
 ```toon
 app: pyramid-sort-wave
-words[1]{name,text}:
+words[13]{name,text}:
   noscript,このデモには JavaScript が必要です。
+  play,▶️ 再生
+  next,⏭️ 次へ
+  wave,🌊 波を流す
+  speed,⏩ 速さ
+  algorithm,🔀 アルゴリズム
+  controls,🎛️ 操作
+  ops,🔢 {n} 回
+  status,🔺 ピラミッド · {n} 本 · シャッフルから
+  sorted,🌊 並んだ · 白い波が流れる
+  sweep,🌊 完了の波
+  done,✅ 完了
+  capped,⏹️ {n} 回で打ち切り（{name} は終わらない）
 design:
   schema: pswb-design-presets/1
   scope: pyramid-sort-wave
@@ -6553,15 +6565,15 @@ design:
   presets[2]:
     - id: standard
       label: A · 標準
-      labels: words
+      labels: iconic
       regions[3]: head,stage,controls
       vars:
         "--ui-game-control-gap": 8px
         "--ui-game-control-padding": 8px
         "--ui-game-status-size": 12px
     - id: compact
-      label: B · アイコン操作・操作優先
-      labels: iconic
+      label: B · 文字操作・操作優先
+      labels: words
       regions[3]: head,controls,stage
       vars:
         "--ui-game-control-gap": 4px
@@ -6577,11 +6589,11 @@ design:
 
 | 操作 | できること |
 | --- | --- |
-| アルゴリズム選択 | 9種のソートから選んで、シャッフルから並べ直す |
-| Play / Restart | いまのアルゴリズムの記録を最初から再生する |
-| Next | 次のアルゴリズムへ進む |
-| Wave Sweep | 並んだピラミッドに、白い完了波だけを流す |
-| Speed | 再生の速さを変える |
+| 🔀 アルゴリズム | 9種のソートから選んで、シャッフルから並べ直す |
+| ▶️ 再生 | いまのアルゴリズムの記録を最初から再生する |
+| ⏭️ 次へ | 次のアルゴリズムへ進む |
+| 🌊 波を流す | 並んだピラミッドに、白い完了波だけを流す |
+| ⏩ 速さ | 再生の速さを変える |
 
 ## 💡 ヒント
 
@@ -6599,8 +6611,12 @@ hints[2]{target,title,text}:
 
 ```toon
 app: tetris-board
-words[1]{name,text}:
+words[5]{name,text}:
   noscript,この再生には JavaScript が必要です。
+  play,⏯️ 再生・停止
+  restart,↩️ 最初から
+  speed,⏩ 速さ
+  controls,🎛️ 操作
 design:
   schema: pswb-design-presets/1
   scope: tetris-board
@@ -6608,15 +6624,15 @@ design:
   presets[2]:
     - id: standard
       label: A · 標準
-      labels: words
+      labels: iconic
       regions[3]: head,stage,controls
       vars:
         "--ui-game-control-gap": 8px
         "--ui-game-control-padding": 8px
         "--ui-game-status-size": 16px
     - id: compact
-      label: B · アイコン操作・操作優先
-      labels: iconic
+      label: B · 文字操作・操作優先
+      labels: words
       regions[3]: head,controls,stage
       vars:
         "--ui-game-control-gap": 4px
@@ -6630,10 +6646,10 @@ design:
 
 | 操作 | できること |
 | --- | --- |
-| Play / Pause | 記録したコマを順に再生する。もう一度押すと止まる |
-| Restart | 最初のコマから再生し直す |
-| Speed | 再生の速さを変える |
-| ループ | 最後のコマのあと、同じ記録を最初から繰り返す |
+| ⏯️ 再生・停止 | 記録したコマを順に再生する。もう一度押すと止まる |
+| ↩️ 最初から | 最初のコマから再生し直す |
+| ⏩ 速さ | 再生の速さを変える |
+| 🔁 ループ | 最後のコマのあと、同じ記録を最初から繰り返す |
 
 ## 💡 ヒント
 
@@ -6651,10 +6667,11 @@ hints[2]{target,title,text}:
 
 ```toon
 app: etch-sketch
-words[7]{name,text}:
+words[8]{name,text}:
   noscript,このデモには JavaScript が必要です。
   shake,🫨 振る
   sensor,📳 センサー
+  sensor_hint,📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
   dial_x,↔️
   dial_y,↕️
   horizontal,↔️ 横のダイヤル

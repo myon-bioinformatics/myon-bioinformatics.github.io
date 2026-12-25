@@ -1363,6 +1363,14 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     traces = json.loads(re.search(r"<script type=\"application/json\" data-psw-traces>(.*?)</script>", panel, re.S)[1])
     assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
     assert f"font-family:{UI_FONT}}}" in panel and "system-ui" not in panel   # 🔤 PSWB's own default, Meiryo first
+    _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
+    from pysaiyanweboo import design_label_attrs
+    for name in ("play", "next", "wave"):                       # 🔤 Japanese, emoji first (#808)
+        assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
+    for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
+                    '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
+        assert english not in panel, english
+    assert "`⏹️ ${trace.step_cap} 回で打ち切り（${trace.name} は終わらない）`" in panel
     for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
@@ -1375,6 +1383,13 @@ def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
     assert 'id="tetris-board-demo"' in panel and "data-tb-canvas" in panel and "data-tb-play" in panel
+    assert "data-tb-title" not in panel                     # 🔢 the view's h1 alone names it, no second title in the board (#807)
+    _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
+    from pysaiyanweboo import design_label_attrs
+    for name in ("play", "restart"):
+        assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
+    assert "Play / Pause" not in panel and ">Restart<" not in panel and "Speed " not in panel
+    assert "max-height:max(256px,100dvh - 464px)" in panel  # 🧱 the board and its controls above the 🚪 footer (#810)
     trace = json.loads(re.search(r'<script type="application/json" data-tb-trace>(.*?)</script>', panel, re.S)[1])
     saved = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
     assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
@@ -1396,8 +1411,10 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
         assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
     from pysaiyanweboo import design_label_attrs
-    for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
-        assert panel.count(f'<button type="button" class="es-btn {button}"{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
+    for button, name, extra in (("es-shake", "shake", ""), ("es-motion", "sensor", f' title="{words["sensor_hint"]}"')):
+        assert panel.count(f'<button type="button" class="es-btn {button}"{extra}{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
+    assert f"<strong>{title}</strong>" not in panel        # 🔢 the view's h1 alone names it (#807)
+    assert "0rad))}}" not in panel and "#etch-sketch-demo .es-btn{padding:.45rem .8rem;" in panel   # 🎨 PSWB's .es-btn look applies (#810)
     assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
     assert "system-ui" not in panel
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
@@ -1409,8 +1426,14 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
-                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
-                '<section><form id="heatmap-form"></form></section>'
+                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1>'
+                '<select id="table-library"><option value="empty">🧮 空の表（2×3）</option><option value="formulas">🧮 数式の例</option></select>'
+                '<script type="application/json" id="table-library-tables">'
+                '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
+                '  <label class="ui-layout-switch">テーマ <select data-ui-theme-switch><option value="modern" selected>🎨 modern</option>'
+                '</select></label></header>'
+                '<section><form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
+                '</form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
                 '<details class="hm-details" id="table-details" open hidden>'
@@ -1420,8 +1443,16 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '<button type="button" class="ui-button" id="add-col">➕ 列</button>'
                 '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
                 '</details></section><div><p id="downloads"></p></div></section>'
-                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
+                '</main><script type="module">const literal="上の入力欄";</script>'
+                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
+    # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
+    assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
+    assert '<option value="formulas" selected>' in actual and '<option value="empty">' in actual
+    assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
+    assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
+    assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
+    assert '#paint-target{box-sizing:border-box;min-height:48px;' in actual   # 🎯 as tall as the 🎨 🧽 buttons (#810)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
     assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
     # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
@@ -1455,6 +1486,8 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
         PAGES.simplex_cells_document("<main></main>", source)
     with pytest.raises(ValueError, match="preview layout changed"):
         PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
+    with pytest.raises(ValueError, match="header or library changed"):
+        PAGES.simplex_cells_document(fragment.replace('const DEFAULT_SOURCE', 'const SOURCE'), source)
     if "simplex-cells" in MADE:
         panel = shell_panel("simplex-cells")
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
