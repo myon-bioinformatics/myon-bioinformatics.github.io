@@ -1241,14 +1241,17 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
         ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem","--ui-model-source":"1fr"}),
         ("editing", ["preview", "source"], "words", {"--ui-model-gap": "1rem","--ui-model-source":"1.5fr"}),
+        ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "0.75rem","--ui-model-source":"0.65fr"}),
     ]
+    assert design["movable"] == []
     for mutate in (lambda p: p.update(regions=["preview", "preview"]),
                    lambda p: p.update(regions=["source", "<iframe>"]),
                    lambda p: p.update(vars={"--ui-model-gap": "url(x)"})):
-        broken = copy.deepcopy(spec)
-        mutate(broken["presets"][1])
-        with pytest.raises(ValueError):
-            ui.validate_design_presets(broken, **vocabulary)
+        for index in (1, 2):
+            broken = copy.deepcopy(spec)
+            mutate(broken["presets"][index])
+            with pytest.raises(ValueError):
+                ui.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
@@ -1259,6 +1262,8 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'bindDesignPresets(home,input.design' in page
     assert 'id="model-view"' in page and 'id="model-apply"' in page and 'id="model-save"' in page
     assert 'id="model-file"' in page and 'data-chrome-io=' in page
+    assert '[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]' in page
+    assert 'padding:.75rem;border:1px solid var(--ui-border)' in page
 
 
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():

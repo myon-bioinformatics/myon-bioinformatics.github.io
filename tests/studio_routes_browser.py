@@ -1127,13 +1127,15 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
-        # The same real Plotly node and mesh editor are retained in both complete designs.
+        # The same real Plotly node and mesh editor are retained in all complete designs.
         root = page.locator('[data-ui-design-scope="model-studio"]')
         settings = page.locator('.ui-chrome [data-menu="settings"]')
         choose_design = settings.locator('[data-chrome-choice="model-design"]')
         workspace = root.locator('[data-model-workspace]')
         expect(root).to_have_attribute("data-ui-design", "standard")
         expect(root.locator("#model-design-choice")).to_be_hidden()
+        source_card = workspace.locator('[data-ui-design-region="source"]')
+        original_border = source_card.evaluate("el=>getComputedStyle(el).borderTopWidth")
         page.evaluate("""() => { const view=document.querySelector('#model-view');
           window.modelBeforeDesign={view,source:document.querySelector('#model-source'),canvas:view.querySelector('canvas'),
             data:view.data}; }""")
@@ -1143,6 +1145,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             settings.locator("[data-ui-theme-switch]").select_option(theme)
             for design, order, label, gap in (
                 ("editing", ["preview","source"], "プレビュー更新", "16px"),
+                ("inspection", ["preview","source"], "プレビュー更新", "12px"),
                 ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
             ):
                 choose_design.select_option(design)
@@ -1155,6 +1158,19 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                 if width == 1280 and design == "editing":
                     boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
                     assert boxes[1]["width"] > boxes[0]["width"] * 1.4
+                if design == "inspection":
+                    boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
+                    assert source_card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px", "12px"]
+                    assert source_card.locator(".ui-studio-row").evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
+                    expect(root.locator("#model-apply")).to_be_visible()
+                    assert root.locator("#model-apply").bounding_box()["height"] >= 44
+                    if width == 1280:
+                        assert boxes[0]["width"] > boxes[1]["width"] * 1.4
+                        assert abs(boxes[0]["y"]-boxes[1]["y"]) < 2
+                    else:
+                        assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+                else:
+                    assert source_card.evaluate("el=>getComputedStyle(el).borderTopWidth") == original_border
                 assert page.evaluate("""() => {const old=window.modelBeforeDesign, view=document.querySelector('#model-view');
                     return old.view===view && old.source===document.querySelector('#model-source')
                         && old.canvas===view.querySelector('canvas') && old.data===view.data;}""")
@@ -1174,7 +1190,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         selection = source.evaluate("""el=>{ el.setSelectionRange(1,3);window.modelBlur=0;
           el.addEventListener('blur',()=>window.modelBlur++);return [el.selectionStart,el.selectionEnd]; }""")
         # Change the provider's native preference without moving focus away from this editor.
-        for design in ("editing","standard"):
+        for design in ("editing","inspection","standard"):
             root.locator("#model-design-choice").evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
             expect(root).to_have_attribute("data-ui-design", design)
             assert source.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
@@ -1185,6 +1201,13 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(root).to_have_attribute("data-ui-design", "editing")
         source.press("Tab")
         assert page.evaluate("document.activeElement===window.modelDesignTab")
+        source.focus()
+        root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "inspection")
+        source.press("Tab")
+        assert page.evaluate("document.activeElement===window.modelDesignTab")
+        # Keep the original editing-design JSON save check as well.
+        root.locator("#model-design-choice").evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
         page.once("dialog", lambda dialog: dialog.dismiss())
         choose_library(page, "model-case", "json")
         expect(source).to_have_value(json.dumps(mesh))
@@ -1212,6 +1235,9 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             page.locator("#model-apply").click()
             expect(status).to_contain_text("有効な三角形")
             expect(page.locator("#model-save")).to_be_hidden()
+        # Use the observation-card design for native JSON import and the following real TOON round trip.
+        root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "inspection")
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")

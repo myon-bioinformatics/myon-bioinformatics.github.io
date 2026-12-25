@@ -4686,7 +4686,7 @@ design:
   schema: pswb-design-presets/1
   scope: model-studio
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（プレビュー・アイコン）
       labels: iconic
@@ -4701,6 +4701,13 @@ design:
       vars:
         --ui-model-gap: 1rem
         --ui-model-source: 1.5fr
+    - id: inspection
+      label: 観察優先（広いプレビュー・操作カード）
+      labels: words
+      regions[2]: preview,source
+      vars:
+        --ui-model-gap: 0.75rem
+        --ui-model-source: 0.65fr
 words[16]{name,text}:
   design,画面デザイン
   preview,立体プレビュー
@@ -4729,7 +4736,7 @@ words[16]{name,text}:
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
 | 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
 
-⚙️ 画面デザインは標準か編集優先を選べます。PCでの編集幅・操作ラベル・間隔をまとめて切り替えます。立体描画と入力途中の値はそのままです。
+⚙️ 画面デザインは標準・編集優先・観察優先を選べます。観察優先ではPCのプレビューを広く、メッシュ原稿と操作を一つのカードにまとめます。スマホではプレビューの下に操作カードが並びます。立体描画・入力途中の値・保存内容はそのままです。
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
