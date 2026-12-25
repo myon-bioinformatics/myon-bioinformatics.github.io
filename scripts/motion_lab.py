@@ -525,7 +525,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
   const spoken = activeClip(plan.speech, position_us);
   caption.hidden = !spoken;
   caption.textContent = spoken?.text || "";
-  if (!toCanvas) {   // 👀 the preview: the picture as an <img>, the caption and overlays as HTML
+  if (!toCanvas) {   // 👀 the preview: the picture in #video-frame, the caption and overlays as HTML
     paintOverlays(plan, position_us, false);
     canvas.hidden = true;
     frame.hidden = !visual;
