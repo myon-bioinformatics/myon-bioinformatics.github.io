@@ -2010,8 +2010,8 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     cases = rich.pdf_form_cases()
     # Exercise the real browser editor with a mocked UI-TOON host delegating to the real locked Python codec.
     # This does not claim a browser Pyodide runtime startup or OCR inference.
-    page.expose_function("pdfToonFixture", lambda op, value: rich._toon_codec().loads(value, strict=True)
-                         if op == "parse" else rich._toon_codec().dumps(value))
+    page.expose_function("pdfToonFixture", lambda op, value: rich._toon().parse_toon(value)
+                         if op == "parse" else rich._toon().dump_toon(value).removesuffix("\n"))
     page.evaluate("""document.addEventListener("ui-toon",event=>{
       event.preventDefault();event.stopImmediatePropagation();
       const {op,input,resolve,reject}=event.detail;
@@ -2038,7 +2038,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
     with page.expect_download() as event:
         save("geometry-toon")
-    working = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    working = rich._toon().parse_toon(Path(event.value.path()).read_text(encoding="utf-8"))
     assert working["fields"][0]["value"] == "PDF-VALUE-NAME"  # editable source, not the frames-only projection
     page.locator("#pdf-studio-text-visible").check()
     expect(fill).to_have_value("PDF-VALUE-NAME")
@@ -2059,7 +2059,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         }""")
         assert observed["scrollWidth"] <= observed["viewport"] + 1 and not observed["overflowing"], observed
     assert_page_fits()
-    original = rich._toon_codec().loads(cases[0]["toon"], strict=True)
+    original = rich._toon().parse_toon(cases[0]["toon"])
     rows = original["pages"][0]["geometry"]["texts"]
     first, second = rows[:2]
     page2_svg = frame.locator("#page-2 svg").evaluate("node => node.outerHTML")
@@ -2085,19 +2085,19 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     assert frame.locator("#page-2 svg").evaluate("node => node.outerHTML") == page2_svg
     with page.expect_download() as event:
         save("geometry-toon")
-    edited = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    edited = rich._toon().parse_toon(Path(event.value.path()).read_text(encoding="utf-8"))
     assert edited == changed
     edited_path = tmp_path / "edited.toon"
-    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
+    edited_path.write_text(rich._toon().dump_toon(edited).removesuffix("\n"), encoding="utf-8")
     reset(second)
     expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
     with page.expect_download() as event:
         save("geometry-toon")
-    reset_saved = rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True)
+    reset_saved = rich._toon().parse_toon(Path(event.value.path()).read_text(encoding="utf-8"))
     changed["pages"][0]["geometry"]["texts"][1] = deepcopy(second)
     assert reset_saved == changed
     reset_path = tmp_path / "one-edit.toon"
-    reset_path.write_text(rich._toon_codec().dumps(reset_saved), encoding="utf-8")
+    reset_path.write_text(rich._toon().dump_toon(reset_saved).removesuffix("\n"), encoding="utf-8")
     with page.expect_download() as event:
         save("paged-html")
     html = Path(event.value.path()).read_text(encoding="utf-8")
@@ -2148,7 +2148,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(value).to_be_disabled()
     page.locator("#pdf-studio-text-unlock").check()
     edited["pages"][0]["geometry"]["page"]["width"] += 1
-    edited_path.write_text(rich._toon_codec().dumps(edited), encoding="utf-8")
+    edited_path.write_text(rich._toon().dump_toon(edited).removesuffix("\n"), encoding="utf-8")
     page.locator("#pdf-studio-text-file").set_input_files(edited_path)
     expect(page.locator("#pdf-studio-status")).to_contain_text("原本の座標または頁が一致しません")
     expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("<b>修正</b>")
@@ -2194,7 +2194,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     evidence.mkdir(parents=True, exist_ok=True)
     for case in cases:
         choose_library(page, "pdf-studio-case", case["id"])
-        doc = rich._toon_codec().loads(case["toon"], strict=True)
+        doc = rich._toon().parse_toon(case["toon"])
         pages = doc["pages"]
         expect(frame.locator(".markdown-page")).to_have_count(len(pages))
         expect(toc).to_have_count(len(pages))
@@ -2208,7 +2208,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         assert_page_fits()
         with page.expect_download() as event:
             save("geometry-toon")
-        assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == doc
+        assert rich._toon().parse_toon(Path(event.value.path()).read_text(encoding="utf-8")) == doc
         with page.expect_download() as event:
             save("paged-html")
         html_path = tmp_path / (case["id"] + ".html")
@@ -2419,7 +2419,7 @@ def test_link_chain_round_trip_in_render_market(page):
     args = dict(frames=frames, axes=axes, width=200, height=120, delay_cs=11)
     dw = rich._dragowing()
     assert dw.FIGURE_KINDS["gif-chain"] is dw.gif_chain_figure
-    source = "# 連結\n\n```toon\n" + rich._toon_codec().dumps({"gif-chain": args}) + "\n```\n"
+    source = "# 連結\n\n```toon\n" + rich._toon().dump_toon({"gif-chain": args}) + "```\n"
     shown = rich.render_fragment(source, build_time={})
     page.set_viewport_size({"width": 320, "height": 840})
     page.set_content("<style>" + market.fragment_css(shown, ascii_artist=aa) + "</style>" + shown)

@@ -6,9 +6,7 @@ import world
 from markdown import heading
 from ontautology import check
 from world_shell import SPACES, TOKYO_TEAM_WISDOM, TOKYO_REPORT_EXP, dialogue_graph
-from scripts.cli_support import load_module   # 📦 world.py puts the repository root on sys.path
-
-toon = load_module("world_guide_json_structure", "vendor/ironlib/json_structure.py")   # 📜 Ironmate's TOON writer
+from scripts.cli_support import toon   # 📜 Ironmate's TOON writer (world.py puts the repository root on sys.path)
 
 
 def build():

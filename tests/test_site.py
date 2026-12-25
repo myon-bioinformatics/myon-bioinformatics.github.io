@@ -179,7 +179,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -204,7 +204,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'ascii_artist.py', 'cli_args.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
@@ -249,11 +249,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     import base64
     from xml.etree import ElementTree as ET
 
-    codec = rich._toon_codec()
+    toon = rich._toon()
     graphs = []
     for body in toon_drawn:
         try:
-            document = codec.loads(body, strict=True)
+            document = toon.parse_toon(body)
         except ValueError:
             continue                               # a keyless formula line is not a TOON document
         if isinstance(document, dict):
@@ -266,7 +266,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     correspondence, = [data for data in graphs if 'before-a' in data['nodes']]
     assert correspondence['edges'] == [['before-a', 'after-a'], ['before-b', 'after-b']]
     wave_key, = [key for key in drawn if key.startswith('toon\n') and '復元の完全性（模式）' in key]
-    wave = codec.loads(wave_key.split('\n', 1)[1], strict=True)['multi-series']
+    wave = toon.parse_toon(wave_key.split('\n', 1)[1])['multi-series']
     assert wave['series'][0]['x'] == [-0.5, 0.5, None, 2.5, 4.5]
     assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
@@ -292,7 +292,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert float(bands[0].get('width')) == pytest.approx(2 * float(bands[1].get('width')), abs=0.1)
 
     flow_key, = [key for key in drawn if key.startswith('toon\n') and 'ワークフローの部分再実行（模式）' in key]
-    diagram = codec.loads(flow_key.split('\n', 1)[1], strict=True)['diagram']
+    diagram = toon.parse_toon(flow_key.split('\n', 1)[1])['diagram']
     assert diagram['rows'] == [['input'], ['py', 'js'], ['rerun', 'restore'], ['join']]
     assert {(e['source'], e['target']) for e in diagram['edges']} == {
         ('input', 'py'), ('input', 'js'), ('py', 'rerun'), ('js', 'restore'),
@@ -302,7 +302,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     taxonomy = {}
     for key, value in toon_drawn.items():
         try:
-            document = codec.loads(key, strict=True)
+            document = toon.parse_toon(key)
         except ValueError:
             continue
         if isinstance(document, dict):
@@ -413,7 +413,7 @@ def test_rich_markdown_room_draws_a_toon_ascii_figure_with_its_one_codec(monkeyp
     monkeypatch.setitem(sys.modules, '_ascii_artist_toon', None)   # as in the room: no installed codec either
     figure = {'schema': 'ascii-artist-figure/1', 'kind': 'checklist',
               'data': {'title': 't', 'sections': [{'heading': 'h', 'items': [{'label': 'a, b', 'state': 'done'}]}]}}
-    toon = rich._toon_codec().dumps(figure)
+    toon = rich._toon().dump_toon(figure).removesuffix("\n")
     made = rich.preview(f'```ascii-figure\n{toon}\n```\n')
     assert 'ascii-artist-checklist' in made and 'rich-fence-error' not in made
     assert made == rich.preview(f'```ascii-figure\n{json.dumps(figure)}\n```\n')
@@ -617,8 +617,8 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     import markdown as md
 
     rich = _front()._rich_markdown()
-    codec = rich._toon_codec()
-    assert Path(codec.__file__).resolve() == ROOT / 'vendor/toon_format/__init__.py'
+    toon = rich._toon()
+    assert Path(rich._toon_codec().__file__).resolve() == ROOT / 'vendor/toon_format/__init__.py'
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
@@ -626,14 +626,14 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     tool_pages = '## 🧰 道具のページを足す・作り直す'                                 # (it sits between the catalogue and 🗺️)
     source = (source[:source.index(CATALOGUE)] + source[source.index(tool_pages):source.index('## 🗺️ どこを直すと何が変わるか')]
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
-    bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
+    bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
     assert len(bodies) == 30
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
         try:
-            document = codec.loads(body, strict=True)
+            document = toon.parse_toon(body)
         except ValueError:
             document = None
         if not isinstance(document, dict) or len(document) != 1:
@@ -657,8 +657,8 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert rendered.count('<article class="ui-card">') == len(items)
             assert rendered.count('class="ui-tag"') == sum('tag' in item for item in items)
             assert rendered.count('class="dw-dot dw-packet"') == sum('steps' in item.get('graph', {}) for item in items)
-        assert render(codec.dumps(document)) == rendered
-        edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
+        assert render(toon.dump_toon(document).removesuffix("\n")) == rendered
+        edited = md.code_block(toon.dump_toon(document).removesuffix("\n").replace('TOON', '編集'), 'toon')
         if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
             assert 'data-rich-studio=' in rich.preview(edited)
             assert marker in rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)
@@ -689,7 +689,7 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     text = rich.preset_documents()['docs/site.md#handbook']
     part = text[text.index(CATALOGUE):text.index('## 📏 決まりごと')]
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
-    kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
+    kinds = {re.match(r'"?([\w-]+)', body)[1] for body in rich.TOON_FENCE.findall(drawn)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
     # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
     assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure'}, offered - kinds
@@ -762,7 +762,7 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         {"id": "photo", "kind": "image", "x": 0, "y": 0, "w": 320, "h": 180, "src": asset}]}
     draft = "# 測定🖼️\n\n" + rich.opened_text("data.csv", "場所,値\n名古屋,0\n")
     for block in ({"scene": scene}, {"slides": [scene]}):
-        draft += "\n\n```toon\n" + rich._toon_codec().dumps(block) + "\n```\n"
+        draft += "\n\n```toon\n" + rich._toon().dump_toon(block) + "```\n"
     for kind, reopen in (("markdown", rich.opened_text), ("base64", rich.opened_base64)):
         saved = rich.saved(kind, draft, "")
         restored = reopen(saved["name"], base64.b64decode(saved["base64"], validate=True).decode())
@@ -955,13 +955,13 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     forms = rich.pdf_form_cases()
     assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
     ns = "{http://www.w3.org/2000/svg}"
-    docs = [rich._toon_codec().loads(case["toon"], strict=True) for case in forms]
-    assert docs == rich._toon_codec().loads((ROOT / rich.PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfForms"]
+    docs = [rich._toon().parse_toon(case["toon"]) for case in forms]
+    assert docs == rich._toon().parse_toon((ROOT / rich.PRESET_MANIFEST).read_text(encoding="utf-8"))["pdfForms"]
     assert [len(doc["pages"]) for doc in docs] == [2, 2, 2, 2, 1, 1, 2]
     assert sum(len(doc["pages"]) for doc in docs) == 12
     # Original 1st-page coordinate dictionary remains unchanged.
     geometry = docs[0]["pages"][0]["geometry"]
-    assert len((rich._toon_codec().dumps({k:v for k,v in geometry.items() if k != "texts"}).rstrip() + "\n").encode()) == 2217
+    assert len(rich._toon().dump_toon({k:v for k,v in geometry.items() if k != "texts"}).encode()) == 2217
     assert len(geometry["texts"]) == 66
     assert {row["size"] for row in geometry["texts"]} == {900, 996}
     assert {row["source"] for row in geometry["texts"]} == {"pdf-text"}
@@ -1083,7 +1083,7 @@ def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypat
         rows = [{"path": item, "label": label} for item, label in real_entries]
         rows.append({"path": path, "label": "not a new valid document"})
         manifest = tmp_path / "presets.toon"
-        manifest.write_text(rich._toon_codec().dumps({"presets": rows}), encoding="utf-8")
+        manifest.write_text(rich._toon().dump_toon({"presets": rows}).removesuffix("\n"), encoding="utf-8")
         monkeypatch.setattr(rich, "PRESET_MANIFEST", str(manifest))
         with pytest.raises(ValueError, match="Markdown preset"):
             rich.preset_entries()
@@ -1118,7 +1118,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     # A newly typed matrix must use SakAnalytics in both projections,
     # not a cached preset or a copied validation implementation.
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
-    typed = '\x60\x60\x60toon\n' + rich._toon_codec().dumps(matrix) + '\n\x60\x60\x60'
+    typed = '\x60\x60\x60toon\n' + rich._toon().dump_toon(matrix) + '\x60\x60\x60'
     expected.append(('live matrix', typed, rich.render_fragment(typed, heading_ids=True)))
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
@@ -1188,7 +1188,7 @@ def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
     rich = _front()._rich_markdown()
     block = {'type': 'params', 'title': 'TOON <script>',
              'metrics': [{'id': 'toon-value', 'label': 'value', 'value': '73'}]}
-    source = md.code_block(rich._toon_codec().dumps({'blocks': [block]}), 'toon')
+    source = md.code_block(rich._toon().dump_toon({'blocks': [block]}).removesuffix("\n"), 'toon')
     preset = tmp_path / 'params.md'
     preset.write_text(source, encoding='utf-8')
     monkeypatch.setattr(rich, 'SOURCE', str(preset))
@@ -3363,13 +3363,13 @@ def test_public_json_is_written_from_the_manuscript():
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
     """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
     import random
-    codec = _front()._rich_markdown()._toon_codec()
-    data = lambda rows: f"## 📦 Projects\n\n```toon\n{codec.dumps({'projects': rows})}\n```\n"
+    toon = _front()._rich_markdown()._toon()
+    data = lambda rows: f"## 📦 Projects\n\n```toon\n{toon.dump_toon({'projects': rows})}```\n"
     profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
                'links': {'github': 'https://github.com/myon-bioinformatics'},
                'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
                'career': [{'year': '2020', 'title': 't', 'desc': 'd'}], 'currentFocus': ['focus']}
-    person = f"## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n"
+    person = f"## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n"
     hello = "## 👋 Hello\n\nIntro prose.\n\n" + person
     if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
         pick = random.Random(int(name.rsplit('-', 1)[1]))
@@ -3479,12 +3479,12 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     front = _front()
     tools, words, *pages = _shelf_variant(variant)
     pages = pages[0] if pages else front.manuscript(ROOT)['pages']
-    codec = front._rich_markdown()._toon_codec()
+    toon = front._rich_markdown()._toon()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/site.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
-        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}\n```\n",
+        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n\n"
+        f"## 🧰 Tools\n\n```toon\n{toon.dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -5146,13 +5146,13 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
 
 def _page_rows(tmp_path, view, layout) -> None:
     """🗺️ docs/site.md under ``tmp_path`` with its 🗺️ Page TOON (``view``, ``layout``) written anew, the rest as written."""
-    codec = _front()._rich_markdown()._toon_codec()
+    toon = _front()._rich_markdown()._toon()
     text = SITE_READ('docs/site.md')
     head, _, rest = text.partition('## 🗺️ Page\n')
     prose, fence, tail = rest.partition('```toon\n')
     _old, _, after = tail.partition('\n```\n')
     (tmp_path / 'docs').mkdir(parents=True, exist_ok=True)
-    (tmp_path / 'docs/site.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{codec.dumps({'view': view, 'layout': layout})}\n```\n{after}",
+    (tmp_path / 'docs/site.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{toon.dump_toon({'view': view, 'layout': layout})}```\n{after}",
                                             encoding='utf-8')
 
 
@@ -5909,11 +5909,11 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
     assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
-    charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']
+    charts = [rich._toon().parse_toon(rich.TOON_FENCE.search(markdown)[1])['multi-series']
               for markdown in drawn]
     assert len(charts) == 2
     nephron = (ROOT / 'docs/nephron-filtration.md').read_text(encoding='utf-8')            # 💧 the engine redraws the note's own chart
-    hand = rich._toon_codec().loads(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
+    hand = rich._toon().parse_toon(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
     assert [(s['name'], s['x']) for s in charts[0]['series']] == [(s['name'], s['x']) for s in hand['series']]
     assert all(math.isclose(a, b, abs_tol=1e-3) for s, h in zip(charts[0]['series'], hand['series']) for a, b in zip(s['y'], h['y']))
     assert charts[1]['axes']['x'] == {'label': '経過時間', 'unit': 'ms', 'type': 'continuous'}
@@ -6006,7 +6006,7 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
 
     monkeypatch.setattr(engine.Network, 'run', counted_run)
     shown = rich.ffss_markdown(block)
-    chart = rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', shown, re.M | re.S)[1])['multi-series']
+    chart = rich._toon().parse_toon(rich.TOON_FENCE.search(shown)[1])['multi-series']
     assert len(calls) == len(block['cases']) == 2
     assert all(series['y'][0] == expected for series in chart['series'])
     assert chart['title'] == '体の' + observed and chart['axes']['y']['unit'] == block['unit']
@@ -6034,7 +6034,7 @@ def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeyp
     assert len(invocations) == 2 and selected["x"]["quantity"] == "step"
     assert [name for name, _ in charts] == ["経過ターン", "モデル進行座標"]
     for label, source in charts:
-        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)["multi-series"]
+        chart = rich._toon().parse_toon(rich.TOON_FENCE.search(source)[1])["multi-series"]
         assert chart["axes"]["x"]["label"] == label and chart["axes"]["y"]["unit"] == block["unit"]
         assert chart["axes"]["x"]["type"] == ("discrete" if label == "経過ターン" else "continuous")
         for series, case in zip(chart["series"], expected["cases"], strict=True):
@@ -6069,7 +6069,7 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
     stock = [100 * math.exp(-i / 4) for i in range(5)]
     rates = [(a - b) / 0.5 * 1e-6 for a, b in zip(stock, stock[1:])]
     for (_, source), xs in zip(charts, [stock[1:], [0.5, 1, 1.5, 2], [1, 2, 3, 4]], strict=True):
-        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)['multi-series']
+        chart = rich._toon().parse_toon(rich.TOON_FENCE.search(source)[1])['multi-series']
         (series,) = chart['series']
         assert series['x'] == pytest.approx(xs)
         assert series['y'] == pytest.approx(rates, abs=1e-15)
@@ -6552,7 +6552,7 @@ def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
 
 def test_python_rooms_load_what_they_share_from_one_bundle_each():
     """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
-    pythonRoom writes them in order), so nothing of 50 KB or more is under one path in two of the site's bundles. Bytes a room
+    pythonRoom writes them in order), so nothing of 50 KB or more ships twice in the site's bundles. Bytes a room
     holds under two paths (each provider's own pin) ship once too: the second is ``{same: file}``."""
     rich = _front()._rich_markdown()
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
@@ -6568,9 +6568,8 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
         for file, text in files.items():
             if isinstance(text, str):
                 held.setdefault(text, []).append((name, file))
-    twice = [places for text, places in held.items() if len(places) > 1 and len(text.encode()) >= 50_000]
-    # what is left: one module two rooms hold under different paths (💬 cli_args.py, 📝 DRAgoWing's own pin of it)
-    assert [places for places in twice if len({file for _, file in places}) == 1 or len({name for name, _ in places}) == 1] == []
+    assert [places for text, places in held.items() if len(places) > 1 and len(text.encode()) >= 50_000] == []   # whatever the path
+    assert same['vendor/cli_args/cli_args.py'] == 'cli_args.py'                 # 📦 DRAgoWing's own pin, from the bundle 💬 loads too
     whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5',
              'vendor/copy.py': '3'}
     split = rich.room_bundles(whole, 'tools/mine/python.json')                  # 📦 only a bundle held whole is taken out (words: no ascii_artist.py)

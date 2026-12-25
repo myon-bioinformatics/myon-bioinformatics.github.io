@@ -46,6 +46,7 @@ jobs:
       pages_artifact: ${{ format('github-pages-{0}', github.run_attempt) }}
       staged_artifact: ${{ format('staged-site-{0}', github.run_attempt) }}
       rich_modules_artifact: ${{ format('rich-modules-{0}', github.run_attempt) }}
+      worlds_sample: ${{ steps.worlds-sample.outputs.artifact-id }}
       staged_checkout: ${{ steps.checkout.outputs.commit }}
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
@@ -95,6 +96,16 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python3 -S -m scripts.ci_checks pages-record-samples
+      # 🎞️ The 🪐 card's sample is also the README's (docs/evidence/tools-sample-worlds.gif): the evidence job commits it.
+      - name: Keep the 🪐 card's sample for the README
+        id: worlds-sample
+        if: github.event_name != 'pull_request' && hashFiles('_site/media/pages/tools/worlds.gif') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ format('tools-sample-worlds-{0}', github.run_attempt) }}
+          path: _site/media/pages/tools/worlds.gif
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Checkout current Ironmate Office inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -336,6 +347,17 @@ jobs:
           path: build/studio-clipboard/
           if-no-files-found: ignore
           retention-days: 14
+
+  # 🎞️ main renews the README's 🪐 sample from this build's own recording (never a pull request; none when nothing was recorded).
+  evidence:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.outputs.worlds_sample != ''
+    permissions:
+      contents: write
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
+    with:
+      artifact: ${{ format('tools-sample-worlds-{0}', github.run_attempt) }}
+      files: docs/evidence/tools-sample-worlds.gif=worlds.gif
 
   # Deployment job
   deploy:

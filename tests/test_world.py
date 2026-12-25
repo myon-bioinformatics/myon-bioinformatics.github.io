@@ -423,7 +423,7 @@ def test_world_page_from_stdin_equals_the_page_from_a_file(tmp_path):
     piped = _cli("page", "-", stdin=_cli("example", "school", stdin="").stdout.decode("utf-8"))   # the pipe in one line
     assert piped.returncode == 0 and piped.stdout.decode("utf-8") == W.world_document(W.example_data("school"))
     # 📜 The same spec written as TOON (Ironmate's writer) is the same page, from stdin and from a file.
-    toon = W._load_module("test_world_json_structure", "vendor/ironlib/json_structure.py").dump_toon(ONE_LINER)
+    toon = W._toon.dump_toon(ONE_LINER)
     assert not toon.lstrip().startswith("{")
     assert _cli("page", "-", stdin=toon).stdout.decode("utf-8") == expected
     (tmp_path / "w.toon").write_text(toon, encoding="utf-8")
@@ -2432,8 +2432,7 @@ def _school_variant(name):
         pick = random.Random(int(name.rsplit("-", 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|日本語　🧬'
         line = "".join(pick.choice(pool) for _ in range(pick.randint(1, 60))).strip() or "x"
-        codec = W._manuscript_codec()
-        quoted = codec.dumps({"k": line})[3:]
+        quoted = W._toon.dump_toon({"k": line})[3:].removesuffix("\n")
         first = re.search(r"^( *)lines\[(\d+)\]:\n\1  - .*$", SCHOOL_TEXT, re.M)
         indent, count = first[1], int(first[2])
         text = SCHOOL_TEXT.replace(first[0], f"{indent}lines[{count + 1}]:\n{indent}  - {quoted}" + first[0][first[0].index("\n"):], 1)
