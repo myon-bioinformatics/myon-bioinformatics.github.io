@@ -124,7 +124,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🧊 3D工房 | 頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#model-studio) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
 | 🪄 シミュレーション工房 | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
@@ -392,7 +392,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/test-results`・`/find`・`/show`・`/guide`・`/triage`）は `docs/site.md` の 💬 横断チャットのコマンドのページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/find`・`/show`・`/guide`・`/triage`）は `docs/site.md` の 💬 横断チャットのコマンドのページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -419,7 +419,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 入力欄を操作すると wllama の実行環境だけを準備します。ヘッダーのチャットを開くだけではモデルを取得しません。省データ設定や 2G・3G 回線ではこの準備を省きます。
 - 🤖 モデル（約 560 MB）は、チャットで `/ask` を送るか、ワールドの「もっと話す」で質問を送ったときだけ読み込みます。入力中や例に触れただけでは取得しません。進み具合は回答欄に表示します。
 - ⏳ 準備中かどうかは見て分かります。💬 のボタンには、ステータス行の先頭の印（💤 → ⏳ → ✅、失敗は ⚠️）がそのまま付くので、閉じたままでも分かります。ステータス行の下にはゲージが出ます。🐍 の起動中は量の分からない「動いている」だけの棒、🤖 モデルの読み込み中は読み込んだ量の棒です（作り物のパーセントは出しません）。印とゲージは PySaiyanWeBoo のチャット部品のものです。
-- 💬 会話と取り込んだテスト結果の要約は、そのページを開いている間だけ使います。再読み込み後の復元や履歴の書き出しは行いません。以前にブラウザへ保存した履歴は読み込まず、削除や移行もしません。
+- 💬 会話は、そのページを開いている間だけ使います。再読み込み後の復元や履歴の書き出しは行いません。以前にブラウザへ保存した履歴は読み込まず、削除や移行もしません。
 
 ![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
 

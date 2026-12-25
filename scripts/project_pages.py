@@ -1586,38 +1586,6 @@ document.addEventListener("ui-workshop-evidence", event => {
   event.preventDefault();
   python("workshop_evidence", [term, lang], {context_terms: terms}).then(value => resolve(JSON.parse(value)), reject).catch(reject);
 });
-// The chat owns report consultation. Its lazily mounted PSWB reader stays local.
-document.addEventListener("click", async event => {
-  const button = event.target.closest('[data-report-chat-share]');
-  if (!button || button.disabled) return;
-  const panel = button.closest('[data-chat-report]');   // 🧾 PySaiyanWeBoo's report and the chat's share, side by side
-  const note = panel.querySelector('[data-report-chat-status]');
-  let payload;
-  try {
-    const input = panel.querySelector('[data-report-input]').value.trim();
-    const report = globalThis.pswbReport.junitReport(input, false);
-    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, cfg.report.cell).join('');
-    payload = {counts: report.counts, failures: report.failures.slice(0, cfg.report.rows)
-      .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
-  } catch {
-    note.textContent = words.script_report_invalid;
-    return;
-  }
-  button.disabled = true;
-  keep(); talk.open = true;
-  note.textContent = words.script_report_opening;
-  try {
-    if (!await python("attach_test_report", [JSON.stringify(payload)])) throw new Error("Invalid report");
-    note.textContent = words.script_report_shared;
-    await chat.say("/test-results");
-    if (!box.value.trim()) box.value = words.script_report_question;
-    box.focus();
-  } catch {
-    note.textContent = words.script_report_failed;
-  } finally {
-    button.disabled = false;
-  }
-});
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 // A chat that #chat opened by itself closes when another view shows (#620: it would cover that view); one shut and opened again,
 // talked in, stays open beside whichever tool is in view.
@@ -1712,26 +1680,18 @@ def chat_books() -> list[dict]:
 
 
 def chat_document(ui) -> str:
-    """💬 One chat view: conversation, test report consultation and command index."""
+    """💬 One chat view: conversation and command index."""
     words = _chat().WORDS
     page = ui.page_document({'schema': 'pswb-page/1', 'title': f"💬 {words['page_label']}", 'description': words['page_description'],
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': words['page_index'], 'books': chat_books()}]}, module_base=shipped_modules())
-    report = ui.component_parts('report', module_base=shipped_modules())
     said = lambda name: html.escape(words[name], quote=False)
-    # 🧾 The chat's own share and its note follow PySaiyanWeBoo's report as it is, in the same <details>: nothing is written into its HTML.
-    share = (f'<p><button class="ui-button" type="button" data-report-chat-share>{said("page_report_share")}</button></p>'
-             '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
-             f'{said("page_report_scope")}</p>')
-    summary = _rich().abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})
     body = (f'<p><a class="ui-button" href="#tools-chat">{said("page_open")}</a>{said("page_open_note")}</p>'
-            f'<details data-chat-report><summary>{summary}</summary>'
-            + report['html'] + share + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
+            f'<noscript><p>{said("page_noscript")}</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
-    page = page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
-    return ui.add_part(page, {'css': report['css'], 'js': report['js']})
+    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
 
 
 def chat_tool() -> dict:
@@ -1762,7 +1722,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
-              'nli': at(ASSET_BASE + 'js/nli-judge.js'), 'report': _chat().REPORT_LIMITS,
+              'nli': at(ASSET_BASE + 'js/nli-judge.js'),
               'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': entry.examples}
                            for name, entry in _chat().COMMANDS.items()},
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}

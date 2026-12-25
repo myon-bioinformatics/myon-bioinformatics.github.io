@@ -1558,13 +1558,13 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
     assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
     assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
-    assert "テスト結果" in rows["chat"]["text"]
+    assert "テスト結果" not in rows["chat"]["text"] and "MCP" in rows["chat"]["text"]
     assert hrefs[0] == "./tools/#better-than-word" and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
     assert front.tool_consoles(frozenset({"tools/documents"}))[0] == {"title": "文書生成工房", "emoji": "📝", "href": hrefs[0], "src": "./media/pages/tools/documents.gif"}
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
@@ -2171,7 +2171,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
-        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js',
         'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                      for name, entry in CHAT.COMMANDS.items()},
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -3505,7 +3505,6 @@ def mcp_session(monkeypatch):
 def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_session, monkeypatch):
     """Missing readers leave local tools callable through the same protocol and argument checks."""
     monkeypatch.setitem(sys.modules, 'makimonolib.jev_router', None)
-    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
     fetched, ran = [], []
 
     def offline(url):
@@ -3578,8 +3577,7 @@ def test_chat_commands_come_from_their_manuscript():
     commands, typos, tools, kinds, aliases, words = CHAT.chat_manuscript(text)
     assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
     assert kinds == CHAT.KINDS and aliases == CHAT.KIND_ALIASES and words == CHAT.WORDS
-    assert tools == {**CHAT.CHAT_TOOLS, 'test_results': CHAT._TOOLS['test_results']}
-    assert list(tools) == ['find', 'show', 'onto', 'test_results']
+    assert tools == CHAT.CHAT_TOOLS and list(tools) == ['find', 'show', 'onto']
     assert tools['find'][1]['kind']['enum'] == list(CHAT.KINDS) and tools['show'][2] == ['target']
     assert 'chat.md' in PAGES.chat_sources() and 'toon_format/__init__.py' in PAGES.chat_sources()
     for broken in ('# 💬\n', text + '\n' + text, text.replace('- name: "here"', '- name: "help"', 1),
@@ -3597,13 +3595,13 @@ def test_chat_commands_come_from_their_manuscript():
 
 
 def test_chat_manuscript_says_what_the_code_does():
-    """💬 #650: the manuscript's descriptions match what chat.py and the page do, and the books, chips and report bounds have one
-    source (the manuscript, REPORT_LIMITS) that chat.py and project_pages.py both read."""
+    """💬 #650: the manuscript's descriptions match what chat.py and the page do, and the books and chips have one
+    source (the manuscript) that chat.py and project_pages.py both read."""
     mcp, olnm = CHAT.COMMANDS['mcp'][2], CHAT.COMMANDS['olnm'][1]
     assert all(tool in mcp for tool in CHAT._TOOLS)                                         # 🔌 every tool the server may list
     assert {'ls', 'grep', 'like', 'show', 'calc', 'sections', 'net'} <= set(re.findall(r'[a-z]+', olnm))   # 🧷 every subcommand
     assert all(f'/{name}' in CHAT.WORDS['help_footnote'] for name in ('guess', 'guide'))
-    assert all(f'/{name}' in CHAT.WORDS['page_description'] for name in ('guide', 'test-results', 'mcp', 'ask'))
+    assert all(f'/{name}' in CHAT.WORDS['page_description'] for name in ('guide', 'mcp', 'ask'))
     books = PAGES.chat_books()
     assert [book['label'] for book in books] == CHAT.WORDS['page_books'].split('、')
     assert sorted(step['command'] for book in books for step in book['runbook']['steps']) == sorted(
@@ -3640,7 +3638,7 @@ def test_chat_manuscript_says_what_the_code_does():
         assert reported in CHAT.WORDS['script_warm_next' + lang]
 
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
-    assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
+    assert 'cfg.report' not in script
 
 
 def test_chat_says_what_tool_is_open_beside_it():
@@ -3657,8 +3655,8 @@ def test_chat_says_what_tool_is_open_beside_it():
         assert CHAT.respond('/here', index={}) == told                                   # the last place told stays …
         system = json.loads(CHAT.ask_messages('/ask これの使い方は？', index={}))[0]['content']
         assert 'いま横で開いている道具（「これ」「この道具」はこれのこと）: 🎞 GIF工房 画像を選ぶ' in system and '- 見出し: えらぶ [1]' in system
-        other = json.loads(CHAT.ask_messages('/ask これは？', index={}, place={'title': '🧾 テスト結果', 'about': []}))[0]['content']
-        assert '🧾 テスト結果' in other and 'GIF工房' not in other                        # … until the page tells another
+        other = json.loads(CHAT.ask_messages('/ask これは？', index={}, place={'title': '📝 文書生成工房', 'about': []}))[0]['content']
+        assert '📝 文書生成工房' in other and 'GIF工房' not in other                        # … until the page tells another
         fragment = '#part) [outside](https://example.test)'
         html = CHAT.reply_html('/here', index={}, place={'title': 'Fragment', 'sections': [['part', fragment], ['encoded', '#%E7%AB%A0']]})
         links = LinkParser()
@@ -4154,16 +4152,15 @@ def test_chat_mcp_takes_words_without_json_or_quotes(mcp_session):
 
 def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
     """🧯 /triage runs Err-o-RoadRunner's triage on a traceback, a JUnit XML or an Actions log, without the facts of the machine
-    it runs on (they would describe the page); a JUnit report points to 🧾 テスト結果, and /ask gets the facts and hints."""
+    it runs on (they would describe the page), and /ask gets the facts and hints."""
     monkeypatch.setitem(CHAT._STATE, 'triage', None)
     reply = CHAT.respond("/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n"
                          "ModuleNotFoundError: No module named 'numpy'", index={})
     assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
     assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
-    assert '[💬 横断チャット](#chat)' not in reply                                               # 🧾 only for a JUnit report
     junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
                          '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
-    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[💬 横断チャット](#chat)' in junit
+    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[💬 横断チャット](#chat)' not in junit
     system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
     assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
     assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
@@ -4240,61 +4237,14 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert '⚖️ NLI github' in CHAT.ask_html('答え', 3, 1.0)
 
 
-def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch, mcp_session):
-    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
-    monkeypatch.setitem(CHAT._STATE, 'lab', False)
-    monkeypatch.setitem(CHAT._STATE, 'place', None)
-    assert 'まだテスト結果を共有していません' in CHAT.respond('/test-results timeout')
-    assert 'test_results' not in CHAT.server_tools()
-    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'passed': 7, 'failed': 2, 'error': 1}
-    failures = [['suite', 'TestTimeout', 'failure'], ['suite', 'test_null', 'failure'], ['suite', 'Boundary', 'error']]
-    report = {'counts': counts, 'failures': failures, 'failure_count': 3, 'raw_xml': 'UNSHARED_RAW_XML'}
-    assert CHAT.attach_test_report(json.dumps(report))
-    answer = CHAT.respond('/test-results TIMEOUT')
-    assert '成功 7' in answer and 'TestTimeout' in answer and 'test_null' not in answer and 'UNSHARED_RAW_XML' not in answer
-    assert '0 件一致' in CHAT.respond('/test-results missing')
-    assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
-    assert 'test_results' in CHAT.server_tools()
-    assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
-    monkeypatch.setitem(CHAT._STATE, 'triage', ['UNRELATED_TRIAGE'])
-    messages = json.loads(CHAT.ask_messages('/ask このテスト結果の不具合がわかる？', index={}))
-    assert messages[-1]['content'] == 'このテスト結果の不具合がわかる？'
-    system = messages[0]['content']
-    assert '共有済みテスト結果: 失敗・エラー 3件' in system and '原因は断定せず' in system
-    assert 'UNSHARED_RAW_XML' not in system and 'UNRELATED_TRIAGE' not in system
-    assert 'test_results' in {tool['function']['name'] for tool in json.loads(CHAT.ask_tools(index={}))}
-    # An offline fallback offers all tools; that alone must not replace an unrelated log with the saved report.
-    other = json.loads(CHAT.ask_messages('/ask この例外を説明して', index={}, place={'name': 'chat'}))[0]['content']
-    assert '共有済みテスト結果' not in other and 'UNRELATED_TRIAGE' in other
-    assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
-    failures = [['Straße', '例題[1]', 'failure'], ['other', '例題[1]', 'error']]
-    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'failed': 1, 'error': 1}
-    assert CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': failures, 'failure_count': 2}))
-    assert '1 件一致' in CHAT.test_results_reply('  STRASSE\t[1]  ')
-    assert 'Straße' in CHAT.test_results_reply('  STRASSE\t[1]  ')
-    assert 'other' not in CHAT.test_results_reply('  STRASSE\t[1]  ')
-    assert '2 件一致' in CHAT.test_results_reply('例題')
-    assert '0 件一致' in CHAT.test_results_reply('.*')
-    assert '2 件一致' in CHAT.test_results_reply(' \t\n ')
-    assert '160文字まで' in CHAT.test_results_reply('x' * 161)
-
-
-def test_the_test_report_shares_only_its_summary_for_chat_consultation():
-    report = shell_panel('chat')
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
-    assert '<section id="test-report"' not in screen and '#test-report' not in screen
-    assert not hasattr(PAGES, 'report_page') and not hasattr(PAGES, 'REPORT_SHARE_JS')
-    assert 'chat-share-test-report' not in PAGES.CHAT_JS
-    assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
-    assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
-    assert 'data-report-triage' not in report
-    assert 'data-ui-report data-chrome-private data-chrome-no-export' in report
-    assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
-    assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
-    assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
-    assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
-    assert 'if (!box.value.trim()) box.value = words.script_report_question;' in PAGES.CHAT_JS
-    assert CHAT.WORDS['script_report_question'] == '/ask このテスト結果の不具合がわかる？'
+def test_the_chat_keeps_no_test_report_consultation():
+    """🧾 The JUnit consultation is gone from the chat: no panel, command, tool or page script for it (🧯 /triage still reads JUnit)."""
+    screen = shell_panel('chat')
+    assert 'data-chat-report' not in screen and 'data-report-' not in screen and 'data-ui-report' not in screen
+    assert 'test-results' not in CHAT.COMMANDS and 'test_results' not in CHAT.server_tools()
+    assert not hasattr(CHAT, 'attach_test_report') and 'test_report' not in CHAT._STATE
+    assert 'pswbReport' not in PAGES.CHAT_JS and 'attach_test_report' not in PAGES.CHAT_JS
+    assert not [name for name in CHAT.WORDS if 'report' in name or name.startswith('test_results')]
 
 
 def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
@@ -4402,7 +4352,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
+                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -4482,7 +4432,7 @@ TOOL_ENGINE = """export class Wllama {
 
 def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
-    (Err-o-RoadRunner), 🧾 → 💬 (the test report shares only its summary with the chat), the 📇 index's 💬 button, raw HTML stays text, and
+    (Err-o-RoadRunner), the 📇 index's 💬 button, raw HTML stays text, and
     🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
@@ -4545,15 +4495,6 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             context.route(lambda url: url.startswith('https://'), route)      # (a 'https://**' glob misses the dynamic import)
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too
             # Capture only the proposed handoff at the Worker boundary, not other conversation traffic.
-            context.add_init_script(r'''
-                globalThis.sharedReportPayloads = [];
-                const post = Worker.prototype.postMessage;
-                Worker.prototype.postMessage = function (message, ...args) {
-                    if (Array.isArray(message) && message[1] === "attach_test_report")
-                        globalThis.sharedReportPayloads.push(JSON.parse(message[2][0]));
-                    return post.call(this, message, ...args);
-                };
-            ''')
             model_requests = []
             context.on('request', lambda request: model_requests.append(request.url)
                        if request.url.startswith(CHAT.RUNTIME['model']) else None)
@@ -4631,62 +4572,6 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
-            # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
-            # raw input, failure text or hashes. No model is needed for either lookup.
-            page.goto(base + 'tools/#chat')
-            header = page.locator('.ui-chrome [data-menu=chat]')
-            page.click('.ui-chrome [data-chat-shut]')
-            page.locator('[data-chat-report] > summary').click()
-            report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
-                          '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
-                          'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
-                          '<failure message="OTHER_SENTINEL"/></testcase><testcase name="TestPassed"/></testsuite>')
-            old_history = json.dumps({'version': 1, 'messages': [
-                {'who': 'you', 'text': 'OLD_CONVERSATION_SENTINEL', 'at': '2026-12-01T00:00:00.000Z'},
-            ]})
-            page.evaluate("(value) => localStorage.setItem('ui-chat:tools-chat', value)", old_history)
-            page.locator('[data-report-input]').fill(report_xml)
-            page.locator('[data-report-input]').blur()  # change event: do not enter the common clipboard history
-            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL'))")
-            assert page.evaluate('globalThis.sharedReportPayloads') == []
-            assert not header.evaluate('(e) => e.open')
-            header.locator(':scope > summary').click()
-            say('/test-results timeout', 'まだテスト結果を共有していません')
-            assert page.evaluate('globalThis.sharedReportPayloads') == []
-            page.click('.ui-chrome [data-chat-shut]')
-            say('', '共有したテスト結果', tap='[data-report-chat-share]')
-            page.wait_for_function('() => document.querySelector("[data-chat-input]").value === "/ask このテスト結果の不具合がわかる？"')
-            assert not page.locator('[data-report-triage]').count() and model_requests == []
-            reply = say('/test-results TIMEOUT', 'TestTimeout')
-            assert '1 件一致' in reply and 'UnrelatedFailure' not in reply
-            assert header.locator('[data-chat-export]').count() == 0
-            assert page.evaluate("Object.keys(localStorage).filter(key => key.startsWith('ui-chat:'))") == ['ui-chat:tools-chat']
-            assert page.evaluate("localStorage.getItem('ui-chat:tools-chat')") == old_history
-            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL') && !v.includes('MESSAGE_SENTINEL') && !v.includes('TestTimeout'))")
-            assert page.evaluate('globalThis.sharedReportPayloads') == [{
-                'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
-                'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
-                'failure_count': 2,
-            }]
-            assert page.evaluate('location.hash') == '#chat' and model_requests == []
-            page.click('.ui-chrome [data-chat-shut]')
-            # Even a complete non-XML event stream is outside the report contract.
-            events = [
-                {'type': 'suite', 'suite': {'id': 1, 'path': 'test/report_test.dart'}},
-                {'type': 'testStart', 'test': {'id': 2, 'suiteID': 1, 'name': 'UnsupportedReport'}},
-                {'type': 'testDone', 'testID': 2, 'result': 'failure'},
-                {'type': 'done', 'success': False},
-            ]
-            for invalid in ('\n'.join(json.dumps(event) for event in events), '<testsuite>'):
-                page.locator('[data-report-input]').fill(invalid)
-                page.locator('[data-report-chat-share]').click()
-                assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
-                assert page.locator('[data-report-input]').input_value() == invalid
-                assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
-                assert not header.evaluate('(e) => e.open')
-            header.locator(':scope > summary').click()
-            assert 'TestTimeout' in say('/test-results TIMEOUT', 'TestTimeout')
-            assert model_requests == [] and page.evaluate('location.hash') == '#chat'
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
