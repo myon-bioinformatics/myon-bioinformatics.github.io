@@ -1547,6 +1547,31 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 @pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "modern"))
+def test_search_shows_four_concepts_and_controls_above_the_door(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 937})
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search' && document.getElementById('search').hasAttribute('data-ui-view-ran')")
+    choose(page, COLOURS, theme)
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if menu.evaluate("el=>el.open"):
+        menu.locator("> summary").click()
+    picture = page.locator("#search-image")
+    expect(picture).to_be_hidden()
+    assert picture.get_attribute("src") is None  # non-image material keeps the real crop target dormant
+    page.locator("#search-text").fill("カメは同じ体重の他の爬虫類より平均寿命が長いのか")
+    page.locator("#search-concept-extract").click()
+    concepts = page.locator("#search-concepts")
+    assert len(concepts.input_value().splitlines()) == 4
+    assert concepts.evaluate("e=>e.scrollHeight<=e.clientHeight+1"), concepts.evaluate("e=>[e.scrollHeight,e.clientHeight]")
+    for selector in ("#search-toon-button", "#search-cut > summary"):
+        assert page.locator(selector).evaluate("""e=>{
+          e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(), foot=document.querySelector('.ui-door-foot').getBoundingClientRect();
+          return r.bottom<=foot.top+1 && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }"""), selector
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_workshop_question_searches_only_user_selected_concepts(page, width):
     page.add_init_script(r"""
       window.evidenceTerms = [];

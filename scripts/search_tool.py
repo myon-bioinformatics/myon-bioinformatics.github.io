@@ -58,7 +58,8 @@ SEARCH_CSS = """
 #search-workshop [data-ui-design-workspace],#search-workshop [data-ui-design-region]{display:grid;gap:var(--ui-search-gap,12px);min-width:0}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #search-text{width:100%;min-height:6rem;box-sizing:border-box}
-#search-concepts{width:100%;box-sizing:border-box}
+#search-concepts{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;min-block-size:calc(4lh + .5rem);resize:vertical}
+#search-workshop :is(button,input,textarea,select,summary,a[href]){scroll-margin-block-end:4rem}
 #search-concept-candidates{overflow-wrap:anywhere;min-width:0}
 #search-evidence-list{overflow-wrap:anywhere;min-width:0}
 #search-evidence-list:empty{display:none}
@@ -595,7 +596,7 @@ def search_panel(ui):
     question = (
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
         f'<button type="button" class="ui-button" id="search-concept-extract"{label("concepts")}>{html.escape(WORDS["concepts"])}</button>'
-        f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="3" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
+        f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="4" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
         f'<p id="search-concept-candidates" hidden></p>'
     )
     evidence = (
