@@ -812,9 +812,10 @@ def toon_sources(root=ROOT):
 
 # 📦 What several Python rooms load, each written once (tools/python/<name>.json) instead of once per room: the room that holds
 # every file of a row (a name ending in / is a folder) lists that bundle before its own, and MAKIMONO's pythonRoom writes them in order.
-SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"),
+SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "cli_args.py", "markdown.py"),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
-                "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",)}
+                "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
+                "look": ("pswlib/element_appearance.py", "pswlib/html.py")}
 
 
 def room_bundles(sources, own):
@@ -2072,6 +2073,8 @@ def _room_paths():
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
+            # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
+            "cli_args.py": importlib.util.find_spec("cli_args").origin,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
