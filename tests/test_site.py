@@ -774,6 +774,46 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         rich.opened_base64("test.md.b64", encoded + "!")
 
 
+def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
+    """A layout is an ordered, closed list of real controls; missing and injected slots are refused."""
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    markers = {
+        "better-than-word": ('id="rich-markdown-case"', 'id="rich-markdown-source"', 'id="rich-markdown-preview"',
+                             '<details data-studio-inspector="rich-markdown-inspector">', 'id="rich-markdown-conversion"'),
+        "pdf-studio": ('id="pdf-studio-case"', 'id="pdf-studio-field-form"', 'id="pdf-studio-preview"', 'id="pdf-studio-source"'),
+        "model-studio": ('id="model-case"', 'id="model-view"', 'id="model-source"'),
+    }
+    for tool, ordered in markers.items():
+        panel = shell_panel(tool)
+        assert all(panel.count(marker) == 1 for marker in ordered), tool
+        assert [panel.index(marker) for marker in ordered] == sorted(panel.index(marker) for marker in ordered), tool
+    assert rich.region_html(["preview", "editor"], {"editor": "E", "preview": "P"}) == "PE"
+    for order in (["editor"], ["editor", "editor"], ["editor", "<script>"], ["editor", {}], "editor,preview"):
+        with pytest.raises(ValueError, match="each region once"):
+            rich.region_html(order, {"editor": "E", "preview": "P"})
+    for bad in ('# t\n```toon\napp: x\n```\n',
+                '# t\n```toon\napp: x\nlayout:\n  extra[1]: preview\n```\n'):
+        with pytest.raises(ValueError, match="layout must name"):
+            rich.app_layout(bad, "x", "workspace")
+    # Reversing only the manuscript's workspace slots moves the real PDF iframe and form;
+    # the print data, native controller and confidential field handling remain unchanged.
+    original = rich.pdf_panel(ui)
+    read = rich.read
+    def reversed_pdf(source, *args, **kwargs):
+        text = read(source, *args, **kwargs)
+        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form") if source == "docs/site.md#pdf-studio" else text
+    monkeypatch.setattr(rich, "read", reversed_pdf)
+    reordered = rich.pdf_panel(ui)
+    assert original.index('id="pdf-studio-field-form"') < original.index('id="pdf-studio-preview"')
+    assert reordered.index('id="pdf-studio-preview"') < reordered.index('id="pdf-studio-field-form"')
+    config = r'<script type="application/json" id="pdf-studio-config">(.*?)</script>'
+    assert re.search(config, original, re.S)[1] == re.search(config, reordered, re.S)[1]
+    assert 'id="pdf-studio-field-form" data-chrome-private' in reordered
+    assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in reordered
+    assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
+
+
 def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch):
     rich = _front()._rich_markdown()
     source = rich.preset_documents()['docs/site.md#document-library']
@@ -2126,7 +2166,8 @@ globalThis.Worker = class extends EventTarget {
   terminate() { this.terminated++; }
 };
 const input = new EventTarget(), status = {textContent: "loading"};
-const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
+const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; },
+  status(value, progress) { status.textContent = value; status.progress = progress; },
   warm(offer) { this.offer = offer; }, bubble(role, payload) { this.lastBubble = payload.text; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
   detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
@@ -2172,13 +2213,18 @@ assert.equal(document.documentElement.dataset.chatReady, "true");
 assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
 assert.deepEqual(workers[1].messages[0][2][3], ["configure_url", "https://portfolio.test/media/chat/index.json", "https://portfolio.test/media/chat/"]);
 const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
-await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+await settled();
+assert.equal(status.textContent, config.words.script_command_running); assert.deepEqual(status.progress,{});
+workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+assert.equal(status.progress, undefined); assert.match(status.textContent, /送信で再試行/);
 assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
 assert.equal(workers.length, 2); // a failed command is never replayed
 assert.equal(await chat.respond("retry explicitly"), "retry explicitly");
 assert.equal(workers.length, 3);
 const leaving = chat.respond("pending"), aborted = assert.rejects(leaving, {name: "AbortError"});
-await settled(); events.get("pagehide")(); await aborted;
+await settled(); assert.deepEqual(status.progress,{});
+events.get("pagehide")(); await aborted;
+assert.equal(status.progress,undefined);
 assert.equal(workers[2].terminated, 1); assert.equal(urls.size, 0);
 events.get("pageshow")({persisted: true}); await settled();
 assert.equal(workers.length, 4); assert.equal(document.documentElement.dataset.chatReady, "true");
@@ -2306,7 +2352,9 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     engine = """export class Wllama {
       async loadModelFromUrl(url, {progressCallback}){progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await (await fetch(url)).arrayBuffer()}
       async createChatCompletion({onData, max_tokens}){(window.tokens ??= []).push(max_tokens);
-        if (!onData) return {choices: [{message: {content: ''}}]}; onData({choices:[{delta:{content:'Model answered'}}]})}
+        if (!onData) return {choices: [{message: {content: ''}}]};
+        if (window.holdAnswer) await new Promise(resolve=>{window.releaseAnswer=resolve});
+        onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
@@ -2353,8 +2401,36 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️ 🤖')")
                 assert model_runtime and page.evaluate("window.tokens") == [1]
                 cam.hold(700)
+                page.evaluate("window.holdAnswer=true")
                 page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
                 page.keyboard.press('Enter')
+                page.wait_for_function("typeof window.releaseAnswer === 'function'")
+                assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # At this mobile width the chat is a modal sheet. Close it through its own control
+                # before reaching the header: the held answer keeps running while the sheet is shut.
+                drawer = page.locator('.ui-chrome [data-menu=chat]')
+                sheet = drawer.locator('dialog[data-ui-sheet]')
+                sync_api.expect(sheet).to_be_visible()
+                drawer.locator('[data-chat-shut]').click()
+                sync_api.expect(sheet).to_be_hidden()
+                assert not drawer.evaluate('el=>el.open')
+                assert drawer.locator('[data-chat-send]').is_disabled()
+                assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # The same PSWB gauge feeds the shared notification bell, without invented numbers or question text.
+                bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
+                bell.locator('summary').click()
+                overview = bell.locator('[data-notification-operations]')
+                sync_api.expect(overview).to_contain_text('🔄 横断チャット')
+                assert 'この道具' not in overview.inner_text() and '横断チャット ·' not in overview.inner_text()
+                page.evaluate("window.releaseAnswer()")
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                sync_api.expect(overview).not_to_contain_text('🔄 横断チャット')
+                bell.locator('summary').click()
+                assert not drawer.evaluate('el=>el.open')
+                drawer.locator('summary').first.click()
+                sync_api.expect(sheet).to_be_visible()
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
@@ -2392,6 +2468,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
     engine = """export class Wllama {
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
+        this.kind = lite ? "lite" : "normal";
+        (window.modelEvents ??= []).push("load:"+this.kind);
         if (lite) (window.liteContexts ??= []).push(n_ctx);
         if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1 && !window.allowNormal) {
           progressCallback({loaded:1,total:1});
@@ -2399,8 +2477,9 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         }
         await (await fetch(url)).arrayBuffer();
       }
-      async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
-      async createChatCompletion({onData,max_tokens,tools}){if(window.liteContexts){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;}
+      async exit(){window.modelExits=(window.modelExits ?? 0)+1;(window.modelEvents ??= []).push("exit:"+this.kind);}
+      async createChatCompletion({onData,max_tokens,tools}){if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
+        if(window.failLite) throw new Error("lite generation failed");}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
         if (onData) onData({choices:[{delta:{content:'Model answered'}}]});
         else return {choices:[{message:{content:''}}]}}
@@ -2413,7 +2492,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
-                gb = {"known": "8", "unknown": "undefined", "low": "0.5"}[memory]
+                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5"}[memory]
                 heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
@@ -2447,7 +2526,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
-                        export const createNliJudge = () => ({close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
+                        export const createNliJudge = () => {window.judgeCreates=(window.judgeCreates??0)+1;return {close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
                             if (premise === "TOONのchecklistのitemsのnoteは省略可能。" && hypothesis === "noteは必須。") return {entailment:.05,contradiction:.9,neutral:.05};
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
@@ -2457,7 +2536,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                             if (text === 'judge fails') throw new Error('offline');
                             if (text === 'empty candidate' && hypotheses.none) return {none:0.9};
                             throw new Error('unexpected input');
-                        }});
+                        }};};
                     ''')))
                 page.goto(base)
                 page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
@@ -2645,6 +2724,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('モデルを初期化中')
                 assert page.evaluate('window.judgeCalls') == ['empty candidate']  # default judge finished before llama
                 sync_api.expect(page.get_by_text('Task timed out', exact=False)).to_be_visible()
+                sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('✅ 🐍')
+                sync_api.expect(drawer.locator('[data-chat-progress]')).to_be_hidden()
                 assert models == []
                 assert page.evaluate('window.modelExits') == 1
                 box.fill('ordinary text after timeout')
@@ -2676,6 +2757,44 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Judge failed', exact=True)).to_be_visible()
                 assert len(judges) == 1
+                # Known normal-fit devices keep the exact same NLI instance while switching GGUFs.
+                page.evaluate("window.modelEvents=[]")
+                consent = []
+                page.once("dialog", lambda dialog: (consent.append(dialog.message), dialog.dismiss()))
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("軽量Qwenの試行を取り消しました", exact=False)).to_be_visible()
+                assert "起動済みの判定モデルは保持します" in consent[0]
+                assert page.evaluate("window.modelEvents") == [] and not lite_models
+                assert page.evaluate("window.judgeCloses??0") == 0
+                page.once("dialog", lambda dialog: dialog.accept())
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
+                assert page.evaluate("window.judgeCloses??0") == 0
+                assert page.evaluate("window.judgeCreates") == 1
+                box.fill('/ask empty candidate'); box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_have_count(2)
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite", "load:normal"]
+                assert page.evaluate("window.judgeCreates") == 1
+                page.evaluate("window.failLite=true; window.modelEvents=[]")
+                page.once("dialog", lambda dialog: dialog.accept())
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("lite generation failed", exact=False)).to_be_visible()
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
+                assert page.evaluate("window.judgeCloses??0") == 0
+                box.fill('/ask empty candidate'); box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_have_count(3)
+                assert page.evaluate("window.judgeCreates") == 1
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite", "load:normal"]
+                # A new constrained memory hint keeps the conservative one-shot trial.
+                page.evaluate("""() => {window.failLite=false; window.modelEvents=[];
+                    Object.defineProperty(navigator,'deviceMemory',{value:2,configurable:true});}""")
+                page.once("dialog", lambda dialog: (consent.append(dialog.message), dialog.accept()))
+                box.fill('/ask --lite 短い質問'); box.press('Enter')
+                sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_have_count(2)
+                assert "判定モデルも解放します" in consent[1]
+                assert page.evaluate("window.judgeCloses") == 1
+                assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite"]
             finally:
                 browser.close()
 
@@ -2722,7 +2841,8 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         say('TOONのchecklistのitemsのnoteは必須？')
         contradicted = CHAT.ask_html('チェックリストのitemsのnoteは必須です。', 16, 10, lite=lite)
         assert 'note: 任意（必須ではない）' in contradicted
-        assert '<details><summary>' in contradicted and '<details open' not in contradicted
+        assert '<details data-chat-sources open>' in contradicted and '<details><summary>' in contradicted
+        assert contradicted.index('data-chat-sources') < contradicted.index('<details><summary>')
         assert contradicted.index('note: 任意（必須ではない）') < contradicted.index('チェックリストのitemsのnoteは必須です。')
         graph = say('TOON graphのfont_sizeは？')
         assert '`font_size`（1〜128 px、省略時 12' in graph and '必須: `nodes`・`edges`' in graph
@@ -2773,6 +2893,33 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         assert 'ValueError' in json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toon', CHAT_INDEX, oversize, lite=lite))[0]['content']
     CHAT.ask_messages('/ask --lite 短い質問', {}, read, lite=True)
     assert '添付した資料' not in CHAT.ask_html('普通の回答', 3, 1, lite=True)
+
+
+def test_chat_source_cards_keep_provenance_separate_and_escape_attributes(monkeypatch):
+    class Sources(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.tags = []
+        def handle_starttag(self, tag, attrs):
+            self.tags.append((tag, dict(attrs)))
+
+    safe = 'https://github.com/myon-bioinformatics/fixture/blob/' + 'a' * 40 + '/source.toon'
+    quoted = 'https://github.com/myon-bioinformatics/fixture/blob/a/quote"onclick="bad'
+    sources = [('実資料 <img src=x onerror=bad>', safe), ('引用符', quoted),
+               ('危険', 'javascript:bad'), ('偽ホスト', 'https://github.com.evil.test/')]
+    monkeypatch.setitem(CHAT._STATE, 'route', {'source': 'toon_reference'})
+    monkeypatch.setitem(CHAT._STATE, 'toon_excerpt', '資料抜粋')
+    monkeypatch.setitem(CHAT._STATE, 'toon_sources', sources)
+    output = CHAT.ask_html('モデルによる補足', 3, 1)
+    parser = Sources()
+    parser.feed(output)
+    assert [(tag, attrs) for tag, attrs in parser.tags if tag == 'a'] == [('a', {'href': safe}), ('a', {'href': quoted})]
+    assert ('details', {'data-chat-sources': None, 'open': None}) in parser.tags
+    assert '2件' in output and '&lt;img' in output and not any(tag == 'img' for tag, _ in parser.tags)
+    assert output.index('資料抜粋') < output.index('data-chat-sources') < output.index('モデルによる補足')
+    assert not CHAT._toon_source_cards([]) and not CHAT._toon_source_cards(sources[2:])
+    monkeypatch.setitem(CHAT._STATE, 'route', None)
+    assert 'data-chat-sources' not in CHAT.ask_html('通常回答', 3, 1, lite=True)
 
 
 def test_chat_toon_provider_graph_uses_exact_component_field_and_pins(monkeypatch):
@@ -3786,7 +3933,8 @@ def test_chat_manuscript_says_what_the_code_does():
     assert 'return {skipped:true}' in script and 'nli_skipped:!!nli.skipped' in script
     assert CHAT.WORDS['ask_nli_skipped'] in CHAT.ask_html('答え', 3, 1.0, nli_skipped=True) and CHAT.WORDS['ask_nli_skipped'] not in CHAT.ask_html('答え', 3, 1.0)
     # 🌐 #761: what the chat says of itself has its English words (🔥 the offer, ⏳ 🐍 loading, 💤 asleep), none Japanese
-    for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep'):
+    for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep',
+                 'script_answer_running', 'script_command_running', 'script_generation_running', 'script_tool_running'):
         assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', CHAT.WORDS[name + '_en']), name
     assert 'chat.warm({ask:offerText' in script and 'sayPython("script_python_loading", {busy: true})' in script
     assert 'autoWarmAllowed()' in script and 'saveWarm("pending")' in script
@@ -4730,7 +4878,14 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # Real pinned llama.cpp fixture tests the model/receipt handoff, not the quality of its answer.
             toon_answer = say('/ask TOONの配列の書き方は？', '書き方の手引き', done='tok/s')
             assert '📗 添付した資料' in toon_answer and 'tok/s' in toon_answer
-            assert bot.last.locator('a[href$="#better-than-word"]').count() == 1
+            cards = bot.last.locator('details[data-chat-sources]')
+            sync_api.expect(cards).to_have_count(1)
+            guide = cards.locator('a[href$="#better-than-word"]')
+            sync_api.expect(guide).to_be_visible()
+            cards.locator('summary').click()
+            sync_api.expect(guide).to_be_hidden()
+            cards.locator('summary').click()
+            sync_api.expect(guide).to_be_visible()
             for width, scope, expected in ((320, 'bubble', '必須'), (1280, 'input', '任意（必須ではない）')):
                 page.set_viewport_size({'width': width, 'height': 800})
                 say(f'/ask TOON ui-mock {scope} textは必須？', f'text: {expected}', done='tok/s')
@@ -5718,6 +5873,78 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 
 
+def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():
+    import copy
+    from scripts import pocket_lab as lab
+
+    rich = lab._rich()
+    text = SITE_READ(lab.SOURCE)
+    data = rich["app_data"](text, lab.TOOL)
+    _, words, sims = lab.lab(text, rich)
+    options = [*((sim["id"], sim["title"]) for sim in sims),
+               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    groups = lab.category_rows(data, options)
+    assert len(groups) == 7 and len(options) == 26
+    assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
+    panel = shell_panel('simulation')
+    assert re.findall(r'data-pick-category="([a-z-]+)"', panel) == [key for key, _, _ in groups]
+    assert re.findall(r'data-pick-experiment="([a-z0-9-]+)"', panel) == [key for _, _, cases in groups for key, _ in cases]
+    # Only the default physics group and its heat button are active, with no duplicate library picker.
+    assert re.findall(r'data-pick-category="([a-z-]+)" aria-pressed="true"', panel) == ['physics']
+    assert re.findall(r'data-pick-experiment="([a-z0-9-]+)" aria-pressed="true"', panel) == ['heat']
+    assert re.findall(r'data-experiment-group="([a-z-]+)"(?! hidden)', panel) == ['physics']
+    assert panel.count('id="simulation-case"') == 1
+    assert panel.count(f'<h3>{words["conditions"]}</h3>') == panel.count(f'<h3>{words["observation"]}</h3>') == len(sims)
+    # Forest still hands the exact original GIF output to the shared save menu.
+    assert 'data-gif download="forest.gif" data-chrome-io=' in panel
+    for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'category-duplicate'):
+        broken = copy.deepcopy(data)
+        rows = broken['categories']
+        if mutation == 'missing':
+            rows[0]['members'].pop()
+        elif mutation == 'duplicate':
+            rows[1]['members'].append(rows[0]['members'][0])
+        elif mutation == 'unknown':
+            rows[0]['members'][0] = 'no-such-experiment'
+        elif mutation == 'empty':
+            rows[0]['members'] = []
+        else:
+            rows[1]['id'] = rows[0]['id']
+        with pytest.raises(ValueError, match='🪄'):
+            lab.category_rows(broken, options)
+
+
+def test_pocket_graded_categories_project_only_explicit_derivatives():
+    from scripts import pocket_lab as lab
+    rich = lab._rich()
+    text = SITE_READ(lab.SOURCE)
+    original = rich["app_data"](text, lab.TOOL)
+    _, _, sims = lab.lab(text, rich)
+    full = lab.case_options(sims, rich, text)
+    for level in rich["GRADATION"]:
+        graded = rich["gradation"](text, level)
+        projected = lab.project_graded_categories(text, graded)
+        current = rich["app_data"](projected, lab.TOOL)
+        options = lab.case_options(sims, rich, projected)
+        groups = lab.category_rows(current, options)
+        assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
+        assert all(cases for _, _, cases in groups)
+        assert {k:v for k,v in current.items() if k != "categories"} == {k:v for k,v in original.items() if k != "categories"}
+        if level == "bare":
+            assert len(options) < len(full)
+            assert all(not key.startswith("circuit-") for key, _ in options)
+            # A hand-authored broken short manuscript is not implicitly a projection.
+            with pytest.raises(ValueError, match="unknown"):
+                lab.category_rows(original, options)
+        else:
+            assert options == full
+            assert projected == graded
+    # Canonical unknown circuit ID must fail even when a derivative would have removed it.
+    bad = text.replace("circuit-1", "circuit-999", 1)
+    with pytest.raises(ValueError, match="unknown"):
+        lab.project_graded_categories(bad, rich["gradation"](bad, "bare"))
+
+
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
 def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
     """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is
@@ -5984,6 +6211,51 @@ def test_paged_html_manual_keeps_all_steps_in_terminal():
         steps = ["① 区切りを入れる", "② 保存形式を選ぶ", "③ 保存したHTMLを開く"]
         positions = [rendered.index(step) for step in steps]
         assert positions == sorted(positions)
+
+
+def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monkeypatch):
+    """Only the PSWB slots move; shared controls, model, files and host protocol do not."""
+    from scripts import publish_slide_studio as studio
+    import pysaiyanweboo as ui
+
+    office = tmp_path / "office" / "ironlib"
+    office.mkdir(parents=True)
+    shell_raw = (ROOT / "vendor/ironlib/slide_shell.json").read_bytes()
+    (office / "slide_shell.json").write_bytes(shell_raw)
+    (office / "studio_model.cjs").write_bytes(b"/* Test model: the publisher must not rewrite it. */")
+    source = SITE_READ("docs/site.md#slide-studio")
+    parse_layout = studio.slide_layout
+    authored = parse_layout(source)
+    shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
+    assert ui.workbench_pages(shell, presets, layout=authored) == ui.workbench_pages(shell, presets)
+    output = tmp_path / "default"
+    studio.publish(office.parent, output)
+    normal = (output / "index.html").read_bytes()
+    assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
+    changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
+    assert changed != source
+    alternate = studio.slide_layout(changed)
+    monkeypatch.setattr(studio, "slide_layout", lambda: alternate)
+    reordered = tmp_path / "reordered"
+    studio.publish(office.parent, reordered)
+    moved = (reordered / "index.html").read_bytes()
+    assert moved.index(b'id="slides-toolbar"') < moved.index(b'id="pixel-library"')
+    assert normal.split(b'</head>')[0] == moved.split(b'</head>')[0]
+    assert ui.chrome_rows_of(normal.decode()) == ui.chrome_rows_of(moved.decode())
+    for key in (b'workbench-shell', b'workbench-presets'):
+        pattern = rb'<script[^>]*id="' + key + rb'"[^>]*>(.*?)</script>'
+        assert re.search(pattern, normal, re.S)[1] == re.search(pattern, moved, re.S)[1]
+    for name in ("model.js", "studio.js", "style.css"):
+        assert (reordered / name).read_bytes() == (output / name).read_bytes()
+    for invalid in (source.replace("page[2]: canvas,deck", "page[2]: canvas,canvas"),
+                    source.replace("page[2]: canvas,deck", 'page[2]: canvas,"<script>"'),
+                    source.replace("page[2]: canvas,deck", "page[1]: canvas")):
+        bad = parse_layout(invalid)
+        monkeypatch.setattr(studio, "slide_layout", lambda: bad)
+        refused = tmp_path / "refused"
+        with pytest.raises(ValueError, match="workbench layout"):
+            studio.publish(office.parent, refused)
+        assert not refused.exists()
 
 
 def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():

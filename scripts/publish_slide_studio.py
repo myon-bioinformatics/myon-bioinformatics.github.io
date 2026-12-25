@@ -1,6 +1,8 @@
 """Assemble the Portfolio slide editor from PSWB and current Ironmate Office data."""
 import json
 import re
+import runpy
+from pathlib import Path
 
 
 def preset_catalog(ui):
@@ -19,12 +21,19 @@ def preset_catalog(ui):
                            grids=grids)
 
 
+def slide_layout(manuscript=None):
+    """The manuscript orders the existing PSWB regions; no second workbench UI."""
+    rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
+    text = rich["read"]("docs/site.md#slide-studio") if manuscript is None else manuscript
+    return rich["app_layout"](text, "slide-studio", "page", "deck", "toolbar")
+
+
 def publish(office, output):
     import pysaiyanweboo as ui
 
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
     model = (office / "ironlib/studio_model.cjs").read_bytes()
-    page = ui.workbench_pages(shell, preset_catalog(ui))["index.html"].decode()
+    page = ui.workbench_pages(shell, preset_catalog(ui), layout=slide_layout())["index.html"].decode()
     # The embedded editor has no standalone app, icon or manifest; Portfolio owns those.
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')
