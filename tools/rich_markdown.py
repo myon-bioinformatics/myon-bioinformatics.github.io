@@ -77,6 +77,30 @@ FIELD_CSS = """
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
 """
 
+# Third whole-mock design: real existing disclosures and form labels become
+# cards, without moving the editor, fields, iframe or any of their events.
+# Only the host view receives this CSS; preview/print CSS remains unchanged.
+DOCUMENT_CARD_CSS = """
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-workspace>details,
+  [data-studio-inspector="rich-markdown-inspector"],#rich-markdown-conversion,#rich-markdown-exchange,
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
+){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+) form>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+#rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:start
+}
+#rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance label{
+  flex-wrap:wrap;min-width:0;overflow-wrap:anywhere
+}
+#pdf-studio-panel[data-ui-design=cards] :is(#pdf-studio-mode,#pdf-studio-text){margin-bottom:12px}
+"""
+
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
@@ -297,7 +321,7 @@ const selectManuscript = value => {
 picker.addEventListener('change', () =>
   box.dispatchEvent(new CustomEvent('ui-chrome-action', {bubbles: true, detail: {key: 'note', value: picker.value}})));
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
-  room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: 'makimono_pyodide'});   // 📦 the shared bundles, then this tool's own
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
   return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
 };
@@ -726,7 +750,7 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "chat-command-choice", "chat-command-example", "chat-auto-warm",
+    "chat-command-choice", "chat-command-example", "chat-auto-warm", "chat-design-choice", "chat-design-workspace", "search-design-choice",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
@@ -784,6 +808,29 @@ def toon_sources(root=ROOT):
     selects, with its license. Every room that reads TOON (📝 this tool, 💬 the chat, 💾 the save room, 🧊 🎵) ships these (#622)."""
     return {f"toon_format/{name}": (Path(root) / "vendor/toon_format" / name).read_text(encoding="utf-8")
             for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")}
+
+
+# 📦 What several Python rooms load, each written once (tools/python/<name>.json) instead of once per room: the room that holds
+# every file of a row (a name ending in / is a folder) lists that bundle before its own, and MAKIMONO's pythonRoom writes them in order.
+SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"),
+                "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
+                "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py")}
+
+
+def room_bundles(sources, own):
+    """📦 One room's files as the bundles it loads, in order: ``{site path: {file: text}}``, the shared ones (``SHARED_ROOMS``) it
+    holds whole first, then ``own`` (its site path) with the rest. A page hands the paths to ``pythonRoom({sources: [...]})``."""
+    rest, bundles = dict(sources), {}
+    for name, rows in SHARED_ROOMS.items():
+        held = [[file for file in rest if file == row or (row.endswith("/") and file.startswith(row))] for row in rows]
+        if all(held):
+            bundles[f"tools/python/{name}.json"] = {file: rest.pop(file) for file in sorted(sum(held, []))}
+    return {**bundles, own: rest}
+
+
+def room_files(bundles):
+    """📦 ``room_bundles``' answer as the site's files (``{site path: JSON text}``)."""
+    return {path: json.dumps(files, ensure_ascii=False) for path, files in bundles.items()}
 
 
 def preset_entries():
@@ -1988,11 +2035,11 @@ def pdf_panel(ui):
                                          + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
         + '</main>'
     )
-    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
+    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
                               "#pdf-studio-workspace>*{min-width:0}"
-                              "#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
-                              "@media(min-width:901px){#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
+                              "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
+                              "@media(min-width:901px){#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
                               + design["css"] +
                               "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
@@ -2001,6 +2048,36 @@ def pdf_panel(ui):
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
+
+
+def _room_paths():
+    """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
+    from importlib.resources import files
+    import ascii_artist as aa
+    import markdown as md
+    # The locked provider layout is also the room layout; no second list of
+    # DRAgoWing's Python files or transitive providers to keep in sync.
+    drawing_root = ROOT / "vendor/dragowing"
+    drawing_paths = (ROOT / entry["destination"] for entry in
+                     json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"])
+    drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
+                    for path in drawing_paths if path.is_relative_to(drawing_root)}
+    room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
+            "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
+            **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
+                "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
+    # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
+    room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
+    room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
+    room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
+    return room
+
+
+def room_addresses():
+    """📦 What the room loads, in order and from tools/: the shared bundles (``SHARED_ROOMS``), then its own."""
+    names = [*_room_paths(), *toon_sources(), "rich_markdown_drawn.json"]
+    return [path.removeprefix("tools/") for path in room_bundles(dict.fromkeys(names, ""), ROOM)]
 
 
 def panel(ui):
@@ -2062,7 +2139,7 @@ def panel(ui):
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
-                         "sources": "rich-markdown/python.json", "saves": list(saves),
+                         "sources": room_addresses(), "saves": list(saves),
                          "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
@@ -2139,25 +2216,10 @@ def panel(ui):
         + ui.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + design["css"]
+                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
-    # The locked provider layout is also the room layout; no second list of
-    # DRAgoWing's Python files or transitive providers to keep in sync.
-    drawing_root = ROOT / "vendor/dragowing"
-    drawing_paths = (ROOT / entry["destination"] for entry in
-                     json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"])
-    drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
-                    for path in drawing_paths if path.is_relative_to(drawing_root)}
-    room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
-            "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
-            **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
-                "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
-    # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
-    room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
-    room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
-    room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
+    room = _room_paths()
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
@@ -2166,8 +2228,8 @@ def panel(ui):
                      "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
             assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
     return {**assets, f"tools/#{TOOL}": page,
-            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
-                             | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
+            **room_files(room_bundles({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
+                                      | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ROOM))}
 
 
 # 🪄 シミュレーション工房: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it

@@ -89,12 +89,12 @@ def _texts(name):
 
 def editor_html():
     """Render the composer with the pinned PSWB provider when mounting it."""
-    from pysaiyanweboo import input_enterkeyhint
+    from pysaiyanweboo import input_enterkeyhint, design_label_attrs
 
     w = _said
     orders = WORDS["song_orders"].split("、")
 
-    return f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
+    return f"""<section id="composition" class="ui-panel" data-ui-design-region="composer" data-ui-design-live data-music-editor data-ui-records>
   <h2>{w("song_title")}</h2>
   <div class="ui-studio-row">
     <label>{w("song_key")} <select class="ui-input" id="song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
@@ -106,8 +106,8 @@ def editor_html():
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" type="button" id="song-play" disabled>{w("song_play")}</button>
-    <button class="ui-button" type="button" id="song-stop">{w("song_stop")}</button>
+    <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["song_play"])}>{w("song_play")}</button>
+    <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["song_stop"])}>{w("song_stop")}</button>
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
     <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
@@ -118,7 +118,7 @@ def editor_html():
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
-    <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}">➕ {w("song_add_track")}</button>
+    <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}"{design_label_attrs("➕ " + WORDS["song_add_track"])}>➕ {w("song_add_track")}</button>
   </div>
   <div class="ui-studio-row" data-song-pads>
     <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
@@ -345,13 +345,13 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
                   for flat in ("", "♭")] for _, names in KEYS for key in names.split()}
 
 
-def audition_js(pyodide: str) -> str:
+def audition_js(pyodide: str, sources: tuple[str, ...] = ("./python.json",)) -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
     the first play gesture. 🐍 The song model is Python in a Pyodide room (``pyodide``: its runtime folder), booted when the
-    editor is first touched. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
+    editor is first touched; ``sources`` are its bundles, in order, from this module's folder. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     from pswlib.element_appearance import TRACK_COLORS   # 🎨 the palette element-appearance.js is handed
     return (r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
-import "../vendor/pswb/js/records.js";
+import {bindDesignPresets} from "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
@@ -637,6 +637,18 @@ document.getElementById("song-audio").hidden = false;
 
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
+  // Design only changes scoped CSS and static labels; no live audio or editor node moves.
+  if (home.dataset?.musicDesign) {
+    const disposeDesign = bindDesignPresets(home, JSON.parse(home.dataset.musicDesign),
+      {chromeKey:"listen-compose-design",view:"listen-compose"});
+    const view = home.closest("[data-ui-view]") ?? home;
+    const releaseDesign = () => {
+      if (view.isConnected) return;
+      disposeDesign?.();
+      document.removeEventListener("ui-chrome-view", releaseDesign);
+    };
+    document.addEventListener("ui-chrome-view", releaseDesign);
+  }
   const $ = id => home.querySelector("#" + id);
   // PSWB localizes surrounding text but deliberately leaves textarea content alone.
   const hintLyrics = lang => {
@@ -651,7 +663,7 @@ if (editor) {
   hintLyrics(document.querySelector("[data-ui-chrome]")?.lang ?? "ja");
   // 🐍 The song model is Python (MAKIMONO's Pyodide room): QueRyu puts the parts in the song's order, SSIS gives notes
   // their pitch and time. The room boots when the editor is first touched, so a play press seldom waits for it.
-  const room = pythonRoom({runtime: PYODIDE, sources: new URL("./python.json", import.meta.url).href, module: "makimono_pyodide"});
+  const room = pythonRoom({runtime: PYODIDE, sources: SOURCES.map(source => new URL(source, import.meta.url).href), module: "makimono_pyodide"});
   let booted, turn = 0;
   const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
   const told = error => String(error?.message ?? error).trim().split("\n").pop().replace(/^[\w.]+: /, "");   // Python's last line
@@ -1603,7 +1615,7 @@ if (editor) {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
   });
 }
-""").replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
+""").replace("PYODIDE", json.dumps(pyodide)).replace("SOURCES", json.dumps(list(sources))).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
        ).replace("SONG_DEFAULT", json.dumps(song(), ensure_ascii=False)
        ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
                                            if name.startswith("song_") or name.startswith("studio_")}))

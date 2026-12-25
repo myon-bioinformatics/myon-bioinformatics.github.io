@@ -204,6 +204,41 @@ class MotionLabTests(unittest.TestCase):
             self.assertIn(rule, self.lab.CSS)
         self.assertFalse(re.findall(r"(?:gap|padding|margin):[^;}]*\.\d+rem", self.lab.CSS))
 
+    def test_whole_motion_design_uses_fixed_live_regions_and_canonical_preference(self):
+        import copy
+        import html
+        import json
+        import re
+        import pysaiyanweboo as ui
+
+        manuscript = self.lab._RM["read"](self.lab.MANUSCRIPT)
+        spec = self.lab._RM["app_data"](manuscript, "motion")["design"]
+        vocabulary = {"regions": ("preview", "tracks"), "movable": (), "variables": ("--ui-motion-gap","--ui-motion-tracks")}
+        design = ui.validate_design_presets(spec, **vocabulary)
+        self.assertEqual([p["id"] for p in design["presets"]], ["standard","editing"])
+        self.assertEqual([p["regions"] for p in design["presets"]], [["preview","tracks"]]*2)
+        for mutation in ("reorder","bad-region","bad-length"):
+            broken = copy.deepcopy(spec)
+            row = broken["presets"][1]
+            if mutation == "reorder":
+                row["regions"] = ["tracks","preview"]
+            elif mutation == "bad-region":
+                row["regions"] = ["preview","<script>"]
+            else:
+                row["vars"]["--ui-motion-gap"] = "url(x)"
+            with self.assertRaises(ValueError):
+                ui.validate_design_presets(broken, **vocabulary)
+        self.assertEqual(self.page.count('data-ui-design-region="preview" data-ui-design-live'),1)
+        self.assertEqual(self.page.count('data-ui-design-region="tracks" data-ui-design-live'),1)
+        self.assertNotIn("data-ui-design-movable",self.page)
+        self.assertEqual(self.page.count('data-ui-draft="motion-design"'),1)
+        self.assertEqual(json.loads(html.unescape(re.search(r'data-design="([^"]+)"',self.page)[1])),design)
+        self.assertIn('bindDesignPresets(home,JSON.parse(editor.dataset.design)',self.player)
+        self.assertIn("disposeDesign?.()",self.player)
+        self.assertIn('data-ui-design-words="再生"',self.page)
+        for id in ("video-stage","video-canvas","video-timeline","video-speech","motion-script","video-save-plan","gif-make"):
+            self.assertEqual(self.page.count(f'id="{id}"'),1)
+
     def test_archify_reuses_the_plan_input_and_webm_action(self):
         self.assertIn('import("../vendor/archify-viewer.mjs")', self.player)
         self.assertNotIn('src="../vendor/archify-viewer.mjs"', self.page)
@@ -244,7 +279,9 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual([scene["ms"] for scene in scenes], [1500, 2500, 2500])
         self.assertEqual([len(scene["frames"]) for scene in scenes], [0, 1, 1])               # ⬛ words alone, then a DRAgoWing figure each
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
-        self.assertEqual(room["sources"], "rich-markdown/python.json")                           # 🐍 the room 📝 Better than Word ships
+        # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
+        self.assertEqual(room["sources"], _load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses())
+        self.assertEqual(room["sources"][-1], "rich-markdown/python.json")
         for piece in ('["rich_markdown", "motion"', 'module: "makimono_pyodide"', "new DataTransfer()", '$("gif-names").checked = true'):
             self.assertIn(piece, self.player)
 

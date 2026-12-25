@@ -273,6 +273,64 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
             assert "<style>" not in sheet
             assert aa.figure_css("ui-mock") in manual["css"]
 
+def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
+    source = rich_markdown.read(rich_markdown.SOURCE)
+    section = source.split("#### 会話状態とアバター選択のUI設計候補", 1)[1].split("#### スマホの会話・添付・動画のコメント欄", 1)[0]
+    specs = [rich_markdown._toon_codec().loads(fence, strict=True)
+             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    layout, morph = [item["frames"]["frames"] for item in specs if "frames" in item]
+    assert len(layout) == 3 and len(morph) == 4
+    for i, frame in enumerate(layout):
+        parts = frame["ui-mock"]["parts"]
+        by_kind = {part["kind"]: part for part in parts}
+        assert by_kind["input"]["text"] == "未送信の下書き"
+        assert [part["text"] for part in parts if part["kind"] == "bubble"] == ["図の要点を確認して", "資料を見ています。"]
+        assert ("nav" in by_kind) == ("fab" in by_kind) == (i < 2)
+        assert ("buttons" in by_kind) == (i == 2)
+    shapes = [next(part for part in frame["ui-mock"]["parts"] if part["kind"] == "image") for frame in morph]
+    assert [shape["dots"] for shape in shapes] == [[[0, 0, 1]]] * 4
+    assert [len(shape.get("lines", [])) for shape in shapes] == [0, 1, 2, 1]
+    # Every foreground point is inside the unchanged sphere: the provider's
+    # automatic viewBox is therefore stable, without generated dimensions.
+    for shape in shapes:
+        for line in shape.get("lines", []):
+            assert all(x*x + y*y < 1 for x, y in zip(line[::2], line[1::2], strict=True))
+    chooser = next(spec["ui-mock"] for spec in specs if "ui-mock" in spec)
+    galleries = [part for part in chooser["parts"] if part["kind"] == "gallery"]
+    assert [len(gallery["items"]) for gallery in galleries] == [6, 5, 6]
+    assert {item["title"] for gallery in galleries[:2] for item in gallery["items"]} == {
+        "丸", "雲", "花", "四角", "三角", "ひし形", "ハート", "しずく", "もこもこ", "球体", "輪つき球"}
+    palette = next(spec["grid"] for spec in specs if "grid" in spec)
+    assert [item["label"] for item in palette["items"]] == [item["title"] for item in galleries[2]["items"]]
+    scene = next(spec["scene"] for spec in specs if "scene" in spec)
+    body = [layer for layer in scene["layers"] if layer["id"] in ("plain-body", "ringed-body")]
+    assert all(layer["kind"] == "ellipse" and layer["w"] == layer["h"] == 56 and layer["fill"] == palette["items"][0]["color"] for layer in body)
+    ring = next(layer for layer in scene["layers"] if layer["id"] == "ring")
+    assert ring["kind"] == "ellipse" and ring["strokeWidth"] > 0 and ring["w"] > body[1]["w"]
+    faces = next(spec["blocks"] for spec in specs if "blocks" in spec)
+    assert all(face["type"] == "face" and face["colors"]["head"] == palette["items"][0]["color"] for face in faces)
+
+    html = rich_markdown.render_fragment(section, build_time={})
+    assert "language-toon" not in html and "rich-fence-error" not in html
+    figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
+    assert len(figures) == 8 and html.count('class="aa-guide"') == 2
+    for figure in figures:
+        assert 'role="img"' in figure and 'aria-label=' in figure
+        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
+    drawn = figures[3:7]
+    assert len({re.search(r'<svg viewBox="([^"]+)"', figure)[1] for figure in drawn}) == 1
+    assert len({re.search(r'<circle [^>]+/>', figure)[0] for figure in drawn}) == 1
+    assert [figure.count("<polyline ") for figure in drawn] == [0, 1, 2, 1]
+    assert html.count('class="rich-studio-image"') == 1
+    assert '顔のない球体' in html and '輪つき球' in html
+    terminal = rich_markdown.render_terminal(section, color=False, width=70)
+    for label in ("中央アバター型", "左寄せチップ型", "かな入力中", "未送信の下書き",
+                  "待機・球", "思考・前景の紐", "検索・前景の虫眼鏡", "完了・前景の印",
+                  "初期値に戻す", "輪つき球"):
+        assert label in terminal and label in html
+    assert "BPG\nOYS" in terminal and "アバターの配色候補" in html
+
+
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]

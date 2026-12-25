@@ -300,7 +300,8 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
                 if (el.tagName !== "INPUT" || el.type !== "file" || window.workbenchFixtureChanges.length >= 4) return;
                 window.workbenchFixtureChanges.push({
                     id: el.id, action: el.dataset.uiFile || "",
-                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size}))
+                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size,
+                                                                         sameRealmBlob: f instanceof Blob}))
                 });
             }, true);
         }""")
@@ -334,6 +335,16 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
                 state = {"inspection_error": str(inspection_error)[:240]}
             raise AssertionError(f"Native PNG import did not settle: chooser={chooser_trace!r}, "
                                  f"frame={state!r}, page_errors={page_errors!r}") from error
+        assert chooser_trace["action"] == "image" and chooser_trace["inToolbar"] and chooser_trace["inFrame"]
+        imported = studio.evaluate("window.workbenchFixtureChanges.at(-1)")
+        assert imported["action"] == "image" and len(imported["files"]) == 1
+        assert {k: imported["files"][0][k] for k in ("name", "type", "size")} == {
+            "name": "fixture.png", "type": "image/png", "size": 81,
+        }
+        assert len(_fixture_png()) == 81
+        status = studio.locator("#slides-status")
+        expect(status).to_have_attribute("data-error", "false")
+        assert "text is not iterable" not in status.inner_text()
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Design fixture")
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
@@ -368,6 +379,7 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
             layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
         assert studio.evaluate("IronmateSlideStudio.deck") == before
         expect(choice).to_have_value("compact")
+        assert not any("text is not iterable" in error for error in page_errors), page_errors
     finally:
         page.context.close()
 
@@ -926,6 +938,58 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         assert lyrics.evaluate("el => el.matches(':placeholder-shown')")
         expect(page.locator("iframe:visible")).to_have_count(0)
         assert not tone_requests
+        # The complete mock selection is a presentation preference, not another song/editor/player.
+        root = page.locator('[data-ui-design-scope="listen-compose"]')
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        choice = settings.locator('[data-chrome-choice="listen-compose-design"]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#listen-compose-design-choice")).to_be_hidden()
+        page.evaluate("""() => {
+          window.musicFixedNodes = [...document.querySelectorAll(
+            '#composition,[data-listen-preview],#song-timeline,[data-track-id],#song-lyrics,#song-sample-rec,#song-cochlea-canvas,#song-open-toon,[data-listen-preview] audio')];
+        }""")
+        lyrics.fill("編集確認")
+        lyrics.focus()
+        lyrics.press("End")
+        lyrics.press("Space")
+        lyrics.press("Shift+ArrowLeft")
+        selection = lyrics.evaluate("el=>[el.selectionStart,el.selectionEnd]")
+        lyrics.evaluate("el=>{window.musicBlur=0;el.addEventListener('blur',()=>window.musicBlur++)}")
+        for design in ("editing", "standard"):
+            root.locator("#listen-compose-design-choice").evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+            expect(root).to_have_attribute("data-ui-design", design)
+            expect(lyrics).to_be_focused()
+            expect(lyrics).to_have_value("編集確認 ")
+            assert lyrics.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+            assert page.evaluate("window.musicBlur") == 0
+        lyrics.press("Control+z")
+        expect(lyrics).to_have_value("編集確認")
+        lyrics.fill("")
+        for theme in ("github-like", "modern"):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            standard_gap = page.evaluate("getComputedStyle(document.documentElement).fontSize")
+            for design, gap, label in (("standard", standard_gap, "▶ 再生"), ("editing", "24px", "再生")):
+                choice.select_option(design)
+                expect(root).to_have_attribute("data-ui-design", design)
+                expect(melody).to_have_text(label)
+                expect(melody).to_have_attribute("aria-label", "▶ 再生")
+                assert track_grid.evaluate("el=>getComputedStyle(el).columnGap") == gap
+                assert root.locator("[data-ui-design-workspace] > [data-ui-design-region]").evaluate_all("els=>els.map(e=>e.dataset.uiDesignRegion)") == ["composer","listening"]
+                assert page.evaluate("""() => {
+                    const current = [...document.querySelectorAll(
+                      '#composition,[data-listen-preview],#song-timeline,[data-track-id],#song-lyrics,#song-sample-rec,#song-cochlea-canvas,#song-open-toon,[data-listen-preview] audio')];
+                    return current.length === window.musicFixedNodes.length && current.every((el,i)=>el===window.musicFixedNodes[i]);
+                }""")
+                expect(bpm).to_have_value("120")
+                bpm.focus()
+                bpm.press("Tab")
+                expect(order).to_be_focused()
+                assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+        if settings.evaluate("el=>el.open"):
+            settings.locator(":scope > summary").click()
+        # Continue the existing playback/stop test in the alternate presentation.
         for index, text in enumerate(("A4 C5 E5", "", "", "")):      # one track sounds; an empty one is silent
             tracks.nth(index).fill(text)
         melody.click()
@@ -1313,6 +1377,26 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             cold, center = raster.getpixel((0, 0)), raster.getpixel((16, 16))
             assert cold == (214, 234, 248, 255)
             return center, max(values), sum(values)
+        # The actual NumPy / Plotly modules only ship in the Pages artifact.
+        # Test the compact whole desk there, in the same 2 widths × 2 themes
+        # as the existing independent heat raster and numerical checks.
+        root = page.locator('#simulation main[data-ui-design]')
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        def choose_design(design):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator('[data-chrome-choice="simulation-design"]').select_option(design)
+            expect(root).to_have_attribute("data-ui-design", design)
+            expect(root.locator("#simulation-design-choice")).to_have_value(design)
+            if settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+        expect(root).to_have_attribute("data-ui-design", "iconic")
+        expect(root.locator("#simulation-design-choice")).to_be_hidden()
+        expect(readout).to_contain_text("60 / 60")
+        snapshot = readout.inner_text()
+        page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
+          window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
+            range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
         for theme in ("github-like", "terminal"):
             page.locator("[data-ui-theme-switch]").first.evaluate(
                 "(el, theme) => { el.value = theme; el.dispatchEvent(new Event('change', {bubbles:true})); }", theme)
@@ -1323,6 +1407,40 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             assert peak == pytest.approx(2.5803623521904226) and total == pytest.approx(956.0381019030166)
             # The late frame must not collapse to an almost uniform cold color.
             assert sum(abs(a - b) for a, b in zip(center[:3], (214, 234, 248))) > 100
+            iconic_end = (center, peak, total)
+            choose_design("compact")
+            assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+            controls = heat.locator(".pocket-conditions").bounding_box()
+            observation = heat.locator(".pocket-observation").bounding_box()
+            if width == 1280:
+                assert observation["x"] >= controls["x"] + controls["width"] - 1
+                assert abs(observation["y"] - controls["y"]) < 2
+            else:
+                assert observation["y"] >= controls["y"] + controls["height"] - 1
+            expect(heat.locator("[data-param]:visible")).to_have_count(5)
+            expect(heat.locator("[data-run]")).to_be_visible()
+            expect(slider).to_be_visible()
+            heat.locator("[data-param]").first.focus()
+            page.keyboard.press("Tab")
+            expect(heat.locator("[data-param]").nth(1)).to_be_focused()
+            first_input = heat.locator("[data-param]").first.bounding_box()
+            second_input = heat.locator("[data-param]").nth(1).bounding_box()
+            assert first_input["height"] >= 44 and second_input["height"] >= 44
+            assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+            assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
+              return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
+                old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
+            expect(readout).to_have_text(snapshot)
+            expect(heat.locator("[data-param=hot]")).to_have_value("100")
+            expect(slider).to_have_value("59")
+            center, peak, total = frame_pixels(0)
+            expect(readout).to_contain_text("100.0 ℃")
+            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
+            assert frame_pixels(59) == iconic_end
+            expect(readout).to_have_text(snapshot)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            choose_design("iconic")
+            expect(readout).to_have_text(snapshot)
         gif = page.locator('[data-sim="forest"] [data-gif]')
         assert gif.get_attribute("href").startswith("blob:")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -1460,6 +1578,85 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         expect(page.locator("#rich-markdown-source")).to_have_value(draft)
         expect(shown.locator("h2")).to_have_text("Pending preview after a tool switch", timeout=60000)
         assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width, scheme):
+    """Each authored preset moves only safe existing controls: FFSS replay and Etch ink stay live."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    for app in ("pyramid-sort-wave", "tetris-board", "etch-sketch"):
+        with staged_chromium.new_context(viewport={"width": width, "height": 900},
+                                        color_scheme=scheme, reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{origin}/tools/#{app}")
+            root = page.locator(f'[data-ui-design-scope="{app}"]')
+            demo = root.locator(f"#{app}-demo")
+            canvas = demo.locator("canvas")
+            workspace = demo.locator("[data-ui-design-workspace]")
+            settings = page.locator('.ui-chrome [data-menu="settings"]')
+            choice = settings.locator(f'[data-chrome-choice="{app}-design"]')
+            expect(canvas).to_be_visible()
+            expect(root).to_have_attribute("data-ui-design", "standard")
+            expect(root.locator(f"#{app}-design-choice")).to_be_hidden()
+            if app == "pyramid-sort-wave":
+                control = demo.locator("[data-psw-speed]")
+                control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
+                algorithm = demo.locator("[data-psw-algo]")
+                algorithm.select_option(index=algorithm.locator("option").count() - 1)
+                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("Capped cleanly"), timeout=30000)
+                state = demo.locator("[data-psw-ops]")
+                expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
+                assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops
+                checked_control = control
+            elif app == "tetris-board":
+                control = demo.locator("[data-tb-speed]")
+                control.evaluate("el=>{el.value=16;el.dispatchEvent(new Event('input',{bubbles:true}))}")
+                state = demo.locator("[data-tb-read]")
+                before = state.inner_text()
+                demo.locator("[data-tb-play]").click()
+                expect(state).not_to_have_text(before, timeout=10000)
+                demo.locator("[data-tb-play]").click()
+                checked_control = control
+            else:
+                checked_control = demo.locator(".es-motion")
+                demo.focus()
+                for _ in range(8):
+                    page.keyboard.press("ArrowRight")
+                state = demo.locator('[data-axis="x"]')
+                expect(state).to_have_attribute("style", re.compile("--angle"))
+            canvas.evaluate("el=>{window.demoDesignCanvas=el;window.demoDesignPixels=el.toDataURL()}")
+            checked_control.evaluate("el=>{window.demoDesignControl=el;window.demoDesignValue=el.value}")
+            before = state.get_attribute("style") if app == "etch-sketch" else state.inner_text()
+            for preset in ("compact", "standard"):
+                if not settings.evaluate("el=>el.open"):
+                    settings.locator("> summary").click()
+                choice.select_option(preset)
+                expect(root).to_have_attribute("data-ui-design", preset)
+                expect(root.locator(f"#{app}-design-choice")).to_have_value(preset)
+                order = ["head", "controls", "stage"] if preset == "compact" and app != "etch-sketch" else ["head", "stage", "controls"]
+                assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all(
+                    "es=>es.map(e=>e.dataset.uiDesignRegion)") == order
+                assert canvas.evaluate("el=>el===window.demoDesignCanvas && el.toDataURL()===window.demoDesignPixels")
+                assert checked_control.evaluate("el=>el===window.demoDesignControl && el.value===window.demoDesignValue")
+                assert (state.get_attribute("style") if app == "etch-sketch" else state.inner_text()) == before
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if settings.evaluate("el=>el.open"):
+                settings.locator("> summary").click()
+            if app == "pyramid-sort-wave":
+                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                demo.locator("[data-psw-next]").click()
+                expect(algorithm).to_have_value("0")
+                expect(control).to_have_value("64")
+            elif app == "tetris-board":
+                demo.locator("[data-tb-restart]").click()
+                expect(control).to_have_value("16")
+            else:
+                demo.locator(".es-shake").click()
+                assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
+            assert not errors, errors
 
 
 @pytest.mark.parametrize("width", [320, 1280])
@@ -1605,6 +1802,31 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-color").select_option("element")
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+        # The same live viewer, canvas and atom selection remain in both whole designs.
+        root = page.locator('#molecule-panel')
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        chooser = settings.locator('[data-chrome-choice="molecule-design"]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#molecule-design-choice")).to_be_hidden()
+        canvas.evaluate("canvas => { window.moleculeBeforeDesign = canvas }")
+        for theme in ("github-like", "modern"):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            for design, caption in (("study", "計測"), ("standard", "📏 計測")):
+                chooser.select_option(design)
+                expect(root).to_have_attribute("data-ui-design", design)
+                expect(page.locator("#molecule-measure")).to_have_text(caption)
+                assert canvas.evaluate("el=>el === window.moleculeBeforeDesign")
+                expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
+                expect(page.locator("#molecule-style")).to_have_value("line")
+                expect(page.locator("#molecule-color")).to_have_value("element")
+                expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+                expect(elements).to_have_count(3)
+                if design == "study":
+                    assert page.locator("[data-molecule-summary]").bounding_box()["y"] >= page.locator("#molecule-view").bounding_box()["y"] + page.locator("#molecule-view").bounding_box()["height"] - 1
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            settings.locator(":scope > summary").click()
         # PSWB adopts this control into the active tool's side rail.
         expect(page.locator("#molecule-png")).to_be_hidden()
         save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
@@ -2855,6 +3077,14 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(editor.locator("#song-status")).to_have_text("💾 song.toon")
         original = Path(saved.value.path()).read_bytes()
         assert b"track-6" in original and b"#aa0000" in original
+        root = page.locator('[data-ui-design-scope="listen-compose"]')
+        root.locator("#listen-compose-design-choice").evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "editing")
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as alternate:
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
+        assert alternate.value.suggested_filename == "song.toon"
+        assert Path(alternate.value.path()).read_bytes() == original
         editor.locator("#song-open-toon").set_input_files(
             {"name": "tracks.toon", "mimeType": "text/plain", "buffer": original.replace(b"track-7", b"track-8")}
         )
@@ -2964,6 +3194,15 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("sfx")
         color.fill("#386641")  # an empty lane's authored look is still part of the plan
         saved = save_plan(page)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if not settings.evaluate("el=>el.open"):
+            settings.locator("> summary").click()
+        settings.locator('[data-chrome-choice="motion-design"]').select_option("editing")
+        expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
+        settings.locator("> summary").click()
+        assert save_plan(page) == saved  # same actual TOON payload with the alternate design
+        expect(slot).to_have_value("sfx")
+        expect(color).to_have_value("#386641")
         assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:

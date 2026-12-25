@@ -438,6 +438,13 @@ def test_molecule_way_in_and_out_are_header_rows():
     # 📚 the IDs to try are the pull-down at the page's top that 📝 📄 🪄 share, not a datalist on the ID box
     assert page.index('<h1>') < page.index('<p class="library-picker"><label for="molecule-case">📚 ライブラリから選択</label>') < page.index('id="molecule-id"')
     assert '<datalist' not in page and '<option value="1CRN">🧬 1CRN</option>' in page
+    assert page.count('data-ui-design-scope="molecule"') >= 1
+    assert page.count('id="molecule-design-choice"') == 1
+    assert page.count('data-ui-design-region="viewer" data-ui-design-live') == 1
+    assert page.count('data-ui-design-region="summary" data-ui-design-live') == 1
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in page
+    assert 'data-ui-design-iconic="📏 計測" data-ui-design-words="計測"' in page
+    assert ui.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
@@ -873,7 +880,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
     assert 'id: id || ("track-" + index)' in player
-    assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
+    assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: ["./python.json"].map(source => new URL(source, import.meta.url).href)' in player
+    assert 'sources: ["../python/toon.json", "python.json"].map(' in audition_js('https://runtime.example/pyodide/', ('../python/toon.json', 'python.json'))
     assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
                                         'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
     # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the

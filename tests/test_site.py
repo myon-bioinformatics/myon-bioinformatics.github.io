@@ -37,6 +37,16 @@ def _staged_site() -> tuple:
 
 
 SITE, PAGES = _staged_site()
+
+
+def room_of(addresses, base: str = 'tools') -> dict[str, str]:
+    """🐍 What a Python room holds once booted: its bundles (addresses from ``base``) written in order, as MAKIMONO's pythonRoom does."""
+    room = {}
+    for address in addresses:
+        bundle = json.loads((SITE / base / address).read_text(encoding='utf-8'))
+        assert not set(bundle) & set(room), address                             # 📦 each file is in one bundle only
+        room.update(bundle)
+    return room
 # 🧰 the tools stage() built from checkouts (.test-deps/) of the repositories the cards build from (each card's build), if any
 _RECEIPT = SITE / PAGES.TOOLS
 MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_file() else []
@@ -167,7 +177,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
-    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
+    assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
+                                 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items() if path != 'docs/site.md#handbook'},
@@ -181,7 +193,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
-    room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
+    room = room_of(rich.room_addresses())                                  # 🐍 the room: this tool's module and its owners' files
     # The drawing provider's room layout derives from the locked placements.
     # Continue checking exact membership and exact bytes, without a second
     # hard-coded list of its nested source names.
@@ -806,7 +818,7 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
         text = read(source, *args, **kwargs)
         if source != "docs/site.md#pdf-studio":
             return text
-        # Both design descriptions must follow the newly authored fixed DOM order.
+        # All design descriptions must follow the newly authored fixed DOM order.
         return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form").replace(
             "regions[2]: form,preview", "regions[2]: preview,form")
     monkeypatch.setattr(rich, "read", reversed_pdf)
@@ -818,6 +830,41 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
     assert 'id="pdf-studio-field-form" data-chrome-private' in reordered
     assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in reordered
     assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
+
+
+def test_search_and_chat_designs_leave_operative_regions_fixed():
+    import copy
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    for tool, variables, regions in (
+        ("search", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
+        ("chat", ("--ui-chat-gap", "--ui-chat-log-extra"), ["log", "chips", "commands", "composer", "status"]),
+    ):
+        text = SITE_READ(f"docs/site.md#{tool}")
+        layout = rich.app_layout(text, tool, "workspace")
+        spec = rich.app_data(text, tool)["design"]
+        design = rich.app_design(ui, text, tool, layout["workspace"], movable=(), variables=variables)
+        assert layout["workspace"] == regions and design["data"]["movable"] == []
+        assert all(row["regions"] == regions for row in design["data"]["presets"])
+        bad = copy.deepcopy(spec)
+        bad["presets"][1]["regions"] = list(reversed(regions))
+        with pytest.raises(ValueError):
+            ui.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
+    search = shell_panel("search")
+    assert search.count('id="search-design-choice"') == 1
+    assert re.findall(r'data-ui-design-region="([^"]+)"', search) == ["question", "evidence", "materials", "result"]
+    for marker in ('search-text', 'search-concepts', 'search-file', 'search-image', 'search-evidence-list', 'search-toon'):
+        assert search.count(f'id="{marker}"') == 1
+    for page in (PAGES.whole_screen(SITE), (SITE / "index.html").read_text()):
+        assert page.count('id="chat-design-choice"') == 1
+        match = re.search(r'<section class="ui-chat" id="tools-chat".*?</section>', page, re.S)
+        assert match
+        chat = match[0]
+        assert re.findall(r'data-ui-design-region="([^"]+)"', chat) == ["log", "chips", "commands", "composer", "status"]
+        assert 'data-ui-design-movable' not in chat and 'data-chat-keep' not in chat and 'data-chat-export' not in chat
+        assert re.search(r'data-ui-design-region="status" data-ui-design-live><p[^>]+data-chat-status', chat)
+        for marker in ('data-chat-log', 'data-chat-input', 'data-chat-send', 'data-chat-status'):
+            assert chat.count(marker) == 1
 
 
 def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads():
@@ -833,14 +880,18 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         vocabulary = {"regions": (region, "preview"), "movable": (), "variables": ("--ui-document-gap","--ui-document-preview")}
         spec = rich.app_data(manuscript, tool)["design"]
         design = rich.app_design(ui, manuscript, tool, layout["workspace"], movable=(), variables=vocabulary["variables"])
-        assert [p["id"] for p in design["data"]["presets"]] == ["standard","review"]
+        assert [p["id"] for p in design["data"]["presets"]] == ["standard","review","cards"]
         assert all(p["regions"] == [region,"preview"] for p in design["data"]["presets"])
+        cards = design["data"]["presets"][-1]
+        assert cards["labels"] == "words" and cards["vars"] == {"--ui-document-gap": "16px", "--ui-document-preview": "1.5fr"}
+        assert design["data"]["movable"] == []
         for mutate in (lambda row: row.update(regions=["preview", region]),
                        lambda row: row.update(vars={"--ui-document-gap":"url(x)","--ui-document-preview":"2fr"})):
-            invalid = copy.deepcopy(spec)
-            mutate(invalid["presets"][1])
-            with pytest.raises(ValueError):
-                ui.validate_design_presets(invalid, **vocabulary)
+            for index in (1,2):
+                invalid = copy.deepcopy(spec)
+                mutate(invalid["presets"][index])
+                with pytest.raises(ValueError):
+                    ui.validate_design_presets(invalid, **vocabulary)
         page = shell_panel(tool)
         assert page.count(f'data-ui-design-region="{region}" data-ui-design-live') == 1
         assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
@@ -848,6 +899,9 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         assert page.count(f'data-ui-draft="{tool}-design"') == 1
         assert page.count(f'id="{field}"') == 1 and page.count(f'id="{frame}"') == 1
         assert 'bindDesignPresets(root,spec' in page
+        assert '[data-ui-design=cards]' in page
+        assert 'form>label{border:1px solid var(--ui-border)' in page
+        assert '.object-element-appearance{\n  display:grid' in page
         if tool == "pdf-studio":
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
@@ -1069,7 +1123,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
-    room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
+    room = room_of(rich.room_addresses())
     bundle = tmp_path / 'bundle'
     for name, content in room.items():
         target = bundle / name
@@ -1335,8 +1389,9 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     for axis, name, label in (("x", "dial_x", "horizontal"), ("y", "dial_y", "vertical")):
         assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
+    from pysaiyanweboo import design_label_attrs
     for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
-        assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
+        assert panel.count(f'<button type="button" class="es-btn {button}"{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
     assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
     assert "system-ui" not in panel
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
@@ -1347,25 +1402,48 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
-    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
+    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
                 '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
                 '<section><form id="heatmap-form"></form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
                 '<details class="hm-details" id="table-details" open hidden>'
                 '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table></details></section><div><p id="downloads"></p></div></section>'
-                '<script type="module">const literal="上の入力欄";</script></body></html>')
+                '<table id="data-table"></table>'
+                '<button type="button" class="ui-button" id="add-row">➕ 行</button>'
+                '<button type="button" class="ui-button" id="add-col">➕ 列</button>'
+                '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
+                '</details></section><div><p id="downloads"></p></div></section>'
+                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
     assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
     # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
-    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace>'):actual.index('id="heatmap-form"')]
+    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>'):actual.index('id="heatmap-form"')]
     assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
     assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
     assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
     assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
-    assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
+    assert '<script type="module">const literal="上の入力欄";</script>' in actual
+    assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
+    assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
+    assert actual.count('id="simplex-cells-design-choice"') == 1
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
+    import pysaiyanweboo as ui
+    assert ui.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
+    for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
+        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{ui.design_label_attrs(label)}>{label}</button>'
+        assert actual.count(expect) == 1
+    # A provider regression must not be disguised by the presentation adapter.
+    untyped = '<button class="ui-button" id="add-row">➕ 行</button>'
+    bad = PAGES.simplex_cells_document(fragment.replace('type="button" class="ui-button" id="add-row"', 'class="ui-button" id="add-row"'), source)
+    assert bad.count(untyped) == 1
+    assert re.search(r'<button(?![^>]*\btype=)[^>]*>', bad)
+    with_own = fragment.replace('</main>', ui.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
+    declared = PAGES.simplex_cells_document(with_own, source)
+    assert declared.count('id="ui-chrome-rows"') == 1
+    assert ui.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
+    assert ui.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
@@ -2334,7 +2412,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
-        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
+        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': list(PAGES.chat_rooms()),
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js',
         'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                      for name, entry in CHAT.COMMANDS.items()},
@@ -2498,6 +2576,19 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function("typeof window.releaseAnswer === 'function'")
                 assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # The local design selector works even with the modal open and an answer in flight.
+                page.evaluate("""() => { window.chatDesignNodes = ["[data-chat-log]","[data-chat-form]",
+                    "[data-chat-input]","[data-chat-status]","[data-chat-progress]"].map(s => document.querySelector(s)); }""")
+                choice = page.locator("#chat-design-choice")
+                for design in ("reading", "standard"):
+                    choice.select_option(design)
+                    sync_api.expect(page.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", design)
+                    assert page.evaluate("""() => window.chatDesignNodes.every((node,i) => node === document.querySelector(
+                        ["[data-chat-log]","[data-chat-form]","[data-chat-input]","[data-chat-status]","[data-chat-progress]"][i]))""")
+                    assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                    assert page.evaluate(gauge) == [False, 0]
+                    assert models == [CHAT.RUNTIME['model']]
+                    assert page.locator('[data-chat-send]').is_disabled()
                 # At this mobile width the chat is a modal sheet. Close it through its own control
                 # before reaching the header: the held answer keeps running while the sheet is shut.
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
@@ -2634,11 +2725,29 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
+                if memory == "known":  # both existing widths, separate visible themes
+                    settings = page.locator('.ui-chrome [data-menu="settings"]')
+                    settings.locator("> summary").click()
+                    settings.locator("[data-ui-theme-switch]").select_option("github-like" if width == 390 else "modern")
+                    settings.locator("> summary").click()
                 page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == model_runtime == []
+                if memory == "known":
+                    box.fill("未送信の見本")
+                    page.evaluate("""() => { window.chatDraftNodes = ["[data-chat-log]","[data-chat-form]","[data-chat-input]"]
+                        .map(s => document.querySelector(s)); }""")
+                    for preset, gap in (("reading", "4px"), ("standard", "8px")):
+                        drawer.locator("#chat-design-choice").select_option(preset)
+                        sync_api.expect(drawer.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", preset)
+                        assert drawer.locator("#tools-chat").evaluate("el => getComputedStyle(el).gap") == gap
+                        assert page.evaluate("""() => window.chatDraftNodes.every((node,i) => node === document.querySelector(
+                            ["[data-chat-log]","[data-chat-form]","[data-chat-input]"][i]))""")
+                        sync_api.expect(box).to_have_value("未送信の見本")
+                        assert models == model_runtime == judges == []
+                    box.fill("")
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
                     if memory == "unknown":
@@ -4734,7 +4843,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    sources = json.loads((SITE / PAGES.CHAT_SOURCES).read_text(encoding='utf-8'))       # 🐍 fetched when the chat opens
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', PAGES.CHAT_SOURCES]
+    sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     errlib = Path(util.find_spec('errlib').origin).parent     # 📦 errlib.guide: it and what it imports of errlib, not the whole package
     files = lambda n: ({f'errlib/{f}.py': errlib / f'{f}.py' for f in ('__init__', 'corpus', 'graph_algorithms', 'guide', 'knowledgegraph')}
@@ -4755,7 +4865,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -5502,7 +5612,9 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
-    assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'],
+                      'sources': ['python/toon.json', 'python/xml.json', 'python/ooxml.json', 'save/python.json']}
+    assert room_of(config['sources']) == PAGES.save_sources()                   # 📦 the bundles together are the room's files
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
     plain = PAGES.render_shell(ui, {'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     plain_config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', plain)[1])
@@ -5986,6 +6098,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
         ('iconic', 'iconic', ['conditions', 'observation']),
         ('textual', 'words', ['observation', 'conditions']),
+        ('compact', 'words', ['conditions', 'observation']),
     ]
     panel = lab.pocket_panel(ui)
     assert panel.count('data-ui-draft="portfolio-simulation-design"') == 1
@@ -5995,6 +6108,11 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
     assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
     assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
+    assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
+    assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
+
     settings = ui.chrome_rows_of(panel)['settings']
     assert [(row['key'], row['options']) for row in settings] == [('simulation-design', [
         {'value': row['id'], 'label': row['label']} for row in designs])]
@@ -6429,3 +6547,23 @@ def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
         low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
         drawn = {int(key.rsplit('/', 1)[1]) for key in catalog['grids'] if key.startswith(mask + '/')}
         assert drawn == {size for size in ui.PIXEL_GRID_SIZES if low <= size <= high}, mask
+
+
+def test_python_rooms_load_what_they_share_from_one_bundle_each():
+    """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
+    pythonRoom writes them in order), so nothing of 50 KB or more is in two of the site's bundles."""
+    rich = _front()._rich_markdown()
+    bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
+               for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
+    assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
+    assert {'tools/chat/sources.json', 'tools/save/python.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    held = {}
+    for name, files in bundles.items():
+        for file, text in files.items():
+            held.setdefault((file, text), []).append(name)
+    assert [(file, names) for (file, text), names in held.items() if len(names) > 1 and len(text.encode()) >= 50_000] == []
+    whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5'}
+    split = rich.room_bundles(whole, 'tools/mine/python.json')                  # 📦 only a bundle held whole is taken out (words: no ascii_artist.py)
+    assert list(split) == ['tools/python/toon.json', 'tools/mine/python.json'] and split['tools/mine/python.json'] == {'markdown.py': '4', 'mine.py': '5'}
+    assert {file: text for files in split.values() for file, text in files.items()} == whole
+    assert json.loads(rich.room_files(split)['tools/python/toon.json']) == split['tools/python/toon.json']

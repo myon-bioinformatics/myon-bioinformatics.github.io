@@ -569,7 +569,9 @@ class ListenPanelTests(unittest.TestCase):
 
     def test_preview_is_closed_and_pauses_when_closed(self):
         page = self.page
-        disclosure = '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
+        disclosure = '<details class="ui-panel listen-preview" data-listen-preview data-ui-design-region="listening" data-ui-design-live>'
+        summary = re.search(r'<summary[^>]+>🎧 試聴する</summary>', page[page.index(disclosure):])
+        self.assertIsNotNone(summary)
         self.assertEqual(page.count(disclosure), 1)
         start = page.index(disclosure)
         self.assertEqual(page[start:page.index("</details>", start)].count("<audio"), 16)

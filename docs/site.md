@@ -335,7 +335,7 @@ design:
   schema: pswb-design-presets/1
   scope: better-than-word
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（原稿・アイコン）
       labels: iconic
@@ -350,11 +350,18 @@ design:
       vars:
         --ui-document-gap: 24px
         --ui-document-preview: 3fr
+    - id: cards
+      label: カード操作（入力・設定をまとめる）
+      labels: words
+      regions[2]: editor,preview
+      vars:
+        --ui-document-gap: 16px
+        --ui-document-preview: 1.5fr
 ```
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準と仕上がり優先を切り替えられます。PCではプレビューの幅が広くなります。入力・保存はそのままです。
+⚙️ 画面デザインで標準・仕上がり優先・カード操作を切り替えられます。仕上がり優先ではPCのプレビュー幅が広くなり、カード操作では入力と表示設定・変換を見出し付きのまとまりにして、PCでの編集幅を広くします。同じ原稿・操作・保存形式です。
 
 | 操作 | 場所 | できること |
 | --- | --- | --- |
@@ -1930,6 +1937,372 @@ ui-mock:
       selected: 1
 ```
 
+
+#### 会話状態とアバター選択のUI設計候補
+
+この節は架空の画面によるデザイン候補です。実際の会話・アバター画像・設定情報は使いません。上部に状態をまとめる型と、名前の下に小さな状態チップを置く型を、既存のアプリバー・チップ・入力欄・3項目ナビ・独立した資料操作で比べます。アプリバーのアバターは記号による略図で、入力中はナビと資料操作を隠します。チップの位置やボタンの輪郭も模式的な見本であり、実際の操作・端末のキーボードではありません。
+
+```toon
+frames:
+  title: 会話ヘッダーと状態表示の配置候補
+  guide: true
+  frames[3]:
+    - label: 中央アバター型
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            avatar: ⚪
+            actions[1]: ⋯
+          - kind: chip
+            text: 🟡 じっくり考えています
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: nav
+            items[3]{label,icon}:
+              会話,💬
+              記録,📄
+              設定,⚙
+            selected: 1
+          - kind: fab
+            icon: 💻
+            label: 資料
+      note: アバターと状態を近くに置く。資料操作は下部ナビとは別の候補。
+    - label: 左寄せチップ型
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            actions[1]: ⋯
+          - kind: chip
+            text: 🔵 作業中
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: nav
+            items[3]{label,icon}:
+              会話,💬
+              記録,📄
+              設定,⚙
+            selected: 1
+          - kind: fab
+            icon: 💻
+            label: 資料
+      note: 状態は色だけでなく文字で示す。会話と下書きは変えない。
+    - label: かな入力中
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            actions[1]: ⋯
+          - kind: chip
+            text: 🔵 作業中
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: buttons
+            items[3]{label,tone}:
+              あ,neutral
+              か,neutral
+              さ,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ABC,neutral
+              空白,neutral
+              ⌫,neutral
+      note: 入力中も同じ状態と下書きを残す。ナビと資料操作は表示しない。
+```
+
+アバターの状態は、球体の位置と大きさを固定し、その前の線だけを紐・虫眼鏡・確認印に変える構想です。既存の座標線画で球の輪郭を `dots`、前景線を `lines` として分けます。幾何の比較なので全コマは同色の線画で、塗りやつやの候補は後の図にあります。
+
+```toon
+frames:
+  title: 球体と前景線の状態候補
+  guide: true
+  frames[4]:
+    - label: 待機・球
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+          - kind: chip
+            text: ○ 待機中
+      note: 顔や前景線を出さない状態。
+    - label: 思考・前景の紐
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[1]:
+              - [26]: -0.76,-0.05,-0.48,0.28,-0.15,0.42,0.18,0.31,0.33,0.04,0.24,-0.25,-0.05,-0.34,-0.3,-0.18,-0.27,0.08,0.05,0.17,0.39,0.03,0.58,-0.12,0.76,0.08
+          - kind: chip
+            text: 🟡 じっくり考えています
+      note: 球体の座標は同じ。前の線が緩い紐になる。
+    - label: 検索・前景の虫眼鏡
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[2]:
+              - [22]: 0.32,0.34,0.24,0.59,0.03,0.74,-0.23,0.74,-0.45,0.59,-0.53,0.34,-0.45,0.09,-0.23,-0.06,0.03,-0.06,0.24,0.09,0.32,0.34
+              - [4]: 0.24,0.09,0.62,-0.55
+          - kind: chip
+            text: 🔵 資料を検索中
+      note: 取得の状態を線で区別する。割合は推測しない。
+    - label: 完了・前景の印
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[1]:
+              - [6]: -0.5,-0.03,-0.18,-0.35,0.55,0.48
+          - kind: chip
+            text: ✓ 確認完了
+      note: 実際の完了通知があるときだけ表示する想定。
+```
+
+このコマ送りは手引きの見本です。実際の画面に接続する場合は、既存の処理状態・資料取得・成功・失敗・停止の通知を使い、アバターの前景線だけを切り替えます。モデルの推論速度や進捗率をこの絵から推定しません。
+
+アバター設定の候補では、顔のある輪郭に加えて顔のない球体や輪つき球も選べるようにします。サムネイルは配置を示す記号です。生成・アップロード・初期値に戻す・保存を実行する部品ではなく、画像を開いたり設定を保存したりもしません。
+
+```toon
+ui-mock:
+  title: アバター設定の構想
+  chrome: phone
+  theme: dark
+  parts[8]:
+    - kind: appbar
+      title: アバター設定
+      leading: ←
+      actions[1]: 完了
+    - kind: tabs
+      items[3]: 既定,生成,アップロード
+      selected: 1
+    - kind: image
+      text: 選択中：顔のない球体
+      dots[1]:
+        - [3]: 0,0,1
+    - kind: gallery
+      columns: 3
+      items[6]{title,art,tone}:
+        丸,○,neutral
+        雲,☁,neutral
+        花,✿,neutral
+        四角,□,neutral
+        三角,△,neutral
+        ひし形,◇,neutral
+    - kind: gallery
+      columns: 3
+      items[5]{title,art,tone}:
+        ハート,♡,neutral
+        しずく,♧,neutral
+        もこもこ,❋,neutral
+        球体,●,accent
+        輪つき球,◉,neutral
+    - kind: gallery
+      columns: 3
+      items[6]{title,art,tone}:
+        青,🟦,accent
+        紫,🟪,neutral
+        緑,🟩,neutral
+        橙,🟧,neutral
+        黄,🟨,neutral
+        銀,⬜,neutral
+    - kind: buttons
+      items[2]{label,tone}:
+        初期値に戻す,neutral
+        保存,accent
+    - kind: text
+      text: 選択項目と色は見本。生成やアップロードはしない。
+      look: muted
+```
+
+色は球体にも顔付きの形にも共通の候補にします。次は既存の `grid` の色定義です（画面の絵文字の色とは別の指定）。
+
+```toon
+grid:
+  title: アバターの配色候補
+  matrix[2]:
+    - [3]: 0,1,2
+    - [3]: 3,4,5
+  items[6]{value,char,label,color}:
+    0,B,青,"#93c5fd"
+    1,P,紫,"#c4b5fd"
+    2,G,緑,"#86efac"
+    3,O,橙,"#fdba74"
+    4,Y,黄,"#fde68a"
+    5,S,銀,"#cbd5e1"
+  cell_style: blocks
+  show_labels: true
+```
+
+顔がない形は `scene` の楕円で描けます。こちらは同じ青の球体・輪つき球の静止見本です。目や口を重ねず、球の形状と輪はそれぞれ独立したレイヤーにしています。
+
+```toon
+scene:
+  width: 320
+  height: 120
+  background: "#111827"
+  layers[7]:
+    - id: plain-body
+      kind: ellipse
+      x: 52
+      y: 10
+      w: 56
+      h: 56
+      fill: "#93c5fd"
+      stroke: "#93c5fd"
+      strokeWidth: 0
+    - id: plain-light
+      kind: ellipse
+      x: 60
+      y: 15
+      w: 30
+      h: 19
+      fill: "#dbeafe"
+      stroke: "#dbeafe"
+      strokeWidth: 0
+      opacity: 0.55
+    - id: ring
+      kind: ellipse
+      x: 192
+      y: 27
+      w: 96
+      h: 24
+      fill: "#111827"
+      stroke: "#c4b5fd"
+      strokeWidth: 3
+      rotation: -15
+    - id: ringed-body
+      kind: ellipse
+      x: 212
+      y: 10
+      w: 56
+      h: 56
+      fill: "#93c5fd"
+      stroke: "#93c5fd"
+      strokeWidth: 0
+    - id: ringed-light
+      kind: ellipse
+      x: 220
+      y: 15
+      w: 30
+      h: 19
+      fill: "#dbeafe"
+      stroke: "#dbeafe"
+      strokeWidth: 0
+      opacity: 0.55
+    - id: label-plain
+      kind: text
+      x: 20
+      y: 82
+      w: 120
+      h: 26
+      text: 顔のない球体
+      fontSize: 15
+      fill: "#e5e7eb"
+    - id: label-ring
+      kind: text
+      x: 180
+      y: 82
+      w: 120
+      h: 26
+      text: 輪つき球
+      fontSize: 15
+      fill: "#e5e7eb"
+```
+
+顔付きの輪郭も既存の `face` で描けます。同じ青、同じ目、同じ口の条件で輪郭だけを変えた3つの例です。全輪郭と表情・小物の書き方は後の丸顔の項を参照してください。
+
+```toon
+blocks[3]:
+  - type: face
+    shape: blob
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: もこもこ
+  - type: face
+    shape: cloud
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: 雲
+  - type: face
+    shape: diamond
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: ひし形
+```
 
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
 
@@ -4247,6 +4620,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: maps
+layout:
+  workspace[1]: coordinates
+design:
+  schema: pswb-design-presets/1
+  scope: maps
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト）
+      labels: iconic
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 0.75rem
+    - id: reading
+      label: 読みやすさ優先（縦並び・広めの間隔）
+      labels: words
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 1.25rem
 words[52]{name,text}:
   title,地点
   lead,地図を開く・地点を共有する操作はサイドの ⋯ にあります。
@@ -4320,6 +4712,7 @@ tokyo[2]{name,text}:
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
 | 📍 地点 | 緯度・経度・地点名を打つ。よく使う地点は代表地点のプルダウンから選ぶ |
 | 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
 | URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
@@ -4368,12 +4761,32 @@ hints[3]{target,title,text}:
 
 ```toon
 app: worlds
+layout:
+  workspace[1]: world
+design:
+  schema: pswb-design-presets/1
+  scope: worlds
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト・アイコン）
+      labels: iconic
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.35rem
+    - id: reading
+      label: 案内優先（文字・広めの間隔）
+      labels: words
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.75rem
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準と案内優先を切り替える。エリア・階・冒険状態はそのまま |
 | 🌍 ワールド | いま歩いている空間。🧑 で主人公の様子 |
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
 | 📍 | この階の場所の一覧。選ぶとそこへ歩く |
@@ -4432,7 +4845,7 @@ design:
   schema: pswb-design-presets/1
   scope: pdf-studio
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（記入・アイコン）
       labels: iconic
@@ -4447,11 +4860,18 @@ design:
       vars:
         --ui-document-gap: 24px
         --ui-document-preview: 2fr
+    - id: cards
+      label: カード操作（入力・設定をまとめる）
+      labels: words
+      regions[2]: form,preview
+      vars:
+        --ui-document-gap: 16px
+        --ui-document-preview: 1.5fr
 ```
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準の縦並びとPC横並びを切り替えられます。スマホでは縦並びのままです。入力・印刷・保存はそのままです。
+⚙️ 画面デザインで標準の縦並び、PC横並び、カード操作を切り替えられます。カード操作では記入欄ごとに名前・概念ID・入力をカードにまとめ、様式設定と項目名の修正を分けます。スマホでは縦並びのままです。同じ記入値・印刷・保存形式です。
 
 | 操作 | できること |
 | --- | --- |
@@ -4613,6 +5033,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
+layout:
+  workspace[2]: cells,preview
+design:
+  schema: pswb-design-presets/1
+  scope: simplex-cells
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 16px
+    - id: wide
+      label: 表優先（文字・全幅）
+      labels: words
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 8px
 words[5]{name,text}:
   description,セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells,🧮 セル（数値・= で始まる式を直接書ける）
@@ -4622,6 +5061,8 @@ words[5]{name,text}:
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と、表・ヒートマップを全幅で順に表示する表優先デザインを切り替えられます。式・セル選択・塗り・保存は共通です。
 
 | 操作 | できること |
 | --- | --- |
@@ -4829,6 +5270,27 @@ Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・�
 
 ```toon
 app: chat
+layout:
+  workspace[5]: log,chips,commands,composer,status
+design:
+  schema: pswb-design-presets/1
+  scope: chat
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 8px
+        --ui-chat-log-extra: 0px
+    - id: reading
+      label: 読書（文字ラベル）
+      labels: words
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 4px
+        --ui-chat-log-extra: 48px
 ```
 
 コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
@@ -4889,8 +5351,31 @@ hints[3]{target,title,text}:
 
 📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末の中だけで、どこにも送りません。
 
+⚙️ 画面デザインで標準と編集優先を切り替えます。PCでのトラック幅・操作ラベル・間隔が変わり、原稿・素材・再生位置・保存データは変わりません。
+
 ```toon
 app: motion
+layout:
+  workspace[2]: preview,tracks
+design:
+  schema: pswb-design-presets/1
+  scope: motion
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・均等幅）
+      labels: iconic
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 0.75rem
+        --ui-motion-tracks: 1fr
+    - id: editing
+      label: 編集優先（文字・広いトラック）
+      labels: words
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 16px
+        --ui-motion-tracks: 1.5fr
 words[149]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
@@ -5168,7 +5653,7 @@ design:
   schema: pswb-design-presets/1
   scope: simulation
   default: iconic
-  presets[2]:
+  presets[3]:
     - id: iconic
       label: A · 標準アイコン・条件先
       labels: iconic
@@ -5183,6 +5668,13 @@ design:
       vars:
         "--ui-pocket-space": 14px
         "--ui-pocket-card": 14rem
+    - id: compact
+      label: C · 操作卓（数値・並列表示）
+      labels: words
+      regions[2]: conditions,observation
+      vars:
+        "--ui-pocket-space": 8px
+        "--ui-pocket-card": 10rem
 categories[7]:
   - id: physics
     label: 🌊 物理・工学
@@ -5242,7 +5734,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「工房デザイン」で、標準アイコン・条件先とテキスト・観測先を切り替えられます。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
+⚙️ の「工房デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
@@ -5489,10 +5981,35 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
+⚙️ 画面デザインで標準と編集優先を切り替えられます。トラックと試聴カードの幅・間隔・文字ラベルだけが変わり、入力、再生、録音、保存形式は共通です。
+
 歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
+layout:
+  workspace[2]: composer,listening
+design:
+  schema: pswb-design-presets/1
+  scope: listen-compose
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 18rem
+        --ui-music-clip-min: 18rem
+        --ui-music-gap: 1rem
+    - id: editing
+      label: 編集優先（広いトラック・文字ラベル）
+      labels: words
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 24rem
+        --ui-music-clip-min: 20rem
+        --ui-music-gap: 24px
 words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
@@ -5812,6 +6329,25 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
+layout:
+  workspace[2]: viewer,summary
+design:
+  schema: pswb-design-presets/1
+  scope: molecule
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 16px
+    - id: study
+      label: 観察（文字・全幅）
+      labels: words
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 8px
 words[90]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
@@ -5914,6 +6450,8 @@ abbr[6]{name,text}:
 
 ## ❓ 使い方
 
+⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
+
 | 操作 | できること |
 | --- | --- |
 | 📂 開く | PDB・mmCIF・SDF・MOL2・XYZ のファイルを読む（端末の外へ出ない） |
@@ -5971,6 +6509,27 @@ hints[3]{target,title,text}:
 app: pyramid-sort-wave
 words[1]{name,text}:
   noscript,このデモには JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: pyramid-sort-wave
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 12px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 14px
 ```
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
@@ -6005,6 +6564,27 @@ hints[2]{target,title,text}:
 app: tetris-board
 words[1]{name,text}:
   noscript,この再生には JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: tetris-board
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 16px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 18px
 ```
 
 幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
@@ -6042,6 +6622,27 @@ words[7]{name,text}:
   dial_y,↕️
   horizontal,↔️ 横のダイヤル
   vertical,↕️ 縦のダイヤル
+design:
+  schema: pswb-design-presets/1
+  scope: etch-sketch
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: iconic
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.75rem
+        "--ui-game-control-padding": 0.45rem
+        "--ui-game-status-size": 0.75rem
+    - id: compact
+      label: B · 文字操作・コンパクト
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.35rem
+        "--ui-game-control-padding": 0.3rem
+        "--ui-game-status-size": 0.9rem
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
@@ -6075,6 +6676,27 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
+layout:
+  workspace[4]: question,evidence,materials,result
+design:
+  schema: pswb-design-presets/1
+  scope: search
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 12px
+        --ui-search-cards: 16px
+    - id: compact
+      label: コンパクト（文字ラベル）
+      labels: words
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 8px
+        --ui-search-cards: 12px
 words[38]{name,text}:
   paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text,テキスト

@@ -37,7 +37,7 @@ def manuscript(text):
         raise ValueError(f'{MANUSCRIPT}: app: search carries words[n]{{name,text}}, a name once')
     words = {row['name']: row['text'] for row in rows}
     vlm, pdf, judge = data.get('vlm'), data.get('pdf'), data.get('judge')
-    if (not title or set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge'}
+    if (not title or set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge', 'layout', 'design'}
             or not isinstance(vlm, dict) or set(vlm) != {'runtime', 'weights', 'mmproj', 'quant', 'prompt', 'pdf_prompt'}
             or vlm.get('quant') != 'Q8_0' or not all(isinstance(vlm[key], str) and vlm[key] for key in vlm)
             or not all(_https(vlm[key]) for key in ('runtime', 'weights', 'mmproj'))
@@ -54,7 +54,8 @@ def manuscript(text):
 TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich['read'](MANUSCRIPT))
 
 SEARCH_CSS = """
-#search-workshop{display:grid;gap:12px;max-width:72rem}
+#search-workshop{display:grid;gap:var(--ui-search-gap,12px);max-width:72rem}
+#search-workshop [data-ui-design-workspace],#search-workshop [data-ui-design-region]{display:grid;gap:var(--ui-search-gap,12px);min-width:0}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #search-text{width:100%;min-height:6rem;box-sizing:border-box}
 #search-concepts{width:100%;box-sizing:border-box}
@@ -65,7 +66,7 @@ SEARCH_CSS = """
 #search-shot img:not([hidden]){max-width:100%;height:auto;display:block}
 #search-shot img[hidden]{display:none}
 #search-crop{position:absolute;border:2px solid #0969da;background:rgba(9,105,218,.12);pointer-events:none}
-#search-list{display:grid;gap:16px;margin:0;padding:0;list-style:none}
+#search-list{display:grid;gap:var(--ui-search-cards,16px);margin:0;padding:0;list-style:none}
 #search-list>li{display:grid;gap:8px;padding:8px;border:1px solid currentColor;border-radius:8px}
 #search-list img{max-width:100%;height:auto;display:block;cursor:pointer}
 #search-list object{width:100%;height:640px}
@@ -584,27 +585,44 @@ if (root) {
 def search_panel(ui):
     """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#search."""
     config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
-    body = (
-        f'<main class="ui-page" id="search-workshop"><h1>{html.escape(TITLE)}</h1>'
+    manuscript_text = _rich["read"](MANUSCRIPT)
+    layout = _rich["app_layout"](manuscript_text, "search", "workspace")
+    design = _rich["app_design"](ui, manuscript_text, "search", layout["workspace"], movable=(),
+                                 variables=("--ui-search-gap", "--ui-search-cards"))
+    def label(name):
+        return ui.design_label_attrs(WORDS[name])
+
+    question = (
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
-        f'<button type="button" class="ui-button" id="search-concept-extract">{html.escape(WORDS["concepts"])}</button>'
+        f'<button type="button" class="ui-button" id="search-concept-extract"{label("concepts")}>{html.escape(WORDS["concepts"])}</button>'
         f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="3" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
         f'<p id="search-concept-candidates" hidden></p>'
+    )
+    evidence = (
         f'<p>{html.escape(WORDS["facets"])}</p><p>{html.escape(WORDS["evidence_note"])}</p>'
-        f'<button type="button" class="ui-button" id="search-evidence" data-ui-operation="多角的判断工房：根拠検索" data-ui-operation-en="Judgment workshop: evidence lookup">{html.escape(WORDS["evidence"])}</button>'
+        f'<button type="button" class="ui-button" id="search-evidence" data-ui-operation="多角的判断工房：根拠検索" data-ui-operation-en="Judgment workshop: evidence lookup"{label("evidence")}>{html.escape(WORDS["evidence"])}</button>'
         f'<p id="search-evidence-status" role="status" aria-live="polite"></p><ol id="search-evidence-list"></ol>'
-        f'<div class="search-row"><button type="button" class="ui-button" id="search-place">{html.escape(WORDS["place"])}</button>'
+    )
+    materials = (
+        f'<div class="search-row"><button type="button" class="ui-button" id="search-place"{label("place")}>{html.escape(WORDS["place"])}</button>'
         f'<label class="ui-button">{html.escape(WORDS["paste"])}'
         f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'
-        f'<button type="button" class="ui-button" id="search-capture">{html.escape(WORDS["shot"])}</button>'
-        f'<button type="button" class="ui-button" id="search-accuracy" data-ui-operation="多角的判断工房：資料判定" data-ui-operation-en="Judgment workshop: document judgment" disabled>{html.escape(WORDS["accuracy"])}</button>'
-        f'<button type="button" class="ui-button" id="search-toon-button">{html.escape(WORDS["toon"])}</button></div>'
+        f'<button type="button" class="ui-button" id="search-capture"{label("shot")}>{html.escape(WORDS["shot"])}</button>'
+        f'<button type="button" class="ui-button" id="search-accuracy" data-ui-operation="多角的判断工房：資料判定" data-ui-operation-en="Judgment workshop: document judgment" disabled{label("accuracy")}>{html.escape(WORDS["accuracy"])}</button>'
+        f'<button type="button" class="ui-button" id="search-toon-button"{label("toon")}>{html.escape(WORDS["toon"])}</button></div>'
         f'<p id="search-status" role="status">{html.escape(WORDS["waiting"])}</p>'
-        f'<details id="search-cut"><summary>{html.escape(WORDS["crop"])}</summary>'
+        f'<details id="search-cut"><summary{label("crop")}>{html.escape(WORDS["crop"])}</summary>'
         f'<div id="search-shot" aria-label="{html.escape(WORDS["show"])}">'
         f'<img id="search-image" alt="{html.escape(WORDS["show"])}" decoding="async" draggable="false" hidden><div id="search-crop" hidden></div></div></details>'
         f'<ol id="search-list" aria-label="{html.escape(WORDS["list"])}"></ol>'
-        f'<ol id="search-lines"></ol><pre id="search-toon"></pre>'
-        f'<script type="application/json" id="search-config">{config}</script></main>'
     )
-    return ui.render_document(title=TITLE, trusted_html=body + ui.module_script(SEARCH_JS), css=ui.bundled_css() + SEARCH_CSS)
+    regions = {key: f'<section data-ui-design-region="{key}" data-ui-design-live>{fragment}</section>'
+               for key, fragment in {"question": question, "evidence": evidence, "materials": materials,
+                                     "result": '<ol id="search-lines"></ol><pre id="search-toon"></pre>'}.items()}
+    body = (f'<main class="ui-page" id="search-workshop"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
+            + design["chooser"] + '<div data-ui-design-workspace>'
+            + _rich["region_html"](layout["workspace"], regions) + '</div>'
+            + f'<script type="application/json" id="search-config">{config}</script></main>'
+            + ui.chrome_rows_script({"settings": design["settings"]}))
+    binding = _rich["document_design_js"](design, "search-workshop")
+    return ui.render_document(title=TITLE, trusted_html=body + ui.module_script(SEARCH_JS + binding), css=ui.bundled_css() + SEARCH_CSS + design['css'])

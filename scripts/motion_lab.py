@@ -60,7 +60,8 @@ PLAYER = "tools/motion/studio.mjs"
 
 CSS = """
 #video-lab{min-width:0;margin:auto}
-[data-video-workspace]{align-items:start}[data-video-workspace]>*{min-width:0}
+[data-video-workspace]{align-items:start;gap:var(--ui-motion-gap)}[data-video-workspace]>*{min-width:0}
+@media(min-width:901px){[data-ui-design-scope=motion][data-ui-design=editing] [data-video-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-motion-tracks))}}
 #video-lab *{box-sizing:border-box}
 #video-stage{position:relative;width:min(100%,22.5rem);aspect-ratio:9/16;margin:0 auto 1rem;border:1px solid var(--ui-border);border-radius:8px;background:#111;overflow:hidden}
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
@@ -97,11 +98,11 @@ CSS = """
 """
 
 EDITOR_HTML = """
-<section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}">
+<section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}" data-design="{design}">
   <h1>{title}</h1>{picker}
   <div class="ui-studio-row" id="video-transport">
-    <button class="ui-button" type="button" id="video-play">{play}</button>
-    <button class="ui-button" type="button" id="video-stop">{stop}</button>
+    <button class="ui-button" type="button" id="video-play"{play_attrs}>{play}</button>
+    <button class="ui-button" type="button" id="video-stop"{stop_attrs}>{stop}</button>
     <button class="ui-button" type="button" id="video-export" data-ui-operation="動画・GIF工房：書き出し" data-ui-operation-en="Video and GIF workshop: export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
     <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
@@ -119,8 +120,8 @@ EDITOR_HTML = """
     <div id="video-document"></div>
   </section>
   <div id="video-timeline" hidden></div>
-  <div class="ui-grid" data-video-workspace>
-    <section data-video-preview aria-label="{preview}">
+  <div class="ui-grid" data-video-workspace data-ui-design-workspace>
+    <section data-video-preview data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">
   <div id="video-stage" aria-label="{stage}">
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
@@ -138,12 +139,12 @@ EDITOR_HTML = """
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
   {gif_maker}
     </section>
-    <section data-video-tracks aria-label="{tracks}">
+    <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{tracks}">
   <details class="ui-panel" open data-motion-script>
-    <summary>{script}</summary>
+    <summary{script_attrs}>{script}</summary>
     <p class="ui-muted">{script_note}</p>
     <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
-    <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw">{draw}</button></div>
+    <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw"{draw_attrs}>{draw}</button></div>
   </details>
   <details class="ui-panel" open data-video-sound>
     <summary>{sound}</summary>
@@ -197,7 +198,7 @@ EDITOR_HTML = """
 def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
-import "../vendor/pswb/js/records.js";
+import {bindDesignPresets} from "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
 const editor = document.querySelector("[data-video-editor]");
@@ -205,6 +206,8 @@ if (!editor) throw new Error("video editor missing");
 const home = editor.closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#" + id);
 const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#motion
+// Fixed preview, track editor and timeline nodes: only the shared design preference changes CSS and text-only labels.
+const disposeDesign = bindDesignPresets(home,JSON.parse(editor.dataset.design),{chromeKey:"motion-design",view:"motion"});
 
 const status = $("video-status");
 const say = text => { status.textContent = text; };
@@ -903,6 +906,7 @@ window.speechSynthesis?.addEventListener("voiceschanged",voicesChanged);
 const shown = editor.closest("[data-ui-view]") ?? editor;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 const releaseVoiceOptions = () => {
   if (shown.isConnected) return;
+  disposeDesign?.();
   window.speechSynthesis?.removeEventListener?.("voiceschanged",voicesChanged);
   document.removeEventListener("ui-chrome-view",releaseVoiceOptions);
 };
@@ -920,7 +924,7 @@ syncSample();
 let python = null;
 const inRoom = async ([module, name], ...args) => {
   python ??= import("../vendor/pswb/js/async-task.js").then(async ({pythonRoom}) => {
-    const booted = pythonRoom({runtime: room.pyodide, sources: new URL(room.sources, location.href).href, module: "makimono_pyodide"});
+    const booted = pythonRoom({runtime: room.pyodide, sources: room.sources, module: "makimono_pyodide"});
     await booted.boot();
     return booted;
   });
@@ -1190,18 +1194,20 @@ refreshPreview();
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
-def editor_html(gif_maker: str = "", picker: str = "") -> str:
+def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
+    for name in ("play", "stop", "draw", "script"):
+        text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
     said = {name: WORDS[name] for name in SCRIPT_WORDS}
     scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
-    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": "rich-markdown/python.json"}
+    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM["room_addresses"]()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
-    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
+    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), design=attribute(design["data"]), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        examples=attribute([text for _, text in EXAMPLES]),
@@ -1211,16 +1217,23 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
+    manuscript = _RM["read"](MANUSCRIPT)
+    layout = _RM["app_layout"](manuscript, "motion", "workspace")
+    if layout["workspace"] != ["preview", "tracks"]:
+        raise ValueError("motion preview and tracks stay in their fixed reading order")
+    design = _RM["app_design"](ui, manuscript, "motion", layout["workspace"], movable=(),
+                               variables=("--ui-motion-gap","--ui-motion-tracks"))
     gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
     picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
-        f'<main class="ui-page">{editor_html(maker, picker)}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        f'<main class="ui-page"{design["root"]}>{editor_html(ui, design, maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        + ui.chrome_rows_script({"settings": design["settings"]})
         + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + _RM["LIBRARY_PICKER_CSS"])
+    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM["LIBRARY_PICKER_CSS"])
 
 
 def motion_panel(ui) -> dict[str, str]:
