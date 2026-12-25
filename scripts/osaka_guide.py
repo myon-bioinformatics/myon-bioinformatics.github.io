@@ -1,16 +1,18 @@
 """Generate the Osaka field guide from the same validated spec as the city map.
 
-python scripts/osaka_guide.py OUTPUT_DIR [--observations counts.json]
+python scripts/osaka_guide.py OUTPUT_DIR [--observations counts.toon]
 Observations are current nonnegative integer counts keyed by metric (talk:npc-heita,
 clue, chest, medals, stamina, ...). Omitted observations stay unknown.
 """
 import argparse
-import json
 from pathlib import Path
 
 from markdown import heading
 from ontautology import check
 from world import detective_clue_profile, detective_garden, detective_garden_step, example_data, world_validate
+from scripts.cli_support import load_module   # 📦 world.py puts the repository root on sys.path
+
+toon = load_module("osaka_guide_json_structure", "vendor/ironlib/json_structure.py")   # 📜 Ironmate's TOON reader and writer
 
 
 METRICS = {"clue": "解明した現場", "boss_clue": "解明した黒幕", "chest": "開けた宝箱",
@@ -188,9 +190,9 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--observations", type=Path)
     args = parser.parse_args()
-    data = json.loads(args.observations.read_text(encoding="utf-8")) if args.observations else {}
+    data = toon.parse_toon(args.observations.read_text(encoding="utf-8")) if args.observations else {}
     graph = build(example_data("cities"), data)
     args.output.mkdir(parents=True, exist_ok=True)
-    (args.output/"osaka-guide.json").write_text(json.dumps(graph, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    (args.output/"osaka-guide.toon").write_text(toon.dump_toon(graph), encoding="utf-8")
     (args.output/"osaka-guide.md").write_text(markdown(graph), encoding="utf-8")
     raise SystemExit(bool(graph["diagnostics"]))
