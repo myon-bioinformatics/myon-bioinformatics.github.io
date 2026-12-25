@@ -2085,10 +2085,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     panes = panel.locator("#pdf-studio-workspace > div")
     expect(panes).to_have_count(2)
     form_box, preview_box = [pane.bounding_box() for pane in panes.all()]
-    if width == 320:
-        assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1
-    else:
-        assert preview_box["x"] >= form_box["x"] + form_box["width"] - 1
+    assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1  # standard: original vertical order at either width
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
 

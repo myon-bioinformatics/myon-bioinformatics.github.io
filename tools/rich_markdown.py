@@ -1970,8 +1970,9 @@ def pdf_panel(ui):
         + html.escape(geometry["source"]) + '</textarea>'
         '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
     )
-    # Two real panes on wide displays; PSWB's grid stacks them on narrow screens.
-    workspace = '<div id="pdf-studio-workspace" class="ui-grid">' + region_html(layout["workspace"], {
+    # Standard preset: preserve the original vertical flow; the same two real regions can be laid out
+    # differently by a later selectable UI preset without rebuilding the editor or preview iframe.
+    workspace = '<div id="pdf-studio-workspace">' + region_html(layout["workspace"], {
         "form": '<div>' + form + '</div>', "preview": '<div>' + preview_region + '</div>',
     }) + '</div>'
     body = (
