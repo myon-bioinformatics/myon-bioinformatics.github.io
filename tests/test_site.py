@@ -1875,6 +1875,12 @@ def test_the_honesty_page_says_what_this_build_measured():
     failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
     assert not failing and all(check['ok'] for check in report['site']) and report['passed'] == report['checked']
     assert [page['path'] for page in report['pages']] == pages             # 🪶 a deferred view's file is weighed, not checked as a page
+    # ✍️ a kind that saves little says where it is really written: 💡 hints on every tool page, the others in the samples only
+    low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
+    rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
+    assert rows == [('hints', str(len(PAGES._front_module().manuscript(ROOT)['pages']) + 1)),
+                    ('caption', '0'), ('scene', '0'), ('hypothesis', '0'), ('text-art', '0'),
+                    ('slides', '0'), ('bits', '0'), ('flow', '0')], rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
