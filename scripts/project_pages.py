@@ -2345,14 +2345,38 @@ TOOL_WORLD_RAIL_CSS = """
 """
 
 
+DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 a view heavier than this is fetched when it is first opened, not carried by the screen
+
+
+def view_markup(site: Path, name: str) -> str | None:
+    """🧰 The markup of the screen's ``#name`` view as published under ``site``: what its ``<template>`` holds, or the file that
+    template names (a 🪶 deferred view, ``render_shell(files=…)``). None when the screen has no such view."""
+    page = (site / SHELL_PAGE).read_text(encoding='utf-8')
+    found = re.search(rf'<section id="{re.escape(name)}"[^>]*\bdata-ui-view[^>]*><template(?: data-src="([^"]*)")?>(.*?)</template></section>', page, re.S)
+    if not found:
+        return None
+    return (site / posixpath.dirname(SHELL_PAGE) / html.unescape(found[1])).read_text(encoding='utf-8') if found[1] else found[2]
+
+
+def whole_screen(site: Path) -> str:
+    """🧰 The screen as a browser has it once every view was opened: the published page with each 🪶 deferred view's file put
+    back into its ``<template>``. What the screen holds is checked on this; what it weighs, on the page itself."""
+    base = site / posixpath.dirname(SHELL_PAGE)
+    return re.sub(r'<template data-src="([^"]*)"></template>',
+                  lambda found: '<template>' + (base / html.unescape(found[1])).read_text(encoding='utf-8') + '</template>',
+                  (site / SHELL_PAGE).read_text(encoding='utf-8'))
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
-                 doors: tuple[dict, ...] | None = None) -> bytes:
+                 doors: tuple[dict, ...] | None = None, files: dict[str, bytes] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#motion``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
     document, gets ⏸). An app
     with its own Content-Security-Policy runs in a frame, the others' parts join the screen (views decides). Each is named, described and
-    ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once."""
+    ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once.
+    🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_VIEW_BYTES`` is left out of the screen and put there as
+    ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened."""
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
     tools = {tool['id']: tool for tool in front.portal_tools()}
@@ -2374,10 +2398,16 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                       'repository': repository})
     description = _site()['about']                                         # 📟 the board's first items while 🏠 is open
     names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
-    screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
-                                groups=[group for group in groups if set(group) <= names],
-                                home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
-                                      'entry_titles': {place['id']: place['label'] for place in places.values() if place['id'] in names}})
+    asked = {'at': SHELL_PAGE, 'site': _site_url(), 'reserved': ('door', 'door-select', 'tools-chrome'),
+             'groups': [group for group in groups if set(group) <= names],
+             'home': {'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
+                      'entry_titles': {place['id']: place['label'] for place in places.values() if place['id'] in names}}}
+    if files is not None:
+        asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
+                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_VIEW_BYTES}
+        files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
+                  for address, markup in ui.view_files(views, **asked).items()}
+    screen = ui.component_parts('views', views, **asked)
     _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
@@ -2478,7 +2508,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
     payload['sitemap.xml'] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                               + ''.join(f'  <url><loc>{html.escape(page)}</loc></url>\n' for page in pages) + '</urlset>\n').encode()
-    payload[SHELL_PAGE] = honest(render_shell(ui, panels, samples, doors=snapshot[1]), output, payload)
+    shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
+    payload[SHELL_PAGE] = honest(shell, output, payload)
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')

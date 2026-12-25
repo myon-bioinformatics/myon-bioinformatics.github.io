@@ -64,7 +64,7 @@ def test_every_view_of_the_screen_has_one_h1():
     """🔢 #620: a view this site makes is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
     sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead. A view
     another repository builds (a card's ``build``) is checked there."""
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    page = PAGES.whole_screen(SITE)
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
     assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
@@ -80,7 +80,7 @@ def test_every_view_of_the_screen_has_one_h1():
 def test_every_view_keeps_the_shared_figure_css_once():
     """🧹 #620: ascii_artist's ``.aa-term{`` and DRAgoWing's ``.dw-scrub{`` sit in a view's <style> at most once (``figure_css_once``
     on each view's document); 🪄 #simulation drew 18 and 13. Each view is its own inert <template>, so it keeps its own copy."""
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    page = PAGES.whole_screen(SITE)
     views = list(re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page))
     counts = {}
     for view, after in zip(views, [*views[1:], None]):
@@ -107,8 +107,7 @@ def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
 
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    panel = PAGES.view_markup(SITE, 'better-than-word')
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math',
                      'ascii-artist-grid', 'ascii-artist-card-diagram', 'data-grid-cell-label', 'data-diagram-route-label'):
@@ -117,7 +116,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert f'language-{fence}' not in article, fence
     assert 'markdown="1"' not in article
     assert 'class="ui-grid rich-markdown-math-grid"' in article
-    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in shell
+    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
     assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction, and three formula lines
@@ -138,6 +137,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert "default-src 'none'; img-src 'self' data: blob:" in policy_document
     assert "form-action 'none'" in policy_document
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
+    shell = PAGES.whole_screen(SITE)
     own = re.search(r'<template data-chrome-view="better-than-word"[^>]*>(.*?)</template>', shell, re.S)[1]
     rich = _front()._rich_markdown()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
@@ -319,8 +319,7 @@ def _contents_of(article):
 
 
 def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document():
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    panel = PAGES.view_markup(SITE, 'better-than-word')
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     assert 'rich-markdown-contents' not in article and article.startswith('<h1 ')                  # no 目次 in the document: ☰ lists its headings
     links, ids = _contents_of(article)
@@ -335,7 +334,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert [levels[title] for title in ('📗 書き方の手引き', '🧩 図・表・数式の書き方', 'Markdown と TOON で書く', '中心と周辺',
                                         '数式を添える', 'TeX で書く', '分数', '🧰 書ける部品の一覧（総動員）', '🔤 Markdown の記法')] == [
         1, 2, 3, 4, 3, 4, 4, 2, 3]                                                 # 🧩's ways of writing nest under it in ☰
-    every = re.findall(r'\sid="([^"]*)"', shell)
+    every = re.findall(r'\sid="([^"]*)"', PAGES.whole_screen(SITE))
     assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
     assert (links[0][1], links[-1][1]) == ('📗 書き方の手引き', '💡 ヒント')   # 📗 the handbook opens first
 
@@ -494,7 +493,7 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     import markdown as md
     from html.parser import HTMLParser
     rich = _front()._rich_markdown()
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    shell = PAGES.whole_screen(SITE)
 
     class Order(HTMLParser):                       # every id of the published page in document order, templates included
         def __init__(self):
@@ -547,8 +546,7 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch, 
     static = rich.render_fragment(typed, build_time={}, heading_ids=True)
     edited = rich.preview(typed)
     assert static == edited
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    panel = PAGES.view_markup(SITE, 'better-than-word')
     published = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     expected = ['foo-2', 'foo-3', 'foo-4', 'rich-markdown-document-1', 'rich-markdown-live-1']
     # The published-source contract above covers completeness.
@@ -584,13 +582,13 @@ def test_the_front_page_writes_its_shelf_details_and_chat_console(blueprobe):
     links = tree.css('#repository-details ul > li > a')
     assert sorted([a.text(), a.attributes['href']] for a in links) == sorted([p['name'], p['url']] for p in catalog)
     assert len(tree.css('#tools a.ui-console[href="./tools/#chat"]')) == 1
-    assert len(blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')).css('section#chat[data-ui-view]')) == 1
+    assert len(blueprobe.HtmlTree(PAGES.whole_screen(SITE)).css('section#chat[data-ui-view]')) == 1
 
 
 def test_the_music_workshop_writes_its_shared_hints_and_examples(blueprobe):
     """🎹 The view's markup in the staged screen (BlueProbe, no browser): the lyrics note's hint, the last track's example, the song
     order's default and the recordings' credit."""
-    tree = blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+    tree = blueprobe.HtmlTree(PAGES.whole_screen(SITE))
     view = 'section#listen-compose '
     [lyrics] = tree.css(view + '#song-lyrics')
     assert (lyrics.attributes['placeholder'], lyrics.text()) == ('歌詞をメモ（任意・再生には使いません）', '')
@@ -958,7 +956,7 @@ def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypat
 def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     """The shipped bundle must render every preset without the full PSWB host."""
     rich = _front()._rich_markdown()
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
     catalogue = [path for path, _ in rich.preset_entries()]
     assert list(config['presets']) == catalogue + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
@@ -1133,7 +1131,7 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
         config = re.findall(r'data-spell-config="([^"]+)"', page)
         assert len(config) == 1, name
         found[name] = json.loads(config[0].replace("&quot;", '"'))
-    spell, screen = found["index.html"], (SITE / "tools/index.html").read_text(encoding="utf-8")
+    spell, screen = found["index.html"], PAGES.whole_screen(SITE)
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(spell["keys"])) == len(spell["keys"])
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1271,7 +1269,7 @@ def test_portal_exposes_expected_pages():
     assert EXPECTED_PAGES <= set(parser.links)
     assert {"./tools/#listen-compose", "./tools/#slide-studio", "./tools/#chat", "./tools/#simulation"} <= set(parser.links)
     assert "./tools/#flow" not in parser.links
-    shell = (SITE / "tools/index.html").read_text(encoding="utf-8")
+    shell = PAGES.whole_screen(SITE)
     assert re.search(r'<section\b[^>]*\bid="chat"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="chat"', shell)
     for gone in ("repo-map", "operations"):                             # 🗑 retired cards leave no panel or link
         assert f"./tools/#{gone}" not in parser.links and f'id="{gone}"' not in shell
@@ -1468,10 +1466,11 @@ def test_every_image_a_staged_page_loads_is_a_staged_file():
     """🖼️ #627: every relative ``<img src>`` of the staged pages names a file the stage holds (lazy images load late, never broken)."""
     from urllib.parse import unquote
     checked, broken = 0, []
-    for page in sorted(SITE.rglob('*.html')):
+    for page in sorted(path for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views'):   # 🪶 a view's file is a piece of the screen, read there
         if 'vendor' in page.relative_to(SITE).parts:      # 📦 a provider's own pages and samples
             continue
-        for tag in re.findall(r'<img\b[^>]*>', page.read_text(encoding='utf-8')):
+        text = PAGES.whole_screen(SITE) if page == SITE / PAGES.SHELL_PAGE else page.read_text(encoding='utf-8')
+        for tag in re.findall(r'<img\b[^>]*>', text):
             src = html.unescape(m[1]) if (m := re.search(r'\ssrc="([^"]*)"', tag)) else ''
             url = urlparse(src)
             if not url.path or url.scheme or url.netloc or '{' in src:
@@ -1579,7 +1578,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
     assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
     assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word"]
-    shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    shell = PAGES.whole_screen(SITE)
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
@@ -1640,7 +1639,7 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     tool = shell_panel("motion")                                                                     # 🧰 the #motion panel of the one screen
     assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
     import pysaiyanweboo as ui
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    page = PAGES.whole_screen(SITE)
     chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
     assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
@@ -1727,15 +1726,13 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
 def shell_frame(name: str) -> str:
     """🖼️ The document the one screen's framed ``#name`` panel runs (its ``<iframe srcdoc>``), None for a joined one."""
     from html import unescape
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
-    found = re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template><iframe[^>]*\bsrcdoc="([^"]*)"', page, re.S)
+    found = re.match(r'<iframe[^>]*\bsrcdoc="([^"]*)"', PAGES.view_markup(SITE, name) or '')
     return unescape(found[1]) if found else None                         # None: a joined panel
 
 
 def shell_panel(name: str) -> str:
     """🧰 The markup of the one screen's ``#name`` panel (inert in its <template> until it is opened)."""
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
-    return re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template>(.*?)</template></section>', page, re.S)[1]
+    return PAGES.view_markup(SITE, name)
 
 
 def test_the_honesty_page_says_what_this_build_measured():
@@ -1747,7 +1744,7 @@ def test_the_honesty_page_says_what_this_build_measured():
         assert panel.count(f'{heading}</h2>') == 1, heading
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
-    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html'))
+    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views')
     assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
     for path in pages:                                                     # every published page is weighed and checked
         assert f'<code>{path}</code>' in panel, path
@@ -1757,7 +1754,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert re.findall(r'<loc>(.*?)</loc>', (SITE / 'sitemap.xml').read_text(encoding='utf-8')) == [site, site + 'tools/']
     report = honesty.measure({path.relative_to(SITE).as_posix(): path.read_bytes() for path in SITE.rglob('*') if path.is_file()})
     failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
-    assert failing == {('tools/index.html', 'light')} and all(check['ok'] for check in report['site'])   # 🪶 the one still open
+    assert not failing and all(check['ok'] for check in report['site']) and report['passed'] == report['checked']
+    assert [page['path'] for page in report['pages']] == pages             # 🪶 a deferred view's file is weighed, not checked as a page
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
@@ -1860,7 +1858,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     import re
     import pysaiyanweboo as ui
     chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
@@ -1872,7 +1870,14 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         subdirs[:] = [name for name in subdirs if name != 'media']
         published_html.extend((Path(directory) / name).relative_to(SITE).as_posix()
                               for name in subdirs + files if fnmatch(name, '*.html'))
-    assert sorted(published_html) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    pieces = sorted(name for name in published_html if name.startswith('tools/views/'))   # 🪶 the heavy views, fetched when opened
+    assert sorted(set(published_html) - set(pieces)) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+    assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
+    assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
+    for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
+        piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
+        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_VIEW_BYTES // 2, view
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
@@ -1922,7 +1927,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 no page adds a menu of its own: the front page's links are 🐦's
+    screen = PAGES.whole_screen(SITE)                  # 🔗 no page adds a menu of its own: the front page's links are 🐦's
     assert all('>🔗</summary>' not in text for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
 
@@ -2202,7 +2207,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
     assert front.count(f'import {{createLocalModel}} from "{model_module}";') == 1
     assert (SITE / model_module).is_file()
-    screen = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    screen = PAGES.whole_screen(SITE)
     assert screen.count(PAGES.MODEL_IMPORT) == 2  # header chat and the world use the same generated module
     assert 'function localModel(' not in front and 'function localModel(' not in screen
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
@@ -2828,7 +2833,7 @@ def test_tools_shell_has_one_normalized_return_link():
             if tag == "a" and "href" in attrs:
                 self.targets.append(urljoin("https://example.test/tools/index.html", attrs["href"]))
 
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    page = PAGES.whole_screen(SITE)
     parser = Anchors()
     parser.feed(page)
     assert parser.targets.count("https://example.test/index.html#tools") == 1
@@ -4496,7 +4501,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
+    screen = PAGES.whole_screen(SITE)                   # 💬 the chat is the header's: what answers is the screen's, once
     assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
@@ -5106,7 +5111,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen
     assert not (SITE / 'tools/demos').exists() and not (SITE / 'tools/worlds.html').exists()
     assert page.count(css_link) == page.count(js_link) == 1
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    screen = PAGES.whole_screen(SITE)
     assert screen.index('css/bundle.css') < screen.index(css_link)
     assert world.world_base_css() not in page and world.WORLD_JS not in page
     assert page.index(js_link) < page.index('export function bindRpgWorlds') and 'tokyo-range' not in page and 'area-return' not in page
