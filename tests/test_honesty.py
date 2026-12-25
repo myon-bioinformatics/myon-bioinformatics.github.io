@@ -1,0 +1,56 @@
+"""🪞 scripts/honesty.py: a site measured from its files alone, and the manuscript that says what was found."""
+import gzip
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('honesty', ROOT / 'scripts/honesty.py')
+honesty = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(honesty)
+
+GOOD = ('<!doctype html><html lang="ja"><head><title>十文字以上のタイトルです</title>'
+        '<meta name="description" content="' + '説' * 60 + '"><meta name="viewport" content="width=device-width">'
+        '<link rel="canonical" href="https://example.test/"><meta property="og:title" content="t">'
+        '<meta property="og:description" content="d"><meta property="og:image" content="i.png">'
+        '<script type="application/ld+json">{}</script><style>a{color:red}</style></head>'
+        '<body><h1>見出し</h1><img src="a.png" alt="絵"><script>let a = 1;</script><script src="x.js"></script></body></html>')
+BARE = '<html><head><title>短い</title></head><body><h1>a</h1><h1>b</h1><img src="a.png"></body></html>'
+
+
+def test_measure_counts_what_the_files_say_and_nothing_else():
+    files = {'index.html': GOOD.encode(), 'tools/index.html': BARE.encode(), 'robots.txt': b'User-agent: *\n',
+             'assets/a.js': b'x' * 300, 'assets/b.js': b'y' * 200, 'LICENSE': b'mit'}
+    report = honesty.measure(files)
+    good, bare = report['pages']
+    assert [page['path'] for page in report['pages']] == ['index.html', 'tools/index.html']
+    assert all(check['ok'] for check in good['checks']) and [check['id'] for check in good['checks']] == [row[0] for row in honesty.PAGE_CHECKS]
+    assert {check['id'] for check in bare['checks'] if check['ok']} == {'light'}          # every other check fails on the bare page
+    assert good['bytes'] == len(GOOD.encode()) and good['gzip'] == len(gzip.compress(GOOD.encode(), mtime=0))
+    assert good['script'] == len('let a = 1;') + len('{}') and good['style'] == len('a{color:red}') and (good['h1'], bare['h1']) == (1, 2)
+    assert report['kinds'] == {'html': len(GOOD.encode()) + len(BARE.encode()), 'js': 500, 'txt': 14, '(なし)': 3}
+    assert [(check['id'], check['ok']) for check in report['site']] == [('robots', True), ('sitemap', False)]
+    assert (report['passed'], report['checked']) == (len(honesty.PAGE_CHECKS) + 1 + 1, 2 * len(honesty.PAGE_CHECKS) + 2)
+    assert report['bytes'] == sum(len(data) for data in files.values())
+    assert honesty.measure(files) == report                                              # the same files, the same report
+
+
+def test_gain_ranks_kinds_by_how_much_one_character_became():
+    rows = honesty.gain([('bar', 'x' * 10, 'y' * 1000), ('bar', 'x' * 10, 'y' * 3000), ('hints', 'x' * 100, 'y' * 150)])
+    assert [(row['kind'], row['count'], row['source'], row['drawn'], row['times']) for row in rows] == [
+        ('bar', 2, 20, 4000, 200.0), ('hints', 1, 100, 150, 1.5)]
+    assert honesty.gain([]) == []
+
+
+def test_manuscript_says_the_numbers_as_markdown_and_toon():
+    report = honesty.measure({'index.html': GOOD.encode(), 'tools/index.html': BARE.encode()})
+    gains = honesty.gain([('bar', 'x' * 10, 'y' * 1000), ('hints', 'x' * 100, 'y' * 150)])
+    text = honesty.manuscript(report, gains, ['app', 'xyz'], {'all': 17, 'manuscript': 1})
+    assert text.startswith(f'## 🔎 点検 {report["passed"]}/{report["checked"]}\n')
+    assert f'needle:\n  value: {report["passed"]}\n  lo: 0\n  hi: {report["checked"]}\n' in text
+    assert text.count('checklist:') == 3 and '        "h1 が 1 つ",done,""' in text and '        "h1 が 1 つ",todo,""' in text
+    assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text
+    assert '  labels[2]: bar,hints\n  values[2]: 100,2\n' in text
+    assert '道具 17 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 16 個は' in text
+    assert '単体では描けなかった種類: `app`・`xyz`。' in text
+    assert '手引きの見本は、どれも単体で描けました。' in honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1})
+    assert text.count('```toon') == text.count('\n```\n') and text.endswith('\n')

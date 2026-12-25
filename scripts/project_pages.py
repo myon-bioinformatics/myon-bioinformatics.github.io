@@ -2394,7 +2394,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-    payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
+    payload[SHELL_PAGE] = honest(render_shell(ui, panels, samples, doors=snapshot[1]), output, payload)
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
@@ -2402,6 +2402,42 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+
+
+HONESTY_SLOT = '<p>🪞 ここに、ビルドのたびに測った結果が入ります。</p>'
+
+
+def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
+    """🪞 セルフ正直工房's page with what this build measured (scripts/honesty.py) in place of its one line that says so: the
+    files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
+    import ascii_artist as aa
+    from pswlib import render_market as market
+    rich, honesty = _rich(), load_module('honesty', 'scripts/honesty.py')
+    page = shell.decode('utf-8')
+    if page.count(HONESTY_SLOT) != 1:
+        raise ValueError('🪞 the honesty page keeps one line for what the build measured')
+    files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
+    files |= payload | {SHELL_PAGE: shell}
+    drawn, unsupported = [], []
+    for _, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
+        if lang.strip() != 'toon':
+            continue
+        named = re.match(r'\s*([\w-]+)\s*[\[:{]', body)
+        kind = named[1] if named else '(式)'
+        try:
+            drawn.append((kind, body, rich.render_fragment(f'```toon\n{body}```\n', build_time={})))
+        except Exception:                                      # 🚧 a sample that needs its neighbours: said, not hidden
+            unsupported.append(kind)
+    cards = [card for card in _front_module().portal_tools() if 'source' in card]
+    alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
+    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(set(unsupported)),
+                              {'all': len(cards), 'manuscript': alone})
+    fragment = rich.render_fragment(text, build_time={})
+    css = market.fragment_css(fragment, ascii_artist=aa)
+    page = page.replace(HONESTY_SLOT, fragment, 1)
+    page = page if not css or css in page else page.replace('</head>', f'<style>{css}</style></head>', 1)
+    import pysaiyanweboo as ui
+    return ui.stamp_page_size(page).encode('utf-8')                      # 📦 the screen grew by what it says about itself
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:

@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[17]{id,in,title,text,text_en}:
+tools[18]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
@@ -242,7 +242,8 @@ tools[17]{id,in,title,text,text_en}:
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
   search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
-words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  honesty,"",🪞 セルフ正直工房,このサイト自身を測る。公開する HTML の点検・重さ・TOON で短く書けた分・TOON がまだ届かないところを、ビルドのたびに。,"This site, measured on every build: page checks, weight, what TOON saves, and where TOON does not reach yet."
+words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -260,11 +261,12 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   tetris-board,テトリス風盤面,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   search,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
+  honesty,セルフ正直工房,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[16]{tool,from}:
+pages[17]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,PySaiyanWeBoo Ironmate
@@ -281,6 +283,7 @@ pages[16]{tool,from}:
   tetris-board,PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   search,PySaiyanWeBoo markdown
+  honesty,markdown ascii_artist DRAgoWing PySaiyanWeBoo
 progress[1]{tool,state}:
   search,done
 site:
@@ -6005,6 +6008,33 @@ hints[4]{target,title,text}:
   "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
   "#search-evidence",根拠を探す,質問から抽出した概念を編集して Wikipedia と Wikidata の根拠候補を取得します。
   "#search-accuracy",⚖️ 資料の行を判定,任意です。押すまでモデルは読みません。PDF は文字レイヤーとページ画像を一緒に渡します。読んだ行は残す・取り消し・消すを選べます。
+```
+
+---
+
+# 🪞 セルフ正直工房
+
+このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。
+
+🪞 ここに、ビルドのたびに測った結果が入ります。
+
+測っているのは `scripts/honesty.py`（標準ライブラリだけ・このサイトの事情を知らない 1 ファイル）です。ほかのサイトでも役に立つと分かったら、そのまま切り出せます。
+
+## ❓ 使い方
+
+| 見るところ | 分かること |
+| --- | --- |
+| 🔎 点検 | 公開する HTML から機械的に確かめた項目。満たした数／全項目数（検索エンジンの採点ではない） |
+| ⚖️ 重さ | ページごとの大きさ（そのまま・gzip・埋め込みスクリプトとスタイル）と、ファイルの種類ごとの合計 |
+| 📏 TOON で短く書けた分 | 手引きの見本を 1 つずつ描いたときの、原稿の字数と出力の字数の比 |
+| 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、単体では描けなかった見本の種類 |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#honesty h1",🪞 数字は手で書かない,ビルドのたびに測り直した結果です。直すのは数字ではなく、測られる側です。
+  "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
 ```
 
 ---

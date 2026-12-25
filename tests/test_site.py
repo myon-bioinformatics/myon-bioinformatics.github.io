@@ -1555,7 +1555,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
+    assert len({tool["id"] for tool in tools}) == len(tools) == 17 and len(front.PORTAL) == 17
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
@@ -1739,6 +1739,24 @@ def shell_panel(name: str) -> str:
     """🧰 The markup of the one screen's ``#name`` panel (inert in its <template> until it is opened)."""
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
     return re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template>(.*?)</template></section>', page, re.S)[1]
+
+
+def test_the_honesty_page_says_what_this_build_measured():
+    """🪞 セルフ正直工房 is a manuscript-only page whose one line is replaced, when the site is assembled, by what scripts/honesty.py
+    measured of this very build: the checks, the weight (the screen's own, stamped 📦 after), what TOON saves and does not reach."""
+    panel = shell_panel('honesty')
+    assert PAGES.HONESTY_SLOT not in panel and 'ビルドのたびに測った結果が入ります' in SITE_READ('docs/site.md#honesty')
+    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ'):
+        assert panel.count(f'{heading}</h2>') == 1, heading
+    honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
+    score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
+    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html'))
+    assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
+    for path in pages:                                                     # every published page is weighed and checked
+        assert f'<code>{path}</code>' in panel, path
+    tools = PAGES._front_module().portal_tools()
+    alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
+    assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
 
 
 def test_tools_built_from_other_repositories_never_404():
