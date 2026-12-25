@@ -280,6 +280,7 @@ const action = () => {
 let room, booting, asked = 0, manuscriptVersion = 0, later;
 const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📚 the page's pull-down at its top opens the documents
 let presetValue = initialPreset, presetText = box.value;
+cfg.presets = {[initialPreset]: box.defaultValue, ...cfg.presets};   // 📗 the opened manuscript ships once, in the box
 const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
 fieldForm.addEventListener('submit', event => event.preventDefault());
 const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
@@ -2058,15 +2059,17 @@ def panel(ui):
                             selected=page_key(SOURCE))
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
+    # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
-                         "presets": {**presets_map, **{path: text for path, text in site_edits().items() if path not in presets_map}}, "source": SOURCE,
+                         "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
+                                     if path != SOURCE}, "source": SOURCE,
                          "note_paths": note_paths,
                          "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
                          "preset_fragments": {path: markup for path, markup in fragments.items()
-                                              if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
+                                              if path != SOURCE and path not in whole_site}}, ensure_ascii=False).replace("<", "\\u003c")
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
