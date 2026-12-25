@@ -244,7 +244,9 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual([scene["ms"] for scene in scenes], [1500, 2500, 2500])
         self.assertEqual([len(scene["frames"]) for scene in scenes], [0, 1, 1])               # ⬛ words alone, then a DRAgoWing figure each
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
-        self.assertEqual(room["sources"], "rich-markdown/python.json")                           # 🐍 the room 📝 Better than Word ships
+        # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
+        self.assertEqual(room["sources"], _load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses())
+        self.assertEqual(room["sources"][-1], "rich-markdown/python.json")
         for piece in ('["rich_markdown", "motion"', 'module: "makimono_pyodide"', "new DataTransfer()", '$("gif-names").checked = true'):
             self.assertIn(piece, self.player)
 

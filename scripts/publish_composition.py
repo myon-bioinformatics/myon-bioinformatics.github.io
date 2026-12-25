@@ -345,10 +345,10 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
                   for flat in ("", "♭")] for _, names in KEYS for key in names.split()}
 
 
-def audition_js(pyodide: str) -> str:
+def audition_js(pyodide: str, sources: tuple[str, ...] = ("./python.json",)) -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
     the first play gesture. 🐍 The song model is Python in a Pyodide room (``pyodide``: its runtime folder), booted when the
-    editor is first touched. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
+    editor is first touched; ``sources`` are its bundles, in order, from this module's folder. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     from pswlib.element_appearance import TRACK_COLORS   # 🎨 the palette element-appearance.js is handed
     return (r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
 import "../vendor/pswb/js/records.js";
@@ -651,7 +651,7 @@ if (editor) {
   hintLyrics(document.querySelector("[data-ui-chrome]")?.lang ?? "ja");
   // 🐍 The song model is Python (MAKIMONO's Pyodide room): QueRyu puts the parts in the song's order, SSIS gives notes
   // their pitch and time. The room boots when the editor is first touched, so a play press seldom waits for it.
-  const room = pythonRoom({runtime: PYODIDE, sources: new URL("./python.json", import.meta.url).href, module: "makimono_pyodide"});
+  const room = pythonRoom({runtime: PYODIDE, sources: SOURCES.map(source => new URL(source, import.meta.url).href), module: "makimono_pyodide"});
   let booted, turn = 0;
   const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
   const told = error => String(error?.message ?? error).trim().split("\n").pop().replace(/^[\w.]+: /, "");   // Python's last line
@@ -1603,7 +1603,7 @@ if (editor) {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
   });
 }
-""").replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
+""").replace("PYODIDE", json.dumps(pyodide)).replace("SOURCES", json.dumps(list(sources))).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
        ).replace("SONG_DEFAULT", json.dumps(song(), ensure_ascii=False)
        ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
                                            if name.startswith("song_") or name.startswith("studio_")}))
