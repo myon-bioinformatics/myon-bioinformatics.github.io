@@ -2647,6 +2647,129 @@ def build(output: Path, root: Path = ROOT) -> None:
     _write_site(output, root, generate(root))
 
 
+def _onto_centrality():
+    """ONTO's typed graph and betweenness, from the locked vendor copies."""
+    onto = load_module('onto', 'vendor/onto.py')
+    sys.modules['onto'] = onto
+    algorithms = load_module('graph_algorithms', 'vendor/ontolib/graph_algorithms.py')
+    return onto.Graph, algorithms
+
+
+def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | None:
+    """Map a panel id or hash to a published subpage. World internals stay with worlds."""
+    if not token or token in {'home', 'tools'}:
+        return 'tools'
+    name = token.split('?', 1)[0]
+    if name in tools:
+        return name
+    if (name in worlds or name.split('-', 1)[0] in worlds
+            or name.startswith(tuple(f'{area}-' for area in worlds))
+            or name.startswith(('cities-', 'overworld-', 'school-', 'nagoya-', 'world-'))):
+        return 'worlds'
+    return None
+
+
+def _link_subpage(href: str, base: str, tools: set[str], worlds: set[str]) -> str | None:
+    if href.startswith('#'):
+        return _subpage_id(href[1:], tools, worlds)
+    parts = urlsplit(urljoin(base, href))
+    if parts.scheme in {'http', 'https'} and parts.netloc not in {'', 'myon-bioinformatics.github.io'}:
+        return None
+    path = parts.path or '/'
+    if path in {'/', '/index.html'}:
+        return 'front'
+    if path in {'/tools', '/tools/', '/tools/index.html'}:
+        return _subpage_id(parts.fragment, tools, worlds)
+    return None
+
+
+def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, float]:
+    """Betweenness of this site's subpages, from the links those pages publish.
+
+    Nodes are the front page, the tools screen, and each tool panel. A published
+    link is an edge. ONTO computes undirected betweenness. The score describes
+    navigation among these pages.
+    """
+    from html.parser import HTMLParser
+
+    front = _front_module()
+    tools = {tool['id'] for tool in front.portal_tools()}
+    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)
+    nodes = ['front', 'tools', *sorted(tools)]
+
+    class _Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stack: list[str | None] = []
+            self.found: list[tuple[str | None, str]] = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            self.stack.append(attrs.get('id'))
+            if tag == 'a' and attrs.get('href'):
+                panel = next((item for item in reversed(self.stack) if item), None)
+                self.found.append((panel, attrs['href']))
+
+        def handle_endtag(self, tag):
+            if self.stack:
+                self.stack.pop()
+
+    edges: set[tuple[str, str]] = set()
+    reader = _Links()
+    reader.feed(front_html)
+    for _panel, href in reader.found:
+        dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/', tools, worlds)
+        if dest and dest != 'front':
+            edges.add(('front', dest))
+    reader = _Links()
+    reader.feed(tools_html)
+    for panel, href in reader.found:
+        source = _subpage_id(panel, tools, worlds) or 'tools'
+        dest = _link_subpage(href, 'https://myon-bioinformatics.github.io/tools/', tools, worlds)
+        if dest and dest != source and source in nodes and dest in nodes:
+            edges.add((source, dest))
+
+    Graph, algorithms = _onto_centrality()
+    graph = Graph()
+    for node in nodes:
+        graph.add(node, 'Page')
+    for left, right in sorted(edges):
+        graph.link(left, 'links', right)
+    return algorithms.betweenness_centrality(graph, direction='both')
+
+
+def centrality_note(score: float) -> str:
+    text = f'{score:.2f}'.rstrip('0').rstrip('.')
+    return f'媒介 {text}'
+
+
+def bind_page_centrality(front_html: str, tools_html: str) -> tuple[str, str]:
+    """Write each tool subpage's betweenness beside the buttons that open it."""
+    scores = measure_page_centrality(front_html, tools_html)
+    front = _front_module()
+    for card in front.PORTAL:
+        href = card['links'][0][1]
+        page = href.partition('#')[2]
+        note = centrality_note(scores[page])
+        text = note
+        needle = f'<a class="ui-console" href="{href}">'
+        start = front_html.find(needle)
+        if start < 0:
+            raise ValueError(f'missing tool console for {href}')
+        end = front_html.find('</a>', start)
+        if end < 0 or front_html[end + 4:end + 28].startswith('<small class="ui-console-text"'):
+            raise ValueError(f'tool console text is already bound for {href}')
+        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{html.escape(text)}</small>' + front_html[end + 4:]
+        name = card['title'].partition(' ')[2]
+        emoji = card['title'].partition(' ')[0]
+        old = f'href="#{page}">{html.escape(card["title"])}</a>'
+        new = f'href="#{page}">{html.escape(card["title"])} · {html.escape(note)}</a>'
+        if old not in tools_html:
+            raise ValueError(f'missing home button for {page}')
+        tools_html = tools_html.replace(old, new, 1)
+    return front_html, tools_html
+
+
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
@@ -2672,6 +2795,9 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
+    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), payload[SHELL_PAGE].decode('utf-8'))
+    payload['index.html'] = ui.stamp_page_size(front_html).encode('utf-8')
+    payload[SHELL_PAGE] = ui.stamp_page_size(tools_html).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():

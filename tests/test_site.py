@@ -1784,7 +1784,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     shell = PAGES.whole_screen(SITE)
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
-    assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
+    scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), shell)
+    assert f'<a href="#better-than-word">📝 文書生成工房 · {PAGES.centrality_note(scores["better-than-word"])}</a>' in home
+    page_html = (SITE / 'index.html').read_text(encoding='utf-8')
+    for card in front.PORTAL:
+        page = card['links'][0][1].partition('#')[2]
+        note = PAGES.centrality_note(scores[page])
+        assert f'<a class="ui-console" href="{card["links"][0][1]}">' in page_html
+        assert f'<small class="ui-console-text">{html.escape(note)}</small>' in page_html
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
     assert '<option value="handbook" selected>📗 書き方の手引き</option>' in shell   # 📚 the pull-down at the top of 📝, opened on it
@@ -2207,7 +2214,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                         page.wait_for_function(shown + " === '🏠 Tools'")
                         entries = page.locator('#home .ui-view-index a')
                         assert entries.count() == len(PAGES.tools_places())
-                        assert entries.first.inner_text() == '📝 文書生成工房'
+                        scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+                        assert entries.first.inner_text() == f'📝 文書生成工房 · {PAGES.centrality_note(scores["better-than-word"])}'
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
