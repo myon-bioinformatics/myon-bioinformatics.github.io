@@ -2263,6 +2263,11 @@ def toon_values(text, kind):
     return [_toon().parse_toon(body)[kind] for body in _toon_fences(text, kind)]
 
 
+def toon_fence(kind, value):
+    """📜 A ``<kind>:`` fence holding ``value``, written with Ironmate's dump_toon (what :func:`toon_values` reads back)."""
+    return "```toon\n" + _toon().dump_toon({kind: value}) + "```\n"
+
+
 def toon_block(text, refused):
     """📜 The one ```toon fence of a manuscript (or of one of its sections), read with Ironmate's parse_toon; with none or
     several, ``refused`` is raised with how many it found."""
@@ -2341,7 +2346,7 @@ def onto_markdown(value):
                "edges": [{"source": edge["source"], "target": edge["target"],
                           **({"label": str(edge["relation"])} if edge.get("relation") else {})} for edge in graph["edges"]],
                **({"caption": value["caption"]} if value.get("caption") else {})}
-    return "```toon\n" + _toon().dump_toon({"diagram": diagram}) + "```\n"
+    return toon_fence("diagram", diagram)
 
 
 def ffss_markdown(value):
@@ -2369,8 +2374,7 @@ def _ffss_parts(value, *, both=False):
         raise ValueError("x_axis must be time or step")
     views = _ffss_engine().case_views(block)
     run, chart = views["simulation"], views["chart"]
-    screens = "".join("\n```toon\n" + _toon().dump_toon({"terminal": screen}) + "```\n"
-                      for screen in views["terminal"])
+    screens = "".join("\n" + toon_fence("terminal", screen) for screen in views["terminal"])
     requested = block.get("x", {}).get("quantity", "time")
     primary = requested if requested in ("time", "step") else "observation"
     selected = selected or primary
@@ -2386,7 +2390,7 @@ def _ffss_parts(value, *, both=False):
             for case in run["cases"]:
                 series.append({"name": case["label"], "x": case["step" if step else "t"], "y": case["y"]})
             projection = {**chart, "axes": {**chart["axes"], "x": axis}, "series": series}
-        charts.append((projection["axes"]["x"]["label"], f"```toon\n{_toon().dump_toon({'multi-series': projection})}```\n\n"))
+        charts.append((projection["axes"]["x"]["label"], toon_fence("multi-series", projection) + "\n"))
     table = md.table(["条件", f"最終観測値・{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
                      [[c["label"], f"{c['y'][-1]:.12g}", c["conservation_error_q"]] for c in run["cases"]])
     if checkpoints:

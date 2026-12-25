@@ -3363,13 +3363,13 @@ def test_public_json_is_written_from_the_manuscript():
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
     """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
     import random
-    toon = _front()._rich_markdown()._toon()
-    data = lambda rows: f"## 📦 Projects\n\n```toon\n{toon.dump_toon({'projects': rows})}```\n"
+    rich = _front()._rich_markdown()
+    data = lambda rows: "## 📦 Projects\n\n" + rich.toon_fence('projects', rows)
     profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
                'links': {'github': 'https://github.com/myon-bioinformatics'},
                'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
                'career': [{'year': '2020', 'title': 't', 'desc': 'd'}], 'currentFocus': ['focus']}
-    person = f"## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n"
+    person = "## 🧑‍💻 Profile\n\n" + rich.toon_fence('profile', profile)
     hello = "## 👋 Hello\n\nIntro prose.\n\n" + person
     if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
         pick = random.Random(int(name.rsplit('-', 1)[1]))
@@ -3479,12 +3479,12 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     front = _front()
     tools, words, *pages = _shelf_variant(variant)
     pages = pages[0] if pages else front.manuscript(ROOT)['pages']
-    toon = front._rich_markdown()._toon()
+    rich = front._rich_markdown()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/site.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n\n"
-        f"## 🧰 Tools\n\n```toon\n{toon.dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
+        "## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n" + rich.toon_fence('profile', profile) + "\n"
+        + f"## 🧰 Tools\n\n```toon\n{rich._toon().dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):

@@ -2419,7 +2419,7 @@ def test_link_chain_round_trip_in_render_market(page):
     args = dict(frames=frames, axes=axes, width=200, height=120, delay_cs=11)
     dw = rich._dragowing()
     assert dw.FIGURE_KINDS["gif-chain"] is dw.gif_chain_figure
-    source = "# 連結\n\n```toon\n" + rich._toon().dump_toon({"gif-chain": args}) + "```\n"
+    source = "# 連結\n\n" + rich.toon_fence("gif-chain", args)
     shown = rich.render_fragment(source, build_time={})
     page.set_viewport_size({"width": 320, "height": 840})
     page.set_content("<style>" + market.fragment_css(shown, ascii_artist=aa) + "</style>" + shown)
