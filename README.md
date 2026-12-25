@@ -68,15 +68,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 `scripts/repos_catalog_delta.py --mode decode` で正しい前版・前後commit SHA・`--talkcompress-root` で固定チェックアウトを指定すると
 元のUTF-8バイト列を復元できる。zlibは比較条件であり、実際のGitHub ZIPサイズやCI時間の短縮を保証しない。
 
-トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/site.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
-
-| 正本 | 役割 |
-| --- | --- |
-| [英語の自己紹介](docs/site.md)（サイト全体の原稿の最初のページ）・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
-| `docs/site.md` の 🧑‍💻 Profile 表 → `profile.json`（生成） | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
-| `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
-| `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
-| `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
+トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/site.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。どのファイルが何の正本か（自己紹介・🧑‍💻 Profile → `profile.json`・📦 Projects → `projects.json`・`api/repos.json`・`services.json`）は [docs/ssot.md](docs/ssot.md) の表が1つだけの一覧です。
 
 主な workflow（いずれもイベントまたは定期実行あり）:
 
