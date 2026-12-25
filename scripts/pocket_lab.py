@@ -32,6 +32,20 @@ canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contai
 .pocket-experiments button{text-align:start}
 .pocket-navigation [hidden]{display:none}
 .pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0}
+/* The compact desk changes only geometry of the existing controls. Fixed live
+   Plotly/canvas, range and readout nodes remain in the observation region. */
+[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-pocket-space);align-items:end}
+[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row label{
+  min-width:0;overflow-wrap:anywhere}
+[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row input[type=number]{
+  width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row .ui-button{
+  min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:901px){
+  [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace{
+    grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+}
 """
 # 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
 # pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
