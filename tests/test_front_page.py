@@ -496,7 +496,10 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     markdown, fragment = spring_launch_fragment
     # The normal build's existing panel/CSS, with additional reviewed input
     # only in this test response. Nothing is published or added to the site.
-    shell = (site[0] / "tools/index.html").read_text(encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    shell = pages.whole_screen(site[0])                 # 🪶 the panel is fetched when opened: here it is put back into the screen
     anchor = '<article id="rich-markdown-document">'
     assert shell.count(anchor) == 1
     shell = shell.replace(anchor, anchor + '<section id="spring-launch-evidence">' + fragment + '</section>', 1)
