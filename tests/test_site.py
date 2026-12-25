@@ -5972,6 +5972,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
         ('iconic', 'iconic', ['conditions', 'observation']),
         ('textual', 'words', ['observation', 'conditions']),
+        ('compact', 'words', ['conditions', 'observation']),
     ]
     panel = lab.pocket_panel(ui)
     assert panel.count('data-ui-draft="portfolio-simulation-design"') == 1
@@ -5981,6 +5982,11 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
     assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
     assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
+    assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
+    assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
+
     settings = ui.chrome_rows_of(panel)['settings']
     assert [(row['key'], row['options']) for row in settings] == [('simulation-design', [
         {'value': row['id'], 'label': row['label']} for row in designs])]

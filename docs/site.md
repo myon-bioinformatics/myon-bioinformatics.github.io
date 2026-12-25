@@ -5115,7 +5115,7 @@ design:
   schema: pswb-design-presets/1
   scope: simulation
   default: iconic
-  presets[2]:
+  presets[3]:
     - id: iconic
       label: A · 標準アイコン・条件先
       labels: iconic
@@ -5130,6 +5130,13 @@ design:
       vars:
         "--ui-pocket-space": 14px
         "--ui-pocket-card": 14rem
+    - id: compact
+      label: C · 操作卓（数値・並列表示）
+      labels: words
+      regions[2]: conditions,observation
+      vars:
+        "--ui-pocket-space": 8px
+        "--ui-pocket-card": 10rem
 categories[7]:
   - id: physics
     label: 🌊 物理・工学
@@ -5189,7 +5196,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「工房デザイン」で、標準アイコン・条件先とテキスト・観測先を切り替えられます。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
+⚙️ の「工房デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 

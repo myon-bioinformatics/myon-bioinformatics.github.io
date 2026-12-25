@@ -2367,6 +2367,49 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(nav.locator("[data-pick-category]")).to_have_count(7)
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
+    # The third design is a compact operation desk over the existing real heat calculation and Plotly host.
+    heat = pocket.locator("[data-sim='heat']")
+    expect(heat.locator("[data-readout]")).to_contain_text("60 / 60")
+    heat_snapshot = heat.locator("[data-readout]").inner_text()
+    page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
+      window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
+        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
+    choose(page, '[data-chrome-choice="simulation-design"]', 'compact')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(pocket.locator('main[data-ui-design="compact"]')).to_be_visible()
+    expect(pocket.locator("#simulation-design-choice")).to_have_value("compact")
+    assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+    controls = heat.locator(".pocket-conditions").bounding_box()
+    observation = heat.locator(".pocket-observation").bounding_box()
+    if width == 1280:
+        assert observation["x"] >= controls["x"] + controls["width"] - 1
+        assert abs(observation["y"] - controls["y"]) < 2
+    else:
+        assert observation["y"] >= controls["y"] + controls["height"] - 1
+    expect(heat.locator("[data-param]:visible")).to_have_count(5)
+    expect(heat.locator("[data-run]")).to_be_visible()
+    expect(heat.locator("[data-t]")).to_be_visible()
+    heat.locator("[data-param]").first.focus()
+    page.keyboard.press("Tab")
+    expect(heat.locator("[data-param]").nth(1)).to_be_focused()
+    first_input = heat.locator("[data-param]").first.bounding_box()
+    second_input = heat.locator("[data-param]").nth(1).bounding_box()
+    assert first_input["height"] >= 44 and second_input["height"] >= 44
+    assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+    assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
+      return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
+    expect(heat.locator("[data-readout]")).to_have_text(heat_snapshot)
+    expect(heat.locator("[data-param=hot]")).to_have_value("100")
+    heat.locator("[data-t]").evaluate("el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(heat.locator("[data-readout]")).to_contain_text("1 / 60")
+    expect(heat.locator("[data-readout]")).to_contain_text("100.0 ℃")
+    heat.locator("[data-t]").evaluate("el=>{el.value='59';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(heat.locator("[data-readout]")).to_have_text(heat_snapshot)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    choose(page, '[data-chrome-choice="simulation-design"]', 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(pocket.locator('main[data-ui-design="iconic"]')).to_be_visible()
     # Category and card buttons pick the actual existing native library select. A computed canvas and its
     # frame state survive category changes; no additional player, parameters or result object is created.
     nav.locator("[data-pick-category='earth']").click()
@@ -2428,7 +2471,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
       window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
       for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
     }""")
-    for value in ('textual', 'iconic'):
+    for value in ('textual', 'compact', 'iconic'):
         page.evaluate("""value => {
           const choice=document.querySelector('#simulation-design-choice');
           choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
@@ -2526,6 +2569,11 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
     expect(picker).to_have_value('heat')
     expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+    choose(page, design, 'compact')
+    page.reload()
+    expect(pocket.locator('main[data-ui-design="compact"]')).to_be_visible()
+    expect(picker).to_have_value('heat')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
 
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
