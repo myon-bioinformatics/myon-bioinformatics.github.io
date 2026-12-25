@@ -418,8 +418,8 @@ jobs:
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
-          # 📱💬📝🎨 Home-screen shortcuts in Chromium (manifest, icons, start_url, tool-page shortcuts; the file checks run in static only;
-          # test-results/home-screen/home-screen-shortcut-<UTC>.gif),
+          # 📱💬📝🎨🚪 Home-screen shortcuts in Chromium (manifest, icons, start_url, tool-page shortcuts; the file checks run in static only;
+          # test-results/home-screen/home-screen-shortcut-<UTC>.gif), the 🚪 door-to-door pull-down (test-results/door-to-door/door-to-door-pulldown-<UTC>.gif),
           # the cross-repo chat (Pyodide from jsDelivr runs scripts/chat.py with the pinned modules and /ask reads the cached model;
           # test-results/chat/chat-conversation-<UTC>.gif), the rich Markdown editing page (typed badges and captioned figures inside
           # 320px/360px) and its badge and tone contrast (WCAG AA on every theme, light and dark; no Chromium fails instead of skipping).
@@ -430,7 +430,12 @@ jobs:
             env:
               PORTFOLIO_REQUIRE_CHROMIUM: "1"
               CHAT_MIRROR: ${{ github.workspace }}/.test-deps/chat-mirror
-            run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"
+            run: python -m pytest -p no:cacheprovider tests/test_site.py tests/test_rich_markdown_notation_css.py tests/test_rich_markdown_tone_contrast.py -q -rs -k "home_screen_in_chromium or chat_in_chromium or door_to_door_in_chromium or (in_chromium and not test_site.py)"
+          # 🎞️ The README's main GIF: BrowserTestKit's evidence-gif re-records docs/evidence/browser.gif from its receipt's plan on the
+          # site as the tests stage it; the GIF and its new receipt (test-results/browser/) arrive in portfolio-browser-evidence-front.
+          - name: Record the README's browser evidence in Chromium
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            run: python scripts/project_pages.py --stage .generated-site && evidence-gif test-results/browser/browser.gif --plan docs/evidence/browser.json --serve .generated-site --force
           # 🧵 Studio stages its own site in a pytest temporary folder and none of its files under test-results/ feed the README's GIFs,
           # so it runs in the levels lane's group beside the levels instead of ahead of them; what it writes
           # (test-results/music-studio/, tools-switching.json) arrives in portfolio-browser-evidence-levels.
@@ -499,6 +504,9 @@ jobs:
         docs/evidence/chat.gif=chat/chat-conversation-*.gif
         docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif
         docs/evidence/maps.gif=maps/map-links-pins-*.gif
+        docs/evidence/door-to-door.gif=door-to-door/door-to-door-pulldown-*.gif
+        docs/evidence/browser.gif=browser/browser.gif
+        docs/evidence/browser.json=browser/browser.json
   evidence-world:
     needs: [changes, browser, evidence-front]
     if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && needs.changes.outputs.world == 'true' }}

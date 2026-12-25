@@ -47,11 +47,13 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
     assert "enforce-rfp: true" in lint
-    # 🎞️ One artifact per job: the home screen, the chat and the maps (a full run) from the front lane, the tool chrome
+    # 🎞️ One artifact per job: the home screen, the chat, the 🚪 door, the maps and the README's main GIF (a full run) from the front lane, the tool chrome
     # (a World run) from the levels lane, where those checks run. A glob without a match fails, so each is named only when recorded.
     recorded = {"evidence-front": ("portfolio-browser-evidence-front", [
                     "docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif", "docs/evidence/chat.gif=chat/chat-conversation-*.gif",
-                    "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif"]),
+                    "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif",
+                    "docs/evidence/door-to-door.gif=door-to-door/door-to-door-pulldown-*.gif",
+                    "docs/evidence/browser.gif=browser/browser.gif", "docs/evidence/browser.json=browser/browser.json"]),
                 "evidence-world": ("portfolio-browser-evidence-levels", [
                     "docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif"])}
     for job, (artifact, files) in recorded.items():
@@ -234,7 +236,10 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
             ([], [], "tests/test_maps.py", []))] + [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
-         "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen_in_chromium or chat_in_chromium or (in_chromium and not test_site.py)"],
+         "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k",
+         "home_screen_in_chromium or chat_in_chromium or door_to_door_in_chromium or (in_chromium and not test_site.py)"],
+        ["python", "scripts/project_pages.py", "--stage", ".generated-site", "&&", "evidence-gif", "test-results/browser/browser.gif",
+         "--plan", "docs/evidence/browser.json", "--serve", ".generated-site", "--force"],
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
@@ -267,13 +272,15 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 12 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 13 and all(step.count("\n            if: ") == 1 for step in members)
     world = ["tests/world_browser.py" in step for step in members]
-    assert world == [False] * 11 + [True]
+    assert world == [False] * 12 + [True]
     studio = ["tests/studio_routes_browser.py" in step for step in members]
-    assert studio == [False] * 10 + [True, False]
+    assert studio == [False] * 11 + [True, False]
     chat = ["tests/test_site.py" in step for step in members]
-    assert chat == [False] * 9 + [True, False, False]
+    assert chat == [False] * 9 + [True, False, False, False]
+    # 🎞️ The README's main GIF: evidence-gif re-records it from its receipt's plan, beside the chat on the front lane.
+    assert ["evidence-gif test-results/browser/browser.gif" in step for step in members] == [False] * 10 + [True, False, False]
     assert ["levels" if "::test_" in step or is_world or is_studio else "front"
             for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
