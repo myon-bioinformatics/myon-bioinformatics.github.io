@@ -99,6 +99,44 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "modern"))
+def test_rich_markdown_editor_width_and_native_long_formula_scroll(page, width, theme):
+    """The reading preset keeps a usable editor; native long math scrolls only inside its own block."""
+    page.set_viewport_size({"width": width, "height": 937})
+    page.goto("/tools/#better-than-word")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    editor = page.locator("#rich-markdown-source")
+    page.locator("#rich-markdown-workspace details > summary").first.click()
+    expect(editor).to_be_visible()
+    source = editor.input_value()
+    # Choose the whole design via the visible canonical control, not synthetic styling.
+    choice = '[data-chrome-choice="better-than-word-design"]'
+    for design in ("standard", "review", "cards"):
+        choose(page, choice, design)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(page.locator("#rich-markdown-panel")).to_have_attribute("data-ui-design", design)
+        expect(editor).to_have_value(source)
+        expect(editor).to_have_css("padding-left", "12px")
+        if width == 1280:
+            # Cards have their own intentional 12px card padding; the preview-
+            # priority mode used to leave only about 260px for the manuscript.
+            assert editor.bounding_box()["width"] >= 319
+        else:
+            assert editor.bounding_box()["width"] >= 260
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # Native 32-term formula remains legible and horizontally scrollable.
+        scroller = page.locator("#rich-markdown-document .rich-markdown-math-grid > .ui-card").nth(2).locator(".ui-math-scroll")
+        result = scroller.evaluate("""e=>{const terms=[...e.querySelectorAll('msub')];
+          e.scrollLeft=0; const first=terms[0].getBoundingClientRect(), box=e.getBoundingClientRect();
+          e.scrollLeft=e.scrollWidth-e.clientWidth; const last=terms.at(-1).getBoundingClientRect();
+          const ok=first.left>=box.left-1&&last.right<=box.right+1;
+          const out=[ok,terms.length,Math.min(...terms.map(t=>parseFloat(getComputedStyle(t.firstElementChild).fontSize))),
+            getComputedStyle(e).overflowX,e.scrollLeft];e.scrollLeft=0;return out;}""")
+        assert result[0] and result[1] == 32 and result[2] >= 12 and result[3] == "auto" and result[4] > 1, result
+
+
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
