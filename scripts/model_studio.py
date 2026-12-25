@@ -16,6 +16,7 @@ CSS = """
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
 #model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
+#model-format:empty{display:none}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 /* Observation desk: the existing input, toolbar and status form one card.
    Both live regions retain their native nodes and DOM order. */
@@ -228,14 +229,14 @@ def model_panel(ui):
                                               id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
     preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
-<label for="model-source">{source}
+<label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
 <button type="button" class="ui-button" id="model-apply"{apply_attrs}>{apply}</button>
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
-<p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
+<p id="model-status" role="status" aria-live="polite">{ready}</p>
 </section>""".format_map(values)
     workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich["region_html"](layout["workspace"], {
         "preview": preview, "source": editor,

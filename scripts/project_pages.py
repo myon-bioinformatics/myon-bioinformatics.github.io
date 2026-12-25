@@ -1821,6 +1821,7 @@ def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
     step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time. Each command names its
     book in the manuscript (``book``, one of ``page_books``, in the manuscript's order); a book no command names holds the typos."""
+    import markdown as md
     chat = _chat()
     words = chat.WORDS
     groups = [(label, [name for name, command in chat.COMMANDS.items() if command.book == label])
@@ -1832,7 +1833,8 @@ def chat_books() -> list[dict]:
         examples = [(name, example) for name in names for example in chat.COMMANDS[name].examples] or [('typo', t) for t in chat.TYPOS]
         steps = []
         for i, (name, example) in enumerate(examples):
-            expect = recorded.get(name) or chat.respond(example, index={})
+            # 📝 the reply as it reads once rendered (no raw #, ** or backticks): the board shows text, not Markdown (#809)
+            expect = md.markdown_to_plain_text(recorded.get(name) or chat.respond(example, index={})).strip()
             steps.append({'id': f'{name}-{i}', 'title': f'{chat.COMMANDS[name].icon if name in chat.COMMANDS else "⌨️"} {example.splitlines()[0][:60]}',
                           'command': example, 'expect': expect if len(expect) <= 1000 else expect[:999] + '…'})
         books.append({'label': label, 'runbook': {'key': f'portfolio/chat/{names[0] if names else "typo"}', 'steps': steps}})

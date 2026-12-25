@@ -32,7 +32,7 @@ world:
       label_en: Tokyo Station
       spots[6]: tokyo-marunouchi-n,tokyo-marunouchi-c,tokyo-marunouchi-s,tokyo-yaesu-n,tokyo-yaesu-c,tokyo-yaesu-s
   board:
-    title: PARALLEL
+    title: 🗼 パラレル
     items[3]{text}:
       実在の街の、もうひとつの姿
       🛗で街を行き来

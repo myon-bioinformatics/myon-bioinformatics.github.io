@@ -74,6 +74,9 @@ FIELD_CSS = """
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere}
+/* 📏 every field spans the same three rows (name, its URN, the box): a URN on two lines moves no box beside it, nor 入力をクリア (#808 #810) */
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
 """
 
@@ -750,7 +753,7 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "chat-command-choice", "chat-command-example", "chat-auto-warm", "chat-design-choice", "chat-design-workspace", "search-design-choice",
+    "chat-command-choice", "chat-command-example", "chat-auto-warm", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",

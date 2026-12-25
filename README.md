@@ -104,7 +104,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 `#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。いくつかの道具が同じように使うモジュール（TOON、`markdown.py`・`ascii_artist.py`、DRAgoWing、Ironmate の書き出し）は `tools/python/` に 1 回だけ置き、各道具はそれを先に、自分の束を後に読みます（`tools/rich_markdown.py` の `SHARED_ROOMS`）。提供元ごとに別のパスで固定されている同じ中身のファイルは、束の中で `{"same": "先のファイル"}` と書いて 1 回だけ配ります。
 
-🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南を表示しません。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
+🧭 エラー指南: 右側の共通ドックの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南を表示しません。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
 <!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
@@ -125,7 +125,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 | 🧱 テトリス風盤面 | 記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation | [開く](https://myon-bioinformatics.github.io/tools/#tetris-board) |
 | ✏️ バーチャル・マジックスケッチ | 左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [開く](https://myon-bioinformatics.github.io/tools/#etch-sketch) |
-| ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
+| ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#judgment) |
 | 🪞 セルフ正直工房 | このサイト自身を測る。公開する HTML の点検・重さ・TOON で短く書けた分・TOON がまだ届かないところを、ビルドのたびに。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#honesty) |
 <!-- /🧰 tools -->
 
@@ -350,7 +350,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 | | |
 |---|---|
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
-| 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
+| 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`🧭 旅の案内`・`INFO`・`🗼 パラレル`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | 🗒️ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒 🧙 冒険。🔮 で戻して再読み込み。冒険を移すのはここだけ。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
