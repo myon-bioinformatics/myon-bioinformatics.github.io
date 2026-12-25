@@ -77,6 +77,29 @@ print(json.dumps({'replies': [chat.respond('/guide ' + text) for text in json.lo
     assert set(room['errlib']) <= {'errlib.' + Path(name).stem for name in assets.chat_sources() if name.startswith('errlib/')}
 
 
+def test_room_import_closure_rejects_installed_but_unshipped_modules(tmp_path):
+    # A sibling in site-packages is internal to fleet_check, even if the room never ships it.
+    base = tmp_path / 'site-packages'
+    package = base / 'errlib'
+    package.mkdir(parents=True)
+    (package / '__init__.py').write_text('', encoding='utf-8')
+    guide = package / 'guide.py'
+    guide.write_text('import installed_dependency\n', encoding='utf-8')
+    dependency = 'def answer(): return 42\n'
+    (base / 'installed_dependency.py').write_text(dependency, encoding='utf-8')
+    checked = assets.load_module('fleet_check', 'vendor/fleet_check.py').check_imports(base, 'errlib/guide.py')
+    assert 'installed_dependency.py' in checked['modules'] and not checked['external']
+    with pytest.raises(ValueError, match='installed_dependency.py'):
+        assets._chat_package_sources(base, 'errlib.guide', {})
+    with pytest.raises(ValueError, match='installed_dependency.py'):
+        assets._chat_package_sources(base, 'errlib.guide', {'installed_dependency.py': 'different'})
+    assert assets._chat_package_sources(base, 'errlib.guide', {'installed_dependency.py': dependency}) == {
+        'errlib/guide.py': 'import installed_dependency\n'}
+    guide.write_text('import importlib\ndef run(name): return importlib.import_module(name)\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='unreviewed dynamic import'):
+        assets._chat_package_sources(base, 'errlib.guide', {})
+
+
 def test_invalid_checksum_or_schema_refuses_advice(monkeypatch):
     import errlib
     monkeypatch.setattr(errlib, 'guide', SimpleNamespace(explain=lambda *_: []), raising=False)
