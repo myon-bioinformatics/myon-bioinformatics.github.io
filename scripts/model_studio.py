@@ -14,7 +14,7 @@ CSS = """
 @media(min-width:901px){[data-ui-design-scope=model-studio][data-ui-design=editing] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source))}}
 [data-model-workspace]>*{min-width:0}
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
-#model-view[data-state=unavailable]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
+#model-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 """
@@ -116,7 +116,7 @@ source.addEventListener("input", () => {
 async function render(imported) {
   if ($("apply").disabled) return;
   clearSave();
-  let data;
+  let data, failure = "webgl_unavailable";
   const startedAt = revision, text = imported ?? source.value;
   $("apply").disabled = $("case").disabled = $("file").disabled = true;
   formatLabel.textContent = "";
@@ -132,8 +132,11 @@ async function render(imported) {
     formatLabel.textContent = format(text).toUpperCase();
     prepareSave(data);
     if (!hasWebgl()) throw Error();
+    failure = "plotly_unavailable";
     plotly ??= await load();
     if (disposed || revision !== startedAt) return;
+    failure = "unavailable";
+    if (view.dataset.state) { view.replaceChildren(); delete view.dataset.state; view.setAttribute("aria-label", words.preview); }
     await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],
       layout:{autosize:true, margin:{l:0,r:0,b:0,t:0}, scene:{aspectmode:"data"}, uirevision:"model-studio"},
       config:{responsive:true, displaylogo:false}}, {inheritTheme:true});
@@ -141,8 +144,10 @@ async function render(imported) {
     if (!disposed && revision === startedAt) say("rendered");
   } catch {
     if (!disposed && revision === startedAt) {
-      say("unavailable");
-      if (!hasWebgl()) { view.dataset.state = "unavailable"; view.textContent = words.unavailable; }   // 🧊 keep the preview column and say why it is empty
+      say("editable");
+      // The failed current preview is not the old mesh; keep the validated source and export.
+      try { plotly?.purge(view); } catch {}
+      view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);
     }
   } finally {
     if (!disposed) $("apply").disabled = $("case").disabled = $("file").disabled = false;
@@ -205,7 +210,7 @@ def model_panel(ui):
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
     values["picker"] = rich["library_picker"](ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
                                               id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
-    preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>'.format_map(values)
+    preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source}
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>

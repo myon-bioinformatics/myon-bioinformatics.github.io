@@ -371,7 +371,10 @@ def test_maps_design_preserves_live_place_and_pin(site, browser, width, theme):
         root = page.locator('[data-ui-design-scope="maps"]')
         expect(root).to_have_attribute("data-ui-design", "standard")
         expect(root.locator("#maps-design-choice")).to_be_hidden()
-        page.locator(MAP + '[data-place]').select_option("nagoya-station")
+        native_place = page.locator(MAP + '[data-place]')
+        expect(native_place).to_have_value("tokyo-station")
+        assert native_place.evaluate("el=>el.selectedOptions[0].textContent") == "東京駅"
+        native_place.select_option("nagoya-station")
         radio(page, 350).check()
         page.locator(MAP + '[data-pin]').click()
         original_formats = formats(page)
@@ -445,5 +448,63 @@ def test_world_design_switch_keeps_city_and_sheet(site, browser, width, theme):
         sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
         expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
         expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "modern"])
+def test_village_names_picker_and_relic_header_are_readable(site, browser, width, theme):
+    from test_front_page import choose, COLOURS
+
+    page = browser.new_page(viewport={"width": width, "height": 937}, reduced_motion="reduce")
+    try:
+        page.goto(site[1] + "/tools/#worlds")
+        choose(page, COLOURS, theme)
+        clip(page, False, '#tools-chrome [data-menu="settings"]')
+        world = page.locator('[data-world-space="overworld"] .ui-world').first
+        expect(world).to_have_attribute("data-names", "dots")
+        picker = world.locator(".ui-world-pick")
+        expect(picker).to_be_visible()
+        expect(picker.locator("h3")).to_have_text("あなたの絵文字をえらんでください")
+        expect(picker.locator("label")).to_contain_text("16文字まで")
+        avatar = world.locator(".ui-player span").first
+        original = avatar.text_content()
+        picker.locator("[data-pick-close]").click()
+        expect(picker).to_be_hidden()
+        expect(avatar).to_have_text(original)
+
+        settings = world.locator('details[data-menu="settings"]').first
+        def reopen():
+            if not settings.evaluate("el=>el.open"):
+                settings.locator("> summary").click()
+            settings.locator("[data-pick-open]").click()
+            expect(picker).to_be_visible()
+        reopen()
+        picker.locator('button[type="submit"]').click()  # no new input: preserve current avatar
+        expect(picker).to_be_hidden()
+        expect(avatar).to_have_text(original)
+        reopen()
+        box = picker.locator('input[name="emoji"]')
+        box.fill("a" * 17)
+        picker.locator('button[type="submit"]').click()
+        expect(picker).to_be_visible()
+        assert box.evaluate("el=>!el.validity.valid")
+        box.fill("🐱")
+        picker.locator('button[type="submit"]').click()
+        expect(picker).to_be_hidden()
+        expect(avatar).to_have_text("🐱")
+        page.mouse.move(0, 0)
+        # In compact village mode only the near/focused ordinary name is exposed; all existing marks remain available.
+        names = world.locator('.ui-floor[data-floor="meadow"] .ui-spot').evaluate_all("""es=>es.filter(e=>e.getBoundingClientRect().width && parseFloat(getComputedStyle(e).fontSize)>0).map(e=>e.textContent)""")
+        assert len(names) <= 1, names
+        assert world.locator('.ui-floor[data-floor="meadow"] .ui-spot').count() == 18
+        relic = page.locator("#world-relics-btn")
+        assert relic.evaluate("""e=>{
+          const text=document.createRange(), count=e.querySelector('#world-relics-count');
+          text.selectNode(e.firstChild);
+          const a=text.getBoundingClientRect(),b=count.getBoundingClientRect();
+          return a.height>0 && b.height>0 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top) && a.right <= b.left+1;
+        }""")
     finally:
         page.close()

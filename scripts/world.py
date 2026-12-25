@@ -2559,17 +2559,19 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
 
 
 def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
-    """The emoji picker (a plain ``div`` in the map, shown by the script): words for a classic world, icons and aria-labels for a shell world."""
+    """The emoji picker (a plain ``div`` in the map, shown by the script): visible instructions and a dismiss action."""
     if not avatars:
         return ""
     grid = '<div class="ui-world-pick-grid">' + "".join(f'<button type="button" data-emoji="{escape(e, quote=True)}">{escape(e)}</button>' for e in avatars) + '</div>'
+    title, other, confirm = (escape(WORLD_TEXT[key][0]) for key in ("pick", "other", "ok"))
+    close = f'<button type="button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
     if shell:
-        return (f'<div class="ui-world-pick" role="group" {_wt("pick")} hidden><div><h3 aria-hidden="true">🙂👇</h3>{grid}'
-                '<form class="ui-world-pick-form"><label><span aria-hidden="true">✏️</span> <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" '
-                f'placeholder="🙂 A" {_wt("other")}></label><button type="submit" {_wt("ok")}>✅</button></form></div></div>')
-    return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">あなたの絵文字をえらんでください</h3>{grid}'
-            '<form class="ui-world-pick-form"><label>ほかの絵文字・文字 <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="16文字まで"></label>'
-            '<button type="submit">これにする</button></form></div></div>')
+        return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
+                f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" '
+                f'{_wt("other")}></label><button type="submit" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
+    return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
+            f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done"></label>'
+            f'<button type="submit">{confirm}</button>{close}</form></div></div>')
 
 
 def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str, view: str, tail: str) -> str:
@@ -2925,6 +2927,8 @@ _WORLD_CSS = (
     ".ui-world-pick-grid button{min-height:48px;font-size:1.5rem;line-height:1;border:1px solid var(--ui-border);background:var(--ui-bg);"
     "border-radius:var(--ui-radius);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:48px;max-width:100%;padding:0 8px}"
     ".ui-world-pick-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}"
+    ".ui-world-pick-form label{display:grid;gap:.25rem;min-width:0}.ui-world-pick-form input{max-width:100%;box-sizing:border-box}"
+    ".ui-world-pick-form button{min-height:44px}"
     ".ui-real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-select:none}"
     ".ui-world[data-js] .ui-floor[data-real]:not([data-backdrop])::after{content:\"🖼️📷\";position:absolute;left:50%;top:50%;font-size:48px;line-height:1;opacity:.5;"
     "pointer-events:none;transform:translate(-50%,-50%) scale(calc(1 / var(--z,1)))}.ui-world-real{font-size:1.5rem;line-height:1}"
@@ -3305,8 +3309,12 @@ if(typeof kept.alpha==='number')setAlpha(kept.alpha);
 namesPick?.addEventListener('change',()=>{setNames(namesPick.value);save({names:namesPick.value})});
 goto?.addEventListener('change',()=>setFloor(goto.value,true));
 // Emoji picker: shown first (JS only); the choice replaces every floor's player emoji. Dragging the map stops the camera following.
-const pick=el.querySelector('.ui-world-pick'),showPick=on=>{pick.hidden=!on;el.toggleAttribute('data-pick',on)},choose=g=>{for(const s of el.querySelectorAll('.ui-player span'))s.textContent=g;showPick(false);follow=true;view.focus({preventScroll:true})};
-if(pick){showPick(true);pick.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(b)choose(b.dataset.emoji)});pick.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const box=e.target.elements.emoji,g=cleanAvatar(box.value);if(g)choose(g);else{box.setCustomValidity(chromeWord(lang,'invalid'));box.reportValidity()}});pick.querySelector('input').addEventListener('input',e=>e.target.setCustomValidity(''));el.querySelector('[data-pick-open]')?.addEventListener('click',()=>showPick(true))}
+const pick=el.querySelector('.ui-world-pick'),showPick=on=>{pick.hidden=!on;el.toggleAttribute('data-pick',on)},
+ closePick=()=>{showPick(false);follow=true;view.focus({preventScroll:true})},choose=g=>{for(const s of el.querySelectorAll('.ui-player span'))s.textContent=g;closePick()};
+if(pick){const box=pick.querySelector('input');showPick(true);pick.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(b)choose(b.dataset.emoji)});
+ pick.querySelector('[data-pick-close]')?.addEventListener('click',closePick);pick.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePick()}});
+ pick.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const g=cleanAvatar(box.value);if(g)choose(g);else if(!box.value.trim())closePick();else{box.setCustomValidity(chromeWord(lang,'invalid'));box.reportValidity()}});
+ box.addEventListener('input',()=>box.setCustomValidity(''));el.querySelector('[data-pick-open]')?.addEventListener('click',()=>{box.value='';box.setCustomValidity('');showPick(true)})}
 // ask(glyph,choices,t): the world's one dialog for choosing or confirming. Icons in, the picked value out (a promise; null = ✖️, Esc or a tap outside).
 // A choice is {glyph,t,value} with t naming a catalogue word; el.ask lets the page that embeds the world call it too.
 let asking=null;

@@ -120,6 +120,7 @@ CSS = """
 .ui-spot[data-show="flip"][data-reaction]::after{content:attr(data-reaction)}
 .world-switcher a{display:block;padding:.5rem;color:var(--ui-fg)}
 .world-switcher .ui-world-tools>*{flex-shrink:0}
+#world-relics-btn{display:flex;align-items:center;gap:.25rem;white-space:nowrap}
 #world-relics-menu ol{list-style:none;padding:0;margin:0}
 #world-relics-menu li{padding:.3rem .5rem}
 #world-relics-menu li a{padding:0}

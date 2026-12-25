@@ -99,6 +99,44 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "modern"))
+def test_rich_markdown_editor_width_and_native_long_formula_scroll(page, width, theme):
+    """The reading preset keeps a usable editor; native long math scrolls only inside its own block."""
+    page.set_viewport_size({"width": width, "height": 937})
+    page.goto("/tools/#better-than-word")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    editor = page.locator("#rich-markdown-source")
+    page.locator("#rich-markdown-workspace details > summary").first.click()
+    expect(editor).to_be_visible()
+    source = editor.input_value()
+    # Choose the whole design via the visible canonical control, not synthetic styling.
+    choice = '[data-chrome-choice="better-than-word-design"]'
+    for design in ("standard", "review", "cards"):
+        choose(page, choice, design)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(page.locator("#rich-markdown-panel")).to_have_attribute("data-ui-design", design)
+        expect(editor).to_have_value(source)
+        expect(editor).to_have_css("padding-left", "12px")
+        if width == 1280:
+            # Cards have their own intentional 12px card padding; the preview-
+            # priority mode used to leave only about 260px for the manuscript.
+            assert editor.bounding_box()["width"] >= 319
+        else:
+            assert editor.bounding_box()["width"] >= 260
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # Native 32-term formula remains legible and horizontally scrollable.
+        scroller = page.locator("#rich-markdown-document .rich-markdown-math-grid > .ui-card").nth(2).locator(".ui-math-scroll")
+        result = scroller.evaluate("""e=>{const terms=[...e.querySelectorAll('msub')];
+          e.scrollLeft=0; const first=terms[0].getBoundingClientRect(), box=e.getBoundingClientRect();
+          e.scrollLeft=e.scrollWidth-e.clientWidth; const last=terms.at(-1).getBoundingClientRect();
+          const ok=first.left>=box.left-1&&last.right<=box.right+1;
+          const out=[ok,terms.length,Math.min(...terms.map(t=>parseFloat(getComputedStyle(t.firstElementChild).fontSize))),
+            getComputedStyle(e).overflowX,e.scrollLeft];e.scrollLeft=0;return out;}""")
+        assert result[0] and result[1] == 32 and result[2] >= 12 and result[3] == "auto" and result[4] > 1, result
+
+
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
@@ -1544,6 +1582,31 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     assert "［subject］" not in "".join(texts)
 
 
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "modern"))
+def test_search_shows_four_concepts_and_controls_above_the_door(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 937})
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search' && document.getElementById('search').hasAttribute('data-ui-view-ran')")
+    choose(page, COLOURS, theme)
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if menu.evaluate("el=>el.open"):
+        menu.locator("> summary").click()
+    picture = page.locator("#search-image")
+    expect(picture).to_be_hidden()
+    assert picture.get_attribute("src") is None  # non-image material keeps the real crop target dormant
+    page.locator("#search-text").fill("カメは同じ体重の他の爬虫類より平均寿命が長いのか")
+    page.locator("#search-concept-extract").click()
+    concepts = page.locator("#search-concepts")
+    assert len(concepts.input_value().splitlines()) == 4
+    assert concepts.evaluate("e=>e.scrollHeight<=e.clientHeight+1"), concepts.evaluate("e=>[e.scrollHeight,e.clientHeight]")
+    for selector in ("#search-toon-button", "#search-cut > summary"):
+        assert page.locator(selector).evaluate("""e=>{
+          e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(), foot=document.querySelector('.ui-door-foot').getBoundingClientRect();
+          return r.bottom<=foot.top+1 && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }"""), selector
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -3390,7 +3453,13 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(timeline).to_have_attribute("data-position-us", "0")
     expect(timeline.locator('[data-track="speech"] [data-clip]')).to_have_count(3)
     expect(page.locator("#video-caption")).to_have_text("画面右上の共有ボタンを押します")
+    expect(page.locator("#video-idle")).to_be_hidden()
+    expect(page.locator('[data-motion-script] code')).to_have_text(["---", "|1500"])
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    page.locator("#video-speech").fill("")
+    expect(page.locator("#video-idle")).to_be_visible()
+    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-caption")).to_be_hidden()
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")

@@ -741,12 +741,18 @@ const pick = mark => {                    // pressing the chosen bar again lets 
 };
 async function show(text, format, name, pdbId = null) {
   say("⏳ " + name);
-  const {createViewer, getColorFromStyle} = await load();
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
     const gl = document.createElement("canvas").getContext("webgl");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
     if (!gl) throw Error(en ? words.unavailable_en : words.unavailable);
+  }
+  let module;
+  try { module = await load(); } catch { throw Error(words.viewer_load_failed); }
+  const {createViewer, getColorFromStyle} = module;
+  if (!viewer) {
+    const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
+    view.replaceChildren(); delete view.dataset.state;
     try { viewer = createViewer(view, {backgroundColor: "white", backgroundAlpha: 0}); }
     catch {
       view.replaceChildren();
@@ -809,7 +815,10 @@ async function show(text, format, name, pdbId = null) {
       });
   }
 }
-const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
+const guarded = task => task().catch(error => {
+  say("⚠️ " + (error && error.message || error));
+  if (!viewer) { view.dataset.state = "unavailable"; view.textContent = words.preview_failed; }
+});
 $("file").addEventListener("change", () => guarded(async () => {
   const file = $("file").files[0];
   if (!file) return;
@@ -904,6 +913,7 @@ $("png").addEventListener("click", () => {
 """
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
+                '#molecule-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;overflow-wrap:anywhere}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '.molecule-bar :is(.ui-button,input[type=text],select){min-height:48px;box-sizing:border-box}'
@@ -967,7 +977,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="{links}">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
-            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" role="img" aria-label="{view}"></div>'
+            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
             '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
