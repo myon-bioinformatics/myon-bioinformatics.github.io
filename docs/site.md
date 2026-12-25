@@ -4836,8 +4836,31 @@ hints[3]{target,title,text}:
 
 📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末の中だけで、どこにも送りません。
 
+⚙️ 画面デザインで標準と編集優先を切り替えます。PCでのトラック幅・操作ラベル・間隔が変わり、原稿・素材・再生位置・保存データは変わりません。
+
 ```toon
 app: motion
+layout:
+  workspace[2]: preview,tracks
+design:
+  schema: pswb-design-presets/1
+  scope: motion
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・均等幅）
+      labels: iconic
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 0.75rem
+        --ui-motion-tracks: 1fr
+    - id: editing
+      label: 編集優先（文字・広いトラック）
+      labels: words
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 16px
+        --ui-motion-tracks: 1.5fr
 words[149]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
