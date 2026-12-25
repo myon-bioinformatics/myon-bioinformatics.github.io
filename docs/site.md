@@ -1935,6 +1935,372 @@ ui-mock:
 ```
 
 
+#### 会話状態とアバター選択のUI設計候補
+
+この節は架空の画面によるデザイン候補です。実際の会話・アバター画像・設定情報は使いません。上部に状態をまとめる型と、名前の下に小さな状態チップを置く型を、既存のアプリバー・チップ・入力欄・3項目ナビ・独立した資料操作で比べます。アプリバーのアバターは記号による略図で、入力中はナビと資料操作を隠します。チップの位置やボタンの輪郭も模式的な見本であり、実際の操作・端末のキーボードではありません。
+
+```toon
+frames:
+  title: 会話ヘッダーと状態表示の配置候補
+  guide: true
+  frames[3]:
+    - label: 中央アバター型
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            avatar: ⚪
+            actions[1]: ⋯
+          - kind: chip
+            text: 🟡 じっくり考えています
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: nav
+            items[3]{label,icon}:
+              会話,💬
+              記録,📄
+              設定,⚙
+            selected: 1
+          - kind: fab
+            icon: 💻
+            label: 資料
+      note: アバターと状態を近くに置く。資料操作は下部ナビとは別の候補。
+    - label: 左寄せチップ型
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            actions[1]: ⋯
+          - kind: chip
+            text: 🔵 作業中
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: nav
+            items[3]{label,icon}:
+              会話,💬
+              記録,📄
+              設定,⚙
+            selected: 1
+          - kind: fab
+            icon: 💻
+            label: 資料
+      note: 状態は色だけでなく文字で示す。会話と下書きは変えない。
+    - label: かな入力中
+      ui-mock:
+        chrome: phone
+        theme: dark
+        parts[8]:
+          - kind: statusbar
+            time: "10:30"
+            icons[2]: ▰,🔋
+          - kind: appbar
+            title: 対話ノート
+            leading: ☰
+            actions[1]: ⋯
+          - kind: chip
+            text: 🔵 作業中
+          - kind: bubble
+            side: right
+            tone: accent
+            text: 図の要点を確認して
+          - kind: bubble
+            text: 資料を見ています。
+          - kind: input
+            leading: ＋
+            text: 未送信の下書き
+            trailing: 🎙
+          - kind: buttons
+            items[3]{label,tone}:
+              あ,neutral
+              か,neutral
+              さ,neutral
+          - kind: buttons
+            items[3]{label,tone}:
+              ABC,neutral
+              空白,neutral
+              ⌫,neutral
+      note: 入力中も同じ状態と下書きを残す。ナビと資料操作は表示しない。
+```
+
+アバターの状態は、球体の位置と大きさを固定し、その前の線だけを紐・虫眼鏡・確認印に変える構想です。既存の座標線画で球の輪郭を `dots`、前景線を `lines` として分けます。幾何の比較なので全コマは同色の線画で、塗りやつやの候補は後の図にあります。
+
+```toon
+frames:
+  title: 球体と前景線の状態候補
+  guide: true
+  frames[4]:
+    - label: 待機・球
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+          - kind: chip
+            text: ○ 待機中
+      note: 顔や前景線を出さない状態。
+    - label: 思考・前景の紐
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[1]:
+              - [26]: -0.76,-0.05,-0.48,0.28,-0.15,0.42,0.18,0.31,0.33,0.04,0.24,-0.25,-0.05,-0.34,-0.3,-0.18,-0.27,0.08,0.05,0.17,0.39,0.03,0.58,-0.12,0.76,0.08
+          - kind: chip
+            text: 🟡 じっくり考えています
+      note: 球体の座標は同じ。前の線が緩い紐になる。
+    - label: 検索・前景の虫眼鏡
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[2]:
+              - [22]: 0.32,0.34,0.24,0.59,0.03,0.74,-0.23,0.74,-0.45,0.59,-0.53,0.34,-0.45,0.09,-0.23,-0.06,0.03,-0.06,0.24,0.09,0.32,0.34
+              - [4]: 0.24,0.09,0.62,-0.55
+          - kind: chip
+            text: 🔵 資料を検索中
+      note: 取得の状態を線で区別する。割合は推測しない。
+    - label: 完了・前景の印
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[2]:
+          - kind: image
+            text: 同じ球体
+            dots[1]:
+              - [3]: 0,0,1
+            lines[1]:
+              - [6]: -0.5,-0.03,-0.18,-0.35,0.55,0.48
+          - kind: chip
+            text: ✓ 確認完了
+      note: 実際の完了通知があるときだけ表示する想定。
+```
+
+このコマ送りは手引きの見本です。実際の画面に接続する場合は、既存の処理状態・資料取得・成功・失敗・停止の通知を使い、アバターの前景線だけを切り替えます。モデルの推論速度や進捗率をこの絵から推定しません。
+
+アバター設定の候補では、顔のある輪郭に加えて顔のない球体や輪つき球も選べるようにします。サムネイルは配置を示す記号です。生成・アップロード・初期値に戻す・保存を実行する部品ではなく、画像を開いたり設定を保存したりもしません。
+
+```toon
+ui-mock:
+  title: アバター設定の構想
+  chrome: phone
+  theme: dark
+  parts[8]:
+    - kind: appbar
+      title: アバター設定
+      leading: ←
+      actions[1]: 完了
+    - kind: tabs
+      items[3]: 既定,生成,アップロード
+      selected: 1
+    - kind: image
+      text: 選択中：顔のない球体
+      dots[1]:
+        - [3]: 0,0,1
+    - kind: gallery
+      columns: 3
+      items[6]{title,art,tone}:
+        丸,○,neutral
+        雲,☁,neutral
+        花,✿,neutral
+        四角,□,neutral
+        三角,△,neutral
+        ひし形,◇,neutral
+    - kind: gallery
+      columns: 3
+      items[5]{title,art,tone}:
+        ハート,♡,neutral
+        しずく,♧,neutral
+        もこもこ,❋,neutral
+        球体,●,accent
+        輪つき球,◉,neutral
+    - kind: gallery
+      columns: 3
+      items[6]{title,art,tone}:
+        青,🟦,accent
+        紫,🟪,neutral
+        緑,🟩,neutral
+        橙,🟧,neutral
+        黄,🟨,neutral
+        銀,⬜,neutral
+    - kind: buttons
+      items[2]{label,tone}:
+        初期値に戻す,neutral
+        保存,accent
+    - kind: text
+      text: 選択項目と色は見本。生成やアップロードはしない。
+      look: muted
+```
+
+色は球体にも顔付きの形にも共通の候補にします。次は既存の `grid` の色定義です（画面の絵文字の色とは別の指定）。
+
+```toon
+grid:
+  title: アバターの配色候補
+  matrix[2]:
+    - [3]: 0,1,2
+    - [3]: 3,4,5
+  items[6]{value,char,label,color}:
+    0,B,青,"#93c5fd"
+    1,P,紫,"#c4b5fd"
+    2,G,緑,"#86efac"
+    3,O,橙,"#fdba74"
+    4,Y,黄,"#fde68a"
+    5,S,銀,"#cbd5e1"
+  cell_style: blocks
+  show_labels: true
+```
+
+顔がない形は `scene` の楕円で描けます。こちらは同じ青の球体・輪つき球の静止見本です。目や口を重ねず、球の形状と輪はそれぞれ独立したレイヤーにしています。
+
+```toon
+scene:
+  width: 320
+  height: 120
+  background: "#111827"
+  layers[7]:
+    - id: plain-body
+      kind: ellipse
+      x: 52
+      y: 10
+      w: 56
+      h: 56
+      fill: "#93c5fd"
+      stroke: "#93c5fd"
+      strokeWidth: 0
+    - id: plain-light
+      kind: ellipse
+      x: 60
+      y: 15
+      w: 30
+      h: 19
+      fill: "#dbeafe"
+      stroke: "#dbeafe"
+      strokeWidth: 0
+      opacity: 0.55
+    - id: ring
+      kind: ellipse
+      x: 192
+      y: 27
+      w: 96
+      h: 24
+      fill: "#111827"
+      stroke: "#c4b5fd"
+      strokeWidth: 3
+      rotation: -15
+    - id: ringed-body
+      kind: ellipse
+      x: 212
+      y: 10
+      w: 56
+      h: 56
+      fill: "#93c5fd"
+      stroke: "#93c5fd"
+      strokeWidth: 0
+    - id: ringed-light
+      kind: ellipse
+      x: 220
+      y: 15
+      w: 30
+      h: 19
+      fill: "#dbeafe"
+      stroke: "#dbeafe"
+      strokeWidth: 0
+      opacity: 0.55
+    - id: label-plain
+      kind: text
+      x: 20
+      y: 82
+      w: 120
+      h: 26
+      text: 顔のない球体
+      fontSize: 15
+      fill: "#e5e7eb"
+    - id: label-ring
+      kind: text
+      x: 180
+      y: 82
+      w: 120
+      h: 26
+      text: 輪つき球
+      fontSize: 15
+      fill: "#e5e7eb"
+```
+
+顔付きの輪郭も既存の `face` で描けます。同じ青、同じ目、同じ口の条件で輪郭だけを変えた3つの例です。全輪郭と表情・小物の書き方は後の丸顔の項を参照してください。
+
+```toon
+blocks[3]:
+  - type: face
+    shape: blob
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: もこもこ
+  - type: face
+    shape: cloud
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: 雲
+  - type: face
+    shape: diamond
+    style: solid
+    eyes: dots
+    mouth: none
+    cheeks: none
+    colors:
+      head: "#93c5fd"
+    size: 64
+    label: ひし形
+```
+
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
 
 実際の画面や利用者の会話ではなく、吹き出し・添付候補・処理状態・返信関係の構造を試す架空のモックです。図内のアイコンはボタンではなく、添付・送信・再生・返信を実行しません。背景色は現在の表示テーマに従います。
