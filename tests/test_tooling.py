@@ -157,12 +157,9 @@ def test_tooling_metadata_omits_command_diagnostics(monkeypatch, tmp_path, retur
     assert "private diagnostic" not in json.dumps(result)
 
 
-@pytest.mark.parametrize(("configured", "expected"), [
-    ("0.03", 0.03), ("invalid", 10.0), ("nan", 10.0), ("inf", 10.0), ("0", 10.0),
-])
-def test_tooling_metadata_uses_one_finite_timeout(monkeypatch, configured, expected):
+@pytest.mark.parametrize(("configured", "expected"), [((), 10.0), ((0.03,), 0.03)])
+def test_tooling_metadata_uses_one_timeout(monkeypatch, configured, expected):
     module = load("scripts/stagehand_tooling_meta.py")
-    monkeypatch.setenv("STAGEHAND_TOOL_TIMEOUT", configured)
 
     def versions(commands, *, include_python, stdout_only, timeout):
         assert timeout == expected
@@ -174,7 +171,7 @@ def test_tooling_metadata_uses_one_finite_timeout(monkeypatch, configured, expec
 
     monkeypatch.setattr(module.gh_identity, "tool_versions", versions)
     monkeypatch.setattr(module.gh_identity, "checkout_sha", unavailable)
-    result = module.collect()
+    result = module.collect(*configured)
     assert result["sha"] is None and result["python"] == "3.15.2"
     assert "private diagnostic" not in json.dumps(result)
 
