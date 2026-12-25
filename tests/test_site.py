@@ -6499,10 +6499,31 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     assert configured.count(b'data-ui-design-movable') == 1
     assert b'data-ui-design-region="status" data-ui-design-movable' in configured
     assert b'id="workbench-design-presets"' in configured
+    assert [(row["id"], row["vars"]["--ui-workbench-rail"]) for row in design["presets"]] == [
+        ("standard", "0px"), ("compact", "0px"), ("cards", "400px"),
+    ]
+    assert configured.count(b'<option value="cards"') == 1
+    assert design["default"] == "standard"
+    # The standard/compact design formulas are unchanged; the new rail adds layout only.
+    from copy import deepcopy
+    legacy = deepcopy(design)
+    legacy["presets"].pop()
+    for row in legacy["presets"]:
+        del row["vars"]["--ui-workbench-rail"]
+    previous = ui.workbench_static_assets(design_presets=legacy)
     assets = ui.workbench_static_assets(design_presets=design)
+    assert assets["studio.js"] == previous["studio.js"]
+    assert b'--ui-workbench-rail' not in previous["style.css"]
+    assert b'.slides-deck{flex:0 0 var(--ui-workbench-rail)' in assets["style.css"]
+    assert b'data-ui-design="cards"' in assets["style.css"]
     for name, content in assets.items():
         assert (active / name).read_bytes() == content
     assert (active / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
+    invalid_rail = source.replace("--ui-workbench-rail: 400px", "--ui-workbench-rail: 401px")
+    assert invalid_rail != source
+    with pytest.raises(ValueError, match="workbench design"):
+        studio.publish(office.parent, tmp_path / "invalid-rail", manuscript=invalid_rail)
+    assert not (tmp_path / "invalid-rail").exists()
     source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
     assert studio.slide_app(source) == (authored, None)
     output = tmp_path / "default"
