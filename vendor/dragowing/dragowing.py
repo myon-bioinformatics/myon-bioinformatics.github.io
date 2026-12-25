@@ -3121,7 +3121,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
                  layout=None, shell=None, edge_widths=None, node_size=None,
-                 legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None, text_halo=None):
+                 legend=None, legend_orientation=None, edge_opacity=None, edge_outline=None, text_halo=None,
+                 width=None, height=None, font_size=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -3151,8 +3152,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     its border the hue 20 % darker (1 px) and its inside a real alpha of the hue (edge_opacity, default .25), so any
     page (white, grey, black, a picture) shows through. One ring per edge and every ring turning the same way, so a
     head on its line, a loop's own overlap or two ribbons of a colour are filled once (no darker joints), and no
-    outline lies under a fill to muddy it. Widths are px on the static renderer's 700×500 canvas (as the label nudge
-    measures them); a browser drawing it larger scales ribbons and heads together. A narrower line is its own contour
+    outline lies under a fill to muddy it. Widths are px on the static renderer's declared native canvas (default
+    700×500, as the label nudge measures them); a CSS enlargement scales ribbons and heads together. A narrower line is its own contour
     (framed, it would read as two hairlines): no ring, its hue under its trace opacity (as unframed); a dashed line
     keeps its hue (the gaps pale it). 3D keeps the opaque underlay and the hue mixed toward white. The default for 2D
     edge_labels when neither edge_opacity nor edge_outline is given; an ink lighter than mid grey (a dark page) turns
@@ -3176,6 +3177,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Node IDs, input edge order and coordinates are retained; only drawing geometry changes.
     margin is an optional Plotly layout margin (l/r/t/b in nonnegative integer px).
     Omitted sides use renderer defaults; multiples of eight are recommended, not required.
+    For a declared 2D native rendering size, pass width/height (px, positive integers) and/or font_size
+    (px, 1..128) here, before placing edge labels and ribbons. Omitted dimensions use 700×500 and
+    12 px; the same dimensions and font are emitted in the layout. Rebuild for another native size;
+    CSS scaling or changing the layout after construction cannot re-run label placement. The declared
+    static view uses one fixed equal-unit range for its geometry, not a changed autorange after nudging.
+    Plotly uses the same range and text points but its font metrics/legend positioning can differ.
     📨 steps は2Dの「手順ごとに点が辺を進む」並び（パケット、受け渡し、信号など分野を問わない）:
     {from, to, text[, color]} の列。to は節点IDか、その列（同時に複数へ＝ブロードキャスト）。
     各 from→to は入力の辺（逆向きも可）でなければならず、点はその辺と同じ曲線を通る。辺は推論しない。
@@ -3184,6 +3191,13 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
             or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
         raise ValueError("margin needs l/r/t/b as nonnegative portable integer pixels")
+    declared_render = any(v is not None for v in (width, height, font_size))
+    if declared_render and (dims != 2
+            or any(v is not None and (type(v) is not int or not 1 <= v <= 2**53 - 1) for v in (width, height))
+            or font_size is not None and (type(font_size) is not int or not 1 <= font_size <= 128)):
+        raise ValueError("2D graph width/height must be positive integer pixels and font_size 1..128 px")
+    render_width, render_height = width or 700, height or 500
+    size = font_size or 12
     nodes, edges, index = _graph_inputs(nodes, edges, node_labels, dims)
     if edge_labels is not None:
         if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
@@ -3394,20 +3408,35 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             type=kind, mode="markers", name="殻", hoverinfo="skip",
             marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
             **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
-    if dims == 2 and (edge_labels is not None or bands):
-        # 📏 px per data unit on the static renderer's default 700×500 canvas, from this figure's margins, legend and
-        # autorange (5 % pad, equal x/y units): ribbons are drawn and labels nudged at their px sizes there
-        sv, size = static_svg(), 12
-        side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
-        if legend is not None and legend_orientation == "h":
-            side["b"] += 20 * len(sv._legend_rows([{"name": escape(e["label"])} for e in legend],
-                                                  700 - side["l"] - side["r"], size)) + 8
-        elif legend is not None:
-            side["r"] += max(sv._text_width(escape(e["label"]), size) for e in legend) + 40
+    if dims == 2 and (edge_labels is not None or bands or declared_render):
+        # 📏 px per data unit: use the declared native size, font, exact static legend reserves and equal units.
+        # No new renderer: the static renderer supplies both its legend and range mathematics.
+        sv = static_svg()
+        base_side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
+        side = dict(base_side)
+        items = [{"name": escape(e["label"])} for e in legend or ()]
+        if items and legend_orientation == "h":
+            side["b"] += sv._legend_bottom_margin(items, render_width - side["l"] - side["r"], size)
+        elif items:
+            side["r"] += sv._legend_right_margin(items, size)
         extent = [*(shell_points or ()), *points, *relation_points,
                   *(p for lines in line_groups.values() for p in zip(lines["x"], lines["y"]) if None not in p)]
-        spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*extent)]
-        k = min((700 - side["l"] - side["r"]) / spans[0], (500 - side["t"] - side["b"]) / spans[1])
+        pw, ph = render_width - side["l"] - side["r"], render_height - side["t"] - side["b"]
+        if declared_render:
+            # Keep marker/ribbon stroke extents within the clipping region, including when the
+            # normal 5% padding is just a few pixels. Later labels must not change its scale.
+            pad = max((node_size or 16) / 2 + 1, max(edge_widths or (3,)) / 2 + 3)
+            if pw <= 2 * pad or ph <= 2 * pad:
+                raise ValueError("graph dimensions leave no plot area after margins, legend and strokes")
+            ax = sv._Axis({}, [p[0] for p in extent], side["l"], side["l"] + pw, zero=False, pad=.05)
+            ay = sv._Axis({}, [p[1] for p in extent], side["t"] + ph, side["t"], zero=False, pad=.05)
+            k = min((pw - 2 * pad) / abs(ax.range[1] - ax.range[0]),
+                    (ph - 2 * pad) / abs(ay.range[1] - ay.range[0]))
+            ax.stretch(k)
+            ay.stretch(k)
+        else:
+            spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*extent)]
+            k = min(pw / spans[0], ph / spans[1])
     bodies = []   # 🎀 a ribbon's line as it was before its closed shape: the label nudge reads what it covers from it
     fade = (.45 if edge_labels is not None else 1) if edge_opacity is None else edge_opacity
     for (color, dash, width), lines in line_groups.items():
@@ -3471,13 +3500,20 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # 🏷️ Nudge only a label whose text box lands on a node, a node name, a line or arrowhead (its own included) or
         # another label: to the nearest clear spot along its own edge (t ± .05….2) and/or 8…40 px to either side,
         # where its own curve stays within 16 px and every other curve is ≥ 8 px farther; no clear spot, the least
-        # covered one; none better, it stays. Boxes are px on the static renderer's default 700×500 canvas from this
-        # figure's margins, legend and autorange (5 % pad, equal x/y units); text 12 px above its point (static_svg's
-        # metrics). The moved point is plain data, so Plotly and static_svg draw it at the same place.
+        # covered one; none better, it stays. Boxes use the declared geometry (legacy default 700×500 and 12 px);
+        # the moved data point feeds both Plotly and static_svg. Font metrics are still estimates, not DOM bounds.
 
-        def box(point, text, rise=12):
-            half = sv._text_width(text, size) / 2 + 1
-            return point[0] * k - half, -point[1] * k - rise - 5, point[0] * k + half, -point[1] * k - rise + 5
+        halo = 0
+        if declared_render:
+            halo = (2.25 if text_halo in (None, "auto") else
+                    .75 * ("none", "weak", "medium", "strong").index(text_halo))
+        half_height = size * .65 + halo if declared_render else 5
+        label_rise = sv._scatter_text_rise(0, size)
+
+        def box(point, text, rise=label_rise):
+            half = sv._text_width(text, size) / 2 + 1 + halo
+            return (point[0] * k - half, -point[1] * k - rise - half_height,
+                    point[0] * k + half, -point[1] * k - rise + half_height)
 
         def crosses(a, b, edge):
             # Liang–Barsky: px of segment a→b inside the box (already grown by the line's half width)
@@ -3504,31 +3540,48 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         curves = [[(p[0] * k, -p[1] * k) for p in route] for route in routes]
         dots = [(p[0] * k, -p[1] * k) for p in points]
         radius = (16 if node_size is None else node_size) / 2 + 1
-        # node names keep twice the room above and below (16 px), so a page drawing larger text still has them clear
-        # (above its marker as static_svg and plotly place it: the marker's radius / .8 + 1, plus .6 em)
-        rise = max(12, (16 if node_size is None else node_size) / 1.6 + 1 + .6 * size)
-        taken = [(x0, y0 - 8, x1, y1 + 8) for p, name in zip(points, display_labels) if name
-                 for x0, y0, x1, y1 in [box(p, name, rise)]]
+        # Legacy callers had only an approximate model, so keep its extra vertical margin.
+        rise = sv._scatter_text_rise(16 if node_size is None else node_size, size)
+        taken = [(x0, y0 - (0 if declared_render else 8), x1, y1 + (0 if declared_render else 8))
+                 for p, name in zip(points, display_labels) if name for x0, y0, x1, y1 in [box(p, name, rise)]]
+        if declared_render:
+            # Model coordinates are relative to data zero. Reserve the actual legend area and the SVG boundary;
+            # node names may still extend into declared margins, just as cliponaxis=False allows.
+            dx, dy = ax.pos(0), ay.pos(0)
+            bounds = (-dx, -dy, render_width - dx, render_height - dy)
+            if items and legend_orientation == "h":
+                taken.append((side["l"] - dx, render_height - (side["b"] - base_side["b"]) - dy,
+                              render_width - dx, render_height - dy))
+            elif items:
+                taken.append((render_width - side["r"] - dx, side["t"] - dy,
+                              render_width - dx, side["t"] + len(items) * sv._legend_row_height(size) - dy))
 
         def hits(edge):
             # px of line (grown by its half width, outline underlay included) under the text, and 64 for each node or
             # label it touches (labels keep an 8 px gap from one another)
             x0, y0, x1, y1 = edge
-            return (64 * sum((max(x0 - x, 0, x - x1) ** 2 + max(y0 - y, 0, y - y1) ** 2) < radius ** 2 for x, y in dots)
-                    + 64 * sum(x0 < o[2] + 8 and o[0] < x1 + 8 and y0 < o[3] + 8 and o[1] < y1 + 8 for o in taken)
-                    + sum(crosses(a, b, (x0 - w, y0 - w, x1 + w, y1 + w)) for w, a, b in segments))
+            outside = declared_render and (x0 < bounds[0] or y0 < bounds[1] or x1 > bounds[2] or y1 > bounds[3])
+            contacts = (sum((max(x0 - x, 0, x - x1) ** 2 + max(y0 - y, 0, y - y1) ** 2) < radius ** 2 for x, y in dots)
+                        + sum(x0 < o[2] + 8 and o[0] < x1 + 8 and y0 < o[3] + 8 and o[1] < y1 + 8 for o in taken))
+            coverage = sum(crosses(a, b, (x0 - w, y0 - w, x1 + w, y1 + w)) for w, a, b in segments)
+            # On a declared view, do not exchange a faded line overlap for a text/marker collision
+            # or clipping: the latter are ordered first. Keep the original scoring on legacy views.
+            return (int(outside), contacts, coverage) if declared_render else (0, 0, 64 * contacts + coverage)
+
+        def clear(score):
+            return score[:2] == (0, 0) and score[2] <= 8
 
         texts = [escape(v) for v in edge_labels]
         fixed = [hits(box(home, text)) for home, text in zip(relation_points, texts)]
         crowded = []
         for i, home in enumerate(relation_points):
             # a graze of a few px (a curve across a box corner) is no collision; a label that clears everything stays
-            if hits(box(home, texts[i])) <= 8:
+            if clear(hits(box(home, texts[i]))):
                 taken.append(box(home, texts[i]))
             else:
                 crowded.append(i)
         # The most covered label picks its spot first, so one that barely touches something cannot take it away.
-        for i in sorted(crowded, key=lambda i: -fixed[i]):
+        for i in sorted(crowded, key=lambda i: fixed[i], reverse=True):
             home, text = relation_points[i], texts[i]
             best, worst = home, hits(box(home, text))
             spots = []
@@ -3550,7 +3603,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 score = hits(edge)
                 if score < worst:
                     best, worst = spot, score
-                if score <= 8:
+                if clear(score):
                     break
             relation_points[i] = best
             taken.append(box(best, text))
@@ -3630,6 +3683,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         figure_layout["meta"] = meta
     if margin is not None:
         figure_layout["margin"] = dict(margin)
+    if declared_render:
+        figure_layout.update(width=render_width, height=render_height,
+                             margin={"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})})
+        figure_layout["font"]["size"] = size
     if dims == 2:
         # Graph labels may extend into caller-supplied margins. Axis clipping
         # remains on the edge traces; the SVG viewport still bounds the graph.
@@ -3642,6 +3699,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         # in the static SVG either, which does not read ``visible``.
         clear = {**hidden, "tickvals": [], "showgrid": False, "zeroline": False}
         figure_layout.update(xaxis=clear, yaxis={**clear, "scaleanchor": "x"})
+        if declared_render:
+            figure_layout["xaxis"] = {**clear, "range": list(ax.range)}
+            figure_layout["yaxis"]["range"] = list(ay.range)
     else:
         figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
     spec = {"data": traces, "layout": _clear(figure_layout)}
@@ -4000,22 +4060,34 @@ def figure_fence_spec(source: str) -> dict:
     return _ink(spec, ink)
 
 
-def figure_markdown(kind: str, **args) -> str:
-    """Portable dragowing-figure fence using the same constructor arguments."""
+def figure_markdown(kind: str, *, to: str = "json", **args) -> str:
+    """Portable dragowing-figure fence using the same constructor arguments, as JSON or 📜 TOON (``to="toon"``).
+
+    A TOON fence draws exactly what the JSON one draws: one whose numbers would not read back with the same text
+    (TOON writes 2.0 as 2) or that holds a line separator is refused.
+    """
     source = json.dumps({"kind": kind, "args": args}, ensure_ascii=False,
                         indent=2, allow_nan=False)
+    if to == "toon":   # 📜 Ironmate's dump_toon
+        json_structure, record = _json_structure(), json.loads(source)
+        source = json_structure.dump_toon(record).removesuffix("\n")
+        if (json.dumps(json_structure.parse_toon(source)) != json.dumps(record)
+                or any(char in source for char in ("\u0085", "\u2028", "\u2029"))):
+            raise ValueError("this figure does not read back the same from a TOON fence; write it as JSON")
+    elif to != "json":
+        raise ValueError("figure fence format is json or toon")
     figure_fence_spec(source)
     for char in ("\u0085", "\u2028", "\u2029"):
         source = source.replace(char, "\\u%04x" % ord(char))
     return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
 
 
-def ffss_series_markdown(records, experiment, *, x, y) -> str:
+def ffss_series_markdown(records, experiment, *, x, y, to="json") -> str:
     """Convert recorded numeric FFSS columns to existing rich Markdown fences.
 
     One series per selected run, in observed order. No simulation, sorting,
     interpolation, missing-value imputation, new fence type or HTML generation.
-    The caller selects the experiment and the recorded axes explicitly.
+    The caller selects the experiment and the recorded axes explicitly; ``to`` is the fences' json or 📜 toon.
     """
     if any(type(name) is not str or not name.strip() for name in (experiment, x, y)):
         raise ValueError("experiment and both column names are required")
@@ -4038,7 +4110,7 @@ def ffss_series_markdown(records, experiment, *, x, y) -> str:
                     raise ValueError(f"nonfinite or nonnumeric FFSS column: {eid}/{run}/{column}")
                 values[column].append(value)
         documents.append(figure_markdown("series", x=values[x], y=values[y],
-                                         name=run, title=f"{eid} / {run}", x_title=x, y_title=y))
+                                         name=run, title=f"{eid} / {run}", x_title=x, y_title=y, to=to))
     if not documents:
         raise ValueError(f"no FFSS runs for {experiment}")
     return "\n".join(documents)
@@ -5113,7 +5185,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("--to", choices=("json", "toon"), default="json",
-                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
+                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数・--markdown の図）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
     parser.add_argument("results", nargs="?",
                         help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
                              " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
@@ -5214,16 +5286,16 @@ def main(argv=None) -> int:
     counting = args.results == "-" or (
         args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
     ) or (args.results is None and bool(args.tag))
-    if args.to != "json" and (args.heatmap is None and not counting or any((args.markdown, args.csv, args.range_screen,
-                                                                              args.structure_graph, args.ffss))):
-        parser.error("--to toon は --heatmap と 🔢 要素数だけ")
+    if args.to != "json" and not args.markdown and (args.heatmap is None and not counting or any((
+            args.csv, args.range_screen, args.structure_graph, args.ffss))):
+        parser.error("--to toon は --heatmap・🔢 要素数・--markdown だけ")
     if args.markdown:
         if args.ffss is None or not args.ids or len(args.ids) != 1 or args.out is not None or args.no_svg:
             parser.error("--markdown requires --ffss, exactly one --id, and no --out or --no-svg")
         if any((args.csv, args.range_screen, args.structure_graph, args.heatmap, args.results)):
             parser.error("--markdown accepts only FFSS records")
         try:
-            sys.stdout.write(ffss_series_markdown(read_ffss(args.ffss), args.ids[0], x=args.x, y=args.y))
+            sys.stdout.write(ffss_series_markdown(read_ffss(args.ffss), args.ids[0], x=args.x, y=args.y, to=args.to))
         except (OSError, ValueError, KeyError) as exc:
             parser.exit(1, f"Cannot render FFSS Markdown: {exc}\n")
         return 0

@@ -666,6 +666,127 @@ def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
         expect(panel).to_be_visible()
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, width, theme):
+    """The handbook's design sketches are inert, with native frames navigation."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word'")
+    choose(page, COLOURS, theme)
+    article = page.locator("#rich-markdown-document")
+    expect(article).to_be_visible()
+    guide = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="会話を表示／ステータスバー"]'))
+    expect(guide).to_have_count(1)
+    figures = guide.locator(".aa-mock")
+    expect(figures.nth(0)).to_be_visible()
+    expect(figures.nth(0).locator(".aa-mock-statusbar")).to_have_count(1)
+    expect(figures.nth(0).locator(".aa-mock-appbar .aa-mock-avatar")).to_have_count(1)
+    expect(figures.nth(0).locator(".aa-mock-bubble .aa-mock-reaction")).to_contain_text("❤️")
+    expect(figures.nth(1)).to_be_hidden()
+    guide.get_by_role("radio").nth(1).click()
+    expect(figures.nth(0)).to_be_hidden()
+    expect(figures.nth(1)).to_be_visible()
+    expect(figures.nth(1)).to_contain_text("未送信の下書き")
+    progress_guide = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="キーボード表示／ステータスバー"]'))
+    progress = progress_guide.locator(".aa-mock")
+    expect(progress).to_have_count(2)
+    expect(progress.nth(0)).to_be_visible()
+    expect(progress.nth(1)).to_be_hidden()
+    expect(progress.nth(0)).to_contain_text("ABC")
+    expect(progress.nth(0)).not_to_contain_text("タスク")
+    progress_guide.get_by_role("radio").nth(1).click()
+    expect(progress.nth(0)).to_be_hidden()
+    expect(progress.nth(1)).to_be_visible()
+    expect(progress.nth(1)).to_contain_text("タスク")
+    expect(progress.nth(1)).not_to_contain_text("ABC")
+    for state in progress.all():
+        expect(state).to_contain_text("資料を確認中")
+        expect(state).to_contain_text("参照資料を整理して")
+        expect(state).to_contain_text("…")
+        expect(state).to_contain_text("■ 停止")
+    memo = article.locator('figure[aria-label^="観測メモの画面／"]')
+    expect(memo.locator(".aa-mock-card")).to_contain_text("合成例・未検証")
+    expect(memo.locator(".aa-mock-canvas")).to_contain_text("模式的な波形")
+    expect(memo.locator(".aa-mock-fab")).to_contain_text("記録を追加")
+    expect(memo.locator(".aa-mock-nav > span")).to_have_count(3)
+    reply = article.locator('figure[aria-label^="動画と返信コメントの見本／"]')
+    expect(reply).to_contain_text("上のコメントへの返信")
+    for figure in (figures.nth(1), progress.nth(1), reply, memo):
+        expect(figure).to_be_visible()
+        expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
+        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word'")
+    choose(page, COLOURS, theme)
+    article = page.locator("#rich-markdown-document")
+    for title, phrase in (
+        ("変更前・投影別に輝度計算する模式図", "多角度投影"),
+        ("変更後・共通輝度を投影へ渡す模式図", "共通輝度波形"),
+        ("流入・滞留・流出のモデル", "28台"),
+    ):
+        figure = article.locator("figure.ascii-artist-card-diagram").filter(has_text=title)
+        expect(figure).to_have_count(1)
+        expect(figure).to_be_visible()
+        expect(figure).to_contain_text(phrase)
+    tanks = article.locator("img.rich-studio-image[alt*='供給槽'][alt*='回収槽']")
+    expect(tanks).to_be_visible()
+    expect(tanks).to_have_js_property("naturalWidth", 380)
+    for title, phrase in (
+        ("波形と入力パネルの見本", "位相 50%"),
+        ("シミュレーションのカテゴリ選択案", "波動・熱伝導"),
+        ("シミュレーション共通操作案", "保存則・解析解との差"),
+        ("流入と通過上限の観測パネル", "84 = 56 + 28"),
+        ("画像編集の選択と共通操作案", "上のレイヤー"),
+        ("共通ヘッダー・成果物メニュー案", "画像・Base64"),
+    ):
+        figure = article.locator(f'figure.aa-mock[aria-label^="{title}／"]')
+        expect(figure).to_have_count(1)
+        expect(figure).to_be_visible()
+        expect(figure).to_contain_text(phrase)
+        expect(figure.locator("button,input,select,textarea,form,a,video,audio")).to_have_count(0)
+        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
+    """Select a mock panel, not the drawn controls of the real workshop."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("search", "未判定")):
+        page.goto(f"/tools/#{tool}")
+        page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+        choose(page, COLOURS, theme)
+        page.locator('.ui-chrome [data-menu="help"] > summary').click()
+        manual = page.locator(f"#{tool}-manual")
+        expect(manual).to_be_visible()
+        guide = manual.locator(".aa-guide")
+        panels = guide.locator(":scope > section")
+        steps = guide.get_by_role("radio")
+        expect(steps).to_have_count(2)
+        expect(panels.nth(0)).to_be_visible()
+        expect(panels.nth(1)).to_be_hidden()
+        steps.nth(1).click()
+        expect(panels.nth(0)).to_be_hidden()
+        expect(panels.nth(1)).to_be_visible()
+        expect(panels.nth(1)).to_contain_text(second_text)
+        expect(panels.nth(1).locator(".aa-mock")).to_be_visible()
+        expect(manual.locator(".aa-mock").locator("button,input,select,textarea,form,a")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.keyboard.press("Escape")
+        expect(manual).not_to_be_visible()
+        assert page.evaluate("uiViews.current") == tool
+    assert not errors, errors
+
+
 @pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),[A-Za-z]", SITE_READ("docs/site.md").partition("pages[")[2].partition("```")[0], re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the
@@ -696,6 +817,17 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
+    if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps",
+                "worlds", "chat", "motion", "listen-compose", "molecule", "search"}:
+        page.locator('.ui-chrome [data-menu="help"] > summary').click()
+        manual = view.locator(f"#{tool}-manual")
+        expect(manual).to_be_visible()
+        mocks = manual.locator(".aa-mock")
+        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "search"} else 1)
+        expect(mocks.first).to_be_visible()
+        expect(mocks.locator("button,input,select,textarea,form,a")).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(manual).not_to_be_visible()
     assert not errors, errors
 
 
@@ -2300,9 +2432,14 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert all(counts.values()), counts
     counts["math"] += 1
     counts["code.language-dragowing-figure"] = 1
-    typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
+    addition = ("\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
              "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
-    box.fill(typed)
+    typed = box.input_value() + addition
+    # Append using the actual editor instead of replacing its entire large manuscript.
+    # This keeps the same full preview/export coverage without a growing fill payload.
+    box.press("Control+End")
+    page.keyboard.insert_text(addition)
+    assert box.input_value() == typed
     expect(live).to_be_visible(timeout=180000)                    # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")

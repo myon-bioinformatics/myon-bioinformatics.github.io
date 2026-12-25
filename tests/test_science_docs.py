@@ -243,6 +243,91 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
             assert "実際の職員配置や保育の判断には使わないでください" in html
 
 
+
+def test_workshop_manual_mocks_are_readable_inert_explanations():
+    """Use the existing help sheet and provider; a mock must not replace the live app."""
+    import pysaiyanweboo as ui
+
+    cases = {
+        "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
+        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
+        "molecule": 1, "search": 2,
+    }
+    for tool, count in cases.items():
+        source = rich_markdown.read(f"docs/site.md#{tool}")
+        before = rich_markdown.app_named(source)
+        body, (manual, _hint) = rich_markdown.help_parts(ui, source, tool)
+        assert rich_markdown.app_named(body) == before == [tool], tool
+        assert '（モック）' not in body and 'class="aa-mock ' not in body, tool
+        sheet = manual["html"]
+        figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', sheet, re.S)
+        assert len(figures) == count and "language-toon" not in sheet, tool
+        assert all('role="img"' in figure and re.search(r'aria-label="[^"]+"', figure)
+                   and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
+                   for figure in figures), tool
+        assert sheet.count('class="aa-guide"') == (count > 1), tool
+        if tool == "slide-studio":
+            # The framed editor allows stylesheet hashes, not style attributes.
+            import ascii_artist as aa
+            assert not re.search(r'<[^>]+\sstyle=', sheet)
+            assert "<style>" not in sheet
+            assert aa.figure_css("ui-mock") in manual["css"]
+
+def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
+    source = rich_markdown.read(rich_markdown.SOURCE)
+    section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]
+    html = rich_markdown.render_fragment(section, build_time={})
+    figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
+    assert len(figures) == 5 and html.count('class="aa-guide"') == 2
+    for figure in figures:
+        assert 'role="img"' in figure and 'aria-label=' in figure
+        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
+    assert "data-mock-right" in figures[0] and "未送信の下書き" in figures[1]
+    assert "aa-mock-reaction" in figures[0] and "❤️" in figures[0]
+    for figure in figures[:4]:
+        assert "aa-mock-statusbar" in figure and "aa-mock-appbar" in figure and "aa-mock-avatar" in figure
+    for figure in figures[2:4]:
+        assert all(label in figure for label in ("資料を確認中", "参照資料を整理して", "…", "■ 停止"))
+    assert "ABC" in figures[2] and "タスク" not in figures[2]
+    assert "タスク" in figures[3] and "ABC" not in figures[3]
+    assert "上のコメントへの返信" in figures[4] and "03:10" in figures[4]
+    terminal = rich_markdown.render_terminal(section, color=False, width=70)
+    for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
+        assert label in terminal and label in html
+
+
+def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
+    source = rich_markdown.read(rich_markdown.SOURCE)
+    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
+    specs = [rich_markdown._toon_codec().loads(fence, strict=True)
+             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
+    outputs = {"scan", "region", "angles"}
+    assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs
+    assert {edge["target"] for edge in after["edges"] if edge["source"] == "luma"} == outputs
+    desire = [node["label"] for node in before["nodes"]]
+    assert desire.count("輝度計算") == 3
+    assert [node["label"] for node in after["nodes"]].count("共通輝度波形") == 1
+    amounts = {node["id"]: int(node["note"].removesuffix("台")) for node in queue["nodes"]}
+    assert amounts == {"in": 6 * 14, "queue": (6 - 4) * 14, "out": 4 * 14}
+    assert amounts["in"] == amounts["queue"] + amounts["out"]
+    assert round(100 * amounts["out"] / amounts["in"]) == 67
+    scene = next(spec["scene"] for spec in specs if "scene" in spec)
+    assert [layer["h"] for layer in scene["layers"] if layer["id"].startswith("water")] == [78, 43, 20]
+    html = rich_markdown.render_fragment(section, build_time={})
+    assert "language-toon" not in html and "rich-fence-error" not in html
+    assert html.count('class="ascii-artist-card-diagram"') == 3
+    assert html.count('class="rich-studio-image"') == 1
+    figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
+    assert len(figures) == 6
+    for figure in figures:
+        assert 'role="img"' in figure and 'aria-label=' in figure
+        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|video|audio)\b', figure)
+    terminal = rich_markdown.render_terminal(section, color=False, width=80)
+    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "位相 50%", "28台", "約67%", "上のレイヤー", "成果物メニュー案"):
+        assert label in terminal and label in html
+
+
 def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
     """📗 The handbook is the whole list: every figure ascii_artist and DRAgoWing name, every PySaiyanWeBoo page block and
     tool-screen pattern, and every fence language the build draws is written in it (as a fence's key or in backticks), so a part
@@ -317,6 +402,21 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
         fields |= {kind, *required, *optional}
     assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ ascii_artist の図"])
+    # A global union would miss a field documented under the wrong part.
+    mock_table = tables["✏️ ascii_artist の図"].split("`ui-mock` の `parts` は", 1)[1].split("`grid` は", 1)[0]
+    mock_rows = {}
+    for line in mock_table.splitlines():
+        if not line.startswith("| `") or line.startswith("| `kind` |"):
+            continue
+        _, kind, required, optional, _ = line.split("|")
+        for name in ticked(kind):
+            mock_rows[name] = (ticked(required), ticked(optional))
+    assert set(mock_rows) == set(aa._MOCK_PART_FIELDS)
+    for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
+        documented_required, documented_optional = mock_rows[kind]
+        top_level = set(required) | set(optional)
+        assert documented_required & top_level == set(required), kind
+        assert documented_optional & top_level == set(optional), kind
 
     rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
     assert set(rows) == set(dragowing.FIGURE_KINDS)

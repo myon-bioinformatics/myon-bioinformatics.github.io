@@ -3442,7 +3442,7 @@ CHAT_INDEX = {'schema': 'chat-index/1', 'owner': 'myon-bioinformatics',
               'commits': {'onto': 'a' * 40, 'Aoi': 'b' * 40, 'TaxOntOy': 'c' * 40, 'OnTautoLogy': 'd' * 40},
               'files': [['onto', 'docs/graph.json', 120], ['Aoi', 'cycles/c001/outputs/allocation.jsonl', 80],
                         ['Aoi', 'cycles/c003/units.jsonl', 40 * 1024 ** 2], ['TaxOntOy', 'package.json', 30],
-                        ['TaxOntOy', 'otl-relations.json', 64], ['OnTautoLogy', 'examples/concepts.jsonl', 900]],
+                        ['TaxOntOy', 'otl-relations.toon', 64], ['OnTautoLogy', 'examples/concepts.jsonl', 900]],
               'scan_errors': {},
               'repos': {'onto': 'ONTO: an index linking ontology-related repositories', 'Aoi': 'Hypothesis-driven baseball analytics.',
                         'TaxOntOy': 'TaxOntOy: Taxonomy × Ontology', 'OnTautoLogy': 'Stdlib-only Python graphlib knowledge graph.'}}
@@ -3466,7 +3466,9 @@ def _concept_jsonl(*documents):
 
 CHAT_RAW = {'onto/docs/graph.json': json.dumps({'schema': 'graph/1', 'nodes': [{'id': 'a'}, {'id': 'b'}], 'edges': [['a', 'b']]}),
             'OnTautoLogy/examples/concepts.jsonl': _concept_jsonl(('concepts-20261115', CHAT_CONCEPTS)),
-            'Aoi/cycles/c001/outputs/allocation.jsonl': '{"team": "d", "z": -0.7}\n{"team": "s", "z": 0.2}\n'}
+            'Aoi/cycles/c001/outputs/allocation.jsonl': '{"team": "d", "z": -0.7}\n{"team": "s", "z": 0.2}\n',
+            'TaxOntOy/otl-relations.toon': 'schema: taxontoy-relations/3\nconcepts:\n  narrower: hierarchy\n  similarTo: similarity\n'
+                                           'edges[2]{from,to}:\n  a,b\n  b,c\n'}
 
 
 def _chat_fetch(url):
@@ -3677,10 +3679,11 @@ def test_chat_typos_get_what_cli_args_suggests():
     assert not CHAT.respond('/show --kind x', index={}).startswith('❓')     # /show reads its rest as written
 
 
-def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
-    """🔎👀 /find (and plain words) search every recorded repository; /show reads the file at its commit into tables."""
+def test_chat_finds_and_shows_json_jsonl_and_toon_across_repositories():
+    """🔎👀 /find (and plain words) search every recorded repository; /show reads the file at its commit into tables,
+    a TOON file through Ironmate's parse_toon into the same tables as its JSON would make."""
     found = CHAT.respond('onto', index=CHAT_INDEX)
-    assert 'docs/graph.json' in found and 'otl-relations.json' in found and '/blob/' + 'a' * 40 in found
+    assert 'docs/graph.json' in found and 'otl-relations.toon' in found and '/blob/' + 'a' * 40 in found
     assert CHAT.kinds_of('TaxOntOy', 'package.json') == ['onto', 'config'] and CHAT.kinds_of('Aoi', 'x/units.jsonl') == ['jsonl']
     assert [path for _, path, _ in CHAT.find(CHAT_INDEX, kind='jsonl')] == ['examples/concepts.jsonl', 'cycles/c003/units.jsonl', 'cycles/c001/outputs/allocation.jsonl']
     assert 'Aoi' in CHAT.respond('Aoi jsonl', index=CHAT_INDEX) and 'onto' not in CHAT.respond('/find --repo Aoi', index=CHAT_INDEX).split('|', 5)[-1]
@@ -3688,6 +3691,11 @@ def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
     assert '🧬 nodes **2**' in graph and '🧬 edges **1**' in graph and '`schema`' in graph
     jsonl = CHAT.respond('/show Aoi/cycles/c001/outputs/allocation.jsonl', index=CHAT_INDEX, fetch=_chat_fetch)
     assert '🧾 行 **2**' in jsonl and '| team | z |' in jsonl
+    toon = CHAT.respond('/show TaxOntOy/otl-relations.toon', index=CHAT_INDEX, fetch=_chat_fetch)
+    as_json = CHAT.summarize('otl-relations.json', json.dumps(CHAT.toon.parse_toon(CHAT_RAW['TaxOntOy/otl-relations.toon'])))
+    assert toon.endswith(as_json) and '🧬 edges **2**' in toon and '`concepts`' in toon
+    assert CHAT.kinds_of('TaxOntOy', 'otl-relations.toon') == ['onto']
+    assert CHAT.summarize('x.toon', 'a[2]: 1').startswith('⚠️ TOON として読めない')
     assert '🐘' in CHAT.respond('/show Aoi/cycles/c003/units.jsonl', index=CHAT_INDEX, fetch=lambda url: pytest.fail(url))
     assert '❓ 記録にない' in CHAT.respond('/show Aoi/nope.json', index=CHAT_INDEX)
     assert '⏸' in CHAT.respond('onto', index={}) and '⏸' in CHAT.respond('/mcp', index={})
@@ -3888,7 +3896,7 @@ def test_chat_ask_stands_on_readme_summaries_concepts_and_files():
     assert ('関係しそうなリポジトリ（README の要約）:\n- OnTautoLogy（OTL）: Stdlib-only Python graphlib knowledge graph.\n'
             '- Aoi: Hypothesis-driven baseball analytics.\n- TaxOntOy（TOO）: TaxOntOy: Taxonomy × Ontology\n') in content   # OTL is in its file
     assert '- ギター: 弦楽器・楽器 のうち、6弦標準 のもの（似たもの: ウクレレ・バイオリン・ベース）' in content
-    assert 'リポジトリ: Aoi, OnTautoLogy, onto, TaxOntOy' in content and '記録にあるファイル: TaxOntOy/otl-relations.json' in content
+    assert 'リポジトリ: Aoi, OnTautoLogy, onto, TaxOntOy' in content and '記録にあるファイル: TaxOntOy/otl-relations.toon' in content
     found = CHAT.grounding('マリオとルイージの違い、オントロジーの台帳はどこ？', CHAT_INDEX, _chat_fetch)
     assert found['concepts'] == ['🍄 マリオ: ゲームキャラクター・帽子 のうち、兄 のもの（似たもの: ルイージ）',
                                  '👻 ルイージ: ゲームキャラクター・帽子 のうち、弟 のもの（似たもの: マリオ）']
@@ -4280,6 +4288,7 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report
+    assert 'data-ui-report data-chrome-private data-chrome-no-export' in report
     assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
     assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
@@ -4309,7 +4318,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     (root / 'api').mkdir(parents=True)
     names = ('TalkCompress', 'MAKIMONO', 'onto', 'Empty', 'BrokenHead', 'BrokenTree', 'InvalidTree')
     (root / 'api/repos.json').write_text(json.dumps({'repos': [{'name': n, **({'description': '', 'readmeSummary': '📘 [Guide](https://x.test/)  for  ' + 'x' * 200} if n == 'onto' else {})} for n in names] + [{'name': 'Old', 'archived': True}]}))
-    trees = {'onto': [('docs/graph.json', 120), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
+    trees = {'onto': [('docs/graph.json', 120), ('docs/graph.toon', 60), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
              'MAKIMONO': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
     requests = []
 
@@ -4347,11 +4356,12 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [(name, phase) for name in names if name != 'BrokenHead'
                         for phase in ('commit', 'tree')]
-    assert lines == [f'💬 4 repositories · 4 JSON/JSONL · 🔌 MAKIMONO ✅ {CHAT.LAB_COMMIT[:7]} · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
+    assert lines == [f'💬 4 repositories · 5 JSON/JSONL/TOON · 🔌 MAKIMONO ✅ {CHAT.LAB_COMMIT[:7]} · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
                      '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: Error']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['MAKIMONO', 'fixtures/other.json'],
-                                                   ['MAKIMONO', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
+                                                   ['MAKIMONO', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json'],
+                                                   ['onto', 'docs/graph.toon']]
     assert 'tools' not in index and set(index['commits']) == set(names[:4])
     assert index['lab_commit'] == CHAT.LAB_COMMIT
     assert index['commits']['MAKIMONO'] != index['lab_commit']
@@ -4382,6 +4392,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
+                       'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
@@ -4635,6 +4646,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             ]})
             page.evaluate("(value) => localStorage.setItem('ui-chat:tools-chat', value)", old_history)
             page.locator('[data-report-input]').fill(report_xml)
+            page.locator('[data-report-input]').blur()  # change event: do not enter the common clipboard history
+            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL'))")
             assert page.evaluate('globalThis.sharedReportPayloads') == []
             assert not header.evaluate('(e) => e.open')
             header.locator(':scope > summary').click()
@@ -4649,6 +4662,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert header.locator('[data-chat-export]').count() == 0
             assert page.evaluate("Object.keys(localStorage).filter(key => key.startsWith('ui-chat:'))") == ['ui-chat:tools-chat']
             assert page.evaluate("localStorage.getItem('ui-chat:tools-chat')") == old_history
+            assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('RAW_SUITE_SENTINEL') && !v.includes('MESSAGE_SENTINEL') && !v.includes('TestTimeout'))")
             assert page.evaluate('globalThis.sharedReportPayloads') == [{
                 'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
