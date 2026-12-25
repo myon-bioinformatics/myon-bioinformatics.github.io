@@ -38,7 +38,7 @@ Live browser/model operations must receive credentials through GitHub Actions se
 - metadata exists for reproducibility and diagnosis, not freshness enforcement,
 - `sha: null` means the Git SHA probe could not be observed in that environment; it is diagnostic information, not proof that the repository state is invalid.
 
-Command probes default to a 10 second timeout. Slow environments can override it with `STAGEHAND_TOOL_TIMEOUT`.
+Each command probe times out after 10 seconds (`collect(timeout=…)` when called from Python).
 
 If Node and Python compatibility requirements diverge later, document that explicitly as a compatibility matrix here rather than assuming they must remain identical.
 
