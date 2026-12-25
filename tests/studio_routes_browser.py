@@ -300,7 +300,8 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
                 if (el.tagName !== "INPUT" || el.type !== "file" || window.workbenchFixtureChanges.length >= 4) return;
                 window.workbenchFixtureChanges.push({
                     id: el.id, action: el.dataset.uiFile || "",
-                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size}))
+                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size,
+                                                                         sameRealmBlob: f instanceof Blob}))
                 });
             }, true);
         }""")
@@ -334,6 +335,16 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
                 state = {"inspection_error": str(inspection_error)[:240]}
             raise AssertionError(f"Native PNG import did not settle: chooser={chooser_trace!r}, "
                                  f"frame={state!r}, page_errors={page_errors!r}") from error
+        assert chooser_trace["action"] == "image" and chooser_trace["inToolbar"] and chooser_trace["inFrame"]
+        imported = studio.evaluate("window.workbenchFixtureChanges.at(-1)")
+        assert imported["action"] == "image" and len(imported["files"]) == 1
+        assert {k: imported["files"][0][k] for k in ("name", "type", "size")} == {
+            "name": "fixture.png", "type": "image/png", "size": 81,
+        }
+        assert len(_fixture_png()) == 81
+        status = studio.locator("#slides-status")
+        expect(status).to_have_attribute("data-error", "false")
+        assert "text is not iterable" not in status.inner_text()
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Design fixture")
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
@@ -368,6 +379,7 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
             layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
         assert studio.evaluate("IronmateSlideStudio.deck") == before
         expect(choice).to_have_value("compact")
+        assert not any("text is not iterable" in error for error in page_errors), page_errors
     finally:
         page.context.close()
 
@@ -2964,6 +2976,15 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("sfx")
         color.fill("#386641")  # an empty lane's authored look is still part of the plan
         saved = save_plan(page)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if not settings.evaluate("el=>el.open"):
+            settings.locator("> summary").click()
+        settings.locator('[data-chrome-choice="motion-design"]').select_option("editing")
+        expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
+        settings.locator("> summary").click()
+        assert save_plan(page) == saved  # same actual TOON payload with the alternate design
+        expect(slot).to_have_value("sfx")
+        expect(color).to_have_value("#386641")
         assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:

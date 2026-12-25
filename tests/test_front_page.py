@@ -1514,6 +1514,24 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     concepts.fill("遅延\n未実行")
     page.locator("#search-evidence").click()
     page.wait_for_function("typeof window.releaseEvidence === 'function'")
+    # Switching complete designs with a real pending lookup must not restart or cancel that lookup.
+    root = page.locator("#search-workshop")
+    page.evaluate("""() => { window.searchDesignNodes = ["search-text", "search-concepts", "search-evidence-list", "search-image",
+        "search-list", "search-lines", "search-toon"].map(id => document.getElementById(id)); }""")
+    pending_terms = page.evaluate("window.evidenceTerms")
+    for theme in ("github-like", "modern"):
+        choose(page, COLOURS, theme)
+        for preset, gap in (("compact", "8px"), ("standard", "12px")):
+            choose(page, '[data-chrome-choice="search-design"]', preset)
+            expect(root).to_have_attribute("data-ui-design", preset)
+            assert root.locator("[data-ui-design-workspace]").evaluate("el => getComputedStyle(el).gap") == gap
+            assert page.evaluate("""() => window.searchDesignNodes.every((node,i) => node === document.getElementById(
+                ["search-text","search-concepts","search-evidence-list","search-image","search-list","search-lines","search-toon"][i]))""")
+            assert concepts.input_value() == "遅延\n未実行" and page.locator("#search-evidence").is_disabled()
+            assert page.evaluate("window.evidenceTerms") == pending_terms
+            assert page.locator("#search-evidence").get_attribute("data-ui-operation-state") == "doing"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     bell.locator("summary").click()
     expect(overview).to_contain_text("🔄 多角的判断工房：根拠検索 · 0 / 2")
     bell.locator("summary").click()
@@ -2958,6 +2976,11 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     cam.hold(800)
     assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
     assert page.is_checked("#gif-names")                                                         # 🏷 the headings under the frames
+    choose(page,'[data-chrome-choice="motion-design"]',"editing")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
+    assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
+    assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500","2500","2500"]
     page.locator("#gif-make").scroll_into_view_if_needed()
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 3")
@@ -3167,7 +3190,8 @@ def select_mode(page, mode):
     expect(page.locator("body")).to_have_attribute("data-view-mode", mode)
 
 
-@pytest.mark.parametrize("width, theme", [(320, "github-like"), (1280, "modern")])   # each width once, each theme once
+@pytest.mark.parametrize("width", (320,1280))
+@pytest.mark.parametrize("theme", ("github-like","modern"))
 def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, theme):
     page.set_viewport_size({"width": width, "height": 800})
     page.goto("/tools/#motion")
@@ -3195,6 +3219,46 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")
+    root = page.locator('[data-ui-design-scope="motion"]')
+    local = root.locator("#motion-design-choice")
+    workspace = root.locator("[data-video-workspace]")
+    speech = root.locator("#video-speech")
+    expect(local).to_be_hidden()
+    expect(root).to_have_attribute("data-ui-design","standard")
+    speech.focus()
+    speech.press("Tab")
+    page.evaluate("window.motionTab=document.activeElement")
+    speech.focus()
+    speech.press("Control+End")
+    original = speech.input_value()
+    page.keyboard.insert_text(" ")
+    expect(speech).to_have_value(original+" ")
+    expect(timeline).to_have_attribute("data-duration-us","2400000")
+    selection = speech.evaluate("""el=>{el.setSelectionRange(1,3); window.motionBlur=0;
+      el.addEventListener('blur',()=>window.motionBlur++);return [el.selectionStart,el.selectionEnd];}""")
+    page.evaluate("""()=>{window.motionNodes=Object.fromEntries(['video-speech','motion-script','video-stage','video-canvas','video-frame','video-timeline','gif-files'].map(id=>[id,document.getElementById(id)]));}""")
+    for design, label, gap in (("editing","再生","16px"),("standard","▶ 再生","12px")):
+        local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+        expect(root).to_have_attribute("data-ui-design",design)
+        expect(root.locator("#video-play")).to_have_text(label)
+        expect(root.locator("#video-play")).to_have_attribute("aria-label","▶ 再生")
+        expect(page.locator('[data-chrome-choice="motion-design"]')).to_have_value(design)
+        assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == ["preview","tracks"]
+        assert workspace.evaluate("el=>getComputedStyle(el).gap") == gap
+        assert speech.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+        assert speech.evaluate("el=>document.activeElement===el && window.motionBlur===0")
+        assert page.evaluate("Object.entries(window.motionNodes).every(([id,node])=>node===document.getElementById(id))")
+        expect(speech).to_have_value(original+" ")
+        expect(timeline).to_have_attribute("data-position-us","0")
+        if design == "editing" and width >= 901:
+            assert root.locator("[data-video-tracks]").bounding_box()["width"] > root.locator("[data-video-preview]").bounding_box()["width"] * 1.4
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    speech.press("Control+z")
+    expect(speech).to_have_value(original)
+    local.evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    speech.press("Tab")
+    assert page.evaluate("document.activeElement===window.motionTab")
+    local.evaluate("el=>{el.value='standard';el.dispatchEvent(new Event('input',{bubbles:true}))}")
     if (theme, width) == ("modern", 1280):
         page.evaluate("""if ("speechSynthesis" in window) Object.defineProperty(speechSynthesis, "speak", {
             configurable: true, value() { throw new Error("speech unavailable"); }
@@ -3210,6 +3274,15 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     plan = json.loads(layer.inner_text())
     assert plan["duration_us"] == 2_400_000
     assert [clip["text"] for clip in plan["speech"]] == ["hello", "world"]
+    current = timeline.locator("[aria-current=time]").evaluate_all("es=>es.map(e=>e.dataset.clip)")
+    choose(page,'[data-chrome-choice="motion-design"]',"editing")
+    menu.locator("> summary").click()
+    expect(root).to_have_attribute("data-ui-design","editing")
+    expect(timeline).to_have_attribute("data-position-us","2400000")
+    expect(timeline).to_have_attribute("data-duration-us","2400000")
+    assert timeline.locator("[aria-current=time]").evaluate_all("es=>es.map(e=>e.dataset.clip)") == current
+    assert json.loads(layer.inner_text()) == plan
+    assert page.evaluate("Object.entries(window.motionNodes).every(([id,node])=>node===document.getElementById(id))")
     page.locator("#video-stop").click()
     expect(page.locator("#video-status")).to_have_text("停止しました。")
     expect(timeline).to_have_attribute("data-position-us", "0")

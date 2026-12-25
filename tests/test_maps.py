@@ -354,3 +354,96 @@ def test_the_header_spell_restores_only_current_settings(site, browser):
         assert not {'web-ui-theme', 'web-ui-labels'} & exported['📜'].keys()
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "modern"])
+def test_maps_design_preserves_live_place_and_pin(site, browser, width, theme):
+    from test_front_page import choose, COLOURS
+
+    context = browser.new_context(viewport={"width": width, "height": 800},
+                                  permissions=["clipboard-read", "clipboard-write"])
+    page = context.new_page()
+    try:
+        page.goto(site[1] + "/tools/#maps")
+        choose(page, COLOURS, theme)
+        clip(page, False, '#tools-chrome [data-menu="settings"]')
+        root = page.locator('[data-ui-design-scope="maps"]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#maps-design-choice")).to_be_hidden()
+        page.locator(MAP + '[data-place]').select_option("nagoya-station")
+        radio(page, 350).check()
+        page.locator(MAP + '[data-pin]').click()
+        original_formats = formats(page)
+        page.evaluate("""() => {window.mapDesignBefore = {
+            map: document.querySelector('#map'), input: document.querySelector('#map [data-lat]'),
+            pins: document.querySelector('#map [data-pins-list]')};}""")
+        for preset in ("reading", "standard", "reading"):
+            choose(page, '[data-chrome-choice="maps-design"]', preset)
+            clip(page, False, '#tools-chrome [data-menu="settings"]')
+            expect(root).to_have_attribute("data-ui-design", preset)
+            expect(root.locator("#maps-design-choice")).to_have_value(preset)
+            assert page.evaluate("""() => {const before=window.mapDesignBefore;
+              return before.map===document.querySelector('#map') &&
+              before.input===document.querySelector('#map [data-lat]') &&
+              before.pins===document.querySelector('#map [data-pins-list]');}""")
+            expect(page.locator(MAP + '[data-name]')).to_have_value("名古屋駅")
+            expect(radio(page, 350)).to_be_checked()
+            expect(page.locator(MAP + "[data-pins-list] li")).to_have_count(1)
+            assert formats(page) == original_formats
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            result = page.locator(MAP + ".ui-coord-result").bounding_box()
+            inputs = page.locator(MAP + ".ui-coord-workspace > div").first.bounding_box()
+            if preset == "reading" or width == 320:
+                assert result["y"] >= inputs["y"] + inputs["height"] - 1
+            else:
+                assert result["x"] >= inputs["x"] + inputs["width"] - 1
+        side = clip(page, menu=SHARE)
+        side.get_by_role("button", name="📋 地点リンク", exact=True).click()
+        shared = page.evaluate("navigator.clipboard.readText()")
+        assert parse_qs(urlsplit(shared).query)["radius_m"] == ["350"]
+        page.reload()
+        expect(root).to_have_attribute("data-ui-design", "reading")
+        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text("名古屋駅")
+        page.locator(MAP + '[data-pins-list] button').first.click()
+        assert formats(page) == original_formats
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "modern"])
+def test_world_design_switch_keeps_city_and_sheet(site, browser, width, theme):
+    from test_front_page import choose, COLOURS
+
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    try:
+        page.goto(site[1] + "/tools/#cities-spot-tokyo-kanda")
+        choose(page, COLOURS, theme)
+        clip(page, False, '#tools-chrome [data-menu="settings"]')
+        root = page.locator('[data-ui-design-scope="worlds"]')
+        shell = root.locator('[data-world-shell]')
+        expect(shell).to_have_attribute("data-world-route", "tokyo")
+        page.locator('#cities-map .ui-world-pick-grid [data-emoji]').first.click()
+        sheet = page.locator('#cities-spot-tokyo-kanda')
+        expect(sheet).to_be_visible()
+        before = page.evaluate("""() => {const shell=document.querySelector('[data-world-shell]');
+            window.worldDesignBefore={shell,player:shell.player,city:document.querySelector('#cities-map'),
+            sheet:document.querySelector('#cities-spot-tokyo-kanda')};
+            return document.querySelector('[data-player-stats]').textContent;}""")
+        for preset in ("reading", "standard"):
+            choose(page, '[data-chrome-choice="worlds-design"]', preset)
+            clip(page, False, '#tools-chrome [data-menu="settings"]')
+            expect(root).to_have_attribute("data-ui-design", preset)
+            expect(shell).to_have_attribute("data-world-route", "tokyo")
+            expect(sheet).to_be_visible()
+            assert page.evaluate("""() => {const old=window.worldDesignBefore;
+              return old.shell===document.querySelector('[data-world-shell]') &&
+              old.player===old.shell.player && old.city===document.querySelector('#cities-map') &&
+              old.sheet===document.querySelector('#cities-spot-tokyo-kanda');}""")
+            assert page.locator('[data-player-stats]').text_content() == before
+        sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
+        expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
+        expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
+    finally:
+        page.close()
