@@ -9,7 +9,8 @@ from pathlib import Path
 
 from markdown import heading
 from ontautology import check
-from world import detective_clue_profile, detective_garden, detective_garden_step, example_data, world_validate
+from pysaiyanweboo import counter_garden
+from world import detective_clue_profile, example_data, garden_step, world_validate
 from scripts.cli_support import toon   # 📜 Ironmate's TOON reader and writer (world.py puts the repository root on sys.path)
 
 
@@ -43,12 +44,12 @@ def build(spec, observations=None):
     edge(guide, "explains", goal)
     steps, value = [], 0
     for profile in profiles:
-        step = detective_garden_step(value, profile["garden_step"])
+        step = garden_step(value, profile["garden_step"])
         steps.append(step)
         value += step
     limits = {"clue": len(props), "boss_clue": sum(p["boss"] for p in profiles),
               "quiz": len({q["prompt"] for q in d["quizzes"]}) if any(n.get("quiz") for n in d["nodes"]) else 0,
-              "garden": len(detective_garden(d["seed"], steps)["cells"])}
+              "garden": len(counter_garden(d["seed"], steps)["cells"])}
     for kind in ("drop", "chest", "npc"):
         limits["talk" if kind == "npc" else kind] = sum(n["kind"] == kind for n in d["nodes"])
     if not any(n["kind"] == "stand" or n.get("refill") for n in d["nodes"]):

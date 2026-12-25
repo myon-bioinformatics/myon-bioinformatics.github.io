@@ -1930,7 +1930,7 @@ class OverworldRpgTests(unittest.TestCase):
         import shutil
         import subprocess
         for seed in (0, 1, 20261126, 0xFFFFFFFF):
-            self.assertEqual(W.rpg_next_seed(seed), W.play_random(seed))
+            self.assertEqual(W.next_seed(seed), W.play_random(seed))
         self.assertTrue(W.rpg_orb_effect(0)["idle"])
         self.assertEqual(W.rpg_orb_effect(10)["orbs"], list(W.COUNTER_ATTACK_ORBS) + [W.COUNTER_ATTACK_ORBS[0]])
         self.assertEqual(W.rpg_orb_effect(4, heal=True)["label"], "💚 Heal 4")
@@ -1952,7 +1952,7 @@ class OverworldRpgTests(unittest.TestCase):
         )
         res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
         data = json.loads(res.stdout)
-        self.assertEqual(data["seeds"], [W.rpg_next_seed(s) for s in (0, 1, 20261126, 0xFFFFFFFF)])
+        self.assertEqual(data["seeds"], [W.next_seed(s) for s in (0, 1, 20261126, 0xFFFFFFFF)])
         self.assertEqual(data["orbs"], [W.rpg_orb_effect(0), W.rpg_orb_effect(10), W.rpg_orb_effect(4, heal=True)])
         self.assertEqual(data["levels"], [W.rpg_level_for_exp(e) for e in (0, 29, 30, 75, 9999)])
         self.assertEqual(data["dmg"], [W.rpg_damage(10, 2, 123456), W.rpg_damage(10, 2, 123456, mult_pct=160, guarding=True)])
@@ -2225,7 +2225,7 @@ class FakeParisRescueTests(unittest.TestCase):
 
     def test_node_rescue_parity_matches_python_and_pysaiyanweboo_oracles(self):
         for seed in (0, 1, 20261127, 0xFFFFFFFF):
-            self.assertEqual(W.rescue_next_seed(seed), W.play_random(seed))
+            self.assertEqual(W.next_seed(seed), W.play_random(seed))
         self.assertTrue(W.rescue_orb_effect(0)["idle"])
         self.assertEqual(W.rescue_orb_effect(8, cool=True)["label"], "💦 冷却 8")
         self.assertEqual(W.rescue_rank_for_exp(0)["level"], 1)
@@ -2237,24 +2237,24 @@ class FakeParisRescueTests(unittest.TestCase):
         pure_js = W.WORLD_RADAR_JS + W.WORLD_RESCUE_JS.replace("bindRescueWorlds();\n", "")
         probe = (
             pure_js
-            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => rescueRandomWord(s));\n'
+            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => worldRandomWord(s));\n'
             + 'const orbs = [rescueOrbEffect(0), rescueOrbEffect(8, true), rescueOrbEffect(6, false)];\n'
             + 'const ranks = [0, 34, 35, 90, 600, 9999].map(e => rescueRankForExp(e));\n'
             + 'const fires = [rescueFireProfile(0, 20, 4), rescueFireProfile(24, 21, 31)];\n'
             + 'const splash = [rescueSplash(8, 123456), rescueSplash(14, 654321, {multPct: 180})];\n'
             + 'const flare = [rescueFlareHit(7, 2, 112233), rescueFlareHit(11, 4, 334455, {guarding: true})];\n'
-            + 'const garden = rescueGarden(20261127, [5, 5, 5, 5, 5]);\n'
+            + 'const garden = worldGarden(20261127, [5, 5, 5, 5, 5]);\n'
             + 'console.log(JSON.stringify({seeds, orbs, ranks, fires, splash, flare, garden}));\n'
         )
         res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
         data = json.loads(res.stdout)
-        self.assertEqual(data["seeds"], [W.rescue_next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
+        self.assertEqual(data["seeds"], [W.next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
         self.assertEqual(data["orbs"], [W.rescue_orb_effect(0), W.rescue_orb_effect(8, cool=True), W.rescue_orb_effect(6, cool=False)])
         self.assertEqual(data["ranks"], [W.rescue_rank_for_exp(e) for e in (0, 34, 35, 90, 600, 9999)])
         self.assertEqual(data["fires"], [W.rescue_fire_profile(0, 20, 4), W.rescue_fire_profile(24, 21, 31)])
         self.assertEqual(data["splash"], [W.rescue_splash(8, 123456), W.rescue_splash(14, 654321, mult_pct=180)])
         self.assertEqual(data["flare"], [W.rescue_flare_hit(7, 2, 112233), W.rescue_flare_hit(11, 4, 334455, guarding=True)])
-        self.assertEqual(data["garden"], W.rescue_garden(20261127, [5, 5, 5, 5, 5]))
+        self.assertEqual(data["garden"], W.counter_garden(20261127, [5, 5, 5, 5, 5]))
 
     def test_world_rescue_script_has_no_forbidden_tokens_and_school_is_untouched(self):
         for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
@@ -2308,8 +2308,7 @@ class OsakaDetectiveTests(unittest.TestCase):
         self.assertNotIn("nearestWorldTarget", W.world_game_modules([W.example_data("school")], ""))
         self.assertIn("bindWorldEducation", W.world_game_modules([W.example_data("school")], ""))
         target = {"id": "target", "x": 80, "y": 0}
-        for radar in (W.detective_nearest_clue, W.rescue_nearest_fire):
-            self.assertEqual(radar(0, 0, [target], 32)["tiles"], 3)
+        self.assertEqual(W.nearest_target(0, 0, [target], 32)["tiles"], 3)
 
     def test_local_dogs_have_distinct_icons_and_areas(self):
         dogs = {}
@@ -2357,7 +2356,7 @@ class OsakaDetectiveTests(unittest.TestCase):
 
     def test_node_detective_parity_matches_python_and_pysaiyanweboo_oracles(self):
         for seed in (0, 1, 20261127, 0xFFFFFFFF):
-            self.assertEqual(W.detective_next_seed(seed), W.play_random(seed))
+            self.assertEqual(W.next_seed(seed), W.play_random(seed))
         self.assertTrue(W.detective_orb_effect(0)["idle"])
         self.assertEqual(W.detective_orb_effect(8, logic=True)["label"], "🔍 閃き 8")
         self.assertEqual(W.detective_rank_for_exp(0)["level"], 1)
@@ -2369,24 +2368,24 @@ class OsakaDetectiveTests(unittest.TestCase):
         pure_js = W.WORLD_RADAR_JS + W.WORLD_DETECTIVE_JS.replace("bindDetectiveWorlds();\n", "")
         probe = (
             pure_js
-            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => detectiveRandomWord(s));\n'
+            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => worldRandomWord(s));\n'
             + 'const orbs = [detectiveOrbEffect(0), detectiveOrbEffect(8, true), detectiveOrbEffect(6, false)];\n'
             + 'const ranks = [0, 34, 35, 90, 600, 9999].map(e => detectiveRankForExp(e));\n'
             + 'const clues = [detectiveClueProfile(0, 15, 4, 20261127), detectiveClueProfile(34, 32, 33, 20261127, {bossCell: [32, 33]} )];\n'
             + 'const strike = [detectiveStrike(8, 123456), detectiveStrike(14, 654321, {multPct: 180})];\n'
             + 'const hit = [detectiveContradictionHit(7, 2, 112233), detectiveContradictionHit(11, 4, 334455, {guarding: true})];\n'
-            + 'const garden = detectiveGarden(20261127, [5, 5, 5, 5, 5]);\n'
+            + 'const garden = worldGarden(20261127, [5, 5, 5, 5, 5]);\n'
             + 'console.log(JSON.stringify({seeds, orbs, ranks, clues, strike, hit, garden}));\n'
         )
         res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
         data = json.loads(res.stdout)
-        self.assertEqual(data["seeds"], [W.detective_next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
+        self.assertEqual(data["seeds"], [W.next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
         self.assertEqual(data["orbs"], [W.detective_orb_effect(0), W.detective_orb_effect(8, logic=True), W.detective_orb_effect(6, logic=False)])
         self.assertEqual(data["ranks"], [W.detective_rank_for_exp(e) for e in (0, 34, 35, 90, 600, 9999)])
         self.assertEqual(data["clues"], [W.detective_clue_profile(0, 15, 4, 20261127), W.detective_clue_profile(34, 32, 33, 20261127, boss_cell=[32, 33])])
         self.assertEqual(data["strike"], [W.detective_strike(8, 123456), W.detective_strike(14, 654321, mult_pct=180)])
         self.assertEqual(data["hit"], [W.detective_contradiction_hit(7, 2, 112233), W.detective_contradiction_hit(11, 4, 334455, guarding=True)])
-        self.assertEqual(data["garden"], W.detective_garden(20261127, [5, 5, 5, 5, 5]))
+        self.assertEqual(data["garden"], W.counter_garden(20261127, [5, 5, 5, 5, 5]))
 
     def test_world_detective_script_has_no_forbidden_tokens_and_school_is_untouched(self):
         for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
