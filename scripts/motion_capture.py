@@ -21,9 +21,9 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
     if len(source) > 4 * 1024 * 1024:
         raise ValueError("Motion plan exceeds 4 MiB")
     if plan.suffix == ".toon":
-        from ironlib.json_structure import parse_toon
+        from scripts.cli_support import toon
 
-        data = parse_toon(source.decode("utf-8"))
+        data = toon.parse_toon(source.decode("utf-8"))
         source = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     page.locator("#video-open-plan").set_input_files(
         {"name": "motion-plan.json", "mimeType": "application/json", "buffer": source}

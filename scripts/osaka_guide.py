@@ -10,9 +10,7 @@ from pathlib import Path
 from markdown import heading
 from ontautology import check
 from world import detective_clue_profile, detective_garden, detective_garden_step, example_data, world_validate
-from scripts.cli_support import load_module   # 📦 world.py puts the repository root on sys.path
-
-toon = load_module("osaka_guide_json_structure", "vendor/ironlib/json_structure.py")   # 📜 Ironmate's TOON reader and writer
+from scripts.cli_support import toon   # 📜 Ironmate's TOON reader and writer (world.py puts the repository root on sys.path)
 
 
 METRICS = {"clue": "解明した現場", "boss_clue": "解明した黒幕", "chest": "開けた宝箱",

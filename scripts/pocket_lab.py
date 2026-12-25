@@ -555,7 +555,7 @@ def project_graded_categories(written, graded):
     current["categories"] = projected
     category_rows(current, options)
     fence, = rich["_app_fences"](graded, TOOL)
-    body = "```toon\napp: simulation\n" + rich["_toon_codec"]().dumps(current).rstrip() + "\n```\n"
+    body = "```toon\napp: simulation\n" + rich["_toon"]().dump_toon(current).rstrip() + "\n```\n"
     return graded.replace(fence[0], body, 1)
 
 

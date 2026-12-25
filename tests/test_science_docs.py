@@ -66,7 +66,7 @@ def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> Non
     match = re.search(r'^```toon\n("multi-series":\n.*?)^```$', text, re.M | re.S)
     assert match
     chart = match[0]
-    args = rich_markdown._toon_codec().loads(match[1])["multi-series"]
+    args = rich_markdown._toon().parse_toon(match[1])["multi-series"]
     series = args["series"]
     names = [item["name"] for item in series]
     times = series[0]["x"]
@@ -126,7 +126,7 @@ def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() 
     charts = list(re.finditer(r'^```toon\n("multi-series":\n.*?)^```$', section, re.M | re.S))
     assert len(charts) == 5
     for chart in charts:
-        args = rich_markdown._toon_codec().loads(chart[1])["multi-series"]
+        args = rich_markdown._toon().parse_toon(chart[1])["multi-series"]
         series = args["series"]
         names = [item["name"] for item in series]
         xs = series[0]["x"]
@@ -201,7 +201,7 @@ def test_a_dragowing_figure_fence_written_as_toon_draws_what_its_json_draws() ->
     rng = random.Random()
     ys = [round(rng.randint(1, 9) * 10 ** -rng.randint(1, 6), 9) for _ in range(5)]    # A×10^-N
     record = {"kind": "series", "args": {"x": [1, 2, 3, 4, 5], "y": ys, "name": "toon", "title": "📜", "x_title": "step"}}
-    toon = rich_markdown._toon_codec().dumps(record)
+    toon = rich_markdown._toon().dump_toon(record).removesuffix("\n")
     assert not toon.lstrip().startswith("{")
     fence = lambda body: f"```dragowing-figure\n{body.rstrip()}\n```\n"
     drawn = rich_markdown.render_fragment(fence(toon), build_time={}, raw_html=True)
@@ -276,8 +276,7 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### 会話状態とアバター選択のUI設計候補", 1)[1].split("#### スマホの会話・添付・動画のコメント欄", 1)[0]
-    specs = [rich_markdown._toon_codec().loads(fence, strict=True)
-             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     layout, morph = [item["frames"]["frames"] for item in specs if "frames" in item]
     assert len(layout) == 3 and len(morph) == 4
     for i, frame in enumerate(layout):
@@ -357,8 +356,7 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
-    specs = [rich_markdown._toon_codec().loads(fence, strict=True)
-             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
     outputs = {"scan", "region", "angles"}
     assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs
@@ -516,7 +514,7 @@ def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -
     for kind in ("ascii-artist-panel", "ascii-artist-grid", "aa-icons"):
         assert f'class="{kind}"' in html
     assert "language-toon" not in html
-    codec = rich_markdown._toon_codec()
+    toon = rich_markdown._toon()
     cases = (
         ({"panel": {"title": "x", "figures": [{"matrix": [[1]]}]}}, "invalid figure kind"),
         ({"grid": {"matrix": [[1]], "show_labels": True}}, "show_labels requires"),
@@ -525,5 +523,5 @@ def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -
     )
     for record, error in cases:
         with pytest.raises(ValueError, match=error):
-            rich_markdown.render_fragment("\x60\x60\x60toon\n" + codec.dumps(record) + "\n\x60\x60\x60",
+            rich_markdown.render_fragment("\x60\x60\x60toon\n" + toon.dump_toon(record) + "\x60\x60\x60",
                                           build_time={}, raw_html=True)
