@@ -135,6 +135,8 @@ WORLD_LOOK = {"grass": ("#8fd694", "", False), "sand": ("#efd9a0", "", False), "
               "house": ("", "🏠", False), "castle": ("", "🏰", True), "fire": ("", "🔥", False), "shadow": ("", "👤", False),
               "plant": ("", "🪴", False), "lab": ("#bdd9df", "🧪", False), "book": ("#dac8a2", "📚", False),
               "pc": ("#c8d7eb", "💻", False), "mat": ("#aec2dc", "", False)}
+# 🖼 A prop's glyph as a 32×32 tile picture: world_css draws each kind's, worldBloom a cleared target's (the same SVG).
+GLYPH_TILE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
 _WORLD_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 WORLD_SIGNS = ("led", "wood")      # a spot drawn as a small board on a bold dot: an electronic one (amber on black) or a wooden one
 
@@ -563,6 +565,24 @@ def _cell_word(index: int, tx: int, ty: int, seed: int) -> tuple[int, int, int, 
     seed = _bounded_int(seed, "seed", 0, 0xFFFFFFFF)
     mixed = (seed ^ ((tx * 73856093) & 0xFFFFFFFF) ^ ((ty * 19349663) & 0xFFFFFFFF) ^ (((index + 1) * 83492791) & 0xFFFFFFFF)) & 0xFFFFFFFF
     return index, tx, ty, play_random(mixed)
+
+
+def _cell_profile(index: int, tx: int, ty: int, seed: int, boss_cell, start_cell, prefix: str, keys: tuple[str, str],
+                  tiers: tuple[tuple[Any, ...], ...]) -> dict[str, Any]:
+    """One scattered target (a fire, a shadow): its tier (3 at ``boss_cell``; 1 near ``start_cell`` or on two dice words in three; else 2),
+    that tier's ``(name, emoji, hp, hit, exp, medals, garden_step)`` row of ``tiers`` (``keys`` name hp and hit) and its
+    PySaiyanWeBoo ``GARDEN_GLYPHS`` bloom. ``worldCellProfile`` in WORLD_RADAR_JS is the same rule."""
+    index, tx, ty, word = _cell_word(index, tx, ty, seed)
+    if (tx, ty) == tuple(boss_cell):
+        tier = 3
+    elif abs(tx - start_cell[0]) + abs(ty - start_cell[1]) <= 6 or (word % 3) != 0:
+        tier = 1
+    else:
+        tier = 2
+    name, emoji, hp, hit, exp, medals, step = tiers[tier - 1]
+    return {"id": f"{prefix}-{index}", "index": index, "tx": tx, "ty": ty, "tier": tier, "boss": tier == 3,
+            "name": name, "emoji": emoji, keys[0]: hp, keys[1]: hit, "exp": exp, "medals": medals,
+            "garden_step": step, "bloom": GARDEN_GLYPHS[word % len(GARDEN_GLYPHS)]}
 
 
 def _themed_orbs(amount: int, good: bool, key: str, palettes: tuple[tuple[str, ...], tuple[str, ...]],
@@ -1108,6 +1128,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
 
 RESCUE_RANK_THRESHOLDS = (0, 35, 90, 170, 280, 420, 600)
 RESCUE_RANK_TITLES = ("見習い消防士", "街角レスキュー", "セーヌ機関士", "パリ守護隊長", "炎の制圧マイスター", "伝説のグラン・エロー", "フェイクパリ名誉英雄")
+RESCUE_FIRE_TIERS = (("小火スパーク", "🔥", 10, 4, 16, 12, 5), ("延焼ブレイズ", "🔥", 22, 7, 28, 22, 5), ("大火災インフェルノ", "🌋", 42, 11, 65, 55, 10))
 RESCUE_NODE_KINDS = ("npc", "drop", "chest", "hydrant")
 RESCUE_ITEM_TYPES = ("water", "heal", "bomb", "nozzle", "suit", "tank", "helm")
 RESCUE_QUEST_KINDS = ("talk", "drop", "chest", "fire", "boss_fire", "refill", "replenish", "quiz")
@@ -1131,17 +1152,7 @@ def rescue_rank_for_exp(exp: int) -> dict[str, Any]:
 def rescue_fire_profile(index: int, tx: int, ty: int, seed: int = 20261127, *,
                         boss_cell: tuple[int, int] = (21, 31), start_cell: tuple[int, int] = (24, 4)) -> dict[str, Any]:
     """Deterministic blaze tier, heat HP, rewards and PySaiyanWeBoo ``GARDEN_GLYPHS`` bloom for one scattered fire."""
-    index, tx, ty, word = _cell_word(index, tx, ty, seed)
-    bloom = GARDEN_GLYPHS[word % len(GARDEN_GLYPHS)]
-    if (tx, ty) == tuple(boss_cell):
-        tier, name, emoji, heat, flare, exp, medals, step = 3, "大火災インフェルノ", "🌋", 42, 11, 65, 55, 10
-    elif abs(tx - start_cell[0]) + abs(ty - start_cell[1]) <= 6 or (word % 3) != 0:
-        tier, name, emoji, heat, flare, exp, medals, step = 1, "小火スパーク", "🔥", 10, 4, 16, 12, 5
-    else:
-        tier, name, emoji, heat, flare, exp, medals, step = 2, "延焼ブレイズ", "🔥", 22, 7, 28, 22, 5
-    return {"id": f"fire-{index}", "index": index, "tx": tx, "ty": ty, "tier": tier, "boss": tier == 3,
-            "name": name, "emoji": emoji, "heat": heat, "flare": flare, "exp": exp, "medals": medals,
-            "garden_step": step, "bloom": bloom}
+    return _cell_profile(index, tx, ty, seed, boss_cell, start_cell, "fire", ("heat", "flare"), RESCUE_FIRE_TIERS)
 
 
 def rescue_splash(power: int, roll_word: int, *, mult_pct: int = 100) -> dict[str, Any]:
@@ -1336,6 +1347,7 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
 
 DETECTIVE_RANK_THRESHOLDS = (0, 35, 90, 170, 280, 420, 600)
 DETECTIVE_RANK_TITLES = ("見習い浪速調査員", "街角リサーチ探偵", "船場聞き込み名人", "堂島ロジック警部", "ミナミの推理マイスター", "天下の西の名探偵", "浪速の伝説推理王")
+DETECTIVE_SHADOW_TIERS = (("街角の不審な痕跡", "👤", 10, 4, 16, 12, 5), ("難解な暗号トリック", "👤", 22, 7, 28, 22, 5), ("怪盗黒幕シャドウ", "🎭", 42, 11, 65, 55, 10))
 DETECTIVE_NODE_KINDS = ("npc", "drop", "chest", "stand")
 DETECTIVE_ITEM_TYPES = ("stamina", "heal", "logic", "shoes", "coat", "canteen", "hat")
 DETECTIVE_QUEST_KINDS = ("talk", "drop", "chest", "clue", "boss_clue", "refill", "quiz")
@@ -1360,17 +1372,7 @@ def detective_rank_for_exp(exp: int) -> dict[str, Any]:
 def detective_clue_profile(index: int, tx: int, ty: int, seed: int = 20261127, *,
                            boss_cell: tuple[int, int] = (38, 33), start_cell: tuple[int, int] = (30, 2)) -> dict[str, Any]:
     """Deterministic mystery shadow tier, trick HP, rewards and PySaiyanWeBoo ``GARDEN_GLYPHS`` bloom for one scattered shadow."""
-    index, tx, ty, word = _cell_word(index, tx, ty, seed)
-    bloom = GARDEN_GLYPHS[word % len(GARDEN_GLYPHS)]
-    if (tx, ty) == tuple(boss_cell):
-        tier, name, emoji, trick, confusion, exp, medals, step = 3, "怪盗黒幕シャドウ", "🎭", 42, 11, 65, 55, 10
-    elif abs(tx - start_cell[0]) + abs(ty - start_cell[1]) <= 6 or (word % 3) != 0:
-        tier, name, emoji, trick, confusion, exp, medals, step = 1, "街角の不審な痕跡", "👤", 10, 4, 16, 12, 5
-    else:
-        tier, name, emoji, trick, confusion, exp, medals, step = 2, "難解な暗号トリック", "👤", 22, 7, 28, 22, 5
-    return {"id": f"shadow-{index}", "index": index, "tx": tx, "ty": ty, "tier": tier, "boss": tier == 3,
-            "name": name, "emoji": emoji, "trick": trick, "confusion": confusion, "exp": exp, "medals": medals,
-            "garden_step": step, "bloom": bloom}
+    return _cell_profile(index, tx, ty, seed, boss_cell, start_cell, "shadow", ("trick", "confusion"), DETECTIVE_SHADOW_TIERS)
 
 
 def detective_strike(logic: int, roll_word: int, *, mult_pct: int = 100) -> dict[str, Any]:
@@ -3039,8 +3041,7 @@ def world_css(spec: Any, *, base: bool = True) -> str:
         colour, glyph, once = WORLD_LOOK[kind]
         picture = ""
         if glyph:
-            svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
-            picture = f'url("data:image/svg+xml,{quote(svg)}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
+            picture = f'url("data:image/svg+xml,{quote(GLYPH_TILE_SVG.format(glyph=glyph))}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
         rules.append(f".ui-prop[data-kind={kind}]{{border:0;border-radius:0;background:{picture}{colour or 'transparent'}}}")
     categories = _world_categories(world["floors"])
     if _world_shell(world):
@@ -3352,10 +3353,9 @@ def exploration_scroll_text() -> dict[str, str]:
             "reuse": "何度でも使えます。" if EXPLORATION_SCROLL["reusable"] else "使うと巻物を消費します。"}
 
 
-WORLD_RPG_JS = r"""
-export const RPG_LEVEL_THRESHOLDS=[0,30,75,140,230,350,500,700,950,1250];
-const DEFAULT_ORBS={attack:["🔥","💧","🌳","💡","🔮"],heal:["❤️","💚","✨"],max:6};
-export function rpgRandomWord(seed){let x=(Number(seed)>>>0)||0x6D2B79F5;x^=(x<<13);x>>>=0;x^=(x>>>17);x^=(x<<5);return x>>>0}
+# 🎲 The RPG's dice, DOM builder and level ladder are WORLD_RADAR_JS's (world_game_modules puts it first); its numbers are the Python ones.
+WORLD_RPG_JS = ("export const RPG_LEVEL_THRESHOLDS=" + json.dumps(RPG_LEVEL_THRESHOLDS) + ";\n"
+                + "const DEFAULT_ORBS=" + json.dumps({"attack": COUNTER_ATTACK_ORBS, "heal": COUNTER_HEAL_ORBS, "max": COUNTER_MAX_ORBS}, ensure_ascii=False) + ";\n" + r"""
 export function rpgOrbEffect(amount,heal=false,orbs=DEFAULT_ORBS){
  const amt=Math.max(0,Math.floor(Number(amount)||0));
  if(amt===0)return{counter:0,amount:0,heal:false,idle:true,orbs:[],label:"Orbs ready…"};
@@ -3363,9 +3363,7 @@ export function rpgOrbEffect(amount,heal=false,orbs=DEFAULT_ORBS){
  return{counter:heal?-amt:amt,amount:amt,heal:Boolean(heal),idle:false,orbs:Array.from({length:n},(_,i)=>pal[i%pal.length]),label:heal?`💚 Heal ${amt}`:`💥 Damage ${amt}`};
 }
 export function rpgLevelForExp(exp){
- const xp=Math.max(0,Math.floor(Number(exp)||0));let lv=1;
- for(let i=0;i<RPG_LEVEL_THRESHOLDS.length;i++)if(xp>=RPG_LEVEL_THRESHOLDS[i])lv=i+1;
- const next=lv<RPG_LEVEL_THRESHOLDS.length?RPG_LEVEL_THRESHOLDS[lv]:RPG_LEVEL_THRESHOLDS[RPG_LEVEL_THRESHOLDS.length-1];
+ const[xp,lv,next]=worldLevel(exp,RPG_LEVEL_THRESHOLDS);
  return{level:lv,exp:xp,next_exp:next,bonus_hp:(lv-1)*6,bonus_mp:(lv-1)*3,bonus_atk:(lv-1)*2,bonus_def:(lv-1)*1,bonus_wisdom:(lv-1)*2};
 }
 export function rpgDamage(atk,defense,rollWord,{multPct=100,guarding=false,critPct=12}={}){
@@ -3397,20 +3395,6 @@ export function rpgFanFameRank(fame){
  for(const r of FAN_FAME_RANKS)if(r[0]>f){nextThresh=r[0];break}
  return{fame:f,rank:cur[1],emoji:cur[2],desc:cur[3],threshold:cur[0],next_threshold:nextThresh};
 }
-function rpgEl(tag,props={},...kids){
- const node=document.createElement(tag);
- for(const[k,v]of Object.entries(props)){
-  if(v===undefined||v===null)continue;
-  if(k==="className")node.className=v;
-  else if(k==="hidden")node.hidden=Boolean(v);
-  else if(k==="disabled")node.disabled=Boolean(v);
-  else if(k.startsWith("data-"))node.setAttribute(k,String(v));
-  else if(k.startsWith("aria-"))node.setAttribute(k,String(v));
-  else node[k]=v;
- }
- node.append(...kids.filter(c=>c!==undefined&&c!==null));
- return node;
-}
 export function bindWorldRpg(el){
  if(el.hasAttribute("data-rpg-bound"))return el;
  const dataEl=el.querySelector(".ui-rpg-data");if(!dataEl)return el;
@@ -3418,7 +3402,7 @@ export function bindWorldRpg(el){
  el.setAttribute("data-rpg-bound","");
  const wid=el.id.replace(/-map$/,""),hud=el.querySelector(".ui-rpg-hud");
  const active=()=>!rpg.floors||rpg.floors.includes(el.querySelector("input[name$='-floor']:checked")?.value);
- const overlay=rpgEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=rpgEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
+ const overlay=worldEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
  el.append(overlay,toast);
  let toastTimer=0;
  const showToast=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true},3200)};
@@ -3485,7 +3469,7 @@ export function bindWorldRpg(el){
  };
  const stats=()=>{const lv=rpgLevelForExp(state.exp),eq=equipBonus(),syn=synergyBonus();return{lv,maxHp:rpg.hero.hp+lv.bonus_hp+eq.hp+syn.hp,maxMp:rpg.hero.mp+lv.bonus_mp+eq.mp+syn.mp,atk:rpg.hero.atk+lv.bonus_atk+eq.atk+syn.atk,def:rpg.hero.def+lv.bonus_def+eq.def+syn.def}};
  const clampVitals=()=>{if(shared&&!shared.active(state))return;const st=stats();state.hp=Math.min(Math.max(0,state.hp),st.maxHp);state.mp=Math.min(Math.max(0,state.mp),st.maxMp)};
- const nextRoll=()=>{state.seed=rpgRandomWord(state.seed);return state.seed};
+ const nextRoll=()=>{state.seed=worldRandomWord(state.seed);return state.seed};
  const spotNode=sid=>el.querySelector(`.ui-spot[href="#${CSS.escape(wid+"-spot-"+sid)}"],.ui-actor[href="#${CSS.escape(wid+"-spot-"+sid)}"]`);
  const spotMeta=sid=>{
   const node=spotNode(sid),art=home.querySelector("#"+CSS.escape(wid+"-spot-"+sid));
@@ -3801,9 +3785,9 @@ export function bindWorldRpg(el){
   cities?.dispatchEvent(new Event("world-rescue-fires-changed"));
  };
  if(cities){
-  const cityTools=cities.querySelector(".ui-world-tools"),note=rpgEl("output",{"aria-live":"polite"});
+  const cityTools=cities.querySelector(".ui-world-tools"),note=worldEl("output",{"aria-live":"polite"});
   const cityButton=(route,label,act)=>{
-   const button=rpgEl("button",{type:"button",className:"ui-rpg-btn","data-city-item":route,textContent:label,onclick:()=>{note.textContent=act()}});
+   const button=worldEl("button",{type:"button",className:"ui-rpg-btn","data-city-item":route,textContent:label,onclick:()=>{note.textContent=act()}});
    cityTools.append(button);
   };
   cityButton("paris","💧 目の前の火を消す",()=>{
@@ -3821,26 +3805,26 @@ export function bindWorldRpg(el){
   const art=cities.closest("[data-world-shell]").querySelector("#dragon-art").content;
   const portrait=art.querySelector("img").cloneNode(true);
   cities.style.setProperty("--dragon-sprite",`url("${portrait.src}")`);
-  const mood=rpgEl("output",{"aria-live":"polite"});
+  const mood=worldEl("output",{"aria-live":"polite"});
   let pats=0,restTimer;
   const react=(emoji,words)=>{
    clearTimeout(restTimer);sign.dataset.reaction=emoji;mood.textContent=emoji+" "+words;
    restTimer=setTimeout(()=>{delete sign.dataset.reaction;mood.textContent=""},4500);
   };
-  const pet=rpgEl("button",{type:"button","aria-label":"ドラゴンをなでる",onclick:()=>{
+  const pet=worldEl("button",{type:"button","aria-label":"ドラゴンをなでる",onclick:()=>{
    const moods=[["💕","すり寄ってきた"],["🎵","のどを鳴らした"],["💤","安心してうとうとしている"]];
    const first=!state.dragonScroll;
    state.dragonScroll=1;syncDragon();
    react(...moods[pats++%moods.length]);
    if(first)mood.textContent+=" 📜 竜の巻物をくれた！";
   }},portrait,"なでる");
-  const fill=rpgEl("input",{type:"color","aria-label":PIXEL_OBJECT_WORDS.fill});
-  const summon=rpgEl("button",{type:"button",textContent:"📜 竜の巻物",hidden:true});
+  const fill=worldEl("input",{type:"color","aria-label":PIXEL_OBJECT_WORDS.fill});
+  const summon=worldEl("button",{type:"button",textContent:"📜 竜の巻物",hidden:true});
   cities.closest("[data-world-shell]").querySelector("#world-switcher nav").append(summon);
   const sidebarArt=art.querySelector("a").cloneNode(true), modalArt=sidebarArt.cloneNode(true);
   modalArt.removeAttribute("data-chrome-io");
   const originalDragonJson=sidebarArt.href;
-  const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"背景 ",fill));
+  const care=worldEl("div",{className:"dragon-care"},pet,mood,worldEl("label",{},"背景 ",fill));
   care.append(art.querySelector(".object-part-colors").cloneNode(true));   // 🎨 PySaiyanWeBoo's part picker over the parts the art names
   const partColors=bindObjectPartColors("dragon-parts",DRAGON_PARTS,{root:care,saved:pixelGridKeptParts(DRAGON_GRID_ORIGINAL,state,"dragonPal"),
    paint:(part,hex)=>{state["dragonPal"+part.id]=hex?packPartColor(hex):0},onChange:()=>syncDragon()});
@@ -3871,19 +3855,19 @@ export function bindWorldRpg(el){
    state.dragonExp+=foodExp;react("😋","ほくほくのサツマイモをぺろり！");return `🐉 ドラゴン経験値 +${foodExp}（累計 ${state.dragonExp}）`;
   };
   cityButton("london","🍠 ドラゴンにあげる",()=>sign.dataset.show==="flip"?feedDragon():"nogardの看板のドラゴンを探してください");
-  const result=rpgEl("output",{"aria-live":"polite"});
-  const scroll=rpgEl("dialog",{className:"dragon-scroll-dialog","aria-label":"竜の巻物"},
-   rpgEl("button",{type:"button",textContent:"閉じる",onclick:()=>scroll.close()}),
-   rpgEl("button",{type:"button",textContent:"🍠 サツマイモを渡す",onclick:()=>{result.textContent=feedDragon()}}),result);
+  const result=worldEl("output",{"aria-live":"polite"});
+  const scroll=worldEl("dialog",{className:"dragon-scroll-dialog","aria-label":"竜の巻物"},
+   worldEl("button",{type:"button",textContent:"閉じる",onclick:()=>scroll.close()}),
+   worldEl("button",{type:"button",textContent:"🍠 サツマイモを渡す",onclick:()=>{result.textContent=feedDragon()}}),result);
   cities.closest("[data-world-shell]").append(scroll);
   summon.onclick=()=>{
    const battle=overlay.querySelector(".ui-rpg-battle");
    if(!overlay.hidden&&battle&&!el.closest("[data-world-space]")?.hidden){battle.querySelector("[data-dragon-attack]")?.click();return}
    result.textContent="";sidebarArt.replaceWith(modalArt);scroll.prepend(care);scroll.showModal();
   };
-  const searchNote=rpgEl("output",{"aria-live":"polite"});
+  const searchNote=worldEl("output",{"aria-live":"polite"});
   let noteTimer;
-  searchButton=rpgEl("button",{type:"button",textContent:"📜 "+explorationScroll.label,hidden:true,onclick:()=>{
+  searchButton=worldEl("button",{type:"button",textContent:"📜 "+explorationScroll.label,hidden:true,onclick:()=>{
    const battle=overlay.querySelector(".ui-rpg-battle");
    if(!overlay.hidden&&battle&&!el.closest("[data-world-space]")?.hidden){battle.querySelector("[data-battle-search]")?.click();return}
    const result=useConsumable(scrollKey);if(!result)return;
@@ -3918,10 +3902,10 @@ export function bindWorldRpg(el){
  }
  function talkMore(speaker,context){
   if(typeof worldAnswer!=="function")return null;
-  const form=rpgEl("form"),input=rpgEl("input",{maxLength:160,required:true,"aria-label":"話しかける",placeholder:"何を聞いてみる？"});
-  const send=rpgEl("button",{type:"submit",textContent:"送る"}),reply=rpgEl("p",{"aria-live":"polite"});
-  const evidence=rpgEl("details",{hidden:true}),sources=rpgEl("ul");
-  evidence.append(rpgEl("summary",{textContent:"GitHubの根拠"}),sources);
+  const form=worldEl("form"),input=worldEl("input",{maxLength:160,required:true,"aria-label":"話しかける",placeholder:"何を聞いてみる？"});
+  const send=worldEl("button",{type:"submit",textContent:"送る"}),reply=worldEl("p",{"aria-live":"polite"});
+  const evidence=worldEl("details",{hidden:true}),sources=worldEl("ul");
+  evidence.append(worldEl("summary",{textContent:"GitHubの根拠"}),sources);
   form.append(input,send,reply,evidence);
   form.onsubmit=async e=>{
    e.preventDefault();const question=input.value.trim();if(!question||send.disabled)return;
@@ -3934,7 +3918,7 @@ export function bindWorldRpg(el){
      if(topic)seeds.push(topic);
     }
     const facts=relatedFacts(seeds,question);
-    sources.replaceChildren(...facts.map(f=>rpgEl("li",{},f.edge+" ",...f.urls.map(url=>rpgEl("a",{href:url,target:"_blank",rel:"noopener",textContent:url.split("/")[4]+" "})))));
+    sources.replaceChildren(...facts.map(f=>worldEl("li",{},f.edge+" ",...f.urls.map(url=>worldEl("a",{href:url,target:"_blank",rel:"noopener",textContent:url.split("/")[4]+" "})))));
     evidence.hidden=!facts.length;
     const grounding=facts.map(f=>f.edge+"："+f.text).join("\n")||"この質問に対応する関係は台帳にない。";
     const messages=[{role:"system",content:`あなたは${speaker}。次の台詞と今の様子をもとに、日本語で短くひと言返して。未知の事実は知らないと答えて。噂は噂として話し、アイテムや報酬を与えたことにはしない。\n${context()}\n質問からたどった根拠：\n${grounding}`},{role:"user",content:question}];
@@ -3944,41 +3928,41 @@ export function bindWorldRpg(el){
    }catch{reply.textContent="今はうまくおしゃべりできないみたい。"}
    finally{send.disabled=false}
   };
-  return rpgEl("details",{},rpgEl("summary",{textContent:"もっと話す"}),rpgEl("small",{textContent:"質問を送ると、初回だけ約560 MBのモデルを読み込みます。"}),form);
+  return worldEl("details",{},worldEl("summary",{textContent:"もっと話す"}),worldEl("small",{textContent:"質問を送ると、初回だけ約560 MBのモデルを読み込みます。"}),form);
  }
  const closeModal=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
  const showCard=(card)=>{overlay.replaceChildren(card);overlay.hidden=false;const focusable=card.querySelector("[data-primary],button");focusable?.focus({preventScroll:true})};
  const renderOrbs=effect=>{
-  const wrap=rpgEl("div",{className:"ui-rpg-orbs"});
-  if(!effect||effect.idle){wrap.append(rpgEl("span",{textContent:"✨ オーブ待機中…"}));return wrap}
-  for(const orb of effect.orbs)wrap.append(rpgEl("span",{className:"ui-rpg-orb",textContent:orb}));
-  wrap.append(rpgEl("span",{textContent:` ${effect.label}`}));
+  const wrap=worldEl("div",{className:"ui-rpg-orbs"});
+  if(!effect||effect.idle){wrap.append(worldEl("span",{textContent:"✨ オーブ待機中…"}));return wrap}
+  for(const orb of effect.orbs)wrap.append(worldEl("span",{className:"ui-rpg-orb",textContent:orb}));
+  wrap.append(worldEl("span",{textContent:` ${effect.label}`}));
   return wrap;
  };
  const openQuizView=(npc,spotId)=>{
   const qz=rpg.quizzes[state.quizIdx%rpg.quizzes.length];
   state.quizIdx=(state.quizIdx+1)%rpg.quizzes.length;
-  const resultBox=rpgEl("div",{className:"ui-rpg-subpanel",hidden:true});
+  const resultBox=worldEl("div",{className:"ui-rpg-subpanel",hidden:true});
   const choiceBtns=[];
-  const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"ポートフォリオ・クイズ"},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}のポートフォリオクイズ`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   qz.repo?rpgEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${qz.repo}`}):null,
-   rpgEl("p",{className:"ui-rpg-text",textContent:qz.prompt}),
-   rpgEl("div",{className:"ui-rpg-actions"},...qz.choices.map((c,idx)=>{
-    const btn=rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${idx+1}. ${c}`,onclick:()=>{
+  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"ポートフォリオ・クイズ"},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}のポートフォリオクイズ`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+   qz.repo?worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${qz.repo}`}):null,
+   worldEl("p",{className:"ui-rpg-text",textContent:qz.prompt}),
+   worldEl("div",{className:"ui-rpg-actions"},...qz.choices.map((c,idx)=>{
+    const btn=worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${idx+1}. ${c}`,onclick:()=>{
      for(const b of choiceBtns)b.disabled=true;
      const ok=idx===qz.correct;
      resultBox.hidden=false;
      const qKey=qz.prompt;let rewardNote="";
      if(ok&&!state.quizSolved.has(qKey)){state.quizSolved.add(qKey);gainExp(20);state.gold+=25;rewardNote=" (+20 EXP / +25G)";checkQuests()}
      resultBox.replaceChildren(
-      rpgEl("p",{className:"ui-rpg-text",textContent:(ok?"⭕ せいかい！":"❌ おしい！")+rewardNote}),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:qz.explanation}),
-      rpgEl("div",{className:"ui-rpg-actions"},
-       rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"つぎの問題 ▶",onclick:()=>openQuizView(npc,spotId)}),
-       rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
+      worldEl("p",{className:"ui-rpg-text",textContent:(ok?"⭕ せいかい！":"❌ おしい！")+rewardNote}),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:qz.explanation}),
+      worldEl("div",{className:"ui-rpg-actions"},
+       worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"つぎの問題 ▶",onclick:()=>openQuizView(npc,spotId)}),
+       worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
     }});
     choiceBtns.push(btn);return btn;
    })),
@@ -3986,15 +3970,15 @@ export function bindWorldRpg(el){
   showCard(card);
  };
  const openShopView=(npc,spotId)=>{
-  const list=rpgEl("div",{className:"ui-rpg-list"});
-  const goldTag=rpgEl("p",{className:"ui-rpg-subnote",textContent:`所持金: 🪙 ${state.gold}G`});
+  const list=worldEl("div",{className:"ui-rpg-list"});
+  const goldTag=worldEl("p",{className:"ui-rpg-subnote",textContent:`所持金: 🪙 ${state.gold}G`});
   const rebuildShop=()=>{
    goldTag.textContent=`所持金: 🪙 ${state.gold}G`;
    const available=rpg.shop.filter(sh=>!sh.spot_id||sh.spot_id===spotId);
-   list.replaceChildren(...available.map(sh=>rpgEl("div",{className:"ui-rpg-row"},
-    rpgEl("div",{className:"ui-rpg-row-top"},rpgEl("span",{textContent:`${sh.emoji} ${sh.label}`}),rpgEl("span",{textContent:`🪙 ${sh.cost}G`})),
-    rpgEl("p",{className:"ui-rpg-subnote",textContent:sh.desc}),
-    rpgEl("div",{className:"ui-rpg-actions"},rpgEl("button",{type:"button",className:"ui-rpg-btn",disabled:state.gold<sh.cost,textContent:state.gold<sh.cost?"ゴールド不足":"かう",onclick:()=>{
+   list.replaceChildren(...available.map(sh=>worldEl("div",{className:"ui-rpg-row"},
+    worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${sh.emoji} ${sh.label}`}),worldEl("span",{textContent:`🪙 ${sh.cost}G`})),
+    worldEl("p",{className:"ui-rpg-subnote",textContent:sh.desc}),
+    worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",disabled:state.gold<sh.cost,textContent:state.gold<sh.cost?"ゴールド不足":"かう",onclick:()=>{
      if(state.gold<sh.cost)return;
      state.gold-=sh.cost;state.boughtCount+=1;
      const key="shop:"+sh.id,cur=state.consumables.get(key)||{key,emoji:sh.emoji,label:sh.label,item_type:sh.item_type,hp:sh.hp,mp:sh.mp,atk:0,count:0};
@@ -4009,12 +3993,12 @@ export function bindWorldRpg(el){
     }})))));
   };
   rebuildShop();
-  const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${npc.speaker}のお店`},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`🛒 ${npc.speaker}の道具屋`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${npc.speaker}のお店`},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`🛒 ${npc.speaker}の道具屋`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
    goldTag,list,
-   rpgEl("div",{className:"ui-rpg-actions"},rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
+   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
   showCard(card);
  };
  const openNpcDialog=(spotId,pageIdx=-1)=>{
@@ -4022,19 +4006,19 @@ export function bindWorldRpg(el){
   state.talked.add(spotId);checkQuests();
   const pages=[npc.greeting,...npc.lines,...(npc.topic?[npc.topic.answer]:[])];
   let idx=pageIdx>=0?Math.min(pageIdx,pages.length-1):0;
-  const textEl=rpgEl("p",{className:"ui-rpg-text"}),orbsWrap=rpgEl("div"),actionsEl=rpgEl("div",{className:"ui-rpg-actions"});
+  const textEl=worldEl("p",{className:"ui-rpg-text"}),orbsWrap=worldEl("div"),actionsEl=worldEl("div",{className:"ui-rpg-actions"});
   const renderPage=(customText=null)=>{
    textEl.textContent=customText||`[${idx+1}/${pages.length}] ${pages[idx]}`;
    actionsEl.replaceChildren();
-   if(idx>0)actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"◀ もどる",onclick:()=>{idx-=1;renderPage()}}));
-   if(idx<pages.length-1)actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"つぎへ ▶",onclick:()=>{idx+=1;renderPage()}}));
-   if(npc.heal)actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"💚 いやす（全回復）",onclick:()=>{
+   if(idx>0)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"◀ もどる",onclick:()=>{idx-=1;renderPage()}}));
+   if(idx<pages.length-1)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"つぎへ ▶",onclick:()=>{idx+=1;renderPage()}}));
+   if(npc.heal)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"💚 いやす（全回復）",onclick:()=>{
     const st=stats(),dhp=Math.max(1,st.maxHp-state.hp);state.hp=st.maxHp;state.mp=st.maxMp;state.healedCount+=1;shared?.rest();
     orbsWrap.replaceChildren(renderOrbs(rpgOrbEffect(dhp,true,rpg.orbs)));
     textEl.textContent="✨ やさしい光に包まれ、HPとMPが全回復した！";renderHud();
    }}));
-   if(npc.shop)actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🛒 おみせ",onclick:()=>openShopView(npc,spotId)}));
-   if(npc.quiz&&rpg.quizzes.length)actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🎓 クイズに挑戦",onclick:()=>openQuizView(npc,spotId)}));
+   if(npc.shop)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🛒 おみせ",onclick:()=>openShopView(npc,spotId)}));
+   if(npc.quiz&&rpg.quizzes.length)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🎓 クイズに挑戦",onclick:()=>openQuizView(npc,spotId)}));
    if(npc.help){
     const d=npc.help;
     const isDone=state.helpedDeeds.has(d.deed_id);
@@ -4048,12 +4032,12 @@ export function bindWorldRpg(el){
      const costNote=cost?` (🪙 ${cost}G)`:"";
      const recovery=()=>Math.min(d.heal_hp,Math.max(0,stats().maxHp-state.hp));
      const reason=lack();
-     const option=rpgEl("input",{type:"checkbox",disabled:Boolean(reason)||state.stamina<d.stamina_cost||!recovery()});
+     const option=worldEl("input",{type:"checkbox",disabled:Boolean(reason)||state.stamina<d.stamina_cost||!recovery()});
      if(d.stamina_cost){
       const why=state.hp>=stats().maxHp?"・HP満タン":state.stamina<d.stamina_cost?"・スタミナ不足":"";
-      actionsEl.append(rpgEl("label",{},option,` 回復もする（スタミナ−${d.stamina_cost}・HP+${recovery()}${why}）`));
+      actionsEl.append(worldEl("label",{},option,` 回復もする（スタミナ−${d.stamina_cost}・HP+${recovery()}${why}）`));
      }
-     actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-rpg-deed-btn":"",disabled:Boolean(reason),textContent:`🤝 ${d.action_label}${costNote} (+${d.fame}知名度)${reason?" ("+reason+")":""}`,onclick:()=>{
+     actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-rpg-deed-btn":"",disabled:Boolean(reason),textContent:`🤝 ${d.action_label}${costNote} (+${d.fame}知名度)${reason?" ("+reason+")":""}`,onclick:()=>{
       const firstTime=!state.helpedDeeds.has(d.deed_id);
       if(lack()||(!d.repeatable&&!firstTime))return;
       const healed=option.checked&&state.stamina>=d.stamina_cost?recovery():0;
@@ -4068,14 +4052,14 @@ export function bindWorldRpg(el){
      }}));
     }
    }
-   actionsEl.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",...(idx===pages.length-1?{"data-primary":""}:{}),textContent:"とじる",onclick:closeModal}));
+   actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",...(idx===pages.length-1?{"data-primary":""}:{}),textContent:"とじる",onclick:closeModal}));
   };
-  const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":npc.speaker},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":npc.speaker},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
    textEl,orbsWrap,actionsEl,
-   npc.topic?rpgEl("button",{type:"button",textContent:npc.topic.question,onclick:()=>{idx=pages.length-1;renderPage();if(typeof worldKnowledge!=="undefined")remember(queryTopics(npc.topic.question)[0])}}):null,
+   npc.topic?worldEl("button",{type:"button",textContent:npc.topic.question,onclick:()=>{idx=pages.length-1;renderPage();if(typeof worldKnowledge!=="undefined")remember(queryTopics(npc.topic.question)[0])}}):null,
    talkMore(npc.speaker,()=>[npc.greeting,...npc.lines].join(" ")));
   renderPage();showCard(card);
  };
@@ -4084,12 +4068,12 @@ export function bindWorldRpg(el){
   const meta=spotMeta(spotId);
   if(entry.requires_enemy&&!state.defeated.has(entry.requires_enemy)){
    const guard=rpg.enemies[entry.requires_enemy];
-   const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"封印された宝箱"},
-    rpgEl("div",{className:"ui-rpg-card-head"},rpgEl("h3",{className:"ui-rpg-card-title",textContent:`🔒 ${meta.label}`}),rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-    rpgEl("p",{className:"ui-rpg-text",textContent:`強力な気配が宝箱を守っている！ まずは ${guard?guard.emoji+" "+guard.name:"番人"} をたおそう。`}),
-    rpgEl("div",{className:"ui-rpg-actions"},
-     rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"⚔️ いどむ",onclick:()=>startBattle(entry.requires_enemy)}),
-     rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"とじる",onclick:closeModal})));
+   const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"封印された宝箱"},
+    worldEl("div",{className:"ui-rpg-card-head"},worldEl("h3",{className:"ui-rpg-card-title",textContent:`🔒 ${meta.label}`}),worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+    worldEl("p",{className:"ui-rpg-text",textContent:`強力な気配が宝箱を守っている！ まずは ${guard?guard.emoji+" "+guard.name:"番人"} をたおそう。`}),
+    worldEl("div",{className:"ui-rpg-actions"},
+     worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"⚔️ いどむ",onclick:()=>startBattle(entry.requires_enemy)}),
+     worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"とじる",onclick:closeModal})));
    showCard(card);return;
   }
   const already=state.looted.has(spotId),res=already?null:addLoot(spotId);
@@ -4100,13 +4084,13 @@ export function bindWorldRpg(el){
   if(entry.mp)bonuses.push(`💧 MP +${entry.mp}`);
   if(entry.gold)bonuses.push(`🪙 +${entry.gold}G`);
   if(entry.exp)bonuses.push(`✨ +${entry.exp}EXP`);
-  const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":meta.label},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`${meta.emoji} ${meta.itemLabel}`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   rpgEl("p",{className:"ui-rpg-text",textContent:already?`${meta.label} はすでに入手済みだ！（🎒 バッグで確認できる）`:(entry.kind==="chest"?`宝箱をあけた！ ${meta.emoji} ${meta.itemLabel} を手に入れた！`:`${meta.emoji} ${meta.itemLabel} をひろった！ 🎒 バッグにしまった。`)}),
-   bonuses.length?rpgEl("p",{className:"ui-rpg-subnote",textContent:(entry.consumable?"どうぐ効果: ":"装備ボーナス: ")+bonuses.join(" / ")+(res?.lvUp?` 🎉 Lv.${res.lvUp}に上がった！`:"")}):null,
-   rpgEl("div",{className:"ui-rpg-actions"},rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"やったね！",onclick:closeModal})));
+  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":meta.label},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${meta.emoji} ${meta.itemLabel}`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+   worldEl("p",{className:"ui-rpg-text",textContent:already?`${meta.label} はすでに入手済みだ！（🎒 バッグで確認できる）`:(entry.kind==="chest"?`宝箱をあけた！ ${meta.emoji} ${meta.itemLabel} を手に入れた！`:`${meta.emoji} ${meta.itemLabel} をひろった！ 🎒 バッグにしまった。`)}),
+   bonuses.length?worldEl("p",{className:"ui-rpg-subnote",textContent:(entry.consumable?"どうぐ効果: ":"装備ボーナス: ")+bonuses.join(" / ")+(res?.lvUp?` 🎉 Lv.${res.lvUp}に上がった！`:"")}):null,
+   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"やったね！",onclick:closeModal})));
   showCard(card);
  };
  const openDragonDialog=spotId=>{
@@ -4117,11 +4101,11 @@ export function bindWorldRpg(el){
    showToast(`✨ 新たな龍【${d.name}】を発見した！ (+25EXP / +30G)`);
    checkQuests();checkBadges();renderHud();
   }
-  const meterFill=rpgEl("i"),meterText=rpgEl("span");
-  const stageBadge=rpgEl("strong"),stageDesc=rpgEl("p",{className:"ui-rpg-subnote"});
-  const repoLine=rpgEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${d.repo}（${d.title}）`});
-  const loreLine=rpgEl("p",{className:"ui-rpg-text"});
-  const careActions=rpgEl("div",{className:"ui-rpg-actions"});
+  const meterFill=worldEl("i"),meterText=worldEl("span");
+  const stageBadge=worldEl("strong"),stageDesc=worldEl("p",{className:"ui-rpg-subnote"});
+  const repoLine=worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${d.repo}（${d.title}）`});
+  const loreLine=worldEl("p",{className:"ui-rpg-text"});
+  const careActions=worldEl("div",{className:"ui-rpg-actions"});
   const syncDragon=()=>{
    const curBond=state.dragonBond.get(spotId)||0;
    const stg=rpgDragonStage(curBond,d.bond_max);
@@ -4136,7 +4120,7 @@ export function bindWorldRpg(el){
    if(careItems.length){
     for(const it of careItems){
      const isFav=it.key===d.favorite_item||it.label.includes(d.favorite_item);
-     careActions.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:`🫖 ${it.emoji} ${it.label}をあげる${isFav?" (大好物!)":""}`,onclick:()=>{
+     careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`🫖 ${it.emoji} ${it.label}をあげる${isFav?" (大好物!)":""}`,onclick:()=>{
       useConsumable(it.key);
       const gain=isFav?18:12;
       if(isFav){state.hp=stats().maxHp;state.mp=stats().maxMp}
@@ -4147,33 +4131,33 @@ export function bindWorldRpg(el){
      }}));
     }
    }else{
-    careActions.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",disabled:true,textContent:"🫖 おやつ（バッグにないよ）"}));
+    careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn",disabled:true,textContent:"🫖 おやつ（バッグにないよ）"}));
    }
-   careActions.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🪮 ブラッシング",onclick:()=>{
+   careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🪮 ブラッシング",onclick:()=>{
     state.hp=Math.min(stats().maxHp,state.hp+4);state.mp=Math.min(stats().maxMp,state.mp+2);
     showToast(`🪮 ${d.name} を丁寧にブラッシングした！ 心地よさそうだ (絆+6 / HP+4 / MP+2)`);
     gainDragonBond(spotId,6);
     syncDragon();renderHud();checkQuests();checkBadges();
    }}));
-   careActions.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",disabled:state.mp<2,textContent:`🎵 共鳴・対話 (MP 2)`,onclick:()=>{
+   careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn",disabled:state.mp<2,textContent:`🎵 共鳴・対話 (MP 2)`,onclick:()=>{
     if(state.mp<2){showToast("💧 MPが足りない… (必要MP: 2)");return}
     state.mp-=2;
     showToast(`🎵 ${d.name} と魂の波長を合わせた！『${d.lore||d.desc}』 (絆+8)`);
     gainDragonBond(spotId,8);
     syncDragon();renderHud();checkQuests();checkBadges();
    }}));
-   careActions.append(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"またね！",onclick:closeModal}));
+   careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"またね！",onclick:closeModal}));
   };
-  const card=rpgEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":d.name},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`${d.emoji} 守護龍 ${d.name}`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":d.name},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${d.emoji} 守護龍 ${d.name}`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
    repoLine,loreLine,
-   rpgEl("div",{className:"ui-rpg-row"},
-    rpgEl("div",{className:"ui-rpg-row-top"},stageBadge,meterText),
-    rpgEl("span",{className:"ui-rpg-meter ui-rpg-meter-bond"},meterFill),
+   worldEl("div",{className:"ui-rpg-row"},
+    worldEl("div",{className:"ui-rpg-row-top"},stageBadge,meterText),
+    worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-bond"},meterFill),
     stageDesc),
-   rpgEl("p",{className:"ui-rpg-subnote",textContent:"🐉 お世話アクション:"}),
+   worldEl("p",{className:"ui-rpg-subnote",textContent:"🐉 お世話アクション:"}),
    careActions);
   syncDragon();showCard(card);
  };
@@ -4195,7 +4179,7 @@ export function bindWorldRpg(el){
   const forage=explorationScroll.battle;
   const logLines=[foe.taunt||`${foe.emoji} ${foe.name} があらわれた！`];
   let orbState=rpgOrbEffect(0,false,rpg.orbs),subMode="",ended=false;
-  const foeHpText=rpgEl("span"),foeHpFill=rpgEl("i"),intentBadge=rpgEl("span",{className:"ui-rpg-intent"}),orbBox=rpgEl("div"),logBox=rpgEl("p",{className:"ui-rpg-log"}),subPanel=rpgEl("div",{className:"ui-rpg-subpanel",hidden:true}),cmdBox=rpgEl("div",{className:"ui-rpg-cmd-grid"});
+  const foeHpText=worldEl("span"),foeHpFill=worldEl("i"),intentBadge=worldEl("span",{className:"ui-rpg-intent"}),orbBox=worldEl("div"),logBox=worldEl("p",{className:"ui-rpg-log"}),subPanel=worldEl("div",{className:"ui-rpg-subpanel",hidden:true}),cmdBox=worldEl("div",{className:"ui-rpg-cmd-grid"});
   const syncBattle=()=>{
    foeHpText.textContent=`HP ${foe.hp}/${foe.maxHp}`;
    foeHpFill.style.width=`${Math.round(100*foe.hp/Math.max(1,foe.maxHp))}%`;
@@ -4211,14 +4195,14 @@ export function bindWorldRpg(el){
    logLines.push(`🎉 ${foe.name} をたおした！ +${foe.exp} EXP / +${foe.gold} G`+(lvUp?` 🌟 Lv.${lvUp}にアップ！`:""));
    if(foe.drop_spot&&!state.looted.has(foe.drop_spot))logLines.push(`🔓 宝箱の封印がとけた！`);
    subPanel.hidden=true;
-   cmdBox.replaceChildren(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"🏆 勝利！マップにもどる",onclick:closeModal}));
+   cmdBox.replaceChildren(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"🏆 勝利！マップにもどる",onclick:closeModal}));
    checkQuests();syncBattle();
   };
   const finishDefeat=()=>{
    ended=true;const st=stats();state.hp=Math.max(1,Math.floor(st.maxHp/2));state.mp=Math.max(0,Math.floor(st.maxMp/2));
    logLines.push("💫 力尽きた… 村のいずみで介抱され、体力が半分もどった。");
    subPanel.hidden=true;
-   cmdBox.replaceChildren(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"🏘️ 村へもどる",onclick:closeModal}));
+   cmdBox.replaceChildren(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"🏘️ 村へもどる",onclick:closeModal}));
    syncBattle();
   };
   const enemyTurn=(guarding=false)=>{
@@ -4234,7 +4218,7 @@ export function bindWorldRpg(el){
    if(!subMode||ended){subPanel.hidden=true;subPanel.replaceChildren();return}
    subPanel.hidden=false;
    if(subMode==="skill"){
-    subPanel.replaceChildren(...allSkills().map(sk=>rpgEl("button",{type:"button",className:"ui-rpg-btn",disabled:!learned(sk)||state.mp<sk.mp,textContent:learned(sk)?`${sk.emoji} ${sk.label} (💧${sk.mp}) - ${sk.desc}`:`🔒 ${sk.label}（かしこさ${sk.min_wisdom}で習得）`,onclick:()=>{
+    subPanel.replaceChildren(...allSkills().map(sk=>worldEl("button",{type:"button",className:"ui-rpg-btn",disabled:!learned(sk)||state.mp<sk.mp,textContent:learned(sk)?`${sk.emoji} ${sk.label} (💧${sk.mp}) - ${sk.desc}`:`🔒 ${sk.label}（かしこさ${sk.min_wisdom}で習得）`,onclick:()=>{
      if(ended||!learned(sk)||state.mp<sk.mp)return;
      state.mp-=sk.mp;subMode="";rebuildSub();
      const st=stats();
@@ -4259,8 +4243,8 @@ export function bindWorldRpg(el){
     }})));
    }else if(subMode==="item"){
     const items=[...state.consumables.values()].filter(it=>it.item_type!=="scroll");
-    if(!items.length){subPanel.replaceChildren(rpgEl("p",{className:"ui-rpg-subnote",textContent:"つかえる どうぐがない！（村の落とし物やお店で手に入るよ）"}));return}
-    subPanel.replaceChildren(...items.map(it=>rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{
+    if(!items.length){subPanel.replaceChildren(worldEl("p",{className:"ui-rpg-subnote",textContent:"つかえる どうぐがない！（村の落とし物やお店で手に入るよ）"}));return}
+    subPanel.replaceChildren(...items.map(it=>worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{
      if(ended)return;
      const res=useConsumable(it.key);if(!res)return;
      subMode="";rebuildSub();orbState=res.effect;logLines.push(res.text);enemyTurn(false);
@@ -4291,8 +4275,8 @@ export function bindWorldRpg(el){
    ["🛡️ ぼうぎょ",()=>{if(ended)return;subMode="";rebuildSub();const st=stats();state.mp=Math.min(st.maxMp,state.mp+2);orbState=rpgOrbEffect(2,true,rpg.orbs);logLines.push("🛡️ ぼうぎょの構え！ ダメージ半減＋💧MP+2！");enemyTurn(true)},false],
    ["💨 にげる",()=>{if(ended)return;showToast("💨 うまく にげきった！");closeModal()},false]
   ];
-  for(const[lbl,fn,prim]of cmds)cmdBox.append(rpgEl("button",{type:"button",className:"ui-rpg-btn",...(prim?{"data-primary":""}:{}),textContent:lbl,onclick:fn}));
-  if(herb&&state.consumables.has(scrollKey))cmdBox.append(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-battle-search":"",
+  for(const[lbl,fn,prim]of cmds)cmdBox.append(worldEl("button",{type:"button",className:"ui-rpg-btn",...(prim?{"data-primary":""}:{}),textContent:lbl,onclick:fn}));
+  if(herb&&state.consumables.has(scrollKey))cmdBox.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-battle-search":"",
    textContent:`📜 ${explorationScroll.label}（${forage.target}${forage.chance_percent}%）`,onclick:()=>{
    if(ended||!useExplorationScroll())return;
    if(!state.consumables.has(scrollKey))cmdBox.querySelector("[data-battle-search]").remove();
@@ -4304,21 +4288,21 @@ export function bindWorldRpg(el){
    subMode="";rebuildSub();
    if(forage.uses_turn)enemyTurn(false);else syncBattle();
   }}));
-  if(state.dragonScroll)cmdBox.append(rpgEl("button",{type:"button",className:"ui-rpg-btn","data-dragon-attack":"",textContent:"📜 竜の巻物",onclick:()=>{
+  if(state.dragonScroll)cmdBox.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-dragon-attack":"",textContent:"📜 竜の巻物",onclick:()=>{
    if(ended)return;
    const damage=rpgDamage(stats().atk+Math.floor(state.dragonExp/20),foe.def,nextRoll(),{multPct:125});
    foe.hp=Math.max(0,foe.hp-damage.damage);orbState=damage.effect;
    logLines.push(`🐉 ドラゴンの加勢！ ${damage.damage} ダメージ！`);subMode="";rebuildSub();enemyTurn(false);
   }}));
-  const card=rpgEl("div",{className:"ui-rpg-card ui-rpg-battle",role:"dialog","aria-modal":"true","aria-label":`${foe.name}との戦闘`},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:`⚔️ バトル ${foe.boss?"【BOSS】":""}`}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"にげてとじる",textContent:"✖️",onclick:closeModal})),
-   rpgEl("div",{className:"ui-rpg-foe-box"},
-    rpgEl("div",{className:"ui-rpg-foe-sprite",textContent:foe.emoji}),
-    rpgEl("div",{className:"ui-rpg-foe-info"},
-     rpgEl("div",{className:"ui-rpg-foe-meta"},rpgEl("strong",{textContent:`${foe.name} Lv.${foe.level}`}),foe.weakness?rpgEl("span",{className:"ui-rpg-subnote",textContent:`弱点:${foe.weakness}`}):null),
-     rpgEl("div",{className:"ui-rpg-foe-meta"},rpgEl("span",{className:"ui-rpg-meter ui-rpg-meter-foe"},foeHpFill),foeHpText),
+  const card=worldEl("div",{className:"ui-rpg-card ui-rpg-battle",role:"dialog","aria-modal":"true","aria-label":`${foe.name}との戦闘`},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:`⚔️ バトル ${foe.boss?"【BOSS】":""}`}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"にげてとじる",textContent:"✖️",onclick:closeModal})),
+   worldEl("div",{className:"ui-rpg-foe-box"},
+    worldEl("div",{className:"ui-rpg-foe-sprite",textContent:foe.emoji}),
+    worldEl("div",{className:"ui-rpg-foe-info"},
+     worldEl("div",{className:"ui-rpg-foe-meta"},worldEl("strong",{textContent:`${foe.name} Lv.${foe.level}`}),foe.weakness?worldEl("span",{className:"ui-rpg-subnote",textContent:`弱点:${foe.weakness}`}):null),
+     worldEl("div",{className:"ui-rpg-foe-meta"},worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-foe"},foeHpFill),foeHpText),
      intentBadge)),
    orbBox,logBox,subPanel,cmdBox);
   syncBattle();showCard(card);
@@ -4328,85 +4312,85 @@ export function bindWorldRpg(el){
   if(rpg.dragons)tabs.push(["dragons","🐉 竜の手帳"]);
   if(rpg.fame)tabs.push(["fame","📣 ファンの鑑"]);
   tabs.push(["badges","🏅 実績"],["status","🧙 ステータス"],["bestiary","👾 図鑑"]);
-  const body=rpgEl("div"),tabBtns=[];
+  const body=worldEl("div"),tabBtns=[];
   const drawBody=()=>{
    if(activeTab==="quests"){
-    body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
+    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
      const done=state.completedQuests.has(q.id),p=done?q.count:Math.min(q.count,questProgress(q));
-     return rpgEl("li",{className:"ui-rpg-row"},
-      rpgEl("div",{className:"ui-rpg-row-top"},rpgEl("span",{textContent:`${done?"✅":"◻️"} ${q.title}`}),rpgEl("span",{textContent:`${p}/${q.count}`})),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:`${q.desc} ｜ 報酬: +${q.reward_exp}EXP / +${q.reward_gold}G`}));
+     return worldEl("li",{className:"ui-rpg-row"},
+      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${done?"✅":"◻️"} ${q.title}`}),worldEl("span",{textContent:`${p}/${q.count}`})),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:`${q.desc} ｜ 報酬: +${q.reward_exp}EXP / +${q.reward_gold}G`}));
     })));
    }else if(activeTab==="dragons"&&rpg.dragons){
-    body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.dragons).map(([sid,d])=>{
+    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.dragons).map(([sid,d])=>{
      const seen=state.discoveredDragons.has(sid),bond=state.dragonBond.get(sid)||0;
      const stg=rpgDragonStage(bond,d.bond_max);
-     return rpgEl("li",{className:"ui-rpg-row"},
-      rpgEl("div",{className:"ui-rpg-row-top"},
-       rpgEl("strong",{textContent:seen?`${stg.emoji} ${d.name}（${d.title}）`:"🥚 ？？？（未知の龍）"}),
-       rpgEl("span",{textContent:seen?`絆 ${bond}/${d.bond_max}`:"未発見"})),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 📦 ${d.repo} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
-      seen?rpgEl("div",{className:"ui-rpg-actions"},rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🐉 お世話・話す",onclick:()=>{closeModal();openDragonDialog(sid)}})):null);
+     return worldEl("li",{className:"ui-rpg-row"},
+      worldEl("div",{className:"ui-rpg-row-top"},
+       worldEl("strong",{textContent:seen?`${stg.emoji} ${d.name}（${d.title}）`:"🥚 ？？？（未知の龍）"}),
+       worldEl("span",{textContent:seen?`絆 ${bond}/${d.bond_max}`:"未発見"})),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 📦 ${d.repo} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
+      seen?worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🐉 お世話・話す",onclick:()=>{closeModal();openDragonDialog(sid)}})):null);
     })));
    }else if(activeTab==="fame"&&rpg.fame){
     const r=rpgFanFameRank(state.fanFame);
     const deedsList=rpg.deeds||[];
     const isMax=state.fanFame>=95;
     body.replaceChildren(
-     rpgEl("div",{className:"ui-rpg-row"},
-      rpgEl("div",{className:"ui-rpg-row-top"},
-       rpgEl("strong",{textContent:`${r.emoji} 称号: ${r.rank}`}),
-       rpgEl("span",{textContent:`知名度: ${state.fanFame}pt`})),
-      rpgEl("span",{className:"ui-rpg-meter ui-rpg-meter-fame"},rpgEl("i",{style:`width:${Math.min(100,Math.round(100*state.fanFame/95))}%`})),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:r.desc}),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:isMax?"👑 最高峰のファンの鑑に到達！ 全国のファンと竜の誇りです。":`次ランクまで: あと ${Math.max(0,r.next_threshold-state.fanFame)}pt`})),
-     rpgEl("div",{className:"ui-rpg-row"},
-      rpgEl("strong",{textContent:"🤝 聖地のお手伝い・評判一覧"}),
-      rpgEl("ul",{className:"ui-rpg-list"},...deedsList.map(d=>{
+     worldEl("div",{className:"ui-rpg-row"},
+      worldEl("div",{className:"ui-rpg-row-top"},
+       worldEl("strong",{textContent:`${r.emoji} 称号: ${r.rank}`}),
+       worldEl("span",{textContent:`知名度: ${state.fanFame}pt`})),
+      worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-fame"},worldEl("i",{style:`width:${Math.min(100,Math.round(100*state.fanFame/95))}%`})),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:r.desc}),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:isMax?"👑 最高峰のファンの鑑に到達！ 全国のファンと竜の誇りです。":`次ランクまで: あと ${Math.max(0,r.next_threshold-state.fanFame)}pt`})),
+     worldEl("div",{className:"ui-rpg-row"},
+      worldEl("strong",{textContent:"🤝 聖地のお手伝い・評判一覧"}),
+      worldEl("ul",{className:"ui-rpg-list"},...deedsList.map(d=>{
        const done=state.helpedDeeds.has(d.id);
-       return rpgEl("li",{className:"ui-rpg-row"},
-        rpgEl("div",{className:"ui-rpg-row-top"},
-         rpgEl("span",{textContent:`${done?"✅":"◻️"} ${d.title}${d.cost?` (🪙 ${d.cost}G)`:""}`}),
-         rpgEl("span",{textContent:`+${d.fame}pt`})),
-        rpgEl("p",{className:"ui-rpg-subnote",textContent:`${d.desc} ｜ ${d.reward_label||""}`}));
+       return worldEl("li",{className:"ui-rpg-row"},
+        worldEl("div",{className:"ui-rpg-row-top"},
+         worldEl("span",{textContent:`${done?"✅":"◻️"} ${d.title}${d.cost?` (🪙 ${d.cost}G)`:""}`}),
+         worldEl("span",{textContent:`+${d.fame}pt`})),
+        worldEl("p",{className:"ui-rpg-subnote",textContent:`${d.desc} ｜ ${d.reward_label||""}`}));
       }))));
    }else if(activeTab==="badges"){
-    body.replaceChildren(rpgEl("div",{className:"ui-rpg-badges"},...rpg.badges.map(b=>{
+    body.replaceChildren(worldEl("div",{className:"ui-rpg-badges"},...rpg.badges.map(b=>{
      const on=state.badges.has(b.id);
-     return rpgEl("div",{className:"ui-rpg-badge","data-unlocked":String(on)},
-      rpgEl("strong",{textContent:`${on?b.emoji:"❔"} ${b.label}`}),
-      rpgEl("span",{className:"ui-rpg-subnote",textContent:b.desc}));
+     return worldEl("div",{className:"ui-rpg-badge","data-unlocked":String(on)},
+      worldEl("strong",{textContent:`${on?b.emoji:"❔"} ${b.label}`}),
+      worldEl("span",{className:"ui-rpg-subnote",textContent:b.desc}));
     })));
    }else if(activeTab==="status"){
     const st=stats(),eqList=equipIds().map(id=>{const m=spotMeta(id);return `${m.emoji} ${m.itemLabel}`});
     const synList=activeSynergies().map(({sid,entry})=>`${entry.emoji} ${entry.label}: ATK+${entry.atk||0} DEF+${entry.def||0} HP+${entry.hp||0} MP+${entry.mp||0}`);
     const bagItems=[...state.consumables.values()];
     body.replaceChildren(
-     rpgEl("div",{className:"ui-rpg-row"},
-      rpgEl("div",{className:"ui-rpg-row-top"},rpgEl("span",{textContent:`Lv.${st.lv.level} 冒険者`}),rpgEl("span",{textContent:`🪙 ${state.gold}G`})),
-      rpgEl("p",{className:"ui-rpg-text",textContent:`❤️ HP ${state.hp}/${st.maxHp}  💧 MP ${state.mp}/${st.maxMp}  ⚔️ ATK ${st.atk}  🛡️ DEF ${st.def}`}),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:`✨ 累計EXP ${state.exp} (次Lvまで ${Math.max(0,st.lv.next_exp-state.exp)})`}),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:`🛡️ そうび品: ${eqList.length?eqList.join("・"):"なし（宝箱を探そう！）"}`}),
-      synList.length?rpgEl("p",{className:"ui-rpg-subnote",textContent:`🔗 異界共鳴: ${synList.join(" ｜ ")}`}):null),
-     rpgEl("div",{className:"ui-rpg-row"},
-      rpgEl("strong",{textContent:"🎒 つかえるどうぐ"}),
-      bagItems.length?rpgEl("div",{className:"ui-rpg-actions"},...bagItems.map(it=>rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{const result=useConsumable(it.key);if(result?.scan)closeModal();else drawBody();if(result)showToast(result.text)}}))):rpgEl("p",{className:"ui-rpg-subnote",textContent:"まだ消費アイテムがないよ"})));
+     worldEl("div",{className:"ui-rpg-row"},
+      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`Lv.${st.lv.level} 冒険者`}),worldEl("span",{textContent:`🪙 ${state.gold}G`})),
+      worldEl("p",{className:"ui-rpg-text",textContent:`❤️ HP ${state.hp}/${st.maxHp}  💧 MP ${state.mp}/${st.maxMp}  ⚔️ ATK ${st.atk}  🛡️ DEF ${st.def}`}),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:`✨ 累計EXP ${state.exp} (次Lvまで ${Math.max(0,st.lv.next_exp-state.exp)})`}),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:`🛡️ そうび品: ${eqList.length?eqList.join("・"):"なし（宝箱を探そう！）"}`}),
+      synList.length?worldEl("p",{className:"ui-rpg-subnote",textContent:`🔗 異界共鳴: ${synList.join(" ｜ ")}`}):null),
+     worldEl("div",{className:"ui-rpg-row"},
+      worldEl("strong",{textContent:"🎒 つかえるどうぐ"}),
+      bagItems.length?worldEl("div",{className:"ui-rpg-actions"},...bagItems.map(it=>worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{const result=useConsumable(it.key);if(result?.scan)closeModal();else drawBody();if(result)showToast(result.text)}}))):worldEl("p",{className:"ui-rpg-subnote",textContent:"まだ消費アイテムがないよ"})));
    }else{
-    body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.enemies).map(([id,f])=>{
+    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.enemies).map(([id,f])=>{
      const seen=state.defeated.has(id);
-     return rpgEl("li",{className:"ui-rpg-row"},
-      rpgEl("div",{className:"ui-rpg-row-top"},rpgEl("span",{textContent:`${f.emoji} ${f.name} Lv.${f.level}`}),rpgEl("span",{textContent:seen?"✓ 討伐済み":"未討伐"})),
-      rpgEl("p",{className:"ui-rpg-subnote",textContent:`HP ${f.hp} / ATK ${f.atk} / DEF ${f.def} / +${f.exp}EXP +${f.gold}G`+(f.weakness?` / 弱点:${f.weakness}`:"")}),
-      rpgEl("div",{className:"ui-rpg-actions"},rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:"⚔️ 戦ってみる",onclick:()=>startBattle(id)})));
+     return worldEl("li",{className:"ui-rpg-row"},
+      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${f.emoji} ${f.name} Lv.${f.level}`}),worldEl("span",{textContent:seen?"✓ 討伐済み":"未討伐"})),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:`HP ${f.hp} / ATK ${f.atk} / DEF ${f.def} / +${f.exp}EXP +${f.gold}G`+(f.weakness?` / 弱点:${f.weakness}`:"")}),
+      worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"⚔️ 戦ってみる",onclick:()=>startBattle(id)})));
     })));
    }
   };
-  const card=rpgEl("div",{className:"ui-rpg-card ui-rpg-journal-card",role:"dialog","aria-modal":"true","aria-label":"冒険手帳"},
-   rpgEl("div",{className:"ui-rpg-card-head"},
-    rpgEl("h3",{className:"ui-rpg-card-title",textContent:"📜 冒険手帳（クエスト・実績・図鑑）"}),
-    rpgEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   rpgEl("div",{className:"ui-rpg-tabs"},...tabs.map(([k,lbl])=>{
-    const b=rpgEl("button",{type:"button",className:"ui-rpg-btn","aria-selected":String(k===activeTab),textContent:lbl,onclick:()=>{
+  const card=worldEl("div",{className:"ui-rpg-card ui-rpg-journal-card",role:"dialog","aria-modal":"true","aria-label":"冒険手帳"},
+   worldEl("div",{className:"ui-rpg-card-head"},
+    worldEl("h3",{className:"ui-rpg-card-title",textContent:"📜 冒険手帳（クエスト・実績・図鑑）"}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+   worldEl("div",{className:"ui-rpg-tabs"},...tabs.map(([k,lbl])=>{
+    const b=worldEl("button",{type:"button",className:"ui-rpg-btn","aria-selected":String(k===activeTab),textContent:lbl,onclick:()=>{
      activeTab=k;for(const[tk,tb]of tabBtns)tb.setAttribute("aria-selected",String(tk===k));drawBody();
     }});
     tabBtns.push([k,b]);return b;
@@ -4425,7 +4409,7 @@ export function bindWorldRpg(el){
   const art=document.getElementById(wid+"-spot-"+sid);
   if(!art||art.querySelector(".ui-rpg-sheet-btn"))continue;
   const label=rpg.dragons?.[sid]?"🐉 竜とふれあう":rpg.npcs[sid]?"💬 はなす":rpg.enemies[sid]?"⚔️ たたかう":(entry.kind==="chest"?"🗝️ 宝箱を見る":"✨ ひろう");
-  const btn=rpgEl("button",{type:"button",className:"ui-rpg-btn ui-rpg-sheet-btn","data-rpg-spot":sid,textContent:label,onclick:()=>{
+  const btn=worldEl("button",{type:"button",className:"ui-rpg-btn ui-rpg-sheet-btn","data-rpg-spot":sid,textContent:label,onclick:()=>{
    art.querySelector(".ui-sheet-close")?.click();interactSpot(sid);
   }});
   const anchor=art.querySelector(".ui-world-go")||art.querySelector(".ui-sheet-close");
@@ -4586,9 +4570,9 @@ export function bindWorldRpg(el){
  return el;
 }
 export function bindRpgWorlds(root=document){return[...root.querySelectorAll("[data-ui-world][data-rpg]")].map(el=>bindWorldRpg(el))}
-globalThis.webUiWorld={...globalThis.webUiWorld,rpgRandomWord,rpgOrbEffect,rpgLevelForExp,rpgDragonStage,rpgFanFameRank,rpgDamage,bindWorldRpg,bindRpgWorlds};
+globalThis.webUiWorld={...globalThis.webUiWorld,rpgOrbEffect,rpgLevelForExp,rpgDragonStage,rpgFanFameRank,rpgDamage,bindWorldRpg,bindRpgWorlds};
 bindRpgWorlds();
-"""
+""")
 
 PIXEL_OBJECT_JS = r"""
 function parsePixelHex(hex){
@@ -4659,11 +4643,12 @@ def rpg_module(records_url: str) -> str:
             + WORLD_RPG_JS)
 
 
-# 🧭 Included once before WORLD_RESCUE_JS and/or WORLD_DETECTIVE_JS (world_game_modules): what both games share.
+# 🧭 Included once before WORLD_RPG_JS, WORLD_RESCUE_JS and/or WORLD_DETECTIVE_JS (world_game_modules): what the games share.
 # The garden is PySaiyanWeBoo's counter garden (``counter_garden`` / play.js ``counterGarden``) with its glyphs and rewards,
 # except that a step outside ±1/5/10 is skipped rather than refused (the games only ever send a ``worldGardenStep``).
 WORLD_RADAR_JS = ("const WORLD_GARDEN_GLYPHS=" + json.dumps(GARDEN_GLYPHS, ensure_ascii=False)
-                  + ",WORLD_GARDEN_REWARDS=" + json.dumps(GARDEN_REWARDS, ensure_ascii=False) + ";\n" + r"""
+                  + ",WORLD_GARDEN_REWARDS=" + json.dumps(GARDEN_REWARDS, ensure_ascii=False)
+                  + ",WORLD_GLYPH_SVG=" + json.dumps(GLYPH_TILE_SVG, ensure_ascii=False) + ";\n" + r"""
 export function worldRandomWord(seed){
  let x=(Number(seed)>>>0)||0x6D2B79F5;
  x^=((x<<13)&0xFFFFFFFF);x>>>=0;
@@ -4696,6 +4681,46 @@ export function worldGarden(seed,actions){
         actions:[...(actions||[])]};
 }
 
+// 📈 (exp, level, next) on a threshold ladder; the themed orb readout; a critical-able power; a counter hit; a scattered target's profile
+// (_level_for_exp, _themed_orbs, _crit_power, _counter_hit and _cell_profile in Python).
+function worldLevel(exp,thresholds){
+ const xp=Math.max(0,Math.floor(Number(exp)||0));let level=1;
+ for(let i=0;i<thresholds.length;i++)if(xp>=thresholds[i])level=i+1;
+ return[xp,level,level<thresholds.length?thresholds[level]:thresholds[thresholds.length-1]];
+}
+
+function worldThemedOrbs(amount,good,key,[goodOrbs,badOrbs],[goodLabel,badLabel]){
+ const amt=Math.max(0,Math.floor(Number(amount)||0));
+ if(amt===0)return{counter:0,amount:0,[key]:false,idle:true,orbs:[],label:"Orbs ready…"};
+ const pal=good?goodOrbs:badOrbs,n=Math.min(Math.max(amt,1),6);
+ return{counter:good?-amt:amt,amount:amt,[key]:Boolean(good),idle:false,
+        orbs:Array.from({length:n},(_,i)=>pal[i%pal.length]),
+        label:`${good?goodLabel:badLabel} ${amt}`};
+}
+
+function worldCritPower(power,rollWord,multPct){
+ const p=Math.max(1,Math.floor(Number(power)||1)),w=Number(rollWord)>>>0,m=Math.max(10,Math.floor(Number(multPct)||100));
+ const crit=(w%100)<18,amount=Math.max(2,Math.floor((p*m)/100)+((w>>>8)%3)-1);
+ return[crit?Math.max(4,Math.floor((amount*3)/2)):amount,crit];
+}
+
+function worldCounterHit(attack,shield,rollWord,guarding){
+ const a=Math.max(1,Math.floor(Number(attack)||1)),s=Math.max(0,Math.floor(Number(shield)||0)),w=Number(rollWord)>>>0;
+ const dmg=Math.max(1,a-Math.floor(s/2)+(w%3)-1);
+ return guarding?Math.max(1,Math.floor(dmg/2)):dmg;
+}
+
+function worldCellProfile(index,tx,ty,seed,bossCell,startCell,prefix,[hpKey,hitKey],tiers){
+ const idx=Math.max(0,Math.floor(Number(index)||0)),x=Math.max(0,Math.floor(Number(tx)||0)),y=Math.max(0,Math.floor(Number(ty)||0));
+ const s=(Number(seed)>>>0)||20261127;
+ const mx=(Math.imul(x,73856093)>>>0),my=(Math.imul(y,19349663)>>>0),mi=(Math.imul(idx+1,83492791)>>>0);
+ const word=worldRandomWord((s^mx^my^mi)>>>0);
+ const tier=x===bossCell[0]&&y===bossCell[1]?3:Math.abs(x-startCell[0])+Math.abs(y-startCell[1])<=6||(word%3)!==0?1:2;
+ const[name,emoji,hp,hit,exp,medals,step]=tiers[tier-1];
+ return{id:`${prefix}-${idx}`,index:idx,tx:x,ty:y,tier,boss:tier===3,name,emoji,[hpKey]:hp,[hitKey]:hit,exp,medals,garden_step:step,
+        bloom:WORLD_GARDEN_GLYPHS[word%WORLD_GARDEN_GLYPHS.length]};
+}
+
 function worldEl(tag,props={},...kids){
  const node=document.createElement(tag);
  for(const[k,v]of Object.entries(props)){
@@ -4710,10 +4735,9 @@ function worldEl(tag,props={},...kids){
  return node;
 }
 
-// 🌸 A cleared target's tile shows its bloom: the glyph as a 32×32 SVG, the same picture world_css draws for a prop's glyph.
+// 🌸 A cleared target's tile shows its bloom: GLYPH_TILE_SVG, the same picture world_css draws for a prop's glyph.
 function worldBloom(prop,glyph){
- const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>${glyph}</text></svg>`;
- prop.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+ prop.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(WORLD_GLYPH_SVG.replace("{glyph}",()=>glyph))}")`;
 }
 
 function nearestWorldTarget(px,py,targets,tile=32){
@@ -4736,58 +4760,32 @@ function nearestWorldTarget(px,py,targets,tile=32){
 }
 """)
 
-WORLD_RESCUE_JS = r"""
-export const RESCUE_RANK_THRESHOLDS=[0,35,90,170,280,420,600];
-export const RESCUE_RANK_TITLES=["見習い消防士","街角レスキュー","セーヌ機関士","パリ守護隊長","炎の制圧マイスター","伝説のグラン・エロー","フェイクパリ名誉英雄"];
-const RESCUE_COOL_ORBS=["💧","🌊","❄️","💚","✨"];
-const RESCUE_FLAME_ORBS=["🔥","💥","⚡"];
+WORLD_RESCUE_JS = ("export const RESCUE_RANK_THRESHOLDS=" + json.dumps(RESCUE_RANK_THRESHOLDS) + ";\n"
+                   + "export const RESCUE_RANK_TITLES=" + json.dumps(RESCUE_RANK_TITLES, ensure_ascii=False) + ";\n"
+                   + "const RESCUE_ORBS=" + json.dumps([RESCUE_COOL_ORBS, RESCUE_FLAME_ORBS], ensure_ascii=False) + ";\n"
+                   + "const RESCUE_FIRE_TIERS=" + json.dumps(RESCUE_FIRE_TIERS, ensure_ascii=False) + ";\n" + r"""
 
 export function rescueOrbEffect(amount,cool=true){
- const amt=Math.max(0,Math.floor(Number(amount)||0));
- if(amt===0)return{counter:0,amount:0,cool:false,idle:true,orbs:[],label:"Orbs ready…"};
- const pal=cool?RESCUE_COOL_ORBS:RESCUE_FLAME_ORBS,n=Math.min(Math.max(amt,1),6);
- return{counter:cool?-amt:amt,amount:amt,cool:Boolean(cool),idle:false,
-        orbs:Array.from({length:n},(_,i)=>pal[i%pal.length]),
-        label:cool?`💦 冷却 ${amt}`:`🔥 熱波 ${amt}`};
+ return worldThemedOrbs(amount,cool,"cool",RESCUE_ORBS,["💦 冷却","🔥 熱波"]);
 }
 
 export function rescueRankForExp(exp){
- const xp=Math.max(0,Math.floor(Number(exp)||0));let level=1;
- for(let i=0;i<RESCUE_RANK_THRESHOLDS.length;i++)if(xp>=RESCUE_RANK_THRESHOLDS[i])level=i+1;
- const next=level<RESCUE_RANK_THRESHOLDS.length?RESCUE_RANK_THRESHOLDS[level]:RESCUE_RANK_THRESHOLDS[RESCUE_RANK_THRESHOLDS.length-1];
+ const[xp,level,next]=worldLevel(exp,RESCUE_RANK_THRESHOLDS);
  return{level,title:RESCUE_RANK_TITLES[level-1],exp:xp,next_exp:next,
         bonus_hp:(level-1)*6};
 }
 
 export function rescueFireProfile(index,tx,ty,seed=20261127,{bossCell=[21,31],startCell=[24,4]}={}){
- const idx=Math.max(0,Math.floor(Number(index)||0)),x=Math.max(0,Math.floor(Number(tx)||0)),y=Math.max(0,Math.floor(Number(ty)||0));
- const s=(Number(seed)>>>0)||20261127;
- const mx=(Math.imul(x,73856093)>>>0),my=(Math.imul(y,19349663)>>>0),mi=(Math.imul(idx+1,83492791)>>>0);
- const mixed=(s^mx^my^mi)>>>0,word=worldRandomWord(mixed),bloom=WORLD_GARDEN_GLYPHS[word%WORLD_GARDEN_GLYPHS.length];
- let tier=1,name="小火スパーク",emoji="🔥",heat=10,flare=4,exp=16,medals=12,step=5;
- if(x===bossCell[0]&&y===bossCell[1]){
-  tier=3;name="大火災インフェルノ";emoji="🌋";heat=42;flare=11;exp=65;medals=55;step=10;
- }else if(Math.abs(x-startCell[0])+Math.abs(y-startCell[1])<=6||(word%3)!==0){
-  tier=1;name="小火スパーク";emoji="🔥";heat=10;flare=4;exp=16;medals=12;step=5;
- }else{
-  tier=2;name="延焼ブレイズ";emoji="🔥";heat=22;flare=7;exp=28;medals=22;step=5;
- }
- return{id:`fire-${idx}`,index:idx,tx:x,ty:y,tier,boss:tier===3,name,emoji,heat,flare,exp,medals,garden_step:step,bloom};
+ return worldCellProfile(index,tx,ty,seed,bossCell,startCell,"fire",["heat","flare"],RESCUE_FIRE_TIERS);
 }
 
 export function rescueSplash(power,rollWord,{multPct=100}={}){
- const p=Math.max(1,Math.floor(Number(power)||1)),w=Number(rollWord)>>>0,m=Math.max(10,Math.floor(Number(multPct)||100));
- const crit=(w%100)<18,variance=((w>>>8)%3)-1;
- let cooling=Math.max(2,Math.floor((p*m)/100)+variance);
- if(crit)cooling=Math.max(4,Math.floor((cooling*3)/2));
+ const[cooling,crit]=worldCritPower(power,rollWord,multPct);
  return{cooling,crit,effect:rescueOrbEffect(cooling,true)};
 }
 
 export function rescueFlareHit(flare,shield,rollWord,{guarding=false}={}){
- const f=Math.max(1,Math.floor(Number(flare)||1)),s=Math.max(0,Math.floor(Number(shield)||0)),w=Number(rollWord)>>>0;
- const variance=(w%3)-1;
- let dmg=Math.max(1,f-Math.floor(s/2)+variance);
- if(guarding)dmg=Math.max(1,Math.floor(dmg/2));
+ const dmg=worldCounterHit(flare,shield,rollWord,guarding);
  return{damage:dmg,effect:rescueOrbEffect(dmg,false)};
 }
 
@@ -5413,61 +5411,35 @@ globalThis.webUiWorld={
  bindWorldRescue,bindRescueWorlds
 };
 bindRescueWorlds();
-"""
+""")
 
 
-WORLD_DETECTIVE_JS = r"""
-export const DETECTIVE_RANK_THRESHOLDS=[0,35,90,170,280,420,600];
-export const DETECTIVE_RANK_TITLES=["見習い浪速調査員","街角リサーチ探偵","船場聞き込み名人","堂島ロジック警部","ミナミの推理マイスター","天下の西の名探偵","浪速の伝説推理王"];
-const DETECTIVE_LOGIC_ORBS=["🔍","💡","⚡","✨","🔎"];
-const DETECTIVE_TRICK_ORBS=["👤","💨","❓"];
+WORLD_DETECTIVE_JS = ("export const DETECTIVE_RANK_THRESHOLDS=" + json.dumps(DETECTIVE_RANK_THRESHOLDS) + ";\n"
+                      + "export const DETECTIVE_RANK_TITLES=" + json.dumps(DETECTIVE_RANK_TITLES, ensure_ascii=False) + ";\n"
+                      + "const DETECTIVE_ORBS=" + json.dumps([DETECTIVE_LOGIC_ORBS, DETECTIVE_TRICK_ORBS], ensure_ascii=False) + ";\n"
+                      + "const DETECTIVE_SHADOW_TIERS=" + json.dumps(DETECTIVE_SHADOW_TIERS, ensure_ascii=False) + ";\n" + r"""
 
 export function detectiveOrbEffect(amount,logic=true){
- const amt=Math.max(0,Math.floor(Number(amount)||0));
- if(amt===0)return{counter:0,amount:0,logic:false,idle:true,orbs:[],label:"Orbs ready…"};
- const pal=logic?DETECTIVE_LOGIC_ORBS:DETECTIVE_TRICK_ORBS,n=Math.min(Math.max(amt,1),6);
- return{counter:logic?-amt:amt,amount:amt,logic:Boolean(logic),idle:false,
-        orbs:Array.from({length:n},(_,i)=>pal[i%pal.length]),
-        label:logic?`🔍 閃き ${amt}`:`👤 幻惑 ${amt}`};
+ return worldThemedOrbs(amount,logic,"logic",DETECTIVE_ORBS,["🔍 閃き","👤 幻惑"]);
 }
 
 export function detectiveRankForExp(exp){
- const xp=Math.max(0,Math.floor(Number(exp)||0));let level=1;
- for(let i=0;i<DETECTIVE_RANK_THRESHOLDS.length;i++)if(xp>=DETECTIVE_RANK_THRESHOLDS[i])level=i+1;
- const next=level<DETECTIVE_RANK_THRESHOLDS.length?DETECTIVE_RANK_THRESHOLDS[level]:DETECTIVE_RANK_THRESHOLDS[DETECTIVE_RANK_THRESHOLDS.length-1];
+ const[xp,level,next]=worldLevel(exp,DETECTIVE_RANK_THRESHOLDS);
  return{level,title:DETECTIVE_RANK_TITLES[level-1],exp:xp,next_exp:next,
         bonus_hp:(level-1)*6,bonus_stamina:(level-1)*8,bonus_logic:(level-1)*2,bonus_pokerface:(level-1)*1};
 }
 
 export function detectiveClueProfile(index,tx,ty,seed=20261127,{bossCell=[38,33],startCell=[30,2]}={}){
- const idx=Math.max(0,Math.floor(Number(index)||0)),x=Math.max(0,Math.floor(Number(tx)||0)),y=Math.max(0,Math.floor(Number(ty)||0));
- const s=(Number(seed)>>>0)||20261127;
- const mx=(Math.imul(x,73856093)>>>0),my=(Math.imul(y,19349663)>>>0),mi=(Math.imul(idx+1,83492791)>>>0);
- const mixed=(s^mx^my^mi)>>>0,word=worldRandomWord(mixed),bloom=WORLD_GARDEN_GLYPHS[word%WORLD_GARDEN_GLYPHS.length];
- let tier=1,name="街角の不審な痕跡",emoji="👤",trick=10,confusion=4,exp=16,medals=12,step=5;
- if(x===bossCell[0]&&y===bossCell[1]){
-  tier=3;name="怪盗黒幕シャドウ";emoji="🎭";trick=42;confusion=11;exp=65;medals=55;step=10;
- }else if(Math.abs(x-startCell[0])+Math.abs(y-startCell[1])<=6||(word%3)!==0){
-  tier=1;name="街角の不審な痕跡";emoji="👤";trick=10;confusion=4;exp=16;medals=12;step=5;
- }else{
-  tier=2;name="難解な暗号トリック";emoji="👤";trick=22;confusion=7;exp=28;medals=22;step=5;
- }
- return{id:`shadow-${idx}`,index:idx,tx:x,ty:y,tier,boss:tier===3,name,emoji,trick,confusion,exp,medals,garden_step:step,bloom};
+ return worldCellProfile(index,tx,ty,seed,bossCell,startCell,"shadow",["trick","confusion"],DETECTIVE_SHADOW_TIERS);
 }
 
 export function detectiveStrike(logic,rollWord,{multPct=100}={}){
- const p=Math.max(1,Math.floor(Number(logic)||1)),w=Number(rollWord)>>>0,m=Math.max(10,Math.floor(Number(multPct)||100));
- const crit=(w%100)<18,variance=((w>>>8)%3)-1;
- let unravel=Math.max(2,Math.floor((p*m)/100)+variance);
- if(crit)unravel=Math.max(4,Math.floor((unravel*3)/2));
+ const[unravel,crit]=worldCritPower(logic,rollWord,multPct);
  return{unravel,crit,effect:detectiveOrbEffect(unravel,true)};
 }
 
 export function detectiveContradictionHit(confusion,pokerface,rollWord,{guarding=false}={}){
- const c=Math.max(1,Math.floor(Number(confusion)||1)),s=Math.max(0,Math.floor(Number(pokerface)||0)),w=Number(rollWord)>>>0;
- const variance=(w%3)-1;
- let dmg=Math.max(1,c-Math.floor(s/2)+variance);
- if(guarding)dmg=Math.max(1,Math.floor(dmg/2));
+ const dmg=worldCounterHit(confusion,pokerface,rollWord,guarding);
  return{damage:dmg,effect:detectiveOrbEffect(dmg,false)};
 }
 
@@ -6109,7 +6081,7 @@ globalThis.webUiWorld={
  bindWorldDetective,bindDetectiveWorlds
 };
 bindDetectiveWorlds();
-"""
+""")
 
 
 def world_game_modules(specs, records_url: str) -> str:
@@ -6118,10 +6090,10 @@ def world_game_modules(specs, records_url: str) -> str:
     modules = []
     if "education" in enabled:
         modules.extend((_education.STUDY_JS, EDUCATION_JS))
+    if enabled & {"rpg", "rescue", "detective"}:
+        modules.append(WORLD_RADAR_JS)
     if "rpg" in enabled:
         modules.append(rpg_module(records_url))
-    if enabled & {"rescue", "detective"}:
-        modules.append(WORLD_RADAR_JS)
     if "rescue" in enabled:
         modules.append(WORLD_RESCUE_JS)
     if "detective" in enabled:

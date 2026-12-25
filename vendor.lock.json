@@ -598,11 +598,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "1a13f3f6c2653c337b05a6e41094fe6d925b1bcb",
+      "commit": "ad6e2012473315d9b75a2d6eaed2e61cf32fd72b",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
-      "blob_sha": "8671b0907adc69309327a975e8d8d26dfdefb05e",
-      "sha256": "677470c28178306b30abb13ee9f4a8617e5210a98d4cbad6648b060db7445ef8"
+      "blob_sha": "c68d3c8af089dc5c9adbbebdb8c169dcec1a2b6b",
+      "sha256": "d32011eef0acb6df43348e4f6c0b0a6a72b246bceb9137621dc12083f42b6ac4"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
