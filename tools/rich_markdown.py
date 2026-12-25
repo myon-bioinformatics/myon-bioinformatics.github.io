@@ -77,6 +77,30 @@ FIELD_CSS = """
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
 """
 
+# Third whole-mock design: real existing disclosures and form labels become
+# cards, without moving the editor, fields, iframe or any of their events.
+# Only the host view receives this CSS; preview/print CSS remains unchanged.
+DOCUMENT_CARD_CSS = """
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-workspace>details,
+  [data-studio-inspector="rich-markdown-inspector"],#rich-markdown-conversion,#rich-markdown-exchange,
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
+){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+) form>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
+:is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
+  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+#rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:start
+}
+#rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance label{
+  flex-wrap:wrap;min-width:0;overflow-wrap:anywhere
+}
+#pdf-studio-panel[data-ui-design=cards] :is(#pdf-studio-mode,#pdf-studio-text){margin-bottom:12px}
+"""
+
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
@@ -1987,11 +2011,11 @@ def pdf_panel(ui):
                                          + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
         + '</main>'
     )
-    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
+    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
                               "#pdf-studio-workspace>*{min-width:0}"
-                              "#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
-                              "@media(min-width:901px){#pdf-studio-panel[data-ui-design=review] #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
+                              "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
+                              "@media(min-width:901px){#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
                               + design["css"] +
                               "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
@@ -2138,7 +2162,7 @@ def panel(ui):
         + ui.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + design["css"]
+                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     # The locked provider layout is also the room layout; no second list of

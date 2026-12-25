@@ -1101,7 +1101,11 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
     page.evaluate("""selector=>{const frame=document.querySelector(selector);
       window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
     start = field.input_value()
-    for design, text in (("review",labels[1]),("standard",labels[0])):
+    card_selector = ('#rich-markdown-workspace>details' if tool == "better-than-word"
+                     else '#pdf-studio-field-form>label')
+    card = root.locator(card_selector).first
+    border0 = card.evaluate("el=>getComputedStyle(el).borderTopWidth")
+    for design, text in (("review",labels[1]),("cards",labels[1]),("standard",labels[0])):
         # The native preference's input is the same provider operation the common header dispatches.
         local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
         expect(root).to_have_attribute("data-ui-design", design)
@@ -1113,18 +1117,28 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
         expect(field).to_have_value(start)
         assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
           return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
-        if design == "review":
-            assert workspace.evaluate("el=>getComputedStyle(el).gap") == "24px"
+        if design in ("review","cards"):
+            assert workspace.evaluate("el=>getComputedStyle(el).gap") == ("24px" if design == "review" else "16px")
             boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
             if page.viewport_size["width"] >= 901:
                 assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
                 assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
             else:
                 assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+        if design == "cards":
+            assert card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px","12px"]
+            if tool == "better-than-word":
+                inspector = root.locator('[data-studio-inspector="rich-markdown-inspector"]')
+                assert inspector.evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
+                assert inspector.locator(".object-element-appearance").evaluate("el=>getComputedStyle(el).display") == "grid"
+            else:
+                assert root.locator("#pdf-studio-field-form").evaluate("el=>getComputedStyle(el).display") == "grid"
+        else:
+            assert card.evaluate("el=>getComputedStyle(el).borderTopWidth") == border0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # Switch while editing again and prove subsequent native Tab order is unchanged.
-    local.evaluate("el=>{el.value='review';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    expect(root).to_have_attribute("data-ui-design", "review")
+    local.evaluate("el=>{el.value='cards';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(root).to_have_attribute("data-ui-design", "cards")
     field.press("Tab")
     assert page.evaluate("document.activeElement===window.designTabTarget")
     # Test the actual visible common settings control as well, leaving standard selected.
@@ -1230,6 +1244,10 @@ math:
     choose(page,chosen,"review")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     review_export = save(edited,"review-pages.html")
+    choose(page,chosen,"cards")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    cards_export = save(edited,"cards-pages.html")
+    assert cards_export.read_bytes() == review_export.read_bytes()
     choose(page,chosen,"standard")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     standard_export = save(edited,"standard-pages.html")
@@ -2200,6 +2218,11 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         save("paged-html")
     review_bytes = Path(review_event.value.path()).read_bytes()
     assert b"data-ui-design" not in review_bytes and b"data-chrome-private" not in review_bytes
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"cards")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    with page.expect_download() as cards_event:
+        save("paged-html")
+    assert Path(cards_event.value.path()).read_bytes() == review_bytes
     choose(page,'[data-chrome-choice="pdf-studio-design"]',"standard")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     page.evaluate("location.hash = 'better-than-word'")
