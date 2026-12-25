@@ -2648,7 +2648,7 @@ def build(output: Path, root: Path = ROOT) -> None:
 
 
 def _onto_centrality():
-    """ONTO's typed graph and betweenness, from the locked vendor copies."""
+    """ONTO's typed graph and centrality measures, from the locked vendor copies."""
     onto = load_module('onto', 'vendor/onto.py')
     sys.modules['onto'] = onto
     algorithms = load_module('graph_algorithms', 'vendor/ontolib/graph_algorithms.py')
@@ -2683,12 +2683,13 @@ def _link_subpage(href: str, base: str, tools: set[str], worlds: set[str]) -> st
     return None
 
 
-def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, float]:
-    """Betweenness of this site's subpages, from the links those pages publish.
+def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[str, float]]:
+    """Centrality of this site's subpages, from the links those pages publish.
 
     Nodes are the front page, the tools screen, and each tool panel. A published
-    link is an edge. ONTO computes undirected betweenness. The score describes
-    navigation among these pages.
+    link is an edge. ONTO computes the undirected projection: degree, closeness,
+    harmonic, betweenness, PageRank and eigenvector centrality. The scores
+    describe navigation among these pages.
     """
     from html.parser import HTMLParser
 
@@ -2735,23 +2736,54 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, float
         graph.add(node, 'Page')
     for left, right in sorted(edges):
         graph.link(left, 'links', right)
-    return algorithms.betweenness_centrality(graph, direction='both')
+    pagerank = algorithms.pagerank(graph, direction='both')
+    eigenvector = algorithms.eigenvector_centrality(graph, direction='both')
+    if not pagerank['converged'] or not eigenvector['converged']:
+        raise ValueError('page centrality did not converge')
+    measured = {
+        'degree': algorithms.degree_centrality(graph, direction='both'),
+        'closeness': algorithms.closeness_centrality(graph, direction='both'),
+        'harmonic': algorithms.harmonic_centrality(graph, direction='both'),
+        'betweenness': algorithms.betweenness_centrality(graph, direction='both'),
+        'pagerank': pagerank['scores'],
+        'eigenvector': eigenvector['scores'],
+    }
+    return {node: {name: float(scores[node]) for name, scores in measured.items()} for node in nodes}
 
 
-def centrality_note(score: float) -> str:
-    text = f'{score:.2f}'.rstrip('0').rstrip('.')
-    return f'媒介 {text}'
+def _centrality_number(score: float) -> str:
+    return f'{score:.3f}'.rstrip('0').rstrip('.')
+
+
+def centrality_parts(scores: dict[str, float]) -> tuple[str, ...]:
+    betweenness = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.')
+    return (
+        f'次数 {_centrality_number(scores["degree"])}',
+        f'近接 {_centrality_number(scores["closeness"])}',
+        f'調和 {_centrality_number(scores["harmonic"])}',
+        f'媒介 {betweenness}',
+        f'ページランク {_centrality_number(scores["pagerank"])}',
+        f'固有 {_centrality_number(scores["eigenvector"])}',
+    )
+
+
+def centrality_note(scores: dict[str, float]) -> str:
+    return ' · '.join(centrality_parts(scores))
+
+
+def centrality_markup(scores: dict[str, float]) -> str:
+    """The same note, with each measure kept whole so a narrow line breaks between measures."""
+    return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
 
 
 def bind_page_centrality(front_html: str, tools_html: str) -> tuple[str, str]:
-    """Write each tool subpage's betweenness beside the buttons that open it."""
+    """Write each tool subpage's centrality beside the buttons that open it."""
     scores = measure_page_centrality(front_html, tools_html)
     front = _front_module()
     for card in front.PORTAL:
         href = card['links'][0][1]
         page = href.partition('#')[2]
-        note = centrality_note(scores[page])
-        text = note
+        markup = centrality_markup(scores[page])
         needle = f'<a class="ui-console" href="{href}">'
         start = front_html.find(needle)
         if start < 0:
@@ -2759,11 +2791,9 @@ def bind_page_centrality(front_html: str, tools_html: str) -> tuple[str, str]:
         end = front_html.find('</a>', start)
         if end < 0 or front_html[end + 4:end + 28].startswith('<small class="ui-console-text"'):
             raise ValueError(f'tool console text is already bound for {href}')
-        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{html.escape(text)}</small>' + front_html[end + 4:]
-        name = card['title'].partition(' ')[2]
-        emoji = card['title'].partition(' ')[0]
+        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{markup}</small>' + front_html[end + 4:]
         old = f'href="#{page}">{html.escape(card["title"])}</a>'
-        new = f'href="#{page}">{html.escape(card["title"])} · {html.escape(note)}</a>'
+        new = f'href="#{page}">{html.escape(card["title"])} · {markup}</a>'
         if old not in tools_html:
             raise ValueError(f'missing home button for {page}')
         tools_html = tools_html.replace(old, new, 1)
