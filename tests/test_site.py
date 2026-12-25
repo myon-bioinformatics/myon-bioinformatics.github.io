@@ -1393,7 +1393,7 @@ def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
     def fetch(url, limit, mime):
         fetched.append(url)
         assert url.startswith(f"https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/")
-        return json.dumps(spec).encode() if mime == "application/json" else gif
+        return CHAT.toon.dump_toon(spec).encode() if mime == "text/plain" else gif
     output = tmp_path / "site"
     assert PAGES.record_guide_demos(output, source, fetch=fetch) == ["🎞 Example: 2 original GIFs @ aaaaaaa"]
     rows = PAGES.recorded_guide_demos(output)
