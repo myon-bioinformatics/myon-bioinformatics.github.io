@@ -2672,8 +2672,13 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         scoped = say('TOONのchecklistのitemsのnoteは必須？')
         assert 'checklist / └ `items`' in scoped and '任意: `note`、`url`' in scoped and 'ui-mock' not in scoped
         assert 'note: 任意（必須ではない）' in scoped
+        assert '手引きで確認できた項目分類' not in say('TOONのnoteは必須？')
+        card = say('TOON diagram layout cards nodes noteは必須？')
+        assert 'layout: cards' in card and 'note: 任意（必須ではない）' in card
+        assert '手引きで確認できた項目分類' not in say('TOON diagram nodes noteは必須？')
         # Actual lightweight Qwen contradicted this row. Keep the observed classification visible;
         # model prose must never masquerade as the source and is closed by default for a classified field.
+        say('TOONのchecklistのitemsのnoteは必須？')
         contradicted = CHAT.ask_html('チェックリストのitemsのnoteは必須です。', 16, 10, lite=lite)
         assert 'note: 任意（必須ではない）' in contradicted
         assert '<details><summary>' in contradicted and '<details open' not in contradicted

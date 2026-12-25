@@ -1115,16 +1115,16 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
     terms = set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', question.lower())) - {'toon'}
     # Retain the table's labels, scope, required/optional distinction. Nested rows follow their parent.
     rows = []
-    parent, group = '', ''
+    parent, group, parent_variant = '', '', ''
     for line in fields.splitlines():
         if line.startswith('#### '):
-            group, parent = line[5:], ''
+            group, parent, parent_variant = line[5:], '', ''
         elif line.startswith('`ui-mock` の `parts`'):
-            group, parent = 'ui-mock parts', 'ui-mock'
+            group, parent, parent_variant = 'ui-mock parts', 'ui-mock', 'ui-mock'
         elif line.startswith('`text-art` は'):
-            group, parent = 'text-art', 'text-art'
+            group, parent, parent_variant = 'text-art', 'text-art', 'text-art'
         elif line.startswith('`blocks` の1件'):
-            group, parent = 'blocks', 'blocks'
+            group, parent, parent_variant = 'blocks', 'blocks', 'blocks'
         elif line.startswith('| '):
             cells = line.strip('| ').split(' | ')
             if len(cells) < 2 or cells[0].startswith('---'):
@@ -1135,10 +1135,13 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
                 continue
             nested = label.startswith('└')
             if not nested and group not in ('ui-mock parts', 'text-art', 'blocks'):
-                parent = next(iter(re.findall(r'`([^`]+)`', label)), '')
-            scope = parent if nested or group in ('ui-mock parts', 'text-art', 'blocks') else ''
+                head = re.search(r'`([^`]+)`', label)
+                parent = head[1] if head else ''
+                parent_variant = parent + (label[head.end():] if head else '')
+            scope = parent_variant if nested or group in ('ui-mock parts', 'text-art', 'blocks') else ''
+            scope_terms = set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', scope.lower()))
             match_label = labels & terms
-            match_scope = bool(scope and scope.lower() in terms)
+            match_scope = len(scope_terms & terms)
             body_keys = set(re.findall(r'`([A-Za-z][A-Za-z0-9_-]*)`', ' '.join(cells[1:]).lower()))
             matches = body_keys & terms
             if not (match_label or matches or match_scope):
@@ -1148,7 +1151,7 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
                 score -= 3
             rows.append((score, scope, label, cells[1], cells[2] if len(cells) > 2 else '', matches))
     if rows and max(row[0] for row in rows) > 0:
-        scoped = [row for row in rows if (row[1].lower() in terms if row[1] else
+        scoped = [row for row in rows if (bool(set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', row[1].lower())) & terms) if row[1] else
                   bool(set(re.findall(r'`([A-Za-z][A-Za-z0-9_-]*)`', row[2].lower())) & terms))]
         if scoped:
             rows = scoped
@@ -1159,8 +1162,11 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
         req, opt = _toon_column_fields(required), _toon_column_fields(optional)
         facts = [(name, WORDS['ask_toon_required']) for name in sorted(req - opt) if name.lower() in terms]
         facts += [(name, WORDS['ask_toon_optional']) for name in sorted(opt - req) if name.lower() in terms]
-        if facts:
-            selected.append(_say('ask_toon_fact', fields='、'.join(f'{name}: {status}' for name, status in facts)))
+        variant = re.search(r'`layout: ([^`]+)`', scope + label)
+        # No unscoped field claim or ambiguous equal-ranked result; a layout variant must be explicitly named.
+        if facts and scoped and (len(rows) == 1 or rows[0][0] > rows[1][0]) and (not variant or variant[1] in terms):
+            context = (scope + ' / ' if scope else '') + label
+            selected.append(_say('ask_toon_fact', fields=context + '：' + '、'.join(f'{name}: {status}' for name, status in facts)))
         for score, scope, label, required, optional, matches in rows[:2]:
             # Keep the beginning of the optional column or a literal window around a named field.
             named = [m.start() for key in sorted(matches) if (m := re.search(r'`'+re.escape(key)+r'`', optional, re.I))]
