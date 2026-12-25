@@ -4523,7 +4523,7 @@ hints[2]{target,title,text}:
 
 # 📽️ 画像・スライド工房
 
-画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びを指定します。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
+画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びと画面デザインを指定します。画面デザインで標準と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
 
 ```toon
 app: slide-studio
@@ -4531,6 +4531,25 @@ layout:
   page[2]: canvas,deck
   deck[7]: library,editor,pager,status,toolbar,paste,pixel
   toolbar[7]: create,adjust,update,order,pages,file,detail
+design:
+  schema: pswb-design-presets/1
+  scope: workbench
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[7]: library,editor,pager,status,toolbar,paste,pixel
+      vars:
+        --ui-workbench-gap: 16px
+        --ui-workbench-padding: 16px
+    - id: compact
+      label: 操作優先（文字・コンパクト）
+      labels: words
+      regions[7]: status,library,editor,pager,toolbar,paste,pixel
+      vars:
+        --ui-workbench-gap: 8px
+        --ui-workbench-padding: 8px
 ```
 
 ## ❓ 使い方

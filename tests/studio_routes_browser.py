@@ -143,11 +143,18 @@ def _studio_action(page, menu, action):
     return drawer.locator(f'[data-chrome-native][data-chrome-action="{action}"]')
 
 
-def _imported(page, action, file):
+def _imported(page, action, file, *, chooser_trace=None):
     row = _studio_action(page, "open", action)
     with page.expect_file_chooser() as chosen:
         row.click()
-    chosen.value.set_files(file)
+    chooser = chosen.value
+    if chooser_trace is not None:
+        chooser_trace.update(chooser.element.evaluate("""el => ({
+            id: el.id, action: el.dataset.uiFile || "", accept: el.accept,
+            inToolbar: !!el.closest("#slides-toolbar"),
+            inFrame: el.ownerDocument.defaultView !== el.ownerDocument.defaultView.top
+        })"""))
+    chooser.set_files(file)
 
 
 def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
@@ -265,6 +272,106 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
         page.context.close()
 
 
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, studio_origin, width, scheme):
+    """Image and slide actions use one routed editor and the same model after either design."""
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.emulate_media(color_scheme=scheme)
+    page_errors = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)[:240]) if len(page_errors) < 8 else None)
+    try:
+        studio = _studio(page, studio_origin, "slide-studio")
+        studio.wait_for_function("() => !!window.IronmateSlideStudio")
+        choice = studio.locator("#workbench-design")
+        expect(choice).to_be_visible()
+        expect(studio.locator("#pixel-library")).to_be_hidden()
+        expect(page.locator('[data-library-source="pixel-library"]')).to_have_count(1)
+        expect(page.locator('[data-library-source="workbench-design"]')).to_have_count(0)
+        choice.select_option("standard")
+        # Capture the actual synthetic file change before the native toolbar clears its input.
+        # Only metadata is recorded; never log the fixture bytes or the rendered image.
+        studio.evaluate("""() => {
+            window.workbenchFixtureChanges = [];
+            document.addEventListener("change", e => {
+                const el = e.target;
+                if (el.tagName !== "INPUT" || el.type !== "file" || window.workbenchFixtureChanges.length >= 4) return;
+                window.workbenchFixtureChanges.push({
+                    id: el.id, action: el.dataset.uiFile || "",
+                    files: [...(el.files || [])].slice(0, 2).map(f => ({name: f.name, type: f.type, size: f.size}))
+                });
+            }, true);
+        }""")
+        chooser_trace = {}
+        try:
+            _imported(page, "image", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()},
+                      chooser_trace=chooser_trace)
+            studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
+                layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
+        except sync_api_timeout as error:
+            # Keep the existing wait and native chooser. Expose why the actual route did not
+            # produce the expected PNG rather than retrying or hiding an import failure.
+            try:
+                state = studio.evaluate("""() => {
+                    const status = document.getElementById("slides-status"), model = window.IronmateSlideStudio;
+                    return {
+                        changes: window.workbenchFixtureChanges,
+                        readyState: document.readyState,
+                        status: status ? {error: status.dataset.error, code: status.dataset.code,
+                            text: status.textContent.slice(0, 160)} : null,
+                        active: model?.active, selected: model?.selected,
+                        layers: model?.deck.slides.slice(0, 4).map(s => ({
+                            count: s.layers.length,
+                            kinds: s.layers.slice(0, 8).map(l => ({
+                                kind: l.kind, png: l.kind === "image" && l.src?.startsWith("data:image/png")
+                            }))
+                        }))
+                    };
+                }""")
+            except Exception as inspection_error:
+                state = {"inspection_error": str(inspection_error)[:240]}
+            raise AssertionError(f"Native PNG import did not settle: chooser={chooser_trace!r}, "
+                                 f"frame={state!r}, page_errors={page_errors!r}") from error
+        studio.locator('[data-act="text"]').click()
+        page.keyboard.type("Design fixture")
+        studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
+            layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
+        before = studio.evaluate("IronmateSlideStudio.deck")
+        active, selected = studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]")
+        studio.evaluate("""() => { window.designNodes = ["slides-stage", "slides-grid", "slides-edit", "grid"].map(id => document.getElementById(id)); }""")
+        for preset, labels, gap, first in (("compact", "words", "8px", "status"), ("standard", "emoji", "16px", "library")):
+            choice.select_option(preset)
+            expect(studio.locator("body")).to_have_attribute("data-ui-design", preset)
+            expect(studio.locator("body")).to_have_attribute("data-ui-labels", labels)
+            assert studio.evaluate("""() => getComputedStyle(document.querySelector(".slides-deck")).gap""") == gap
+            assert studio.evaluate("""() => document.querySelector("[data-ui-design-workspace]").firstElementChild.dataset.uiDesignRegion""") == first
+            assert studio.evaluate("""() => window.designNodes.every((node, i) => node && node === document.getElementById(["slides-stage", "slides-grid", "slides-edit", "grid"][i]))""")
+            assert studio.evaluate("IronmateSlideStudio.deck") == before
+            assert studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]") == [active, selected]
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        studio.locator('[data-act="grid"]').click()
+        expect(studio.locator("#slides-grid")).to_be_visible()
+        studio.locator('[data-act="grid"]').click()
+        expect(studio.locator("#slides-grid")).to_be_hidden()
+        assert studio.evaluate("IronmateSlideStudio.deck") == before
+        choice.select_option("compact")
+        assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
+        saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
+        decoded = json.loads(saved)
+        assert decoded == before
+        studio.locator('[data-act="undo"]').click()
+        studio.wait_for_function("deck => JSON.stringify(IronmateSlideStudio.deck) !== JSON.stringify(deck)", arg=before)
+        _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": saved})
+        studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
+            layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
+        assert studio.evaluate("IronmateSlideStudio.deck") == before
+        expect(choice).to_have_value("compact")
+    finally:
+        page.context.close()
+
+
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
     """🧰 A studio allows neither inline scripts nor inline styles but by their hashes (❓ 💡 its manuscript's help), and keeps that
@@ -312,6 +419,7 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         assert pending.value.suggested_filename == "ironmate-slides.json"
         assert json.loads(pending.value.path().read_bytes())["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
         # … and with it in reach, the screen's 💾 room answers the editor's ui-toon ask with Ironmate's dump_toon (a .toon original)
+        studio.locator("#workbench-design").select_option("compact")
         runtime = page.evaluate("JSON.parse(document.querySelector('#save-config').textContent).pyodide")
         page.route(runtime + "**", lambda route: route.continue_())                    # the last route registered is tried first
         with page.expect_download(timeout=180000) as pending:
@@ -348,13 +456,13 @@ def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tm
 
     root = Path(__file__).resolve().parents[1]
     source = SITE_READ("docs/site.md#slide-studio")
+    source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
+    assert publisher.slide_app(source)[1] is None
     changed = source.replace("page[2]: canvas,deck", "page[2]: deck,canvas").replace(
         "deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert source != changed
-    layout = publisher.slide_layout(changed)
-    monkeypatch.setattr(publisher, "slide_layout", lambda: layout)
     output = tmp_path / "studio"
-    publisher.publish(root / ".test-deps/ironmate-studio", output)
+    publisher.publish(root / ".test-deps/ironmate-studio", output, manuscript=changed)
     with serve_static(output) as origin:
         page = _page(browser, origin, mobile=mobile)
         try:
@@ -463,18 +571,19 @@ def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remain
 
 
 def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studio_origin):
-    """🧰 The one screen's header places what the open studio brings: one ⋯ 💻 To textual ⇄ 📱 To iconic (the studio's own row, or
-    PySaiyanWeBoo's for the switch it holds), which flips the studio inside its frame; ⚙️ 🎨 recolours the studio too, and
-    "this page's own" gives it its own look back. Another panel takes the row away."""
+    """One native design selector replaces the old label-only row; common theme controls still reach the frame."""
     page = _page(browser, studio_origin)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
         rows = page.locator('.ui-chrome [data-chrome-hosted] [data-chrome-action="labels"]')
-        expect(rows).to_have_count(1)
-        before, own = studio.evaluate("[document.body.dataset.uiLabels, document.body.dataset.uiTheme]")
-        page.click('.ui-chrome [data-menu="more"] > summary')
-        rows.click()
-        assert studio.evaluate("document.body.dataset.uiLabels") == ("emoji" if before == "words" else "words")
+        expect(rows).to_have_count(0)
+        own = studio.evaluate("document.body.dataset.uiTheme")
+        choice = studio.locator("#workbench-design")
+        expect(choice).to_be_visible()
+        choice.select_option("compact")
+        expect(studio.locator("body")).to_have_attribute("data-ui-labels", "words")
+        choice.select_option("standard")
+        expect(studio.locator("body")).to_have_attribute("data-ui-labels", "emoji")
         page.click('.ui-chrome [data-menu="settings"] > summary')
         page.select_option(".ui-chrome [data-ui-theme-switch]", "purple")
         assert studio.evaluate("document.body.dataset.uiTheme") == "purple"
@@ -570,7 +679,13 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
             return page.evaluate("() => IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
 
         def failed():
-            return page.evaluate("() => ({...document.querySelector('#slides-status').dataset})")   # {error, code}
+            state = page.evaluate("() => ({...document.querySelector('#slides-status').dataset})")
+            # The optional design adds exactly two layout markers, not clipboard result fields.
+            # Validate the entire pair before removing it; a partial or wrong marker still fails.
+            if "uiDesignRegion" in state or "uiDesignMovable" in state:
+                assert state.pop("uiDesignRegion") == "status"
+                assert state.pop("uiDesignMovable") == ""
+            return state  # {error, code}; every other unexpected field still fails the exact assertions.
 
         def snapshot():
             return page.evaluate("() => JSON.stringify(IronmateSlideStudio.deck)")
