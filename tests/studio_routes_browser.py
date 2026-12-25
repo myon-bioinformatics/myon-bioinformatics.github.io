@@ -20,7 +20,7 @@ from btk import serve_static
 from btklib import gif_recorder
 
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
-PILLOW_MIN = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "vendor/pillow_min.py"))   # 🖼 the parent's stdlib Pillow subset (PNG encode)
+PNG = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "vendor/png.py"))   # 🖼 DRAgoWing's stdlib PNG module (encode)
 
 
 def choose_library(page, source_id, value):
@@ -99,15 +99,15 @@ def _page(browser, origin, *, mobile=False):
 
 
 def _fixture_png():
-    """🖼️ 19×13, nine red columns then ten blue, encoded by the vendored pillow_min (zlib's default level: 81 bytes)."""
+    """🖼️ 19×13, nine red columns then ten blue, encoded by the vendored png.py (zlib's default level: 81 bytes)."""
     pixels = (b"\xff\x00\x00" * 9 + b"\x00\x00\xff" * 10) * 13
-    return PILLOW_MIN["encode_png"](PILLOW_MIN["Image"].frombytes("RGB", (19, 13), pixels), compress_level=-1)
+    return PNG["encode_png"](PNG["Image"].frombytes("RGB", (19, 13), pixels), compress_level=-1)
 
 
 def _rgba_png(width, height, rgba=(255, 0, 0, 255), *, level=-1):
     """🖼️ An RGBA PNG written here, not by a browser: one row repeated, its pixels taking the colours in turn (alpha included)."""
     pixels = bytes(rgba[i % len(rgba)] for i in range(width * 4)) * height
-    return PILLOW_MIN["encode_png"](PILLOW_MIN["Image"].frombytes("RGBA", (width, height), pixels), compress_level=level)
+    return PNG["encode_png"](PNG["Image"].frombytes("RGBA", (width, height), pixels), compress_level=level)
 
 
 def _studio(page, origin, name):
