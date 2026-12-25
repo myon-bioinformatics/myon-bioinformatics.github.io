@@ -332,7 +332,7 @@ design:
   schema: pswb-design-presets/1
   scope: better-than-word
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（原稿・アイコン）
       labels: iconic
@@ -347,11 +347,18 @@ design:
       vars:
         --ui-document-gap: 24px
         --ui-document-preview: 3fr
+    - id: cards
+      label: カード操作（入力・設定をまとめる）
+      labels: words
+      regions[2]: editor,preview
+      vars:
+        --ui-document-gap: 16px
+        --ui-document-preview: 1.5fr
 ```
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準と仕上がり優先を切り替えられます。PCではプレビューの幅が広くなります。入力・保存はそのままです。
+⚙️ 画面デザインで標準・仕上がり優先・カード操作を切り替えられます。仕上がり優先ではPCのプレビュー幅が広くなり、カード操作では入力と表示設定・変換を見出し付きのまとまりにして、PCでの編集幅を広くします。同じ原稿・操作・保存形式です。
 
 | 操作 | 場所 | できること |
 | --- | --- | --- |
@@ -4429,7 +4436,7 @@ design:
   schema: pswb-design-presets/1
   scope: pdf-studio
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（記入・アイコン）
       labels: iconic
@@ -4444,11 +4451,18 @@ design:
       vars:
         --ui-document-gap: 24px
         --ui-document-preview: 2fr
+    - id: cards
+      label: カード操作（入力・設定をまとめる）
+      labels: words
+      regions[2]: form,preview
+      vars:
+        --ui-document-gap: 16px
+        --ui-document-preview: 1.5fr
 ```
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準の縦並びとPC横並びを切り替えられます。スマホでは縦並びのままです。入力・印刷・保存はそのままです。
+⚙️ 画面デザインで標準の縦並び、PC横並び、カード操作を切り替えられます。カード操作では記入欄ごとに名前・概念ID・入力をカードにまとめ、様式設定と項目名の修正を分けます。スマホでは縦並びのままです。同じ記入値・印刷・保存形式です。
 
 | 操作 | できること |
 | --- | --- |
