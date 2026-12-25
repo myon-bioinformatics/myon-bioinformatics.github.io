@@ -2414,8 +2414,10 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     from pswlib import render_market as market
     rich, honesty = _rich(), load_module('honesty', 'scripts/honesty.py')
     page = shell.decode('utf-8')
-    if page.count(HONESTY_SLOT) != 1:
-        raise ValueError('🪞 the honesty page keeps one line for what the build measured')
+    if page.count(HONESTY_SLOT) != 1:           # 📶 a level of the manuscript without its prose (--gradation) has no line to fill
+        if HONESTY_SLOT in page:
+            raise ValueError('🪞 the honesty page keeps one line for what the build measured')
+        return shell
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
     drawn, unsupported = [], []
