@@ -1,7 +1,7 @@
 """🪄 Simulations that run in the page, made from MAKIMONO's browser modules (Plotly, numpy-ts, gifenc, Tone).
 
 The manuscript (docs/site.md#simulation, its ``app: simulation`` fence) holds what each one is called, what it shows and the
-numbers it starts from (``sims`` and ``params``); each engine below is pure (``compute`` the frames once, then ``figure`` /
+numbers it starts from (``sims`` and ``params``) and the actual experiment selection (``categories``); each engine below is pure (``compute`` the frames once, then ``figure`` /
 ``pixels`` / ``sound`` for one frame), so Node runs it without a browser. The page loads only the modules a simulation uses.
 """
 import html
@@ -23,6 +23,15 @@ CSS = """
 canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
 .pocket-lab input[type=range]{width:100%;min-height:44px}
 .pocket-lab .pocket-lead{margin:0 0 12px}
+.pocket-navigation{min-width:0;display:grid;gap:8px;margin-bottom:16px}
+.pocket-navigation h2,.pocket-navigation h3,.pocket-lab h3{margin:0}
+.pocket-nav-row{display:flex;flex-wrap:wrap;gap:8px}
+.pocket-navigation .ui-button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px}
+.pocket-navigation button[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg)}
+.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px}
+.pocket-experiments button{text-align:start}
+.pocket-navigation [hidden]{display:none}
+.pocket-observation{display:grid;gap:8px;min-width:0}
 """
 # 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
 # pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
@@ -346,6 +355,34 @@ let disposed = false;
 const loaded = {};
 const lib = name => loaded[name] ??= load(name);
 const cards = [...root.querySelectorAll("[data-sim]")];
+const picker = document.getElementById("simulation-case");
+const navigation = document.querySelector("[data-pocket-navigation]");
+const groups = [...navigation.querySelectorAll("[data-experiment-group]")];
+const categoryButtons = [...navigation.querySelectorAll("[data-pick-category]")];
+const experimentButtons = [...navigation.querySelectorAll("[data-pick-experiment]")];
+function syncNavigation() {
+  // 📚 the current library select is the single selection, even if opened from the shared sidebar.
+  const active = experimentButtons.find(button => button.dataset.pickExperiment === picker.value);
+  if (!active) return;
+  const group = active.closest("[data-experiment-group]");
+  for (const button of categoryButtons) button.setAttribute("aria-pressed", String(button.dataset.pickCategory === group.dataset.experimentGroup));
+  for (const candidate of groups) candidate.hidden = candidate !== group;
+  for (const button of experimentButtons) button.setAttribute("aria-pressed", String(button === active));
+}
+function chooseExperiment(value) {
+  if (picker.value === value) return;
+  picker.value = value;
+  // The existing library handler switches the real app/library. No second panel state or calculation path.
+  picker.dispatchEvent(new Event("change", {bubbles:true}));
+}
+for (const button of experimentButtons) button.addEventListener("click", () => chooseExperiment(button.dataset.pickExperiment));
+for (const button of categoryButtons) button.addEventListener("click", () => {
+  const group = groups.find(group => group.dataset.experimentGroup === button.dataset.pickCategory);
+  if (!group || !group.hidden) return;
+  chooseExperiment(group.querySelector("[data-pick-experiment]").dataset.pickExperiment);
+});
+picker.addEventListener("change", syncNavigation);
+syncNavigation();
 const urls = new Set();
 function params(card) {
   return Object.fromEntries([...card.querySelectorAll("[data-param]")].map(el => [el.dataset.param, Number(el.value)]));
@@ -441,6 +478,56 @@ def lab(text=None, rich=None):
     return title, words, sims
 
 
+def category_rows(data, options):
+    """Resolve an authored partition of existing case IDs to their canonical option labels.
+
+    Cases are declared by the app's sims or the existing library, never by the category picker.
+    A stale, missing or repeated assignment fails at build time instead of hiding an experiment.
+    """
+    import re
+
+    labels = dict(options)
+    rows = data.get("categories")
+    if not isinstance(rows, list) or not rows or len(labels) != len(options):
+        raise ValueError("🪄 categories must partition the existing unique experiment IDs")
+    slug = lambda value: isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]*", value)
+    seen, members, resolved = set(), set(), []
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"id", "label", "members"}
+                or not slug(row["id"]) or row["id"] in seen
+                or not isinstance(row["label"], str) or not row["label"].strip()
+                or not isinstance(row["members"], list) or not row["members"]):
+            raise ValueError(f"🪄 invalid category: {row!r}")
+        choices = []
+        for key in row["members"]:
+            if not slug(key) or key not in labels or key in members:
+                raise ValueError(f"🪄 unknown or duplicate experiment in categories: {key!r}")
+            members.add(key)
+            choices.append((key, labels[key]))
+        seen.add(row["id"])
+        resolved.append((row["id"], row["label"], tuple(choices)))
+    if members != set(labels):
+        raise ValueError(f"🪄 missing experiments in categories: {sorted(set(labels) - members)}")
+    return tuple(resolved)
+
+
+def _navigator(ui, categories, words, selected):
+    """Real buttons generated from the category mock's layout, bound only to known library IDs."""
+    def button(label, attribute, key, pressed):
+        # PSWB renders/escapes the native button; the consumer adds its fixed declarative action and state.
+        return ui.button(label).replace('<button ', f'<button {attribute}="{html.escape(key, quote=True)}" '
+                                         f'aria-pressed="{str(pressed).lower()}" ', 1)
+    chosen = next(key for key, _, cases in categories if any(value == selected for value, _ in cases))
+    selectors = "".join(button(label, "data-pick-category", key, key == chosen) for key, label, _ in categories)
+    groups = "".join(
+        f'<div class="pocket-experiments" data-experiment-group="{html.escape(key)}"{ "" if key == chosen else " hidden"}>'
+        + "".join(button(label, "data-pick-experiment", value, value == selected) for value, label in cases) + "</div>"
+        for key, _, cases in categories)
+    return (f'<nav class="ui-card pocket-navigation" data-pocket-navigation aria-label="{html.escape(words["categories"], quote=True)}">'
+            f'<h2>{html.escape(words["categories"])}</h2><div class="pocket-nav-row">{selectors}</div>'
+            f'<h3>{html.escape(words["experiments"])}</h3>{groups}</nav>')
+
+
 def _card(sim, words, shown=True):
     esc = lambda value: html.escape(str(value), quote=True)
     uses = ENGINES[sim["engine"]]["uses"]
@@ -455,9 +542,11 @@ def _card(sim, words, shown=True):
     return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}" '
             f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
             f'<h2>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
+            f'<h3>{esc(words["conditions"])}</h3>'
             f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run>{esc(words["run"])}</button>{extra}</div>'
-            f'<p role="status" aria-live="polite">{esc(words["running"])}</p>{view}'
-            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output>'
+            f'<p role="status" aria-live="polite">{esc(words["running"])}</p>'
+            f'<div class="pocket-observation"><h3>{esc(words["observation"])}</h3>{view}'
+            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output></div>'
             f'</section>')
 
 
@@ -473,11 +562,16 @@ def pocket_panel(ui):
     (``rich_markdown.simulation_cases``, drawn below the cards by ``around_app``)."""
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
     rich = _rich()
-    title, words, sims = lab(rich=rich)
+    text = rich["read"](SOURCE)
+    title, words, sims = lab(text, rich)
     lead = html.escape(words["lead"], quote=False)
-    picker = rich["library_picker"](ui, [*((sim["id"], sim["title"]) for sim in sims),
-                                         *((key, label) for key, label, _ in rich["simulation_cases"]())], id="simulation-case")
-    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{picker}'   # one h1 (#620)
+    options = [*((sim["id"], sim["title"]) for sim in sims),
+               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    groups = category_rows(rich["app_data"](text, TOOL), options)
+    selected = options[0][0]
+    picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)
+    navigator = _navigator(ui, groups, words, selected)
+    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{picker}{navigator}'   # one h1 (#620)
             '<div class="ui-grid pocket-lab" data-pocket>'
             + "".join(_card(sim, words, shown=not index) for index, sim in enumerate(sims))
             + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')

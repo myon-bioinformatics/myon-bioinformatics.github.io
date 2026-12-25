@@ -5716,6 +5716,47 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 
 
+def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():
+    import copy
+    from scripts import pocket_lab as lab
+
+    rich = lab._rich()
+    text = SITE_READ(lab.SOURCE)
+    data = rich["app_data"](text, lab.TOOL)
+    _, words, sims = lab.lab(text, rich)
+    options = [*((sim["id"], sim["title"]) for sim in sims),
+               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    groups = lab.category_rows(data, options)
+    assert len(groups) == 7 and len(options) == 26
+    assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
+    panel = shell_panel('simulation')
+    assert re.findall(r'data-pick-category="([a-z-]+)"', panel) == [key for key, _, _ in groups]
+    assert re.findall(r'data-pick-experiment="([a-z0-9-]+)"', panel) == [key for _, _, cases in groups for key, _ in cases]
+    # Only the default physics group and its heat button are active, with no duplicate library picker.
+    assert re.findall(r'data-pick-category="([a-z-]+)" aria-pressed="true"', panel) == ['physics']
+    assert re.findall(r'data-pick-experiment="([a-z0-9-]+)" aria-pressed="true"', panel) == ['heat']
+    assert re.findall(r'data-experiment-group="([a-z-]+)"(?! hidden)', panel) == ['physics']
+    assert panel.count('id="simulation-case"') == 1
+    assert panel.count(f'<h3>{words["conditions"]}</h3>') == panel.count(f'<h3>{words["observation"]}</h3>') == len(sims)
+    # Forest still hands the exact original GIF output to the shared save menu.
+    assert 'data-gif download="forest.gif" data-chrome-io=' in panel
+    for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'category-duplicate'):
+        broken = copy.deepcopy(data)
+        rows = broken['categories']
+        if mutation == 'missing':
+            rows[0]['members'].pop()
+        elif mutation == 'duplicate':
+            rows[1]['members'].append(rows[0]['members'][0])
+        elif mutation == 'unknown':
+            rows[0]['members'][0] = 'no-such-experiment'
+        elif mutation == 'empty':
+            rows[0]['members'] = []
+        else:
+            rows[1]['id'] = rows[0]['id']
+        with pytest.raises(ValueError, match='🪄'):
+            lab.category_rows(broken, options)
+
+
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
 def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
     """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is

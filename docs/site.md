@@ -2207,7 +2207,7 @@ ui-mock:
       value: 50
 ```
 
-シミュレーションはカテゴリ→実験→条件と観測という粒度を検討する。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
+シミュレーションのカテゴリ→実験→条件と観測の粒度を示す。実際の工房では原稿の `categories` の所属から既存の実験と解説を開ける。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
 
 ```toon
 ui-mock:
@@ -5000,8 +5000,12 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[9]{name,text}:
-  lead,数を変えて ▶️ を押し、下のつまみで時刻を送ってください。
+words[13]{name,text}:
+  lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
+  categories,分野を選択
+  experiments,実験・解説
+  conditions,⚙️ 実験条件・パラメータ
+  observation,📊 観測結果
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -5010,6 +5014,28 @@ words[9]{name,text}:
   gif,💾 GIF
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
+categories[7]:
+  - id: physics
+    label: 🌊 物理・工学
+    members[11]: heat,orbit,beat,circuit-1,circuit-2,stacked-spring,semicircular-rail,inverted-pendulum,pendulum-wall,heat-pump,ac-transmission
+  - id: chemistry
+    label: 🧪 化学
+    members[1]: daniell-cell
+  - id: health
+    label: 🧬 生命・医療
+    members[2]: circuit-0,nephron-filtration
+  - id: earth
+    label: 🌍 地球・環境
+    members[3]: forest,circuit-3,fluidized-filter
+  - id: systems
+    label: 🧠 情報・流れ
+    members[2]: bottleneck-queue,first-order-relaxation
+  - id: probability
+    label: 🎲 確率・統計
+    members[1]: brown
+  - id: study
+    label: 📚 資格・学習
+    members[6]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
@@ -5212,7 +5238,7 @@ ffss:
 
 ## 📒 解説ノートの回路
 
-解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、「ライブラリから選択」で開きます。ノートに回路を書き足すと、その選択欄に増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
+解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、分野の実験カードか「ライブラリから選択」で開きます。両者は同じ選択を示します。ノートを追加する場合は `categories` の対応する分野にも ID を追加します。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
 gather:

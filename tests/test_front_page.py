@@ -2238,7 +2238,8 @@ def test_link_chain_round_trip_in_render_market(page):
     assert judge(dict(facts, delays=delays[:-1]), conditions)["timing"] is False
 
 
-@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     from btklib.platform_adapter import horizontal_scroll_checkpoint
 
@@ -2255,7 +2256,47 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
     expect(pocket.locator("[data-sim='heat']")).to_be_visible()
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
+    nav = pocket.locator("[data-pocket-navigation]")
+    expect(nav.locator("[data-pick-category]")).to_have_count(7)
+    expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
+    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
+    # Category and card buttons pick the actual existing native library select. A computed canvas and its
+    # frame state survive category changes; no additional player, parameters or result object is created.
+    nav.locator("[data-pick-category='earth']").click()
+    expect(picker).to_have_value("forest")
+    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
+    forest = pocket.locator("[data-sim='forest']")
+    expect(forest).to_be_visible()
+    expect(forest.locator('[data-readout]')).to_contain_text('80 / 80')
+    expect(forest.locator('[role=status]')).to_contain_text(re.compile('計算しました|始められません'))
+    forest.locator('[data-param=frames]').fill('10')
+    forest.locator('[data-run]').click()
+    expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
+    expect(forest.locator('[role=status]')).to_contain_text(re.compile('計算しました|始められません'))
+    forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+    expect(forest.locator('[data-readout]')).to_contain_text('1 / 10')
+    snapshot = forest.locator('[data-readout]').inner_text()
+    saved = forest.locator('[data-gif]').get_attribute('href')
+    assert forest.locator('canvas').evaluate("el => el.width === 96 && el.height === 96")
+    choose_library(page, "simulation-case", "first-order-relaxation")
+    expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
+    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "first-order-relaxation")
+    expect(pocket.locator("[data-library-case='first-order-relaxation']")).to_be_visible()
+    nav.locator("[data-pick-category='earth']").click()
+    expect(picker).to_have_value("forest")
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    # A second case in the same group opens its own precomputed FFSS panel, not the previous canvas.
+    nav.locator("[data-pick-category='health']").click()
+    nav.locator("[data-pick-experiment='nephron-filtration']").click()
+    expect(picker).to_have_value("nephron-filtration")
+    expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-experiment")).to_be_visible()
+    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     choose_library(page, "simulation-case", "circuit-0")
+    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "circuit-0")
     expect(pocket.locator("[data-sim]:visible")).to_have_count(0)
     expect(pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")).to_have_count(1)
     first = pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")
