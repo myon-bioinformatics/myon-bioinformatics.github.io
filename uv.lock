@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#fd37a4883553dcfba680293cb7f015959813be61" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#71f0f5a87d173ba2f8c9220ae2c67ef914251fb0" }
 
 [[package]]
 name = "certifi"
@@ -233,6 +233,7 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#20
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
