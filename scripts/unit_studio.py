@@ -26,7 +26,7 @@ const answer = async () => {
   if (!text) return;
   run.disabled = true;
   try {
-    room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: "makimono_pyodide"});
+    room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
     if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
     const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
       JSON.stringify({args: [text], kwargs: {steps: $("steps").checked}})]));
@@ -108,9 +108,11 @@ def unit_panel(ui) -> dict[str, str]:
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
-    config = json.dumps({"pyodide": _load("RUNTIME", "scripts/chat.py")["pyodide"], "sources": "./unit-studio/python.json",   # 🧰 from tools/
+    rooms = _load("room_bundles", "tools/rich_markdown.py")(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
+    config = json.dumps({"pyodide": _load("RUNTIME", "scripts/chat.py")["pyodide"],
+                         "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed")}}, ensure_ascii=False).replace("</", "<\\/")
     page = ui.render_document(
         title=title, css=ui.bundled_css() + CSS,
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>' + ui.module_script(SCRIPT))
-    return {"tools/#unit-studio": page, SOURCES: json.dumps(python_sources(), ensure_ascii=False)}
+    return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}
