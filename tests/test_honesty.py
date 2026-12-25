@@ -90,3 +90,23 @@ def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
         ):
             assert not _honesty_needs_context(kind, written, error), (kind, written, error)
     assert not _honesty_needs_context('unknown', True, ValueError('TOON renderer is not selected by the host'))
+
+
+
+def test_toon_usage_counts_renderable_fences_not_literal_examples():
+    from scripts.project_pages import _honesty_toon_kinds
+
+    caption = 'caption:\n  runs[1]:\n    - text: 見本\n'
+    for marker in ('```', '````', '~~~', '~~~~'):
+        written = f'{marker}toon\n{caption}{marker}\n'
+        assert _honesty_toon_kinds(written) == {'caption': 1}
+        # A different outer delimiter keeps the TOON code literal.
+        outer = '````' if marker.startswith('~') else '~~~~'
+        assert not _honesty_toon_kinds(f'{outer}markdown\n{written}{outer}\n')
+    for literal in ('````markdown\n```toon\n' + caption + '```\n````\n',
+                    '```toon meta\n' + caption + '```\n',
+                    '```toon\n' + caption,
+                    '```toon\n' + caption + '``` trailing\n'):
+        assert not _honesty_toon_kinds(literal)
+    assert _honesty_toon_kinds('~~~toon\n' + caption + '~~~\n\n```toon\n' +
+                               caption + '```\n') == {'caption': 2}

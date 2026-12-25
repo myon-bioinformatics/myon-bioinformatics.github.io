@@ -164,7 +164,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
                 '  title: 原稿 1 字が何字になるか（大きい順）', '  y_title: 倍', '  value_suffix: 倍', '```', '']
     least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
     out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。'
-            + ('右端は、見本のほかに原稿で実際に書かれている回数です（0 なら見本だけ）。' if used is not None else ''), '',
+            + ('右端は docs/ の手引き以外の Markdown 原稿で描画対象となる TOON フェンスの回数です（0 はその範囲で未使用）。' if used is not None else ''), '',
             '| 種類 | 見本 | 原稿 | 出力 | 倍率 |' + (' 見本以外 |' if used is not None else ''),
             '| --- | ---: | ---: | ---: | ---: |' + (' ---: |' if used is not None else '')]
     out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |'
