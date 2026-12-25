@@ -1083,6 +1083,57 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     assert not errors
 
 
+def fixed_document_design(page, tool, field, frame_selector, workspace_selector, movable, label_selector, labels):
+    """A whole design preference must not detach the focused editor or live preview document."""
+    root = page.locator(f'[data-ui-design-scope="{tool}"]')
+    local = root.locator(f'#{tool}-design-choice')
+    workspace = root.locator(workspace_selector)
+    common = f'[data-chrome-choice="{tool}-design"]'
+    expect(local).to_be_hidden()
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    field.focus()
+    field.press("Tab")
+    page.evaluate("window.designTabTarget=document.activeElement")
+    field.focus()
+    selection = field.evaluate("""el=>{el.setSelectionRange(1,Math.min(3,el.value.length));
+      window.documentDesignField=el;window.documentDesignBlur=0;
+      el.addEventListener('blur',()=>window.documentDesignBlur++);return [el.selectionStart,el.selectionEnd]}""")
+    page.evaluate("""selector=>{const frame=document.querySelector(selector);
+      window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
+    start = field.input_value()
+    for design, text in (("review",labels[1]),("standard",labels[0])):
+        # The native preference's input is the same provider operation the common header dispatches.
+        local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+        expect(root).to_have_attribute("data-ui-design", design)
+        expect(root.locator(label_selector)).to_have_text(text)
+        expect(page.locator(common)).to_have_value(design)
+        assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == [movable,"preview"]
+        assert field.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+        assert field.evaluate("el=>el===window.documentDesignField && document.activeElement===el && window.documentDesignBlur===0")
+        expect(field).to_have_value(start)
+        assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
+          return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
+        if design == "review":
+            assert workspace.evaluate("el=>getComputedStyle(el).gap") == "24px"
+            boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
+            if page.viewport_size["width"] >= 901:
+                assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
+                assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
+            else:
+                assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Switch while editing again and prove subsequent native Tab order is unchanged.
+    local.evaluate("el=>{el.value='review';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(root).to_have_attribute("data-ui-design", "review")
+    field.press("Tab")
+    assert page.evaluate("document.activeElement===window.designTabTarget")
+    # Test the actual visible common settings control as well, leaving standard selected.
+    choose(page, common, "standard")
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(field).to_have_value(start)
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, width, tmp_path):
     page.set_viewport_size({"width": width, "height": 848})
@@ -1158,6 +1209,32 @@ math:
     expect(live.locator("hr")).to_have_count(3)
     expect(preview).to_have_count(0)
     expect(source).to_have_value(edited)
+    # Native unsaved edit, same document/frame/selection in both whole designs, then undo.
+    source.focus()
+    source.press("Control+End")
+    suffix = "\n\n## デザイン確認\n"
+    page.keyboard.insert_text(suffix)
+    expect(source).to_have_value(edited + suffix)
+    expect(live.locator("h2",has_text="デザイン確認")).to_have_count(1,timeout=60000)
+    for theme in ("terminal","github-like"):
+        choose(page,COLOURS,theme)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        fixed_document_design(page,"better-than-word",source,"#rich-markdown-live","#rich-markdown-workspace","editor",
+                              '[data-ui-design-region="editor"] > summary',("✍️ Markdown 原稿を編集","Markdown 原稿を編集"))
+    source.focus()
+    source.press("Control+z")
+    expect(source).to_have_value(edited)
+    expect(live.locator("h2",has_text="デザイン確認")).to_have_count(0,timeout=60000)
+    # Real export is independent of presentation preference.
+    chosen = '[data-chrome-choice="better-than-word-design"]'
+    choose(page,chosen,"review")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    review_export = save(edited,"review-pages.html")
+    choose(page,chosen,"standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    standard_export = save(edited,"standard-pages.html")
+    assert review_export.read_bytes() == standard_export.read_bytes()
+    assert b"data-ui-design" not in review_export.read_bytes()
 
     exported = page.context.new_page()
     try:
@@ -2105,6 +2182,26 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     expect(preview.locator('[data-document-field="contact"]')).to_have_text("<script>literal</script>")
     expect(preview.locator("script")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    name_field = fields.locator('[name="applicantName"]')
+    name_field.focus()
+    name_field.press("End")
+    page.keyboard.insert_text("試")
+    expect(preview.locator('[data-document-field="applicantName"]')).to_have_text("架空 花子試")
+    fixed_document_design(page,"pdf-studio",name_field,"#pdf-studio-preview","#pdf-studio-workspace","form",
+                          '[data-ui-design-region="preview"] > h2',("📑 改ページプレビュー","改ページプレビュー"))
+    expect(fields).to_have_attribute("data-chrome-private","")
+    name_field.focus()
+    name_field.press("Control+z")
+    expect(name_field).to_have_value("架空 花子")
+    expect(preview.locator('[data-document-field="applicantName"]')).to_have_text("架空 花子")
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"review")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    with page.expect_download() as review_event:
+        save("paged-html")
+    review_bytes = Path(review_event.value.path()).read_bytes()
+    assert b"data-ui-design" not in review_bytes and b"data-chrome-private" not in review_bytes
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     page.evaluate("location.hash = 'better-than-word'")
     page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('pdf-studio').childNodes.length")
     page.evaluate("location.hash = 'pdf-studio'")
@@ -2117,6 +2214,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         save("paged-html")
     html_path = tmp_path / "downloaded.html"
     event.value.save_as(html_path)
+    assert html_path.read_bytes() == review_bytes
     assert html_path.read_bytes().startswith(b"<!doctype html>")
     exported = page.context.new_page()
     try:
@@ -2287,6 +2385,75 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     snapshot = forest.locator('[data-readout]').inner_text()
     saved = forest.locator('[data-gif]').get_attribute('href')
     assert forest.locator('canvas').evaluate("el => el.width === 96 && el.height === 96")
+    # One whole design changes actual DOM order, label presentation and spacing at both widths/themes.
+    workspace = forest.locator('[data-ui-design-workspace]')
+    page.evaluate("""() => {const card=document.querySelector('[data-sim=forest]');
+      window.pocketBeforeDesign={card, result:card.pocket, canvas:card.querySelector('canvas'),
+        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=frames]')};}""")
+    design = '[data-chrome-choice="simulation-design"]'
+    main = pocket.locator('main[data-ui-design]')
+    expect(main).to_have_attribute('data-ui-design', 'iconic')
+    expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
+    previous_theme = page.locator('body').get_attribute('data-ui-theme')
+    choose(page, design, 'textual')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'textual')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['observation','conditions']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
+    assert workspace.locator('[data-ui-design-region="observation"]').bounding_box()['y'] < workspace.locator('[data-ui-design-region="conditions"]').bounding_box()['y']
+    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
+    choose(page, design, 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
+    # Simulate a design preference change while keyboard focus is still in an unsaved numeric field.
+    # The browser may preserve focus itself, or blur then refocus the same node; never lose focus or rerun the experiment.
+    editing = forest.locator('[data-param=frames]')
+    editing.fill('11')
+    editing.focus()
+    page.evaluate("""() => {
+      const field=document.querySelector('[data-sim=forest] [data-param=frames]');
+      window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
+      for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
+    }""")
+    for value in ('textual', 'iconic'):
+        page.evaluate("""value => {
+          const choice=document.querySelector('#simulation-design-choice');
+          choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
+        }""", value)
+        expect(main).to_have_attribute('data-ui-design', value)
+        assert page.evaluate("""() => {
+          const before=window.pocketEdit,field=document.querySelector('[data-sim=forest] [data-param=frames]');
+          return before.field===field && document.activeElement===field && before.value===field.value &&
+            JSON.stringify(before.selection)===JSON.stringify([field.selectionStart,field.selectionEnd]) &&
+            (before.events.length===0 || before.events.join(',')==='blur,focus');
+        }""")
+        page.evaluate("window.pocketEdit.events.length=0")
+        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+        assert forest.locator('[data-gif]').get_attribute('href') == saved
+        expect(forest.locator('[data-t]')).to_have_value('0')
+        assert page.evaluate("window.pocketBeforeDesign.result===document.querySelector('[data-sim=forest]').pocket")
+    # With observations first, keyboard reading order follows the real DOM rather than visual CSS reordering.
+    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+      c.value='textual';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    forest.locator('[data-t]').focus()
+    page.keyboard.press('Tab')
+    expect(forest.locator('[data-param]').first).to_be_focused()
+    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+      c.value='iconic';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    editing.fill('10')
     choose_library(page, "simulation-case", "first-order-relaxation")
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "first-order-relaxation")
@@ -2353,6 +2520,12 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
     assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Only the design preference is kept by PSWB. A reload uses the same design for the default existing experiment.
+    choose(page, design, 'textual')
+    page.reload()
+    expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
+    expect(picker).to_have_value('heat')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
 
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
