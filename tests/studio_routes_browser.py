@@ -1605,6 +1605,31 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-color").select_option("element")
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+        # The same live viewer, canvas and atom selection remain in both whole designs.
+        root = page.locator('#molecule-panel')
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        chooser = settings.locator('[data-chrome-choice="molecule-design"]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#molecule-design-choice")).to_be_hidden()
+        canvas.evaluate("canvas => { window.moleculeBeforeDesign = canvas }")
+        for theme in ("github-like", "modern"):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            for design, caption in (("study", "計測"), ("standard", "📏 計測")):
+                chooser.select_option(design)
+                expect(root).to_have_attribute("data-ui-design", design)
+                expect(page.locator("#molecule-measure")).to_have_text(caption)
+                assert canvas.evaluate("el=>el === window.moleculeBeforeDesign")
+                expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
+                expect(page.locator("#molecule-style")).to_have_value("line")
+                expect(page.locator("#molecule-color")).to_have_value("element")
+                expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+                expect(elements).to_have_count(3)
+                if design == "study":
+                    assert page.locator("[data-molecule-summary]").bounding_box()["y"] >= page.locator("#molecule-view").bounding_box()["y"] + page.locator("#molecule-view").bounding_box()["height"] - 1
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            settings.locator(":scope > summary").click()
         # PSWB adopts this control into the active tool's side rail.
         expect(page.locator("#molecule-png")).to_be_hidden()
         save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')

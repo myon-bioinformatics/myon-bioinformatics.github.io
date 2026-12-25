@@ -945,9 +945,16 @@ def molecule_panel(ui) -> dict[str, str]:
                  **{name: _rich().abbr_marked(MOLECULE_WORDS[name], MOLECULE_ABBR) for name in ('fetch', 'status')})
     # 📚 the PDB IDs to try, in the pull-down at the page's top (the one 📝 📄 🪄 use): picking one fetches it as ⬇️ does
     rich = _rich()
+    manuscript = rich.read('docs/site.md#molecule')
+    layout = rich.app_layout(manuscript, 'molecule', 'workspace')
+    design = rich.app_design(ui, manuscript, 'molecule', layout['workspace'], movable=(),
+                             variables=('--ui-molecule-gap',))
+    words['design_root'], words['design_chooser'] = design['root'], design['chooser']
+    for name in ('measure', 'composition_title', 'sources_title'):
+        words[name + '_attrs'] = ui.design_label_attrs(MOLECULE_WORDS[name])
     words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((key, '🧬 ' + key) for key in ('1CRN', '1UBQ', '4HHB', '1A3N', '2PTC'))],
                                           id='molecule-case')
-    body = ('<main class="ui-page"><h1>{title}</h1>{picker}<div class="ui-studio-row molecule-bar">'
+    body = ('<main id="molecule-panel" class="ui-page"{design_root}><h1>{title}</h1>{picker}{design_chooser}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
             '<input type="text" id="molecule-id" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
                         '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
@@ -956,18 +963,18 @@ def molecule_panel(ui) -> dict[str, str]:
             '<select id="molecule-color" aria-label="{color}"><option value="element">{element}</option><option value="chain">{chain}</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="{spin}">🔄</button>'
             '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
-            '<button type="button" class="ui-button" id="molecule-measure" disabled>{measure}</button>'
+            '<button type="button" class="ui-button" id="molecule-measure" disabled{measure_attrs}>{measure}</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="{links}">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
-            '<div class="ui-grid" data-molecule-workspace><div id="molecule-view" role="img" aria-label="{view}"></div>'
-            '<section data-molecule-summary aria-label="{summary}">'
-            '<section id="molecule-composition" aria-label="{composition}" hidden><h2>{composition_title}</h2>'
+            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" role="img" aria-label="{view}"></div>'
+            '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
+            '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
             '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
             '<p class="ui-muted">{composition_note}</p>'
             '<p id="molecule-source-elements" class="ui-muted" role="status"></p></section>'
-            '<section aria-label="{sources}"><h2>{sources_title}</h2>'
+            '<section aria-label="{sources}"><h2{sources_title_attrs}>{sources_title}</h2>'
             '<p id="molecule-official-source" role="status">{no_source}</p>'
             '<nav id="molecule-official-links" aria-label="{rcsb}"></nav>'
             '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">{deposited}</summary>'
@@ -984,10 +991,13 @@ def molecule_panel(ui) -> dict[str, str]:
             '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">{others}</h3>'
             '<ol id="molecule-other-contact-list"></ol></section></details></section>'
             '<noscript><p>{noscript}</p></noscript></main>').format_map(words)
-    source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
+    source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT + rich.document_design_js(design, 'molecule-panel'), data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
-    page = ui.render_document(title=MOLECULE_TITLE, trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS)
+    page = ui.render_document(title=MOLECULE_TITLE,
+                              trusted_html=body + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
+                              css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
+                              '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
     return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}
 
 

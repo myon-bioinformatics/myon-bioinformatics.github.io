@@ -5759,6 +5759,25 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
+layout:
+  workspace[2]: viewer,summary
+design:
+  schema: pswb-design-presets/1
+  scope: molecule
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 16px
+    - id: study
+      label: 観察（文字・全幅）
+      labels: words
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 8px
 words[90]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
@@ -5860,6 +5879,8 @@ abbr[6]{name,text}:
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
 
 | 操作 | できること |
 | --- | --- |
