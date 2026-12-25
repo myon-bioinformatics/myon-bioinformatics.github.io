@@ -2124,7 +2124,8 @@ globalThis.Worker = class extends EventTarget {
   terminate() { this.terminated++; }
 };
 const input = new EventTarget(), status = {textContent: "loading"};
-const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
+const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; },
+  status(value, progress) { status.textContent = value; status.progress = progress; },
   warm(offer) { this.offer = offer; }, bubble(role, payload) { this.lastBubble = payload.text; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
   detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
@@ -2170,13 +2171,18 @@ assert.equal(document.documentElement.dataset.chatReady, "true");
 assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
 assert.deepEqual(workers[1].messages[0][2][3], ["configure_url", "https://portfolio.test/media/chat/index.json", "https://portfolio.test/media/chat/"]);
 const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
-await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+await settled();
+assert.equal(status.textContent, config.words.script_command_running); assert.deepEqual(status.progress,{});
+workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+assert.equal(status.progress, undefined); assert.match(status.textContent, /送信で再試行/);
 assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
 assert.equal(workers.length, 2); // a failed command is never replayed
 assert.equal(await chat.respond("retry explicitly"), "retry explicitly");
 assert.equal(workers.length, 3);
 const leaving = chat.respond("pending"), aborted = assert.rejects(leaving, {name: "AbortError"});
-await settled(); events.get("pagehide")(); await aborted;
+await settled(); assert.deepEqual(status.progress,{});
+events.get("pagehide")(); await aborted;
+assert.equal(status.progress,undefined);
 assert.equal(workers[2].terminated, 1); assert.equal(urls.size, 0);
 events.get("pageshow")({persisted: true}); await settled();
 assert.equal(workers.length, 4); assert.equal(document.documentElement.dataset.chatReady, "true");
@@ -2304,7 +2310,9 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     engine = """export class Wllama {
       async loadModelFromUrl(url, {progressCallback}){progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await (await fetch(url)).arrayBuffer()}
       async createChatCompletion({onData, max_tokens}){(window.tokens ??= []).push(max_tokens);
-        if (!onData) return {choices: [{message: {content: ''}}]}; onData({choices:[{delta:{content:'Model answered'}}]})}
+        if (!onData) return {choices: [{message: {content: ''}}]};
+        if (window.holdAnswer) await new Promise(resolve=>{window.releaseAnswer=resolve});
+        onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
@@ -2351,8 +2359,24 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.endsWith(' · 🔥 ⚖️ 🤖')")
                 assert model_runtime and page.evaluate("window.tokens") == [1]
                 cam.hold(700)
+                page.evaluate("window.holdAnswer=true")
                 page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
                 page.keyboard.press('Enter')
+                page.wait_for_function("typeof window.releaseAnswer === 'function'")
+                assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # The same PSWB gauge feeds the shared notification bell, without invented numbers or question text.
+                bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
+                bell.locator('summary').click()
+                overview = bell.locator('[data-notification-operations]')
+                sync_api.expect(overview).to_contain_text('🔄 横断チャット')
+                assert 'この道具' not in overview.inner_text() and '横断チャット ·' not in overview.inner_text()
+                page.evaluate("window.releaseAnswer()")
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                sync_api.expect(overview).not_to_contain_text('🔄 横断チャット')
+                bell.locator('summary').click()
+                if not page.locator('.ui-chrome [data-menu=chat]').evaluate('el=>el.open'):
+                    page.locator('.ui-chrome [data-menu=chat] > summary').click()
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
@@ -2643,6 +2667,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('モデルを初期化中')
                 assert page.evaluate('window.judgeCalls') == ['empty candidate']  # default judge finished before llama
                 sync_api.expect(page.get_by_text('Task timed out', exact=False)).to_be_visible()
+                sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('✅ 🐍')
+                sync_api.expect(drawer.locator('[data-chat-progress]')).to_be_hidden()
                 assert models == []
                 assert page.evaluate('window.modelExits') == 1
                 box.fill('ordinary text after timeout')
@@ -2720,7 +2746,8 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         say('TOONのchecklistのitemsのnoteは必須？')
         contradicted = CHAT.ask_html('チェックリストのitemsのnoteは必須です。', 16, 10, lite=lite)
         assert 'note: 任意（必須ではない）' in contradicted
-        assert '<details><summary>' in contradicted and '<details open' not in contradicted
+        assert '<details data-chat-sources open>' in contradicted and '<details><summary>' in contradicted
+        assert contradicted.index('data-chat-sources') < contradicted.index('<details><summary>')
         assert contradicted.index('note: 任意（必須ではない）') < contradicted.index('チェックリストのitemsのnoteは必須です。')
         graph = say('TOON graphのfont_sizeは？')
         assert '`font_size`（1〜128 px、省略時 12' in graph and '必須: `nodes`・`edges`' in graph
@@ -2771,6 +2798,33 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         assert 'ValueError' in json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toon', CHAT_INDEX, oversize, lite=lite))[0]['content']
     CHAT.ask_messages('/ask --lite 短い質問', {}, read, lite=True)
     assert '添付した資料' not in CHAT.ask_html('普通の回答', 3, 1, lite=True)
+
+
+def test_chat_source_cards_keep_provenance_separate_and_escape_attributes(monkeypatch):
+    class Sources(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.tags = []
+        def handle_starttag(self, tag, attrs):
+            self.tags.append((tag, dict(attrs)))
+
+    safe = 'https://github.com/myon-bioinformatics/fixture/blob/' + 'a' * 40 + '/source.toon'
+    quoted = 'https://github.com/myon-bioinformatics/fixture/blob/a/quote"onclick="bad'
+    sources = [('実資料 <img src=x onerror=bad>', safe), ('引用符', quoted),
+               ('危険', 'javascript:bad'), ('偽ホスト', 'https://github.com.evil.test/')]
+    monkeypatch.setitem(CHAT._STATE, 'route', {'source': 'toon_reference'})
+    monkeypatch.setitem(CHAT._STATE, 'toon_excerpt', '資料抜粋')
+    monkeypatch.setitem(CHAT._STATE, 'toon_sources', sources)
+    output = CHAT.ask_html('モデルによる補足', 3, 1)
+    parser = Sources()
+    parser.feed(output)
+    assert [(tag, attrs) for tag, attrs in parser.tags if tag == 'a'] == [('a', {'href': safe}), ('a', {'href': quoted})]
+    assert ('details', {'data-chat-sources': None, 'open': None}) in parser.tags
+    assert '2件' in output and '&lt;img' in output and not any(tag == 'img' for tag, _ in parser.tags)
+    assert output.index('資料抜粋') < output.index('data-chat-sources') < output.index('モデルによる補足')
+    assert not CHAT._toon_source_cards([]) and not CHAT._toon_source_cards(sources[2:])
+    monkeypatch.setitem(CHAT._STATE, 'route', None)
+    assert 'data-chat-sources' not in CHAT.ask_html('通常回答', 3, 1, lite=True)
 
 
 def test_chat_toon_provider_graph_uses_exact_component_field_and_pins(monkeypatch):
@@ -3784,7 +3838,8 @@ def test_chat_manuscript_says_what_the_code_does():
     assert 'return {skipped:true}' in script and 'nli_skipped:!!nli.skipped' in script
     assert CHAT.WORDS['ask_nli_skipped'] in CHAT.ask_html('答え', 3, 1.0, nli_skipped=True) and CHAT.WORDS['ask_nli_skipped'] not in CHAT.ask_html('答え', 3, 1.0)
     # 🌐 #761: what the chat says of itself has its English words (🔥 the offer, ⏳ 🐍 loading, 💤 asleep), none Japanese
-    for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep'):
+    for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep',
+                 'script_answer_running', 'script_command_running', 'script_generation_running', 'script_tool_running'):
         assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', CHAT.WORDS[name + '_en']), name
     assert 'chat.warm({ask:offerText' in script and 'sayPython("script_python_loading", {busy: true})' in script
     assert 'autoWarmAllowed()' in script and 'saveWarm("pending")' in script
@@ -4728,7 +4783,14 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # Real pinned llama.cpp fixture tests the model/receipt handoff, not the quality of its answer.
             toon_answer = say('/ask TOONの配列の書き方は？', '書き方の手引き', done='tok/s')
             assert '📗 添付した資料' in toon_answer and 'tok/s' in toon_answer
-            assert bot.last.locator('a[href$="#better-than-word"]').count() == 1
+            cards = bot.last.locator('details[data-chat-sources]')
+            sync_api.expect(cards).to_have_count(1)
+            guide = cards.locator('a[href$="#better-than-word"]')
+            sync_api.expect(guide).to_be_visible()
+            cards.locator('summary').click()
+            sync_api.expect(guide).to_be_hidden()
+            cards.locator('summary').click()
+            sync_api.expect(guide).to_be_visible()
             for width, scope, expected in ((320, 'bubble', '必須'), (1280, 'input', '任意（必須ではない）')):
                 page.set_viewport_size({'width': width, 'height': 800})
                 say(f'/ask TOON ui-mock {scope} textは必須？', f'text: {expected}', done='tok/s')

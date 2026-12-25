@@ -24,6 +24,7 @@ import contextlib
 import difflib
 import functools
 import hashlib
+from html import escape
 import io
 import json
 import re
@@ -1421,6 +1422,21 @@ def ask_call(name: str, arguments, index: dict | None = None, fetch=None) -> str
     return json.dumps(_shared_session(index, fetch).call(name, arguments), ensure_ascii=False)
 
 
+def _toon_source_cards(sources) -> str:
+    """Native expandable source list for the actual TOON evidence, never model-supplied links."""
+    rows = []
+    for label, url in sources:
+        # Only the two public evidence hosts this route constructs. Escape both attribute and label.
+        if not isinstance(label, str) or not isinstance(url, str) or not url.startswith(
+                ('https://github.com/', 'https://myon-bioinformatics.github.io/')):
+            continue
+        rows.append(f'<li><a href="{escape(url, quote=True)}">{escape(label)}</a></li>')
+    if not rows:
+        return ''
+    summary = escape(_say('ask_toon_sources', count=len(rows)))
+    return '<details data-chat-sources open><summary>' + summary + '</summary><ul>' + ''.join(rows) + '</ul></details>'
+
+
 def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False,
              nli_skipped: bool = False, lite: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
@@ -1443,9 +1459,6 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     if reference:
         excerpt = _STATE['toon_excerpt']
         evidence = WORDS['ask_toon_excerpt'] + '\n\n' + _code(excerpt)
-        sources = ' · '.join(f'[{label}]({url})' for label, url in _STATE['toon_sources'])
-        if sources:
-            evidence += '\n\n' + WORDS['ask_toon_sources'] + sources
         if lite:
             evidence = WORDS['ask_lite_toon_note'] + '\n\n' + evidence
         # Use native disclosure for a deterministic field classification: the model can contradict its own evidence.
@@ -1454,7 +1467,8 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
             model_answer = '<details><summary>' + WORDS['ask_toon_model_note'] + '</summary>' + model_answer + '</details>'
         else:
             model_answer = md.markdown_to_html(WORDS['ask_toon_model_note'] + '\n\n' + answer)
-        return md.markdown_to_html(evidence) + model_answer + md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
+        sources = _toon_source_cards(_STATE['toon_sources'])
+        return md.markdown_to_html(evidence) + sources + model_answer + md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
     if lite:
         answer = WORDS['ask_lite_note'] + '  \n\n' + answer
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
