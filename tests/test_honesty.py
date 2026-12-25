@@ -34,6 +34,11 @@ def test_measure_counts_what_the_files_say_and_nothing_else():
     assert (report['passed'], report['checked']) == (len(honesty.PAGE_CHECKS) + 1 + 1, 2 * len(honesty.PAGE_CHECKS) + 2)
     assert report['bytes'] == sum(len(data) for data in files.values())
     assert honesty.measure(files) == report                                              # the same files, the same report
+    piece = {'tools/views/a.html': b'<h1>a</h1><img src="x.png">'}                          # 🧩 no <html>: a piece some page fetches
+    with_piece = honesty.measure(files | piece)
+    assert [page['path'] for page in with_piece['pages']] == ['index.html', 'tools/index.html']
+    assert (with_piece['passed'], with_piece['checked']) == (report['passed'], report['checked'])
+    assert with_piece['kinds']['html'] == report['kinds']['html'] + len(piece['tools/views/a.html'])
 
 
 def test_gain_ranks_kinds_by_how_much_one_character_became():

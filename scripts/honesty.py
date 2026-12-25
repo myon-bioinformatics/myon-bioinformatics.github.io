@@ -13,7 +13,7 @@ class _Read(HTMLParser):
 
     def __init__(self, page: str):
         super().__init__(convert_charrefs=True)
-        self.lang, self.title, self.meta, self.rel = '', '', {}, set()
+        self.whole, self.lang, self.title, self.meta, self.rel = False, '', '', {}, set()
         self.h1, self.images, self.bare, self.inert = 0, 0, 0, 0
         self.script, self.style, self.structured = 0, 0, False
         self._template, self._inside = 0, None
@@ -25,7 +25,7 @@ class _Read(HTMLParser):
         if tag == 'template':
             self._template += 1
         elif tag == 'html':
-            self.lang = attrs.get('lang') or ''
+            self.whole, self.lang = True, attrs.get('lang') or ''
         elif tag == 'meta':
             for key in ('name', 'property'):
                 if attrs.get(key):
@@ -82,7 +82,8 @@ SITE_CHECKS = (('robots', 'robots.txt がある', 'robots.txt'), ('sitemap', 'si
 
 
 def measure(files) -> dict:
-    """⚖️ ``files`` (published path → bytes) as numbers: each HTML page's weight and checks, bytes by kind of file, site checks."""
+    """⚖️ ``files`` (published path → bytes) as numbers: each HTML page's weight and checks, bytes by kind of file, site checks.
+    An .html file with no ``<html>`` is a piece some page fetches: it counts in the weight by kind and is not checked as a page."""
     pages, kinds = [], Counter()
     for path in sorted(files):
         data = files[path]
@@ -90,6 +91,8 @@ def measure(files) -> dict:
         if not path.endswith('.html'):
             continue
         read = _Read(data.decode('utf-8'))
+        if not read.whole:                                     # 🧩 a piece a page fetches (no <html> of its own): weight, not a page
+            continue
         pages.append({
             'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)), 'script': read.script, 'style': read.style,
             'title': read.title.strip(), 'h1': read.h1, 'images': read.images, 'inert': read.inert,

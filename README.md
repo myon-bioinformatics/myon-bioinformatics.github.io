@@ -146,7 +146,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 どれを書いても、パネル・🚪・🏠・タブ・掲示板・この表まで自動でそろいます。新しい道具を足すときは、カードを 1 件足して `python scripts/project_pages.py --refresh-content` で表と公開 JSON を書き直します。
 
-🧰 Tools are built for deployment by `scripts/project_pages.py --record` and placed at `tools/<card id>/`. For 📽️ 画像・スライド工房, Portfolio assembles the editor and presets using the pinned PySaiyanWeBoo package, and reads only the current Office model and PPTX shell from the checked-out Ironmate revision. It does not run the old Ironmate site builder. Other external tools still build from their configured repositories; a tool that could not be built shows a ⏸ panel. Ironmate's project metadata is in `project-ironmate.json`.
+🧰 Tools are built for deployment by `scripts/project_pages.py --record` and placed at `tools/<card id>/`. For 📽️ 画像・スライド工房, Portfolio assembles the editor and presets using the pinned PySaiyanWeBoo package, and reads only the current Office model and PPTX shell from the checked-out Ironmate revision. It does not run the old Ironmate site builder. Other external tools still build from their configured repositories; a tool that could not be built shows a ⏸ panel. Ironmate's project metadata is in `project-ironmate.toon`.
 
 ## 🚀 公開リポジトリ
 
@@ -468,7 +468,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 村人に接触するとその場で定型台詞が出ます。道具屋ではサツマイモの贈り先を尋ねられます。村人やドラゴンの「もっと話す」から自由文を送るときだけ、横断チャットと共通のwllamaで端末内生成を使います。質問に含まれる名前・別名から、ワールドの知識グラフを最大2段、5関係までたどり、会話欄の「GitHubの根拠」に該当する実装を表示します。公開時に固定済みのONTO語彙検査とOnTautoLogyの探索を使うため、質問ごとのGitHub API呼び出しはありません。
 
-ドラゴンの原画は画像編集のドット絵で作成した20×15の `ironmate-pixel-grid/1` JSONです。「原画JSONを保存」から編集ツールに読み込めます。地図と詳細欄の画像はビルド時に同じ原画から生成されます。看板に現れたドラゴンを詳細欄でタップするとなでられます。体色と背景の塗りつぶしは同じ欄で変更・リセットできます。色を変えた状態は両形式ともv3で保存します。元の色では、消火位置またはドラゴン経験値があると両形式ともv2で保存し、そのほかは従来のv1で保存します。v1を読み込むと火とドラゴン経験値は初期状態に戻ります。どちらも手動保存です。読み込みに成功すると現在の冒険と村のバッグを置き換えます。お気に入りや表示設定は端末ごとに保持します。
+ドラゴンの原画は画像編集のドット絵で作成した20×15の `ironmate-pixel-grid/1` で、原本は TOON（`scripts/london-dragon.toon`）です。「原画JSONを保存」は同じ原画を JSON で渡し、編集ツールに読み込めます。地図と詳細欄の画像はビルド時に同じ原画から生成されます。看板に現れたドラゴンを詳細欄でタップするとなでられます。体色と背景の塗りつぶしは同じ欄で変更・リセットできます。色を変えた状態は両形式ともv3で保存します。元の色では、消火位置またはドラゴン経験値があると両形式ともv2で保存し、そのほかは従来のv1で保存します。v1を読み込むと火とドラゴン経験値は初期状態に戻ります。どちらも手動保存です。読み込みに成功すると現在の冒険と村のバッグを置き換えます。お気に入りや表示設定は端末ごとに保持します。
 
 
 ```sh

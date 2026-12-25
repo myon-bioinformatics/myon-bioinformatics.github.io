@@ -4687,10 +4687,16 @@ function pixelGridKeptParts(original,state,key){
 """
 
 
+def dragon_grid() -> dict:
+    """🐉 The London dragon's art (an Ironmate pixel grid): its TOON original, read with Ironmate's ``parse_toon``."""
+    toon = _load_module(f"{__name__}_json_structure", "vendor/ironlib/json_structure.py")
+    return toon.parse_toon((Path(__file__).parent / 'london-dragon.toon').read_text(encoding='utf-8'))
+
+
 def _dragon_parts() -> tuple[dict, ...]:
     """🐉 The dragon's 🎨 parts: the art's own (``parts`` beside its colors), as PySaiyanWeBoo reads a pixel grid's."""
     from pswlib.object_part_colors import pixel_grid_parts
-    return pixel_grid_parts(json.loads((Path(__file__).parent / 'london-dragon.json').read_text(encoding='utf-8')))
+    return pixel_grid_parts(dragon_grid())
 
 
 def dragon_part_controls() -> str:
@@ -4700,8 +4706,7 @@ def dragon_part_controls() -> str:
 
 def _dragon_rpg_prefix() -> str:
     """🐉 The dragon's art and what binds its 🎨: PySaiyanWeBoo's ``OBJECT_PART_COLORS_JS`` over ``_dragon_parts``."""
-    grid = json.loads((Path(__file__).parent / 'london-dragon.json').read_text(encoding='utf-8'))
-    return (f'const DRAGON_GRID_ORIGINAL = {json.dumps(grid, ensure_ascii=False)};\n'
+    return (f'const DRAGON_GRID_ORIGINAL = {json.dumps(dragon_grid(), ensure_ascii=False)};\n'
             f'const PIXEL_OBJECT_WORDS = {json.dumps({"fill": WORLD_TEXT["fill"][0]}, ensure_ascii=False)};\n'
             f'const DRAGON_PARTS = {object_part_colors_parts_json(_dragon_parts())};\n'
             + PIXEL_OBJECT_JS + OBJECT_PART_COLORS_JS)

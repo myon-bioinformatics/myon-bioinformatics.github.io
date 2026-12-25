@@ -1,12 +1,14 @@
 """Generate the all-world guide and its graph with the Portfolio pages dependencies."""
 import argparse
-import json
 from pathlib import Path
 
 import world
 from markdown import heading
 from ontautology import check
 from world_shell import SPACES, TOKYO_TEAM_WISDOM, TOKYO_REPORT_EXP, dialogue_graph
+from scripts.cli_support import load_module   # 📦 world.py puts the repository root on sys.path
+
+toon = load_module("world_guide_json_structure", "vendor/ironlib/json_structure.py")   # 📜 Ironmate's TOON writer
 
 
 def build():
@@ -85,7 +87,7 @@ def build():
                                                  start_cell=rescue["start_cell"], boss_cell=rescue["boss_cell"])
                     link(area, "offers", add(f'rescue/{f["id"]}', "Task", f["name"], tx=f["tx"], ty=f["ty"], heat=f["heat"]))
             if fid == spec.get("detective", {}).get("floor"):
-                link(area, "see_also", add("osaka-guide.json", "Guide", "大阪の捜査手帳", markdown="osaka-guide.md"))
+                link(area, "see_also", add("osaka-guide.toon", "Guide", "大阪の捜査手帳", markdown="osaka-guide.md"))
         npc_routes = {spot_routes[sid] for sid in rpg.get("npcs", {})}
         rpg_route = next(iter(npc_routes)) if len(npc_routes) == 1 else primary
         for sid, npc in rpg.get("npcs", {}).items():
@@ -197,5 +199,5 @@ if __name__ == "__main__":
     out = parser.parse_args().out
     out.mkdir(exist_ok=True, parents=True)
     graph = build()
-    (out/"world-guide.json").write_text(json.dumps(graph, ensure_ascii=False, indent=1)+"\n", encoding="utf-8")
+    (out/"world-guide.toon").write_text(toon.dump_toon(graph), encoding="utf-8")
     (out/"world-guide.md").write_text(render(graph), encoding="utf-8")
