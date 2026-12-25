@@ -138,7 +138,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: d0ace5857bce6063f90919588c86982ade3c865e # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
+          ref: 96d34d448f80750cc4c6feb2b5209c16e4e97450 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
@@ -156,7 +156,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
-          ref: main
+          ref: c5275c0ea3e9c2ebf4cbcebfada14c720e401504 # 📌 canonical JS adoption diagnostics (#792)
           path: .test-deps/js-adopt
           persist-credentials: false
           sparse-checkout: |
