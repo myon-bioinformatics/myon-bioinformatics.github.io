@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -233,7 +233,6 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#20
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
-default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -674,7 +673,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#569328961a4cc808292ccec448f098b8bdf3be2e" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#95751f37a3e13e604ab6b84c77332705219acb8e" }
 
 [[package]]
 name = "pytest"

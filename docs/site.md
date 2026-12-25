@@ -233,7 +233,7 @@ tools[17]{id,in,title,text,text_en}:
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
   maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
-  chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
+  chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage and MCP with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 シミュレーション工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
@@ -242,7 +242,7 @@ tools[17]{id,in,title,text,text_en}:
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
   search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
-words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -252,7 +252,6 @@ words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   maps,地図URL・座標ピン留め,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
   worlds,仮想・拡張エリア,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
-  chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
   motion,動画・GIF工房,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
   simulation,シミュレーション工房,Simulation studio,Atelier de simulation,Taller de simulación,Estúdio de simulação,استوديو المحاكاة,模拟工坊,Студия симуляции,Studio simulasi,Simulationsstudio,Studio ya uigaji
   listen-compose,音楽工房,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
@@ -2662,7 +2661,7 @@ ui-mock:
       selected: 2
 ```
 
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -3489,6 +3488,144 @@ blocks[4]:
     label: お祝い
 ```
 
+丸顔は `style` で描き方を変えられます。`solid` は立体（球に見える陰影・つや・足もとの影）、`kaomoji` は顔文字です。表情・身につけるもの・`emoji`・`mood` はそのまま使えます。顔文字は目と口を1文字ずつ組み立てたもので、汗は `;`、涙は `｡`、ハートは後ろに付きます。ターミナルでも同じ文字で出ます。色（`colors`）は立体にも顔文字にも使えます。顔文字では `head` が文字の後ろの地色、`eyes`・`mouth` がその文字の色です。
+
+```toon
+blocks[8]:
+  - type: face
+    style: solid
+    label: 立体
+  - type: face
+    style: solid
+    expression: love
+    label: 立体の大好き
+  - type: face
+    style: solid
+    expression: cry
+    colors:
+      head: "#93c5fd"
+    label: 立体の号泣
+  - type: face
+    style: solid
+    wear[2]: glasses,hat
+    label: 立体の案内役
+  - type: face
+    style: kaomoji
+    label: 顔文字
+  - type: face
+    style: kaomoji
+    expression: happy
+    wear[1]: sweat
+    label: 顔文字の冷や汗
+  - type: face
+    style: kaomoji
+    mood: 号泣
+    label: 顔文字の号泣
+  - type: face
+    style: kaomoji
+    mood: ファンサ
+    label: 顔文字のファンサ
+```
+
+輪郭は `shape` で変えられます（`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）。目・ほお・口の位置は同じで、周りの形だけが変わるので、表情・色・`style: solid`・身につけるものとそのまま組み合わせられます。小物にはモノクル（`monocle`）・蝶ネクタイ（`bowtie`）・ヘッドホン（`headphones`）・ベレー帽（`beret`。帽子と同じく `-left`・`-eyes`・`-full`）もあります。顔文字（`kaomoji`）には輪郭がありません。
+
+```toon
+blocks[8]:
+  - type: face
+    shape: blob
+    style: solid
+    eyes: dots
+    mouth: none
+    wear[2]: beret,monocle
+    colors:
+      head: "#fcd34d"
+    label: もこもこ
+  - type: face
+    shape: triangle
+    style: solid
+    eyes: closed
+    mouth: none
+    wear[2]: glasses,bowtie
+    label: 三角
+  - type: face
+    shape: heart
+    style: solid
+    mouth: none
+    wear[1]: sunglasses
+    colors:
+      head: "#c084fc"
+    label: ハート
+  - type: face
+    shape: flower
+    style: solid
+    eyes: dots
+    mouth: none
+    wear[1]: monocle
+    colors:
+      head: "#fb923c"
+    label: 花
+  - type: face
+    style: solid
+    expression: calm
+    wear[1]: headphones
+    colors:
+      head: "#f9a8d4"
+    label: ヘッドホン
+  - type: face
+    shape: drop
+    eyes: dots
+    wear[1]: beret-left
+    colors:
+      head: "#60a5fa"
+    label: しずく
+  - type: face
+    shape: diamond
+    wear[2]: sunglasses,bowtie
+    colors:
+      head: "#fef08a"
+    label: ひし形
+  - type: face
+    shape: cloud
+    style: solid
+    eyes: dots
+    mouth: none
+    colors:
+      head: "#e5e7eb"
+    label: 雲
+```
+
+`badge` に絵文字を1つ書くと、顔の右下に小さく添えられます（💤・💬・🔔 など）。どの描き方の顔にも付き、ターミナルでは顔の後ろに並びます。`face` の項目はどれも任意で、書かなければ何も変わりません。
+
+```toon
+blocks[4]:
+  - type: face
+    style: solid
+    expression: sleepy
+    badge: 💤
+    label: おやすみ中
+  - type: face
+    shape: cloud
+    style: solid
+    badge: 💬
+    colors:
+      head: "#bae6fd"
+    label: 横断チャット
+  - type: face
+    shape: heart
+    badge: 🔔
+    colors:
+      head: "#f9a8d4"
+    label: 通知あり
+  - type: face
+    style: kaomoji
+    expression: sleepy
+    badge: 💤
+    colors:
+      head: "#e0e7ff"
+      eyes: "#4338ca"
+    label: 顔文字のおやすみ
+```
+
 気持ちや場面の言葉から顔を選ぶこともできます。`mood` に言葉を書くと、その言葉に結びついた顔が出ます。言葉は、ひらがな・カタカナの読み（「かなしい」）でも、送り仮名ちがい（「悲しみ」）でも引けます。丸顔で描ける顔（28 個）は丸顔で、まだ描けない顔は絵文字のまま出ます。同じ言葉が複数の顔にあるときは、最初の顔になります（「悲しい」は 🙁、もっと泣かせたいときは「号泣」で 😭）。描ける顔には `wear` や `colors` を足せます。
 
 ```toon
@@ -3940,7 +4077,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
 | `badges` | `items`（文字か、`text` と `status`） | |
@@ -4536,7 +4673,7 @@ hints[2]{target,title,text}:
 
 # 💬 横断チャット
 
-Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果を、Python と 🤖 LLM で相談します。`/help` でコマンドの一覧が出ます。
+Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP を、Python と 🤖 LLM で相談します。`/help` でコマンドの一覧が出ます。
 
 ```toon
 app: chat
@@ -4555,7 +4692,6 @@ app: chat
 | 🧯 /triage 🧭 /guide | 失敗のログを調べ、エラー名から対処の候補と横断 CI の事例を探す（/guide はモデルも通信も使わない） |
 | 🤖 /ask | ページの中で動く LLM に聞く。初回だけモデルを読み込む |
 | ⌨️ もしかして | コマンドを打ち間違えると、近いものを出す |
-| 🧾 テスト結果 | JUnit XML を貼るか選ぶと、前の回と比べて相談できる |
 | 💾 📂 | やりとりの記録を JSON で保存・読み込み |
 
 ### 例を入力してから送る（モック）
@@ -4589,11 +4725,10 @@ app: chat
 ## 💡 ヒント
 
 ```toon
-hints[4]{target,title,text}:
+hints[3]{target,title,text}:
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,どのページからでも開けます。/help で一覧、打ち間違えると「もしかして」が出ます。
   "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、そのまま打てる例が並びます。コピーして 💬 に貼れます。
   "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま横の 💬 で /here と打つと、その道具の説明と見出しが分かります。
-  "[data-chat-report] > summary",🧾 テスト結果,開いて XML を貼るかファイルを選ぶと、前の回と比べられます。明示した共有操作で集計と失敗名だけをチャットへ渡し、原文・失敗メッセージは共有しません。共通履歴とページ保存にも含めません。
 ```
 
 ---
@@ -5881,8 +6016,7 @@ hints[4]{target,title,text}:
 `book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
 `examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
-このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
-`test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
+このチャットの道具（`find`・`show`・`onto`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
 持ちます。`kinds` は `/find` のファイルの種類で、`name`・`icon` と、コマンドなしで
 打ったときの別名 `aliases`（無ければ省略）を持ちます。種類の名前そのものは
 `scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
@@ -5900,7 +6034,7 @@ hints[4]{target,title,text}:
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
 ```toon
-commands[18]:
+commands[17]:
   - name: "help"
     icon: "❓"
     args: ""
@@ -5954,7 +6088,7 @@ commands[18]:
   - name: "mcp"
     icon: "🔌"
     args: "[言葉 | TOOL 値 | TOOL {JSON} | log]"
-    does: "ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto、テスト結果を共有したときの test_results。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）"
+    does: "ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）"
     book: "🗂 圧縮 · 🔌 MCP"
     examples[9]: "/mcp","/mcp ditto のポケモン","/mcp https://youtu.be/dQw4w9WgXcQ の題名","/mcp Q6607 って何","/mcp wikidata ギター","/mcp fetch_wikipedia_article 東京タワー","/mcp fetch_pokemon {\"name\": \"ditto\"}","/mcp fetch_wikipedia_artcle {}","/mcp log"
   - name: "find"
@@ -5990,7 +6124,7 @@ commands[18]:
   - name: "triage"
     icon: "🧯"
     args: "LOG"
-    does: "失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は横断チャット内で前回と比べられる"
+    does: "失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）"
     book: "🧯 失敗 · 🤖 LLM"
     examples[1]: "/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n    import numpy\nModuleNotFoundError: No module named 'numpy'"
   - name: "guide"
@@ -5999,12 +6133,6 @@ commands[18]:
     does: "エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）"
     book: "🧯 失敗 · 🤖 LLM"
     examples[3]: "/guide ImportError","/guide No module named yaml","/guide モジュールが見つからない"
-  - name: "test-results"
-    icon: "🧾"
-    args: "[WORDS]"
-    does: "明示的に共有したテスト結果の集計と失敗名を、この画面で部分検索する"
-    book: "🧯 失敗 · 🤖 LLM"
-    examples[2]: "/test-results","/test-results timeout"
   - name: "ask"
     icon: "🤖"
     args: "[--nli|--no-nli|--lite] TEXT"
@@ -6012,7 +6140,7 @@ commands[18]:
     book: "🧯 失敗 · 🤖 LLM"
     examples[4]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類","/ask --no-nli ピカチュウのタイプは？","/ask --lite 一言で自己紹介して"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
-tools[4]:
+tools[3]:
   - name: "find"
     does: "リポジトリ横断で JSON / JSONL / TOON のファイルを探す（パスの語・リポジトリ・種類）"
     args[3]:
@@ -6042,13 +6170,6 @@ tools[4]:
         type: "string"
         does: "概念の名前"
         need: "必須"
-  - name: "test_results"
-    does: "この画面で共有したテスト結果の集計と失敗名を部分検索する"
-    args[1]:
-      - name: "query"
-        type: "string"
-        does: "テスト名またはクラス名の部分一致"
-        need: "任意"
 kinds[6]:
   - name: "onto"
     icon: "🧬"
@@ -6066,7 +6187,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[214]:
+words[192]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6091,22 +6212,6 @@ words[214]:
     text: "🔀 `/flow A > B > C`（2つ以上を `>` でつなぐ）"
   - name: "compress_usage"
     text: "🗂 `/compress 文`"
-  - name: "test_results_not_shared"
-    text: "🧾 まだテスト結果を共有していません。[横断チャット](#chat)の「テスト結果を取り込む」で「不具合を相談」を押すと、実行中の画面だけで検索できます。"
-  - name: "test_results_query_too_long"
-    text: "🧾 検索語は160文字までです。"
-  - name: "test_results_passed"
-    text: "成功"
-  - name: "test_results_failed"
-    text: "失敗"
-  - name: "test_results_skipped"
-    text: "スキップ"
-  - name: "test_results_xfailed"
-    text: "予想された失敗"
-  - name: "test_results_xpassed"
-    text: "予想外の成功"
-  - name: "test_results_error"
-    text: "エラー"
   - name: "find_no_index"
     text: "⏸ このビルドはリポジトリ横断の索引を記録していない"
   - name: "find_all"
@@ -6131,8 +6236,6 @@ words[214]:
     text: "🧯 `/triage` の後に失敗のログ（traceback・Node のスタック・JUnit XML・Actions のログ）を貼る"
   - name: "triage_heading"
     text: "### 🧯 Err-o-RoadRunner triage"
-  - name: "triage_compare"
-    text: "🧾 前回の実行と比べる（新規・継続・解消）→ [💬 横断チャット](#chat)"
   - name: "triage_ask_hint"
     text: "🤖 `/ask この失敗は？` で 💡 を説明（推測）"
   - name: "index_none"
@@ -6141,10 +6244,6 @@ words[214]:
     text: "{before} → {after} 文字"
   - name: "compress_unreadable"
     text: "⏸ TalkCompress を読めない（{error}）"
-  - name: "test_results_scope"
-    text: "失敗・エラー {failures} 件中、共有された先頭 {shared} 件を検索"
-  - name: "test_results_summary"
-    text: "### 🧾 共有したテスト結果\n\n{summary}\n\n{scope}：{matched} 件一致（最大 {most} 件表示）。"
   - name: "mcp_list_heading"
     text: "## 🔌 ページの中の MCP サーバー（tools/list）"
   - name: "mcp_list_columns"
@@ -6323,10 +6422,6 @@ words[214]:
     text: "記録にあるファイル: {files}"
   - name: "ask_tools"
     text: "資料が足りなければ道具（{tools}）を呼んでよい。道具の結果は事実として使う。"
-  - name: "ask_report"
-    text: "共有済みテスト結果: 失敗・エラー {failures}件、共有された失敗名 {shared}件。原文・例外メッセージ・スタックは未共有。原因は断定せず、必要な証拠を尋ねる。"
-  - name: "ask_report_tool"
-    text: " 名前と集計は test_results で確認できる。"
   - name: "ask_triage"
     text: "直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:"
   - name: "ask_no_tools"
@@ -6421,16 +6516,6 @@ words[214]:
     text: " · ⚠️ いまはデータ節約中か低速回線"
   - name: "script_warm_frugal_en"
     text: " · ⚠️ data saver or a slow connection is on"
-  - name: "script_report_invalid"
-    text: "有効なJUnit XMLを貼り付けてください。共有していません。"
-  - name: "script_report_opening"
-    text: "チャットを開いています。"
-  - name: "script_report_shared"
-    text: "集計と失敗名をチャットに共有しました。質問を編集して送信できます。"
-  - name: "script_report_question"
-    text: "/ask このテスト結果の不具合がわかる？"
-  - name: "script_report_failed"
-    text: "チャットに共有できませんでした。"
   - name: "script_send"
     text: "💬 送る"
   - name: "script_python_loading"
@@ -6476,21 +6561,13 @@ words[214]:
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"
-    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。`/guide` はエラーの手がかり、`/test-results` は共有したテスト結果の確認。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
+    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。`/guide` はエラーの手がかり。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
   - name: "page_index"
     text: "📇 道具"
-  - name: "page_report_share"
-    text: "💬 不具合を相談"
-  - name: "page_report_scope"
-    text: "集計と先頭100件の失敗名のみ。原文は共有しません。"
   - name: "page_open"
     text: "💬 チャットを開く"
   - name: "page_open_note"
     text: "（ヘッダーの 💬。どの道具の横でも開いたまま使える）"
-  - name: "page_report_summary"
-    text: "🧾 テスト結果を取り込む（JUnit XML）"
-  - name: "page_junit"
-    text: "JUnit 形式のテスト結果 XML"
   - name: "page_noscript"
     text: "⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。"
   - name: "page_asleep"

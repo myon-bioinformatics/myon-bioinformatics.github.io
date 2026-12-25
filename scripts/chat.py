@@ -196,8 +196,8 @@ def _say(name: str, /, **values) -> str:
     return WORDS[name].format_map(values)
 
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties,
-# required, from the manuscript); test_results joins them only when a report is shared (server_tools).
-CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_results'}
+# required, from the manuscript).
+CHAT_TOOLS = _TOOLS
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
@@ -213,7 +213,7 @@ POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
-          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'test_report': None, 'error_guide': None, 'error_guide_key': None}
+          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
@@ -430,54 +430,6 @@ def _lab(fetch=None, base: str | None = None):
     return _STATE['lab']
 
 
-_REPORT_COUNTS = ('passed', 'failed', 'skipped', 'xfailed', 'xpassed', 'error')
-# 🧾 a shared report's bounds: failure rows kept, characters per cell (the page cuts to them before it shares: chat-config's report)
-REPORT_LIMITS, _REPORT_HITS = {'rows': 100, 'cell': 120}, 8
-
-
-def attach_test_report(data: str) -> bool:
-    """Keep only a bounded projection of the last report shared by the current page."""
-    if not isinstance(data, str) or len(data) > 250_000:
-        return False
-    try:
-        obj = json.loads(data)
-    except ValueError:
-        return False
-    if not isinstance(obj, dict) or not isinstance(counts := obj.get('counts'), dict) or not isinstance(rows := obj.get('failures'), list):
-        return False
-    if any(type(counts.get(k)) is not int or not 0 <= counts[k] <= 50_000 for k in _REPORT_COUNTS):
-        return False
-    total = obj.get('failure_count')
-    if type(total) is not int or not 0 <= total <= sum(counts.values()):
-        return False
-    if len(rows) > REPORT_LIMITS['rows'] or any(not isinstance(row, list) or len(row) != 3 or
-                                               not all(isinstance(v, str) and len(v) <= REPORT_LIMITS['cell'] for v in row) or
-                                      row[2] not in ('failure', 'error') or not row[1] for row in rows):
-        return False
-    if sum(counts.values()) <= 0 or len(rows) != min(REPORT_LIMITS['rows'], total):
-        return False
-    _STATE['test_report'] = {'counts': {k: counts[k] for k in _REPORT_COUNTS}, 'failures': rows, 'failure_count': total}
-    return True
-
-
-def test_results_reply(query: str = '') -> str:
-    report = _STATE['test_report']
-    if report is None:
-        return WORDS['test_results_not_shared']
-    if len(query) > 160:
-        return WORDS['test_results_query_too_long']
-    terms = query.casefold().split()
-    counts = report['counts']
-    matches = [row for row in report['failures'] if all(
-        xprobe.search_text(' '.join(row), term, normalize=('casefold',), max_matches=1) for term in terms)]
-    labels = {key: WORDS[f'test_results_{key}'] for key in _REPORT_COUNTS}
-    rows = [dict(zip(('class', 'name', 'kind'), row, strict=True)) for row in matches[:_REPORT_HITS]]
-    scope = _say('test_results_scope', failures=report['failure_count'], shared=len(report['failures']))
-    summary = ' ／ '.join(f'{label} {counts[key]}' for key, label in labels.items())
-    msg = _say('test_results_summary', summary=summary, scope=scope, matched=len(matches), most=_REPORT_HITS)
-    return msg + ('\n\n' + _code(json.dumps(rows, ensure_ascii=False), 'json') if rows else '')
-
-
 def server_tools(fetch=None) -> dict:
     """🔌 What the page's MCP server lists (name → MCP tool: name, description, inputSchema): the lab's Wikipedia tools (its FastMCP
     catalog), its PokéAPI reader and keyless API readers (``adapters/keyless.py``: oEmbed, Wikidata, UniProt, GitHub; the
@@ -485,11 +437,8 @@ def server_tools(fetch=None) -> dict:
     ``BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed: a browser cannot read them."""
     lab = _lab(fetch)
     tools = lab['readers']['tools'] if lab else {}
-    local = CHAT_TOOLS
-    if _STATE['test_report'] is not None:
-        local = CHAT_TOOLS | {'test_results': _TOOLS['test_results']}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
-        'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in local.items()}}
+        'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in CHAT_TOOLS.items()}}
 
 
 def _run_tool(name: str, args: dict, index: dict | None, fetch) -> tuple[str, dict | None]:
@@ -501,8 +450,6 @@ def _run_tool(name: str, args: dict, index: dict | None, fetch) -> tuple[str, di
         return show_reply(index, args['target'], fetch), None
     if name == 'onto':
         return onto_reply(args['word'], index, fetch), None
-    if name == 'test_results':
-        return test_results_reply(args.get('query', '')), None
     lab, _STATE['get'] = _lab(fetch), fetch or _STATE['fetch'] or _fetch
     return lab['readers']['run'](name, args)
 
@@ -528,7 +475,7 @@ def _shared_session(index=None, fetch=None):
     session = _STATE['session']
     readers = lab['readers'] if lab else {}
     session.families = readers.get('families', {}) | FAMILIES if lab else {}
-    session.cues = readers.get('cues', {}) | {'test_results': ('テスト結果', 'test results', 'junit')}
+    session.cues = readers.get('cues', {})
     session.backend = lab['router'] if lab else None
     session.trace = _STATE['trace']
     session.route = _STATE['route']
@@ -1073,8 +1020,7 @@ def triage_reply(text: str) -> str:
     """🧯 Err-o-RoadRunner's triage on a pasted log: JUnit XML, a GitHub Actions log or stderr (a traceback, a Node stack, …).
 
     Its facts about the machine that runs it (Python, environment, node / gh, lock files) would describe this page, not the
-    failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts. A JUnit
-    report also points to the chat's test report input (#chat), which compares it with the previous run."""
+    failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts."""
     from errlib import triage
     text = text.strip('\n')
     if not text.strip():
@@ -1094,8 +1040,6 @@ def triage_reply(text: str) -> str:
     _STATE['triage'] = [line for line in tidy(report.lines()) if not line.startswith('NOT FOUND')]   # 🤖 for /ask: facts and hints
     groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
     out = [WORDS['triage_heading']] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
-    if junit:
-        out.append(WORDS['triage_compare'])
     if advice := guide_reply(text, advice_only=True):
         out.append(advice)
     return '\n\n'.join(out + [WORDS['triage_ask_hint']])
@@ -1181,7 +1125,6 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     scores = json.loads(nli_scores) if nli_scores else None
     route = ask_route(question, fetch, nli_scores=scores, trace=trace)
     offered = route['offered']
-    report = _STATE['test_report'] if 'test_results' in route['cued'] else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = (_say('ask_system', commands=' '.join(f'/{n}' for n in COMMANDS if n != 'ask'))
               + ('\n' + _say('ask_here', here=' '.join([str(here['title']), *map(str, here.get('about', []))]))
@@ -1191,10 +1134,8 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
               + lines(WORDS['ask_concepts'], found['concepts'])
               + ('\n' + _say('ask_files', files=', '.join(found['files'])) if found['files'] else '')
               + ('\n' + _say('ask_tools', tools='・'.join(offered)) if offered else '')
-              + ('\n' + _say('ask_report', failures=report['failure_count'], shared=len(report['failures']))
-                 + (WORDS['ask_report_tool'] if 'test_results' in offered else '') if report is not None else '')
               + ('\n' + WORDS['ask_triage'] + '\n' + '\n'.join(_STATE['triage'][:16])
-                 if _STATE['triage'] and report is None else ''))
+                 if _STATE['triage'] else ''))
     return json.dumps([{'role': 'system', 'content': system}, {'role': 'user', 'content': question}], ensure_ascii=False)
 
 
@@ -1283,8 +1224,6 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         return olnm_reply(rest, index)
     if name == 'compress':
         return compress_reply(rest, fetch, commit=(index or {}).get('commits', {}).get('TalkCompress'))
-    if name == 'test-results':
-        return test_results_reply(rest)
     if name == 'triage':
         return triage_reply(text.strip()[len('/triage'):])
     if name == 'guide':
