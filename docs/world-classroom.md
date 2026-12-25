@@ -122,13 +122,20 @@ A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into
 
 ### Your own icons: `tools` (an emoji is the key, the feature is the value)
 
-```json
-"tools": {
-  "🗺️": {"label": "見どころ", "label_en": "Highlights", "spots": ["classroom-board", "flowers"]},
-  "🏫": {"label": "Quiz School", "body": "教室と校庭があります。"},
-  "🛝": {"label": "校庭", "floor": "yard", "slot": "side"}
-}
-```
+````toon
+tools:
+  "🗺️":
+    label: 見どころ
+    label_en: Highlights
+    spots[2]: classroom-board,flowers
+  "🏫":
+    label: Quiz School
+    body: 教室と校庭があります。
+  "🛝":
+    label: 校庭
+    floor: yard
+    slot: side
+````
 
 Each entry adds one icon with exactly one feature: `spots` (a panel listing those places, with arrows), `body` (a panel with a note), `floor` (a shortcut
 to that floor), `href` (the icon is a link: a `./` `../` `/` path, a `#` fragment or an `https://` address) or `links` (a panel of up to 16 `{"label", "href"}` rows).
@@ -179,13 +186,24 @@ The content (spot labels, bodies, the board) is yours and is not translated. Ara
 ## Lands: other spaces from the same grid
 
 A land is a floor made of terrain instead of furniture, so a world can be a Dragon Quest-style map of several lands (`EXAMPLES["overworld"]`,
-six lands, a few lines of JSON) and the footer's 🛗 pulldown moves between them. Nothing links one land to another.
+six lands, a few lines of TOON) and the footer's 🛗 pulldown moves between them. Nothing links one land to another.
 
-```json
-{"schema": "world/1", "id": "trip", "floors": [
-  {"id": "north", "label": "北", "land": {"theme": "castle"}},
-  {"id": "sea", "land": {"theme": "coast", "cols": 24, "rows": 16, "seed": 5, "tile": 32}}]}
-```
+````toon
+schema: world/1
+id: trip
+floors[2]:
+  - id: north
+    label: 北
+    land:
+      theme: castle
+  - id: sea
+    land:
+      theme: coast
+      cols: 24
+      rows: 16
+      seed: 5
+      tile: 32
+````
 
 * `theme`: `meadow 🌱`, `forest 🌲`, `mountain ⛰️`, `desert 🏜️`, `coast 🌊`, `castle 🏰` (`LAND_THEMES`: each swaps the ground, the edge, the scattered
   object, the pond, how many houses). The same arguments always give the same land; `seed` makes another. `cols` 12..48, `rows` 12..32, `tile` a multiple of 8.
@@ -212,12 +230,28 @@ form (`EXAMPLES["cities"]`): **Parallel Tokyo**, Tokyo Station with its six exit
 stations beside them, the Thames and a wooden `nogard` sign (dragon, backwards) that turns into 🐉 when pressed; **Fake Paris**, the main stations,
 the metro beside them and the Seine, with a 🔥 in each block. The cities are their transport only (no sights, no institutions), so every name fits on the map. Nothing is drawn to look like the place: ground, roads, water and bridges are the same kinds as a land.
 
-```json
-{"schema": "world/1", "id": "trip", "floors": [{"id": "tokyo", "label": "TOKYO", "place": {"meters": 32, "points": [
-  {"id": "marunouchi-c", "label": "丸の内中央口", "lat": 35.68134, "lon": 139.7665, "category": "exit", "body": "…"},
-  {"id": "yurakucho", "label": "有楽町", "maps": "https://www.google.com/maps/@35.6751,139.763,17z", "category": "station"}],
-  "links": [["marunouchi-c", "yurakucho"]]}}]}
-```
+````toon
+schema: world/1
+id: trip
+floors[1]:
+  - id: tokyo
+    label: TOKYO
+    place:
+      meters: 32
+      points[2]:
+        - id: marunouchi-c
+          label: 丸の内中央口
+          lat: 35.68134
+          lon: 139.7665
+          category: exit
+          body: …
+        - id: yurakucho
+          label: 有楽町
+          maps: "https://www.google.com/maps/@35.6751,139.763,17z"
+          category: station
+      links[1]:
+        - [2]: marunouchi-c,yurakucho
+````
 
 * `points`: 1..64, each with `id`, `label`, `category` and `body` (as a spot has) and **either** `lat` and `lon` **or** `maps`, a Google or Apple Maps URL read
   by the page's own coordinate tool (`try_parse_maps_url`). `flip` (a short text or emoji) is a second face: pressing the pill swaps it with the label, and again

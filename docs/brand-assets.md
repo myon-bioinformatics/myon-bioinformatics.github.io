@@ -20,7 +20,7 @@ Crop boxes `(left, top, right, bottom)`, exclusive right/bottom:
 profile `(1232, 633, 1402, 803)`, favicon `(1423, 721, 1500, 798)`.
 The JPEG's light background and colors are retained. Surrounding labels and
 neighboring projects are excluded. Crop coordinates and asset hashes are also
-recorded in `assets/brand/portfolio-brand-manifest.json`.
+recorded in `assets/brand/portfolio-brand-manifest.toon`.
 
 ## 📱 Home screen and shortcuts (2026-11-13)
 
