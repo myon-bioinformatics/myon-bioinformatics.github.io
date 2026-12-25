@@ -920,7 +920,7 @@ syncSample();
 let python = null;
 const inRoom = async ([module, name], ...args) => {
   python ??= import("../vendor/pswb/js/async-task.js").then(async ({pythonRoom}) => {
-    const booted = pythonRoom({runtime: room.pyodide, sources: new URL(room.sources, location.href).href, module: "makimono_pyodide"});
+    const booted = pythonRoom({runtime: room.pyodide, sources: room.sources, module: "makimono_pyodide"});
     await booted.boot();
     return booted;
   });
@@ -1198,7 +1198,7 @@ def editor_html(gif_maker: str = "", picker: str = "") -> str:
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
     said = {name: WORDS[name] for name in SCRIPT_WORDS}
     scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
-    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": "rich-markdown/python.json"}
+    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM["room_addresses"]()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),

@@ -60,7 +60,7 @@ async function toonRoom() {
   if (!room) {
     const {pythonRoom} = await import(input.modules + "/js/async-task.js");
     if (disposed) return null;
-    room ??= pythonRoom({runtime: input.pyodide, sources: new URL(input.sources, location.href).href, module: "mesh_toon"});
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "mesh_toon"});
   }
   try { await room.boot(); }
   catch (error) { room?.close(); room = undefined; throw error; }   // 🔁 a room that could not start is tried afresh next time
@@ -240,10 +240,11 @@ def encode(text):
     except (ValueError, TypeError, OverflowError, RecursionError):
         return "null"
 """
+    rooms = rich["room_bundles"](sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
-              "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
+              "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
                               css=ui.bundled_css() + CSS + design["css"] + rich["LIBRARY_PICKER_CSS"])
-    return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}
+    return {"tools/#model-studio": page, **rich["room_files"](rooms)}
