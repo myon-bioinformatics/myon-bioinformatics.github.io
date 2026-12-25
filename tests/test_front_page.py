@@ -2064,7 +2064,8 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
 
 
-@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp_path):
     """The separate view uses the same source, literal fields, page CSS and BTK PDF check."""
     from btk import check_pdf
@@ -2078,6 +2079,14 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     choose_library(page, "pdf-studio-case", "library")
     fields = panel.locator("#pdf-studio-field-form")
     expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
+    panes = panel.locator("#pdf-studio-workspace > div")
+    expect(panes).to_have_count(2)
+    form_box, preview_box = [pane.bounding_box() for pane in panes.all()]
+    if width == 320:
+        assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1
+    else:
+        assert preview_box["x"] >= form_box["x"] + form_box["width"] - 1
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
     def save(key):

@@ -776,6 +776,46 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         rich.opened_base64("test.md.b64", encoded + "!")
 
 
+def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
+    """A layout is an ordered, closed list of real controls; missing and injected slots are refused."""
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    markers = {
+        "better-than-word": ('id="rich-markdown-case"', 'id="rich-markdown-source"', 'id="rich-markdown-preview"',
+                             '<details data-studio-inspector="rich-markdown-inspector">', 'id="rich-markdown-conversion"'),
+        "pdf-studio": ('id="pdf-studio-case"', 'id="pdf-studio-field-form"', 'id="pdf-studio-preview"', 'id="pdf-studio-source"'),
+        "model-studio": ('id="model-case"', 'id="model-view"', 'id="model-source"'),
+    }
+    for tool, ordered in markers.items():
+        panel = shell_panel(tool)
+        assert all(panel.count(marker) == 1 for marker in ordered), tool
+        assert [panel.index(marker) for marker in ordered] == sorted(panel.index(marker) for marker in ordered), tool
+    assert rich.region_html(["preview", "editor"], {"editor": "E", "preview": "P"}) == "PE"
+    for order in (["editor"], ["editor", "editor"], ["editor", "<script>"], ["editor", {}], "editor,preview"):
+        with pytest.raises(ValueError, match="each region once"):
+            rich.region_html(order, {"editor": "E", "preview": "P"})
+    for bad in ('# t\n```toon\napp: x\n```\n',
+                '# t\n```toon\napp: x\nlayout:\n  extra[1]: preview\n```\n'):
+        with pytest.raises(ValueError, match="layout must name"):
+            rich.app_layout(bad, "x", "workspace")
+    # Reversing only the manuscript's workspace slots moves the real PDF iframe and form;
+    # the print data, native controller and confidential field handling remain unchanged.
+    original = rich.pdf_panel(ui)
+    read = rich.read
+    def reversed_pdf(source, *args, **kwargs):
+        text = read(source, *args, **kwargs)
+        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form") if source == "docs/site.md#pdf-studio" else text
+    monkeypatch.setattr(rich, "read", reversed_pdf)
+    reordered = rich.pdf_panel(ui)
+    assert original.index('id="pdf-studio-field-form"') < original.index('id="pdf-studio-preview"')
+    assert reordered.index('id="pdf-studio-preview"') < reordered.index('id="pdf-studio-field-form"')
+    config = r'<script type="application/json" id="pdf-studio-config">(.*?)</script>'
+    assert re.search(config, original, re.S)[1] == re.search(config, reordered, re.S)[1]
+    assert 'id="pdf-studio-field-form" data-chrome-private' in reordered
+    assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in reordered
+    assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
+
+
 def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch):
     rich = _front()._rich_markdown()
     source = rich.preset_documents()['docs/site.md#document-library']
