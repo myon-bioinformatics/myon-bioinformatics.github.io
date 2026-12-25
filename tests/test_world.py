@@ -1940,11 +1940,11 @@ class OverworldRpgTests(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node binary unavailable")
-        pure_js = W.WORLD_RPG_JS.replace("bindRpgWorlds();\n", "")
+        pure_js = W.WORLD_RADAR_JS + W.WORLD_RPG_JS.replace("bindRpgWorlds();\n", "")
         probe = (
             pure_js
             + "\nconsole.log(JSON.stringify({"
-            + "seeds: [0, 1, 20261126, 4294967295].map(rpgRandomWord),"
+            + "seeds: [0, 1, 20261126, 4294967295].map(worldRandomWord),"
             + "orbs: [rpgOrbEffect(0), rpgOrbEffect(10), rpgOrbEffect(4, true)],"
             + "levels: [0, 29, 30, 75, 9999].map(rpgLevelForExp),"
             + "dmg: [rpgDamage(10, 2, 123456), rpgDamage(10, 2, 123456, {multPct: 160, guarding: true})]"

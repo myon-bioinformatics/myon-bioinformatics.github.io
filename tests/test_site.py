@@ -3497,13 +3497,13 @@ def test_public_json_is_written_from_the_manuscript():
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
     """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
     import random
-    toon = _front()._rich_markdown()._toon()
-    data = lambda rows: f"## 📦 Projects\n\n```toon\n{toon.dump_toon({'projects': rows})}```\n"
+    rich = _front()._rich_markdown()
+    data = lambda rows: "## 📦 Projects\n\n" + rich.toon_fence('projects', rows)
     profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
                'links': {'github': 'https://github.com/myon-bioinformatics'},
                'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
                'career': [{'year': '2020', 'title': 't', 'desc': 'd'}], 'currentFocus': ['focus']}
-    person = f"## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n"
+    person = "## 🧑‍💻 Profile\n\n" + rich.toon_fence('profile', profile)
     hello = "## 👋 Hello\n\nIntro prose.\n\n" + person
     if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
         pick = random.Random(int(name.rsplit('-', 1)[1]))
@@ -3613,12 +3613,12 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     front = _front()
     tools, words, *pages = _shelf_variant(variant)
     pages = pages[0] if pages else front.manuscript(ROOT)['pages']
-    toon = front._rich_markdown()._toon()
+    rich = front._rich_markdown()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/site.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{toon.dump_toon({'profile': profile})}```\n\n"
-        f"## 🧰 Tools\n\n```toon\n{toon.dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
+        "## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n" + rich.toon_fence('profile', profile) + "\n"
+        + f"## 🧰 Tools\n\n```toon\n{rich._toon().dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -6036,13 +6036,13 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     import math
     rich = _front()._rich_markdown()
     notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
-    with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
+    with_circuits = [(label, path, text) for label, path, text in notes if rich.toon_values(text, "ffss")]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
-    own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
+    own = rich.toon_values(SITE_READ('docs/site.md#simulation'), "ffss")
     assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
     assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
-    drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
+    drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.toon_values(text, "ffss")]
     charts = [rich._toon().parse_toon(rich.TOON_FENCE.search(markdown)[1])['multi-series']
               for markdown in drawn]
     assert len(charts) == 2
@@ -6070,7 +6070,7 @@ def test_pocket_random_circuits_follow_the_first_order_law(seed):
     value = lambda low, high: pick.randint(1, 9) * 10 ** -pick.randint(low, high)          # A×10^-N
     tau, start = value(-1, 0), value(-3, 0)
     openings = [value(1, 2) for _ in range(pick.randint(1, 4))]
-    (block,) = rich.ffss_blocks(_relaxation(tau=tau, start=start, openings=openings, t_end=pick.randint(1, 12)))
+    (block,) = rich.toon_values(_relaxation(tau=tau, start=start, openings=openings, t_end=pick.randint(1, 12)), "ffss")
     run = rich._ffss_engine().simulate_cases(block)
     for case, opening in zip(run['cases'], openings):
         assert case['conservation_error_q'] == 0, case['label']
@@ -6110,11 +6110,11 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     }
     if text is None:
         assert broken[name] != base, name
-        (block,) = rich.ffss_blocks(_ffss_fence(broken[name]))
+        (block,) = rich.toon_values(_ffss_fence(broken[name]), "ffss")
         with pytest.raises(ValueError):
             rich.ffss_markdown(block)
         return
-    (block,) = rich.ffss_blocks(text)
+    (block,) = rich.toon_values(text, "ffss")
     shown = rich.ffss_markdown(block)
     assert shown.count('| 0 |') == text.count('- label:')
     assert '## 🧪' in rich.gathered_markdown('```toon\ngather:\n  kind: ffss\n```\n', [('🧪 試し', 'docs/test.md', text)])
@@ -6127,7 +6127,7 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
 def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, quantity, expected, observed):
     rich = _front()._rich_markdown()
     engine = rich._ffss_engine()
-    (block,) = rich.ffss_blocks(_relaxation(openings=(1, 0.5)))
+    (block,) = rich.toon_values(_relaxation(openings=(1, 0.5)), "ffss")
     block['circuit']['tanks'][0]['area'] = 2
     block['quantity'] = quantity
     block['unit'] = 'モデル量' if quantity == 'volume' else 'モデルポテンシャル'
@@ -6151,7 +6151,7 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
 
 def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeypatch):
     rich = _front()._rich_markdown()
-    (block,) = rich.ffss_blocks(_relaxation(t_end=200.5, openings=(1, 0.5)))
+    (block,) = rich.toon_values(_relaxation(t_end=200.5, openings=(1, 0.5)), "ffss")
     block["circuit"]["dt"] = 0.5
     engine = rich._ffss_engine()
     expected = engine.simulate_cases(block)
@@ -6197,7 +6197,7 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
     raw = _relaxation_raw(t_end=2, observe=0).replace('unit: 量', 'unit: A\nlabel: 電流\nscale: 0.000001')
     raw = raw.replace('quantity: volume', 'quantity: flow').replace('dt: 1', 'dt: 0.5')
     fence = _ffss_fence(raw + 'x:\n  quantity: volume\n  observe: body\n  unit: µC\n  label: 電荷\n')
-    (block,) = rich.ffss_blocks(fence)
+    (block,) = rich.toon_values(fence, "ffss")
     charts, table, screens = rich._ffss_parts(block, both=True)
     assert [label for label, _ in charts] == ['電荷', 'モデル進行座標', '計算ステップ']
     stock = [100 * math.exp(-i / 4) for i in range(5)]
@@ -6539,7 +6539,7 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,
     and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
     rich = _front()._rich_markdown()
-    own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
+    own = rich.toon_values(SITE_READ('docs/site.md#simulation'), "ffss")
     assert [block['node_labels'][block['observe']] for block in own] == ['血液', '核種B', '寒い部屋', '大気']
     for block in own:
         run = rich._ffss_engine().simulate_cases({k: v for k, v in block.items() if k != 'checkpoints'})
@@ -6555,7 +6555,7 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     notes = [(title, path, SITE_READ(path)) for path, title in rich.simulation_entries()]
     (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
     all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
-    blocks = rich.ffss_blocks(all_exhibits)
+    blocks = rich.toon_values(all_exhibits, "ffss")
     assert [b['checkpoints'] for b in blocks] == [
         [2, 6, 12], [4, 12, 24], [4, 12, 24], [2, 10, 40], [1, 3, 6], [1, 2, 10],
     ]
@@ -6587,14 +6587,14 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
 @pytest.mark.parametrize("steps", [[], [True], [1.0], [2, 1], [1, 1], [-1], [11], "2"])
 def test_pocket_checkpoint_rejects_invalid_or_missing_steps(steps):
     rich = _front()._rich_markdown()
-    (block,) = rich.ffss_blocks(_relaxation())
+    (block,) = rich.toon_values(_relaxation(), "ffss")
     with pytest.raises(ValueError, match="ffss checkpoints"):
         rich._ffss_parts({**block, "checkpoints": steps})
 
 
 def test_pocket_checkpoint_does_not_invent_a_step_zero_flow():
     rich = _front()._rich_markdown()
-    (block,) = rich.ffss_blocks(_relaxation())
+    (block,) = rich.toon_values(_relaxation(), "ffss")
     block.update(quantity="flow", observe=0, checkpoints=[0])
     with pytest.raises(ValueError, match="observed steps"):
         rich._ffss_parts(block)
