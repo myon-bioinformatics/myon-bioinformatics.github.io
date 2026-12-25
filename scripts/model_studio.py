@@ -17,6 +17,22 @@ CSS = """
 #model-view[data-state=unavailable]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
 #model-status{text-wrap:balance}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
+/* Observation desk: the existing input, toolbar and status form one card.
+   Both live regions retain their native nodes and DOM order. */
+[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]{
+  display:grid;align-content:start;gap:var(--ui-model-gap);min-width:0;box-sizing:border-box;
+  padding:.75rem;border:1px solid var(--ui-border);border-radius:var(--ui-radius,8px)}
+[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source] .ui-studio-row{
+  display:flex;flex-wrap:wrap;gap:.5rem;min-width:0;padding:.5rem;
+  border:1px solid var(--ui-border);border-radius:var(--ui-radius,8px)}
+[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source] .ui-button{
+  min-width:0;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+[data-ui-design-scope=model-studio][data-ui-design=inspection] #model-status{margin:0;overflow-wrap:anywhere}
+@media(min-width:901px){
+  [data-ui-design-scope=model-studio][data-ui-design=inspection] [data-model-workspace]{
+    grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source));align-items:start}
+  [data-ui-design-scope=model-studio][data-ui-design=inspection] #model-view{height:clamp(280px,55vh,520px)}
+}
 """
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
