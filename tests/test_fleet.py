@@ -239,33 +239,26 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
         ["python", "-m", "scripts.ci_checks", "browser-evidence"],
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
-    # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
-    # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.
+    # 🎭 The parent's shared sentinel action gates that observation right after the group and keeps it (PythDRagoras judges
+    # each condition from the checkout the locale propositions already use); its failure fails the lane, and it only runs
+    # when the sentinel left its facts. Not junit-*: the collector's expected reports stay as they are.
+    shared = "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main\n"
     observed = "if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}\n"
-    gate, kept, rest = browser[front:provider].split("\n      - ")[1:]
+    gate, rest = browser[front:provider].split("\n      - ")[1:]
     assert rest == ""                                                # the World JUnit upload follows directly
-    assert gate.startswith("name: Gate the front page observation on its declared propositions\n") and observed in gate
-    assert " ".join(gate.partition("run: >-\n")[2].split()) == (
-        "python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report reports/sentinel/sentinel-facts.json"
-        " --observation run=reports/sentinel/sentinel-facts.json"
-        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/front"'
-        " --onto-source .test-deps/sentinel/onto/onto.py"
-        " --pyth-source .test-deps/pythdragoras/pythlib/conditions.py"
-        " --saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py"
-        " --report reports/sentinel/role-report.json")
-    assert "continue-on-error" not in gate and "env:" not in gate
-    # Not junit-*: the collector's expected reports stay as they are, and the front JUnit upload still takes one file.
-    assert kept.startswith("name: Preserve the front page sentinel observation\n") and observed in kept
-    assert "name: sentinel-front-py3.15\n" in kept and "path: reports/sentinel/\n" in kept and "if-no-files-found: error" in kept
+    assert gate == ("name: Gate and preserve the front page sentinel observation\n        " + observed + "        " + shared
+                    + "        with:\n          stage: gate\n          path: .test-deps/sentinel\n"
+                    "          observation: reports/sentinel\n"
+                    "          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/front\n"
+                    "          artifact: sentinel-front-py3.15\n          pythdragoras-path: .test-deps/pythdragoras")
     fetched = browser[:front]
-    for name, path in (("Fetch the sentinel (Err-o-RoadRunner)", ".test-deps/sentinel/erroroadrunner"),
-                       ("Fetch the gate (NagoyAction role-report)", ".test-deps/sentinel/nagoyaction"),
-                       ("Fetch the graph provider (ONTO)", ".test-deps/sentinel/onto"),
-                       ("Fetch the proportion provider (SakAnalytics)", ".test-deps/sentinel/sakanalytics"),
-                       ("Stage the merged PythDRagoras locale propositions", ".test-deps/pythdragoras")):
+    for name, path in (("Fetch the sentinel and its gate providers", "path: .test-deps/sentinel\n"),
+                       ("Stage the merged PythDRagoras locale propositions", "path: .test-deps/pythdragoras\n")):
         step = fetched[fetched.index(f"name: {name}\n"):].partition("\n      - ")[0]
-        assert "if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'\n" in step and f"path: {path}\n" in step
-        assert "persist-credentials: false" in step
+        assert "if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'\n" in step and path in step
+    fetch = fetched[fetched.index("name: Fetch the sentinel and its gate providers\n"):].partition("\n      - ")[0]
+    assert shared in fetch and "stage: fetch\n" in fetch and "pythdragoras-path: .test-deps/pythdragoras\n" in fetch
+    assert "nagoyaction-ref: 956d394321b50442da450b825b9473aaa279f822" in fetch     # 📌 the one pin shared with pages.yml
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
