@@ -224,12 +224,13 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[18]{id,in,title,text,text_en}:
+tools[19]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
+  unit-studio,"",📐 単位付き算出工房,単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。,"Exact arithmetic with units, dimension checks, and the units SSIS and FFSS use."
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
   maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
@@ -243,12 +244,13 @@ tools[18]{id,in,title,text,text_en}:
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
   search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
   honesty,"",🪞 セルフ正直工房,このサイト自身を測る。公開する HTML の点検・重さ・TOON で短く書けた分・TOON がまだ届かないところを、ビルドのたびに。,"This site, measured on every build: page checks, weight, what TOON saves, and where TOON does not reach yet."
-words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[23]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
   slide-studio,画像・スライド工房,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,表作成工房,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
+  unit-studio,単位付き算出工房,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
   model-studio,3D工房,3D studio,Atelier 3D,Taller 3D,Estúdio 3D,استوديو ثلاثي الأبعاد,3D 工坊,3D-студия,Studio 3D,3D-Werkstatt,Studio ya 3D
   maps,地図URL・座標ピン留め,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
   worlds,仮想・拡張エリア,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
@@ -266,11 +268,12 @@ words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[17]{tool,from}:
+pages[18]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,PySaiyanWeBoo Ironmate
   simplex-cells,DRAgoWing Ironmate PySaiyanWeBoo
+  unit-studio,Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   model-studio,MAKIMONO PySaiyanWeBoo
   maps,PySaiyanWeBoo
   worlds,PySaiyanWeBoo OnTautoLogy
@@ -5120,6 +5123,56 @@ hints[4]{target,title,text}:
   "#cell-info",セルの値,図のセルに触れると、行・列・元の値・色がここに出ます。
   "#data-table",セル,表のセルに数値か = で始まる式を書くと、図と入力欄がその場で変わります。
   "#paint-cell",🎨 塗り,選んだセルだけを塗ります。値の配色とは別なので、値と式はそのままです。
+```
+
+---
+
+# 📐 単位付き算出工房
+
+単位つきの式を、丸めずに計算します。次元が合わない足し算や換算は止まり、有限の桁で表せない分は δ として残します。計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。
+
+```toon
+app: unit-studio
+words[14]{name,text}:
+  expression,式か名前
+  placeholder,3 kW * 2 h -> kWh
+  run,計算
+  steps,🪜 途中式
+  answer,答え
+  examples,見本
+  units,🔎 使われている単位
+  units_note,SciSeqInfSuites・FluidFullSpeedSimulation・Aoi の引数名と戻り値の名前（length_m、speed_mps）から数えた数。並びは SI 基本単位が先。単位を押すと式の欄に入ります。
+  unit,単位
+  dimension,🧭 SI 基本単位
+  unknown,（表にない）
+  booting,⏳ 🐍
+  failed,⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
+  noscript,この計算には JavaScript が必要です。
+examples[10]: 3 kW * 2 h -> kWh,10 J / 3 s -> W,"R_gas -> L*atm/(mol*K)",R_gas * T_0 / 1 atm -> L/mol,180 deg -> rad,sqrt(2 m^2),6 kWh -> W,1 kWh = 3.6e6 J,heat_capacity_j_per_kg_k,760 mmHg -> Pa
+```
+
+## ❓ 使い方
+
+| 書き方 | 出るもの |
+| --- | --- |
+| `3 kW * 2 h -> kWh` | 厳密な値（`=`）と、🧭 SI 基本単位での次元 |
+| `10 J / 3 s -> W` | 有限の桁で切った値（`≈`）と、切った分 δ（分数のまま） |
+| `sqrt(2 m^2)`・`180 deg -> rad` | 根と π は、真の値を必ず含む範囲 `δ ∈ [下限, 上限]` |
+| `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
+| `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
+| `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む（SciSeqInfSuites・FluidFullSpeedSimulation の命名） |
+| 🪜 途中式 | 近似が入ったところの途中式を足す |
+
+定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。°C と °F は倍率だけでは換算できないので受け付けません。
+
+## 💡 ヒント
+
+```toon
+hints[4]{target,title,text}:
+  "#unit-studio-expr",式か名前,単位つきの式を書いて ▶ か Enter。-> の後ろに出したい単位を書きます。
+  "#unit-studio-out",答え,= は厳密、≈ は切った値で、δ が切った分です。🧭 は SI 基本単位での次元です。
+  ".unit-studio-chips",見本,押すとその式を計算します。
+  "#unit-studio-units",🔎 使われている単位,3 つのリポジトリが名前に書いている単位の一覧です。
 ```
 
 ---
