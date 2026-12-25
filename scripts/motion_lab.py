@@ -941,7 +941,7 @@ const sheet = (width, height, fill) => {
 };
 // 🖼 A GIF stays a GIF (it moves); an SVG becomes a PNG, which every image decoder (the GIF maker's included) reads.
 const picture = (url, name) => {
-  const type = url.slice(5, url.indexOf(";"));
+  const type = url.slice(5, url.search(/[;,]/));   // data:image/gif;base64,… or DRAgoWing's data:image/svg+xml,…
   if (type !== "image/svg+xml") return Promise.resolve(new File([bytesOf(url)], name, {type}));
   return new Promise((done, fail) => {
     const image = new Image();

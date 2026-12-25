@@ -123,11 +123,12 @@ def _cell(text: str) -> str:
     return text.replace('|', '\\|').replace('\n', ' ')
 
 
-def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=()) -> str:
+def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=(), used=None) -> str:
     """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet. ``unsupported`` names the
     kinds that could not be drawn on their own and nobody said why; ``context`` is (kind, reason) pairs for the kinds that are
     drawn only with what is around them, the reason in the caller's words; ``tools`` counts the site's tools (``all``) and
-    those that are a manuscript alone (``manuscript``)."""
+    those that are a manuscript alone (``manuscript``); ``used`` (kind → count) says how often each kind is written outside
+    the samples, so a kind that saves little shows where it is really used."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
     out = [f'## 🔎 点検 {passed}/{checked}', '',
@@ -162,8 +163,12 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
                 f'  values[{len(best)}]: ' + ','.join(f'{row["times"]:.0f}' for row in best),
                 '  title: 原稿 1 字が何字になるか（大きい順）', '  y_title: 倍', '  value_suffix: 倍', '```', '']
     least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
-    out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。', '', '| 種類 | 見本 | 原稿 | 出力 | 倍率 |', '| --- | ---: | ---: | ---: | ---: |']
-    out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |' for row in least]
+    out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。'
+            + ('右端は docs/ の手引き以外の Markdown 原稿で描画対象となる TOON フェンスの回数です（0 はその範囲で未使用）。' if used is not None else ''), '',
+            '| 種類 | 見本 | 原稿 | 出力 | 倍率 |' + (' 見本以外 |' if used is not None else ''),
+            '| --- | ---: | ---: | ---: | ---: |' + (' ---: |' if used is not None else '')]
+    out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |'
+            + (f' {used.get(row["kind"], 0)} |' if used is not None else '') for row in least]
     out += ['', '## 🚧 TOON がまだ届いていないところ', '',
             f'- 道具 {tools["all"]} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {tools["manuscript"]} 個。'
             f'残り {tools["all"] - tools["manuscript"]} 個は Python・JavaScript の作り込みを持ちます。']

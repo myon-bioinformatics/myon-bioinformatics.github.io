@@ -1,7 +1,6 @@
 """Tokyo content uses the same educational contract as the school, on the existing map."""
 
 from collections import Counter
-import copy
 from html.parser import HTMLParser
 from pathlib import Path
 import subprocess

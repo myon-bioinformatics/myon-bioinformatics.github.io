@@ -255,17 +255,6 @@ catalog = [
     { name = "cli-args-dev" },
     { name = "gh-identity-dev" },
 ]
-docker-test = [
-    { name = "ascii-artist-dev" },
-    { name = "cli-args-dev" },
-    { name = "err-o-roadrunner" },
-    { name = "gh-identity-dev" },
-    { name = "md-market" },
-    { name = "one-launch-numerous-modules" },
-    { name = "ontautology" },
-    { name = "pysaiyanweboo" },
-    { name = "pytest" },
-]
 pages = [
     { name = "ascii-artist-dev" },
     { name = "cli-args-dev" },
@@ -340,17 +329,6 @@ browser = [
 catalog = [
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
-]
-docker-test = [
-    { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
-    { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
-    { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
-    { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
-    { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
-    { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
-    { name = "pytest", specifier = ">=9.1.1" },
 ]
 pages = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
