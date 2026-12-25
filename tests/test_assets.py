@@ -107,8 +107,8 @@ def test_replacement_concept_diagram_is_preserved_and_linked():
 
 
 def test_brand_manifest_matches_exported_bytes_and_assignment():
-    import json
-    manifest = json.loads((ASSETS / 'portfolio-brand-manifest.json').read_text())
+    toon = load_module('assets_json_structure', 'vendor/ironlib/json_structure.py')   # 📜 Ironmate's parse_toon
+    manifest = toon.parse_toon((ASSETS / 'portfolio-brand-manifest.toon').read_text(encoding='utf-8'))
     assert manifest['assigned_to'] == 'portfolio'
     assert manifest['source_label'] == 'yourself'
     assert manifest['crop_coordinates'] == {'icon': [1232, 633, 1402, 803], 'favicon': [1423, 721, 1500, 798]}
