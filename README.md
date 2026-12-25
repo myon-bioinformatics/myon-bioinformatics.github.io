@@ -540,14 +540,14 @@ stable `evidence/latest/` screenshots described above.
 
 ### Shared browser controls
 
-PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation.
+PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio installs the pinned implementation (the `pages` dependency below).
 
 ### Portfolio search, highlights and image evidence
 
 - Project text search and topic filters work together in each view mode.
 - AI & Tech Highlights displays public GitHub search results, or explicitly labelled curated examples when the API is unavailable. Curated examples do not claim current star counts.
 
-Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
+Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `btklib/evidence_gif.py` (`evidence-gif`) (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
 
 ### Shared asset generator entry points
 
@@ -561,8 +561,11 @@ uv run --locked python -c "from scripts.project_pages import main; main(['--outp
 `main(argv=None)` uses process arguments when omitted and accepts an explicit argument
 list after import. Both `--output` and `--refresh-content` may be supplied together.
 Normal generation checks the installed git commit and asset paths before writing output,
-then publishes a receipt of the generated asset hashes. Content refresh updates only the
+then publishes a receipt of the generated asset hashes (`pswb-generated/3`: the pinned commit and the SHA-256 of each output). Content refresh updates only the
 public JSON and README table; provenance or manuscript errors leave them intact.
+`--copy-source` copies the files listed in `PUBLIC_SOURCE_FILES` (`scripts/project_pages.py`) verbatim; add a path there when a new file must be served as is.
+To move the generator pin: `uv lock --upgrade-package pysaiyanweboo`, review the resolved full SHA in `uv.lock`, `uv sync --locked --only-group pages`,
+generate with the commands above and run the checks; reverting `uv.lock` rolls it back.
 
 ## Record the Motion workshop from a terminal
 
