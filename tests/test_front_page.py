@@ -354,7 +354,11 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
-    article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
+    # The handbook is tens of thousands of pixels tall, so a whole-element
+    # screenshot can stall the browser after the actual checks already passed.
+    # Keep the real viewport evidence, alongside the individual graph and math captures above.
+    article.locator("h1, h2").first.scroll_into_view_if_needed()
+    page.screenshot(path=str(evidence / f"{width}-{theme}-viewport.png"), full_page=False)
 
 
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
