@@ -68,15 +68,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 `scripts/repos_catalog_delta.py --mode decode` で正しい前版・前後commit SHA・`--talkcompress-root` で固定チェックアウトを指定すると
 元のUTF-8バイト列を復元できる。zlibは比較条件であり、実際のGitHub ZIPサイズやCI時間の短縮を保証しない。
 
-トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/site.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
-
-| 正本 | 役割 |
-| --- | --- |
-| [英語の自己紹介](docs/site.md)（サイト全体の原稿の最初のページ）・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
-| `docs/site.md` の 🧑‍💻 Profile 表 → `profile.json`（生成） | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
-| `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
-| `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
-| `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
+トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/site.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。どのファイルが何の正本か（自己紹介・🧑‍💻 Profile → `profile.json`・📦 Projects → `projects.json`・`api/repos.json`・`services.json`）は [docs/ssot.md](docs/ssot.md) の表が1つだけの一覧です。
 
 主な workflow（いずれもイベントまたは定期実行あり）:
 
@@ -540,14 +532,14 @@ stable `evidence/latest/` screenshots described above.
 
 ### Shared browser controls
 
-PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation.
+PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio installs the pinned implementation (the `pages` dependency below).
 
 ### Portfolio search, highlights and image evidence
 
 - Project text search and topic filters work together in each view mode.
 - AI & Tech Highlights displays public GitHub search results, or explicitly labelled curated examples when the API is unavailable. Curated examples do not claim current star counts.
 
-Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
+Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `btklib/evidence_gif.py` (`evidence-gif`) (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
 
 ### Shared asset generator entry points
 
@@ -561,8 +553,11 @@ uv run --locked python -c "from scripts.project_pages import main; main(['--outp
 `main(argv=None)` uses process arguments when omitted and accepts an explicit argument
 list after import. Both `--output` and `--refresh-content` may be supplied together.
 Normal generation checks the installed git commit and asset paths before writing output,
-then publishes a receipt of the generated asset hashes. Content refresh updates only the
+then publishes a receipt of the generated asset hashes (`pswb-generated/3`: the pinned commit and the SHA-256 of each output). Content refresh updates only the
 public JSON and README table; provenance or manuscript errors leave them intact.
+`--copy-source` copies the files listed in `PUBLIC_SOURCE_FILES` (`scripts/project_pages.py`) verbatim; add a path there when a new file must be served as is.
+To move the generator pin: `uv lock --upgrade-package pysaiyanweboo`, review the resolved full SHA in `uv.lock`, `uv sync --locked --only-group pages`,
+generate with the commands above and run the checks; reverting `uv.lock` rolls it back.
 
 ## Record the Motion workshop from a terminal
 
