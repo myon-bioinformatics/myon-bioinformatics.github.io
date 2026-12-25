@@ -263,7 +263,7 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, studio_origin, width, scheme):
-    """Image and slide actions use one routed editor and the same model after either design."""
+    """Image and slide actions use one routed editor and the same model after each whole design."""
     page = _page(browser, studio_origin, mobile=width == 320)
     page.set_viewport_size({"width": width, "height": 900})
     page.emulate_media(color_scheme=scheme)
@@ -339,7 +339,10 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         before = studio.evaluate("IronmateSlideStudio.deck")
         active, selected = studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]")
         studio.evaluate("""() => { window.designNodes = ["slides-stage", "slides-grid", "slides-edit", "grid"].map(id => document.getElementById(id)); }""")
-        for preset, labels, gap, first in (("compact", "words", "8px", "status"), ("standard", "emoji", "16px", "library")):
+        for preset, labels, gap, first in (
+            ("compact", "words", "8px", "status"), ("cards", "words", "16px", "library"),
+            ("standard", "emoji", "16px", "library"),
+        ):
             choice.select_option(preset)
             expect(studio.locator("body")).to_have_attribute("data-ui-design", preset)
             expect(studio.locator("body")).to_have_attribute("data-ui-labels", labels)
@@ -349,23 +352,45 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
             assert studio.evaluate("IronmateSlideStudio.deck") == before
             assert studio.evaluate("[IronmateSlideStudio.active, IronmateSlideStudio.selected]") == [active, selected]
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            assert studio.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if preset == "cards":
+                deck = studio.locator(".slides-deck").bounding_box()
+                stage = studio.locator("#slides-stage").bounding_box()
+                assert deck and stage
+                if width == 1280:
+                    assert abs(deck["width"] - 400) <= 1
+                    assert deck["x"] >= stage["x"] + stage["width"] - 1
+                else:
+                    assert deck["y"] >= stage["y"] + stage["height"] - 1
+                    assert deck["width"] <= width + 1
+                assert studio.evaluate("""() => {
+                    const groups = [...document.querySelectorAll("#slides-toolbar [data-ui-group]")]
+                        .filter(row => !row.hidden && row.getClientRects().length);
+                    return groups.length > 0 && groups.every(row =>
+                        getComputedStyle(row).borderTopStyle === "solid" && row.scrollWidth <= row.clientWidth + 1);
+                }""")
+                studio.locator('[data-act="grid"]').click()
+                expect(studio.locator("#slides-grid")).to_be_visible()
+                studio.locator('[data-act="grid"]').click()
+                expect(studio.locator("#slides-grid")).to_be_hidden()
+                assert studio.evaluate("IronmateSlideStudio.deck") == before
         studio.locator('[data-act="grid"]').click()
         expect(studio.locator("#slides-grid")).to_be_visible()
         studio.locator('[data-act="grid"]').click()
         expect(studio.locator("#slides-grid")).to_be_hidden()
         assert studio.evaluate("IronmateSlideStudio.deck") == before
-        choice.select_option("compact")
-        assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
-        saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
-        decoded = json.loads(saved)
-        assert decoded == before
+        for preset in ("compact", "cards"):
+            choice.select_option(preset)
+            assert _download(page, _studio_action(page, "save", "png"))[:8].hex() == "89504e470d0a1a0a"
+            saved = _download(page, _studio_action(page, "save", "toon"))  # offline JSON fallback is the real native save action
+            assert json.loads(saved) == before
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function("deck => JSON.stringify(IronmateSlideStudio.deck) !== JSON.stringify(deck)", arg=before)
         _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": saved})
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
             layer => layer.kind === 'text' && layer.text === 'Design fixture')""")
         assert studio.evaluate("IronmateSlideStudio.deck") == before
-        expect(choice).to_have_value("compact")
+        expect(choice).to_have_value("cards")
         assert not any("text is not iterable" in error for error in page_errors), page_errors
     finally:
         page.context.close()
@@ -566,9 +591,11 @@ def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remain
         page.context.close()
 
 
-def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studio_origin):
-    """One native design selector replaces the old label-only row; common theme controls still reach the frame."""
-    page = _page(browser, studio_origin)
+@pytest.mark.parametrize("width", [320, 1280])
+def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studio_origin, width):
+    """One native design selector; the frame's actual palette follows the common theme controls."""
+    page = _page(browser, studio_origin, mobile=width == 320)
+    page.set_viewport_size({"width": width, "height": 900})
     try:
         studio = _studio(page, studio_origin, "slide-studio")
         rows = page.locator('.ui-chrome [data-chrome-hosted] [data-chrome-action="labels"]')
@@ -581,8 +608,12 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         choice.select_option("standard")
         expect(studio.locator("body")).to_have_attribute("data-ui-labels", "emoji")
         page.click('.ui-chrome [data-menu="settings"] > summary')
-        page.select_option(".ui-chrome [data-ui-theme-switch]", "purple")
-        assert studio.evaluate("document.body.dataset.uiTheme") == "purple"
+        palette = "()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color]"
+        for theme in ("purple", "github-like", "modern"):
+            page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+            expect(studio.locator("body")).to_have_attribute("data-ui-theme", theme)
+            assert studio.evaluate(palette) == page.evaluate(palette)
+            expect(studio.locator("#slides-stage")).to_have_css("background-color", "rgb(255, 255, 255)")
         page.select_option(".ui-chrome [data-ui-theme-switch]", "")
         assert studio.evaluate("document.body.dataset.uiTheme") == own
         page.evaluate("location.hash = 'home'")
@@ -1175,13 +1206,15 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
-        # The same real Plotly node and mesh editor are retained in both complete designs.
+        # The same real Plotly node and mesh editor are retained in all complete designs.
         root = page.locator('[data-ui-design-scope="model-studio"]')
         settings = page.locator('.ui-chrome [data-menu="settings"]')
         choose_design = settings.locator('[data-chrome-choice="model-design"]')
         workspace = root.locator('[data-model-workspace]')
         expect(root).to_have_attribute("data-ui-design", "standard")
         expect(root.locator("#model-design-choice")).to_be_hidden()
+        source_card = workspace.locator('[data-ui-design-region="source"]')
+        original_border = source_card.evaluate("el=>getComputedStyle(el).borderTopWidth")
         page.evaluate("""() => { const view=document.querySelector('#model-view');
           window.modelBeforeDesign={view,source:document.querySelector('#model-source'),canvas:view.querySelector('canvas'),
             data:view.data}; }""")
@@ -1191,6 +1224,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             settings.locator("[data-ui-theme-switch]").select_option(theme)
             for design, order, label, gap in (
                 ("editing", ["preview","source"], "プレビュー更新", "16px"),
+                ("inspection", ["preview","source"], "プレビュー更新", "12px"),
                 ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
             ):
                 choose_design.select_option(design)
@@ -1203,6 +1237,19 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                 if width == 1280 and design == "editing":
                     boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
                     assert boxes[1]["width"] > boxes[0]["width"] * 1.4
+                if design == "inspection":
+                    boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
+                    assert source_card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px", "12px"]
+                    assert source_card.locator(".ui-studio-row").evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
+                    expect(root.locator("#model-apply")).to_be_visible()
+                    assert root.locator("#model-apply").bounding_box()["height"] >= 44
+                    if width == 1280:
+                        assert boxes[0]["width"] > boxes[1]["width"] * 1.4
+                        assert abs(boxes[0]["y"]-boxes[1]["y"]) < 2
+                    else:
+                        assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+                else:
+                    assert source_card.evaluate("el=>getComputedStyle(el).borderTopWidth") == original_border
                 assert page.evaluate("""() => {const old=window.modelBeforeDesign, view=document.querySelector('#model-view');
                     return old.view===view && old.source===document.querySelector('#model-source')
                         && old.canvas===view.querySelector('canvas') && old.data===view.data;}""")
@@ -1222,7 +1269,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         selection = source.evaluate("""el=>{ el.setSelectionRange(1,3);window.modelBlur=0;
           el.addEventListener('blur',()=>window.modelBlur++);return [el.selectionStart,el.selectionEnd]; }""")
         # Change the provider's native preference without moving focus away from this editor.
-        for design in ("editing","standard"):
+        for design in ("editing","inspection","standard"):
             root.locator("#model-design-choice").evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
             expect(root).to_have_attribute("data-ui-design", design)
             assert source.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
@@ -1233,6 +1280,13 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(root).to_have_attribute("data-ui-design", "editing")
         source.press("Tab")
         assert page.evaluate("document.activeElement===window.modelDesignTab")
+        source.focus()
+        root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "inspection")
+        source.press("Tab")
+        assert page.evaluate("document.activeElement===window.modelDesignTab")
+        # Keep the original editing-design JSON save check as well.
+        root.locator("#model-design-choice").evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
         page.once("dialog", lambda dialog: dialog.dismiss())
         choose_library(page, "model-case", "json")
         expect(source).to_have_value(json.dumps(mesh))
@@ -1260,6 +1314,9 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             page.locator("#model-apply").click()
             expect(status).to_contain_text("有効な三角形")
             expect(page.locator("#model-save")).to_be_hidden()
+        # Use the observation-card design for native JSON import and the following real TOON round trip.
+        root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "inspection")
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")
@@ -1302,23 +1359,32 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
-def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
+@pytest.mark.parametrize("failure", ["webgl", "module"])
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failure, width):
     """🧊 #627: in a browser without WebGL the studio says it cannot draw (and still keeps 💾), never "描画しました" over Plotly's notice."""
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         errors, modules = [], []
-        page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
-            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        if failure == "webgl":
+            page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
+                HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        else:
+            page.route("**/vendor/plotly.js", lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
+        expect(status).to_have_text("TOON・JSON の編集・保存は引き続きできます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
-        expect(page.locator("#model-view")).to_have_text(status.inner_text())
+        view = page.locator("#model-view")
+        expect(view).to_have_attribute("data-state", "unavailable")
+        expect(view).to_contain_text("WebGL が使えません" if failure == "webgl" else "描画ライブラリを読み込めませんでした")
+        assert view.inner_text() != status.inner_text()
+        expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
-        assert not modules and not errors
+        assert bool(modules) == (failure == "module") and not errors
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
@@ -1707,7 +1773,12 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
         page = context.new_page()
         page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
             HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        modules = []
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/3dmol.mjs") else None)
         page.goto(f"{origin}/tools/#molecule")
+        view = page.locator("#molecule-view")
+        expect(view).to_have_attribute("data-state", "idle")
+        expect(view).to_contain_text("PDB ID")
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
             heights = page.locator("#molecule-id, #molecule-fetch, #molecule-style").evaluate_all(
@@ -1720,7 +1791,10 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
         assert "TypeError" not in status.inner_text()
         assert "clearDepth" not in status.inner_text()
         expect(page.locator("#molecule-measure")).to_be_disabled()
-        assert page.locator("#molecule-view").bounding_box()["height"] >= 280
+        assert view.bounding_box()["height"] >= 280
+        expect(view).to_have_attribute("data-state", "unavailable")
+        expect(view).to_contain_text("上の状態をご確認ください")
+        assert view.inner_text() != status.inner_text() and not modules
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")

@@ -7,6 +7,7 @@ world:
   id: overworld
   title: Overworld (prototype)
   zoom_max: 4
+  names: dots
   move: confirm
   avatars[12]: 🙂,🧙,🧝,🦸,🐱,🐶,🦊,🐉,🦄,⚔️,🛡️,🚀
   tools:

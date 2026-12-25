@@ -72,6 +72,8 @@ CSS = """
 #video-annotations svg{display:block;width:100%;height:100%}
 [data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px}
 [data-annotation-fields] label{display:grid}
+#video-idle{display:none;margin:0;padding:16px;text-align:center;overflow-wrap:anywhere;color:var(--ui-muted)}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]):has(>#video-caption[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
 #video-lab fieldset{margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
@@ -126,6 +128,7 @@ EDITOR_HTML = """
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
+    <p id="video-idle">{preview_idle}</p>
     <div id="video-overlays"></div>
     <div id="video-annotations" aria-hidden="true"></div>
   </div>
@@ -1185,7 +1188,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
-    for name in ("speech_note", "sfx_note", "gif_note"):
+    for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
     for name in ("play", "stop", "draw", "script"):
         text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
@@ -1210,7 +1213,7 @@ def motion_document(ui) -> str:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
     design = _RM["app_design"](ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
-    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000)
+    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
     picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'

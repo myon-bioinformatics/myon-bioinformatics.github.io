@@ -839,7 +839,7 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
     rich = _front()._rich_markdown()
     for tool, variables, regions in (
         ("search", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
-        ("chat", ("--ui-chat-gap", "--ui-chat-log-extra"), ["log", "chips", "commands", "composer", "status"]),
+        ("chat", ("--ui-chat-gap", "--ui-chat-log-extra", "--ui-chat-card-min", "--ui-chat-card-gap"), ["log", "chips", "commands", "composer", "status"]),
     ):
         text = SITE_READ(f"docs/site.md#{tool}")
         layout = rich.app_layout(text, tool, "workspace")
@@ -1296,14 +1296,17 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
         ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem","--ui-model-source":"1fr"}),
         ("editing", ["preview", "source"], "words", {"--ui-model-gap": "1rem","--ui-model-source":"1.5fr"}),
+        ("inspection", ["preview", "source"], "words", {"--ui-model-gap": "0.75rem","--ui-model-source":"0.65fr"}),
     ]
+    assert design["movable"] == []
     for mutate in (lambda p: p.update(regions=["preview", "preview"]),
                    lambda p: p.update(regions=["source", "<iframe>"]),
                    lambda p: p.update(vars={"--ui-model-gap": "url(x)"})):
-        broken = copy.deepcopy(spec)
-        mutate(broken["presets"][1])
-        with pytest.raises(ValueError):
-            ui.validate_design_presets(broken, **vocabulary)
+        for index in (1, 2):
+            broken = copy.deepcopy(spec)
+            mutate(broken["presets"][index])
+            with pytest.raises(ValueError):
+                ui.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
@@ -1314,6 +1317,8 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'bindDesignPresets(home,input.design' in page
     assert 'id="model-view"' in page and 'id="model-apply"' in page and 'id="model-save"' in page
     assert 'id="model-file"' in page and 'data-chrome-io=' in page
+    assert '[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]' in page
+    assert 'padding:.75rem;border:1px solid var(--ui-border)' in page
 
 
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
@@ -1840,6 +1845,8 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     page = PAGES.whole_screen(SITE)
     chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
     assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
+    for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
+        assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
     assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang"]                     # the chrome keeps ⭐ and 🌐 only
 
@@ -2488,6 +2495,54 @@ def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
                 browser.close()
 
 
+@pytest.mark.parametrize("previous", ["chat", "model-studio", "manual-chat"])
+def test_chat_in_chromium_deferred_route_discards_previous_chrome_choices(previous):
+    """A real pending view must not expose the previous route's chat or library."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from btk import serve_static
+
+    with serve_static(SITE) as origin, sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.route(lambda url: url.startswith("https://"), lambda route: route.abort())
+            route = "home" if previous == "manual-chat" else previous
+            page.goto(f"{origin}/{PAGES.SHELL_PAGE}#{route}")
+            page.wait_for_function("name => uiViews.current === name", arg=route)
+            chat = page.locator('.ui-chrome [data-menu=chat]')
+            library = page.locator('.ui-chrome .ui-world-side [data-menu="tool"]').filter(has=page.locator("summary", has_text="📚"))
+            if previous == "chat":
+                sync_api.expect(chat).to_have_attribute("open", "")
+            elif previous == "manual-chat":
+                chat.locator("> summary").click()
+                sync_api.expect(chat).to_have_attribute("open", "")
+            else:
+                sync_api.expect(library.locator('[data-library-source="model-case"]')).to_have_count(1)
+                library.locator("> summary").click()
+                sync_api.expect(library).to_have_attribute("open", "")
+            target = page.locator('#better-than-word > template[data-src]')
+            address = target.get_attribute("data-src")
+            assert address
+            held = []
+            page.route("**/" + address, lambda route: held.append(route))
+            page.evaluate("location.hash='better-than-word'")
+            page.wait_for_function("document.documentElement.dataset.uiViewLoading === 'better-than-word'")
+            sync_api.expect(page.locator('#better-than-word [data-ui-view-wait]')).to_be_visible()
+            sync_api.expect(page.locator("#better-than-word")).to_have_attribute("aria-busy", "true")
+            assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
+            assert not library.evaluate("e=>e.open")
+            assert library.evaluate("e=>e.inert")
+            sync_api.expect(library.locator("[data-library-source]")).to_have_count(0)
+            assert len(held) == 1
+            held[0].continue_()
+            page.wait_for_function("uiViews.current === 'better-than-word' && !document.documentElement.dataset.uiViewLoading")
+            sync_api.expect(library.locator('[data-library-source="rich-markdown-case"]')).to_have_count(1)
+            assert not library.evaluate("e=>e.inert")
+            assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
+        finally:
+            browser.close()
+
+
 def test_the_header_chat_disables_storage_and_export_on_both_pages():
     spec = PAGES.chat_tool()['💬']['chat']
     assert not spec.get('keep') and {'placeholder', 'ready', 'status', 'chips'} <= set(spec)
@@ -2626,28 +2681,40 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     assert gif[:6] == b'GIF89a'
 
 
-@pytest.mark.parametrize('width, memory, dual_warm', [(390, 'known', False), (1280, 'known', False), (390, 'unknown', False), (390, 'low', False), (390, 'unknown', True)])
-def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm):
+@pytest.mark.parametrize('width, memory, dual_warm, theme', [
+    (390, 'known', False, 'github-like'), (390, 'known', False, 'modern'),
+    (1280, 'known', False, 'github-like'), (1280, 'known', False, 'modern'),
+    (390, 'unknown', False, 'github-like'), (390, 'low', False, 'github-like'), (390, 'unknown', True, 'github-like'),
+])
+def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm, theme):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
     from btklib import gif_recorder
 
+    # Use the actual server-independent formatter's synthetic evidence and verified source,
+    # not a second citation renderer in the browser fixture.
+    from unittest.mock import patch
+    source = "https://github.com/myon-bioinformatics/fixture/blob/" + "a" * 40 + "/source.toon"
+    with patch.dict(CHAT._STATE, {"route": {"source": "toon_reference"}, "toon_excerpt": "実資料の見本",
+                                  "toon_sources": [("Fixture source", source)], "calls": []}):
+        research_html = CHAT.ask_html("Fixture supplementary", 3, 1)
+
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){let judged=false;return {configure_url(index, base){
+      pyimport(){let judged=false,research=false;return {configure_url(index, base){
         if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
           throw Error('chat setup did not receive absolute index and base URLs');
         return '🔎 1 files';
       },
         ask_nli_hypotheses(text){const question = text.replace(/^\\/ask(?:\\s+--(?:no-)?nli)?\\s*/, "");
           return JSON.stringify({question, hypotheses: text.includes("keyword hit") || !text.includes("candidate") && !text.includes("judge fails") ? {} : {none: "No tool is required"}})},
-        ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;
+        ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
           return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return research ? __RESEARCH_HTML__ : '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
-    });"""
+    });""".replace("__RESEARCH_HTML__", json.dumps(research_html))
     engine = """export class Wllama {
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
@@ -2664,6 +2731,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
       async createChatCompletion({onData,max_tokens,tools}){if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
         if(window.failLite) throw new Error("lite generation failed");}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
+        if (window.holdResearch && this.kind === "normal" && onData)
+          await new Promise(resolve=>{window.releaseResearch=resolve});
         if (onData) onData({choices:[{delta:{content:'Model answered'}}]});
         else return {choices:[{message:{content:''}}]}}
       isMultithread(){return false}
@@ -2729,7 +2798,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 if memory == "known":  # both existing widths, separate visible themes
                     settings = page.locator('.ui-chrome [data-menu="settings"]')
                     settings.locator("> summary").click()
-                    settings.locator("[data-ui-theme-switch]").select_option("github-like" if width == 390 else "modern")
+                    settings.locator("[data-ui-theme-switch]").select_option(theme)
                     settings.locator("> summary").click()
                 page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
@@ -2987,6 +3056,60 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_have_count(3)
                 assert page.evaluate("window.judgeCreates") == 1
                 assert page.evaluate("window.modelEvents") == ["exit:normal", "load:lite", "exit:lite", "load:normal"]
+                # Same real provider chat: keep an expanded source and the unsent draft while
+                # switching a complete investigation layout during a second held normal generation.
+                before_models, before_judges = list(models), list(judges)
+                box.fill('/ask --no-nli fixture citation')
+                box.press('Enter')
+                card = drawer.locator('[data-chat-result]').first
+                sync_api.expect(card.locator('[data-chat-sources] a')).to_have_attribute("href", source)
+                citation = card.locator('[data-chat-sources]')
+                citation.locator('summary').click()
+                assert not citation.evaluate("el => el.open")
+                page.evaluate("""() => { const answer=document.querySelector('[data-chat-result]');
+                    window.investigationNodes=[document.querySelector('[data-chat-log]'),
+                      document.querySelector('[data-chat-input]'), answer, answer.querySelector('[data-chat-sources]'),
+                      answer.querySelector('[data-chat-sources] a')]; }""")
+                page.evaluate("window.holdResearch=true")
+                box.fill('/ask --no-nli fixture citation again')
+                box.press('Enter')
+                page.wait_for_function("typeof window.releaseResearch === 'function'")
+                box.fill("次の未送信の見本")
+                design_root = drawer.locator("#chat-design-workspace")
+                for design in ("investigation", "reading", "standard", "investigation"):
+                    drawer.locator("#chat-design-choice").select_option(design)
+                    sync_api.expect(design_root).to_have_attribute("data-ui-design", design)
+                    assert page.evaluate("""() => { const answer=document.querySelector('[data-chat-result]');
+                        return window.investigationNodes.every((node,i)=>node===[
+                          document.querySelector('[data-chat-log]'),document.querySelector('[data-chat-input]'),
+                          answer,answer.querySelector('[data-chat-sources]'),answer.querySelector('[data-chat-sources] a')][i]); }""")
+                    assert not citation.evaluate("el=>el.open")
+                    sync_api.expect(box).to_have_value("次の未送信の見本")
+                    sync_api.expect(drawer.locator('[data-chat-send]')).to_be_disabled()
+                    sync_api.expect(drawer.locator('[data-chat-progress]')).to_be_visible()
+                    assert models == before_models and judges == before_judges
+                    if design == "investigation":
+                        assert card.evaluate("el=>getComputedStyle(el).display") == "grid"
+                        # Verify the real card positions against the authored 192px minimum and
+                        # 8px gap, not a hard-coded desktop column count tied to drawer width.
+                        assert card.evaluate("""el => {
+                            const cards=[...el.querySelectorAll(':scope > [data-chat-part]:not([data-chat-part="receipt"])')];
+                            const xs=new Set(cards.map(card=>Math.round(card.getBoundingClientRect().x)));
+                            const expected=Math.min(cards.length, Math.max(1, Math.floor((el.clientWidth+8)/200)));
+                            return cards.length===3 && xs.size===expected &&
+                                cards.every(card=>card.getBoundingClientRect().right<=el.getBoundingClientRect().right+1);
+                        }""")
+                        sync_api.expect(drawer.locator('[data-chat-verdict="no"]')).to_have_count(2)
+                    else:
+                        assert card.evaluate("el=>getComputedStyle(el).display") == "contents"
+                citation.locator('summary').click()
+                assert citation.evaluate("el=>el.open")
+                page.evaluate("window.holdResearch=false; window.releaseResearch()")
+                sync_api.expect(drawer.get_by_text('Fixture supplementary', exact=True)).to_have_count(2)
+                assert models == before_models and judges == before_judges
+                sync_api.expect(box).to_have_value("次の未送信の見本")
+                assert citation.evaluate("el=>el.open")
+                drawer.locator("#chat-design-choice").select_option("standard")
                 # A new constrained memory hint keeps the conservative one-shot trial.
                 page.evaluate("""() => {window.failLite=false; window.modelEvents=[];
                     Object.defineProperty(navigator,'deviceMemory',{value:2,configurable:true});}""")
@@ -3118,9 +3241,20 @@ def test_chat_source_cards_keep_provenance_separate_and_escape_attributes(monkey
     assert ('details', {'data-chat-sources': None, 'open': None}) in parser.tags
     assert '2件' in output and '&lt;img' in output and not any(tag == 'img' for tag, _ in parser.tags)
     assert output.index('資料抜粋') < output.index('data-chat-sources') < output.index('モデルによる補足')
+    assert [attrs['data-chat-part'] for tag, attrs in parser.tags if 'data-chat-part' in attrs] == [
+        'evidence', 'sources', 'answer', 'receipt']
+    monkeypatch.setitem(CHAT._STATE, 'toon_sources', [])
+    assert 'data-chat-part="sources"' not in CHAT.ask_html('補足', 3, 1)
     assert not CHAT._toon_source_cards([]) and not CHAT._toon_source_cards(sources[2:])
     monkeypatch.setitem(CHAT._STATE, 'route', None)
     assert 'data-chat-sources' not in CHAT.ask_html('通常回答', 3, 1, lite=True)
+    monkeypatch.setitem(CHAT._STATE, 'calls', [])
+    plain = CHAT.ask_html('普通の回答', 3, 1, nli_skipped=False)
+    assert re.findall(r'data-chat-part="([^"]+)"', plain) == ['answer', 'receipt']
+    monkeypatch.setitem(CHAT._STATE, 'route', {'prob_source': 'nli', 'tool_family': 'github', 'offered': ['find']})
+    checked = CHAT.ask_html('実際の回答', 3, 1)
+    assert re.findall(r'data-chat-part="([^"]+)"', checked) == ['route', 'answer', 'receipt']
+    assert '⚖️ NLI github' in checked and '実際の回答' in checked and 'data-chat-sources' not in checked
 
 
 def test_chat_toon_provider_graph_uses_exact_component_field_and_pins(monkeypatch):
@@ -6500,10 +6634,31 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     assert configured.count(b'data-ui-design-movable') == 1
     assert b'data-ui-design-region="status" data-ui-design-movable' in configured
     assert b'id="workbench-design-presets"' in configured
+    assert [(row["id"], row["vars"]["--ui-workbench-rail"]) for row in design["presets"]] == [
+        ("standard", "0px"), ("compact", "0px"), ("cards", "400px"),
+    ]
+    assert configured.count(b'<option value="cards"') == 1
+    assert design["default"] == "standard"
+    # The standard/compact design formulas are unchanged; the new rail adds layout only.
+    from copy import deepcopy
+    legacy = deepcopy(design)
+    legacy["presets"].pop()
+    for row in legacy["presets"]:
+        del row["vars"]["--ui-workbench-rail"]
+    previous = ui.workbench_static_assets(design_presets=legacy)
     assets = ui.workbench_static_assets(design_presets=design)
+    assert assets["studio.js"] == previous["studio.js"]
+    assert b'--ui-workbench-rail' not in previous["style.css"]
+    assert b'.slides-deck{flex:0 0 var(--ui-workbench-rail)' in assets["style.css"]
+    assert b'data-ui-design="cards"' in assets["style.css"]
     for name, content in assets.items():
         assert (active / name).read_bytes() == content
     assert (active / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
+    invalid_rail = source.replace("--ui-workbench-rail: 400px", "--ui-workbench-rail: 401px")
+    assert invalid_rail != source
+    with pytest.raises(ValueError, match="workbench design"):
+        studio.publish(office.parent, tmp_path / "invalid-rail", manuscript=invalid_rail)
+    assert not (tmp_path / "invalid-rail").exists()
     source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
     assert studio.slide_app(source) == (authored, None)
     output = tmp_path / "default"

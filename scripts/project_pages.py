@@ -453,6 +453,9 @@ if (menu) {
   };
   menu.querySelector('summary').addEventListener('click', sync);
   menu.addEventListener('toggle', () => { if (menu.open) sync(); });
+  // PSWB announces the requested route as soon as a deferred view starts
+  // loading. Drop the previous view's library rather than adopt its stale rows.
+  document.addEventListener('ui-view-loading', () => { menu.open = false; adopt(null); });
   document.addEventListener('ui-chrome-view', event => { menu.open = false; adopt(event.detail?.root); });
   const view = document.getElementById(globalThis.uiViews?.current || '');
   adopt(view?.querySelector('iframe.ui-view-frame')?.contentDocument || view);
@@ -741,12 +744,18 @@ const pick = mark => {                    // pressing the chosen bar again lets 
 };
 async function show(text, format, name, pdbId = null) {
   say("⏳ " + name);
-  const {createViewer, getColorFromStyle} = await load();
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
     const gl = document.createElement("canvas").getContext("webgl");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
     if (!gl) throw Error(en ? words.unavailable_en : words.unavailable);
+  }
+  let module;
+  try { module = await load(); } catch { throw Error(words.viewer_load_failed); }
+  const {createViewer, getColorFromStyle} = module;
+  if (!viewer) {
+    const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
+    view.replaceChildren(); delete view.dataset.state;
     try { viewer = createViewer(view, {backgroundColor: "white", backgroundAlpha: 0}); }
     catch {
       view.replaceChildren();
@@ -809,7 +818,10 @@ async function show(text, format, name, pdbId = null) {
       });
   }
 }
-const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
+const guarded = task => task().catch(error => {
+  say("⚠️ " + (error && error.message || error));
+  if (!viewer) { view.dataset.state = "unavailable"; view.textContent = words.preview_failed; }
+});
 $("file").addEventListener("change", () => guarded(async () => {
   const file = $("file").files[0];
   if (!file) return;
@@ -904,6 +916,7 @@ $("png").addEventListener("click", () => {
 """
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
+                '#molecule-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;overflow-wrap:anywhere}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '.molecule-bar :is(.ui-button,input[type=text],select){min-height:48px;box-sizing:border-box}'
@@ -967,7 +980,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="{links}">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
-            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" role="img" aria-label="{view}"></div>'
+            '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
             '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
@@ -1414,6 +1427,8 @@ async function judgeVerdict(pair,reply){
      throw new Error("Invalid NLI scores");
    if (trial) unknownJudgeReady = true;
    const verdict = scores.entailment >= .8 ? "yes" : scores.contradiction >= .8 ? "no" : "unknown";
+   // Presentation marker on the actual reply node; no new score or copy of the verdict.
+   reply.node.dataset.chatVerdict = verdict;
    reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
  } catch (error) {
    if (epoch !== generation || !room.ready) throw error;
@@ -1638,10 +1653,14 @@ const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = said;
     step.querySelector(".ui-code")?.after(button); } };
+// Close only a chat opened by its own route during a deferred transition.
+// PSWB deliberately leaves manually opened chat alone.
+document.addEventListener("ui-view-loading", (event) => {
+  if (event.detail?.name !== "chat" && byIndex) { byIndex = false; talk.open = false; } });
 document.addEventListener("ui-chrome-view", (event) => {
   if (event.detail?.name === "chat") index(event.detail.root);
   else if (byIndex) { byIndex = false; talk.open = false; } });
-addEventListener("hashchange", () => { if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
+addEventListener("hashchange", () => { if (!document.documentElement.dataset.uiViewLoading && globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
 document.addEventListener("click", (event) => {
   const chip = event.target.closest(".ui-step [data-chat-say]");
   if (chip) { keep(); talk.open = true; chat.say(chip.dataset.chatSay); }
@@ -1888,7 +1907,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     if layout["workspace"] != ["log", "chips", "commands", "composer", "status"]:
         raise ValueError("chat design must preserve the provider's region order")
     design = rich.app_design(ui, manuscript, "chat", layout["workspace"], movable=(),
-                             variables=("--ui-chat-gap", "--ui-chat-log-extra"))
+                             variables=("--ui-chat-gap", "--ui-chat-log-extra", "--ui-chat-card-min", "--ui-chat-card-gap"))
     chat_markup = re.findall(r'<section class="ui-chat" id="tools-chat" data-ui-chat[^>]*>.*?</section>', page, re.S)
     if len(chat_markup) != 1:
         raise ValueError("chat design needs one shared chat")
@@ -1914,7 +1933,20 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
-             '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}')
+             '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'
+             # Ordinary conversation and reading keep the same content flow; investigation projects the
+             # very same semantic nodes as cards. No reparenting or automatic disclosure changes.
+             '[data-ui-design-scope="chat"] :is([data-chat-result],[data-chat-part]){display:contents}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-bot:has([data-chat-result]){align-self:stretch;max-width:100%}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-result]{display:grid;'
+             'grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-chat-card-min,192px)),1fr));gap:var(--ui-chat-card-gap,8px)}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]{display:block;min-width:0;'
+             'overflow-wrap:anywhere;border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:8px}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part="receipt"]{grid-column:1/-1;border:0;padding:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]>:first-child{margin-block-start:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]>:last-child{margin-block-end:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-msg[data-chat-verdict]{align-self:stretch;'
+             'max-width:100%;border-inline-start:3px solid var(--ui-accent)}')
     wide += design["css"]
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 

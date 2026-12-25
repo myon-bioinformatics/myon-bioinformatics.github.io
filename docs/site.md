@@ -324,7 +324,7 @@ hints[4]{target,title,text}:
 
 # 📝 Better than Word
 
-画面の領域の並びはこのページの `app:` の TOON で指定し、既存の編集・プレビュー・ライブラリの操作をそのまま配置します。最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。上部の「📚 ライブラリから選択」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
+画面の領域の並びはこのページの `app:` の TOON で指定し、既存の編集・プレビュー・ライブラリの操作をそのまま配置します。最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。右側の共通ドック「📚 ライブラリ」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
 
 ```toon
 app: better-than-word
@@ -447,7 +447,7 @@ hints[3]{target,title,text}:
 
 # 📗 書き方の手引き
 
-このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。上部のライブラリで 📗 を選べば、このまま書き換えて 💾 で保存できます。
+このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。共通ドック右側の 📚 ライブラリで 📗 を選べば、このまま書き換えて 💾 で保存できます。
 
 ## 🧩 図・表・数式の書き方
 
@@ -4958,7 +4958,7 @@ design:
   schema: pswb-design-presets/1
   scope: workbench
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（アイコン）
       labels: iconic
@@ -4966,6 +4966,7 @@ design:
       vars:
         --ui-workbench-gap: 16px
         --ui-workbench-padding: 16px
+        --ui-workbench-rail: 0px
     - id: compact
       label: 操作優先（文字・コンパクト）
       labels: words
@@ -4973,6 +4974,15 @@ design:
       vars:
         --ui-workbench-gap: 8px
         --ui-workbench-padding: 8px
+        --ui-workbench-rail: 0px
+    - id: cards
+      label: カード操作卓（編集・レイヤー）
+      labels: words
+      regions[7]: library,editor,pager,status,toolbar,paste,pixel
+      vars:
+        --ui-workbench-gap: 16px
+        --ui-workbench-padding: 16px
+        --ui-workbench-rail: 400px
 ```
 
 ## ❓ 使い方
@@ -5180,7 +5190,7 @@ design:
   schema: pswb-design-presets/1
   scope: model-studio
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（プレビュー・アイコン）
       labels: iconic
@@ -5195,7 +5205,14 @@ design:
       vars:
         --ui-model-gap: 1rem
         --ui-model-source: 1.5fr
-words[16]{name,text}:
+    - id: inspection
+      label: 観察優先（広いプレビュー・操作カード）
+      labels: words
+      regions[2]: preview,source
+      vars:
+        --ui-model-gap: 0.75rem
+        --ui-model-source: 0.65fr
+words[19]{name,text}:
   design,画面デザイン
   preview,立体プレビュー
   source,メッシュ TOON / JSON
@@ -5208,7 +5225,10 @@ words[16]{name,text}:
   rendered,頂点と三角形を描画しました。
   changed,編集内容をプレビュー更新で反映します。
   invalid,有限の頂点座標と有効な三角形の添字を指定してください。
-  unavailable,3D描画を開始できません。TOON・JSON の編集・保存はできます。
+  unavailable,3D描画中に失敗しました。再度プレビュー更新をお試しください。
+  webgl_unavailable,このブラウザーでは WebGL が使えません。別のブラウザーや端末でお試しください。
+  plotly_unavailable,描画ライブラリを読み込めませんでした。通信を確認して再度プレビュー更新をお試しください。
+  editable,TOON・JSON の編集・保存は引き続きできます。
   too_large,256 KiB 以下の TOON または JSON を開いてください。
   toon_unavailable,TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
   noscript,3Dプレビューには JavaScript が必要です。
@@ -5223,7 +5243,7 @@ words[16]{name,text}:
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
 | 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
 
-⚙️ 画面デザインは標準か編集優先を選べます。PCでの編集幅・操作ラベル・間隔をまとめて切り替えます。立体描画と入力途中の値はそのままです。
+⚙️ 画面デザインは標準・編集優先・観察優先を選べます。観察優先ではPCのプレビューを広く、メッシュ原稿と操作を一つのカードにまとめます。スマホではプレビューの下に操作カードが並びます。立体描画・入力途中の値・保存内容はそのままです。
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
@@ -5276,7 +5296,7 @@ design:
   schema: pswb-design-presets/1
   scope: chat
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（アイコン）
       labels: iconic
@@ -5284,6 +5304,8 @@ design:
       vars:
         --ui-chat-gap: 8px
         --ui-chat-log-extra: 0px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 0px
     - id: reading
       label: 読書（文字ラベル）
       labels: words
@@ -5291,9 +5313,20 @@ design:
       vars:
         --ui-chat-gap: 4px
         --ui-chat-log-extra: 48px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 0px
+    - id: investigation
+      label: 調査（根拠・判定カード）
+      labels: words
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 8px
+        --ui-chat-log-extra: 48px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 8px
 ```
 
-コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
+コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。 調査デザインは、実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードとして並べます。存在しない情報は見せません。会話と読書デザインに戻しても同じ回答・出典の開閉状態・未送信の入力を保持します。
 
 ## ❓ 使い方
 
@@ -5376,7 +5409,7 @@ design:
       vars:
         --ui-motion-gap: 16px
         --ui-motion-tracks: 1.5fr
-words[149]{name,text}:
+words[150]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
@@ -5421,6 +5454,7 @@ words[149]{name,text}:
   annotation_gif_animated,アニメーションGIF素材には下のGIF工房を使ってください。
   annotation_gif_animated_en,Use the GIF maker below for animated GIF sources.
   script,📝 原稿
+  preview_idle,原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
   drawing_scenes,⏳ 🐍 描画中…
@@ -6348,7 +6382,7 @@ design:
       regions[2]: viewer,summary
       vars:
         --ui-molecule-gap: 8px
-words[90]{name,text}:
+words[93]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
   salt-bridge-candidate,⚡ 塩橋
@@ -6378,6 +6412,9 @@ words[90]{name,text}:
   links,候補線（推定相互作用）の表示切替
   status,📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view,分子の 3D 表示
+  preview_idle,PDB ID を入力するか 📂 で分子構造を開いてください。
+  preview_failed,3Dプレビューは未表示です。上の状態をご確認ください。
+  viewer_load_failed,3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary,原本・構成情報
   composition,構成元素
   composition_title,⚛️ 構成元素
