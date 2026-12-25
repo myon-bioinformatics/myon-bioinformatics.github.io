@@ -1731,6 +1731,29 @@ def toon_contracts() -> dict:
     return {'providers': providers, 'fields': rows}
 
 
+def _chat_package_sources(base: Path, name: str, sources: dict[str, str]) -> dict[str, str]:
+    """Use the parent's import closure, and reject reached files the isolated room cannot import."""
+    parts = name.split('.')
+    checked = load_module('fleet_check', 'vendor/fleet_check.py').check_imports(
+        base, '/'.join(parts) + '.py', allow=('onto', 'ontolib'))
+    reached = {rel: (base / rel).read_text(encoding='utf-8') for rel in checked['modules']}
+    # onto/ontolib are the graph_algorithms typed-graph projections: /guide never calls them.
+    projections = {'onto.py', 'ontolib/__init__.py', 'ontolib/knowledgegraph.py'}
+    missing = sorted(rel for rel, code in reached.items()
+                     if not rel.startswith(parts[0] + '/') and rel not in projections and sources.get(rel) != code)
+    if missing:
+        raise ValueError(f'chat room would lack reached modules: {missing}')
+    for row in checked['dynamic']:
+        rel, line = row.rsplit(':', 1)
+        # guide._exception_class probes dotted exception names and handles unavailable modules.
+        # An unreviewed dynamic call is not proof of a complete closure.
+        if rel == 'errlib/guide.py' and reached[rel].splitlines()[int(line) - 1].strip() == (
+                'return getattr(importlib.import_module(module), attr)'):
+            continue
+        raise ValueError(f'chat room has unreviewed dynamic import: {row}')
+    return {rel: code for rel, code in reached.items() if rel.startswith(parts[0] + '/')}
+
+
 def chat_sources() -> dict[str, str]:
     """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file:
     only the modules ``chat.MODULES`` names and what they import of their package)."""
@@ -1742,18 +1765,13 @@ def chat_sources() -> dict[str, str]:
                **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
                'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:
-        origin = Path(importlib.util.find_spec(name).origin)
-        if '.' in name:   # 📦 a package's module (errlib.guide): it and what it imports of its package, under its folder, not the
-            # modules of features the chat does not have. The parent's fleet_check follows the imports (also those inside
-            # functions) and refuses any other one the room would lack; onto/ontolib are graph_algorithms' typed-graph
-            # projections, which the guide does not call and the room never held.
-            parts = name.split('.')
-            base = origin.parents[len(parts) - 1]
-            reached = load_module('fleet_check', 'vendor/fleet_check.py').check_imports(
-                base, '/'.join(parts) + '.py', allow=('onto', 'ontolib'))['modules']
-            sources.update({rel: (base / rel).read_text(encoding='utf-8') for rel in reached if rel.startswith(parts[0] + '/')})
-        else:
-            sources[f'{name}.py'] = origin.read_text(encoding='utf-8')
+        if '.' not in name:
+            sources[f'{name}.py'] = Path(importlib.util.find_spec(name).origin).read_text(encoding='utf-8')
+    for name in chat.MODULES:
+        if '.' in name:   # 📦 each package after the explicitly shipped single-file modules are known
+            origin = Path(importlib.util.find_spec(name).origin)
+            base = origin.parents[len(name.split('.')) - 1]
+            sources.update(_chat_package_sources(base, name, sources))
     return sources
 
 
