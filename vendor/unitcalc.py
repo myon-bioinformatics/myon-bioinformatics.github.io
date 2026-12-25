@@ -10,16 +10,16 @@
   * 単位は表（Reg）で持つ。SI 基本単位と、SI 2019 の定義値から厳密に決まる定数（R_gas, N_A, k_B …）で始め、
     SI 以外の単位や個数・金額のような次元は --dim / -D で足せる。足した単位も同じ仕組みで、別経路は置かない。
 
-  python research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"     # 式は引用符で囲む（* のため）
-  python research/unitcalc/unitcalc.py --steps "2 m^2 ^ (1/2)" # 近似の途中式も出す
-  printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc/unitcalc.py   # 式が無ければ 1 行 1 式で標準入力
+  python research/unitcalc.py "3 kW * 2 h -> kWh"     # 式は引用符で囲む（* のため）
+  python research/unitcalc.py --steps "2 m^2 ^ (1/2)" # 近似の途中式も出す
+  printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc.py   # 式が無ければ 1 行 1 式で標準入力
 
 単位付き算出工房の入口（SSIS・FFSS の関数を単位つきで呼ぶ。名前の末尾 length_m, speed_mps を単位として読む）:
-  python research/unitcalc/unitcalc.py --names heat_capacity_j_per_kg_k         # 🏷 名前 → 単位と SI 基本単位の次元
-  python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
-  python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
-  python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
-  olnm aoi unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
+  python research/unitcalc.py --names heat_capacity_j_per_kg_k         # 🏷 名前 → 単位と SI 基本単位の次元
+  python research/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
+  python research/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
+  python research/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
+  olnm aoi research.unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
 
 終了コード（docs/propositions.md の 64 以上＝システム側の失敗に合わせる）:
   0 = 計算できた（近似の δ は出力に出る。終了コードでは区別しない）
@@ -1168,7 +1168,7 @@ def _sweep(pkg, reg, timed, stat, failed, different, units):
 # ==== 速さの目安（--benchmark）
 # unitcalc の速さの目安。標準ライブラリのみ。時間の閾値は置かない（機械の負荷で変わる小規模測定）。
 #
-#   python research/unitcalc/unitcalc.py --benchmark   # 表（stderr）と生サンプル（JSON）を出す
+#   python research/unitcalc.py --benchmark   # 表（stderr）と生サンプル（JSON）を出す
 # 各項目はウォームアップ後 7 回の中央値（1 回あたりの ns）。次元の積は、ビット詰め（d_mul）と
 # 「スロットごとに取り出して足して詰め直す」素直な書き方（ref）を同じ入力で比べる。
 
