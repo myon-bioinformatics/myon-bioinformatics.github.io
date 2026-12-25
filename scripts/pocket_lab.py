@@ -515,8 +515,9 @@ def _navigator(ui, categories, words, selected):
     """Real buttons generated from the category mock's layout, bound only to known library IDs."""
     def button(label, attribute, key, pressed):
         # PSWB renders/escapes the native button; the consumer adds its fixed declarative action and state.
-        return ui.button(label).replace('<button ', f'<button {attribute}="{html.escape(key, quote=True)}" '
-                                         f'aria-pressed="{str(pressed).lower()}" ', 1)
+        return ui.button(label).replace('<button class="ui-button" type="button"',
+                                         f'<button class="ui-button" type="button" {attribute}="{html.escape(key, quote=True)}"'
+                                         f' aria-pressed="{str(pressed).lower()}"', 1)
     chosen = next(key for key, _, cases in categories if any(value == selected for value, _ in cases))
     selectors = "".join(button(label, "data-pick-category", key, key == chosen) for key, label, _ in categories)
     groups = "".join(
