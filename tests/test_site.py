@@ -833,6 +833,41 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
     assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
 
 
+def test_search_and_chat_designs_leave_operative_regions_fixed():
+    import copy
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    for tool, variables, regions in (
+        ("search", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
+        ("chat", ("--ui-chat-gap", "--ui-chat-log-extra"), ["log", "chips", "commands", "composer", "status"]),
+    ):
+        text = SITE_READ(f"docs/site.md#{tool}")
+        layout = rich.app_layout(text, tool, "workspace")
+        spec = rich.app_data(text, tool)["design"]
+        design = rich.app_design(ui, text, tool, layout["workspace"], movable=(), variables=variables)
+        assert layout["workspace"] == regions and design["data"]["movable"] == []
+        assert all(row["regions"] == regions for row in design["data"]["presets"])
+        bad = copy.deepcopy(spec)
+        bad["presets"][1]["regions"] = list(reversed(regions))
+        with pytest.raises(ValueError):
+            ui.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
+    search = shell_panel("search")
+    assert search.count('id="search-design-choice"') == 1
+    assert re.findall(r'data-ui-design-region="([^"]+)"', search) == ["question", "evidence", "materials", "result"]
+    for marker in ('search-text', 'search-concepts', 'search-file', 'search-image', 'search-evidence-list', 'search-toon'):
+        assert search.count(f'id="{marker}"') == 1
+    for page in (PAGES.whole_screen(SITE), (SITE / "index.html").read_text()):
+        assert page.count('id="chat-design-choice"') == 1
+        match = re.search(r'<section class="ui-chat" id="tools-chat".*?</section>', page, re.S)
+        assert match
+        chat = match[0]
+        assert re.findall(r'data-ui-design-region="([^"]+)"', chat) == ["log", "chips", "commands", "composer", "status"]
+        assert 'data-ui-design-movable' not in chat and 'data-chat-keep' not in chat and 'data-chat-export' not in chat
+        assert re.search(r'data-ui-design-region="status" data-ui-design-live><p[^>]+data-chat-status', chat)
+        for marker in ('data-chat-log', 'data-chat-input', 'data-chat-send', 'data-chat-status'):
+            assert chat.count(marker) == 1
+
+
 def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads():
     import copy
     import pysaiyanweboo as ui
@@ -1355,8 +1390,9 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     for axis, name, label in (("x", "dial_x", "horizontal"), ("y", "dial_y", "vertical")):
         assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
+    from pysaiyanweboo import design_label_attrs
     for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
-        assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
+        assert panel.count(f'<button type="button" class="es-btn {button}"{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
     assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
     assert "system-ui" not in panel
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
@@ -1367,25 +1403,48 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
-    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
+    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
                 '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
                 '<section><form id="heatmap-form"></form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
                 '<details class="hm-details" id="table-details" open hidden>'
                 '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table></details></section><div><p id="downloads"></p></div></section>'
-                '<script type="module">const literal="上の入力欄";</script></body></html>')
+                '<table id="data-table"></table>'
+                '<button type="button" class="ui-button" id="add-row">➕ 行</button>'
+                '<button type="button" class="ui-button" id="add-col">➕ 列</button>'
+                '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
+                '</details></section><div><p id="downloads"></p></div></section>'
+                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
     assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
     # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
-    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace>'):actual.index('id="heatmap-form"')]
+    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>'):actual.index('id="heatmap-form"')]
     assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
     assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
     assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
     assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
-    assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
+    assert '<script type="module">const literal="上の入力欄";</script>' in actual
+    assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
+    assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
+    assert actual.count('id="simplex-cells-design-choice"') == 1
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
+    import pysaiyanweboo as ui
+    assert ui.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
+    for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
+        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{ui.design_label_attrs(label)}>{label}</button>'
+        assert actual.count(expect) == 1
+    # A provider regression must not be disguised by the presentation adapter.
+    untyped = '<button class="ui-button" id="add-row">➕ 行</button>'
+    bad = PAGES.simplex_cells_document(fragment.replace('type="button" class="ui-button" id="add-row"', 'class="ui-button" id="add-row"'), source)
+    assert bad.count(untyped) == 1
+    assert re.search(r'<button(?![^>]*\btype=)[^>]*>', bad)
+    with_own = fragment.replace('</main>', ui.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
+    declared = PAGES.simplex_cells_document(with_own, source)
+    assert declared.count('id="ui-chrome-rows"') == 1
+    assert ui.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
+    assert ui.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
@@ -2518,6 +2577,19 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function("typeof window.releaseAnswer === 'function'")
                 assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # The local design selector works even with the modal open and an answer in flight.
+                page.evaluate("""() => { window.chatDesignNodes = ["[data-chat-log]","[data-chat-form]",
+                    "[data-chat-input]","[data-chat-status]","[data-chat-progress]"].map(s => document.querySelector(s)); }""")
+                choice = page.locator("#chat-design-choice")
+                for design in ("reading", "standard"):
+                    choice.select_option(design)
+                    sync_api.expect(page.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", design)
+                    assert page.evaluate("""() => window.chatDesignNodes.every((node,i) => node === document.querySelector(
+                        ["[data-chat-log]","[data-chat-form]","[data-chat-input]","[data-chat-status]","[data-chat-progress]"][i]))""")
+                    assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                    assert page.evaluate(gauge) == [False, 0]
+                    assert models == [CHAT.RUNTIME['model']]
+                    assert page.locator('[data-chat-send]').is_disabled()
                 # At this mobile width the chat is a modal sheet. Close it through its own control
                 # before reaching the header: the held answer keeps running while the sheet is shut.
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
@@ -2654,11 +2726,29 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
+                if memory == "known":  # both existing widths, separate visible themes
+                    settings = page.locator('.ui-chrome [data-menu="settings"]')
+                    settings.locator("> summary").click()
+                    settings.locator("[data-ui-theme-switch]").select_option("github-like" if width == 390 else "modern")
+                    settings.locator("> summary").click()
                 page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == model_runtime == []
+                if memory == "known":
+                    box.fill("未送信の見本")
+                    page.evaluate("""() => { window.chatDraftNodes = ["[data-chat-log]","[data-chat-form]","[data-chat-input]"]
+                        .map(s => document.querySelector(s)); }""")
+                    for preset, gap in (("reading", "4px"), ("standard", "8px")):
+                        drawer.locator("#chat-design-choice").select_option(preset)
+                        sync_api.expect(drawer.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", preset)
+                        assert drawer.locator("#tools-chat").evaluate("el => getComputedStyle(el).gap") == gap
+                        assert page.evaluate("""() => window.chatDraftNodes.every((node,i) => node === document.querySelector(
+                            ["[data-chat-log]","[data-chat-form]","[data-chat-input]"][i]))""")
+                        sync_api.expect(box).to_have_value("未送信の見本")
+                        assert models == model_runtime == judges == []
+                    box.fill("")
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
                     if memory == "unknown":
