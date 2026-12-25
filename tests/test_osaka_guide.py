@@ -1,5 +1,4 @@
 import copy
-import json
 import sys
 from pathlib import Path
 
@@ -9,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from osaka_guide import build, markdown
 from world import example_data
+from scripts.cli_support import load_module
+
+parse_toon = load_module("test_osaka_guide_json_structure", "vendor/ironlib/json_structure.py").parse_toon
 
 
 def city():
@@ -23,7 +25,7 @@ def test_generated_files_match_the_game():
     assert {n["type"] for n in nodes.values()} == {
         "Guide", "Actor", "Task", "State", "Resource", "Goal", "Condition", "Claim", "Evidence"}
     assert sum(n.get("section") == "現場一覧" for n in nodes.values()) == 35
-    assert json.loads((ROOT/"docs/osaka-guide.json").read_text(encoding="utf-8")) == graph
+    assert parse_toon((ROOT/"docs/osaka-guide.toon").read_text(encoding="utf-8")) == graph
     assert (ROOT/"docs/osaka-guide.md").read_text(encoding="utf-8") == markdown(graph)
 
 
@@ -58,7 +60,7 @@ def test_all_world_guide_covers_every_registered_floor_and_route():
     from world_shell import SPACES
     from world import world_validate
     graph = build_worlds()
-    assert json.loads((ROOT / "docs/world-guide.json").read_text(encoding="utf-8")) == graph
+    assert parse_toon((ROOT / "docs/world-guide.toon").read_text(encoding="utf-8")) == graph
     assert (ROOT / "docs/world-guide.md").read_text(encoding="utf-8") == render(graph)
     scenes = {scene for scene, _ in SPACES.values()}
     expected = {f'{scene}/{f["id"]}' for scene in scenes

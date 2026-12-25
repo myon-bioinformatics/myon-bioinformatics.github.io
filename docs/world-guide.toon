@@ -1,0 +1,3275 @@
+nodes[538]:
+  - id: guide
+    type: Guide
+    name: ワールド探索ガイド
+  - id: "#world"
+    type: Guide
+    name: 🌍 村
+    scene: overworld
+  - id: "#school"
+    type: Guide
+    name: 🏫 Quiz School
+    scene: school
+  - id: "#nagoya"
+    type: Guide
+    name: 🏯 世界の尾張
+    scene: nagoya
+  - id: "#tokyo"
+    type: Guide
+    name: 🗼 パラレル東京
+    scene: cities
+  - id: "#osaka"
+    type: Guide
+    name: 🏮 せやかて大阪
+    scene: cities
+  - id: "#london"
+    type: Guide
+    name: 🎡 Reverse London
+    scene: cities
+  - id: "#paris"
+    type: Guide
+    name: 🥖 Fake Paris
+    scene: cities
+  - id: overworld/meadow
+    type: State
+    name: 🌱 草原
+  - id: actor/overworld/meadow/meadow-cat
+    type: Actor
+    name: 🐱 散歩猫
+    detail: 気まぐれに村をパトロールしている黒ぶち猫。
+  - id: actor/overworld/meadow/meadow-dog
+    type: Actor
+    name: 🦮 村の道案内犬
+    detail: 分かれ道で立ち止まり、魔物がいる方角を教えてくれる。
+  - id: actor/overworld/meadow/meadow-bird
+    type: Actor
+    name: 🐦 伝令バト
+    detail: 各リポジトリの更新を運ぶ小さな鳥。
+  - id: overworld/meadow/meadow-town
+    type: Task
+    name: 🏘️ はじまりの村
+    detail: 家がならぶ、のどかな村です。
+    x: 400
+    y: 272
+  - id: overworld/meadow/meadow-landmark
+    type: Task
+    name: 🌼 ひろば
+    detail: 見晴らしのよい広場です。
+    x: 208
+    y: 176
+  - id: overworld/meadow/meadow-hirugaoka
+    type: Task
+    name: 🍠 昼ヶ丘（ヒルガオカ）
+    detail: ヒルガオ科のサツマイモを育てている、日当たりのよい丘です。
+    x: 592
+    y: 176
+  - id: item/overworld/meadow/meadow-hirugaoka
+    type: Resource
+    name: サツマイモ
+    detail: 昼ヶ丘で育てたヒルガオ科のいも。食べると経験値が20増えます。誰におすそ分けするか、村の道具屋に聞いてみよう。
+    usage: 消費
+  - id: overworld/meadow/meadow-npc-cat
+    type: Task
+    name: 🐱 案内猫ミョン
+    detail: はじまりの村の入口にいる案内猫。近づくと操作と冒険の基本を教えてくれます。
+    x: 432
+    y: 432
+  - id: overworld/meadow/meadow-npc-elder
+    type: Task
+    name: 👴 村長
+    detail: はじまりの村を見守る長老。ポートフォリオと冒険の目的を語ってくれます。
+    x: 368
+    y: 272
+  - id: overworld/meadow/meadow-npc-smith
+    type: Task
+    name: ⚒️ 道具屋の店主
+    detail: 冒険に役立つ回復アイテムやだんごをゴールドで販売しています。
+    x: 304
+    y: 272
+  - id: overworld/meadow/meadow-npc-researcher
+    type: Task
+    name: 🔬 研究員
+    detail: 草原の落とし物を調べている研究員です。
+    x: 496
+    y: 272
+  - id: overworld/meadow/meadow-npc-fountain
+    type: Task
+    name: ⛲ 回復の泉
+    detail: 清らかな水が湧く泉。触れると傷ついた体と魔力をやさしく癒してくれます。
+    x: 496
+    y: 304
+  - id: overworld/meadow/meadow-npc-monument
+    type: Task
+    name: 🗿 PSWB石碑
+    detail: PySaiyanWeBoo（PSWB）と共通UI設計の歴史が刻まれた村の記念碑。
+    x: 432
+    y: 240
+  - id: overworld/meadow/meadow-drop-herb
+    type: Task
+    name: 🌿 やくそう
+    detail: 道ばたに落ちている香り高い薬草。戦闘中や冒険手帳から使えます。
+    x: 368
+    y: 368
+  - id: item/overworld/meadow/meadow-drop-herb
+    type: Resource
+    name: やくそう
+    detail: HPを15回復するみずみずしい薬草。
+    usage: 消費
+  - id: overworld/meadow/meadow-drop-mana
+    type: Task
+    name: 💧 癒しの水
+    detail: 人に使うとMPを10回復。パリでは目の前の火を一つ消せます。
+    x: 208
+    y: 240
+  - id: item/overworld/meadow/meadow-drop-mana
+    type: Resource
+    name: 癒しの水
+    detail: MP回復か消火に一度だけ使える水。
+    usage: 消費
+  - id: overworld/meadow/meadow-drop-scroll
+    type: Task
+    name: 📜 探索の巻物
+    detail: 近くのどうぐの在りかを照らす古い巻物。何度でも使えます。
+    x: 656
+    y: 400
+  - id: item/overworld/meadow/meadow-drop-scroll
+    type: Resource
+    name: 探索の巻物
+    detail: 移動中は同じ階の6マス以内にある未取得のどうぐが3秒間光ります。戦闘中は1ターン使い、30%の確率でやくそうを1個拾います。何度でも使えます。
+    usage: 繰り返し使える
+  - id: overworld/meadow/meadow-chest-sword
+    type: Task
+    name: 🎁 はじまりの剣
+    detail: 村の片隅に置かれた宝箱。装備すると攻撃力（ATK）が上がります。
+    x: 304
+    y: 304
+  - id: item/overworld/meadow/meadow-chest-sword
+    type: Resource
+    name: はじまりの剣
+    detail: PySaiyanWeBooの剣。持っているだけで ATK +4。
+    usage: 装備
+  - id: overworld/meadow/meadow-chest-shield
+    type: Task
+    name: 🎁 守りの盾
+    detail: 北東の木立に隠された宝箱。防御力（DEF）と最大HPが上がります。
+    x: 656
+    y: 112
+  - id: item/overworld/meadow/meadow-chest-shield
+    type: Resource
+    name: 守りの盾
+    detail: 堅牢なテストの盾。DEF +3、最大HP +6。
+    usage: 装備
+  - id: overworld/meadow/meadow-chest-charm
+    type: Task
+    name: 🎁 PSWBの護符
+    detail: ボス魔物が守る特別な宝箱。全ステータスを底上げします。
+    x: 112
+    y: 400
+  - id: item/overworld/meadow/meadow-chest-charm
+    type: Resource
+    name: PSWBの護符
+    detail: ATK +2、DEF +2、最大MP +5。ボス討伐で開く。
+    usage: 装備
+  - id: guard/overworld/meadow/meadow-chest-charm
+    type: Condition
+    name: スパゲッティゴーレムの討伐
+  - id: overworld/meadow/meadow-enemy-slime
+    type: Task
+    name: 🟢 バグスライム
+    detail: 仕様のスキマから生まれたぷるぷるのスライム。『バグ』属性の技に弱い。
+    x: 272
+    y: 400
+  - id: enemy/overworld/meadow/meadow-enemy-slime
+    type: Goal
+    name: バグスライムの討伐
+    hp: 18
+  - id: overworld/meadow/meadow-enemy-bat
+    type: Task
+    name: 🦇 タイポコウモリ
+    detail: 夜な夜な識別子を綴り間違えるコウモリ。『パイプライン』技が効果的。
+    x: 560
+    y: 336
+  - id: enemy/overworld/meadow/meadow-enemy-bat
+    type: Goal
+    name: タイポコウモリの討伐
+    hp: 24
+  - id: overworld/meadow/meadow-enemy-golem
+    type: Task
+    name: 👾 スパゲッティゴーレム
+    detail: 北の空地に棲むこの地域のボス。3ターンごとの強攻撃は『ぼうぎょ』で防ごう。
+    x: 400
+    y: 112
+  - id: enemy/overworld/meadow/meadow-enemy-golem
+    type: Goal
+    name: スパゲッティゴーレムの討伐
+    hp: 44
+  - id: overworld/forest
+    type: State
+    name: 🌲 森
+  - id: overworld/forest/forest-town
+    type: Task
+    name: 🏡 森の家
+    detail: 木々にかこまれた小さな家です。
+    x: 400
+    y: 272
+  - id: overworld/forest/forest-landmark
+    type: Task
+    name: ⛩️ ほこら
+    detail: 森の奥にある古いほこらです。
+    x: 48
+    y: 80
+  - id: overworld/forest/forest-chest-cloak
+    type: Task
+    name: 🎁 森のマント
+    detail: 森の奥の木陰に置かれた宝箱。
+    x: 48
+    y: 176
+  - id: item/overworld/forest/forest-chest-cloak
+    type: Resource
+    name: 森のマント
+    detail: 自然の加護。DEF +3、最大HP +8。
+    usage: 装備
+  - id: overworld/forest/forest-enemy-ent
+    type: Task
+    name: 🌳 古樹トレント
+    detail: 古い依存関係が絡み合った森の番人。
+    x: 720
+    y: 336
+  - id: enemy/overworld/forest/forest-enemy-ent
+    type: Goal
+    name: 古樹トレントの討伐
+    hp: 34
+  - id: overworld/mountain
+    type: State
+    name: ⛰️ 山
+  - id: overworld/mountain/mountain-town
+    type: Task
+    name: ⛺ 山のふもと
+    detail: 旅人が休むキャンプ地です。
+    x: 400
+    y: 272
+  - id: overworld/mountain/mountain-landmark
+    type: Task
+    name: 🕳️ ほら穴
+    detail: 山の奥へ続くほら穴です。
+    x: 80
+    y: 48
+  - id: overworld/mountain/mountain-chest-pick
+    type: Task
+    name: 🎁 岩砕きのツルハシ
+    detail: 岩壁のそばに残された頑丈な道具。
+    x: 48
+    y: 144
+  - id: item/overworld/mountain/mountain-chest-pick
+    type: Resource
+    name: 岩砕きのツルハシ
+    detail: 重い岩も一撃。ATK +5。
+    usage: 装備
+  - id: overworld/mountain/mountain-enemy-gargoyle
+    type: Task
+    name: 🪨 岩ゴーレム
+    detail: 固いロックファイルのように手ごわい山の巨人。
+    x: 720
+    y: 400
+  - id: enemy/overworld/mountain/mountain-enemy-gargoyle
+    type: Goal
+    name: 岩ゴーレムの討伐
+    hp: 42
+  - id: overworld/desert
+    type: State
+    name: 🏜️ 砂漠
+  - id: overworld/desert/desert-town
+    type: Task
+    name: 🏜️ 砂の町
+    detail: 日よけの屋根がならぶ町です。
+    x: 400
+    y: 272
+  - id: overworld/desert/desert-landmark
+    type: Task
+    name: 🌴 オアシス
+    detail: 水と木陰のある休み場です。
+    x: 176
+    y: 240
+  - id: overworld/desert/desert-drop-elixir
+    type: Task
+    name: 🏺 砂漠の秘薬
+    detail: オアシスの旅人が落とした霊薬。
+    x: 48
+    y: 144
+  - id: item/overworld/desert/desert-drop-elixir
+    type: Resource
+    name: 砂漠の秘薬
+    detail: HPを30・MPを10回復する秘薬。
+    usage: 消費
+  - id: overworld/desert/desert-enemy-scorpion
+    type: Task
+    name: 🦂 大サソリ
+    detail: 乾いたログから現れる素早い大サソリ。
+    x: 720
+    y: 368
+  - id: enemy/overworld/desert/desert-enemy-scorpion
+    type: Goal
+    name: 大サソリの討伐
+    hp: 40
+  - id: overworld/coast
+    type: State
+    name: 🌊 海辺
+  - id: overworld/coast/coast-town
+    type: Task
+    name: ⚓ みなと町
+    detail: 船がとまる小さな港町です。
+    x: 400
+    y: 272
+  - id: overworld/coast/coast-landmark
+    type: Task
+    name: 🐚 砂浜
+    detail: 貝がらが落ちている浜辺です。
+    x: 400
+    y: 144
+  - id: overworld/coast/coast-chest-compass
+    type: Task
+    name: 🎁 航海の羅針盤
+    detail: 潮風が運んできた正確な羅針盤。
+    x: 48
+    y: 240
+  - id: item/overworld/coast/coast-chest-compass
+    type: Resource
+    name: 航海の羅針盤
+    detail: 迷わず進む指針。ATK +3、DEF +2。
+    usage: 装備
+  - id: overworld/coast/coast-enemy-kraken
+    type: Task
+    name: 🦑 潮風クラーケン
+    detail: 海辺のタイムアウトを巻き起こす大イカ。
+    x: 720
+    y: 368
+  - id: enemy/overworld/coast/coast-enemy-kraken
+    type: Goal
+    name: 潮風クラーケンの討伐
+    hp: 52
+  - id: overworld/castle
+    type: State
+    name: 🏰 城下町
+  - id: overworld/castle/castle-town
+    type: Task
+    name: 🏰 お城
+    detail: 町を見まもる大きなお城です。
+    x: 400
+    y: 272
+  - id: overworld/castle/castle-landmark
+    type: Task
+    name: 🎪 広場
+    detail: 市が立つにぎやかな広場です。
+    x: 80
+    y: 48
+  - id: overworld/castle/castle-chest-crown
+    type: Task
+    name: 🎁 王冠バッジ
+    detail: 城の一角に眠る開発者の勲章。
+    x: 48
+    y: 144
+  - id: item/overworld/castle/castle-chest-crown
+    type: Resource
+    name: 王冠バッジ
+    detail: ATK +5、DEF +4、最大HP +12。
+    usage: 装備
+  - id: overworld/castle/castle-enemy-daemon
+    type: Task
+    name: 🐲 幻影ドラゴン
+    detail: 最終テストを守る伝説の竜。
+    x: 720
+    y: 400
+  - id: enemy/overworld/castle/castle-enemy-daemon
+    type: Goal
+    name: 幻影ドラゴンの討伐
+    hp: 68
+  - id: overworld/real
+    type: State
+    name: 実空間×仮想
+  - id: overworld/real/real-gate
+    type: Task
+    name: 入口
+    detail: ⁝ の 🖼️📷 で、写真かカメラをうしろに映せます（ページの中だけ。保存も送信もしません）。
+    x: 192
+    y: 96
+  - id: learn/bug-buster
+    type: Task
+    name: バグバスターを習得
+    detail: バグ系の敵に大ダメージ(160%)
+  - id: wisdom/learn/bug-buster
+    type: Condition
+    name: かしこさ8以上
+    minimum: 8
+    attribute: wisdom
+  - id: learn/pswb-heal
+    type: Task
+    name: PSWBヒーリングを習得
+    detail: 回復オーブでHPを大きく回復
+  - id: wisdom/learn/pswb-heal
+    type: Condition
+    name: かしこさ10以上
+    minimum: 10
+    attribute: wisdom
+  - id: quest/talk-cat
+    type: Goal
+    name: 村の案内を聞こう
+    detail: 案内猫ミョン（または村人）に話しかける
+  - id: condition/talk-cat
+    type: Condition
+    name: talk
+    minimum: 1
+    target: null
+  - id: quest/find-drops
+    type: Goal
+    name: 道ばたの落とし物
+    detail: 村に落ちているどうぐを2つひろう
+  - id: condition/find-drops
+    type: Condition
+    name: drop
+    minimum: 2
+    target: null
+  - id: quest/open-chests
+    type: Goal
+    name: 宝箱トレジャー
+    detail: 宝箱(🎁)を2つ見つけて開ける
+  - id: condition/open-chests
+    type: Condition
+    name: chest
+    minimum: 2
+    target: null
+  - id: quest/first-battle
+    type: Goal
+    name: バグ退治の一歩
+    detail: バグスライムを1体たおす
+  - id: condition/first-battle
+    type: Condition
+    name: battle
+    minimum: 1
+    target: meadow-enemy-slime
+  - id: quest/pass-quizzes
+    type: Goal
+    name: 草原の調査報告
+    detail: 草原の研究員に話を聞く
+  - id: condition/pass-quizzes
+    type: Condition
+    name: talk
+    minimum: 1
+    target: meadow-npc-researcher
+  - id: quest/defeat-golem
+    type: Goal
+    name: 村の守護者討伐
+    detail: ボス『スパゲッティゴーレム』をたおす
+  - id: condition/defeat-golem
+    type: Condition
+    name: boss
+    minimum: 1
+    target: meadow-enemy-golem
+  - id: quest/visit-lands
+    type: Goal
+    name: 扉をわたる旅人
+    detail: 🛗から3つの土地をおとずれる
+  - id: condition/visit-lands
+    type: Condition
+    name: floor
+    minimum: 3
+    target: null
+  - id: buy/pot
+    type: Task
+    name: 村特製ポーションを購入
+    detail: HPを22回復する定番の薬
+  - id: price/buy/pot
+    type: Condition
+    name: 15G以上
+  - id: buy/ether
+    type: Task
+    name: MPエーテルを購入
+    detail: とくぎ用のMPを12回復する結晶
+  - id: price/buy/ether
+    type: Condition
+    name: 20G以上
+  - id: buy/dango
+    type: Task
+    name: 昼ヶ丘いもだんごを購入
+    detail: 甘くてほくほく！HP30・MP6を同時に回復
+  - id: price/buy/dango
+    type: Condition
+    name: 28G以上
+  - id: school/classroom
+    type: State
+    name: 教室
+  - id: school/classroom/classroom-board
+    type: Task
+    name: 黒板
+    detail: 今日の連絡と探検目標が書かれています。5つのエリアを巡って、落ちているどうぐと宝箱の知識を集めよう！
+    x: 192
+    y: 16
+  - id: school/classroom/classroom-teacher
+    type: Task
+    name: 先生の机
+    detail: 担任の先生の席。学園探検のヒントを教えてくれます。
+    x: 192
+    y: 112
+  - id: school/classroom/classroom-door
+    type: Task
+    name: 出入口
+    detail: 廊下や特別教室へつながる出入口です。画面下の 🛗 プルダウンからフロアを移動できます。
+    x: 192
+    y: 432
+  - id: school/classroom/classroom-mate
+    type: Task
+    name: クラスメイト
+    detail: ノートを広げているクラスメイト。学園のヒミツを知っています。
+    x: 48
+    y: 368
+  - id: school/classroom/classroom-note
+    type: Task
+    name: 観察メモ
+    detail: 後ろの棚のそばに落ちていた観察メモ。「まず観測し、あとから解釈する」と書かれています。
+    x: 336
+    y: 432
+  - id: item/school/classroom/classroom-note
+    type: Resource
+    name: 観察メモ
+    detail: 気づいたことをそのまま記録するメモ（BlueProbe / DRAgoWing の基本姿勢）。
+    usage: 取得
+  - id: school/classroom/classroom-key
+    type: Task
+    name: 理科室の鍵
+    detail: 教壇の左側に落ちていた金属の鍵。「🔬 理科室 流体実験箱」のタグがついています。
+    x: 48
+    y: 112
+  - id: item/school/classroom/classroom-key
+    type: Resource
+    name: 理科室の鍵
+    detail: 理科室の鍵付き宝箱をあけるための鍵。
+    usage: 取得
+  - id: school/classroom/classroom-chest
+    type: Task
+    name: オリエンテーション宝箱
+    detail: 教室のすみにある知識の宝箱。クイズに正解すると『🧭 探検コンパス』が手に入ります！
+    x: 336
+    y: 80
+  - id: item/school/classroom/classroom-chest
+    type: Resource
+    name: 探検コンパス
+    detail: 学園のすべての教室とポートフォリオの道具を指し示すコンパス。
+    usage: 取得
+  - id: school/yard
+    type: State
+    name: 校庭
+  - id: actor/school/yard/kid
+    type: Actor
+    name: 🧒 こども
+    detail: 走り回っています。校庭のおとしものの場所を知っています。
+  - id: actor/school/yard/dog
+    type: Actor
+    name: 🐩 校庭のプードル
+    detail: 鉄棒のそばで振り返る。鼻先が向いた右手の花だんには、季節の花が咲いている。
+  - id: actor/school/yard/bird
+    type: Actor
+    name: 🐦 とり
+    detail: 校庭の上をゆっくり見渡しています。
+  - id: school/yard/bar
+    type: Task
+    name: 鉄棒
+    detail: ここで体を動かします。振り子のように回る動きは、エネルギー保存や運動の観察にもつながります。
+    x: 160
+    y: 128
+  - id: school/yard/flowers
+    type: Task
+    name: 花だん
+    detail: 季節の花が咲いています。サツマイモの仲間（ヒルガオ科）や植物の分類を観察できます。
+    x: 480
+    y: 96
+  - id: school/yard/yard-stopwatch
+    type: Task
+    name: ストップウォッチ
+    detail: 校庭のすみで光っていたストップウォッチ。試合や実験の記録を残せます。
+    x: 128
+    y: 224
+  - id: item/school/yard/yard-stopwatch
+    type: Resource
+    name: ストップウォッチ
+    detail: 時間や試行回数を記録する計測器（SakAnalytics / QueRyu）。
+    usage: 取得
+  - id: school/yard/yard-chest
+    type: Task
+    name: データ観察の宝箱
+    detail: 校庭のベンチわきにある宝箱。野球データ分析フレームワーク Aoi からの出題です！
+    x: 512
+    y: 320
+  - id: item/school/yard/yard-chest
+    type: Resource
+    name: 観測スコアブック
+    detail: 事実と仮説を分けて記録するスコアブック（Aoi プロジェクト）。
+    usage: 取得
+  - id: school/lab
+    type: State
+    name: 🔬 理科室
+  - id: school/lab/lab-scientist
+    type: Task
+    name: バイオ研究員
+    detail: DNA・タンパク質配列解析と流体シミュレーションを研究している先生。
+    x: 224
+    y: 80
+  - id: school/lab/lab-dna-card
+    type: Task
+    name: DNA塩基カード
+    detail: 実験台のわきに落ちていたDNA配列カード。「A↔T、G↔C が相補的に対をつくる」とメモがあります。
+    x: 48
+    y: 144
+  - id: item/school/lab/lab-dna-card
+    type: Resource
+    name: DNA塩基カード
+    detail: 塩基対 A-T / G-C と可変スペーサー探索のメモ（SciSeqInfSuites）。
+    usage: 取得
+  - id: school/lab/lab-bio-chest
+    type: Task
+    name: 配列探索の宝箱
+    detail: バイオインフォマティクスの宝箱。DNA塩基対のクイズに答えてあけよう！
+    x: 48
+    y: 272
+  - id: item/school/lab/lab-bio-chest
+    type: Resource
+    name: 配列ルーペ
+    detail: FASTA/FASTQ 配列のパターンを見つける拡大鏡。
+    usage: 取得
+  - id: school/lab/lab-flow-chest
+    type: Task
+    name: 鍵付き流体実験の宝箱
+    detail: 頑丈な鍵がかかった流体シミュレーションの宝箱。教室の『🔑 理科室の鍵』が必要です！
+    x: 400
+    y: 272
+  - id: item/school/lab/lab-flow-chest
+    type: Resource
+    name: 流体チャート
+    detail: 流れと遅れ・収支を可視化する実験記録（FFSS × DRAgoWing）。
+    usage: 取得
+  - id: school/library
+    type: State
+    name: 📚 図書室
+  - id: school/library/lib-owl
+    type: Task
+    name: 図書委員
+    detail: 知識グラフとオントロジー、文字コードの本を守っている図書委員。
+    x: 224
+    y: 80
+  - id: school/library/lib-bookmark
+    type: Task
+    name: オントロジーのしおり
+    detail: 閲覧スペースのラグの上に落ちていたしおり。根拠（hypothesis / derived / observed / proof）が書かれています。
+    x: 208
+    y: 240
+  - id: item/school/library/lib-bookmark
+    type: Resource
+    name: オントロジーのしおり
+    detail: 概念を『属（共通点）＋種差（決め手）』で定義するしおり（OnTautoLogy）。
+    usage: 取得
+  - id: school/library/lib-onto-chest
+    type: Task
+    name: 分類と循環の宝箱
+    detail: 知識グラフの棚にある宝箱。有向非巡回グラフ（DAG）と循環検出のクイズです！
+    x: 48
+    y: 240
+  - id: item/school/library/lib-onto-chest
+    type: Resource
+    name: 知識グラフの地図
+    detail: 概念どうしの依存と循環を見通す知識グラフ図（OnTautoLogy）。
+    usage: 取得
+  - id: school/library/lib-sjis-chest
+    type: Task
+    name: 文字化けの謎宝箱
+    detail: 古い文字コード資料の宝箱。Shift_JIS の有名な罠「ダメ文字」に関するクイズです！
+    x: 400
+    y: 240
+  - id: item/school/library/lib-sjis-chest
+    type: Resource
+    name: UTF-8の巻物
+    detail: 文字コード事故を防ぐ知恵の巻物（AttentionToJapaneseBeginners）。
+    usage: 取得
+  - id: school/computer-lab
+    type: State
+    name: 💻 情報実習室
+  - id: school/computer-lab/comp-guide
+    type: Task
+    name: システム案内人
+    detail: CLI・セキュリティ・MCP・ブラウザ自動テストを案内するロボット。
+    x: 224
+    y: 80
+  - id: school/computer-lab/comp-oneliner
+    type: Task
+    name: ワンライナー辞典
+    detail: PC端末のわきに置かれたポケット辞典。よく使う bash/zsh ワンライナーや標準ライブラリ起動コマンドがまとまっています。
+    x: 48
+    y: 272
+  - id: item/school/computer-lab/comp-oneliner
+    type: Resource
+    name: ワンライナー辞典
+    detail: 閉域環境でも使えるコマンド辞典（OneLaunchNumerousModules / cli_args）。
+    usage: 取得
+  - id: school/computer-lab/comp-sec-chest
+    type: Task
+    name: セキュリティの宝箱
+    detail: 脆弱性評価と境界テストの宝箱。セキュリティ基礎クイズに答えよう！
+    x: 48
+    y: 112
+  - id: item/school/computer-lab/comp-sec-chest
+    type: Resource
+    name: セキュリティ盾
+    detail: 脆弱性トリアージと境界テストの盾（nvd_nist_known_vulns / xprobe）。
+    usage: 取得
+  - id: school/computer-lab/comp-grad-chest
+    type: Task
+    name: 卒業認定の宝箱
+    detail: Quiz Schoolの最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。
+    x: 400
+    y: 112
+  - id: item/school/computer-lab/comp-grad-chest
+    type: Resource
+    name: Quiz School 修了証
+    detail: 5つのエリアを巡り、観察・配列・知識グラフ・セキュリティを学んだ証！
+    usage: 取得
+  - id: nagoya/nagoya-map
+    type: State
+    name: 聖地ナゴヤ
+  - id: nagoya/nagoya-map/nagoya-station
+    type: Task
+    name: JR名古屋駅・金時計
+    detail: 聖地ナゴヤの玄関口。東海道新幹線や各線が集い、多くのドラゴンズファンが行き交う。
+    x: 160
+    y: 384
+  - id: enemy/nagoya/nagoya-map/nagoya-station
+    type: Goal
+    name: 熱血ビジターサポーターの討伐
+    hp: 35
+  - id: nagoya/nagoya-map/nagoya-meieki-sky
+    type: Task
+    name: 名駅スカイプロムナード
+    detail: 名駅の高層ビル群から聖地ナゴヤの街並みとドーム方面を一望できる展望デッキ。
+    x: 192
+    y: 320
+  - id: nagoya/nagoya-map/nagoya-dome
+    type: Task
+    name: バンテリンドーム ナゴヤ
+    detail: ドラゴンズの一軍の本拠地。二軍の観戦イベントはナゴヤ球場へ。
+    x: 864
+    y: 256
+  - id: nagoya/nagoya-map/nagoya-farm-ballpark
+    type: Task
+    name: ナゴヤ球場
+    detail: ドラゴンズのファームの本拠地。スタンドで二軍の試合を観て、若手に声援を送ろう。
+    x: 160
+    y: 576
+  - id: nagoya/nagoya-map/nagoya-aeon-mall
+    type: Task
+    name: イオンモール ナゴヤドーム前
+    detail: ドーム直結の大型商業施設！メガホンやお弁当、応援グッズが勢ぞろいするファンの補給基地。
+    x: 928
+    y: 256
+  - id: nagoya/nagoya-map/nagoya-castle
+    type: Task
+    name: 名古屋城・本丸御殿
+    detail: 名城の威容を誇る名古屋のシンボル。金シャチが天守に輝く。
+    x: 512
+    y: 192
+  - id: nagoya/nagoya-map/nagoya-kinshachi
+    type: Task
+    name: 天守閣の金シャチ
+    detail: 城の頂で黄金に煌めく守り神。職人たちの技と街の誇りが凝縮されている。
+    x: 544
+    y: 160
+  - id: nagoya/nagoya-map/nagoya-tv-tower
+    type: Task
+    name: MIRAI TOWER
+    detail: 久屋大通の中心にそびえる日本最古の電波塔。夜には青きライトアップが灯る。
+    x: 576
+    y: 384
+  - id: enemy/nagoya/nagoya-map/nagoya-tv-tower
+    type: Goal
+    name: スタジアムの魔球使いの討伐
+    hp: 60
+  - id: nagoya/nagoya-map/nagoya-oasis21
+    type: Task
+    name: オアシス21・水の宇宙船
+    detail: 空中に浮かぶガラスの大屋根。水面越しにテレビ塔とナゴヤの街を一望できる。
+    x: 640
+    y: 384
+  - id: nagoya/nagoya-map/nagoya-hisaya
+    type: Task
+    name: 久屋大通公園
+    detail: 栄の中心を南北に貫く緑豊かな憩いの空間。ファンイベントや物産展で賑わう。
+    x: 576
+    y: 448
+  - id: enemy/nagoya/nagoya-map/nagoya-hisaya
+    type: Goal
+    name: 覇王ドラゴントレーナーの討伐
+    hp: 110
+  - id: nagoya/nagoya-map/nagoya-osu-gate
+    type: Task
+    name: 大須商店街・ふれあい広場
+    detail: 巨大招き猫が見守る大須の名物広場。下町情緒と賑わいがあふれる。
+    x: 480
+    y: 544
+  - id: nagoya/nagoya-map/nagoya-osu-arcade
+    type: Task
+    name: 大須電気街アーケード
+    detail: サブカルチャーと最新ガジェット、食べ歩きグルメが混ざり合う活気満点の通り。
+    x: 544
+    y: 544
+  - id: nagoya/nagoya-map/nagoya-shikemichi
+    type: Task
+    name: 四間道の蔵小路
+    detail: 江戸の風情を今に残す白壁の土蔵と石垣が美しい歴史の小径。
+    x: 416
+    y: 288
+  - id: nagoya/nagoya-map/nagoya-kinshachi-yokocho
+    type: Task
+    name: 金シャチ横丁・義直ゾーン
+    detail: 名古屋城の麓に佇む伝統のなごやめし横丁。美味しい香りが立ち込める。
+    x: 480
+    y: 224
+  - id: nagoya/nagoya-map/nagoya-higashiyama
+    type: Task
+    name: 東山動植物園・緑の杜
+    detail: 広大な自然の中で動物たちが暮らす癒やしの森。シャバーニもここにいる。
+    x: 928
+    y: 480
+  - id: nagoya/nagoya-map/nagoya-port
+    type: Task
+    name: 名古屋港・シャチの入江
+    detail: 爽やかな潮風が吹き抜ける海辺の広場。大きな船やシャチの姿が見られる。
+    x: 448
+    y: 672
+  - id: nagoya/nagoya-map/nagoya-noritake
+    type: Task
+    name: ノリタケの森・赤レンガ棟
+    detail: 緑豊かな敷地に明治の赤レンガ建築が並ぶクラフトと歴史の拠点。
+    x: 288
+    y: 256
+  - id: nagoya/nagoya-map/nagoya-atsuta-forest
+    type: Task
+    name: 熱田の杜・千年の森
+    detail: 古より生い茂る大楠と静寂に包まれた緑の杜。旅の安全と必勝を祈願する。
+    x: 512
+    y: 640
+  - id: nagoya/nagoya-map/nagoya-npc-ouendan
+    type: Task
+    name: 応援団長リュウジ
+    detail: 「来たなドラ魂を持つ者よ！俺たちの熱い声援でチームを勝利に導くぞ！」
+    x: 800
+    y: 288
+  - id: nagoya/nagoya-map/nagoya-npc-boy
+    type: Task
+    name: 熱烈野球少年コータ
+    detail: 「ドームの周りにサインボールが落ちてなかったかな？見つけたら教えて！」
+    x: 896
+    y: 320
+  - id: nagoya/nagoya-map/nagoya-npc-cafe
+    type: Task
+    name: 喫茶モーニングのママ
+    detail: 「いらっしゃい！名古屋の朝は小倉トーストと珈琲で決まりよ。仕込みも手伝ってね。」
+    x: 224
+    y: 416
+  - id: nagoya/nagoya-map/nagoya-npc-craftsman
+    type: Task
+    name: 金シャチ職人タツゾウ
+    detail: 「街が綺麗なら金シャチもより輝く。ポイ捨てゴミを拾ってきてくれたら礼をするぞ。」
+    x: 448
+    y: 192
+  - id: nagoya/nagoya-map/nagoya-npc-grandpa
+    type: Task
+    name: 聖地の生き字引 爺さん
+    detail: 「フォッフォッ、かつての優勝パレードやドームの熱戦なら何でも聞いておくれ。」
+    x: 608
+    y: 320
+  - id: nagoya/nagoya-map/nagoya-drop-megaphone
+    type: Task
+    name: 応援青メガホン
+    detail: 熱烈なファンが大切にしている青きメガホン。声援を響かせよう。
+    x: 768
+    y: 352
+  - id: item/nagoya/nagoya-map/nagoya-drop-megaphone
+    type: Resource
+    name: 応援青メガホン
+    detail: 熱烈なファンが大切にしている青きメガホン。声援を響かせよう。
+    usage: 装備
+  - id: nagoya/nagoya-map/nagoya-drop-toast
+    type: Task
+    name: 名物小倉トースト
+    detail: こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。
+    x: 256
+    y: 480
+  - id: item/nagoya/nagoya-map/nagoya-drop-toast
+    type: Resource
+    name: 名物小倉トースト
+    detail: こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。
+    usage: 消費
+  - id: nagoya/nagoya-map/nagoya-drop-wings
+    type: Task
+    name: 秘伝の手羽先
+    detail: 甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。
+    x: 512
+    y: 480
+  - id: item/nagoya/nagoya-map/nagoya-drop-wings
+    type: Resource
+    name: 秘伝の手羽先
+    detail: 甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。
+    usage: 消費
+  - id: nagoya/nagoya-map/nagoya-drop-ball
+    type: Task
+    name: 練習用サインボール
+    detail: 熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。
+    x: 960
+    y: 288
+  - id: item/nagoya/nagoya-map/nagoya-drop-ball
+    type: Resource
+    name: 練習用サインボール
+    detail: 熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。
+    usage: 装備
+  - id: nagoya/nagoya-map/nagoya-drop-trash
+    type: Task
+    name: 街のポイ捨てゴミ
+    detail: 道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。
+    x: 608
+    y: 480
+  - id: item/nagoya/nagoya-map/nagoya-drop-trash
+    type: Resource
+    name: 街のポイ捨てゴミ
+    detail: 道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。
+    usage: 消費
+  - id: nagoya/nagoya-map/nagoya-chest-uniform
+    type: Task
+    name: 青き魂の応援ユニフォーム
+    detail: 背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。
+    x: 832
+    y: 224
+  - id: guard/nagoya/nagoya-map/nagoya-chest-uniform
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/nagoya/nagoya-map/nagoya-chest-uniform
+    type: Resource
+    name: 青き魂の応援ユニフォーム
+    detail: 背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。
+    usage: 装備
+    collection: true
+    href: "#nagoya-spot-nagoya-chest-uniform"
+  - id: nagoya/nagoya-map/nagoya-chest-bat
+    type: Task
+    name: 黄金の金シャチバット
+    detail: 天守の金シャチの加護を宿した黄金に輝く特製バット。
+    x: 576
+    y: 128
+  - id: guard/nagoya/nagoya-map/nagoya-chest-bat
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/nagoya/nagoya-map/nagoya-chest-bat
+    type: Resource
+    name: 黄金の金シャチバット
+    detail: 天守の金シャチの加護を宿した黄金に輝く特製バット。
+    usage: 装備
+    collection: true
+    href: "#nagoya-spot-nagoya-chest-bat"
+  - id: nagoya/nagoya-map/nagoya-chest-mitt
+    type: Task
+    name: 守護のキャッチャーミット
+    detail: どんな豪速球もしっかり受け止める堅牢な守護のミット。
+    x: 896
+    y: 224
+  - id: guard/nagoya/nagoya-map/nagoya-chest-mitt
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/nagoya/nagoya-map/nagoya-chest-mitt
+    type: Resource
+    name: 守護のキャッチャーミット
+    detail: どんな豪速球もしっかり受け止める堅牢な守護のミット。
+    usage: 装備
+    collection: true
+    href: "#nagoya-spot-nagoya-chest-mitt"
+  - id: nagoya/nagoya-map/nagoya-chest-flag
+    type: Task
+    name: 歓喜のビクトリーフラッグ
+    detail: スタジアムを青く染め上げる勝利の歓喜の大旗。
+    x: 736
+    y: 192
+  - id: guard/nagoya/nagoya-map/nagoya-chest-flag
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/nagoya/nagoya-map/nagoya-chest-flag
+    type: Resource
+    name: 歓喜のビクトリーフラッグ
+    detail: スタジアムを青く染め上げる勝利の歓喜の大旗。
+    usage: 装備
+    collection: true
+    href: "#nagoya-spot-nagoya-chest-flag"
+  - id: nagoya/nagoya-map/nagoya-portal
+    type: Task
+    name: 異世界広域ポータル
+    detail: 広大なる表層界や東京、ロンドン、パリ、Quiz Schoolへと繋がる転移門。
+    x: 160
+    y: 448
+  - id: nagoya/nagoya-city
+    type: State
+    name: 名古屋の街歩き
+  - id: nagoya/nagoya-city/nagoya-city-meieki
+    type: Task
+    name: 名古屋駅
+    detail: 名駅から街歩きを始めよう。東へ向かうと柳橋に出る。
+    x: 80
+    y: 80
+  - id: nagoya/nagoya-city/nagoya-city-yanagibashi
+    type: Task
+    name: 柳橋
+    detail: 橋のたもとから西に名駅、東に伏見の街並みを望める。
+    x: 240
+    y: 144
+  - id: nagoya/nagoya-city/nagoya-city-fushimi
+    type: Task
+    name: 伏見駅
+    detail: 栄へ続く道と、南の大須へ向かう道が分かれる。
+    x: 432
+    y: 112
+  - id: nagoya/nagoya-city/nagoya-city-sakae
+    type: Task
+    name: 栄駅
+    detail: にぎやかな街角。西へ歩くと伏見に戻れる。
+    x: 720
+    y: 80
+  - id: nagoya/nagoya-city/nagoya-city-osu
+    type: Task
+    name: 大須観音駅
+    detail: 商店街の入口。北に向かうと伏見に戻れる。
+    x: 496
+    y: 336
+  - id: event/cheer-call
+    type: Task
+    name: 熱血コールを練習する
+    detail: 知名度+15pt。希望時はスタミナ1でHPを最大6回復。
+  - id: heal/event/cheer-call
+    type: Task
+    name: 参加時にHP回復を選ぶ
+    healing: 6
+  - id: stamina/heal/event/cheer-call
+    type: Condition
+    name: スタミナ1以上
+    minimum: 1
+    attribute: stamina
+  - id: hp/heal/event/cheer-call
+    type: Condition
+    name: HPが最大値未満
+  - id: event/dome-sponsor
+    type: Task
+    name: ナゴヤ球場で二軍の試合を観る
+    detail: 知名度+25pt。希望時はスタミナ3でHPを最大16回復。
+  - id: cost/event/dome-sponsor
+    type: Condition
+    name: 所持金（G）30以上
+    minimum: 30
+    attribute: gold
+  - id: heal/event/dome-sponsor
+    type: Task
+    name: 参加時にHP回復を選ぶ
+    healing: 16
+  - id: stamina/heal/event/dome-sponsor
+    type: Condition
+    name: スタミナ3以上
+    minimum: 3
+    attribute: stamina
+  - id: hp/heal/event/dome-sponsor
+    type: Condition
+    name: HPが最大値未満
+  - id: quest/q-talk-ryuji
+    type: Goal
+    name: 熱血団長への挨拶
+    detail: 応援団長リュウジと話してドラ魂の極意を教わろう
+  - id: condition/q-talk-ryuji
+    type: Condition
+    name: talk
+    minimum: 1
+    target: nagoya-npc-ouendan
+  - id: quest/q-get-uniform
+    type: Goal
+    name: 青き誇りを身に纏え
+    detail: 聖地に眠る「青き魂の応援ユニフォーム」を見つけ出す
+  - id: condition/q-get-uniform
+    type: Condition
+    name: chest
+    minimum: 1
+    target: nagoya-chest-uniform
+  - id: quest/q-fame-starter
+    type: Goal
+    name: 名物ファンへの第一歩
+    detail: 街のお手伝いを重ねて知名度を20pt以上に高める
+  - id: condition/q-fame-starter
+    type: Condition
+    name: fame
+    minimum: 20
+    target: null
+  - id: quest/q-dome-sponsor
+    type: Goal
+    name: 二軍の試合を観に行こう
+    detail: ナゴヤ球場でチケットを購入し、二軍の試合を観戦しよう
+  - id: condition/q-dome-sponsor
+    type: Condition
+    name: deed
+    minimum: 1
+    target: dome-sponsor
+  - id: quest/q-mall-shopping
+    type: Goal
+    name: ドーム前で応援準備
+    detail: イオンモール ナゴヤドーム前でお買い物をして応援気分を高める
+  - id: condition/q-mall-shopping
+    type: Condition
+    name: deed
+    minimum: 1
+    target: mall-shopping
+  - id: quest/q-deed-helper
+    type: Goal
+    name: 街の頼れるサポーター
+    detail: ゴミ拾いやサインボール返却など3つ以上のお手伝いを完了する
+  - id: condition/q-deed-helper
+    type: Condition
+    name: deed
+    minimum: 3
+    target: null
+  - id: quest/q-fame-master
+    type: Goal
+    name: 世界一のファンの鑑へ
+    detail: あらゆるお手伝いを極め、知名度95pt（世界一のファンの鑑）に到達する！
+  - id: condition/q-fame-master
+    type: Condition
+    name: fame
+    minimum: 95
+    target: null
+  - id: buy/toast
+    type: Task
+    name: 名物小倉トーストを購入
+    detail: サクサクあんバター。HPを40回復する
+  - id: price/buy/toast
+    type: Condition
+    name: 20G以上
+  - id: buy/coffee
+    type: Task
+    name: 深煎りブレンド珈琲を購入
+    detail: 香り高いナゴヤの珈琲。MPを20回復する
+  - id: price/buy/coffee
+    type: Condition
+    name: 18G以上
+  - id: buy/wings
+    type: Task
+    name: 特製手羽先パックを購入
+    detail: 観戦のおともに。HPを30、MPを15回復する
+  - id: price/buy/wings
+    type: Condition
+    name: 30G以上
+  - id: buy/aeon-bento
+    type: Task
+    name: ドーム観戦必勝弁当を購入
+    detail: みそかつやエビフライが入ったボリューム満点の応援弁当。HPを55回復する
+  - id: price/buy/aeon-bento
+    type: Condition
+    name: 25G以上
+  - id: buy/aeon-towel
+    type: Task
+    name: 応援マフラータオルを購入
+    detail: 掲げて選手を鼓舞する青きタオル。心身を整えHPとMPを15回復する
+  - id: price/buy/aeon-towel
+    type: Condition
+    name: 20G以上
+  - id: buy/aeon-drink
+    type: Task
+    name: ナゴヤエナジースカッシュを購入
+    detail: 爽快感あふれる炭酸エナジードリンク。MPを25回復する
+  - id: price/buy/aeon-drink
+    type: Condition
+    name: 15G以上
+  - id: buy/aeon-plush
+    type: Task
+    name: ドラ竜マスコットぬいぐるみを購入
+    detail: ふわふわ可愛い守護竜のマスコット。癒やしでHPとMPを25回復する
+  - id: price/buy/aeon-plush
+    type: Condition
+    name: 35G以上
+  - id: buy/aeon-tenmusu
+    type: Task
+    name: 一口名物天むすパックを購入
+    detail: ぷりぷり海老天のひとくちおむすび。手軽にHPを35回復する
+  - id: price/buy/aeon-tenmusu
+    type: Condition
+    name: 18G以上
+  - id: cities/tokyo
+    type: State
+    name: Parallel Tokyo
+  - id: actor/cities/tokyo/patrol-car
+    type: Actor
+    name: 🚗 防犯パトロールカー
+    detail: 街頭を巡回し犯罪を未然に防ぐ青色回転灯パトロール車両。
+  - id: actor/cities/tokyo/patrol-dog
+    type: Actor
+    name: 🐕 見守り犬ポチ
+    detail: 違法マネーの怪しいにおいを嗅ぎ分ける頼もしい見守り犬。
+  - id: actor/cities/tokyo/city-train
+    type: Actor
+    name: 🚃 東京の電車
+    detail: 街の方角を車内放送で案内する電車。
+  - id: cities/tokyo/tokyo-marunouchi-c
+    type: Task
+    name: 丸の内中央口
+    detail: 東京駅の丸の内側、ちょうど真ん中の出入口です。治安見守り隊の本部が置かれています。
+    x: 816
+    y: 1232
+  - id: item/cities/tokyo/tokyo-marunouchi-c
+    type: Resource
+    name: 見守り隊の捜査手帳
+    detail: 治安見守り隊員必携の手帳。街にはびこる悪人の情報と成敗の記録が記される。
+    usage: 取得
+  - id: cities/tokyo/tokyo-marunouchi-n
+    type: Task
+    name: 丸の内北口
+    detail: 東京駅の丸の内側、北の出入口です。大手町の官庁・ビジネス街方面を見守っています。
+    x: 784
+    y: 1104
+  - id: cities/tokyo/tokyo-marunouchi-s
+    type: Task
+    name: 丸の内南口
+    detail: 東京駅の丸の内側、南の出入口です。二重橋前や有楽町方面を見守っています。
+    x: 784
+    y: 1360
+  - id: cities/tokyo/tokyo-yaesu-c
+    type: Task
+    name: 八重洲中央口
+    detail: 東京駅の八重洲側、ちょうど真ん中の出入口です。駅前広場で防犯啓発が行われています。
+    x: 1008
+    y: 1232
+  - id: item/cities/tokyo/tokyo-yaesu-c
+    type: Resource
+    name: 防犯パトロールメガホン
+    detail: 駅前広場で不審者への警戒と特殊詐欺防止を呼びかける大音量メガホン。
+    usage: 取得
+  - id: cities/tokyo/tokyo-yaesu-n
+    type: Task
+    name: 八重洲北口
+    detail: 東京駅の八重洲側、北の出入口です。人通りの多い通路で不審なビラが配られていました。
+    x: 976
+    y: 1104
+  - id: item/cities/tokyo/tokyo-yaesu-n
+    type: Resource
+    name: 闇バイト勧誘ビラ
+    detail: 「即日入金・荷物を受け取るだけ・リスクなし」と虚偽で若者を罠にかける危険な募集用紙。
+    usage: 取得
+  - id: cities/tokyo/tokyo-yaesu-s
+    type: Task
+    name: 八重洲南口
+    detail: 東京駅の八重洲側、南の出入口です。高速バス乗り場近くのロッカーが並んでいます。
+    x: 976
+    y: 1360
+  - id: cities/tokyo/tokyo-otemachi
+    type: Task
+    name: 大手町
+    detail: 東京駅の北西、歩いて行ける駅です。巨大ビル地下で談合カルテルが暗躍しています。
+    x: 496
+    y: 624
+  - id: item/cities/tokyo/tokyo-otemachi
+    type: Resource
+    name: 談合カルテルの秘密金庫
+    detail: 大手町地下の不正入札台帳とキックバック契約書が収められたアタッシュケース。
+    usage: 取得
+  - id: cities/tokyo/tokyo-nijubashimae
+    type: Task
+    name: 二重橋前
+    detail: 東京駅の西、丸の内の駅です。お堀端の高級料亭で腐敗代議士が裏金をプールしています。
+    x: 336
+    y: 1328
+  - id: item/cities/tokyo/tokyo-nijubashimae
+    type: Resource
+    name: 政治資金の隠し金庫
+    detail: 使途不明の裏金と虚偽記載の収支報告書原本が封印された重厚な金庫。
+    usage: 取得
+  - id: cities/tokyo/tokyo-yurakucho
+    type: Task
+    name: 有楽町
+    detail: 東京駅の南、ひと駅となりです。夜のガード下で政治資金パーティーの調査が行われています。
+    x: 496
+    y: 1936
+  - id: item/cities/tokyo/tokyo-yurakucho
+    type: Resource
+    name: 裏金のフロッピー
+    detail: 政界ルートへの違法キックバックとプール資金が詳細に記された秘密データ。
+    usage: 取得
+  - id: cities/tokyo/tokyo-hibiya
+    type: Task
+    name: 日比谷
+    detail: 有楽町の西にある駅です。法律事務所が集まり、被害者無料相談窓口が開設されています。
+    x: 208
+    y: 2032
+  - id: item/cities/tokyo/tokyo-hibiya
+    type: Resource
+    name: 違法金利の領収書
+    detail: 出資法の上限年20%をはるかに超える暴利（トイチ）が記された証拠書類。
+    usage: 取得
+  - id: cities/tokyo/tokyo-ginza
+    type: Task
+    name: 銀座
+    detail: 有楽町の南にある駅です。高級繁華街の裏で特殊詐欺グループが暗号通信を行っています。
+    x: 560
+    y: 2288
+  - id: item/cities/tokyo/tokyo-ginza
+    type: Resource
+    name: 詐欺グループの暗号PC
+    detail: 架空請求先の名簿と海外送金指示が記録されたアジトのメイン端末。
+    usage: 取得
+  - id: cities/tokyo/tokyo-ginza-itchome
+    type: Task
+    name: 銀座一丁目
+    detail: 銀座の北東にある駅です。消費者ホットラインや消費生活センターの案内が掲示されています。
+    x: 880
+    y: 2000
+  - id: cities/tokyo/tokyo-kyobashi
+    type: Task
+    name: 京橋
+    detail: 東京駅の南東、八重洲のむこうの駅です。サイバーセキュリティ調査班が拠点としています。
+    x: 1136
+    y: 1744
+  - id: item/cities/tokyo/tokyo-kyobashi
+    type: Resource
+    name: デジタルフォレンジック証拠品
+    detail: 消去された通信記録と防犯カメラ映像を復元したサイバー捜査データ。
+    usage: 取得
+  - id: cities/tokyo/tokyo-nihombashi
+    type: Task
+    name: 日本橋
+    detail: 東京駅の東、八重洲のむこうの駅です。金融街の地下で巨額のマネーロンダリングが行われています。
+    x: 1520
+    y: 1168
+  - id: item/cities/tokyo/tokyo-nihombashi
+    type: Resource
+    name: 治安回復のマスター黄金宝箱
+    detail: 日本橋の地下資金庫を調査し、資金洗浄の証拠を保全した証。ほかの事件の達成状況は治安レポートで確認しよう。
+    usage: 取得
+  - id: cities/tokyo/tokyo-mitsukoshimae
+    type: Task
+    name: 三越前
+    detail: 日本橋の北にある駅です。老舗商店街が地域ぐるみで防犯ネットワークを構築しています。
+    x: 1456
+    y: 624
+  - id: item/cities/tokyo/tokyo-mitsukoshimae
+    type: Resource
+    name: 防犯カメラ録画テープ
+    detail: 闇バイトの出し子やヤミ金の取り立て屋の顔を鮮明に記録した商店街の監視データ。
+    usage: 取得
+  - id: cities/tokyo/tokyo-shin-nihombashi
+    type: Task
+    name: 新日本橋
+    detail: 三越前の北にある駅です。深い地下通路で組織犯罪の地下金庫の鍵が発見されました。
+    x: 1488
+    y: 272
+  - id: item/cities/tokyo/tokyo-shin-nihombashi
+    type: Resource
+    name: 地下金庫のマスターキー
+    detail: 日本橋の地下に隠された組織犯罪の最終資金庫を開ける精密なキー。
+    usage: 取得
+  - id: cities/tokyo/tokyo-kanda
+    type: Task
+    name: 神田
+    detail: 東京駅の北、ひと駅となりです。雑居ビル街に違法金融「トイチ・ローン」が潜伏しています。
+    x: 1200
+    y: 80
+  - id: item/cities/tokyo/tokyo-kanda
+    type: Resource
+    name: ヤミ金の裏金庫
+    detail: 被害者から巻き上げた違法利息の帳簿と現金が収められた金庫。解錠して被害金を保全しよう！
+    usage: 取得
+  - id: cities/tokyo/tokyo-takebashi
+    type: Task
+    name: 竹橋
+    detail: 大手町の北西にある駅です。官公庁に近く、公共工事の入札情報が集まります。
+    x: 80
+    y: 208
+  - id: item/cities/tokyo/tokyo-takebashi
+    type: Resource
+    name: 官製談合の暗号表
+    detail: 発注側の予定価格を事前に漏洩させ、持ち回り落札を定めたカルテルの暗号表。
+    usage: 取得
+  - id: cities/tokyo/tokyo-shimbashi
+    type: Task
+    name: 新橋
+    detail: 有楽町の南、ふた駅となりです。烏森口やSL広場周辺をボランティアが見守っています。
+    x: 80
+    y: 2896
+  - id: cities/tokyo/tokyo-concourse
+    type: Task
+    name: ◀ 丸の内 | 八重洲 ▶
+    detail: 東京駅の、丸の内口と八重洲口のあいだです。防犯電光掲示板が注意を呼びかけています。
+    x: 896
+    y: 1280
+  - id: cities/tokyo/tokyo-north-south
+    type: Task
+    name: ▲ 神田 | 有楽町 ▼
+    detail: 東京駅の北と南、となりの駅の方向です。治安警報電光掲示板が最新情報を流しています。
+    x: 896
+    y: 960
+  - id: cities/osaka
+    type: State
+    name: Seyakate Osaka
+  - id: cities/osaka/osaka-shin-osaka
+    type: Task
+    name: 新大阪駅
+    detail: 新幹線が発着する大阪の北の玄関口です。
+    x: 496
+    y: 80
+  - id: cities/osaka/osaka-osaka-umeda
+    type: Task
+    name: 大阪駅・梅田
+    detail: 巨大な地下街と百貨店が広がるキタの中心駅です。
+    x: 464
+    y: 560
+  - id: cities/osaka/osaka-namba
+    type: Task
+    name: なんば
+    detail: 道頓堀や千日前が広がるミナミの中心駅です。
+    x: 528
+    y: 1200
+  - id: cities/osaka/osaka-abeno
+    type: Task
+    name: あべの橋
+    detail: 南大阪へ向かう列車が発着する南のターミナルです。
+    x: 688
+    y: 1488
+  - id: cities/osaka/osaka-kyobashi
+    type: Task
+    name: 京橋
+    detail: 下町の活気があふれる東の交通結節点です。
+    x: 976
+    y: 656
+  - id: cities/osaka/osaka-nishikujo
+    type: Task
+    name: 西九条
+    detail: ベイエリアへ線路が分岐する西の結節点です。
+    x: 80
+    y: 880
+  - id: cities/osaka/osaka-nakatsu
+    type: Task
+    name: 中津
+    detail: 梅田のすぐ北に位置する下町の駅です。
+    x: 496
+    y: 432
+  - id: cities/osaka/osaka-minamimorimachi
+    type: Task
+    name: 南森町
+    detail: 日本一長い商店街の入口に近い駅です。
+    x: 656
+    y: 624
+  - id: cities/osaka/osaka-yodoyabashi
+    type: Task
+    name: 淀屋橋
+    detail: 大阪市役所と中之島へ続くビジネス街の駅です。
+    x: 528
+    y: 720
+  - id: cities/osaka/osaka-honmachi
+    type: Task
+    name: 本町
+    detail: 繊維街・船場商人の歴史が息づく商業の中心です。
+    x: 528
+    y: 912
+  - id: cities/osaka/osaka-shinsaibashi
+    type: Task
+    name: 心斎橋
+    detail: 華やかなブティックやアーケードが連なる駅です。
+    x: 528
+    y: 1072
+  - id: cities/osaka/osaka-daikokucho
+    type: Task
+    name: 大国町
+    detail: 木津卸売市場に近く庶民的な活気のある駅です。
+    x: 496
+    y: 1360
+  - id: cities/osaka/osaka-morinomiya
+    type: Task
+    name: 森ノ宮
+    detail: 大きな公園と歴史的な城跡が広がる駅です。
+    x: 944
+    y: 912
+  - id: cities/osaka/osaka-osakajo-koen
+    type: Task
+    name: 大阪城公園
+    detail: 緑豊かな本丸の堀と木々を望む駅です。
+    x: 944
+    y: 784
+  - id: cities/osaka/osaka-tenmabashi
+    type: Task
+    name: 天満橋
+    detail: 大川の舟運と水辺の景色が美しい駅です。
+    x: 752
+    y: 752
+  - id: cities/osaka/osaka-tamatsukuri
+    type: Task
+    name: 玉造
+    detail: 古代の勾玉作りの歴史が伝わる駅です。
+    x: 944
+    y: 1040
+  - id: cities/osaka/osaka-dotonbori-sign
+    type: Task
+    name: ▶ Dotonbori
+    detail: 道頓堀の看板と賑わいがすぐそこに見えます。
+    x: 512
+    y: 1120
+  - id: cities/osaka/osaka-semba-sign
+    type: Task
+    name: Semba 商い ▼
+    detail: 船場の商人と知恵が息づく街筋角です。
+    x: 544
+    y: 864
+  - id: osaka-guide.toon
+    type: Guide
+    name: 大阪の捜査手帳
+    markdown: osaka-guide.md
+  - id: cities/london
+    type: State
+    name: Reverse London
+  - id: actor/cities/london/owl
+    type: Actor
+    name: 🦉 霧フクロウ
+    detail: ロンドンの夜霧を静かに見守っている。
+  - id: cities/london/london-kings-cross
+    type: Task
+    name: キングス・クロス
+    detail: 北へ向かう列車が出る大きな駅です。
+    x: 848
+    y: 80
+  - id: cities/london/london-st-pancras
+    type: Task
+    name: セント・パンクラス
+    detail: 海をわたる列車も出る、赤れんがの駅です。
+    x: 784
+    y: 80
+  - id: cities/london/london-euston
+    type: Task
+    name: ユーストン
+    detail: 北西へ向かう列車の駅です。
+    x: 688
+    y: 144
+  - id: cities/london/london-paddington
+    type: Task
+    name: パディントン
+    detail: 西へ向かう列車の駅です。
+    x: 80
+    y: 464
+  - id: cities/london/london-marylebone
+    type: Task
+    name: マリルボーン
+    detail: こぢんまりとした北西の駅です。
+    x: 240
+    y: 304
+  - id: cities/london/london-liverpool-street
+    type: Task
+    name: リバプール・ストリート
+    detail: 東へ向かう列車の駅です。
+    x: 1424
+    y: 400
+  - id: cities/london/london-fenchurch-street
+    type: Task
+    name: フェンチャーチ・ストリート
+    detail: 東の海辺へ向かう列車の駅です。
+    x: 1488
+    y: 560
+  - id: cities/london/london-cannon-street
+    type: Task
+    name: キャノン・ストリート
+    detail: 川の北岸にある、南東へ向かう駅です。
+    x: 1328
+    y: 560
+  - id: cities/london/london-london-bridge
+    type: Task
+    name: ロンドン・ブリッジ
+    detail: 川の南岸にある、南へ向かう駅です。
+    x: 1392
+    y: 720
+  - id: cities/london/london-blackfriars
+    type: Task
+    name: ブラックフライアーズ
+    detail: 橋の上に駅がある、川をまたぐ駅です。
+    x: 1136
+    y: 528
+  - id: cities/london/london-waterloo
+    type: Task
+    name: ウォータールー
+    detail: 川の南岸にある、いちばん大きな駅です。
+    x: 976
+    y: 752
+  - id: cities/london/london-charing-cross
+    type: Task
+    name: チャリング・クロス
+    detail: 川の北岸にある、南東へ向かう駅です。
+    x: 816
+    y: 624
+  - id: cities/london/london-victoria
+    type: Task
+    name: ヴィクトリア
+    detail: 南へ向かう列車の駅です。
+    x: 528
+    y: 944
+  - id: cities/london/london-edgware-road
+    type: Task
+    name: エッジウェア・ロード
+    detail: パディントンとマリルボーンの間の駅です。
+    x: 176
+    y: 368
+  - id: cities/london/london-baker-street
+    type: Task
+    name: ベイカー・ストリート
+    detail: マリルボーンのとなりの駅です。
+    x: 336
+    y: 304
+  - id: cities/london/london-warren-street
+    type: Task
+    name: ウォーレン・ストリート
+    detail: ユーストンのとなりの駅です。
+    x: 624
+    y: 240
+  - id: cities/london/london-angel
+    type: Task
+    name: エンジェル
+    detail: キングス・クロスの東のとなりの駅です。
+    x: 1104
+    y: 80
+  - id: cities/london/london-russell-square
+    type: Task
+    name: ラッセル・スクエア
+    detail: キングス・クロスの南のとなりの駅です。
+    x: 816
+    y: 272
+  - id: cities/london/london-farringdon
+    type: Task
+    name: ファリンドン
+    detail: キングス・クロスの南東のとなりの駅です。
+    x: 1104
+    y: 336
+  - id: cities/london/london-moorgate
+    type: Task
+    name: ムーアゲート
+    detail: リバプール・ストリートの西のとなりの駅です。
+    x: 1360
+    y: 400
+  - id: cities/london/london-aldgate
+    type: Task
+    name: オールドゲート
+    detail: リバプール・ストリートの南東のとなりの駅です。
+    x: 1552
+    y: 496
+  - id: cities/london/london-tower-hill
+    type: Task
+    name: タワー・ヒル
+    detail: フェンチャーチ・ストリートのとなりの駅です。
+    x: 1520
+    y: 592
+  - id: cities/london/london-bank
+    type: Task
+    name: バンク
+    detail: キャノン・ストリートのとなりの駅です。
+    x: 1360
+    y: 528
+  - id: cities/london/london-monument
+    type: Task
+    name: モニュメント
+    detail: キャノン・ストリートの東のとなりの駅です。
+    x: 1392
+    y: 560
+  - id: cities/london/london-borough
+    type: Task
+    name: ボロー
+    detail: ロンドン・ブリッジの南西のとなりの駅です。
+    x: 1264
+    y: 816
+  - id: cities/london/london-st-pauls
+    type: Task
+    name: セント・ポールズ
+    detail: ブラックフライアーズの北東のとなりの駅です。
+    x: 1232
+    y: 496
+  - id: cities/london/london-temple
+    type: Task
+    name: テンプル
+    detail: ブラックフライアーズの西のとなりの駅です。
+    x: 976
+    y: 560
+  - id: cities/london/london-southwark
+    type: Task
+    name: サザーク
+    detail: 川の南、ウォータールーの東のとなりの駅です。
+    x: 1104
+    y: 720
+  - id: cities/london/london-lambeth-north
+    type: Task
+    name: ランベス・ノース
+    detail: ウォータールーの南のとなりの駅です。
+    x: 1008
+    y: 848
+  - id: cities/london/london-embankment
+    type: Task
+    name: エンバンクメント
+    detail: チャリング・クロスのとなりの駅です。
+    x: 848
+    y: 624
+  - id: cities/london/london-westminster
+    type: Task
+    name: ウェストミンスター
+    detail: チャリング・クロスの南のとなりの駅です。
+    x: 784
+    y: 816
+  - id: cities/london/london-green-park
+    type: Task
+    name: グリーン・パーク
+    detail: ヴィクトリアの北のとなりの駅です。
+    x: 560
+    y: 656
+  - id: cities/london/london-pimlico
+    type: Task
+    name: ピムリコ
+    detail: ヴィクトリアの南東のとなりの駅です。
+    x: 688
+    y: 1072
+  - id: cities/london/london-rl-npc-arthur
+    type: Task
+    name: 霧の探偵アーサー
+    detail: ロンドンの霧を調査している敏腕探偵。
+    x: 912
+    y: 80
+  - id: cities/london/london-rl-npc-cecil
+    type: Task
+    name: 学者セシル
+    detail: ロンドンの守護龍の伝承に詳しい若き研究者。
+    x: 1392
+    y: 208
+  - id: cities/london/london-rl-npc-belle
+    type: Task
+    name: 給仕ベラ
+    detail: 温かい紅茶とスコーンをふるまう喫茶の看板娘。
+    x: 464
+    y: 272
+  - id: cities/london/london-rl-npc-fountain
+    type: Task
+    name: 記憶の古泉
+    detail: 清らかな水が湧き出る古泉。触れると癒される。
+    x: 816
+    y: 464
+  - id: cities/london/london-rl-npc-merlin
+    type: Task
+    name: 時計師マーリン
+    detail: リバースロンドンの時空歯車を管理する老人。
+    x: 1072
+    y: 656
+  - id: cities/london/london-rl-drop-feather
+    type: Task
+    name: 風切りの銀羽
+    detail: リバースロンドンの夜風を切り裂く軽やかな銀の羽。
+    x: 688
+    y: 208
+  - id: item/cities/london/london-rl-drop-feather
+    type: Resource
+    name: 風切りの銀羽
+    detail: リバースロンドンの夜風を切り裂く軽やかな銀の羽。身軽になり素早さが高まる。
+    usage: 消費
+  - id: cities/london/london-rl-drop-tea
+    type: Task
+    name: 高級アールグレイ茶葉
+    detail: ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。
+    x: 432
+    y: 304
+  - id: item/cities/london/london-rl-drop-tea
+    type: Resource
+    name: 高級アールグレイ茶葉
+    detail: ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。竜の大好物。
+    usage: 消費
+  - id: cities/london/london-rl-drop-gear
+    type: Task
+    name: 歯車のかけら
+    detail: 時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。
+    x: 1456
+    y: 272
+  - id: item/cities/london/london-rl-drop-gear
+    type: Resource
+    name: 歯車のかけら
+    detail: 時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。
+    usage: 消費
+  - id: cities/london/london-rl-drop-scone
+    type: Task
+    name: 焼きたてスコーン
+    detail: 英国伝統の香ばしい焼き菓子。竜の大好物。
+    x: 976
+    y: 368
+  - id: item/cities/london/london-rl-drop-scone
+    type: Resource
+    name: 焼きたてスコーン
+    detail: 英国伝統の香ばしい焼き菓子。竜の絆を深める極上のおやつ。
+    usage: 消費
+  - id: cities/london/london-rl-drop-compass
+    type: Task
+    name: 星盤の羅針盤
+    detail: 霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。
+    x: 784
+    y: 784
+  - id: item/cities/london/london-rl-drop-compass
+    type: Resource
+    name: 星盤の羅針盤
+    detail: 霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。マップツールとも共鳴する。
+    usage: 装備
+  - id: cities/london/london-rl-chest-potion
+    type: Task
+    name: 霊薬の宝箱
+    detail: 頑丈な真鍮の宝箱。中に秘薬が眠っている。
+    x: 752
+    y: 144
+  - id: guard/cities/london/london-rl-chest-potion
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/cities/london/london-rl-chest-potion
+    type: Resource
+    name: 女王の万能エリクサー
+    detail: ロイヤル調合師が精製した秘薬。HPとMPを大きく回復する。
+    usage: 消費
+    collection: true
+    href: "#cities-spot-london-rl-chest-potion"
+  - id: cities/london/london-rl-chest-monocle
+    type: Task
+    name: 名探偵の片眼鏡
+    detail: 宝箱に眠る片眼鏡。異界共鳴で防御力と知性を高める。
+    x: 1296
+    y: 176
+  - id: guard/cities/london/london-rl-chest-monocle
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/cities/london/london-rl-chest-monocle
+    type: Resource
+    name: 名探偵の片眼鏡
+    detail: 真実を見抜く単眼鏡。異界共鳴で防御力と知性を大幅に高める秘宝。
+    usage: 装備
+    collection: true
+    href: "#cities-spot-london-rl-chest-monocle"
+  - id: cities/london/london-rl-chest-boots
+    type: Task
+    name: 疾風のブーツ
+    detail: 宝箱に眠る俊足の革靴。足取りを軽やかにする。
+    x: 528
+    y: 240
+  - id: guard/cities/london/london-rl-chest-boots
+    type: Condition
+    name: 宝箱を開ける
+  - id: item/cities/london/london-rl-chest-boots
+    type: Resource
+    name: 疾風のエルメスブーツ
+    detail: 履く者に風の加護を与える革靴。身軽さと耐久力を高める。
+    usage: 装備
+    collection: true
+    href: "#cities-spot-london-rl-chest-boots"
+  - id: cities/london/london-rl-chest-lance
+    type: Task
+    name: 騎士の白銀槍
+    detail: 旧時計塔の番兵が守る伝説の宝箱に眠る白銀の名槍。
+    x: 1104
+    y: 528
+  - id: guard/cities/london/london-rl-chest-lance
+    type: Condition
+    name: 時計塔の番兵を倒して宝箱を開ける
+  - id: item/cities/london/london-rl-chest-lance
+    type: Resource
+    name: 円卓の白銀聖槍
+    detail: 純白の輝きを放つ名槍。他の場所で装備するとATK+25という凄まじい力を発揮する！
+    usage: 装備
+    collection: true
+    href: "#cities-spot-london-rl-chest-lance"
+  - id: cities/london/london-rl-dragon-pyth
+    type: Task
+    name: ピタゴラス龍
+    detail: 幾何学の理を司る緑の角龍。論理的な思考を好む。
+    x: 656
+    y: 144
+  - id: guard/cities/london/london-rl-dragon-pyth
+    type: Condition
+    name: ピタゴラス龍との絆 30 以上
+  - id: item/cities/london/london-rl-dragon-pyth
+    type: Resource
+    name: ピタゴラスの三角錐
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-pyth"
+  - id: cities/london/london-rl-dragon-wing
+    type: Task
+    name: ドラゴウィング
+    detail: 流体力学の揚力を翼に受けて舞う蒼穹の飛龍。
+    x: 368
+    y: 240
+  - id: guard/cities/london/london-rl-dragon-wing
+    type: Condition
+    name: ドラゴウィングとの絆 30 以上
+  - id: item/cities/london/london-rl-dragon-wing
+    type: Resource
+    name: ドラゴウィングの風翔翼
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-wing"
+  - id: cities/london/london-rl-dragon-queryu
+    type: Task
+    name: クエリ龍
+    detail: 電脳潮流から生まれた知恵の水龍。検索と選別の知恵を司る。
+    x: 1424
+    y: 240
+  - id: guard/cities/london/london-rl-dragon-queryu
+    type: Condition
+    name: クエリ龍との絆 30 以上
+  - id: item/cities/london/london-rl-dragon-queryu
+    type: Resource
+    name: クエリの蒼深珠
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-queryu"
+  - id: cities/london/london-rl-dragon-cachere
+    type: Task
+    name: カシェール龍
+    detail: 循環再利用の円環を背負う緋色の輪龍。
+    x: 1104
+    y: 624
+  - id: guard/cities/london/london-rl-dragon-cachere
+    type: Condition
+    name: カシェール龍との絆 30 以上
+  - id: item/cities/london/london-rl-dragon-cachere
+    type: Resource
+    name: カシェールの無限環
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-cachere"
+  - id: cities/london/london-rl-dragon-dragoon
+    type: Task
+    name: 碧天守護竜ドラグーン
+    detail: テムズにかかる橋の上を青い翼が旋回している。
+    x: 1200
+    y: 624
+  - id: guard/cities/london/london-rl-dragon-dragoon
+    type: Condition
+    name: ドラグーンとの絆 30 以上
+  - id: item/cities/london/london-rl-dragon-dragoon
+    type: Resource
+    name: 蒼天竜のメガストーン
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-dragoon"
+  - id: cities/london/london-rl-dragon-nogard
+    type: Task
+    name: 古龍ノガード
+    detail: ロンドンの地下深くに眠る伝説の始祖巨龍。
+    x: 880
+    y: 752
+  - id: guard/cities/london/london-rl-dragon-nogard
+    type: Condition
+    name: 古龍ノガードとの絆 30 以上
+  - id: item/cities/london/london-rl-dragon-nogard
+    type: Resource
+    name: 始祖龍ノガードの逆鱗
+    usage: 竜の秘宝
+    collection: true
+    href: "#cities-spot-london-rl-dragon-nogard"
+  - id: cities/london/london-rl-enemy-fog-wolf
+    type: Task
+    name: 夜霧の群れ狼
+    detail: 夜霧に潜む凶暴な魔狼。幾何の光に弱い。
+    x: 720
+    y: 176
+  - id: enemy/cities/london/london-rl-enemy-fog-wolf
+    type: Goal
+    name: 夜霧の群れ狼の討伐
+    hp: 36
+  - id: cities/london/london-rl-enemy-clock-golem
+    type: Task
+    name: 時計塔の番兵
+    detail: 旧時計台の秘宝を守る機械の番兵。流体に弱い。
+    x: 1168
+    y: 528
+  - id: enemy/cities/london/london-rl-enemy-clock-golem
+    type: Goal
+    name: 時計塔の番兵の討伐
+    hp: 58
+  - id: cities/london/london-nogard
+    type: Task
+    name: nogard
+    detail: うしろから読んでみて。
+    x: 992
+    y: 768
+  - id: cities/london/london-mind-the-gap
+    type: Task
+    name: mind the gap
+    detail: 駅のホームでよく聞く言葉です。
+    x: 512
+    y: 928
+  - id: cities/london/london-platform
+    type: Task
+    name: ◀ 北 | 南 ▶
+    detail: キングス・クロスとセント・パンクラスの前です。
+    x: 768
+    y: 128
+  - id: cities/paris
+    type: State
+    name: Fake Paris
+  - id: cities/paris/paris-gare-du-nord
+    type: Task
+    name: パリ北駅
+    detail: 北へ向かう列車の大きな駅です。
+    x: 784
+    y: 144
+  - id: cities/paris/paris-gare-de-lest
+    type: Task
+    name: パリ東駅
+    detail: 東へ向かう列車の駅です。
+    x: 848
+    y: 240
+  - id: cities/paris/paris-saint-lazare
+    type: Task
+    name: サン・ラザール駅
+    detail: 西へ向かう列車の駅です。
+    x: 304
+    y: 240
+  - id: cities/paris/paris-gare-de-lyon
+    type: Task
+    name: リヨン駅
+    detail: 南東へ向かう列車の駅です。
+    x: 1072
+    y: 1008
+  - id: cities/paris/paris-austerlitz
+    type: Task
+    name: オステルリッツ駅
+    detail: 川の南岸にある、南西へ向かう駅です。
+    x: 944
+    y: 1040
+  - id: cities/paris/paris-montparnasse
+    type: Task
+    name: モンパルナス駅
+    detail: 川の南にある、西へ向かう駅です。
+    x: 240
+    y: 1072
+  - id: cities/paris/paris-poissonniere
+    type: Task
+    name: ポワソニエール
+    detail: 北駅の西のとなりの駅です。
+    x: 688
+    y: 208
+  - id: cities/paris/paris-barbes
+    type: Task
+    name: バルベス・ロシュシュアール
+    detail: 北駅の北西のとなりの駅です。
+    x: 688
+    y: 80
+  - id: cities/paris/paris-chateau-deau
+    type: Task
+    name: シャトー・ドー
+    detail: 東駅の南のとなりの駅です。
+    x: 784
+    y: 304
+  - id: cities/paris/paris-louis-blanc
+    type: Task
+    name: ルイ・ブラン
+    detail: 東駅の北東のとなりの駅です。
+    x: 912
+    y: 112
+  - id: cities/paris/paris-havre-caumartin
+    type: Task
+    name: アーヴル・コーマルタン
+    detail: サン・ラザール駅の南のとなりの駅です。
+    x: 336
+    y: 304
+  - id: cities/paris/paris-europe
+    type: Task
+    name: ヨーロッパ
+    detail: サン・ラザール駅の北西のとなりの駅です。
+    x: 272
+    y: 176
+  - id: cities/paris/paris-bastille
+    type: Task
+    name: バスティーユ
+    detail: リヨン駅の北西のとなりの駅です。
+    x: 976
+    y: 784
+  - id: cities/paris/paris-quai-de-la-rapee
+    type: Task
+    name: ケ・ド・ラ・ラペ
+    detail: リヨン駅とオステルリッツ駅のあいだの駅です。
+    x: 944
+    y: 912
+  - id: cities/paris/paris-saint-marcel
+    type: Task
+    name: サン・マルセル
+    detail: オステルリッツ駅の南のとなりの駅です。
+    x: 848
+    y: 1136
+  - id: cities/paris/paris-jussieu
+    type: Task
+    name: ジュシュー
+    detail: オステルリッツ駅の北西のとなりの駅です。
+    x: 752
+    y: 944
+  - id: cities/paris/paris-edgar-quinet
+    type: Task
+    name: エドガー・キネ
+    detail: モンパルナス駅の東のとなりの駅です。
+    x: 304
+    y: 1072
+  - id: cities/paris/paris-vavin
+    type: Task
+    name: ヴァヴァン
+    detail: モンパルナス駅の北東のとなりの駅です。
+    x: 336
+    y: 1040
+  - id: cities/paris/paris-falguiere
+    type: Task
+    name: ファルギエール
+    detail: モンパルナス駅の西のとなりの駅です。
+    x: 80
+    y: 1008
+  - id: cities/paris/paris-to-lyon
+    type: Task
+    name: ▶ Lyon
+    detail: リヨン駅から、リヨンへ向かう列車が出ます。
+    x: 1056
+    y: 992
+  - id: cities/paris/paris-rive-gauche
+    type: Task
+    name: rive gauche ▼
+    detail: 川の南がわ、左岸という意味です。
+    x: 608
+    y: 800
+  - id: rescue/npc-captain
+    type: Task
+    name: マルゴ隊長
+    detail: よくぞ来てくれた新人レスキュー！フェイクパリの街で火災が発生している。街角の小火からセーヌ川の向こうまで、消火活動をお願いするよ！
+    tx: 24
+    ty: 5
+  - id: rescue/npc-dispatcher
+    type: Task
+    name: 通信士エミール
+    detail: 司令室からの情報電波をキャッチしています！右上のコンパス🧭を見れば、最も近い火災への方向と距離が一目で分かりますよ。
+    tx: 28
+    ty: 7
+  - id: rescue/npc-baker
+    type: Task
+    name: パン職人コレット
+    detail: いらっしゃい！消防活動ご苦労さま！消火活動で手に入れたレスキューメダル🪙で、焼きたてパンや冷却アイテムを補給していってね！
+    tx: 12
+    ty: 7
+  - id: rescue/npc-engineer
+    type: Task
+    name: 水路技師クロード
+    detail: セーヌ川の水路管理はお任せあれ！装備の点検と高圧水タンクの満タン給水💧を今すぐ行おう！
+    tx: 27
+    ty: 24
+  - id: rescue/npc-archivist
+    type: Task
+    name: 記録官ルネ
+    detail: 私は記録官ルネ。消防隊の出動記録をつけている。タンクの残量は確かめた？
+    tx: 21
+    ty: 29
+  - id: rescue/npc-conductor
+    type: Task
+    name: 駅長ベルナール
+    detail: モンパルナス方面の警備を担当しているベルナールだ。左岸の奥地に最大級の大火災インフェルノ🌋が発生しているとの報告がある！
+    tx: 5
+    ty: 33
+  - id: rescue/hydrant-nord
+    type: Task
+    name: 北駅給水栓
+    detail: 北駅前の高圧消火栓だ。タンクの水路弁を開いて満タンまで急速補給した！
+    tx: 22
+    ty: 5
+  - id: rescue/hydrant-ouest
+    type: Task
+    name: 西区給水栓
+    detail: サン・ラザール西区の消火栓だ。清涼な水でタンクを満タンまで補給した！
+    tx: 12
+    ty: 9
+  - id: rescue/hydrant-seine
+    type: Task
+    name: セーヌ給水ポンプ
+    detail: セーヌ川の直接吸水ポンプだ。豊かな水流でタンクと活力を満タンまで補給した！
+    tx: 28
+    ty: 30
+  - id: rescue/hydrant-sud
+    type: Task
+    name: 左岸給水栓
+    detail: 左岸南部の消火栓だ。長距離遠征に備えて水タンクを満タンまで補給した！
+    tx: 15
+    ty: 33
+  - id: rescue/drop-capsule
+    type: Task
+    name: 消火カプセル
+    detail: 携帯用の高圧水カプセル。水タンクを28回復する。
+    tx: 24
+    ty: 6
+  - id: item/rescue/drop-capsule
+    type: Resource
+    name: 消火カプセル
+    usage: 消費
+  - id: rescue/drop-croissant
+    type: Task
+    name: 焼きたてクロワッサン
+    detail: 香ばしいクロワッサン。HPを20、水タンクを12回復する。
+    tx: 16
+    ty: 6
+  - id: item/rescue/drop-croissant
+    type: Resource
+    name: 焼きたてクロワッサン
+    usage: 消費
+  - id: rescue/drop-cryo
+    type: Task
+    name: 瞬間冷却ジェル弾
+    detail: 急速冷凍ジェル。消火活動で炎に大ダメージを与える。
+    tx: 30
+    ty: 9
+  - id: item/rescue/drop-cryo
+    type: Resource
+    name: 瞬間冷却ジェル弾
+    usage: 消費・火災現場専用
+  - id: rescue/drop-baguette
+    type: Task
+    name: パリジャン・バゲット
+    detail: パリ伝統の堅焼きバゲット。HPを24、水タンクを16回復する。
+    tx: 25
+    ty: 29
+  - id: item/rescue/drop-baguette
+    type: Resource
+    name: パリジャン・バゲット
+    usage: 消費
+  - id: rescue/drop-thermal
+    type: Task
+    name: サーマル冷却アンプル
+    detail: 医療用サーマルアンプル。HPを10、水タンクを36回復する。
+    tx: 13
+    ty: 31
+  - id: item/rescue/drop-thermal
+    type: Resource
+    name: サーマル冷却アンプル
+    usage: 消費
+  - id: rescue/chest-nozzle
+    type: Task
+    name: 流体ターボノズル
+    detail: 放水水流を加速する特製ノズル。放水威力+5。
+    tx: 23
+    ty: 2
+  - id: item/rescue/chest-nozzle
+    type: Resource
+    name: 流体ターボノズル
+    usage: 装備
+  - id: rescue/chest-suit
+    type: Task
+    name: 耐熱ヒーロースーツ
+    detail: 高熱を反射するアラミド繊維スーツ。耐熱シールド+4、最大HP+14。
+    tx: 6
+    ty: 8
+  - id: item/rescue/chest-suit
+    type: Resource
+    name: 耐熱ヒーロースーツ
+    usage: 装備
+  - id: rescue/chest-tank
+    type: Task
+    name: セーヌ大容量タンク
+    detail: 大容量の加圧水タンク。最大水容量+32。
+    tx: 32
+    ty: 24
+  - id: item/rescue/chest-tank
+    type: Resource
+    name: セーヌ大容量タンク
+    usage: 装備
+  - id: rescue/chest-helm
+    type: Task
+    name: 黄金の消防ヘルメット
+    detail: 名誉消防士の黄金ヘルメット。威力+6、シールド+4、HP+12、水+20。
+    tx: 25
+    ty: 33
+  - id: item/rescue/chest-helm
+    type: Resource
+    name: 黄金の消防ヘルメット
+    usage: 装備
+  - id: guard/rescue/chest-helm
+    type: Condition
+    name: 鎮火 3件以上
+  - id: rescue/fire-0
+    type: Task
+    name: 小火スパーク
+    tx: 0
+    ty: 0
+    heat: 10
+  - id: rescue/fire-1
+    type: Task
+    name: 小火スパーク
+    tx: 14
+    ty: 3
+    heat: 10
+  - id: rescue/fire-2
+    type: Task
+    name: 小火スパーク
+    tx: 20
+    ty: 4
+    heat: 10
+  - id: rescue/fire-3
+    type: Task
+    name: 小火スパーク
+    tx: 25
+    ty: 2
+    heat: 10
+  - id: rescue/fire-4
+    type: Task
+    name: 小火スパーク
+    tx: 33
+    ty: 6
+    heat: 10
+  - id: rescue/fire-5
+    type: Task
+    name: 小火スパーク
+    tx: 0
+    ty: 9
+    heat: 10
+  - id: rescue/fire-6
+    type: Task
+    name: 小火スパーク
+    tx: 14
+    ty: 8
+    heat: 10
+  - id: rescue/fire-7
+    type: Task
+    name: 延焼ブレイズ
+    tx: 16
+    ty: 11
+    heat: 22
+  - id: rescue/fire-8
+    type: Task
+    name: 小火スパーク
+    tx: 29
+    ty: 12
+    heat: 10
+  - id: rescue/fire-9
+    type: Task
+    name: 小火スパーク
+    tx: 34
+    ty: 11
+    heat: 10
+  - id: rescue/fire-10
+    type: Task
+    name: 小火スパーク
+    tx: 6
+    ty: 20
+    heat: 10
+  - id: rescue/fire-11
+    type: Task
+    name: 小火スパーク
+    tx: 9
+    ty: 19
+    heat: 10
+  - id: rescue/fire-12
+    type: Task
+    name: 小火スパーク
+    tx: 19
+    ty: 19
+    heat: 10
+  - id: rescue/fire-13
+    type: Task
+    name: 小火スパーク
+    tx: 30
+    ty: 22
+    heat: 10
+  - id: rescue/fire-14
+    type: Task
+    name: 延焼ブレイズ
+    tx: 33
+    ty: 20
+    heat: 22
+  - id: rescue/fire-15
+    type: Task
+    name: 小火スパーク
+    tx: 4
+    ty: 24
+    heat: 10
+  - id: rescue/fire-16
+    type: Task
+    name: 小火スパーク
+    tx: 8
+    ty: 26
+    heat: 10
+  - id: rescue/fire-17
+    type: Task
+    name: 大火災インフェルノ
+    tx: 21
+    ty: 31
+    heat: 42
+  - id: rescue/fire-18
+    type: Task
+    name: 小火スパーク
+    tx: 31
+    ty: 26
+    heat: 10
+  - id: rescue/fire-19
+    type: Task
+    name: 小火スパーク
+    tx: 35
+    ty: 29
+    heat: 10
+  - id: rescue/fire-20
+    type: Task
+    name: 延焼ブレイズ
+    tx: 7
+    ty: 36
+    heat: 22
+  - id: rescue/fire-21
+    type: Task
+    name: 小火スパーク
+    tx: 12
+    ty: 35
+    heat: 10
+  - id: rescue/fire-22
+    type: Task
+    name: 小火スパーク
+    tx: 19
+    ty: 34
+    heat: 10
+  - id: rescue/fire-23
+    type: Task
+    name: 小火スパーク
+    tx: 28
+    ty: 37
+    heat: 10
+  - id: rescue/fire-24
+    type: Task
+    name: 延焼ブレイズ
+    tx: 33
+    ty: 34
+    heat: 22
+  - id: survey/team-1
+    type: Task
+    name: 第1班を派遣
+    detail: 未調査の1地点を報告し、経験値+5。
+  - id: wisdom/survey/team-1
+    type: Condition
+    name: かしこさ8以上
+    minimum: 8
+    attribute: wisdom
+  - id: survey/team-2
+    type: Task
+    name: 第2班を派遣
+    detail: 未調査の1地点を報告し、経験値+5。
+  - id: wisdom/survey/team-2
+    type: Condition
+    name: かしこさ10以上
+    minimum: 10
+    attribute: wisdom
+  - id: survey/team-3
+    type: Task
+    name: 第3班を派遣
+    detail: 未調査の1地点を報告し、経験値+5。
+  - id: wisdom/survey/team-3
+    type: Condition
+    name: かしこさ14以上
+    minimum: 14
+    attribute: wisdom
+  - id: quest/talk-arthur
+    type: Goal
+    name: 名探偵のオリエンテーション
+    detail: 探偵アーサーに話を聞く
+  - id: condition/talk-arthur
+    type: Condition
+    name: talk
+    minimum: 1
+    target: london-rl-npc-arthur
+  - id: quest/q-dragon-dragoon
+    type: Goal
+    name: 蒼き守護竜との出会い
+    detail: テムズの橋にいるドラグーンと心を通わせる
+  - id: condition/q-dragon-dragoon
+    type: Condition
+    name: dragon
+    minimum: 1
+    target: london-rl-dragon-dragoon
+  - id: quest/care-dragon
+    type: Goal
+    name: 龍とのふれあい
+    detail: 龍を1頭見つけてお世話する
+  - id: condition/care-dragon
+    type: Condition
+    name: care
+    minimum: 1
+    target: null
+  - id: quest/master-bond
+    type: Goal
+    name: 心を通わせし者
+    detail: いずれかの龍との絆を最大にする
+  - id: condition/master-bond
+    type: Condition
+    name: bond
+    minimum: 1
+    target: null
+  - id: quest/all-dragons
+    type: Goal
+    name: すべての守護龍の発見
+    detail: ロンドンの守護龍をすべて見つける
+  - id: condition/all-dragons
+    type: Condition
+    name: dragon
+    minimum: 6
+    target: null
+  - id: quest/collect-drops
+    type: Goal
+    name: ロンドンの落とし物拾い
+    detail: 道具を3つ拾う
+  - id: condition/collect-drops
+    type: Condition
+    name: drop
+    minimum: 3
+    target: null
+  - id: quest/defeat-clock
+    type: Goal
+    name: 時計塔の番兵討伐
+    detail: 番兵を倒す
+  - id: condition/defeat-clock
+    type: Condition
+    name: boss
+    minimum: 1
+    target: london-rl-enemy-clock-golem
+  - id: quest/cecil-quiz
+    type: Goal
+    name: 守護龍の観察記録
+    detail: 異なる守護龍を2頭見つける
+  - id: condition/cecil-quiz
+    type: Condition
+    name: dragon
+    minimum: 2
+    target: null
+  - id: buy/tea
+    type: Task
+    name: ベルモント・ロイヤルティーを購入
+    detail: 心安らぐ英国紅茶。龍のおやつにも最適
+  - id: price/buy/tea
+    type: Condition
+    name: 18G以上
+  - id: buy/scone
+    type: Task
+    name: 自家製焼きたてスコーンを購入
+    detail: 外サクサク中ふわふわ。龍の絆を深める
+  - id: price/buy/scone
+    type: Condition
+    name: 22G以上
+  - id: buy/potion
+    type: Task
+    name: ロンドン薬草酒を購入
+    detail: 伝統的なハーブ酒。HPを35回復する
+  - id: price/buy/potion
+    type: Condition
+    name: 25G以上
+  - id: quest/q-talk-captain
+    type: Goal
+    name: マルゴ隊長へ着任報告
+    detail: "マルゴ隊長(24, 5)に話しかけて消火任務の説明を受ける。"
+  - id: condition/q-talk-captain
+    type: Condition
+    name: talk
+    minimum: 1
+    target: npc-captain
+  - id: quest/q-first-fire
+    type: Goal
+    name: 初めての消火活動
+    detail: フェイクパリの火災を1箇所鎮火する。村で手に入る癒しの水で消しても達成。
+  - id: condition/q-first-fire
+    type: Condition
+    name: fire
+    minimum: 1
+    target: null
+  - id: quest/q-three-fires
+    type: Goal
+    name: 街角の火災鎮圧
+    detail: 火災を3箇所以上消火してヘルメット宝箱の封印を解く。
+  - id: condition/q-three-fires
+    type: Condition
+    name: fire
+    minimum: 3
+    target: null
+  - id: quest/q-find-drop
+    type: Goal
+    name: 消火道具の拾得
+    detail: 路上に落ちている消火カプセルやパンを拾って道具箱に入れる。
+  - id: condition/q-find-drop
+    type: Condition
+    name: drop
+    minimum: 1
+    target: null
+  - id: quest/q-open-chest
+    type: Goal
+    name: 消防装備の獲得
+    detail: 街の宝箱を開けて放水ノズルや耐熱スーツを装備する。
+  - id: condition/q-open-chest
+    type: Condition
+    name: chest
+    minimum: 1
+    target: null
+  - id: quest/q-hydrant-refill
+    type: Goal
+    name: 消火栓で急速補給
+    detail: 街の給水栓やセーヌ水路で水タンクを満タンにする。
+  - id: condition/q-hydrant-refill
+    type: Condition
+    name: refill
+    minimum: 1
+    target: null
+  - id: quest/q-solve-quiz
+    type: Goal
+    name: 巡回隊の補給
+    detail: 消火で水を使ったあと、消火栓か給水所でタンクを補充する。
+  - id: condition/q-solve-quiz
+    type: Condition
+    name: replenish
+    minimum: 1
+    target: null
+  - id: quest/q-boss-inferno
+    type: Goal
+    name: 大火災インフェルノ鎮火
+    detail: "左岸奥地の大火災インフェルノ(21, 31)を完全鎮圧する！"
+  - id: condition/q-boss-inferno
+    type: Condition
+    name: boss_fire
+    minimum: 1
+    target: null
+  - id: buy/shop-croissant
+    type: Task
+    name: 焼きたてクロワッサンを購入
+    detail: "香ばしいクロワッサン。HP+22, 水+14。"
+  - id: price/buy/shop-croissant
+    type: Condition
+    name: 10メダル以上
+  - id: buy/shop-water
+    type: Task
+    name: 高圧消火ボンベを購入
+    detail: 加圧消火ボンベ。水タンク+32。
+  - id: price/buy/shop-water
+    type: Condition
+    name: 12メダル以上
+  - id: buy/shop-cryo
+    type: Task
+    name: 液体窒素クール弾を購入
+    detail: 瞬時に大熱を奪う冷却弾。炎に30ダメージ。
+  - id: price/buy/shop-cryo
+    type: Condition
+    name: 18メダル以上
+  - id: fact/0
+    type: Claim
+    name: 竜の巻物 → 呼べる → ドラゴン
+    detail: ロンドンで初めてドラゴンをなでると竜の巻物を受け取る。旅先でも同じドラゴンを呼べる。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2571"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2571"
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2604"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2604"
+  - id: fact/1
+    type: Claim
+    name: 探索の巻物 → 発見対象 → 未取得のどうぐ
+    detail: 移動中は同じ階の6マス以内にある未取得のどうぐが3秒間光ります。何度でも使えます。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/904cff96506cb6b8d8e2afeaeb171d0da63f41eb/scripts/world.py#L2280-L2287"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/904cff96506cb6b8d8e2afeaeb171d0da63f41eb/scripts/world.py#L2280-L2287"
+  - id: fact/2
+    type: Claim
+    name: 探索の巻物 → 発見対象 → やくそう
+    detail: 戦闘中は1ターン使い、30%の確率でやくそうを1個拾います。何度でも使えます。
+  - id: fact/3
+    type: Claim
+    name: 竜の巻物 → 攻撃対象 → 敵
+    detail: 戦闘中はドラゴンが敵1体を攻撃する。巻物は何度でも使える。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py#L2925"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py#L2925"
+  - id: fact/4
+    type: Claim
+    name: 昼ヶ丘 → 産物 → サツマイモ
+    detail: 昼ヶ丘でサツマイモが育つ。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3322"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3322"
+  - id: fact/5
+    type: Claim
+    name: ドラゴン → 好物 → サツマイモ
+    detail: 昼ヶ丘のいもを焼くと、リバースロンドンの木の看板の陰から鼻先がのぞくんだって。ドラゴンもあの甘い匂いが好きみたいだよ。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3302"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3302"
+  - id: fact/6
+    type: Claim
+    name: ドラゴン → 現れる → 木の看板
+    detail: 木の看板の陰にドラゴンがいるらしい。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2580"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2580"
+  - id: fact/7
+    type: Claim
+    name: 木の看板 → 所在地 → リバースロンドン
+    detail: ロンドンには nogard と書かれた木の看板がある。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3259"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3259"
+  - id: fact/8
+    type: Claim
+    name: 癒しの水 → 消す → 火
+    detail: 癒しの水は正面の火を一つ消す。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2540"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2540"
+  - id: fact/9
+    type: Claim
+    name: 火 → 所在地 → パリ
+    detail: パリでは村で拾った水を火に使える。
+  - id: fact/10
+    type: Claim
+    name: 癒しの水 → 回復 → MP
+    detail: 人に使うとMPを10回復する。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3482"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3482"
+  - id: fact/11
+    type: Claim
+    name: 設定 → 保存形式 → 復活の呪文
+    detail: 冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。
+  - id: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246"
+  - id: "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"
+    type: Evidence
+    name: "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"
+edges[539]{source,kind,target}:
+  guide,explains,"#world"
+  guide,explains,"#school"
+  guide,explains,"#nagoya"
+  guide,explains,"#tokyo"
+  guide,explains,"#osaka"
+  guide,explains,"#london"
+  guide,explains,"#paris"
+  "#world",contains,overworld/meadow
+  overworld/meadow,offers,actor/overworld/meadow/meadow-cat
+  overworld/meadow,offers,actor/overworld/meadow/meadow-dog
+  overworld/meadow,offers,actor/overworld/meadow/meadow-bird
+  overworld/meadow,offers,overworld/meadow/meadow-town
+  overworld/meadow,offers,overworld/meadow/meadow-landmark
+  overworld/meadow,offers,overworld/meadow/meadow-hirugaoka
+  overworld/meadow/meadow-hirugaoka,provides,item/overworld/meadow/meadow-hirugaoka
+  overworld/meadow,offers,overworld/meadow/meadow-npc-cat
+  overworld/meadow,offers,overworld/meadow/meadow-npc-elder
+  overworld/meadow,offers,overworld/meadow/meadow-npc-smith
+  overworld/meadow,offers,overworld/meadow/meadow-npc-researcher
+  overworld/meadow,offers,overworld/meadow/meadow-npc-fountain
+  overworld/meadow,offers,overworld/meadow/meadow-npc-monument
+  overworld/meadow,offers,overworld/meadow/meadow-drop-herb
+  overworld/meadow/meadow-drop-herb,provides,item/overworld/meadow/meadow-drop-herb
+  overworld/meadow,offers,overworld/meadow/meadow-drop-mana
+  overworld/meadow/meadow-drop-mana,provides,item/overworld/meadow/meadow-drop-mana
+  overworld/meadow,offers,overworld/meadow/meadow-drop-scroll
+  overworld/meadow/meadow-drop-scroll,provides,item/overworld/meadow/meadow-drop-scroll
+  overworld/meadow,offers,overworld/meadow/meadow-chest-sword
+  overworld/meadow/meadow-chest-sword,provides,item/overworld/meadow/meadow-chest-sword
+  overworld/meadow,offers,overworld/meadow/meadow-chest-shield
+  overworld/meadow/meadow-chest-shield,provides,item/overworld/meadow/meadow-chest-shield
+  overworld/meadow,offers,overworld/meadow/meadow-chest-charm
+  overworld/meadow/meadow-chest-charm,provides,item/overworld/meadow/meadow-chest-charm
+  overworld/meadow/meadow-chest-charm,guarded_by,guard/overworld/meadow/meadow-chest-charm
+  overworld/meadow,offers,overworld/meadow/meadow-enemy-slime
+  overworld/meadow/meadow-enemy-slime,offers,enemy/overworld/meadow/meadow-enemy-slime
+  overworld/meadow,offers,overworld/meadow/meadow-enemy-bat
+  overworld/meadow/meadow-enemy-bat,offers,enemy/overworld/meadow/meadow-enemy-bat
+  overworld/meadow,offers,overworld/meadow/meadow-enemy-golem
+  overworld/meadow/meadow-enemy-golem,offers,enemy/overworld/meadow/meadow-enemy-golem
+  "#world",contains,overworld/forest
+  overworld/forest,offers,overworld/forest/forest-town
+  overworld/forest,offers,overworld/forest/forest-landmark
+  overworld/forest,offers,overworld/forest/forest-chest-cloak
+  overworld/forest/forest-chest-cloak,provides,item/overworld/forest/forest-chest-cloak
+  overworld/forest,offers,overworld/forest/forest-enemy-ent
+  overworld/forest/forest-enemy-ent,offers,enemy/overworld/forest/forest-enemy-ent
+  "#world",contains,overworld/mountain
+  overworld/mountain,offers,overworld/mountain/mountain-town
+  overworld/mountain,offers,overworld/mountain/mountain-landmark
+  overworld/mountain,offers,overworld/mountain/mountain-chest-pick
+  overworld/mountain/mountain-chest-pick,provides,item/overworld/mountain/mountain-chest-pick
+  overworld/mountain,offers,overworld/mountain/mountain-enemy-gargoyle
+  overworld/mountain/mountain-enemy-gargoyle,offers,enemy/overworld/mountain/mountain-enemy-gargoyle
+  "#world",contains,overworld/desert
+  overworld/desert,offers,overworld/desert/desert-town
+  overworld/desert,offers,overworld/desert/desert-landmark
+  overworld/desert,offers,overworld/desert/desert-drop-elixir
+  overworld/desert/desert-drop-elixir,provides,item/overworld/desert/desert-drop-elixir
+  overworld/desert,offers,overworld/desert/desert-enemy-scorpion
+  overworld/desert/desert-enemy-scorpion,offers,enemy/overworld/desert/desert-enemy-scorpion
+  "#world",contains,overworld/coast
+  overworld/coast,offers,overworld/coast/coast-town
+  overworld/coast,offers,overworld/coast/coast-landmark
+  overworld/coast,offers,overworld/coast/coast-chest-compass
+  overworld/coast/coast-chest-compass,provides,item/overworld/coast/coast-chest-compass
+  overworld/coast,offers,overworld/coast/coast-enemy-kraken
+  overworld/coast/coast-enemy-kraken,offers,enemy/overworld/coast/coast-enemy-kraken
+  "#world",contains,overworld/castle
+  overworld/castle,offers,overworld/castle/castle-town
+  overworld/castle,offers,overworld/castle/castle-landmark
+  overworld/castle,offers,overworld/castle/castle-chest-crown
+  overworld/castle/castle-chest-crown,provides,item/overworld/castle/castle-chest-crown
+  overworld/castle,offers,overworld/castle/castle-enemy-daemon
+  overworld/castle/castle-enemy-daemon,offers,enemy/overworld/castle/castle-enemy-daemon
+  "#world",contains,overworld/real
+  overworld/real,offers,overworld/real/real-gate
+  "#world",offers,learn/bug-buster
+  learn/bug-buster,guarded_by,wisdom/learn/bug-buster
+  "#world",offers,learn/pswb-heal
+  learn/pswb-heal,guarded_by,wisdom/learn/pswb-heal
+  "#world",offers,quest/talk-cat
+  quest/talk-cat,completed_when,condition/talk-cat
+  "#world",offers,quest/find-drops
+  quest/find-drops,completed_when,condition/find-drops
+  "#world",offers,quest/open-chests
+  quest/open-chests,completed_when,condition/open-chests
+  "#world",offers,quest/first-battle
+  quest/first-battle,completed_when,condition/first-battle
+  "#world",offers,quest/pass-quizzes
+  quest/pass-quizzes,completed_when,condition/pass-quizzes
+  "#world",offers,quest/defeat-golem
+  quest/defeat-golem,completed_when,condition/defeat-golem
+  "#world",offers,quest/visit-lands
+  quest/visit-lands,completed_when,condition/visit-lands
+  "#world",offers,buy/pot
+  buy/pot,guarded_by,price/buy/pot
+  "#world",offers,buy/ether
+  buy/ether,guarded_by,price/buy/ether
+  "#world",offers,buy/dango
+  buy/dango,guarded_by,price/buy/dango
+  "#school",contains,school/classroom
+  school/classroom,offers,school/classroom/classroom-board
+  school/classroom,offers,school/classroom/classroom-teacher
+  school/classroom,offers,school/classroom/classroom-door
+  school/classroom,offers,school/classroom/classroom-mate
+  school/classroom,offers,school/classroom/classroom-note
+  school/classroom/classroom-note,provides,item/school/classroom/classroom-note
+  school/classroom,offers,school/classroom/classroom-key
+  school/classroom/classroom-key,provides,item/school/classroom/classroom-key
+  school/classroom,offers,school/classroom/classroom-chest
+  school/classroom/classroom-chest,provides,item/school/classroom/classroom-chest
+  "#school",contains,school/yard
+  school/yard,offers,actor/school/yard/kid
+  school/yard,offers,actor/school/yard/dog
+  school/yard,offers,actor/school/yard/bird
+  school/yard,offers,school/yard/bar
+  school/yard,offers,school/yard/flowers
+  school/yard,offers,school/yard/yard-stopwatch
+  school/yard/yard-stopwatch,provides,item/school/yard/yard-stopwatch
+  school/yard,offers,school/yard/yard-chest
+  school/yard/yard-chest,provides,item/school/yard/yard-chest
+  "#school",contains,school/lab
+  school/lab,offers,school/lab/lab-scientist
+  school/lab,offers,school/lab/lab-dna-card
+  school/lab/lab-dna-card,provides,item/school/lab/lab-dna-card
+  school/lab,offers,school/lab/lab-bio-chest
+  school/lab/lab-bio-chest,provides,item/school/lab/lab-bio-chest
+  school/lab,offers,school/lab/lab-flow-chest
+  school/lab/lab-flow-chest,provides,item/school/lab/lab-flow-chest
+  "#school",contains,school/library
+  school/library,offers,school/library/lib-owl
+  school/library,offers,school/library/lib-bookmark
+  school/library/lib-bookmark,provides,item/school/library/lib-bookmark
+  school/library,offers,school/library/lib-onto-chest
+  school/library/lib-onto-chest,provides,item/school/library/lib-onto-chest
+  school/library,offers,school/library/lib-sjis-chest
+  school/library/lib-sjis-chest,provides,item/school/library/lib-sjis-chest
+  "#school",contains,school/computer-lab
+  school/computer-lab,offers,school/computer-lab/comp-guide
+  school/computer-lab,offers,school/computer-lab/comp-oneliner
+  school/computer-lab/comp-oneliner,provides,item/school/computer-lab/comp-oneliner
+  school/computer-lab,offers,school/computer-lab/comp-sec-chest
+  school/computer-lab/comp-sec-chest,provides,item/school/computer-lab/comp-sec-chest
+  school/computer-lab,offers,school/computer-lab/comp-grad-chest
+  school/computer-lab/comp-grad-chest,provides,item/school/computer-lab/comp-grad-chest
+  "#nagoya",contains,nagoya/nagoya-map
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-station
+  nagoya/nagoya-map/nagoya-station,offers,enemy/nagoya/nagoya-map/nagoya-station
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-meieki-sky
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-dome
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-farm-ballpark
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-aeon-mall
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-castle
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-kinshachi
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-tv-tower
+  nagoya/nagoya-map/nagoya-tv-tower,offers,enemy/nagoya/nagoya-map/nagoya-tv-tower
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-oasis21
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-hisaya
+  nagoya/nagoya-map/nagoya-hisaya,offers,enemy/nagoya/nagoya-map/nagoya-hisaya
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-osu-gate
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-osu-arcade
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-shikemichi
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-kinshachi-yokocho
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-higashiyama
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-port
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-noritake
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-atsuta-forest
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-npc-ouendan
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-npc-boy
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-npc-cafe
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-npc-craftsman
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-npc-grandpa
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-drop-megaphone
+  nagoya/nagoya-map/nagoya-drop-megaphone,provides,item/nagoya/nagoya-map/nagoya-drop-megaphone
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-drop-toast
+  nagoya/nagoya-map/nagoya-drop-toast,provides,item/nagoya/nagoya-map/nagoya-drop-toast
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-drop-wings
+  nagoya/nagoya-map/nagoya-drop-wings,provides,item/nagoya/nagoya-map/nagoya-drop-wings
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-drop-ball
+  nagoya/nagoya-map/nagoya-drop-ball,provides,item/nagoya/nagoya-map/nagoya-drop-ball
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-drop-trash
+  nagoya/nagoya-map/nagoya-drop-trash,provides,item/nagoya/nagoya-map/nagoya-drop-trash
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-chest-uniform
+  nagoya/nagoya-map/nagoya-chest-uniform,guarded_by,guard/nagoya/nagoya-map/nagoya-chest-uniform
+  nagoya/nagoya-map/nagoya-chest-uniform,provides,item/nagoya/nagoya-map/nagoya-chest-uniform
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-chest-bat
+  nagoya/nagoya-map/nagoya-chest-bat,guarded_by,guard/nagoya/nagoya-map/nagoya-chest-bat
+  nagoya/nagoya-map/nagoya-chest-bat,provides,item/nagoya/nagoya-map/nagoya-chest-bat
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-chest-mitt
+  nagoya/nagoya-map/nagoya-chest-mitt,guarded_by,guard/nagoya/nagoya-map/nagoya-chest-mitt
+  nagoya/nagoya-map/nagoya-chest-mitt,provides,item/nagoya/nagoya-map/nagoya-chest-mitt
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-chest-flag
+  nagoya/nagoya-map/nagoya-chest-flag,guarded_by,guard/nagoya/nagoya-map/nagoya-chest-flag
+  nagoya/nagoya-map/nagoya-chest-flag,provides,item/nagoya/nagoya-map/nagoya-chest-flag
+  nagoya/nagoya-map,offers,nagoya/nagoya-map/nagoya-portal
+  "#nagoya",contains,nagoya/nagoya-city
+  nagoya/nagoya-city,offers,nagoya/nagoya-city/nagoya-city-meieki
+  nagoya/nagoya-city,offers,nagoya/nagoya-city/nagoya-city-yanagibashi
+  nagoya/nagoya-city,offers,nagoya/nagoya-city/nagoya-city-fushimi
+  nagoya/nagoya-city,offers,nagoya/nagoya-city/nagoya-city-sakae
+  nagoya/nagoya-city,offers,nagoya/nagoya-city/nagoya-city-osu
+  "#nagoya",offers,event/cheer-call
+  event/cheer-call,offers,heal/event/cheer-call
+  heal/event/cheer-call,guarded_by,stamina/heal/event/cheer-call
+  heal/event/cheer-call,guarded_by,hp/heal/event/cheer-call
+  "#nagoya",offers,event/dome-sponsor
+  event/dome-sponsor,guarded_by,cost/event/dome-sponsor
+  event/dome-sponsor,offers,heal/event/dome-sponsor
+  heal/event/dome-sponsor,guarded_by,stamina/heal/event/dome-sponsor
+  heal/event/dome-sponsor,guarded_by,hp/heal/event/dome-sponsor
+  "#nagoya",offers,quest/q-talk-ryuji
+  quest/q-talk-ryuji,completed_when,condition/q-talk-ryuji
+  "#nagoya",offers,quest/q-get-uniform
+  quest/q-get-uniform,completed_when,condition/q-get-uniform
+  "#nagoya",offers,quest/q-fame-starter
+  quest/q-fame-starter,completed_when,condition/q-fame-starter
+  "#nagoya",offers,quest/q-dome-sponsor
+  quest/q-dome-sponsor,completed_when,condition/q-dome-sponsor
+  "#nagoya",offers,quest/q-mall-shopping
+  quest/q-mall-shopping,completed_when,condition/q-mall-shopping
+  "#nagoya",offers,quest/q-deed-helper
+  quest/q-deed-helper,completed_when,condition/q-deed-helper
+  "#nagoya",offers,quest/q-fame-master
+  quest/q-fame-master,completed_when,condition/q-fame-master
+  "#nagoya",offers,buy/toast
+  buy/toast,guarded_by,price/buy/toast
+  "#nagoya",offers,buy/coffee
+  buy/coffee,guarded_by,price/buy/coffee
+  "#nagoya",offers,buy/wings
+  buy/wings,guarded_by,price/buy/wings
+  "#nagoya",offers,buy/aeon-bento
+  buy/aeon-bento,guarded_by,price/buy/aeon-bento
+  "#nagoya",offers,buy/aeon-towel
+  buy/aeon-towel,guarded_by,price/buy/aeon-towel
+  "#nagoya",offers,buy/aeon-drink
+  buy/aeon-drink,guarded_by,price/buy/aeon-drink
+  "#nagoya",offers,buy/aeon-plush
+  buy/aeon-plush,guarded_by,price/buy/aeon-plush
+  "#nagoya",offers,buy/aeon-tenmusu
+  buy/aeon-tenmusu,guarded_by,price/buy/aeon-tenmusu
+  "#tokyo",contains,cities/tokyo
+  cities/tokyo,offers,actor/cities/tokyo/patrol-car
+  cities/tokyo,offers,actor/cities/tokyo/patrol-dog
+  cities/tokyo,offers,actor/cities/tokyo/city-train
+  cities/tokyo,offers,cities/tokyo/tokyo-marunouchi-c
+  cities/tokyo/tokyo-marunouchi-c,provides,item/cities/tokyo/tokyo-marunouchi-c
+  cities/tokyo,offers,cities/tokyo/tokyo-marunouchi-n
+  cities/tokyo,offers,cities/tokyo/tokyo-marunouchi-s
+  cities/tokyo,offers,cities/tokyo/tokyo-yaesu-c
+  cities/tokyo/tokyo-yaesu-c,provides,item/cities/tokyo/tokyo-yaesu-c
+  cities/tokyo,offers,cities/tokyo/tokyo-yaesu-n
+  cities/tokyo/tokyo-yaesu-n,provides,item/cities/tokyo/tokyo-yaesu-n
+  cities/tokyo,offers,cities/tokyo/tokyo-yaesu-s
+  cities/tokyo,offers,cities/tokyo/tokyo-otemachi
+  cities/tokyo/tokyo-otemachi,provides,item/cities/tokyo/tokyo-otemachi
+  cities/tokyo,offers,cities/tokyo/tokyo-nijubashimae
+  cities/tokyo/tokyo-nijubashimae,provides,item/cities/tokyo/tokyo-nijubashimae
+  cities/tokyo,offers,cities/tokyo/tokyo-yurakucho
+  cities/tokyo/tokyo-yurakucho,provides,item/cities/tokyo/tokyo-yurakucho
+  cities/tokyo,offers,cities/tokyo/tokyo-hibiya
+  cities/tokyo/tokyo-hibiya,provides,item/cities/tokyo/tokyo-hibiya
+  cities/tokyo,offers,cities/tokyo/tokyo-ginza
+  cities/tokyo/tokyo-ginza,provides,item/cities/tokyo/tokyo-ginza
+  cities/tokyo,offers,cities/tokyo/tokyo-ginza-itchome
+  cities/tokyo,offers,cities/tokyo/tokyo-kyobashi
+  cities/tokyo/tokyo-kyobashi,provides,item/cities/tokyo/tokyo-kyobashi
+  cities/tokyo,offers,cities/tokyo/tokyo-nihombashi
+  cities/tokyo/tokyo-nihombashi,provides,item/cities/tokyo/tokyo-nihombashi
+  cities/tokyo,offers,cities/tokyo/tokyo-mitsukoshimae
+  cities/tokyo/tokyo-mitsukoshimae,provides,item/cities/tokyo/tokyo-mitsukoshimae
+  cities/tokyo,offers,cities/tokyo/tokyo-shin-nihombashi
+  cities/tokyo/tokyo-shin-nihombashi,provides,item/cities/tokyo/tokyo-shin-nihombashi
+  cities/tokyo,offers,cities/tokyo/tokyo-kanda
+  cities/tokyo/tokyo-kanda,provides,item/cities/tokyo/tokyo-kanda
+  cities/tokyo,offers,cities/tokyo/tokyo-takebashi
+  cities/tokyo/tokyo-takebashi,provides,item/cities/tokyo/tokyo-takebashi
+  cities/tokyo,offers,cities/tokyo/tokyo-shimbashi
+  cities/tokyo,offers,cities/tokyo/tokyo-concourse
+  cities/tokyo,offers,cities/tokyo/tokyo-north-south
+  "#osaka",contains,cities/osaka
+  cities/osaka,offers,cities/osaka/osaka-shin-osaka
+  cities/osaka,offers,cities/osaka/osaka-osaka-umeda
+  cities/osaka,offers,cities/osaka/osaka-namba
+  cities/osaka,offers,cities/osaka/osaka-abeno
+  cities/osaka,offers,cities/osaka/osaka-kyobashi
+  cities/osaka,offers,cities/osaka/osaka-nishikujo
+  cities/osaka,offers,cities/osaka/osaka-nakatsu
+  cities/osaka,offers,cities/osaka/osaka-minamimorimachi
+  cities/osaka,offers,cities/osaka/osaka-yodoyabashi
+  cities/osaka,offers,cities/osaka/osaka-honmachi
+  cities/osaka,offers,cities/osaka/osaka-shinsaibashi
+  cities/osaka,offers,cities/osaka/osaka-daikokucho
+  cities/osaka,offers,cities/osaka/osaka-morinomiya
+  cities/osaka,offers,cities/osaka/osaka-osakajo-koen
+  cities/osaka,offers,cities/osaka/osaka-tenmabashi
+  cities/osaka,offers,cities/osaka/osaka-tamatsukuri
+  cities/osaka,offers,cities/osaka/osaka-dotonbori-sign
+  cities/osaka,offers,cities/osaka/osaka-semba-sign
+  cities/osaka,see_also,osaka-guide.toon
+  "#london",contains,cities/london
+  cities/london,offers,actor/cities/london/owl
+  cities/london,offers,cities/london/london-kings-cross
+  cities/london,offers,cities/london/london-st-pancras
+  cities/london,offers,cities/london/london-euston
+  cities/london,offers,cities/london/london-paddington
+  cities/london,offers,cities/london/london-marylebone
+  cities/london,offers,cities/london/london-liverpool-street
+  cities/london,offers,cities/london/london-fenchurch-street
+  cities/london,offers,cities/london/london-cannon-street
+  cities/london,offers,cities/london/london-london-bridge
+  cities/london,offers,cities/london/london-blackfriars
+  cities/london,offers,cities/london/london-waterloo
+  cities/london,offers,cities/london/london-charing-cross
+  cities/london,offers,cities/london/london-victoria
+  cities/london,offers,cities/london/london-edgware-road
+  cities/london,offers,cities/london/london-baker-street
+  cities/london,offers,cities/london/london-warren-street
+  cities/london,offers,cities/london/london-angel
+  cities/london,offers,cities/london/london-russell-square
+  cities/london,offers,cities/london/london-farringdon
+  cities/london,offers,cities/london/london-moorgate
+  cities/london,offers,cities/london/london-aldgate
+  cities/london,offers,cities/london/london-tower-hill
+  cities/london,offers,cities/london/london-bank
+  cities/london,offers,cities/london/london-monument
+  cities/london,offers,cities/london/london-borough
+  cities/london,offers,cities/london/london-st-pauls
+  cities/london,offers,cities/london/london-temple
+  cities/london,offers,cities/london/london-southwark
+  cities/london,offers,cities/london/london-lambeth-north
+  cities/london,offers,cities/london/london-embankment
+  cities/london,offers,cities/london/london-westminster
+  cities/london,offers,cities/london/london-green-park
+  cities/london,offers,cities/london/london-pimlico
+  cities/london,offers,cities/london/london-rl-npc-arthur
+  cities/london,offers,cities/london/london-rl-npc-cecil
+  cities/london,offers,cities/london/london-rl-npc-belle
+  cities/london,offers,cities/london/london-rl-npc-fountain
+  cities/london,offers,cities/london/london-rl-npc-merlin
+  cities/london,offers,cities/london/london-rl-drop-feather
+  cities/london/london-rl-drop-feather,provides,item/cities/london/london-rl-drop-feather
+  cities/london,offers,cities/london/london-rl-drop-tea
+  cities/london/london-rl-drop-tea,provides,item/cities/london/london-rl-drop-tea
+  cities/london,offers,cities/london/london-rl-drop-gear
+  cities/london/london-rl-drop-gear,provides,item/cities/london/london-rl-drop-gear
+  cities/london,offers,cities/london/london-rl-drop-scone
+  cities/london/london-rl-drop-scone,provides,item/cities/london/london-rl-drop-scone
+  cities/london,offers,cities/london/london-rl-drop-compass
+  cities/london/london-rl-drop-compass,provides,item/cities/london/london-rl-drop-compass
+  cities/london,offers,cities/london/london-rl-chest-potion
+  cities/london/london-rl-chest-potion,guarded_by,guard/cities/london/london-rl-chest-potion
+  cities/london/london-rl-chest-potion,provides,item/cities/london/london-rl-chest-potion
+  cities/london,offers,cities/london/london-rl-chest-monocle
+  cities/london/london-rl-chest-monocle,guarded_by,guard/cities/london/london-rl-chest-monocle
+  cities/london/london-rl-chest-monocle,provides,item/cities/london/london-rl-chest-monocle
+  cities/london,offers,cities/london/london-rl-chest-boots
+  cities/london/london-rl-chest-boots,guarded_by,guard/cities/london/london-rl-chest-boots
+  cities/london/london-rl-chest-boots,provides,item/cities/london/london-rl-chest-boots
+  cities/london,offers,cities/london/london-rl-chest-lance
+  cities/london/london-rl-chest-lance,guarded_by,guard/cities/london/london-rl-chest-lance
+  cities/london/london-rl-chest-lance,provides,item/cities/london/london-rl-chest-lance
+  cities/london,offers,cities/london/london-rl-dragon-pyth
+  cities/london/london-rl-dragon-pyth,guarded_by,guard/cities/london/london-rl-dragon-pyth
+  cities/london/london-rl-dragon-pyth,provides,item/cities/london/london-rl-dragon-pyth
+  cities/london,offers,cities/london/london-rl-dragon-wing
+  cities/london/london-rl-dragon-wing,guarded_by,guard/cities/london/london-rl-dragon-wing
+  cities/london/london-rl-dragon-wing,provides,item/cities/london/london-rl-dragon-wing
+  cities/london,offers,cities/london/london-rl-dragon-queryu
+  cities/london/london-rl-dragon-queryu,guarded_by,guard/cities/london/london-rl-dragon-queryu
+  cities/london/london-rl-dragon-queryu,provides,item/cities/london/london-rl-dragon-queryu
+  cities/london,offers,cities/london/london-rl-dragon-cachere
+  cities/london/london-rl-dragon-cachere,guarded_by,guard/cities/london/london-rl-dragon-cachere
+  cities/london/london-rl-dragon-cachere,provides,item/cities/london/london-rl-dragon-cachere
+  cities/london,offers,cities/london/london-rl-dragon-dragoon
+  cities/london/london-rl-dragon-dragoon,guarded_by,guard/cities/london/london-rl-dragon-dragoon
+  cities/london/london-rl-dragon-dragoon,provides,item/cities/london/london-rl-dragon-dragoon
+  cities/london,offers,cities/london/london-rl-dragon-nogard
+  cities/london/london-rl-dragon-nogard,guarded_by,guard/cities/london/london-rl-dragon-nogard
+  cities/london/london-rl-dragon-nogard,provides,item/cities/london/london-rl-dragon-nogard
+  cities/london,offers,cities/london/london-rl-enemy-fog-wolf
+  cities/london/london-rl-enemy-fog-wolf,offers,enemy/cities/london/london-rl-enemy-fog-wolf
+  cities/london,offers,cities/london/london-rl-enemy-clock-golem
+  cities/london/london-rl-enemy-clock-golem,offers,enemy/cities/london/london-rl-enemy-clock-golem
+  cities/london,offers,cities/london/london-nogard
+  cities/london,offers,cities/london/london-mind-the-gap
+  cities/london,offers,cities/london/london-platform
+  "#paris",contains,cities/paris
+  cities/paris,offers,cities/paris/paris-gare-du-nord
+  cities/paris,offers,cities/paris/paris-gare-de-lest
+  cities/paris,offers,cities/paris/paris-saint-lazare
+  cities/paris,offers,cities/paris/paris-gare-de-lyon
+  cities/paris,offers,cities/paris/paris-austerlitz
+  cities/paris,offers,cities/paris/paris-montparnasse
+  cities/paris,offers,cities/paris/paris-poissonniere
+  cities/paris,offers,cities/paris/paris-barbes
+  cities/paris,offers,cities/paris/paris-chateau-deau
+  cities/paris,offers,cities/paris/paris-louis-blanc
+  cities/paris,offers,cities/paris/paris-havre-caumartin
+  cities/paris,offers,cities/paris/paris-europe
+  cities/paris,offers,cities/paris/paris-bastille
+  cities/paris,offers,cities/paris/paris-quai-de-la-rapee
+  cities/paris,offers,cities/paris/paris-saint-marcel
+  cities/paris,offers,cities/paris/paris-jussieu
+  cities/paris,offers,cities/paris/paris-edgar-quinet
+  cities/paris,offers,cities/paris/paris-vavin
+  cities/paris,offers,cities/paris/paris-falguiere
+  cities/paris,offers,cities/paris/paris-to-lyon
+  cities/paris,offers,cities/paris/paris-rive-gauche
+  cities/paris,offers,rescue/npc-captain
+  cities/paris,offers,rescue/npc-dispatcher
+  cities/paris,offers,rescue/npc-baker
+  cities/paris,offers,rescue/npc-engineer
+  cities/paris,offers,rescue/npc-archivist
+  cities/paris,offers,rescue/npc-conductor
+  cities/paris,offers,rescue/hydrant-nord
+  cities/paris,offers,rescue/hydrant-ouest
+  cities/paris,offers,rescue/hydrant-seine
+  cities/paris,offers,rescue/hydrant-sud
+  cities/paris,offers,rescue/drop-capsule
+  rescue/drop-capsule,provides,item/rescue/drop-capsule
+  cities/paris,offers,rescue/drop-croissant
+  rescue/drop-croissant,provides,item/rescue/drop-croissant
+  cities/paris,offers,rescue/drop-cryo
+  rescue/drop-cryo,provides,item/rescue/drop-cryo
+  cities/paris,offers,rescue/drop-baguette
+  rescue/drop-baguette,provides,item/rescue/drop-baguette
+  cities/paris,offers,rescue/drop-thermal
+  rescue/drop-thermal,provides,item/rescue/drop-thermal
+  cities/paris,offers,rescue/chest-nozzle
+  rescue/chest-nozzle,provides,item/rescue/chest-nozzle
+  cities/paris,offers,rescue/chest-suit
+  rescue/chest-suit,provides,item/rescue/chest-suit
+  cities/paris,offers,rescue/chest-tank
+  rescue/chest-tank,provides,item/rescue/chest-tank
+  cities/paris,offers,rescue/chest-helm
+  rescue/chest-helm,provides,item/rescue/chest-helm
+  rescue/chest-helm,guarded_by,guard/rescue/chest-helm
+  cities/paris,offers,rescue/fire-0
+  cities/paris,offers,rescue/fire-1
+  cities/paris,offers,rescue/fire-2
+  cities/paris,offers,rescue/fire-3
+  cities/paris,offers,rescue/fire-4
+  cities/paris,offers,rescue/fire-5
+  cities/paris,offers,rescue/fire-6
+  cities/paris,offers,rescue/fire-7
+  cities/paris,offers,rescue/fire-8
+  cities/paris,offers,rescue/fire-9
+  cities/paris,offers,rescue/fire-10
+  cities/paris,offers,rescue/fire-11
+  cities/paris,offers,rescue/fire-12
+  cities/paris,offers,rescue/fire-13
+  cities/paris,offers,rescue/fire-14
+  cities/paris,offers,rescue/fire-15
+  cities/paris,offers,rescue/fire-16
+  cities/paris,offers,rescue/fire-17
+  cities/paris,offers,rescue/fire-18
+  cities/paris,offers,rescue/fire-19
+  cities/paris,offers,rescue/fire-20
+  cities/paris,offers,rescue/fire-21
+  cities/paris,offers,rescue/fire-22
+  cities/paris,offers,rescue/fire-23
+  cities/paris,offers,rescue/fire-24
+  "#tokyo",offers,survey/team-1
+  survey/team-1,guarded_by,wisdom/survey/team-1
+  "#tokyo",offers,survey/team-2
+  survey/team-2,guarded_by,wisdom/survey/team-2
+  "#tokyo",offers,survey/team-3
+  survey/team-3,guarded_by,wisdom/survey/team-3
+  "#london",offers,quest/talk-arthur
+  quest/talk-arthur,completed_when,condition/talk-arthur
+  "#london",offers,quest/q-dragon-dragoon
+  quest/q-dragon-dragoon,completed_when,condition/q-dragon-dragoon
+  "#london",offers,quest/care-dragon
+  quest/care-dragon,completed_when,condition/care-dragon
+  "#london",offers,quest/master-bond
+  quest/master-bond,completed_when,condition/master-bond
+  "#london",offers,quest/all-dragons
+  quest/all-dragons,completed_when,condition/all-dragons
+  "#london",offers,quest/collect-drops
+  quest/collect-drops,completed_when,condition/collect-drops
+  "#london",offers,quest/defeat-clock
+  quest/defeat-clock,completed_when,condition/defeat-clock
+  "#london",offers,quest/cecil-quiz
+  quest/cecil-quiz,completed_when,condition/cecil-quiz
+  "#london",offers,buy/tea
+  buy/tea,guarded_by,price/buy/tea
+  "#london",offers,buy/scone
+  buy/scone,guarded_by,price/buy/scone
+  "#london",offers,buy/potion
+  buy/potion,guarded_by,price/buy/potion
+  "#paris",offers,quest/q-talk-captain
+  quest/q-talk-captain,completed_when,condition/q-talk-captain
+  "#paris",offers,quest/q-first-fire
+  quest/q-first-fire,completed_when,condition/q-first-fire
+  "#paris",offers,quest/q-three-fires
+  quest/q-three-fires,completed_when,condition/q-three-fires
+  "#paris",offers,quest/q-find-drop
+  quest/q-find-drop,completed_when,condition/q-find-drop
+  "#paris",offers,quest/q-open-chest
+  quest/q-open-chest,completed_when,condition/q-open-chest
+  "#paris",offers,quest/q-hydrant-refill
+  quest/q-hydrant-refill,completed_when,condition/q-hydrant-refill
+  "#paris",offers,quest/q-solve-quiz
+  quest/q-solve-quiz,completed_when,condition/q-solve-quiz
+  "#paris",offers,quest/q-boss-inferno
+  quest/q-boss-inferno,completed_when,condition/q-boss-inferno
+  "#paris",offers,buy/shop-croissant
+  buy/shop-croissant,guarded_by,price/buy/shop-croissant
+  "#paris",offers,buy/shop-water
+  buy/shop-water,guarded_by,price/buy/shop-water
+  "#paris",offers,buy/shop-cryo
+  buy/shop-cryo,guarded_by,price/buy/shop-cryo
+  guide,explains,fact/0
+  fact/0,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2571"
+  fact/0,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py#L2604"
+  guide,explains,fact/1
+  fact/1,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/904cff96506cb6b8d8e2afeaeb171d0da63f41eb/scripts/world.py#L2280-L2287"
+  guide,explains,fact/2
+  fact/2,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/904cff96506cb6b8d8e2afeaeb171d0da63f41eb/scripts/world.py#L2280-L2287"
+  guide,explains,fact/3
+  fact/3,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py#L2925"
+  guide,explains,fact/4
+  fact/4,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3322"
+  guide,explains,fact/5
+  fact/5,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3302"
+  guide,explains,fact/6
+  fact/6,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2580"
+  guide,explains,fact/7
+  fact/7,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3259"
+  guide,explains,fact/8
+  fact/8,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2540"
+  guide,explains,fact/9
+  fact/9,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2540"
+  guide,explains,fact/10
+  fact/10,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L3482"
+  guide,explains,fact/11
+  fact/11,supported_by,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246"
+  fact/11,supported_by,"https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"
