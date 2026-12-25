@@ -363,6 +363,8 @@ def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tm
             assert page.evaluate("""() => !!(document.querySelector('.slides-deck').compareDocumentPosition(document.getElementById('slides-stage')) & Node.DOCUMENT_POSITION_FOLLOWING)
                 && !!(document.querySelector('#slides-toolbar').compareDocumentPosition(document.getElementById('pixel-library')) & Node.DOCUMENT_POSITION_FOLLOWING)""")
             page.locator('[data-act="text"]').click()
+            slide_index, text_id = page.evaluate("() => [IronmateSlideStudio.active, IronmateSlideStudio.selected]")
+            assert isinstance(slide_index, int) and isinstance(text_id, str) and text_id
             page.keyboard.type("TOON arranged fixture")
             page.locator('[data-act="grid"]').click()
             expect(page.locator("#slides-grid")).to_be_visible()
@@ -374,7 +376,9 @@ def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tm
                 page.evaluate("() => IronmateSlideStudio.act('toon')")  # standalone: JSON fallback from the same native action
             download = pending.value
             assert download.suggested_filename == "ironmate-slides.json"
-            assert json.loads(download.path().read_bytes())["slides"][0]["layers"][0]["text"] == "TOON arranged fixture"
+            deck = json.loads(download.path().read_bytes())
+            layers = [layer for layer in deck["slides"][slide_index]["layers"] if layer["id"] == text_id]
+            assert len(layers) == 1 and layers[0]["kind"] == "text" and layers[0]["text"] == "TOON arranged fixture"
         finally:
             page.context.close()
 
