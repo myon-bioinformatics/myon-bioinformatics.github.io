@@ -818,6 +818,41 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
     assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
 
 
+def test_search_and_chat_designs_leave_operative_regions_fixed():
+    import copy
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    for tool, variables, regions in (
+        ("search", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
+        ("chat", ("--ui-chat-gap", "--ui-chat-log-extra"), ["log", "chips", "commands", "composer", "status"]),
+    ):
+        text = SITE_READ(f"docs/site.md#{tool}")
+        layout = rich.app_layout(text, tool, "workspace")
+        spec = rich.app_data(text, tool)["design"]
+        design = rich.app_design(ui, text, tool, layout["workspace"], movable=(), variables=variables)
+        assert layout["workspace"] == regions and design["data"]["movable"] == []
+        assert all(row["regions"] == regions for row in design["data"]["presets"])
+        bad = copy.deepcopy(spec)
+        bad["presets"][1]["regions"] = list(reversed(regions))
+        with pytest.raises(ValueError):
+            ui.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
+    search = shell_panel("search")
+    assert search.count('id="search-design-choice"') == 1
+    assert re.findall(r'data-ui-design-region="([^"]+)"', search) == ["question", "evidence", "materials", "result"]
+    for marker in ('search-text', 'search-concepts', 'search-file', 'search-image', 'search-evidence-list', 'search-toon'):
+        assert search.count(f'id="{marker}"') == 1
+    for page in (PAGES.whole_screen(SITE), (SITE / "index.html").read_text()):
+        assert page.count('id="chat-design-choice"') == 1
+        match = re.search(r'<section class="ui-chat" id="tools-chat".*?</section>', page, re.S)
+        assert match
+        chat = match[0]
+        assert re.findall(r'data-ui-design-region="([^"]+)"', chat) == ["log", "chips", "commands", "composer", "status"]
+        assert 'data-ui-design-movable' not in chat and 'data-chat-keep' not in chat and 'data-chat-export' not in chat
+        assert re.search(r'data-ui-design-region="status" data-ui-design-live><p[^>]+data-chat-status', chat)
+        for marker in ('data-chat-log', 'data-chat-input', 'data-chat-send', 'data-chat-status'):
+            assert chat.count(marker) == 1
+
+
 def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads():
     import copy
     import pysaiyanweboo as ui
@@ -2479,6 +2514,19 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function("typeof window.releaseAnswer === 'function'")
                 assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # The local design selector works even with the modal open and an answer in flight.
+                page.evaluate("""() => { window.chatDesignNodes = ["[data-chat-log]","[data-chat-form]",
+                    "[data-chat-input]","[data-chat-status]","[data-chat-progress]"].map(s => document.querySelector(s)); }""")
+                choice = page.locator("#chat-design-choice")
+                for design in ("reading", "standard"):
+                    choice.select_option(design)
+                    sync_api.expect(page.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", design)
+                    assert page.evaluate("""() => window.chatDesignNodes.every((node,i) => node === document.querySelector(
+                        ["[data-chat-log]","[data-chat-form]","[data-chat-input]","[data-chat-status]","[data-chat-progress]"][i]))""")
+                    assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                    assert page.evaluate(gauge) == [False, 0]
+                    assert models == [CHAT.RUNTIME['model']]
+                    assert page.locator('[data-chat-send]').is_disabled()
                 # At this mobile width the chat is a modal sheet. Close it through its own control
                 # before reaching the header: the held answer keeps running while the sheet is shut.
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
@@ -2615,11 +2663,29 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
+                if memory == "known":  # both existing widths, separate visible themes
+                    settings = page.locator('.ui-chrome [data-menu="settings"]')
+                    settings.locator("> summary").click()
+                    settings.locator("[data-ui-theme-switch]").select_option("github-like" if width == 390 else "modern")
+                    settings.locator("> summary").click()
                 page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == model_runtime == []
+                if memory == "known":
+                    box.fill("未送信の見本")
+                    page.evaluate("""() => { window.chatDraftNodes = ["[data-chat-log]","[data-chat-form]","[data-chat-input]"]
+                        .map(s => document.querySelector(s)); }""")
+                    for preset, gap in (("reading", "4px"), ("standard", "8px")):
+                        drawer.locator("#chat-design-choice").select_option(preset)
+                        sync_api.expect(drawer.locator("#chat-design-workspace")).to_have_attribute("data-ui-design", preset)
+                        assert drawer.locator("#tools-chat").evaluate("el => getComputedStyle(el).gap") == gap
+                        assert page.evaluate("""() => window.chatDraftNodes.every((node,i) => node === document.querySelector(
+                            ["[data-chat-log]","[data-chat-form]","[data-chat-input]"][i]))""")
+                        sync_api.expect(box).to_have_value("未送信の見本")
+                        assert models == model_runtime == judges == []
+                    box.fill("")
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
                     if memory == "unknown":

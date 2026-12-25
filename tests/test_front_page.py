@@ -1514,6 +1514,24 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     concepts.fill("遅延\n未実行")
     page.locator("#search-evidence").click()
     page.wait_for_function("typeof window.releaseEvidence === 'function'")
+    # Switching complete designs with a real pending lookup must not restart or cancel that lookup.
+    root = page.locator("#search-workshop")
+    page.evaluate("""() => { window.searchDesignNodes = ["search-text", "search-concepts", "search-evidence-list", "search-image",
+        "search-list", "search-lines", "search-toon"].map(id => document.getElementById(id)); }""")
+    pending_terms = page.evaluate("window.evidenceTerms")
+    for theme in ("github-like", "modern"):
+        choose(page, COLOURS, theme)
+        for preset, gap in (("compact", "8px"), ("standard", "12px")):
+            choose(page, '[data-chrome-choice="search-design"]', preset)
+            expect(root).to_have_attribute("data-ui-design", preset)
+            assert root.locator("[data-ui-design-workspace]").evaluate("el => getComputedStyle(el).gap") == gap
+            assert page.evaluate("""() => window.searchDesignNodes.every((node,i) => node === document.getElementById(
+                ["search-text","search-concepts","search-evidence-list","search-image","search-list","search-lines","search-toon"][i]))""")
+            assert concepts.input_value() == "遅延\n未実行" and page.locator("#search-evidence").is_disabled()
+            assert page.evaluate("window.evidenceTerms") == pending_terms
+            assert page.locator("#search-evidence").get_attribute("data-ui-operation-state") == "doing"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     bell.locator("summary").click()
     expect(overview).to_contain_text("🔄 多角的判断工房：根拠検索 · 0 / 2")
     bell.locator("summary").click()

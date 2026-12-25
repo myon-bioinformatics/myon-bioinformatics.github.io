@@ -1801,7 +1801,7 @@ def chat_command_options(ui) -> str:
     commands, words = _chat().COMMANDS, _chat().WORDS
     choices = tuple((name, f"{entry.book} · {entry.icon} /{name}") for name, entry in commands.items())
     examples = tuple((str(i), text.splitlines()[0]) for i, text in enumerate(commands["ask"].examples))
-    return (f'<details data-chat-command-picker><summary>{html.escape(words["page_command_picker"])}</summary>'
+    return (f'<details data-chat-command-picker><summary{ui.design_label_attrs(words["page_command_picker"])}>{html.escape(words["page_command_picker"])}</summary>'
             + ui.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
             + '<p class="ui-muted" data-chat-command-detail></p>'
             + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
@@ -1837,7 +1837,44 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     if page.count(marker) != 1:
         raise ValueError("chat has no single composer")
     page = page.replace(marker, chat_command_options(ui) + marker, 1)
-    wide += '[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
+    # The shared chat stays mounted while answering. Only its fixed layout and static summary label
+    # follow this one native preset selector (available even in the modal chat at narrow widths).
+    rich = _rich()
+    manuscript = rich.read("docs/site.md#chat")
+    layout = rich.app_layout(manuscript, "chat", "workspace")
+    # PSWB emits these fixed DOM regions in this order; never accept a layout that would
+    # require reparenting the running chat's log, composer or status.
+    if layout["workspace"] != ["log", "chips", "commands", "composer", "status"]:
+        raise ValueError("chat design must preserve the provider's region order")
+    design = rich.app_design(ui, manuscript, "chat", layout["workspace"], movable=(),
+                             variables=("--ui-chat-gap", "--ui-chat-log-extra"))
+    chat_markup = re.findall(r'<section class="ui-chat" id="tools-chat" data-ui-chat[^>]*>.*?</section>', page, re.S)
+    if len(chat_markup) != 1:
+        raise ValueError("chat design needs one shared chat")
+    box = chat_markup[0].replace('data-ui-chat ', 'data-ui-chat data-ui-design-workspace ', 1)
+    for old, region in (('data-chat-log ', "log"), ('data-chat-chips>', "chips"),
+                        ('data-chat-command-picker>', "commands"), ('data-chat-form>', "composer")):
+        if box.count(old) != 1:
+            raise ValueError(f"chat design needs one {region} region")
+        tail = old[-1]
+        box = box.replace(old, old[:-1] + f' data-ui-design-region="{region}" data-ui-design-live' + tail, 1)
+    # chat.status() puts its progress bar immediately after the status line. Keep both in
+    # one fixed region so inserting the gauge cannot invalidate the shared preset binder.
+    box, count = re.subn(r'(<p class="ui-muted" role="status" data-chat-status[^>]*>.*?</p>)(</section>)',
+                         r'<div data-ui-design-region="status" data-ui-design-live>\1</div>\2', box, flags=re.S)
+    if count != 1:
+        raise ValueError("chat design needs one status region")
+    page = page.replace(chat_markup[0], '<div id="chat-design-workspace"' + design["root"] + '>'
+                        + design["chooser"] + box + '</div>', 1)
+    binding = rich.document_design_js(design, "chat-design-workspace")
+    binding = binding.replace("import('./vendor/pswb/js/records.js')",
+                              f"import({json.dumps('./' + at(ASSET_BASE + 'js/records.js'))})", 1)
+    script = binding + "\n" + script
+    wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
+             '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
+             '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
+             '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}')
+    wide += design["css"]
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
 
