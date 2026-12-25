@@ -4621,7 +4621,25 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
-words[15]{name,text}:
+design:
+  schema: pswb-design-presets/1
+  scope: model-studio
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（プレビュー・アイコン）
+      labels: iconic
+      regions[2]: preview,source
+      vars:
+        --ui-model-gap: 0.75rem
+    - id: editing
+      label: 編集優先（文字・広めの間隔）
+      labels: words
+      regions[2]: source,preview
+      vars:
+        --ui-model-gap: 1rem
+words[16]{name,text}:
+  design,画面デザイン
   preview,立体プレビュー
   source,メッシュ TOON / JSON
   apply,▶️ プレビュー更新
@@ -4647,6 +4665,8 @@ words[15]{name,text}:
 | 面 | i・j・k に頂点の添字（0 始まり）を並べる。各面は異なる3頂点 |
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
 | 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
+
+⚙️ 画面デザインは標準か編集優先を選べます。配置・操作ラベル・間隔をまとめて切り替えます。立体描画と入力途中の値はそのままです。
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 

@@ -1182,6 +1182,39 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     assert not any(key.startswith(("portfolio/chat/", "ui-chat:")) for key in spell["keys"])
 
 
+def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
+    import copy
+    import pysaiyanweboo as ui
+    from scripts import model_studio as model
+
+    rich = PAGES._rich()
+    data = rich.app_data(SITE_READ(model.SOURCE), "model-studio")
+    spec = data["design"]
+    vocabulary = {"regions": ("preview", "source"), "movable": ("source",), "variables": ("--ui-model-gap",)}
+    design = ui.validate_design_presets(spec, **vocabulary)
+    assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
+        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem"}),
+        ("editing", ["source", "preview"], "words", {"--ui-model-gap": "1rem"}),
+    ]
+    for mutate in (lambda p: p.update(regions=["preview", "preview"]),
+                   lambda p: p.update(regions=["source", "<iframe>"]),
+                   lambda p: p.update(vars={"--ui-model-gap": "url(x)"})):
+        broken = copy.deepcopy(spec)
+        mutate(broken["presets"][1])
+        with pytest.raises(ValueError):
+            ui.validate_design_presets(broken, **vocabulary)
+    page = model.model_panel(ui)["tools/#model-studio"]
+    assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
+    assert page.count('data-ui-design-region="source" data-ui-design-movable') == 1
+    assert page.index('data-ui-design-region="preview"') < page.index('data-ui-design-region="source"')
+    assert 'data-ui-design-scope="model-studio" data-ui-design="standard"' in page
+    assert page.count('data-ui-draft="model-design"') == 1
+    assert 'data-ui-design-words="プレビュー更新"' in page
+    assert 'bindDesignPresets(home,input.design' in page
+    assert 'id="model-view"' in page and 'id="model-apply"' in page and 'id="model-save"' in page
+    assert 'id="model-file"' in page and 'data-chrome-io=' in page
+
+
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     import shutil
     if not shutil.which("node"):

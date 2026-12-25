@@ -1012,6 +1012,39 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
+        # The same real Plotly node and mesh editor are retained in both complete designs.
+        root = page.locator('[data-ui-design-scope="model-studio"]')
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        choose_design = settings.locator('[data-chrome-choice="model-design"]')
+        workspace = root.locator('[data-model-workspace]')
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        expect(root.locator("#model-design-choice")).to_be_hidden()
+        page.evaluate("""() => { const view=document.querySelector('#model-view');
+          window.modelBeforeDesign={view,source:document.querySelector('#model-source'),canvas:view.querySelector('canvas'),
+            data:view.data}; }""")
+        for theme in ("github-like", "modern"):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator("> summary").click()
+            settings.locator("[data-ui-theme-switch]").select_option(theme)
+            for design, order, label, gap in (
+                ("editing", ["source","preview"], "プレビュー更新", "16px"),
+                ("standard", ["preview","source"], "▶️ プレビュー更新", "12px"),
+            ):
+                choose_design.select_option(design)
+                expect(root).to_have_attribute("data-ui-design", design)
+                expect(root.locator("#model-design-choice")).to_have_value(design)
+                expect(root.locator("#model-apply")).to_have_text(label)
+                expect(root.locator("#model-apply")).to_have_attribute("aria-label", "▶️ プレビュー更新")
+                assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == order
+                assert workspace.evaluate("el=>getComputedStyle(el).gap") == gap
+                assert page.evaluate("""() => {const old=window.modelBeforeDesign, view=document.querySelector('#model-view');
+                    return old.view===view && old.source===document.querySelector('#model-source')
+                        && old.canvas===view.querySelector('canvas') && old.data===view.data;}""")
+                expect(source).to_have_value(json.dumps(mesh))
+                assert page.locator("#model-view").evaluate("el => el.data[0].z") == sample["z"]
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        if settings.evaluate("el=>el.open"):
+            settings.locator("> summary").click()
         page.once("dialog", lambda dialog: dialog.dismiss())
         choose_library(page, "model-case", "json")
         expect(source).to_have_value(json.dumps(mesh))
