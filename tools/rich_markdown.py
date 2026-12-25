@@ -733,7 +733,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
     "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
-    "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
+    "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
     "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
@@ -1710,9 +1710,9 @@ def document_field_form(fields, *, scope, state, geometry=False):
 PDF_STUDIO_JS = r"""
 const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
-const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('form');
-const status = panel.querySelector('[role=status]'), preview = panel.querySelector('iframe');
-const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('textarea');
+const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('#pdf-studio-field-form');
+const status = panel.querySelector('#pdf-studio-status'), preview = panel.querySelector('#pdf-studio-preview');
+const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('#pdf-studio-source');
 const geometryCase = () => config.geometries.find(item => item.id === picker.value);
 const selected = () => geometryCase() || config;
 const textPanel = panel.querySelector('#pdf-studio-text'), textVisible = panel.querySelector('#pdf-studio-text-visible');
@@ -1935,13 +1935,15 @@ def pdf_panel(ui):
     geometry = geometries[0]
     config = json.dumps({"fields": fields, "paged": paged, "source": source,
                          "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
-    body = (
-        '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
-        + library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
+    layout = app_layout(read(f"{SITE}#pdf-studio"), "pdf-studio", "page", "workspace")
+    library = (
+        library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case") +
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
         '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。各様式の第1頁では抽出した横書き文字を表示します。回転文字・第2頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
-        + document_field_form(fields, scope="pdf-studio", state="open hidden")
+    )
+    form = (
+        document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
         + ui.switch_html("枠＋様式（項目名付き）", id="pdf-studio-text-visible", checked=True) + '</div>'
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
@@ -1956,20 +1958,34 @@ def pdf_panel(ui):
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
         '<p>編集は端末内のみで、💾のTOON・Markdownに保存できます。同じ様式のTOONは📂で読み直せます。表示オフは印刷にも反映します。</p></details>'
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
-        + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
+    )
+    preview_region = (
+        '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
         '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
+    )
+    original = (
         '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
-        '<textarea class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本" autocomplete="off" placeholder="Markdown＋TOON 原本">'
+        '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本" autocomplete="off" placeholder="Markdown＋TOON 原本">'
         + html.escape(geometry["source"]) + '</textarea>'
         '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
+    )
+    # Two real panes on wide displays; PSWB's grid stacks them on narrow screens.
+    workspace = '<div id="pdf-studio-workspace" class="ui-grid">' + region_html(layout["workspace"], {
+        "form": '<div>' + form + '</div>', "preview": '<div>' + preview_region + '</div>',
+    }) + '</div>'
+    body = (
+        '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
+        + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]
-                                         + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]}) + '</main>'
+                                         + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
+        + '</main>'
     )
     page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
+                              "#pdf-studio-workspace>*{min-width:0}"
                               "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
@@ -2075,25 +2091,39 @@ def panel(ui):
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
     library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
-    body = (
-        # 📱 The document first: the inspector (appearance, 🔍 intermediate data) follows the preview, so a narrow screen opens on the text.
-        '<main id="rich-markdown-panel">' + picker + library_form +
-        '<div id="rich-markdown-workspace">'
+    layout = app_layout(read(f"{SITE}#{TOOL}"), TOOL, "page", "workspace")
+    editor = (
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
-        + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        + '</details>'
+    )
+    preview_region = (
+        '<div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'
-        '</div></div>' + inspector + '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
+        '</div>'
+    )
+    conversion = (
+        '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
-        + equation_exchange + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
+    )
+    workspace = '<div id="rich-markdown-workspace">' + region_html(layout["workspace"], {
+        "editor": editor, "preview": preview_region,
+    }) + '</div>'
+    body = (
+        '<main id="rich-markdown-panel">'
+        + region_html(layout["page"], {
+            "library": picker + library_form, "workspace": workspace, "inspector": inspector,
+            "conversion": conversion, "equation": equation_exchange, "providers": providers,
+        })
+        + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
@@ -2441,6 +2471,22 @@ def app_data(text, tool):
     if not isinstance(data, dict):
         raise ValueError(f"🧰 app: {tool} carries TOON keys")
     return data
+
+
+def app_layout(text, tool, *groups):
+    """Placement data from an app's existing TOON fence, not another renderer or runtime."""
+    layout = app_data(text, tool).get("layout")
+    if not isinstance(layout, dict) or set(layout) != set(groups):
+        raise ValueError(f"🧰 app: {tool} layout must name {', '.join(groups)}")
+    return layout
+
+
+def region_html(order, fragments):
+    """Arrange real, already-built regions exactly once. TOON may only name known slots, never HTML or a handler."""
+    if (not isinstance(order, list) or not all(isinstance(key, str) for key in order)
+            or len(order) != len(fragments) or set(order) != set(fragments)):
+        raise ValueError(f"🧰 layout must use each region once: {', '.join(fragments)}")
+    return "".join(fragments[key] for key in order)
 
 
 def abbr_marked(text, abbr):

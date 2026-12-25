@@ -321,10 +321,13 @@ hints[4]{target,title,text}:
 
 # 📝 Better than Word
 
-最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。上部の「📚 ライブラリから選択」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
+画面の領域の並びはこのページの `app:` の TOON で指定し、既存の編集・プレビュー・ライブラリの操作をそのまま配置します。最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。上部の「📚 ライブラリから選択」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
 
 ```toon
 app: better-than-word
+layout:
+  page[6]: library,workspace,inspector,conversion,equation,providers
+  workspace[2]: editor,preview
 ```
 
 ## ❓ 使い方
@@ -2207,7 +2210,7 @@ ui-mock:
       value: 50
 ```
 
-シミュレーションはカテゴリ→実験→条件と観測という粒度を検討する。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
+シミュレーションのカテゴリ→実験→条件と観測の粒度を示す。実際の工房では原稿の `categories` の所属から既存の実験と解説を開ける。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
 
 ```toon
 ui-mock:
@@ -4394,10 +4397,13 @@ hints[4]{target,title,text}:
 
 # 📄 PDF工房
 
-枠線の座標TOONを原本にして、教員免許様式の黒枠線を表示・印刷できます。同じ座標の書き方で、東京都教育委員会の7様式の全12頁を順に表示します。記入例の頁も黒い矩形・直線を基本にし、教員免許様式の第2頁では白塗りの枠とベジェ曲線をオーバーレイします。各様式の第1頁では原本の文字レイヤーから取得した横書きの項目名を表示します。枠線のみ／枠＋様式を選び、項目名は既定で固定、必要なら明示的にロック解除して修正できます。氏名と住所は既存の概念IDに対応する値を入力します。値未入力はPDFに印字しません。文字の配置やフォントは端末によって異なり、回転文字・第2頁の文字・画像・未対応図形は出しません。未対応図形や画像の省略は頁ごとに示します。項目の意味や正式提出は保証しません。別の文書ライブラリ事例は変数の値を記入して帳票に仕上げます。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
+枠線の座標TOONを原本にして、教員免許様式の黒枠線を表示・印刷できます。同じ座標の書き方で、東京都教育委員会の7様式の全12頁を順に表示します。記入例の頁も黒い矩形・直線を基本にし、教員免許様式の第2頁では白塗りの枠とベジェ曲線をオーバーレイします。各様式の第1頁では原本の文字レイヤーから取得した横書きの項目名を表示します。枠線のみ／枠＋様式を選び、項目名は既定で固定、必要なら明示的にロック解除して修正できます。氏名と住所は既存の概念IDに対応する値を入力します。値未入力はPDFに印字しません。文字の配置やフォントは端末によって異なり、回転文字・第2頁の文字・画像・未対応図形は出しません。未対応図形や画像の省略は頁ごとに示します。項目の意味や正式提出は保証しません。別の文書ライブラリ事例は変数の値を記入して帳票に仕上げます。広い画面では入力とプレビューを並べ、狭い画面では順に表示します。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
 
 ```toon
 app: pdf-studio
+layout:
+  page[3]: library,workspace,original
+  workspace[2]: form,preview
 ```
 
 ## ❓ 使い方
@@ -4608,6 +4614,9 @@ hints[4]{target,title,text}:
 
 ```toon
 app: model-studio
+layout:
+  page[2]: library,workspace
+  workspace[2]: preview,source
 words[15]{name,text}:
   preview,立体プレビュー
   source,メッシュ TOON / JSON
@@ -5000,8 +5009,12 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[9]{name,text}:
-  lead,数を変えて ▶️ を押し、下のつまみで時刻を送ってください。
+words[13]{name,text}:
+  lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
+  categories,分野を選択
+  experiments,実験・解説
+  conditions,⚙️ 実験条件・パラメータ
+  observation,📊 観測結果
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -5010,6 +5023,28 @@ words[9]{name,text}:
   gif,💾 GIF
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
+categories[7]:
+  - id: physics
+    label: 🌊 物理・工学
+    members[11]: heat,orbit,beat,circuit-1,circuit-2,stacked-spring,semicircular-rail,inverted-pendulum,pendulum-wall,heat-pump,ac-transmission
+  - id: chemistry
+    label: 🧪 化学
+    members[1]: daniell-cell
+  - id: health
+    label: 🧬 生命・医療
+    members[2]: circuit-0,nephron-filtration
+  - id: earth
+    label: 🌍 地球・環境
+    members[3]: forest,circuit-3,fluidized-filter
+  - id: systems
+    label: 🧠 情報・流れ
+    members[2]: bottleneck-queue,first-order-relaxation
+  - id: probability
+    label: 🎲 確率・統計
+    members[1]: brown
+  - id: study
+    label: 📚 資格・学習
+    members[6]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
@@ -5212,7 +5247,7 @@ ffss:
 
 ## 📒 解説ノートの回路
 
-解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、「ライブラリから選択」で開きます。ノートに回路を書き足すと、その選択欄に増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
+解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、分野の実験カードか「ライブラリから選択」で開きます。両者は同じ選択を示します。ノートを追加する場合は `categories` の対応する分野にも ID を追加します。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
 gather:
@@ -6211,7 +6246,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[202]:
+words[212]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6445,7 +6480,7 @@ words[202]:
   - name: "ask_toon_catalog"
     text: "部品例: {names}。詳しい項目は部品名・layout・kindを指定して質問する。"
   - name: "ask_toon_sources"
-    text: "📗 添付した資料（モデルの回答保証ではない）: "
+    text: "📗 添付した資料・索引候補（モデルの回答保証ではない）: {count}件"
   - name: "ask_toon_file_large"
     text: "{file} は65,536バイトを超えるので本文を読んでいない。"
   - name: "ask_toon_index_only"
@@ -6503,7 +6538,11 @@ words[202]:
   - name: "script_lite_wait"
     text: "⏳ 判定・生成の処理が終わってから軽量Qwenを試してください。"
   - name: "script_lite_consent"
-    text: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデル・判定モデルを解放し、外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+    text: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+  - name: "script_lite_keep_judge"
+    text: "起動済みの判定モデルは保持します。"
+  - name: "script_lite_release_judge"
+    text: "判定モデルも解放します。"
   - name: "script_lite_cancel"
     text: "軽量Qwenの試行を取り消しました。モデルは読み込みません。"
   - name: "ask_lite_system"
@@ -6562,6 +6601,22 @@ words[202]:
     text: " · ⚠️ data saver or a slow connection is on"
   - name: "script_send"
     text: "💬 送る"
+  - name: "script_answer_running"
+    text: "⏳ 資料・回答を処理中…"
+  - name: "script_answer_running_en"
+    text: "⏳ Processing evidence and answer…"
+  - name: "script_command_running"
+    text: "⏳ コマンド処理中…"
+  - name: "script_command_running_en"
+    text: "⏳ Running command…"
+  - name: "script_generation_running"
+    text: "⏳ 🤖 回答生成中…"
+  - name: "script_generation_running_en"
+    text: "⏳ 🤖 Generating answer…"
+  - name: "script_tool_running"
+    text: "⏳ 🔧 道具を実行中…"
+  - name: "script_tool_running_en"
+    text: "⏳ 🔧 Running tool…"
   - name: "script_python_loading"
     text: "⏳ 🐍 Python（Pyodide）を読み込み中…"
   - name: "script_python_loading_en"

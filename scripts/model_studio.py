@@ -185,19 +185,18 @@ render();
 
 
 def model_panel(ui):
-    """One joined panel, with words from the existing manuscript reader. 📱 The source comes before the preview, so on a
-    narrow screen the text being edited sits right under the apply button and the result right under the text."""
+    """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
     rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    title, words, _ = rich["app_words"](rich["read"](SOURCE), "model-studio")
+    manuscript = rich["read"](SOURCE)
+    title, words, _ = rich["app_words"](manuscript, "model-studio")
+    layout = rich["app_layout"](manuscript, "model-studio", "page", "workspace")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
     values["picker"] = rich["library_picker"](ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
                                               id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
-    body = """<main class="ui-page"><h1>{title}</h1>{picker}
-<div class="ui-grid" data-model-workspace>
-<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
-<section aria-label="{source}">
+    preview = '<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>'.format_map(values)
+    editor = """<section aria-label="{source}">
 <label for="model-source">{source}
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
@@ -206,8 +205,13 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
-</section>
-</div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
+</section>""".format_map(values)
+    workspace = '<div class="ui-grid" data-model-workspace>' + rich["region_html"](layout["workspace"], {
+        "preview": preview, "source": editor,
+    }) + '</div>'
+    body = '<main class="ui-page"><h1>{title}</h1>'.format_map(values) + rich["region_html"](layout["page"], {
+        "library": values["picker"], "workspace": workspace,
+    }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
     sources = rich["toon_sources"]()
     sources["ironlib/json_structure.py"] = (ROOT / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")

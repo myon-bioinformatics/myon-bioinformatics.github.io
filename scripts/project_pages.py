@@ -1415,14 +1415,16 @@ async function askLite(text,question,reply){
  if (gb !== undefined && gb < 1) {reply.text(words.script_lite_blocked);return;}
  if (judgeWarming || liteWorking) {reply.text(words.script_lite_wait);return;}
  const keepWarm = unknownMemory() && liteWarmReady;
- if (!keepWarm && !globalThis.confirm(words.script_lite_consent)) {reply.text(words.script_lite_cancel);return;}
+ // Only an observed normal-fit device or an explicitly warmed unknown-memory pair may retain the NLI slot.
+ const keepJudge = keepWarm || gb >= 3;
+ if (!keepWarm && !globalThis.confirm(word("script_lite_consent", {judge:words[keepJudge?"script_lite_keep_judge":"script_lite_release_judge"]}))) {reply.text(words.script_lite_cancel);return;}
  liteWorking = true;
- if (!keepWarm) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
+ if (!keepJudge) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
  const epoch = generation, closed = () => epoch !== generation || !room.ready;
  const requireLive = () => { if (closed()) throw new DOMException("Chat closed","AbortError"); };
  let trialModel, released = false;
  try {
-   // Never hold the two GGUFs. The explicitly warmed lightweight session may share memory with NLI.
+   // Never hold the two GGUFs. The existing judge can remain in its separate slot on a normal-fit device.
    await generateAnswer.unload(); requireLive();
    const messages = JSON.parse(await python("ask_messages",[text],{lite:true})); requireLive();
    trialModel = lightweight();
@@ -1431,7 +1433,7 @@ async function askLite(text,question,reply){
      reply.text(s); if (gauge || said.model) status({model:gauge?s:"",gauge});},64,null);
    requireLive();
    const receipt = {lite:true,threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()};
-   if (!keepWarm) {await trialModel.unload(); released = true; requireLive();}
+   if (!keepWarm) {await trialModel.unload(); liteWarmReady = false; released = true; requireLive();}
    const answer = await python("ask_html",[output,tokens,seconds],receipt);
    requireLive(); if (keepWarm) released = true; return answer;
  } finally {
@@ -1452,9 +1454,15 @@ async function ask(text,reply){
  if (liteWarmReady) await releaseLiteSlot();
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
- const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
+ const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{
+   reply.text(`🔧 /${name} …`);status({request:"script_tool_running",model:"",gauge:undefined});
+   try {return JSON.parse(await python("ask_call",[name,args]));}
+   finally {status({request:"script_generation_running"});}
+ }};
+ status({request:"script_generation_running"});
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
    if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
+ status({request:"script_answer_running"});
  return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped});
 }
@@ -1463,18 +1471,27 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
   return JSON.stringify({name: view?.id, title: view ? view.dataset.title : document.title,
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
-chat.respond = (text, reply) => ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()});
+// Reuse PSWB's status/progress for the actual lifetime of a reply, even when every model is already warm.
+chat.respond = async (text, reply) => {
+  status({request:ASK.test(text) ? "script_answer_running" : "script_command_running"});
+  try {return await (ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()}));}
+  finally {status({request:undefined});}
+};
 // ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (busy: a gauge with no number, how far is not known), and while
 // 🤖 the model loads, how far that is (a gauge with its numbers). Busy is a flag, never read back from the words (#650).
 const line = talk.querySelector("[data-chat-status]");
-const said = {python: line.textContent, busy: false, model: "", gauge: undefined, word: undefined};   // word: the python line's name, said again on 🌐
+const said = {python: line.textContent, busy: false, model: "", gauge: undefined, word: undefined, request: undefined};   // word: the python line's name, said again on 🌐
 const status = (part) => { Object.assign(said, part);
-  chat.status(said.model || said.python, said.model ? said.gauge : said.busy ? {} : undefined);
+  // A measured model gauge takes precedence over the indeterminate request, never a made-up percentage.
+  const request = said.request ? say(said.request) : "";
+  const model = said.model && (said.gauge || !request);
+  chat.status(model ? said.model : said.busy ? said.python : request || said.python,
+      model ? said.gauge : said.busy || request ? {} : undefined);
   line.lang = /[\u3040-\u30ff\u3400-\u9fff]/.test(line.textContent) ? "ja" : lang(); };
 const sayPython = (name, part) => status({python: say(name), word: name, ...part});
 words.script_asleep ??= line.textContent;   // 💤 the page wrote it in Japanese (page_asleep); another language has its own word (_en)
 sayPython("script_asleep");
-document.addEventListener("ui-lang", () => { if (said.word) sayPython(said.word); });
+document.addEventListener("ui-lang", () => { if (said.word) sayPython(said.word); else if (said.request) status({}); });
 const box = talk.querySelector("[data-chat-input]");
 // The single manuscript drives all examples, including /ask's options; selection never sends or warms a model.
 const picker = talk.querySelector("[data-chat-command-picker]");
