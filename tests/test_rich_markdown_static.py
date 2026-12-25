@@ -160,7 +160,7 @@ def test_clock_observation_uses_existing_toon_html_and_terminal_owners():
               + '"\n  timezone: Asia/Kathmandu\n```').lstrip()
     html = RICH.render_fragment(source, build_time={})
     assert 'class="dragowing-figure"' in html
-    assert 'data:image/svg+xml;base64,' in html
+    assert 'src="data:image/svg+xml,%3Csvg ' in html
     assert stamp + ' Asia/Kathmandu' in html
     assert moving(html) == []
     plain = RICH.render_terminal(source, color=False, width=24)

@@ -258,12 +258,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
     assert [(s['x0'], s['x1']) for s in wave['shapes']] == [(0.5, 2.5), (4.5, 5.5)]
-    encoded = re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', drawn[wave_key])[1]
-    svg = ET.fromstring(base64.b64decode(encoded))
+    read = PAGES._rich()._dragowing().svg_from_data_uri                       # 🖼️ DRAgoWing reads back the address it wrote
+    svg = ET.fromstring(read(re.search(r'src="(data:image/svg\+xml,[^"]+)"', drawn[wave_key])[1]))
     ns = '{http://www.w3.org/2000/svg}'
     # 🌗 one image: the light drawing as it always was, then the same marks in the dark palette's ink as one <image>
     shade, = [node for node in svg if node.get('class') == 'dw-dark']
-    dark = ET.fromstring(base64.b64decode(shade.get('href').partition(',')[2]))
+    dark = ET.fromstring(read(shade.get('href')))
     import pysaiyanweboo as ui
     assert ui.auto_theme_tokens()['dark']['--ui-fg'] == '#d1f7c4'            # rich_markdown's dark_ink is that palette's text
     assert {t.get('fill') for t in dark.iter(ns + 'text')} == {'#d1f7c4'}
@@ -3618,6 +3618,7 @@ def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
 def test_home_screen_every_local_link_and_asset_resolves():
     import base64
     import binascii
+    from urllib.parse import unquote_to_bytes
     from xml.etree import ElementTree as ET
 
     # The generated site is immutable during this check; keep only fragment IDs for targets.
@@ -3627,10 +3628,16 @@ def test_home_screen_every_local_link_and_asset_resolves():
     def check_reference(name, tag, attribute, ref):
         url = urlparse(ref)
         if url.scheme == "data":
-            # DRAgoWing embeds its static SVG as an image, never as an active document or link.
+            # An SVG is embedded as an image, never as an active document or link: DRAgoWing's as readable text
+            # (``svg_data_uri``), 🎨 the studio's as Base64.
             header, _, payload = ref.partition(",")
-            assert (tag, attribute, header) == ("img", "src", "data:image/svg+xml;base64"), (name, tag, attribute, header)
-            assert ET.fromstring(base64.b64decode(payload, validate=True)).tag == "{http://www.w3.org/2000/svg}svg"
+            assert (tag, attribute) == ("img", "src") and header in ("data:image/svg+xml", "data:image/svg+xml;base64"), (name, tag, attribute, header)
+            if header.endswith(";base64"):
+                drawn = base64.b64decode(payload, validate=True)
+            else:
+                assert not set('"\'<>&#') & set(payload), (name, header)        # nothing that ends the attribute or the address
+                drawn = unquote_to_bytes(payload)
+            assert ET.fromstring(drawn).tag == "{http://www.w3.org/2000/svg}svg"
             return
         if url.scheme:                                            # 🌐 other sites
             assert url.scheme == "https", (name, ref)
@@ -3654,6 +3661,7 @@ def test_home_screen_every_local_link_and_asset_resolves():
     for markup in (f'<a href="{svg}">link</a>', f'<script src="{svg}"></script>',
                    '<img src="data:text/html;base64,PGh0bWwvPg==">',
                    f'<img src="{prefix}not-base64">', f'<img src="{prefix}PGh0bWwvPg==">',
+                   '<img src="data:image/svg+xml,%3Chtml/%3E">', '<img src="data:image/svg+xml,<svg/>">',
                    '<a href="http://example.test/">link</a>'):
         with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
             check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])

@@ -16,7 +16,7 @@ heatmap_figure・graph_figure・write_ffss・render_report など）。
 from __future__ import annotations
 
 import argparse, base64, hashlib, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
-import urllib.error, urllib.request
+import urllib.error, urllib.parse, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
 from fractions import Fraction
@@ -4155,10 +4155,28 @@ def _chain_readings(spec):
     return axes, interval, readings
 
 
+_URI_UNSAFE = re.compile(rb"[%#\"<>&'\x00-\x1f\x7f]")   # what would end the attribute, the URL or the markup around it
+
+
+def svg_data_uri(svg: bytes) -> str:
+    """🖼️ An SVG as a ``data:`` address of readable text, not Base64: only the few bytes that could end the attribute, the
+    address or the markup around it are percent-encoded, so the page compresses like the SVG it is and nothing that reads
+    the page as text finds a tag, a quote or an ``id="…"`` of the drawing in it. ``svg_from_data_uri`` gives the bytes back."""
+    return "data:image/svg+xml," + _URI_UNSAFE.sub(lambda found: b"%%%02X" % found[0][0], svg).decode("utf-8")
+
+
+def svg_from_data_uri(address: str) -> bytes:
+    """🖼️ The SVG bytes of an address ``svg_data_uri`` wrote (a figure's ``<img src>``, its dark drawing's ``href``)."""
+    head, comma, body = address.partition(",")
+    if head != "data:image/svg+xml" or not comma:
+        raise ValueError("not an SVG data address written by svg_data_uri")
+    return urllib.parse.unquote_to_bytes(body)
+
+
 def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
-    SVG is embedded as an image (no temporary asset, no active SVG document).
+    SVG is embedded as an image (no temporary asset, no active SVG document), its address readable text (``svg_data_uri``).
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
     its existing Plotly renderer, never silently flatten it to 2D.
     🌗 ``dark_ink`` (#RRGGBB), for a host whose theme can be dark: the one image also holds the figure drawn in that ink,
@@ -4175,19 +4193,19 @@ def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     shown = raw
     if dark_ink is not None and not animated:
-        dark = base64.b64encode(figure_svg(_ink(deepcopy(spec), dark_ink)))
+        dark = svg_data_uri(figure_svg(_ink(deepcopy(spec), dark_ink))).encode("utf-8")
         size = re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw)
         shown = raw[:raw.rindex(b"</svg>")] + (
             b'<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}'
             b'@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}</style>'
             b'<image class="dw-dark" x="0" y="0" width="' + size[1] + b'" height="' + size[2]
-            + b'" href="data:image/svg+xml;base64,' + dark + b'"/></svg>')
-    data = base64.b64encode(shown).decode("ascii")
+            + b'" href="' + dark + b'"/></svg>')
+    address = f"data:{mime};base64,{base64.b64encode(shown).decode('ascii')}" if animated else svg_data_uri(shown)   # 🎞️ a GIF is binary
     # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
     width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
                      map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
-    image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="data:{mime};base64,'
-             + data + '">')
+    image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="'
+             + address + '">')
     if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
