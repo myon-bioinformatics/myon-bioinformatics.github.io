@@ -1437,6 +1437,14 @@ def _toon_source_cards(sources) -> str:
     return '<details data-chat-sources open><summary>' + summary + '</summary><ul>' + ''.join(rows) + '</ul></details>'
 
 
+def _answer_cards(*parts) -> str:
+    """One rendered message, with presentation-only regions for actual output and provenance.
+    The client may lay out these existing nodes as cards; absent information has no region.
+    Each part is trusted HTML rendered by this process and its role is assigned by the caller."""
+    return '<div data-chat-result>' + ''.join(f'<div data-chat-part="{kind}">{body}</div>'
+                                               for kind, body in parts if body) + '</div>'
+
+
 def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False,
              nli_skipped: bool = False, lite: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
@@ -1468,10 +1476,16 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
         else:
             model_answer = md.markdown_to_html(WORDS['ask_toon_model_note'] + '\n\n' + answer)
         sources = _toon_source_cards(_STATE['toon_sources'])
-        return md.markdown_to_html(evidence) + sources + model_answer + md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
-    if lite:
-        answer = WORDS['ask_lite_note'] + '  \n\n' + answer
-    return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
+        return _answer_cards(('evidence', md.markdown_to_html(evidence)), ('sources', sources),
+                             ('answer', model_answer),
+                             ('receipt', md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')))
+    # Keep the actual route / tools report apart from the model text. A lite note is a
+    # mode notice, not a judgment; show it before any trail as before.
+    answer_text = ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
+    context = (WORDS['ask_lite_note'] + '  \n\n' if lite else '') + trail
+    return _answer_cards(('route', md.markdown_to_html(context) if context else ''),
+                         ('answer', md.markdown_to_html(answer_text)),
+                         ('receipt', md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')))
 
 
 def _split_command(text: str) -> tuple[str, str]:
