@@ -65,7 +65,9 @@ FIND_ROWS = 20
 # 🗂 TalkCompress's shorthand compressor (layer 3) and the files it imports or reads, in the repository's layout
 TALKCOMPRESS = ('shared/__init__.py', 'shared/ledger.py', 'shared/lex_policy.py', 'shared/romance_gate.py',
                 'shared/unicode_boundary.py', 'ShorthandSessionEdge/shorthand_session_edge.py',
-                'ShorthandSessionEdge/ledger/conventions.json')
+                'ShorthandSessionEdge/ledger/conventions.json', 'ShorthandSessionEdge/default_map.toon',   # 📜 DEFAULT_MAP's original
+                'vendor/ironmate/ironlib/json_structure.py',                                              # 📜 its pinned TOON reader
+                *(f'vendor/ironmate/toon_format/{name}.py' for name in ('__init__', '_api', '_decoder', '_encoder', '_errors', '_text')))
 _ONTO = {'ontology', 'taxonomy', 'kgraph', 'graph', 'graphs', 'knowledge', 'triples', 'owl', 'rdf', 'skos', 'otl', 'relations'}
 _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jsconfig.json', 'biome.json', '.eslintrc.json',
            'manifest.json', 'devcontainer.json', 'settings.json', 'launch.json', 'extensions.json', 'tasks.json'}
