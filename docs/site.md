@@ -4610,6 +4610,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
+layout:
+  workspace[2]: cells,preview
+design:
+  schema: pswb-design-presets/1
+  scope: simplex-cells
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 16px
+    - id: wide
+      label: 表優先（文字・全幅）
+      labels: words
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 8px
 words[5]{name,text}:
   description,セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells,🧮 セル（数値・= で始まる式を直接書ける）
@@ -4619,6 +4638,8 @@ words[5]{name,text}:
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と、表・ヒートマップを全幅で順に表示する表優先デザインを切り替えられます。式・セル選択・塗り・保存は共通です。
 
 | 操作 | できること |
 | --- | --- |
