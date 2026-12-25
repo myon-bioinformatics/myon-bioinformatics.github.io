@@ -727,6 +727,55 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
         expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
         assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
 
+    # The additional design candidates use the same native guide controls;
+    # the depicted composer, settings and navigation remain entirely inert.
+    placement = article.locator(".aa-guide").filter(
+        has=page.locator('figure[aria-label^="中央アバター型／ステータスバー"]'))
+    expect(placement).to_have_count(1)
+    layouts = placement.locator(".aa-mock")
+    expect(layouts).to_have_count(3)
+    for i, status in enumerate(("じっくり考えています", "作業中", "作業中")):
+        placement.get_by_role("radio").nth(i).click()
+        figure = layouts.nth(i)
+        expect(figure).to_be_visible()
+        expect(figure.locator(".aa-mock-chip")).to_contain_text(status)
+        expect(figure).to_contain_text("未送信の下書き")
+        expect(figure.locator(".aa-mock-nav")).to_have_count(int(i < 2))
+        expect(figure.locator(".aa-mock-fab")).to_have_count(int(i < 2))
+        for j in range(3):
+            if j != i:
+                expect(layouts.nth(j)).to_be_hidden()
+
+    morph = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="待機・球／画像"]'))
+    expect(morph).to_have_count(1)
+    avatars = morph.locator(".aa-mock")
+    expect(avatars).to_have_count(4)
+    geometry = []
+    for i, lines in enumerate((0, 1, 2, 1)):
+        morph.get_by_role("radio").nth(i).click()
+        figure = avatars.nth(i)
+        expect(figure).to_be_visible()
+        image = figure.locator(".aa-mock-image svg")
+        expect(image.locator("circle")).to_have_count(1)
+        expect(image.locator("polyline")).to_have_count(lines)
+        geometry.append((image.get_attribute("viewBox"), image.locator("circle").evaluate(
+            "e => ['cx','cy','r'].map(k => e.getAttribute(k))")))
+        for j in range(4):
+            if j != i:
+                expect(avatars.nth(j)).to_be_hidden()
+    assert geometry == [geometry[0]] * 4
+    avatar_picker = article.locator('figure[aria-label^="アバター設定の構想／"]')
+    expect(avatar_picker).to_be_visible()
+    expect(avatar_picker.locator(".aa-mock-gallery > li")).to_have_count(17)
+    expect(avatar_picker).to_contain_text("初期値に戻す")
+    spheres = article.locator('img.rich-studio-image[alt*="顔のない球体"][alt*="輪つき球"]')
+    expect(spheres).to_have_count(1)
+    spheres.scroll_into_view_if_needed()
+    expect(spheres).to_be_visible()
+    for figure in (layouts.nth(2), avatars.nth(3), avatar_picker):
+        expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
+        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
