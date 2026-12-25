@@ -1157,7 +1157,11 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
     page.evaluate("""selector=>{const frame=document.querySelector(selector);
       window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
     start = field.input_value()
-    for design, text in (("review",labels[1]),("standard",labels[0])):
+    card_selector = ('#rich-markdown-workspace>details' if tool == "better-than-word"
+                     else '#pdf-studio-field-form>label')
+    card = root.locator(card_selector).first
+    border0 = card.evaluate("el=>getComputedStyle(el).borderTopWidth")
+    for design, text in (("review",labels[1]),("cards",labels[1]),("standard",labels[0])):
         # The native preference's input is the same provider operation the common header dispatches.
         local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
         expect(root).to_have_attribute("data-ui-design", design)
@@ -1169,18 +1173,28 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
         expect(field).to_have_value(start)
         assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
           return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
-        if design == "review":
-            assert workspace.evaluate("el=>getComputedStyle(el).gap") == "24px"
+        if design in ("review","cards"):
+            assert workspace.evaluate("el=>getComputedStyle(el).gap") == ("24px" if design == "review" else "16px")
             boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
             if page.viewport_size["width"] >= 901:
                 assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
                 assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
             else:
                 assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+        if design == "cards":
+            assert card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px","12px"]
+            if tool == "better-than-word":
+                inspector = root.locator('[data-studio-inspector="rich-markdown-inspector"]')
+                assert inspector.evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
+                assert inspector.locator(".object-element-appearance").evaluate("el=>getComputedStyle(el).display") == "grid"
+            else:
+                assert root.locator("#pdf-studio-field-form").evaluate("el=>getComputedStyle(el).display") == "grid"
+        else:
+            assert card.evaluate("el=>getComputedStyle(el).borderTopWidth") == border0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # Switch while editing again and prove subsequent native Tab order is unchanged.
-    local.evaluate("el=>{el.value='review';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    expect(root).to_have_attribute("data-ui-design", "review")
+    local.evaluate("el=>{el.value='cards';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(root).to_have_attribute("data-ui-design", "cards")
     field.press("Tab")
     assert page.evaluate("document.activeElement===window.designTabTarget")
     # Test the actual visible common settings control as well, leaving standard selected.
@@ -1286,6 +1300,10 @@ math:
     choose(page,chosen,"review")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     review_export = save(edited,"review-pages.html")
+    choose(page,chosen,"cards")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    cards_export = save(edited,"cards-pages.html")
+    assert cards_export.read_bytes() == review_export.read_bytes()
     choose(page,chosen,"standard")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     standard_export = save(edited,"standard-pages.html")
@@ -2274,6 +2292,11 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         save("paged-html")
     review_bytes = Path(review_event.value.path()).read_bytes()
     assert b"data-ui-design" not in review_bytes and b"data-chrome-private" not in review_bytes
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"cards")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    with page.expect_download() as cards_event:
+        save("paged-html")
+    assert Path(cards_event.value.path()).read_bytes() == review_bytes
     choose(page,'[data-chrome-choice="pdf-studio-design"]',"standard")
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     page.evaluate("location.hash = 'better-than-word'")
@@ -2441,6 +2464,9 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(nav.locator("[data-pick-category]")).to_have_count(7)
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
+    # The Front fixture stages the host, not Pages' NumPy/Plotly bundles.
+    # Heat's actual 60-frame compact-layout check belongs to the existing
+    # test_pocket_lab_runs_each_simulation_from_makimono_modules Pages test.
     # Category and card buttons pick the actual existing native library select. A computed canvas and its
     # frame state survive category changes; no additional player, parameters or result object is created.
     nav.locator("[data-pick-category='earth']").click()
@@ -2470,6 +2496,45 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
     assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
     previous_theme = page.locator('body').get_attribute('data-ui-theme')
+    # This real canvas computation works in the Front fixture without Plotly.
+    # Preserve the already-computed result, frame and controls in the compact desk.
+    choose(page, design, 'compact')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'compact')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
+    assert forest.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+    controls = forest.locator(".pocket-conditions").bounding_box()
+    observation = forest.locator(".pocket-observation").bounding_box()
+    if width == 1280:
+        assert observation["x"] >= controls["x"] + controls["width"] - 1
+        assert abs(observation["y"] - controls["y"]) < 2
+    else:
+        assert observation["y"] >= controls["y"] + controls["height"] - 1
+    expect(forest.locator("[data-param]:visible")).to_have_count(6)
+    expect(forest.locator("[data-run]")).to_be_visible()
+    expect(forest.locator("[data-t]")).to_be_visible()
+    forest.locator("[data-param]").first.focus()
+    page.keyboard.press("Tab")
+    expect(forest.locator("[data-param]").nth(1)).to_be_focused()
+    first_input = forest.locator("[data-param]").first.bounding_box()
+    second_input = forest.locator("[data-param]").nth(1).bounding_box()
+    assert first_input["height"] >= 44 and second_input["height"] >= 44
+    assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    forest.locator('[data-t]').evaluate("el => { el.value='9'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+    expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
+    forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    choose(page, design, 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'iconic')
     choose(page, design, 'textual')
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     expect(main).to_have_attribute('data-ui-design', 'textual')
@@ -2502,7 +2567,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
       window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
       for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
     }""")
-    for value in ('textual', 'iconic'):
+    for value in ('textual', 'compact', 'iconic'):
         page.evaluate("""value => {
           const choice=document.querySelector('#simulation-design-choice');
           choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
@@ -2600,6 +2665,11 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
     expect(picker).to_have_value('heat')
     expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+    choose(page, design, 'compact')
+    page.reload()
+    expect(pocket.locator('main[data-ui-design="compact"]')).to_be_visible()
+    expect(picker).to_have_value('heat')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
 
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):

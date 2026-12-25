@@ -806,7 +806,7 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
         text = read(source, *args, **kwargs)
         if source != "docs/site.md#pdf-studio":
             return text
-        # Both design descriptions must follow the newly authored fixed DOM order.
+        # All design descriptions must follow the newly authored fixed DOM order.
         return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form").replace(
             "regions[2]: form,preview", "regions[2]: preview,form")
     monkeypatch.setattr(rich, "read", reversed_pdf)
@@ -868,14 +868,18 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         vocabulary = {"regions": (region, "preview"), "movable": (), "variables": ("--ui-document-gap","--ui-document-preview")}
         spec = rich.app_data(manuscript, tool)["design"]
         design = rich.app_design(ui, manuscript, tool, layout["workspace"], movable=(), variables=vocabulary["variables"])
-        assert [p["id"] for p in design["data"]["presets"]] == ["standard","review"]
+        assert [p["id"] for p in design["data"]["presets"]] == ["standard","review","cards"]
         assert all(p["regions"] == [region,"preview"] for p in design["data"]["presets"])
+        cards = design["data"]["presets"][-1]
+        assert cards["labels"] == "words" and cards["vars"] == {"--ui-document-gap": "16px", "--ui-document-preview": "1.5fr"}
+        assert design["data"]["movable"] == []
         for mutate in (lambda row: row.update(regions=["preview", region]),
                        lambda row: row.update(vars={"--ui-document-gap":"url(x)","--ui-document-preview":"2fr"})):
-            invalid = copy.deepcopy(spec)
-            mutate(invalid["presets"][1])
-            with pytest.raises(ValueError):
-                ui.validate_design_presets(invalid, **vocabulary)
+            for index in (1,2):
+                invalid = copy.deepcopy(spec)
+                mutate(invalid["presets"][index])
+                with pytest.raises(ValueError):
+                    ui.validate_design_presets(invalid, **vocabulary)
         page = shell_panel(tool)
         assert page.count(f'data-ui-design-region="{region}" data-ui-design-live') == 1
         assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
@@ -883,6 +887,9 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         assert page.count(f'data-ui-draft="{tool}-design"') == 1
         assert page.count(f'id="{field}"') == 1 and page.count(f'id="{frame}"') == 1
         assert 'bindDesignPresets(root,spec' in page
+        assert '[data-ui-design=cards]' in page
+        assert 'form>label{border:1px solid var(--ui-border)' in page
+        assert '.object-element-appearance{\n  display:grid' in page
         if tool == "pdf-studio":
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
@@ -6076,6 +6083,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
         ('iconic', 'iconic', ['conditions', 'observation']),
         ('textual', 'words', ['observation', 'conditions']),
+        ('compact', 'words', ['conditions', 'observation']),
     ]
     panel = lab.pocket_panel(ui)
     assert panel.count('data-ui-draft="portfolio-simulation-design"') == 1
@@ -6085,6 +6093,11 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
     assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
     assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
+    assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
+    assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
+
     settings = ui.chrome_rows_of(panel)['settings']
     assert [(row['key'], row['options']) for row in settings] == [('simulation-design', [
         {'value': row['id'], 'label': row['label']} for row in designs])]
