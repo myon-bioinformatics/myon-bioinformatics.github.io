@@ -1335,8 +1335,9 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     for axis, name, label in (("x", "dial_x", "horizontal"), ("y", "dial_y", "vertical")):
         assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
+    from pysaiyanweboo import design_label_attrs
     for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
-        assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
+        assert panel.count(f'<button type="button" class="es-btn {button}"{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
     assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
     assert "system-ui" not in panel
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
