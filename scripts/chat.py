@@ -54,7 +54,7 @@ toon = cli_args.load_vendored('chat_json_structure', _CHAT_SOURCE.parent.parent 
                               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('ironlib') / 'json_structure.py')
 
 OWNER = 'myon-bioinformatics'
-MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide
+MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib.guide', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide (a package's module: with what it imports of its package)
 # 🐍 the page's Python (Pyodide, CPython 3.14, stdlib only), 🤖 llama.cpp in WebAssembly (wllama; WebGPU when the browser has it)
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
 RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
