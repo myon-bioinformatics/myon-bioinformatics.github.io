@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 expect = sync_api.expect
 from btk import serve_static
 from btklib import gif_recorder
+from btklib.ui_contracts import capture_native_controls, compare_native_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
@@ -1188,6 +1190,21 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     assert not errors
 
 
+@contextmanager
+def preserved_native_controls(scope, *, exclude=None, attributes=()):
+    """Keep BTK's native-operation snapshot only for one layout-only transition sequence."""
+    snapshot = capture_native_controls(scope, exclude=exclude, attributes=attributes)
+    try:
+        yield snapshot
+    finally:
+        snapshot.dispose()
+
+
+def _assert_preserved_native_controls(snapshot):
+    receipt = compare_native_controls(snapshot)
+    assert receipt["ok"], receipt  # only field names/indices, never the controls' values
+
+
 def fixed_document_design(page, tool, field, frame_selector, workspace_selector, movable, label_selector, labels):
     """A whole design preference must not detach the focused editor or live preview document."""
     root = page.locator(f'[data-ui-design-scope="{tool}"]')
@@ -1210,47 +1227,53 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
                      else '#pdf-studio-field-form>label')
     card = root.locator(card_selector).first
     border0 = card.evaluate("el=>getComputedStyle(el).borderTopWidth")
-    for design, text in (("review",labels[1]),("cards",labels[1]),("standard",labels[0])):
-        # The native preference's input is the same provider operation the common header dispatches.
-        local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
-        expect(root).to_have_attribute("data-ui-design", design)
-        expect(root.locator(label_selector)).to_have_text(text)
-        expect(page.locator(common)).to_have_value(design)
-        assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == [movable,"preview"]
-        assert field.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
-        assert field.evaluate("el=>el===window.documentDesignField && document.activeElement===el && window.documentDesignBlur===0")
+    # The card design also styles the inspector and forms outside the editor/preview workspace.
+    with preserved_native_controls(root, exclude="[data-ui-design-local]",
+            attributes=("data-chrome-io", "data-chrome-copy", "data-pdf-text-reset")) as native:
+        for design, text in (("review",labels[1]),("cards",labels[1]),("standard",labels[0])):
+            # The native preference's input is the same provider operation the common header dispatches.
+            local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+            expect(root).to_have_attribute("data-ui-design", design)
+            expect(root.locator(label_selector)).to_have_text(text)
+            expect(page.locator(common)).to_have_value(design)
+            assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == [movable,"preview"]
+            assert field.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+            assert field.evaluate("el=>el===window.documentDesignField && document.activeElement===el && window.documentDesignBlur===0")
+            expect(field).to_have_value(start)
+            assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
+              return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
+            if design in ("review","cards"):
+                assert workspace.evaluate("el=>getComputedStyle(el).gap") == ("24px" if design == "review" else "16px")
+                boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
+                if page.viewport_size["width"] >= 901:
+                    assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
+                    assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
+                else:
+                    assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+            if design == "cards":
+                assert card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px","12px"]
+                if tool == "better-than-word":
+                    inspector = root.locator('[data-studio-inspector="rich-markdown-inspector"]')
+                    assert inspector.evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
+                    assert inspector.locator(".object-element-appearance").evaluate("el=>getComputedStyle(el).display") == "grid"
+                else:
+                    assert root.locator("#pdf-studio-field-form").evaluate("el=>getComputedStyle(el).display") == "grid"
+            else:
+                assert card.evaluate("el=>getComputedStyle(el).borderTopWidth") == border0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            _assert_preserved_native_controls(native)
+        # Switch while editing again and prove subsequent native Tab order is unchanged.
+        local.evaluate("el=>{el.value='cards';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(root).to_have_attribute("data-ui-design", "cards")
+        _assert_preserved_native_controls(native)
+        field.press("Tab")
+        assert page.evaluate("document.activeElement===window.designTabTarget")
+        # Test the actual visible common settings control as well, leaving standard selected.
+        choose(page, common, "standard")
+        expect(root).to_have_attribute("data-ui-design", "standard")
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
         expect(field).to_have_value(start)
-        assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
-          return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
-        if design in ("review","cards"):
-            assert workspace.evaluate("el=>getComputedStyle(el).gap") == ("24px" if design == "review" else "16px")
-            boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
-            if page.viewport_size["width"] >= 901:
-                assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
-                assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
-            else:
-                assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
-        if design == "cards":
-            assert card.evaluate("el=>[getComputedStyle(el).borderTopWidth,getComputedStyle(el).paddingTop]") == ["1px","12px"]
-            if tool == "better-than-word":
-                inspector = root.locator('[data-studio-inspector="rich-markdown-inspector"]')
-                assert inspector.evaluate("el=>getComputedStyle(el).borderTopWidth") == "1px"
-                assert inspector.locator(".object-element-appearance").evaluate("el=>getComputedStyle(el).display") == "grid"
-            else:
-                assert root.locator("#pdf-studio-field-form").evaluate("el=>getComputedStyle(el).display") == "grid"
-        else:
-            assert card.evaluate("el=>getComputedStyle(el).borderTopWidth") == border0
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    # Switch while editing again and prove subsequent native Tab order is unchanged.
-    local.evaluate("el=>{el.value='cards';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    expect(root).to_have_attribute("data-ui-design", "cards")
-    field.press("Tab")
-    assert page.evaluate("document.activeElement===window.designTabTarget")
-    # Test the actual visible common settings control as well, leaving standard selected.
-    choose(page, common, "standard")
-    expect(root).to_have_attribute("data-ui-design", "standard")
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(field).to_have_value(start)
+        _assert_preserved_native_controls(native)
 
 
 @pytest.mark.parametrize("width", [320, 1280])
@@ -2545,67 +2568,83 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
     assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
     previous_theme = page.locator('body').get_attribute('data-ui-theme')
-    # This real canvas computation works in the Front fixture without Plotly.
-    # Preserve the already-computed result, frame and controls in the compact desk.
-    choose(page, design, 'compact')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(main).to_have_attribute('data-ui-design', 'compact')
-    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
-    assert forest.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
-    controls = forest.locator(".pocket-conditions").bounding_box()
-    observation = forest.locator(".pocket-observation").bounding_box()
-    if width == 1280:
-        assert observation["x"] >= controls["x"] + controls["width"] - 1
-        assert abs(observation["y"] - controls["y"]) < 2
-    else:
-        assert observation["y"] >= controls["y"] + controls["height"] - 1
-    expect(forest.locator("[data-param]:visible")).to_have_count(6)
-    expect(forest.locator("[data-run]")).to_be_visible()
-    expect(forest.locator("[data-t]")).to_be_visible()
-    forest.locator("[data-param]").first.focus()
-    page.keyboard.press("Tab")
-    expect(forest.locator("[data-param]").nth(1)).to_be_focused()
-    first_input = forest.locator("[data-param]").first.bounding_box()
-    second_input = forest.locator("[data-param]").nth(1).bounding_box()
-    assert first_input["height"] >= 44 and second_input["height"] >= 44
-    assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
-    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
-      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
-        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
-    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-    expect(forest.locator('[data-param=frames]')).to_have_value('10')
-    expect(forest.locator('[data-t]')).to_have_value('0')
-    assert forest.locator('[data-gif]').get_attribute('href') == saved
-    forest.locator('[data-t]').evaluate("el => { el.value='9'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
-    expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
-    forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
-    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    choose(page, design, 'iconic')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(main).to_have_attribute('data-ui-design', 'iconic')
-    choose(page, design, 'textual')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(main).to_have_attribute('data-ui-design', 'textual')
-    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
-    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
-    expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
-    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['observation','conditions']
-    assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
-    assert workspace.locator('[data-ui-design-region="observation"]').bounding_box()['y'] < workspace.locator('[data-ui-design-region="conditions"]').bounding_box()['y']
-    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
-      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
-        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
-    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-    expect(forest.locator('[data-param=frames]')).to_have_value('10')
-    expect(forest.locator('[data-t]')).to_have_value('0')
-    assert forest.locator('[data-gif]').get_attribute('href') == saved
-    assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
-    choose(page, design, 'iconic')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
-    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
-    assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
+    operation_attrs = ("data-param", "data-run", "data-t", "data-play", "data-gif", "data-chrome-io")
+    with preserved_native_controls(forest, attributes=operation_attrs) as native:
+        # Negative control on the actual simulation operation, not a separate mock fixture.
+        run = forest.locator('[data-run]')
+        expect(run).to_be_enabled()
+        run.evaluate("el=>{el.disabled=true}")
+        try:
+            damaged = compare_native_controls(native)
+            assert not damaged["ok"] and any("enabled" in change["fields"] for change in damaged["changes"]), damaged
+        finally:
+            run.evaluate("el=>{el.disabled=false}")
+        _assert_preserved_native_controls(native)
+        # This real canvas computation works in the Front fixture without Plotly.
+        # Preserve the already-computed result, frame and controls in the compact desk.
+        choose(page, design, 'compact')
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(main).to_have_attribute('data-ui-design', 'compact')
+        _assert_preserved_native_controls(native)
+        expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
+        assert forest.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+        controls = forest.locator(".pocket-conditions").bounding_box()
+        observation = forest.locator(".pocket-observation").bounding_box()
+        if width == 1280:
+            assert observation["x"] >= controls["x"] + controls["width"] - 1
+            assert abs(observation["y"] - controls["y"]) < 2
+        else:
+            assert observation["y"] >= controls["y"] + controls["height"] - 1
+        expect(forest.locator("[data-param]:visible")).to_have_count(6)
+        expect(forest.locator("[data-run]")).to_be_visible()
+        expect(forest.locator("[data-t]")).to_be_visible()
+        forest.locator("[data-param]").first.focus()
+        page.keyboard.press("Tab")
+        expect(forest.locator("[data-param]").nth(1)).to_be_focused()
+        first_input = forest.locator("[data-param]").first.bounding_box()
+        second_input = forest.locator("[data-param]").nth(1).bounding_box()
+        assert first_input["height"] >= 44 and second_input["height"] >= 44
+        assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+        assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+          return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+            old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+        expect(forest.locator('[data-param=frames]')).to_have_value('10')
+        expect(forest.locator('[data-t]')).to_have_value('0')
+        assert forest.locator('[data-gif]').get_attribute('href') == saved
+        forest.locator('[data-t]').evaluate("el => { el.value='9'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+        expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
+        forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        choose(page, design, 'iconic')
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(main).to_have_attribute('data-ui-design', 'iconic')
+        _assert_preserved_native_controls(native)
+        choose(page, design, 'textual')
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(main).to_have_attribute('data-ui-design', 'textual')
+        _assert_preserved_native_controls(native)
+        expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+        expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
+        expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
+        assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['observation','conditions']
+        assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
+        assert workspace.locator('[data-ui-design-region="observation"]').bounding_box()['y'] < workspace.locator('[data-ui-design-region="conditions"]').bounding_box()['y']
+        assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+          return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+            old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+        expect(forest.locator('[data-param=frames]')).to_have_value('10')
+        expect(forest.locator('[data-t]')).to_have_value('0')
+        assert forest.locator('[data-gif]').get_attribute('href') == saved
+        assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
+        choose(page, design, 'iconic')
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
+        assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
+        assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
+        _assert_preserved_native_controls(native)
     # Simulate a design preference change while keyboard focus is still in an unsaved numeric field.
     # The browser may preserve focus itself, or blur then refocus the same node; never lose focus or rerun the experiment.
     editing = forest.locator('[data-param=frames]')
@@ -2616,31 +2655,36 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
       window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
       for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
     }""")
-    for value in ('textual', 'compact', 'iconic'):
-        page.evaluate("""value => {
-          const choice=document.querySelector('#simulation-design-choice');
-          choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
-        }""", value)
-        expect(main).to_have_attribute('data-ui-design', value)
-        assert page.evaluate("""() => {
-          const before=window.pocketEdit,field=document.querySelector('[data-sim=forest] [data-param=frames]');
-          return before.field===field && document.activeElement===field && before.value===field.value &&
-            JSON.stringify(before.selection)===JSON.stringify([field.selectionStart,field.selectionEnd]) &&
-            (before.events.length===0 || before.events.join(',')==='blur,focus');
-        }""")
-        page.evaluate("window.pocketEdit.events.length=0")
-        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-        assert forest.locator('[data-gif]').get_attribute('href') == saved
-        expect(forest.locator('[data-t]')).to_have_value('0')
-        assert page.evaluate("window.pocketBeforeDesign.result===document.querySelector('[data-sim=forest]').pocket")
-    # With observations first, keyboard reading order follows the real DOM rather than visual CSS reordering.
-    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
-      c.value='textual';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
-    forest.locator('[data-t]').focus()
-    page.keyboard.press('Tab')
-    expect(forest.locator('[data-param]').first).to_be_focused()
-    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
-      c.value='iconic';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    # Snapshot the intended unsaved value (11), not the old computed input (10).
+    with preserved_native_controls(forest, attributes=operation_attrs) as native:
+        for value in ('textual', 'compact', 'iconic'):
+            page.evaluate("""value => {
+              const choice=document.querySelector('#simulation-design-choice');
+              choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
+            }""", value)
+            expect(main).to_have_attribute('data-ui-design', value)
+            _assert_preserved_native_controls(native)
+            assert page.evaluate("""() => {
+              const before=window.pocketEdit,field=document.querySelector('[data-sim=forest] [data-param=frames]');
+              return before.field===field && document.activeElement===field && before.value===field.value &&
+                JSON.stringify(before.selection)===JSON.stringify([field.selectionStart,field.selectionEnd]) &&
+                (before.events.length===0 || before.events.join(',')==='blur,focus');
+            }""")
+            page.evaluate("window.pocketEdit.events.length=0")
+            expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+            assert forest.locator('[data-gif]').get_attribute('href') == saved
+            expect(forest.locator('[data-t]')).to_have_value('0')
+            assert page.evaluate("window.pocketBeforeDesign.result===document.querySelector('[data-sim=forest]').pocket")
+        # With observations first, keyboard reading order follows the real DOM rather than visual CSS reordering.
+        page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+          c.value='textual';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+        _assert_preserved_native_controls(native)
+        forest.locator('[data-t]').focus()
+        page.keyboard.press('Tab')
+        expect(forest.locator('[data-param]').first).to_be_focused()
+        page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+          c.value='iconic';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+        _assert_preserved_native_controls(native)
     editing.fill('10')
     choose_library(page, "simulation-case", "first-order-relaxation")
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
