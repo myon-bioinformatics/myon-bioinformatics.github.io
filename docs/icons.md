@@ -51,7 +51,7 @@ QueRyu #144 が統合された環境で、例えば次のように実行でき�
 
 ```sh
 uv run --locked --only-group pages python scripts/world.py icons | \
-  python ../QueRyu/queryu.py emoji --cache ../QueRyu/data/raw/npm --names ../QueRyu/emoji_names.json --use -
+  python ../QueRyu/queryu.py emoji --cache ../QueRyu/data/raw/npm --names ../QueRyu/emoji_names.toon --use -
 ```
 
 キャッシュ取得済みなら `--offline` を付けられる。QueRyuはxprobeでUnicode絵文字のみに絞り、
