@@ -4617,6 +4617,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: maps
+layout:
+  workspace[1]: coordinates
+design:
+  schema: pswb-design-presets/1
+  scope: maps
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト）
+      labels: iconic
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 0.75rem
+    - id: reading
+      label: 読みやすさ優先（縦並び・広めの間隔）
+      labels: words
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 1.25rem
 words[52]{name,text}:
   title,地点
   lead,地図を開く・地点を共有する操作はサイドの ⋯ にあります。
@@ -4690,6 +4709,7 @@ tokyo[2]{name,text}:
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
 | 📍 地点 | 緯度・経度・地点名を打つ。よく使う地点は代表地点のプルダウンから選ぶ |
 | 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
 | URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
@@ -4738,12 +4758,32 @@ hints[3]{target,title,text}:
 
 ```toon
 app: worlds
+layout:
+  workspace[1]: world
+design:
+  schema: pswb-design-presets/1
+  scope: worlds
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト・アイコン）
+      labels: iconic
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.35rem
+    - id: reading
+      label: 案内優先（文字・広めの間隔）
+      labels: words
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.75rem
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準と案内優先を切り替える。エリア・階・冒険状態はそのまま |
 | 🌍 ワールド | いま歩いている空間。🧑 で主人公の様子 |
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
 | 📍 | この階の場所の一覧。選ぶとそこへ歩く |
@@ -4990,6 +5030,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
+layout:
+  workspace[2]: cells,preview
+design:
+  schema: pswb-design-presets/1
+  scope: simplex-cells
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 16px
+    - id: wide
+      label: 表優先（文字・全幅）
+      labels: words
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 8px
 words[5]{name,text}:
   description,セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells,🧮 セル（数値・= で始まる式を直接書ける）
@@ -4999,6 +5058,8 @@ words[5]{name,text}:
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と、表・ヒートマップを全幅で順に表示する表優先デザインを切り替えられます。式・セル選択・塗り・保存は共通です。
 
 | 操作 | できること |
 | --- | --- |
@@ -5156,6 +5217,27 @@ Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・�
 
 ```toon
 app: chat
+layout:
+  workspace[5]: log,chips,commands,composer,status
+design:
+  schema: pswb-design-presets/1
+  scope: chat
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 8px
+        --ui-chat-log-extra: 0px
+    - id: reading
+      label: 読書（文字ラベル）
+      labels: words
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 4px
+        --ui-chat-log-extra: 48px
 ```
 
 コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
@@ -5216,8 +5298,31 @@ hints[3]{target,title,text}:
 
 📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末の中だけで、どこにも送りません。
 
+⚙️ 画面デザインで標準と編集優先を切り替えます。PCでのトラック幅・操作ラベル・間隔が変わり、原稿・素材・再生位置・保存データは変わりません。
+
 ```toon
 app: motion
+layout:
+  workspace[2]: preview,tracks
+design:
+  schema: pswb-design-presets/1
+  scope: motion
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・均等幅）
+      labels: iconic
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 0.75rem
+        --ui-motion-tracks: 1fr
+    - id: editing
+      label: 編集優先（文字・広いトラック）
+      labels: words
+      regions[2]: preview,tracks
+      vars:
+        --ui-motion-gap: 16px
+        --ui-motion-tracks: 1.5fr
 words[149]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
@@ -5823,10 +5928,35 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
+⚙️ 画面デザインで標準と編集優先を切り替えられます。トラックと試聴カードの幅・間隔・文字ラベルだけが変わり、入力、再生、録音、保存形式は共通です。
+
 歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
+layout:
+  workspace[2]: composer,listening
+design:
+  schema: pswb-design-presets/1
+  scope: listen-compose
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 18rem
+        --ui-music-clip-min: 18rem
+        --ui-music-gap: 1rem
+    - id: editing
+      label: 編集優先（広いトラック・文字ラベル）
+      labels: words
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 24rem
+        --ui-music-clip-min: 20rem
+        --ui-music-gap: 24px
 words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
@@ -6146,6 +6276,25 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
+layout:
+  workspace[2]: viewer,summary
+design:
+  schema: pswb-design-presets/1
+  scope: molecule
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 16px
+    - id: study
+      label: 観察（文字・全幅）
+      labels: words
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 8px
 words[90]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
@@ -6248,6 +6397,8 @@ abbr[6]{name,text}:
 
 ## ❓ 使い方
 
+⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
+
 | 操作 | できること |
 | --- | --- |
 | 📂 開く | PDB・mmCIF・SDF・MOL2・XYZ のファイルを読む（端末の外へ出ない） |
@@ -6305,6 +6456,27 @@ hints[3]{target,title,text}:
 app: pyramid-sort-wave
 words[1]{name,text}:
   noscript,このデモには JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: pyramid-sort-wave
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 12px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 14px
 ```
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
@@ -6339,6 +6511,27 @@ hints[2]{target,title,text}:
 app: tetris-board
 words[1]{name,text}:
   noscript,この再生には JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: tetris-board
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 16px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 18px
 ```
 
 幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
@@ -6376,6 +6569,27 @@ words[7]{name,text}:
   dial_y,↕️
   horizontal,↔️ 横のダイヤル
   vertical,↕️ 縦のダイヤル
+design:
+  schema: pswb-design-presets/1
+  scope: etch-sketch
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: iconic
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.75rem
+        "--ui-game-control-padding": 0.45rem
+        "--ui-game-status-size": 0.75rem
+    - id: compact
+      label: B · 文字操作・コンパクト
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.35rem
+        "--ui-game-control-padding": 0.3rem
+        "--ui-game-status-size": 0.9rem
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
@@ -6409,6 +6623,27 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
+layout:
+  workspace[4]: question,evidence,materials,result
+design:
+  schema: pswb-design-presets/1
+  scope: search
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 12px
+        --ui-search-cards: 16px
+    - id: compact
+      label: コンパクト（文字ラベル）
+      labels: words
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 8px
+        --ui-search-cards: 12px
 words[38]{name,text}:
   paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text,テキスト
