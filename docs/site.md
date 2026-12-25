@@ -4650,6 +4650,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
+layout:
+  workspace[2]: cells,preview
+design:
+  schema: pswb-design-presets/1
+  scope: simplex-cells
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 16px
+    - id: wide
+      label: 表優先（文字・全幅）
+      labels: words
+      regions[2]: cells,preview
+      vars:
+        --ui-table-gap: 8px
 words[5]{name,text}:
   description,セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells,🧮 セル（数値・= で始まる式を直接書ける）
@@ -4659,6 +4678,8 @@ words[5]{name,text}:
 ```
 
 ## ❓ 使い方
+
+⚙️ 画面デザインで標準と、表・ヒートマップを全幅で順に表示する表優先デザインを切り替えられます。式・セル選択・塗り・保存は共通です。
 
 | 操作 | できること |
 | --- | --- |
@@ -5520,10 +5541,35 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
+⚙️ 画面デザインで標準と編集優先を切り替えられます。トラックと試聴カードの幅・間隔・文字ラベルだけが変わり、入力、再生、録音、保存形式は共通です。
+
 歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
+layout:
+  workspace[2]: composer,listening
+design:
+  schema: pswb-design-presets/1
+  scope: listen-compose
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 18rem
+        --ui-music-clip-min: 18rem
+        --ui-music-gap: 1rem
+    - id: editing
+      label: 編集優先（広いトラック・文字ラベル）
+      labels: words
+      regions[2]: composer,listening
+      vars:
+        --ui-music-track-min: 24rem
+        --ui-music-clip-min: 20rem
+        --ui-music-gap: 24px
 words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
@@ -5843,6 +5889,25 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
+layout:
+  workspace[2]: viewer,summary
+design:
+  schema: pswb-design-presets/1
+  scope: molecule
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・横並び）
+      labels: iconic
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 16px
+    - id: study
+      label: 観察（文字・全幅）
+      labels: words
+      regions[2]: viewer,summary
+      vars:
+        --ui-molecule-gap: 8px
 words[90]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
@@ -5945,6 +6010,8 @@ abbr[6]{name,text}:
 
 ## ❓ 使い方
 
+⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
+
 | 操作 | できること |
 | --- | --- |
 | 📂 開く | PDB・mmCIF・SDF・MOL2・XYZ のファイルを読む（端末の外へ出ない） |
@@ -6002,6 +6069,27 @@ hints[3]{target,title,text}:
 app: pyramid-sort-wave
 words[1]{name,text}:
   noscript,このデモには JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: pyramid-sort-wave
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 12px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 14px
 ```
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
@@ -6036,6 +6124,27 @@ hints[2]{target,title,text}:
 app: tetris-board
 words[1]{name,text}:
   noscript,この再生には JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: tetris-board
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 16px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 18px
 ```
 
 幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
@@ -6073,6 +6182,27 @@ words[7]{name,text}:
   dial_y,↕️
   horizontal,↔️ 横のダイヤル
   vertical,↕️ 縦のダイヤル
+design:
+  schema: pswb-design-presets/1
+  scope: etch-sketch
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: iconic
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.75rem
+        "--ui-game-control-padding": 0.45rem
+        "--ui-game-status-size": 0.75rem
+    - id: compact
+      label: B · 文字操作・コンパクト
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.35rem
+        "--ui-game-control-padding": 0.3rem
+        "--ui-game-status-size": 0.9rem
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
