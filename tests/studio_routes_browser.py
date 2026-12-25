@@ -630,7 +630,13 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
             return page.evaluate("() => IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
 
         def failed():
-            return page.evaluate("() => ({...document.querySelector('#slides-status').dataset})")   # {error, code}
+            state = page.evaluate("() => ({...document.querySelector('#slides-status').dataset})")
+            # The optional design adds exactly two layout markers, not clipboard result fields.
+            # Validate the entire pair before removing it; a partial or wrong marker still fails.
+            if "uiDesignRegion" in state or "uiDesignMovable" in state:
+                assert state.pop("uiDesignRegion") == "status"
+                assert state.pop("uiDesignMovable") == ""
+            return state  # {error, code}; every other unexpected field still fails the exact assertions.
 
         def snapshot():
             return page.evaluate("() => JSON.stringify(IronmateSlideStudio.deck)")
