@@ -6211,7 +6211,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[200]:
+words[202]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -6434,6 +6434,10 @@ words[200]:
     text: "任意（必須ではない）"
   - name: "ask_toon_fact"
     text: "手引きで確認できた項目分類: {fields}"
+  - name: "ask_toon_contract_fact"
+    text: "固定版の提供元から確認できた項目分類: {fields}"
+  - name: "ask_toon_contract_unknown"
+    text: "不明（この固定版の部品の項目一覧に記録なし）"
   - name: "ask_toon_excerpt"
     text: "📗 手引き・ファイルの資料抜粋（モデル生成ではない）"
   - name: "ask_toon_model_note"

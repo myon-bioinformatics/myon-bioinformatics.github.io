@@ -2391,7 +2391,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
         if (lite) (window.liteContexts ??= []).push(n_ctx);
-        if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1) {
+        if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1 && !window.allowNormal) {
           progressCallback({loaded:1,total:1});
           await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
         }
@@ -2415,7 +2415,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
-                  Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
+                  Object.defineProperty(navigator,'deviceMemory',{{value:{gb},configurable:true}});
                   // Safari does not report Network Information API hints. This is not proof of Wi-Fi.
                   if ({str(memory == "unknown").lower()}) Object.defineProperty(navigator,'connection',{{value:undefined}});
                   Object.defineProperty(performance,'memory',{{value:{heap}}});""")
@@ -2527,6 +2527,20 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         page.reload()
                         sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
                         assert len(lite_models) == 2
+                        # A memory hint can change after warming the lightweight GGUF. The
+                        # main generation slot must release it, without closing the MiniLM judge.
+                        warm.filter(has_text="両方温める").click()
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
+                        assert len(lite_models) == 3
+                        page.evaluate("""() => {
+                            window.allowNormal=true;
+                            Object.defineProperty(navigator,'deviceMemory',{value:8,configurable:true});
+                        }""")
+                        box.fill('/ask 短い質問'); box.press('Enter')
+                        sync_api.expect(drawer.get_by_text("Model answered", exact=True)).to_be_visible()
+                        assert models == [CHAT.RUNTIME['model']]
+                        assert page.evaluate("window.modelExits??0") == 1
+                        assert page.evaluate("window.judgeCloses??0") == 0
                         return
                     warm.filter(has_text="あとで").click()
                     page.once("dialog", lambda dialog: dialog.accept())
@@ -2757,6 +2771,50 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         assert 'ValueError' in json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toon', CHAT_INDEX, oversize, lite=lite))[0]['content']
     CHAT.ask_messages('/ask --lite 短い質問', {}, read, lite=True)
     assert '添付した資料' not in CHAT.ask_html('普通の回答', 3, 1, lite=True)
+
+
+def test_chat_toon_provider_graph_uses_exact_component_field_and_pins(monkeypatch):
+    data = PAGES.toon_contracts()
+    assert CHAT.toon.parse_toon(PAGES.chat_sources()['toon-contracts.toon']) == data
+    expected = {}
+    for kind, (required, optional) in CHAT.aa._MOCK_PART_FIELDS.items():
+        scope = 'ascii_artist/ui-mock/parts/' + kind
+        expected.update({(scope, field): 'required' for field in required})
+        expected.update({(scope, field): 'optional' for field in optional})
+    import inspect
+    for kind, factory in PAGES._rich()._dragowing().FIGURE_KINDS.items():
+        expected.update({('DRAgoWing/' + kind, field): 'required' if param.default is param.empty else 'optional'
+                         for field, param in inspect.signature(factory).parameters.items()})
+    actual = {(r['scope'], r['field']): r['relation'] for r in data['fields']}
+    assert len(actual) == len(data['fields']) and actual == expected
+    for key, value in {'route': None, 'calls': [], 'toon_sources': []}.items():
+        monkeypatch.setitem(CHAT._STATE, key, value)
+    cases = (
+        ('ascii_artist/ui-mock/parts/bubble', 'text', '必須'),
+        ('ascii_artist/ui-mock/parts/input', 'text', '任意（必須ではない）'),
+        ('ascii_artist/ui-mock/parts/field', 'note', '任意（必須ではない）'),
+        ('ascii_artist/ui-mock/parts/field', 'label', '必須'),
+        ('ascii_artist/ui-mock/parts/slider', 'value', '必須'),
+        ('ascii_artist/ui-mock/parts/toggle', 'on', '任意（必須ではない）'),
+        ('DRAgoWing/graph', 'nodes', '必須'),
+        ('DRAgoWing/graph', 'font_size', '任意（必須ではない）'),
+        ('DRAgoWing/pie', 'labels', '必須'),
+        ('DRAgoWing/graph', 'edge_outline', '任意（必須ではない）'),
+        ('DRAgoWing/bar', 'unknown_field', '不明'),
+        ('ascii_artist/ui-mock/parts/bubble', 'unknown_field', '不明'),
+    )
+    for lite in (False, True):
+        for scope, field, status in cases:
+            q = f'TOON {scope} の {field} は必須？'
+            prompt = json.loads(CHAT.ask_messages('/ask ' + q, {}, lite=lite))[0]['content']
+            assert f'{scope}：{field}: {status}' in prompt
+            out = CHAT.ask_html('誤ったモデルの補足', 2, 1, lite=lite)
+            pin = data['providers'][scope.split('/')[0]]['commit']
+            assert pin in out and '<details><summary>' in out
+        for query in ('TOON textは必須？', 'TOON ui-mock bubble と input の textは必須？',
+                      'TOON DRAgoWing graph と pie の labelsは必須？',
+                      'TOON ui-mock bubble と ui-mock input の textは必須？'):
+            assert CHAT._toon_contract_evidence(query) is None
 
 
 def test_tools_shell_has_one_normalized_return_link():
@@ -4434,6 +4492,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
+                       'toon-contracts.toon': CHAT.toon.dump_toon(PAGES.toon_contracts()),  # exact provider scope graph projection
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
@@ -4670,6 +4729,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             toon_answer = say('/ask TOONの配列の書き方は？', '書き方の手引き', done='tok/s')
             assert '📗 添付した資料' in toon_answer and 'tok/s' in toon_answer
             assert bot.last.locator('a[href$="#better-than-word"]').count() == 1
+            for width, scope, expected in ((320, 'bubble', '必須'), (1280, 'input', '任意（必須ではない）')):
+                page.set_viewport_size({'width': width, 'height': 800})
+                say(f'/ask TOON ui-mock {scope} textは必須？', f'text: {expected}', done='tok/s')
+                assert bot.last.locator('details:not([open])').count() >= 1
+                assert bot.last.locator('a[href*="ascii_artist/blob/"]').count() == 1
+            page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
