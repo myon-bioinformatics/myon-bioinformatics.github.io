@@ -88,8 +88,6 @@ ENGINES["heat"] = {"uses": ('plotly', 'np'), "js": r'''
           [0.25, "#38B8C0"], [0.5, "#FDE68A"], [0.75, "#F97316"], [1, "#B91C1C"]],
         colorbar: { title: { text: "℃" } } }],
       layout: {
-        uirevision: "heat",
-        margin: { l: 48, r: 16, t: 16, b: 40 },
         xaxis: { ...ax, title: { text: "🧱 金属板" }, constrain: "domain" },
         yaxis: { ...ax, scaleanchor: "x", scaleratio: 1, constrain: "domain" },
       },
@@ -178,7 +176,7 @@ ENGINES["orbit"] = {"uses": ('plotly',), "js": r'''
     return {
       data,
       layout: {
-        uirevision: 'orbit', margin: { l: 0, r: 0, t: 32, b: 0 }, font: { family: 'Meiryo, sans-serif' },
+        margin: { l: 0, r: 0, t: 32, b: 0 }, font: { family: 'Meiryo, sans-serif' },
         title: { text: '🪐 三体の軌道' }, legend: { x: 0, y: 1 },
         scene: { aspectmode: 'cube', xaxis: ax('x'), yaxis: ax('y'), zaxis: ax('z') },
       },
@@ -247,9 +245,7 @@ ENGINES["brown"] = {"uses": ('plotly',), "js": r'''
           line: { dash: "dash" }, name: "📐 4Dt", xaxis: "x2", yaxis: "y2" },
       ],
       layout: {
-        uirevision: "brown",
         font: { family: "Meiryo, メイリオ, sans-serif" },
-        margin: { l: 48, r: 16, t: 16, b: 40 },
         legend: { x: 0.56, y: 1, bgcolor: "rgba(0,0,0,0)" },
         xaxis: ax("🎲 x", [-R, R], [0, 0.44]),
         yaxis: ax("🎲 y", [-R, R], [0, 1], { anchor: "x", scaleanchor: "x", scaleratio: 1 }),
@@ -344,9 +340,7 @@ ENGINES["beat"] = {"uses": ('plotly', 'tone'), "js": r'''
         { x: ex, y: ed, type: "scatter", mode: "lines", name: "〰️ 包絡線", line: dash, showlegend: false },
       ],
       layout: {
-        uirevision: "beat",
         font: { family: "Meiryo, sans-serif" },
-        margin: { l: 48, r: 16, t: 16, b: 40 },
         xaxis: { range: [a, b], title: { text: "⏱️ 時間 (秒)" } },
         yaxis: { range: [-2.2, 2.2], title: { text: "🔊 振幅" } },
         legend: { orientation: "h", x: 0, y: 1 },
@@ -412,8 +406,10 @@ async function show(card, state) {
   if (engine.figure) {
     const plotly = await lib("plotly");
     if (disposed) return;
-    await plotly.renderFigure(view, engine.figure(result, t, p),
-      {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+    // 📐 Every figure's base: its engine's name keeps the zoom across frames (uirevision), and the lab's margin unless it sets one (🪐 orbit's 3D scene).
+    const figure = engine.figure(result, t, p);
+    figure.layout = {uirevision: card.dataset.engine, margin: {l: 48, r: 16, t: 16, b: 40}, ...figure.layout};
+    await plotly.renderFigure(view, figure, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
     // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it
     for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
   } else {
