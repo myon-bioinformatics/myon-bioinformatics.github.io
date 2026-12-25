@@ -60,6 +60,7 @@ WIRING = {
  'simplex-cells': {'saves': ('csv', 'xlsx'),
              'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
              'links': [('開く →', './tools/#simplex-cells')]},
+ 'unit-studio': {'make': 'scripts/unit_studio.py:unit_panel'},
  'model-studio': {'make': 'scripts/model_studio.py:model_panel'},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
  'motion': {'make': 'scripts/motion_lab.py:motion_panel'},
