@@ -238,8 +238,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
          "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k",
          "home_screen_in_chromium or chat_in_chromium or door_to_door_in_chromium or (in_chromium and not test_site.py)"],
-        ["python", "scripts/project_pages.py", "--stage", ".generated-site", "&&", "evidence-gif", "test-results/browser/browser.gif",
-         "--plan", "docs/evidence/browser.json", "--serve", ".generated-site", "--force"],
+        ["python", "-m", "scripts.ci_checks", "browser-evidence"],
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
@@ -280,7 +279,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     chat = ["tests/test_site.py" in step for step in members]
     assert chat == [False] * 9 + [True, False, False, False]
     # 🎞️ The README's main GIF: evidence-gif re-records it from its receipt's plan, beside the chat on the front lane.
-    assert ["evidence-gif test-results/browser/browser.gif" in step for step in members] == [False] * 10 + [True, False, False]
+    assert ["scripts.ci_checks browser-evidence" in step for step in members] == [False] * 10 + [True, False, False]
     assert ["levels" if "::test_" in step or is_world or is_studio else "front"
             for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]

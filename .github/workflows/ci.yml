@@ -435,7 +435,7 @@ jobs:
           # site as the tests stage it; the GIF and its new receipt (test-results/browser/) arrive in portfolio-browser-evidence-front.
           - name: Record the README's browser evidence in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
-            run: python scripts/project_pages.py --stage .generated-site && evidence-gif test-results/browser/browser.gif --plan docs/evidence/browser.json --serve .generated-site --force
+            run: python -m scripts.ci_checks browser-evidence
           # 🧵 Studio stages its own site in a pytest temporary folder and none of its files under test-results/ feed the README's GIFs,
           # so it runs in the levels lane's group beside the levels instead of ahead of them; what it writes
           # (test-results/music-studio/, tools-switching.json) arrives in portfolio-browser-evidence-levels.
