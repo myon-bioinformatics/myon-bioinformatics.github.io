@@ -4822,7 +4822,7 @@ design:
   schema: pswb-design-presets/1
   scope: chat
   default: standard
-  presets[2]:
+  presets[3]:
     - id: standard
       label: 標準（アイコン）
       labels: iconic
@@ -4830,6 +4830,8 @@ design:
       vars:
         --ui-chat-gap: 8px
         --ui-chat-log-extra: 0px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 0px
     - id: reading
       label: 読書（文字ラベル）
       labels: words
@@ -4837,9 +4839,20 @@ design:
       vars:
         --ui-chat-gap: 4px
         --ui-chat-log-extra: 48px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 0px
+    - id: investigation
+      label: 調査（根拠・判定カード）
+      labels: words
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 8px
+        --ui-chat-log-extra: 48px
+        --ui-chat-card-min: 192px
+        --ui-chat-card-gap: 8px
 ```
 
-コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
+コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。 調査デザインは、実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードとして並べます。存在しない情報は見せません。会話と読書デザインに戻しても同じ回答・出典の開閉状態・未送信の入力を保持します。
 
 ## ❓ 使い方
 

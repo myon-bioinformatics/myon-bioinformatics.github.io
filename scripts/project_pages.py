@@ -1403,6 +1403,8 @@ async function judgeVerdict(pair,reply){
      throw new Error("Invalid NLI scores");
    if (trial) unknownJudgeReady = true;
    const verdict = scores.entailment >= .8 ? "yes" : scores.contradiction >= .8 ? "no" : "unknown";
+   // Presentation marker on the actual reply node; no new score or copy of the verdict.
+   reply.node.dataset.chatVerdict = verdict;
    reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
  } catch (error) {
    if (epoch !== generation || !room.ready) throw error;
@@ -1872,7 +1874,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     if layout["workspace"] != ["log", "chips", "commands", "composer", "status"]:
         raise ValueError("chat design must preserve the provider's region order")
     design = rich.app_design(ui, manuscript, "chat", layout["workspace"], movable=(),
-                             variables=("--ui-chat-gap", "--ui-chat-log-extra"))
+                             variables=("--ui-chat-gap", "--ui-chat-log-extra", "--ui-chat-card-min", "--ui-chat-card-gap"))
     chat_markup = re.findall(r'<section class="ui-chat" id="tools-chat" data-ui-chat[^>]*>.*?</section>', page, re.S)
     if len(chat_markup) != 1:
         raise ValueError("chat design needs one shared chat")
@@ -1898,7 +1900,20 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
-             '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}')
+             '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'
+             # Ordinary conversation and reading keep the same content flow; investigation projects the
+             # very same semantic nodes as cards. No reparenting or automatic disclosure changes.
+             '[data-ui-design-scope="chat"] :is([data-chat-result],[data-chat-part]){display:contents}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-bot:has([data-chat-result]){align-self:stretch;max-width:100%}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-result]{display:grid;'
+             'grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-chat-card-min,192px)),1fr));gap:var(--ui-chat-card-gap,8px)}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]{display:block;min-width:0;'
+             'overflow-wrap:anywhere;border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:8px}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part="receipt"]{grid-column:1/-1;border:0;padding:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]>:first-child{margin-block-start:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] [data-chat-part]>:last-child{margin-block-end:0}'
+             '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-msg[data-chat-verdict]{align-self:stretch;'
+             'max-width:100%;border-inline-start:3px solid var(--ui-accent)}')
     wide += design["css"]
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
