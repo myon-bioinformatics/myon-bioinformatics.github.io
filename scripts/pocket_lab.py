@@ -13,25 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#simulation"
 TOOL = "simulation"
 MODULES = {"plotly": "./vendor/plotly.js", "np": "./vendor/numpy-ts.mjs", "gifenc": "./vendor/gifenc.mjs",
-           "tone": "./vendor/tone-studio.min.js"}
+           "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}
-.pocket-lab .ui-card{min-width:0;display:grid;gap:8px;align-content:start}
+.pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
 .pocket-lab .ui-studio-row label{display:inline-grid;gap:0;font-size:.875em}
 .pocket-lab .ui-studio-row input[type=number]{width:8ch}
 .pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
 canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
 .pocket-lab input[type=range]{width:100%;min-height:44px}
 .pocket-lab .pocket-lead{margin:0 0 12px}
-.pocket-navigation{min-width:0;display:grid;gap:8px;margin-bottom:16px}
+.pocket-navigation{min-width:0;display:grid;gap:var(--ui-pocket-space);margin-bottom:16px}
 .pocket-navigation h2,.pocket-navigation h3,.pocket-lab h3{margin:0}
-.pocket-nav-row{display:flex;flex-wrap:wrap;gap:8px}
+.pocket-nav-row{display:flex;flex-wrap:wrap;gap:var(--ui-pocket-space)}
 .pocket-navigation .ui-button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px}
 .pocket-navigation button[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg)}
-.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px}
+.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-pocket-card)),1fr));gap:var(--ui-pocket-space)}
 .pocket-experiments button{text-align:start}
 .pocket-navigation [hidden]{display:none}
-.pocket-observation{display:grid;gap:8px;min-width:0}
+.pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0}
 """
 # 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
 # pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
@@ -383,6 +383,11 @@ for (const button of categoryButtons) button.addEventListener("click", () => {
 });
 picker.addEventListener("change", syncNavigation);
 syncNavigation();
+// One authored design, bound by PSWB over the already-mounted live workshop controls.
+let disposeDesign = null;
+lib("records").then(({bindDesignPresets}) => {
+  if (!disposed) disposeDesign = bindDesignPresets(root.closest("main"), input.design, {chromeKey:"simulation-design", view:"simulation"});
+}).catch(() => {});
 const urls = new Set();
 function params(card) {
   return Object.fromEntries([...card.querySelectorAll("[data-param]")].map(el => [el.dataset.param, Number(el.value)]));
@@ -454,6 +459,7 @@ function leave(event) {
   urls.forEach(url => URL.revokeObjectURL(url));
   if (loaded.plotly) loaded.plotly.then(plotly => cards.forEach(card => plotly.purge(card.querySelector(".pocket-view"))));
   document.removeEventListener("ui-chrome-view", leave);
+  disposeDesign?.();
 }
 document.addEventListener("ui-chrome-view", leave);
 cards.forEach(run);
@@ -539,13 +545,18 @@ def project_graded_categories(written, graded):
     return graded.replace(fence[0], body, 1)
 
 
+# The workshop owns only its closed vocabulary, not the preset validation, CSS or controller.
+DESIGN_VOCABULARY = dict(regions=("conditions", "observation"), movable=("conditions",),
+                         variables=("--ui-pocket-space", "--ui-pocket-card"))
+
+
 def _navigator(ui, categories, words, selected):
     """Real buttons generated from the category mock's layout, bound only to known library IDs."""
     def button(label, attribute, key, pressed):
         # PSWB renders/escapes the native button; the consumer adds its fixed declarative action and state.
         return ui.button(label).replace('<button class="ui-button" type="button"',
                                          f'<button class="ui-button" type="button" {attribute}="{html.escape(key, quote=True)}"'
-                                         f' aria-pressed="{str(pressed).lower()}"', 1)
+                                         f' aria-pressed="{str(pressed).lower()}"{ui.design_label_attrs(label)}', 1)
     chosen = next(key for key, _, cases in categories if any(value == selected for value, _ in cases))
     selectors = "".join(button(label, "data-pick-category", key, key == chosen) for key, label, _ in categories)
     groups = "".join(
@@ -557,25 +568,26 @@ def _navigator(ui, categories, words, selected):
             f'<h3>{html.escape(words["experiments"])}</h3>{groups}</nav>')
 
 
-def _card(sim, words, shown=True):
+def _card(ui, sim, words, shown=True):
     esc = lambda value: html.escape(str(value), quote=True)
     uses = ENGINES[sim["engine"]]["uses"]
-    inputs = "".join(f'<label>{esc(row["label"])}<input class="ui-input" type="number" data-param="{esc(row["name"])}" '
+    inputs = "".join(f'<label><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span><input class="ui-input" type="number" data-param="{esc(row["name"])}" '
                      f'value="{esc(row["value"])}" min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}"></label>'
                      for row in sim["params"])
     canvas = "canvas" in uses
     view = (f'<canvas class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></canvas>' if canvas else
             f'<div class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></div>')
     extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
-             if canvas else "") + (f'<button type="button" class="ui-button" data-play>{esc(words["play"])}</button>' if "tone" in uses else "")
+             if canvas else "") + (f'<button type="button" class="ui-button" data-play{ui.design_label_attrs(words["play"])}>{esc(words["play"])}</button>' if "tone" in uses else "")
     return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}" '
             f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
             f'<h2>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
-            f'<h3>{esc(words["conditions"])}</h3>'
-            f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run>{esc(words["run"])}</button>{extra}</div>'
-            f'<p role="status" aria-live="polite">{esc(words["running"])}</p>'
-            f'<div class="pocket-observation"><h3>{esc(words["observation"])}</h3>{view}'
-            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output></div>'
+            f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
+            f'<h3{ui.design_label_attrs(words["conditions"])}>{esc(words["conditions"])}</h3>'
+            f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run{ui.design_label_attrs(words["run"])}>{esc(words["run"])}</button>{extra}</div>'
+            f'<p role="status" aria-live="polite">{esc(words["running"])}</p></div>'
+            f'<div class="pocket-observation" data-ui-design-region="observation"><h3{ui.design_label_attrs(words["observation"])}>{esc(words["observation"])}</h3>{view}'
+            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output></div></div>'
             f'</section>')
 
 
@@ -595,16 +607,23 @@ def pocket_panel(ui):
     title, words, sims = lab(text, rich)
     lead = html.escape(words["lead"], quote=False)
     options = case_options(sims, rich, text)
-    groups = category_rows(rich["app_data"](text, TOOL), options)
+    data = rich["app_data"](text, TOOL)
+    groups = category_rows(data, options)
+    design = ui.validate_design_presets(data["design"], **DESIGN_VOCABULARY)
+    design_options = tuple((row["id"], row["label"]) for row in design["presets"])
+    design_picker = ('<p data-ui-design-local>' + ui.draft_select(design_options, key="portfolio-simulation-design",
+                       id="simulation-design-choice", label=words["design"], selected=design["default"]) + '</p>')
     selected = options[0][0]
     picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)
     navigator = _navigator(ui, groups, words, selected)
-    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{picker}{navigator}'   # one h1 (#620)
+    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{design_picker}{picker}{navigator}'   # one h1 (#620)
             '<div class="ui-grid pocket-lab" data-pocket>'
-            + "".join(_card(sim, words, shown=not index) for index, sim in enumerate(sims))
+            + "".join(_card(ui, sim, words, shown=not index) for index, sim in enumerate(sims))
             + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
-    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words},
+    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design},
                                    consts={"engines": entry["JSExpr"](engines_source())})
-    page = ui.render_document(title=title, trusted_html=body + ui.module_script(script),
-                              css=ui.bundled_css() + CSS + rich["LIBRARY_PICKER_CSS"])
+    chrome = ui.chrome_rows_script({"settings": [{"label": words["design"], "key": "simulation-design",
+                                                  "options": [{"value": key, "label": label} for key, label in design_options]}]})
+    page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
+                              css=ui.bundled_css() + CSS + ui.design_presets_css(data["design"], **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
     return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})

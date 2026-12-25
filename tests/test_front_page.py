@@ -2287,6 +2287,75 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     snapshot = forest.locator('[data-readout]').inner_text()
     saved = forest.locator('[data-gif]').get_attribute('href')
     assert forest.locator('canvas').evaluate("el => el.width === 96 && el.height === 96")
+    # One whole design changes actual DOM order, label presentation and spacing at both widths/themes.
+    workspace = forest.locator('[data-ui-design-workspace]')
+    page.evaluate("""() => {const card=document.querySelector('[data-sim=forest]');
+      window.pocketBeforeDesign={card, result:card.pocket, canvas:card.querySelector('canvas'),
+        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=frames]')};}""")
+    design = '[data-chrome-choice="simulation-design"]'
+    main = pocket.locator('main[data-ui-design]')
+    expect(main).to_have_attribute('data-ui-design', 'iconic')
+    expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
+    previous_theme = page.locator('body').get_attribute('data-ui-theme')
+    choose(page, design, 'textual')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'textual')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['observation','conditions']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
+    assert workspace.locator('[data-ui-design-region="observation"]').bounding_box()['y'] < workspace.locator('[data-ui-design-region="conditions"]').bounding_box()['y']
+    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
+    choose(page, design, 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
+    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
+    assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
+    # Simulate a design preference change while keyboard focus is still in an unsaved numeric field.
+    # The browser may preserve focus itself, or blur then refocus the same node; never lose focus or rerun the experiment.
+    editing = forest.locator('[data-param=frames]')
+    editing.fill('11')
+    editing.focus()
+    page.evaluate("""() => {
+      const field=document.querySelector('[data-sim=forest] [data-param=frames]');
+      window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
+      for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
+    }""")
+    for value in ('textual', 'iconic'):
+        page.evaluate("""value => {
+          const choice=document.querySelector('#simulation-design-choice');
+          choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
+        }""", value)
+        expect(main).to_have_attribute('data-ui-design', value)
+        assert page.evaluate("""() => {
+          const before=window.pocketEdit,field=document.querySelector('[data-sim=forest] [data-param=frames]');
+          return before.field===field && document.activeElement===field && before.value===field.value &&
+            JSON.stringify(before.selection)===JSON.stringify([field.selectionStart,field.selectionEnd]) &&
+            (before.events.length===0 || before.events.join(',')==='blur,focus');
+        }""")
+        page.evaluate("window.pocketEdit.events.length=0")
+        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+        assert forest.locator('[data-gif]').get_attribute('href') == saved
+        expect(forest.locator('[data-t]')).to_have_value('0')
+        assert page.evaluate("window.pocketBeforeDesign.result===document.querySelector('[data-sim=forest]').pocket")
+    # With observations first, keyboard reading order follows the real DOM rather than visual CSS reordering.
+    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+      c.value='textual';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    forest.locator('[data-t]').focus()
+    page.keyboard.press('Tab')
+    expect(forest.locator('[data-param]').first).to_be_focused()
+    page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
+      c.value='iconic';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    editing.fill('10')
     choose_library(page, "simulation-case", "first-order-relaxation")
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "first-order-relaxation")
@@ -2353,6 +2422,12 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
     assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Only the design preference is kept by PSWB. A reload uses the same design for the default existing experiment.
+    choose(page, design, 'textual')
+    page.reload()
+    expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
+    expect(picker).to_have_value('heat')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
 
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):

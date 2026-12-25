@@ -5873,6 +5873,51 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 
 
+def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_regions():
+    import copy
+    import pysaiyanweboo as ui
+    from scripts import pocket_lab as lab
+
+    rich = lab._rich()
+    data = rich["app_data"](SITE_READ(lab.SOURCE), lab.TOOL)
+    design = ui.validate_design_presets(data["design"], **lab.DESIGN_VOCABULARY)
+    designs = design["presets"]
+    assert design["default"] == 'iconic'
+    assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
+        ('iconic', 'iconic', ['conditions', 'observation']),
+        ('textual', 'words', ['observation', 'conditions']),
+    ]
+    panel = lab.pocket_panel(ui)
+    assert panel.count('data-ui-draft="portfolio-simulation-design"') == 1
+    assert panel.count('id="simulation-design-choice"') == 1
+    assert panel.count('data-ui-design-workspace') == 5  # only five real wrappers; controller is the provider
+    assert panel.count('data-ui-design-region="conditions" data-ui-design-movable') == panel.count('data-ui-design-region="observation"') == 5
+    assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
+    assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
+    settings = ui.chrome_rows_of(panel)['settings']
+    assert [(row['key'], row['options']) for row in settings] == [('simulation-design', [
+        {'value': row['id'], 'label': row['label']} for row in designs])]
+    assert 'data-ui-design-iconic="🌊 物理・工学" data-ui-design-words="物理・工学" aria-label="🌊 物理・工学"' in panel
+    assert 'data-ui-design-words="長い名前の実験"' in ui.design_label_attrs('長い名前の実験')
+    for changed in ('missing-region', 'duplicate-region', 'unknown-labels', 'css-injection', 'foreign-var', 'bad-default'):
+        broken = copy.deepcopy(data)
+        if changed == 'missing-region':
+            broken['design']['presets'][0]['regions'].pop()
+        elif changed == 'duplicate-region':
+            broken['design']['presets'][0]['regions'] = ['conditions', 'conditions']
+        elif changed == 'unknown-labels':
+            broken['design']['presets'][0]['labels'] = 'html'
+        elif changed == 'css-injection':
+            broken['design']['presets'][0]['vars']['--ui-pocket-space'] = '8px;display:none'
+        elif changed == 'foreign-var':
+            broken['design']['presets'][0]['vars']['--ui-max'] = '100px'
+        else:
+            broken['design']['default'] = 'not-a-design'
+        with pytest.raises(ValueError):
+            ui.validate_design_presets(broken["design"], **lab.DESIGN_VOCABULARY)
+
+
 def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():
     import copy
     from scripts import pocket_lab as lab
@@ -5894,7 +5939,7 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     assert re.findall(r'data-pick-experiment="([a-z0-9-]+)" aria-pressed="true"', panel) == ['heat']
     assert re.findall(r'data-experiment-group="([a-z-]+)"(?! hidden)', panel) == ['physics']
     assert panel.count('id="simulation-case"') == 1
-    assert panel.count(f'<h3>{words["conditions"]}</h3>') == panel.count(f'<h3>{words["observation"]}</h3>') == len(sims)
+    assert panel.count(f'>{words["conditions"]}</h3>') == panel.count(f'>{words["observation"]}</h3>') == len(sims)
     # Forest still hands the exact original GIF output to the shared save menu.
     assert 'data-gif download="forest.gif" data-chrome-io=' in panel
     for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'category-duplicate'):
