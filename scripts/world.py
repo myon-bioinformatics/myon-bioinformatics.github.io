@@ -2310,8 +2310,8 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
             f'<div class="ui-board-track"><div class="ui-board-run"{duration_style}>{run}</div></div>{form}{shared}</div>')
 
 
-# 📜 A manuscript's ```toon fences as the rich Markdown tool finds them (its one TOON_FENCE), each read with ``_toon.parse_toon``.
-_MANUSCRIPT_BLOCK = _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py").TOON_FENCE
+# 📜 A manuscript's one ```toon fence, as the rich Markdown tool finds and reads it (its toon_block).
+_toon_block = _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py").toon_block
 
 
 # The words of a shell world's chrome that are the world's own, from their manuscript (docs/world-text.md): the page shows icons; these
@@ -2324,10 +2324,7 @@ WORLD_NAMES = ("names", "dots", "off")   # the name layer of a map: see docs/wor
 def world_text(text: str) -> dict[str, tuple[str, ...]]:
     """🌐 The chrome's words from their manuscript (docs/world-text.md): one ```toon table ``text``, a key and its word in
     each of CHROME_LANGS in order; a key written twice or a word missing in a language is refused here."""
-    blocks = _MANUSCRIPT_BLOCK.findall(text)
-    if len(blocks) != 1:
-        raise ValueError(f"🌐 a world-text manuscript has one ```toon text table, not {len(blocks)}")
-    data = _toon.parse_toon(blocks[0])
+    data = _toon_block(text, "🌐 a world-text manuscript has one ```toon text table")
     codes = [code for code, _ in CHROME_LANGS]
     if not isinstance(data, dict) or set(data) != {"text"} or not isinstance(data["text"], list) or not data["text"]:
         raise ValueError("🌐 the block is a text table, a row per word")
@@ -2350,10 +2347,7 @@ _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
 
 def icon_registry(text: str) -> dict[str, Any]:
     """Read the one icons TOON table, with concept IDs distinct from glyphs."""
-    blocks = _MANUSCRIPT_BLOCK.findall(text)
-    if len(blocks) != 1:
-        raise ValueError("icon manuscript requires one TOON block")
-    data = _toon.parse_toon(blocks[0])
+    data = _toon_block(text, "icon manuscript requires one TOON block")
     if not isinstance(data, dict) or set(data) != {"icons"} or not isinstance(data["icons"], list) or not data["icons"]:
         raise ValueError("icon manuscript requires a nonempty icons table")
     seen = set()
@@ -6276,10 +6270,7 @@ def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogu
 def school_lessons(text: str) -> dict[str, list[dict[str, Any]]]:
     """🏫 The blackboard bank from its manuscript (docs/world-lessons.md): one ```toon block ``lessons:``,
     a topic per key, each lesson a prompt, its choices, the correct index and an explanation (``repo`` optional)."""
-    blocks = _MANUSCRIPT_BLOCK.findall(text)
-    if len(blocks) != 1:
-        raise ValueError(f"🏫 a lessons manuscript has one ```toon lessons: block, not {len(blocks)}")
-    data = _toon.parse_toon(blocks[0])
+    data = _toon_block(text, "🏫 a lessons manuscript has one ```toon lessons: block")
     if not isinstance(data, dict) or set(data) != {"lessons"} or not isinstance(data["lessons"], dict) or not data["lessons"]:
         raise ValueError("🏫 the block is lessons: with a topic per key")
     for topic, rows in data["lessons"].items():
@@ -6305,18 +6296,12 @@ def world_manuscript(text: str) -> dict[str, Any]:
     ``quizzes: <topic>`` names a 🏫 blackboard topic of SCHOOL_LESSONS. A section with no block or two, a second ``world:``,
     a part written twice or an unknown topic is refused here; the rest by world_validate."""
     head, *sections = re.split(r"^## .*$", text, flags=re.M)
-    blocks = _MANUSCRIPT_BLOCK.findall(head)
-    if len(blocks) != 1:
-        raise ValueError(f"📝 a world manuscript has one ```toon world: block under its title, not {len(blocks)}")
-    world = _toon.parse_toon(blocks[0])
+    world = _toon_block(head, "📝 a world manuscript has one ```toon world: block under its title")
     if not isinstance(world, dict) or set(world) != {"world"} or not isinstance(world["world"], dict) or {"schema", "floors"} & set(world["world"]):
         raise ValueError("📝 the title's block is world: with every key but schema and floors")
     floors = []
     for number, section in enumerate(sections, 1):
-        found = _MANUSCRIPT_BLOCK.findall(section)
-        if len(found) != 1:
-            raise ValueError(f"📝 floor section {number} has one ```toon floor: block, not {len(found)}")
-        block = _toon.parse_toon(found[0])
+        block = _toon_block(section, f"📝 floor section {number} has one ```toon floor: block")
         if not isinstance(block, dict) or len(block) != 1 or not isinstance(next(iter(block.values())), dict):
             raise ValueError(f"📝 section {number}'s block is one key: floor: or a game's part")
         (key, value), = block.items()

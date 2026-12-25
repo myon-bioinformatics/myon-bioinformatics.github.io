@@ -1148,10 +1148,8 @@ def motion_look(text):
     """🎨 The tracks' appearance a manuscript writes in its ``video:`` TOON (``{appearance?, tracks?: [{id, appearance}]}``,
     one set per track and 🌐 one for all; a later block adds to an earlier one). The 🎬 page checks the fields."""
     look = {"appearance": {}, "tracks": []}
-    for body in TOON_FENCE.findall(_outside_examples(text)):
-        if not body.startswith("video:"):
-            continue
-        video = _toon().parse_toon(body)["video"] or {}
+    for video in toon_values(text, "video"):
+        video = video or {}
         if not isinstance(video, dict) or set(video) - {"appearance", "tracks"}:
             raise ValueError("video: takes appearance and tracks")
         look["appearance"] |= video.get("appearance") or {}
@@ -2254,9 +2252,32 @@ def _sub_outside_examples(pattern, fill, text):
     return "".join(out) + text[at:]
 
 
-def ffss_blocks(text):
-    """The values of a document's ``ffss:`` fences, in order; one that does not decode is refused (FFSS checks the rest)."""
-    return [_toon().parse_toon(body)["ffss"] for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith("ffss:")]
+def _toon_fences(text, kind):
+    """The bodies of a manuscript's ```toon fences headed ``<kind>:``, in order, outside the fences it only shows."""
+    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith(f"{kind}:")]
+
+
+def toon_values(text, kind):
+    """📜 The values of a manuscript's ``<kind>:`` fences (``ffss``, ``video``, …), in order, each read with Ironmate's
+    parse_toon; one that does not decode is refused (its owner checks the rest)."""
+    return [_toon().parse_toon(body)[kind] for body in _toon_fences(text, kind)]
+
+
+def toon_block(text, refused):
+    """📜 The one ```toon fence of a manuscript (or of one of its sections), read with Ironmate's parse_toon; with none or
+    several, ``refused`` is raised with how many it found."""
+    blocks = TOON_FENCE.findall(text)
+    if len(blocks) != 1:
+        raise ValueError(f"{refused}, not {len(blocks)}")
+    return _toon().parse_toon(blocks[0])
+
+
+def _toon_tables(text):
+    """📜 What a page's ``toon`` tables hold together (``tools``, ``pages``, …), each read with Ironmate's parse_toon."""
+    data = {}
+    for body in TOON_FENCE.findall(text):
+        data |= _toon().parse_toon(body)
+    return data
 
 
 @functools.cache
@@ -2416,9 +2437,7 @@ def _site_page(text, page):
     if not page:
         return pages[0]
     titles = {"document-library": "📚 文書ライブラリ", "handbook": "📗 書き方の手引き"}
-    for body in TOON_FENCE.findall(pages[0]):
-        written = _toon().parse_toon(body)
-        titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
+    titles |= {row["id"]: row["title"] for row in _toon_tables(pages[0]).get("tools", [])}
     found = [one for one in pages[1:] if one.partition("\n")[0] == f"# {titles.get(page, page)}"]
     if len(found) != 1:
         raise ValueError(f"{SITE}: one page under # {titles.get(page, page)}")
@@ -2443,10 +2462,8 @@ FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 def _site_written():
     """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
-    front, data = read(SITE), {}
-    for body in TOON_FENCE.findall(front):
-        data |= _toon().parse_toon(body)
-    return front, data
+    front = read(SITE)
+    return front, _toon_tables(front)
 
 
 def _manuscript_map():
@@ -2516,8 +2533,7 @@ def gathered_markdown(text, notes):
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
             raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")
-        found = [(title, path, body) for title, path, note in notes
-                 for body in TOON_FENCE.findall(_outside_examples(note)) if body.startswith(f"{kind}:")]
+        found = [(title, path, body) for title, path, note in notes for body in _toon_fences(note, kind)]
         if not found:
             raise ValueError(f"🧲 no note holds a {kind}: fence")
         return "\n\n".join(f"## {title}\n\n原稿：`{path}`\n\n```toon\n{body}```" for title, path, body in found)
