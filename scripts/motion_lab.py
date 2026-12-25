@@ -525,46 +525,33 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
   const spoken = activeClip(plan.speech, position_us);
   caption.hidden = !spoken;
   caption.textContent = spoken?.text || "";
-  if (!toCanvas) paintOverlays(plan, position_us, false);
-  if (!visual) {
-    frame.hidden = true;
-    canvas.hidden = !toCanvas;
-    if (toCanvas) {
-      ctx.fillStyle = "#111";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      if (spoken) {
-        ctx.fillStyle = "#fff";
-        ctx.font = appearanceFontCss(readVideoAppearance("speech"), {weight: "600"});
-        ctx.textAlign = "center";
-        wrapText(spoken.text, canvas.width / 2, canvas.height - 80, canvas.width - 80, 44);
-      }
-      paintOverlays(plan, position_us, true);
-    }
-    return paintAnnotations(plan, position_us, toCanvas);
-  }
-  if (!toCanvas) {
+  if (!toCanvas) {   // 👀 the preview: the picture in #video-frame, the caption and overlays as HTML
+    paintOverlays(plan, position_us, false);
     canvas.hidden = true;
-    frame.hidden = false;
-    if (frame.src !== visual.url) frame.src = visual.url;
+    frame.hidden = !visual;
+    if (visual && frame.src !== visual.url) frame.src = visual.url;
     return paintAnnotations(plan, position_us, false);
   }
+  // 🎞 the recorded frame: one canvas, the picture fitted on black, the spoken line at the bottom (on a band over a picture)
   frame.hidden = true;
   canvas.hidden = false;
   ctx.fillStyle = "#111";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const image = visual.image?.complete ? visual.image : null;
+  const image = visual?.image?.complete ? visual.image : null;
   if (image && image.naturalWidth) {
     const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
     const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
     ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
   }
   if (spoken) {
-    ctx.fillStyle = "rgba(0,0,0,.55)";
-    ctx.fillRect(0, canvas.height - 160, canvas.width, 160);
+    if (visual) {
+      ctx.fillStyle = "rgba(0,0,0,.55)";
+      ctx.fillRect(0, canvas.height - 160, canvas.width, 160);
+    }
     ctx.fillStyle = "#fff";
     ctx.font = appearanceFontCss(readVideoAppearance("speech"), {weight: "600"});
     ctx.textAlign = "center";
-    wrapText(spoken.text, canvas.width / 2, canvas.height - 90, canvas.width - 80, 44);
+    wrapText(spoken.text, canvas.width / 2, canvas.height - (visual ? 90 : 80), canvas.width - 80, 44);
   }
   paintOverlays(plan, position_us, true);
   await paintAnnotations(plan, position_us, true);
