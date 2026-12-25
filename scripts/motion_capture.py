@@ -6,7 +6,6 @@ import json
 import math
 from pathlib import Path
 import shutil
-import sys
 
 
 def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90_000):

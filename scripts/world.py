@@ -1161,11 +1161,6 @@ def rescue_flare_hit(flare: int, shield: int, roll_word: int, *, guarding: bool 
     return {"damage": dmg, "effect": rescue_orb_effect(dmg, cool=False)}
 
 
-def rescue_garden_step(current_value: int, magnitude: int = 5) -> int:
-    """Choose +/-5 or +/-10 so ``counter_garden`` never saturates at +/-100 and every extinguished fire plants a cell."""
-    return _garden_step(current_value, magnitude)
-
-
 def rescue_garden(seed: int, actions: list[int]) -> dict[str, Any]:
     """Greening state of Fake Paris delegated directly to PySaiyanWeBoo's ``counter_garden``."""
     return counter_garden(seed, actions)
@@ -3053,13 +3048,6 @@ _WORLD_DETECTIVE_CSS = (
     "@media(max-width:600px){.ui-detective-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
     "@media(prefers-reduced-motion:reduce){.ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"][data-shadow-tier=\"3\"]{animation:none!important}}"
 )
-
-_WALL_CSS = (
-    ".ui-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}"
-    ".ui-wall-cell{border:1px solid var(--ui-border);padding:16px;border-radius:var(--ui-radius);background:var(--ui-bg);color:var(--ui-fg)}"
-    ".ui-wall-cell h3{margin:0 0 8px}"
-)
-
 
 def world_base_css() -> str:
     """Fixed world rules, shared by the Portfolio web build."""
@@ -6286,13 +6274,6 @@ def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogu
         raise ValueError("a world has at most 8 floors: fewer groups, or fewer than 64 items in each")
     spec = {"schema": WORLD_SCHEMA, "id": id, "title": title, "floors": floors, **({"shell": True} if shell else {}), **({"tools": tools} if tools else {})}
     return world_validate(spec)
-
-
-# Real places in miniature (the `place` floor): latitude and longitude in, tiles out. The coordinates are approximate (about 100 m, read off public
-# maps), which is all a miniature needs; the point is where things stand relative to each other, so nothing here is a facility's exact position.
-_CITY_MARKS = {"exit": "🎫", "station": "🚉", "terminus": "🚆", "npc": "💬", "item": "✨", "dragon": "🐲", "battle": "⚔️"}   # the mark drawn instead of the dot, by category: the cities are their transport (🛗 is the footer's)
-
-
 
 
 # 📝 A world written as Markdown＋TOON (docs/world-<id>.md): under its ``#`` title one ```toon block ``world:`` (everything but the
