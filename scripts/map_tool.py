@@ -24,7 +24,7 @@ def manuscript(text):
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if not title or set(data) != {'words', 'places', 'tokyo'} or set(said['tokyo']) != {'link', 'noscript'}:
+    if not title or set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or set(said['tokyo']) != {'link', 'noscript'}:
         raise ValueError(f'{MANUSCRIPT}: a # title, and words, places and tokyo (link, noscript) in app: maps')
     return title[1].strip(), said['words'], [dict(row, label=str(row['label'])) for row in places], said['tokyo']
 
@@ -53,13 +53,30 @@ def map_spec(places=None):
             'places': places, 'words': WORDS}
 
 
+DESIGN_VOCABULARY = {"movable": (), "variables": ("--ui-map-space",)}
+DESIGN_CSS = """
+[data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-workspace{
+    grid-template-columns:minmax(0,1fr);gap:var(--ui-map-space)}
+[data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-result{line-height:1.7}
+"""
+
+
 def map_document(ui):
     # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
-    body = (f'<main class="ui-page"><h1>{html.escape(TITLE)}</h1>' + ui.coordinates_html(map_spec())
+    source = _rich["read"](MANUSCRIPT)
+    layout = _rich["app_layout"](source, "maps", "workspace")
+    design = _rich["app_design"](ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
+    workspace = '<div data-ui-design-workspace>' + _rich["region_html"](layout["workspace"], {
+        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + ui.coordinates_html(map_spec()) + '</div>',
+    }) + '</div>'
+    body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
+            + design["chooser"] + workspace
             + f'<noscript><p>{html.escape(TOKYO["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
-    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();')
-    return ui.render_document(title=TITLE, trusted_html=body + COORDINATES_MODULE + bind, css=ui.bundled_css())
+    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();' +
+                            _rich["document_design_js"](design, "map-design-panel"))
+    chrome = ui.chrome_rows_script({"settings": design["settings"]})
+    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + design["css"] + DESIGN_CSS)
 
 
 def tokyo_links(ui, world, points):

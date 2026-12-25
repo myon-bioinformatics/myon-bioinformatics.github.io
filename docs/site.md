@@ -4244,6 +4244,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: maps
+layout:
+  workspace[1]: coordinates
+design:
+  schema: pswb-design-presets/1
+  scope: maps
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト）
+      labels: iconic
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 0.75rem
+    - id: reading
+      label: 読みやすさ優先（縦並び・広めの間隔）
+      labels: words
+      regions[1]: coordinates
+      vars:
+        --ui-map-space: 1.25rem
 words[52]{name,text}:
   title,地点
   lead,地図を開く・地点を共有する操作はサイドの ⋯ にあります。
@@ -4317,6 +4336,7 @@ tokyo[2]{name,text}:
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
 | 📍 地点 | 緯度・経度・地点名を打つ。よく使う地点は代表地点のプルダウンから選ぶ |
 | 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
 | URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
@@ -4365,12 +4385,32 @@ hints[3]{target,title,text}:
 
 ```toon
 app: worlds
+layout:
+  workspace[1]: world
+design:
+  schema: pswb-design-presets/1
+  scope: worlds
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（コンパクト・アイコン）
+      labels: iconic
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.35rem
+    - id: reading
+      label: 案内優先（文字・広めの間隔）
+      labels: words
+      regions[1]: world
+      vars:
+        --ui-world-design-gap: 0.75rem
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
+| ⚙️ 画面デザイン | 標準と案内優先を切り替える。エリア・階・冒険状態はそのまま |
 | 🌍 ワールド | いま歩いている空間。🧑 で主人公の様子 |
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
 | 📍 | この階の場所の一覧。選ぶとそこへ歩く |

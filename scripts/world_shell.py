@@ -1,6 +1,8 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
 import re
+import runpy
+from pathlib import Path
 from html import escape
 
 from pysaiyanweboo import emoji_key
@@ -430,6 +432,11 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
+    rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
+    manuscript = rich["read"]("docs/site.md#worlds")
+    layout = rich["app_layout"](manuscript, "worlds", "workspace")
+    design = rich["app_design"](ui, manuscript, "worlds", layout["workspace"], movable=(),
+                                variables=("--ui-world-design-gap",))
     specs = {name: world.example_data(name) for name, _, _ in SPACE_GROUPS}
     sections, tree = [], places(world)
     for spec, _, areas in SPACE_GROUPS:
@@ -447,9 +454,9 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     words = escape(json.dumps(site_words or {}, ensure_ascii=False, separators=(",", ":")), quote=True)   # 🌐 the site's names: they join the catalogue
     header = (f'<header class="ui-world-head" data-words="{words}"><div id="world-switcher" class="world-switcher"><nav class="ui-world-tools" aria-label="ワールド">'
               '<strong id="world-space-name">🌍 ワールド</strong>'
-              + '<details><summary>🧑 主人公</summary><div data-player-stats></div></details>'
+              + f'<details><summary{ui.design_label_attrs("🧑 主人公")}>🧑 主人公</summary><div data-player-stats></div></details>'
               + relic_menu(world, specs.values()) +
-              f'<details data-world-guide><summary>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
+              f'<details data-world-guide><summary{ui.design_label_attrs("📖 攻略ガイド")}>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
@@ -457,9 +464,18 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}" data-chrome-io="🐉 原画 JSON">原画JSONを保存</a>'
               + world.dragon_part_controls() + '</template>')   # 🎨 the parts the art names, on PySaiyanWeBoo's picker
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
-    body = (f'<main><div data-world-shell data-world-spaces="{spaces}" data-player-base="{base}">' + sprite + header + ''.join(sections) + '</div></main>'
+    scene = (f'<div data-world-shell data-ui-design-region="world" data-ui-design-live data-world-spaces="{spaces}" data-player-base="{base}">'
+             + sprite + header + ''.join(sections) + '</div>')
+    workspace = '<div data-ui-design-workspace>' + rich["region_html"](layout["workspace"], {"world": scene}) + '</div>'
+    body = (f'<main id="world-design-panel"{design["root"]}>' + design["chooser"] + workspace + '</main>'
+            + ui.chrome_rows_script({"settings": design["settings"]})
+            + ui.module_script(rich["document_design_js"](design, "world-design-panel"))
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
             + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + ui.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
+    css += '''
+[data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}
+[data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher details[open]>div{line-height:1.7;padding:var(--ui-world-design-gap)}
+''' + design["css"]
     page = ui.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)
