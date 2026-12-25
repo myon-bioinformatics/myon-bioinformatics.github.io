@@ -2540,6 +2540,18 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
 HONESTY_SLOT = '<p>🪞 ここに、ビルドのたびに測った結果が入ります。</p>'
 
 
+def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
+    """Only a documented host requirement is a specification limitation, not an arbitrary rendering failure."""
+    messages = {
+        'grid-height': '3D figures require an explicit Plotly host',
+        'xyz': '3D figures require an explicit Plotly host',
+        'structure': '3D figures require an explicit Plotly host',
+        'app': 'TOON renderer is not selected by the host',
+        'gather': 'TOON renderer is not selected by the host',
+    }
+    return written and isinstance(error, ValueError) and messages.get(kind) == str(error)
+
+
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     """🪞 セルフ正直工房's page with what this build measured (scripts/honesty.py) in place of its one line that says so: the
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
@@ -2567,8 +2579,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
             kind = named[1] if named else '(式)'
             try:
                 output_html = rich.render_fragment(f'```toon\n{sample}```\n', build_time={})
-            except Exception:                                  # 🚧 said, not hidden: with its reason when the kind has one
-                (context if written and kind in needs else unsupported).add(kind)
+            except Exception as error:                         # 🚧 said, not hidden: only the known host requirement is context
+                (context if _honesty_needs_context(kind, written, error) else unsupported).add(kind)
             else:
                 drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]

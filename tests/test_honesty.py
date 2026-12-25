@@ -67,3 +67,25 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     both = honesty.manuscript(report, gains, ['bar'], {'all': 1, 'manuscript': 1}, context=[('app', '印')])
     assert '  - `app`: 印。\n- 手引きの見本のうち、単体では描けなかった種類: `bar`。\n' in both and 'どれも単体で' not in both
     assert text.count('```toon') == text.count('\n```\n') and text.endswith('\n')
+
+
+
+def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
+    from scripts.project_pages import _honesty_needs_context
+
+    for kind, message in (
+        ('grid-height', '3D figures require an explicit Plotly host'),
+        ('xyz', '3D figures require an explicit Plotly host'),
+        ('structure', '3D figures require an explicit Plotly host'),
+        ('app', 'TOON renderer is not selected by the host'),
+        ('gather', 'TOON renderer is not selected by the host'),
+    ):
+        assert _honesty_needs_context(kind, True, ValueError(message))
+        for written, error in (
+            (False, ValueError(message)),
+            (True, ValueError('fixture broken')),
+            (True, ValueError(message + ' (unexpected)')),
+            (True, TypeError(message)),
+        ):
+            assert not _honesty_needs_context(kind, written, error), (kind, written, error)
+    assert not _honesty_needs_context('unknown', True, ValueError('TOON renderer is not selected by the host'))
