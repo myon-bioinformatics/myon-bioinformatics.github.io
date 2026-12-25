@@ -2407,6 +2407,17 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function("typeof window.releaseAnswer === 'function'")
                 assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
+                # At this mobile width the chat is a modal sheet. Close it through its own control
+                # before reaching the header: the held answer keeps running while the sheet is shut.
+                drawer = page.locator('.ui-chrome [data-menu=chat]')
+                sheet = drawer.locator('dialog[data-ui-sheet]')
+                sync_api.expect(sheet).to_be_visible()
+                drawer.locator('[data-chat-shut]').click()
+                sync_api.expect(sheet).to_be_hidden()
+                assert not drawer.evaluate('el=>el.open')
+                assert drawer.locator('[data-chat-send]').is_disabled()
+                assert page.evaluate(line) == CHAT.WORDS['script_generation_running']
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0]
                 # The same PSWB gauge feeds the shared notification bell, without invented numbers or question text.
                 bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
                 bell.locator('summary').click()
@@ -2417,8 +2428,9 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 sync_api.expect(overview).not_to_contain_text('🔄 横断チャット')
                 bell.locator('summary').click()
-                if not page.locator('.ui-chrome [data-menu=chat]').evaluate('el=>el.open'):
-                    page.locator('.ui-chrome [data-menu=chat] > summary').click()
+                assert not drawer.evaluate('el=>el.open')
+                drawer.locator('summary').first.click()
+                sync_api.expect(sheet).to_be_visible()
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
