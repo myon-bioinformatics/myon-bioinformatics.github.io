@@ -2143,18 +2143,30 @@ def simplex_cells_document(page: str, source: str) -> str:
     parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
     expose these named HTML elements.
     """
-    title, words, _ = _rich().app_words(_rich().read(source), 'simplex-cells')
+    ui = importlib.import_module(DISTRIBUTION)
+    rich = _rich()
+    manuscript = rich.read(source)
+    title, words, _ = rich.app_words(manuscript, 'simplex-cells')
+    layout = rich.app_layout(manuscript, 'simplex-cells', 'workspace')
+    design = rich.app_design(ui, manuscript, 'simplex-cells', layout['workspace'], movable=(),
+                             variables=('--ui-table-gap',))
+    root = '<main class="ui-page">'
+    if page.count(root) != 1:
+        raise ValueError('DRAgoWing main layout changed: cannot assemble simplex-cells')
+    page = page.replace(root, '<main id="simplex-design-panel" class="ui-page"' + design['root'] + '>', 1)
     table = re.search(r'<details class="hm-details" id="table-details" open hidden>.*?</details>', page, re.S)
     if not table or not re.search(r'(?<=</header>)\s*', page):
         raise ValueError('DRAgoWing table layout changed: cannot assemble simplex-cells')
-    block = table[0].replace('class="hm-details"', 'class="ui-panel hm-details"', 1)
+    block = table[0].replace('class="hm-details"', 'class="ui-panel hm-details" data-ui-design-region="cells" data-ui-design-live', 1)
     page = page[:table.start()] + page[table.end():]
     preview = re.search(r'<section class="ui-panel" aria-labelledby="preview-heading">.*?</section>', page, re.S)
     if not preview:
         raise ValueError('DRAgoWing preview layout changed: cannot assemble simplex-cells')
     page = page[:preview.start()] + page[preview.end():]
     target = re.search(r'(?<=</header>)\s*', page)
-    page = (page[:target.end()] + f'<div class="ui-grid" data-simplex-workspace>{block}\n{preview[0]}</div>\n'
+    preview_block = preview[0].replace('<section class="ui-panel"', '<section class="ui-panel" data-ui-design-region="preview" data-ui-design-live', 1)
+    workspace = rich.region_html(layout['workspace'], {'cells': block, 'preview': preview_block})
+    page = (page[:target.end()] + design['chooser'] + f'<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>{workspace}</div>\n'
             + page[target.end():])
     escape = lambda value: html.escape(value, quote=True)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
@@ -2165,6 +2177,12 @@ def simplex_cells_document(page: str, source: str) -> str:
                          ('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
+    # Only complete text-only presentation labels change. DRAW's controls,
+    # formula/paint state, keyboard navigation and export scripts stay intact.
+    summary = f'<summary>{escape(words["cells"])}</summary>'
+    page = page.replace(summary, f'<summary{ui.design_label_attrs(words["cells"])}>{escape(words["cells"])}</summary>', 1)
+    page = re.sub(r'<button(?=[^>]*\bid="(?:add-row|add-col|paint-cell)")([^>]*)>([^<>]+)</button>',
+                  lambda m: f'<button{m[1]}{ui.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
                         '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
@@ -2173,6 +2191,19 @@ def simplex_cells_document(page: str, source: str) -> str:
                         '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
                         '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
+    # The full-width design changes only CSS; neither contenteditable nor SVG
+    # may be detached. The shared provider owns the one design preference.
+    page = ui.add_part(page, {
+        'css': design['css'] + '[data-ui-design-scope=simplex-cells][data-ui-design=wide] [data-simplex-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-table-gap)}',
+        'js': rich.document_design_js(design, 'simplex-design-panel'),
+    })
+    own = ui.chrome_rows_of(page)
+    rows = ui.chrome_rows_script({**own, 'settings': [*own.get('settings', []), *design['settings']]})
+    # Replace a future provider declaration rather than creating two copies.
+    if own:
+        page = re.sub(r'<script type="application/json" id="ui-chrome-rows">.*?</script>', lambda _: rows, page, count=1, flags=re.S)
+    else:
+        page = ui.add_part(page, {'html': rows})
     return page
 
 
