@@ -4,20 +4,21 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import filecmp
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import time
 import urllib.request
 
-from scripts.cli_support import cli_args as _cli_args
+from scripts.cli_support import cli_args as _cli_args, load_module
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
 
 
 def _run(argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -202,7 +203,6 @@ def cmd_pages_record_cards(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
-    import json
     receipt = json.loads((ROOT / "_site/media/tools/receipt.json").read_text(encoding="utf-8"))
     if "slide-studio" not in receipt["made"]:
         raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
@@ -211,8 +211,6 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
 
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
-    import re
-    from scripts.cli_support import load_module
     panel = load_module("project_pages", "scripts/project_pages.py").view_markup(ROOT / "_site", "better-than-word")
     missing = [name for name, mark in (("Shiki", '<pre class="shiki'), ("Temml", "<msqrt>")) if mark not in panel]
     if missing or "language-latex" in panel or "language-python" in panel:
@@ -259,9 +257,6 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
 def cmd_chat_model(args: argparse.Namespace) -> int:
     """🤖 /ask's stand-in model in CI: its address (tests/test_site.py STORIES, one fixed revision) is this step's url output, the
     Actions cache key; with --fetch PATH it is downloaded there (a cache miss), tried five times."""
-    import re
-    import time
-    import urllib.request
     url = re.search(r"^STORIES = '([^']+)'", (ROOT / "tests/test_site.py").read_text(encoding="utf-8"), re.M)[1]
     _append_file("GITHUB_OUTPUT", f"url={url}\n")
     if args.fetch:
@@ -299,8 +294,6 @@ def cmd_pages_screenshots(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_evidence_meta(_args: argparse.Namespace) -> int:
-    import json
-    from datetime import datetime, timezone
     data = {
         "sha": os.environ["PUBLISHED_SHA"],
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),

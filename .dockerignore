@@ -1,8 +1,0 @@
-.git
-node_modules
-.venv
-.generated-site
-reports
-test-results
-**/__pycache__
-.pytest_cache

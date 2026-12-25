@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, bundled_css,
+from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, OBJECT_PART_COLORS_JS, bundled_css,
                            chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, js_source, module_script,
                            object_part_color_controls_html, object_part_colors_parts_json, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
@@ -1362,7 +1362,6 @@ DETECTIVE_QUEST_KINDS = ("talk", "drop", "chest", "clue", "boss_clue", "refill",
 DETECTIVE_TACTIC_KINDS = ("inspect", "logic_burst", "pokerface")
 DETECTIVE_LOGIC_ORBS = ("🔍", "💡", "⚡", "✨", "🔎")
 DETECTIVE_TRICK_ORBS = ("👤", "💨", "❓")
-DETECTIVE_GARDEN_REWARDS = ("⭐", "🎵", "🎨", "🏆", "🌈", "💎", "🚀", "👑")
 
 
 def detective_next_seed(seed: int) -> int:
