@@ -5918,6 +5918,27 @@ hints[3]{target,title,text}:
 app: pyramid-sort-wave
 words[1]{name,text}:
   noscript,このデモには JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: pyramid-sort-wave
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 12px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 14px
 ```
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
@@ -5952,6 +5973,27 @@ hints[2]{target,title,text}:
 app: tetris-board
 words[1]{name,text}:
   noscript,この再生には JavaScript が必要です。
+design:
+  schema: pswb-design-presets/1
+  scope: tetris-board
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 8px
+        "--ui-game-control-padding": 8px
+        "--ui-game-status-size": 16px
+    - id: compact
+      label: B · アイコン操作・操作優先
+      labels: iconic
+      regions[3]: head,controls,stage
+      vars:
+        "--ui-game-control-gap": 4px
+        "--ui-game-control-padding": 6px
+        "--ui-game-status-size": 18px
 ```
 
 幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
@@ -5989,6 +6031,27 @@ words[7]{name,text}:
   dial_y,↕️
   horizontal,↔️ 横のダイヤル
   vertical,↕️ 縦のダイヤル
+design:
+  schema: pswb-design-presets/1
+  scope: etch-sketch
+  default: standard
+  presets[2]:
+    - id: standard
+      label: A · 標準
+      labels: iconic
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.75rem
+        "--ui-game-control-padding": 0.45rem
+        "--ui-game-status-size": 0.75rem
+    - id: compact
+      label: B · 文字操作・コンパクト
+      labels: words
+      regions[3]: head,stage,controls
+      vars:
+        "--ui-game-control-gap": 0.35rem
+        "--ui-game-control-padding": 0.3rem
+        "--ui-game-status-size": 0.9rem
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。

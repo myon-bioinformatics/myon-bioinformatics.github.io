@@ -1463,6 +1463,85 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
 
 
 @pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width, scheme):
+    """Each authored preset moves only safe existing controls: FFSS replay and Etch ink stay live."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    for app in ("pyramid-sort-wave", "tetris-board", "etch-sketch"):
+        with staged_chromium.new_context(viewport={"width": width, "height": 900},
+                                        color_scheme=scheme, reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{origin}/tools/#{app}")
+            root = page.locator(f'[data-ui-design-scope="{app}"]')
+            demo = root.locator(f"#{app}-demo")
+            canvas = demo.locator("canvas")
+            workspace = demo.locator("[data-ui-design-workspace]")
+            settings = page.locator('.ui-chrome [data-menu="settings"]')
+            choice = settings.locator(f'[data-chrome-choice="{app}-design"]')
+            expect(canvas).to_be_visible()
+            expect(root).to_have_attribute("data-ui-design", "standard")
+            expect(root.locator(f"#{app}-design-choice")).to_be_hidden()
+            if app == "pyramid-sort-wave":
+                control = demo.locator("[data-psw-speed]")
+                control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
+                algorithm = demo.locator("[data-psw-algo]")
+                algorithm.select_option(index=algorithm.locator("option").count() - 1)
+                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("Capped cleanly"), timeout=30000)
+                state = demo.locator("[data-psw-ops]")
+                expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
+                assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops
+                checked_control = control
+            elif app == "tetris-board":
+                control = demo.locator("[data-tb-speed]")
+                control.evaluate("el=>{el.value=16;el.dispatchEvent(new Event('input',{bubbles:true}))}")
+                state = demo.locator("[data-tb-read]")
+                before = state.inner_text()
+                demo.locator("[data-tb-play]").click()
+                expect(state).not_to_have_text(before, timeout=10000)
+                demo.locator("[data-tb-play]").click()
+                checked_control = control
+            else:
+                checked_control = demo.locator(".es-motion")
+                demo.focus()
+                for _ in range(8):
+                    page.keyboard.press("ArrowRight")
+                state = demo.locator('[data-axis="x"]')
+                expect(state).to_have_attribute("style", re.compile("--angle"))
+            canvas.evaluate("el=>{window.demoDesignCanvas=el;window.demoDesignPixels=el.toDataURL()}")
+            checked_control.evaluate("el=>{window.demoDesignControl=el;window.demoDesignValue=el.value}")
+            before = state.get_attribute("style") if app == "etch-sketch" else state.inner_text()
+            for preset in ("compact", "standard"):
+                if not settings.evaluate("el=>el.open"):
+                    settings.locator("> summary").click()
+                choice.select_option(preset)
+                expect(root).to_have_attribute("data-ui-design", preset)
+                expect(root.locator(f"#{app}-design-choice")).to_have_value(preset)
+                order = ["head", "controls", "stage"] if preset == "compact" and app != "etch-sketch" else ["head", "stage", "controls"]
+                assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all(
+                    "es=>es.map(e=>e.dataset.uiDesignRegion)") == order
+                assert canvas.evaluate("el=>el===window.demoDesignCanvas && el.toDataURL()===window.demoDesignPixels")
+                assert checked_control.evaluate("el=>el===window.demoDesignControl && el.value===window.demoDesignValue")
+                assert (state.get_attribute("style") if app == "etch-sketch" else state.inner_text()) == before
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if settings.evaluate("el=>el.open"):
+                settings.locator("> summary").click()
+            if app == "pyramid-sort-wave":
+                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                demo.locator("[data-psw-next]").click()
+                expect(algorithm).to_have_value("0")
+                expect(control).to_have_value("64")
+            elif app == "tetris-board":
+                demo.locator("[data-tb-restart]").click()
+                expect(control).to_have_value("16")
+            else:
+                demo.locator(".es-shake").click()
+                assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
+            assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chromium, request, width):
     """✏️ tools/#etch-sketch (#685): PSWB's two dials carve ink through the powder (⌨️ → for ↔️, the 🖱️ wheel on ↕️), the pen stops
     at the canvas wall, and each 🫨 brings the powder back until no ink is left; 📳 asks no permission where the browser needs none,
