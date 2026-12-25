@@ -1056,19 +1056,58 @@ def call(fn, args, reg):
 
 
 def _load(spec, paths):
-    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。
+    """'モジュール:関数'（関数を省けばモジュール）を読み込む。
 
-    OLNM_CHECKOUTS（olnm が使う、checkout を並べたフォルダ）があれば、そのモジュールを持つ checkout も paths の後ろに足す。"""
+    指定した paths の先頭の所有元を優先する。OLNM_CHECKOUTS からの自動探索は
+    一意の所有元だけを採用し、既に読み込んだモジュールの所有元も照合する。"""
     import importlib
     import os
+    from pathlib import Path
+
     mod, _, name = spec.partition(':')
-    top, home = mod.split('.')[0], os.environ.get('OLNM_CHECKOUTS')
-    if home and os.path.isdir(home):                           # olnm から呼ばれたら、並んだ checkout から持ち主を探す
-        paths = [*paths, *(os.path.join(home, d) for d in sorted(os.listdir(home))
-                           if os.path.isfile(os.path.join(home, d, top, '__init__.py')) or os.path.isfile(os.path.join(home, d, top + '.py')))]
-    sys.path[:0] = [p for p in paths if p not in sys.path]
+    parts = mod.split('.')
+    top, home = parts[0], os.environ.get('OLNM_CHECKOUTS')
+    paths = list(dict.fromkeys(os.fspath(p) for p in paths))
+
+    def owner(path):
+        root = Path(path).resolve()
+        if (root / top / '__init__.py').is_file() or (root / (top + '.py')).is_file():
+            return root
+        return None
+
+    selected = next((root for path in paths if (root := owner(path)) is not None), None)
+    if selected is None and home and os.path.isdir(home):
+        owners = list(dict.fromkeys(root for entry in sorted(os.listdir(home))
+                                   if (root := owner(Path(home) / entry)) is not None))
+        if len(owners) > 1:
+            raise CalcError('所有checkoutが複数: %s（--path で指定: %s）' % (mod, ', '.join(map(str, owners))))
+        if owners:
+            selected = owners[0]
+            paths.append(str(selected))
+
+    def verify_origin(module):
+        if selected is None:
+            return
+        source = getattr(module, '__file__', None)
+        origin = Path(source).resolve() if isinstance(source, (str, os.PathLike)) else None
+        if (origin is None or not origin.is_relative_to(selected)
+                or not (origin == selected / (top + '.py') or origin.is_relative_to(selected / top))):
+            raise CalcError('読み込んだモジュールの所有checkoutが指定と異なる: %s（%s）' % (mod, selected))
+
+    # Check every cached parent/module before import; never evict or replace it.
+    cached_names = ['.'.join(parts[:i]) for i in range(1, len(parts) + 1)]
+    for key in cached_names:
+        if key in sys.modules:
+            verify_origin(sys.modules[key])
+
+    # Explicit search order remains authoritative, including paths already present.
+    paths = list(dict.fromkeys(paths))
+    sys.path[:] = paths + [p for p in sys.path if p not in paths]
     try:
         m = importlib.import_module(mod)
+        for key in cached_names:
+            if key in sys.modules:
+                verify_origin(sys.modules[key])
         return getattr(m, name) if name else m
     except (ImportError, AttributeError) as e:
         raise CalcError('読み込めない: %s（%s）' % (spec, e)) from None

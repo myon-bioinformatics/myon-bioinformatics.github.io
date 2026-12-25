@@ -2834,8 +2834,11 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
     payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
-    payload['sitemap.xml'] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                              + ''.join(f'  <url><loc>{html.escape(page)}</loc></url>\n' for page in pages) + '</urlset>\n').encode()
+    xml = _rich()._module('portfolio_xml_structure', ROOT / 'vendor/ironlib/xml_structure.py')   # 🌳 XML is Ironmate's to write
+    element = lambda name, children, **attributes: {'kind': 'element', 'name': name, 'attributes': attributes, 'children': children}
+    payload['sitemap.xml'] = b'<?xml version="1.0" encoding="UTF-8"?>\n' + xml.structure_to_xml({'schema': xml.SCHEMA, 'children': [
+        element('urlset', [element('url', [element('loc', [{'kind': 'text', 'text': page}])]) for page in pages],
+                xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')]}) + b'\n'
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
