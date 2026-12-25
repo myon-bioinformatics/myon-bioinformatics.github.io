@@ -276,19 +276,19 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "click": "#project-filters > summary"
+        },
+        {
           "fill": [
             "#project-search-input",
             "browser"
           ]
         },
         {
-          "click": "#project-search-clear"
-        },
-        {
-          "click": ".project-topic-controls summary"
-        },
-        {
-          "click": "#project-tags-filter button[data-tag=\"nvd\"]"
+          "fill": [
+            "#project-search-input",
+            ""
+          ]
         }
       ]
     },
@@ -298,40 +298,40 @@
       "viewport": "1280x800",
       "steps": [
         {
-          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+          "click": "#tools-chrome details.ui-world-menu:has(select[data-chrome-choice='mode']) > summary"
         },
         {
           "select": [
-            "select:has(option[value='xml-like'])",
+            "#tools-chrome select[data-chrome-choice='mode']",
             "xml-like"
           ]
         },
         {
           "select": [
-            "select:has(option[value='xml-like'])",
+            "#tools-chrome select[data-chrome-choice='mode']",
             "json"
           ]
         },
         {
           "select": [
-            "select:has(option[value='xml-like'])",
+            "#tools-chrome select[data-chrome-choice='mode']",
             "markdown"
           ]
         },
         {
           "select": [
-            "select:has(option[value='xml-like'])",
+            "#tools-chrome select[data-chrome-choice='mode']",
             "github-like"
           ]
         },
         {
           "select": [
-            "select:has(option[value='xml-like'])",
+            "#tools-chrome select[data-chrome-choice='mode']",
             "modern"
           ]
         },
         {
-          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+          "click": "#tools-chrome details.ui-world-menu:has(select[data-chrome-choice='mode']) > summary"
         }
       ]
     },
@@ -341,34 +341,34 @@
       "viewport": "1280x800",
       "steps": [
         {
-          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+          "click": "#tools-chrome details.ui-world-menu:has(select[data-chrome-choice='mode']) > summary"
         },
         {
           "select": [
-            "select:has(option[value='terminal'])",
+            "#tools-chrome select[data-ui-theme-switch]",
             "terminal"
           ]
         },
         {
           "select": [
-            "select:has(option[value='terminal'])",
+            "#tools-chrome select[data-ui-theme-switch]",
             "blue"
           ]
         },
         {
           "select": [
-            "select:has(option[value='terminal'])",
+            "#tools-chrome select[data-ui-theme-switch]",
             "purple"
           ]
         },
         {
           "select": [
-            "select:has(option[value='terminal'])",
+            "#tools-chrome select[data-ui-theme-switch]",
             ""
           ]
         },
         {
-          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+          "click": "#tools-chrome details.ui-world-menu:has(select[data-chrome-choice='mode']) > summary"
         }
       ]
     },
@@ -389,45 +389,24 @@
       "steps": [
         {
           "select": [
-            "#map-place",
-            "tokyo-kanda"
+            "#map [data-place]",
+            "nagoya-station"
           ]
         },
         {
-          "click": "#maps input[name=map-preset][value='350']"
+          "click": "#map input[name=map-preset][value='350']"
         },
         {
-          "click": "#maps button:has-text('ピン留め')"
+          "click": "#map [data-pin]"
         },
         {
-          "frame": ".ui-coord-pins"
+          "frame": "#map .ui-coord-pins"
         }
       ]
     },
     {
-      "label": "🧾 テスト結果",
-      "url": "/tools/index.html#test-report",
-      "viewport": "1280x800",
-      "steps": [
-        {
-          "fill": [
-            "#report-input",
-            "<testsuite name=\"demo\" tests=\"3\" failures=\"1\"><testcase classname=\"t\" name=\"ok1\"/><testcase classname=\"t\" name=\"ok2\"/><testcase classname=\"t\" name=\"bad\"><failure message=\"boom\">boom</failure></testcase></testsuite>"
-          ]
-        },
-        {
-          "click": "#test-report button:has-text('Read the report')"
-        }
-      ]
-    },
-    {
-      "label": "🎞 GIF工房",
-      "url": "/tools/index.html#gif",
-      "viewport": "1280x800"
-    },
-    {
-      "label": "📄 HTML文書取込",
-      "url": "/tools/index.html#html-import",
+      "label": "🎬 動画・GIF工房",
+      "url": "/tools/index.html#motion",
       "viewport": "1280x800"
     },
     {
@@ -442,12 +421,12 @@
       "steps": [
         {
           "select": [
-            "#map-place",
-            "tokyo-kanda"
+            "#map [data-place]",
+            "nagoya-station"
           ]
         },
         {
-          "click": "#maps button:has-text('ピン留め')"
+          "click": "#map [data-pin]"
         }
       ]
     }
