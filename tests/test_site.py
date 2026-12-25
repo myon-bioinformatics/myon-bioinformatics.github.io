@@ -5624,6 +5624,30 @@ def test_the_pocket_engines_run_in_node():
     assert panel.count('data-sim=') == len(sims) == 5 and 'data-gif' in panel and 'data-play' in panel
 
 
+
+def test_heat_palette_keeps_temperature_values_and_fixed_range():
+    """Plotly's heat-only palette preserves the supplied grid and initial temperature at every frame."""
+    if not shutil.which('node'):
+        pytest.skip('node is not installed')
+    from scripts import pocket_lab as lab
+    js = ('const heat = (' + lab.engines_source() + ').heat;'
+          'const out = []; for (const hot of [10, 100, 1000]) {'
+          'const r = {n: 2, grids: [Float64Array.of(0, hot, 0, hot), Float64Array.of(0, hot * .02, 0, hot * .01)]};'
+          'out.push([hot, ...[0, 1].map(t => heat.figure(r, t, {hot}).data[0])]);}'
+          'console.log(JSON.stringify(out));')
+    out = json.loads(subprocess.run(['node', '-e', js], text=True, capture_output=True, check=True).stdout)
+    for hot, first, last in out:
+        assert first['z'] == [[0, hot], [0, hot]]
+        assert last['z'] == [[0, hot * .02], [0, hot * .01]]
+        assert first['zmin'] == last['zmin'] == 0 and first['zmax'] == last['zmax'] == hot
+        assert first['colorbar']['title']['text'] == last['colorbar']['title']['text'] == '℃'
+        scale = first['colorscale']
+        assert scale == last['colorscale']
+        assert scale[0] == [0, '#D6EAF8'] and scale[-1] == [1, '#B91C1C']
+        stops = [fraction for fraction, _ in scale]
+        assert all(a < b for a, b in zip(stops, stops[1:])) and stops[1:3] == [.01, .03]
+
+
 def test_a_manuscript_says_its_own_help_for_the_side():
     """❓ 💡 A manuscript's ``## ❓`` section is its page's manual and ``## 💡`` its hints (a toon ``hints`` table): both leave the prose
     and come back as PySaiyanWeBoo's sheet and tour, opted into the shared side, so each page says its own help in Markdown＋TOON."""

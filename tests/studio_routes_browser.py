@@ -1076,9 +1076,34 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
         assert {"plotly.js", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
         heat = page.locator('[data-sim="heat"]')
-        before = heat.locator("[data-readout]").text_content()
-        heat.locator("[data-t]").fill("0")
-        expect(heat.locator("[data-readout]")).not_to_have_text(before)
+        from io import BytesIO
+        from PIL import Image
+        readout = heat.locator("[data-readout]")
+        view = heat.locator(".pocket-view")
+        slider = heat.locator("[data-t]")
+        def frame_pixels(frame):
+            slider.fill(str(frame))
+            expect(readout).to_contain_text(f"{frame + 1} / 60")
+            trace = view.evaluate("g => ({z:g.data[0].z, min:g.data[0].zmin, max:g.data[0].zmax})")
+            assert [trace["min"], trace["max"]] == [0, 100]
+            values = [v for row in trace["z"] for v in row]
+            # Plotly's actual raster, not just the color names in the source.
+            href = view.locator(".hm image").get_attribute("href")
+            raster = Image.open(BytesIO(base64.b64decode(href.split(",", 1)[1]))).convert("RGBA")
+            assert raster.size == (32, 32)
+            cold, center = raster.getpixel((0, 0)), raster.getpixel((16, 16))
+            assert cold == (214, 234, 248, 255)
+            return center, max(values), sum(values)
+        for theme in ("github-like", "terminal"):
+            page.locator("[data-ui-theme-switch]").first.evaluate(
+                "(el, theme) => { el.value = theme; el.dispatchEvent(new Event('change', {bubbles:true})); }", theme)
+            expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+            center, peak, total = frame_pixels(0)
+            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
+            center, peak, total = frame_pixels(59)
+            assert peak == pytest.approx(2.5803623521904226) and total == pytest.approx(956.0381019030166)
+            # The late frame must not collapse to an almost uniform cold color.
+            assert sum(abs(a - b) for a, b in zip(center[:3], (214, 234, 248))) > 100
         gif = page.locator('[data-sim="forest"] [data-gif]')
         assert gif.get_attribute("href").startswith("blob:")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -2197,7 +2222,13 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert modules() == []
         frame = page.frame_locator("#rich-markdown-live")
         original = box.input_value()
-        box.fill(original + "\n## unchanged\n", timeout=180000)                       # 📗 the whole handbook: as long as its preview may take
+        # Append a heading as a real edit. Replacing the entire 100k-character handbook through fill()
+        # spends most of the browser action on reinserting unchanged text, before the app can render.
+        suffix = "\n## unchanged\n"
+        box.press("Control+End")
+        assert box.evaluate("el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length")
+        page.keyboard.insert_text(suffix)
+        assert box.input_value() == original + suffix
         expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=180000)
         assert modules() == []
         started = time.perf_counter()
