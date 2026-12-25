@@ -2197,7 +2197,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert modules() == []
         frame = page.frame_locator("#rich-markdown-live")
         original = box.input_value()
-        box.fill(original + "\n## unchanged\n")
+        box.fill(original + "\n## unchanged\n", timeout=180000)                       # 📗 the whole handbook: as long as its preview may take
         expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=180000)
         assert modules() == []
         started = time.perf_counter()
