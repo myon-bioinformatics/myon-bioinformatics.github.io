@@ -342,6 +342,44 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
+def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tmp_path, monkeypatch, mobile):
+    """Rebuild the existing workbench with a changed manuscript order; no additional public route."""
+    from scripts import publish_slide_studio as publisher
+
+    root = Path(__file__).resolve().parents[1]
+    source = SITE_READ("docs/site.md#slide-studio")
+    changed = source.replace("page[2]: canvas,deck", "page[2]: deck,canvas").replace(
+        "deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
+    assert source != changed
+    layout = publisher.slide_layout(changed)
+    monkeypatch.setattr(publisher, "slide_layout", lambda: layout)
+    output = tmp_path / "studio"
+    publisher.publish(root / ".test-deps/ironmate-studio", output)
+    with serve_static(output) as origin:
+        page = _page(browser, origin, mobile=mobile)
+        try:
+            assert page.goto(origin + "/").ok
+            page.wait_for_function("() => !!window.IronmateSlideStudio")
+            assert page.evaluate("""() => !!(document.querySelector('.slides-deck').compareDocumentPosition(document.getElementById('slides-stage')) & Node.DOCUMENT_POSITION_FOLLOWING)
+                && !!(document.querySelector('#slides-toolbar').compareDocumentPosition(document.getElementById('pixel-library')) & Node.DOCUMENT_POSITION_FOLLOWING)""")
+            page.locator('[data-act="text"]').click()
+            page.keyboard.type("TOON arranged fixture")
+            page.locator('[data-act="grid"]').click()
+            expect(page.locator("#slides-grid")).to_be_visible()
+            expect(page.locator("#slides-grid #slides-stage")).to_have_count(1)
+            page.locator('[data-act="grid"]').click()
+            expect(page.locator("#slides-grid")).to_be_hidden()
+            expect(page.locator("#slides-stage + #slides-grid")).to_have_count(1)
+            with page.expect_download() as pending:
+                page.evaluate("() => IronmateSlideStudio.act('toon')")  # standalone: JSON fallback from the same native action
+            download = pending.value
+            assert download.suggested_filename == "ironmate-slides.json"
+            assert json.loads(download.path().read_bytes())["slides"][0]["layers"][0]["text"] == "TOON arranged fixture"
+        finally:
+            page.context.close()
+
+
+@pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_origin, mobile):
     """A pixel grid is placed in the shared editor, exported and undone via Portfolio on both layouts."""
     page = _page(browser, studio_origin, mobile=mobile)

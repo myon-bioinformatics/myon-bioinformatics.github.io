@@ -6173,6 +6173,50 @@ def test_paged_html_manual_keeps_all_steps_in_terminal():
         assert positions == sorted(positions)
 
 
+def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monkeypatch):
+    """Only the PSWB slots move; shared controls, model, files and host protocol do not."""
+    from scripts import publish_slide_studio as studio
+    import pysaiyanweboo as ui
+
+    office = tmp_path / "office" / "ironlib"
+    office.mkdir(parents=True)
+    shell_raw = (ROOT / "vendor/ironlib/slide_shell.json").read_bytes()
+    (office / "slide_shell.json").write_bytes(shell_raw)
+    (office / "studio_model.cjs").write_bytes(b"/* Test model: the publisher must not rewrite it. */")
+    source = SITE_READ("docs/site.md#slide-studio")
+    authored = studio.slide_layout(source)
+    shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
+    assert ui.workbench_pages(shell, presets, layout=authored) == ui.workbench_pages(shell, presets)
+    output = tmp_path / "default"
+    studio.publish(office.parent, output)
+    normal = (output / "index.html").read_bytes()
+    assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
+    changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
+    assert changed != source
+    alternate = studio.slide_layout(changed)
+    monkeypatch.setattr(studio, "slide_layout", lambda: alternate)
+    reordered = tmp_path / "reordered"
+    studio.publish(office.parent, reordered)
+    moved = (reordered / "index.html").read_bytes()
+    assert moved.index(b'id="slides-toolbar"') < moved.index(b'id="pixel-library"')
+    assert normal.split(b'</head>')[0] == moved.split(b'</head>')[0]
+    assert ui.chrome_rows_of(normal.decode()) == ui.chrome_rows_of(moved.decode())
+    for key in (b'workbench-shell', b'workbench-presets'):
+        pattern = rb'<script[^>]*id="' + key + rb'"[^>]*>(.*?)</script>'
+        assert re.search(pattern, normal, re.S)[1] == re.search(pattern, moved, re.S)[1]
+    for name in ("model.js", "studio.js", "style.css"):
+        assert (reordered / name).read_bytes() == (output / name).read_bytes()
+    for invalid in (source.replace("page[2]: canvas,deck", "page[2]: canvas,canvas"),
+                    source.replace("page[2]: canvas,deck", 'page[2]: canvas,"<script>"'),
+                    source.replace("page[2]: canvas,deck", "page[1]: canvas")):
+        bad = studio.slide_layout(invalid)
+        monkeypatch.setattr(studio, "slide_layout", lambda: bad)
+        refused = tmp_path / "refused"
+        with pytest.raises(ValueError, match="workbench layout"):
+            studio.publish(office.parent, refused)
+        assert not refused.exists()
+
+
 def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
     """📐 The slide editor's 🎲 presets take PySaiyanWeBoo's PIXEL_GRID_SIZES; a shape is drawn only where its bounds allow."""
     import pysaiyanweboo as ui
