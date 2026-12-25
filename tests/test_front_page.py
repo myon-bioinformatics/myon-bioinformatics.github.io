@@ -6,6 +6,7 @@ site, the source tree plus the generated files, exactly as Pages serves it.
 """
 
 import base64
+import urllib.parse
 import importlib.util
 import json
 import re
@@ -150,7 +151,9 @@ Object.defineProperty(navigator, 'clipboard', {value: {
             assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
         else:                          # 🗂 a figure in a montage shrinks to its card instead
             assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
-        svg = ET.fromstring(base64.b64decode(image.get_attribute("src").partition(",")[2]))
+        head, _, drawn = image.get_attribute("src").partition(",")        # 🖼️ DRAgoWing's SVG is readable text (svg_data_uri)
+        assert head == "data:image/svg+xml", head
+        svg = ET.fromstring(urllib.parse.unquote_to_bytes(drawn))
         for node in svg.iter("{http://www.w3.org/2000/svg}text"):
             if "".join(node.itertext()) == long_label:
                 found_label = True
