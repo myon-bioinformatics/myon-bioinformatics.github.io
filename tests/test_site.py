@@ -2439,6 +2439,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
                         export const createNliJudge = () => ({close(){window.judgeCloses=(window.judgeCloses??0)+1;}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
+                            if (premise === "TOONのchecklistのitemsのnoteは省略可能。" && hypothesis === "noteは必須。") return {entailment:.05,contradiction:.9,neutral:.05};
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
                               hypothesis === "赤い" ? {entailment:.05,contradiction:.9,neutral:.05} : {entailment:.05,contradiction:.05,neutral:.9};
@@ -2600,10 +2601,11 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                     ('/ask 前提: 空は青い\n命題: 青い', "Yes（含意）"),
                     ('/ask 前提： 空は青い\n\n  命題： 赤い', "No（矛盾）"),
                     ('/ask premise: 空は青い\nhypothesis: 速い', "不明"),
+                    ('/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。', "No（矛盾）"),
                 ):
                     box.fill(question)
                     box.press('Enter')
-                    sync_api.expect(drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False)).to_be_visible()
+                    sync_api.expect(drawer.get_by_text(f'⚖️ 前提に対するモデル判定（推定）: {verdict}', exact=False).last).to_be_visible()
                     assert models == model_runtime == []
                 assert len(judges) == 1
                 for count, question in enumerate((
@@ -2672,6 +2674,82 @@ def test_chat_lite_prompt_and_receipt_never_use_grounding(monkeypatch):
     assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] in result
     assert CHAT.RUNTIME["model"].rsplit("/", 1)[-1] not in result and "OLD" not in result
     assert "根拠取得・道具呼出なし" in result
+
+
+def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monkeypatch):
+    for key, value in {'route': None, 'calls': [], 'toon_sources': []}.items():
+        monkeypatch.setitem(CHAT._STATE, key, value)
+    assert PAGES.chat_sources()['toon-guide.md'] == CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook'))
+    fetched = []
+    def read(url):
+        fetched.append(url)
+        return _chat_fetch(url)
+    for lite in (False, True):
+        say = lambda question: json.loads(CHAT.ask_messages('/ask ' + question, CHAT_INDEX, read, lite=lite))[0]['content']
+        assert 'labels[3]: 4月,5月,6月' in say('TOONの配列の書き方は？')
+        scoped = say('TOONのchecklistのitemsのnoteは必須？')
+        assert 'checklist / └ `items`' in scoped and '任意: `note`、`url`' in scoped and 'ui-mock' not in scoped
+        assert 'note: 任意（必須ではない）' in scoped
+        assert '手引きで確認できた項目分類' not in say('TOONのnoteは必須？')
+        card = say('TOON diagram layout cards nodes noteは必須？')
+        assert 'layout: cards' in card and 'note: 任意（必須ではない）' in card
+        assert '手引きで確認できた項目分類' not in say('TOON diagram nodes noteは必須？')
+        # Actual lightweight Qwen contradicted this row. Keep the observed classification visible;
+        # model prose must never masquerade as the source and is closed by default for a classified field.
+        say('TOONのchecklistのitemsのnoteは必須？')
+        contradicted = CHAT.ask_html('チェックリストのitemsのnoteは必須です。', 16, 10, lite=lite)
+        assert 'note: 任意（必須ではない）' in contradicted
+        assert '<details><summary>' in contradicted and '<details open' not in contradicted
+        assert contradicted.index('note: 任意（必須ではない）') < contradicted.index('チェックリストのitemsのnoteは必須です。')
+        graph = say('TOON graphのfont_sizeは？')
+        assert '`font_size`（1〜128 px、省略時 12' in graph and '必須: `nodes`・`edges`' in graph
+        assert 'ui-mock / `bubble` | 必須: `text`' in say('TOONのui-mock bubbleは？')
+        assert CHAT._toon_column_fields('`label`・`state`（`done`・`todo`）') == {'label', 'state'}
+        assert not CHAT._toon_column_fields('`label` または `icon`')
+        assert not fetched and CHAT.ask_tools(CHAT_INDEX, read) == '[]'
+        assert json.loads(CHAT.ask_nli_hypotheses('/ask TOONの配列', read))['hypotheses'] == {}
+        assert '書き方の手引き' in CHAT.ask_html('回答', 3, 1, lite=lite)
+        index_only = say('TaxOntOyのTOONファイルはどこ？')
+        assert '本文未読' in index_only and 'otl-relations.toon' in index_only and not fetched
+        inspected = say('TaxOntOy/otl-relations.toonのschemaは？')
+        assert 'schema' in inspected and 'TaxOntOy/otl-relations.toon' in inspected
+        assert len(fetched) == 1 and 'TaxOntOy/' in fetched[0] and fetched[0].endswith('/otl-relations.toon')
+        assert CHAT_INDEX['commits']['TaxOntOy'] in CHAT.ask_html('回答', 3, 1, lite=lite)
+        fetched.clear()
+        assert '索引未取得' in json.loads(CHAT.ask_messages('/ask TOONファイルはどこ？', {}, read, lite=lite))[0]['content']
+        assert not fetched
+        assert '0件。本文未読' in say('TaxOntOy/not-found.toonの内容') and not fetched
+        for qualified_miss in ('TaxOntOy/missing/otl-relations.toon', 'WrongRepo/otl-relations.toon',
+                               'old-TaxOntOy/otl-relations.toon', 'TaxOntOy/otl-relations.toon.bak',
+                               'TaxOntOy/資料/otl-relations.toon', 'TaxOntOy/資料otl-relations.toon',
+                               'WrongRepo/with space otl-relations.toon'):
+            assert '0件。本文未読' in say(qualified_miss + 'のschemaは？'), qualified_miss
+            assert not fetched and not CHAT._STATE['toon_sources'], qualified_miss
+        assert 'schema' in say('otl-relations.toonのschemaは？') and len(fetched) == 1
+        fetched.clear()
+        assert 'schema' in say('`TaxOntOy/otl-relations.toon` のschemaは？') and len(fetched) == 1
+        assert 'TaxOntOy/otl-relations.toon' in say('教えてTaxOntOy/otl-relations.toonのschemaは？') and len(fetched) == 2
+        fetched.clear()
+        ambiguous = {**CHAT_INDEX, 'commits': {**CHAT_INDEX['commits'], 'Other': 'z' * 40},
+                     'files': [*CHAT_INDEX['files'], ['Other', 'nested/otl-relations.toon', 42]]}
+        result = json.loads(CHAT.ask_messages('/ask otl-relations.toonについて', ambiguous, read, lite=lite))[0]['content']
+        assert '2件。本文未読' in result and not fetched
+        # A qualified valid reference remains unique even when a different repository has the same basename.
+        exact = json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toonのschema', ambiguous, read, lite=lite))[0]['content']
+        assert 'schema' in exact and len(fetched) == 1 and 'TaxOntOy/' in fetched[0]
+        fetched.clear()
+        assert '1件。本文未読' in say('TaxOntOy/otl-relations.toon と WrongRepo/otl-relations.toon') and not fetched
+
+        bad = lambda url: 'a[2]: 1'
+        broken = json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toonの中身', CHAT_INDEX, bad, lite=lite))[0]['content']
+        assert 'TOON として読めない' in broken
+        big = {**CHAT_INDEX, 'files': [['TaxOntOy', 'otl-relations.toon', 65_537]]}
+        assert '本文を読んでいない' in json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toon', big, read, lite=lite))[0]['content']
+        assert not fetched
+        oversize = lambda url: 'a: ' + 'x' * 65_537
+        assert 'ValueError' in json.loads(CHAT.ask_messages('/ask TaxOntOy/otl-relations.toon', CHAT_INDEX, oversize, lite=lite))[0]['content']
+    CHAT.ask_messages('/ask --lite 短い質問', {}, read, lite=True)
+    assert '添付した資料' not in CHAT.ask_html('普通の回答', 3, 1, lite=True)
 
 
 def test_tools_shell_has_one_normalized_return_link():
@@ -4348,6 +4426,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
+                       'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
@@ -4580,6 +4659,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
+            # Real pinned llama.cpp fixture tests the model/receipt handoff, not the quality of its answer.
+            toon_answer = say('/ask TOONの配列の書き方は？', '書き方の手引き', done='tok/s')
+            assert '📗 添付した資料' in toon_answer and 'tok/s' in toon_answer
+            assert bot.last.locator('a[href$="#better-than-word"]').count() == 1
             page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art

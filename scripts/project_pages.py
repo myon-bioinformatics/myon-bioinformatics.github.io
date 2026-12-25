@@ -1644,6 +1644,7 @@ def chat_sources() -> dict[str, str]:
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
+               'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
                **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
                'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:

@@ -215,7 +215,7 @@ POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'calls': [],
-          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None}
+          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None, 'toon_sources': [], 'toon_excerpt': ''}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
@@ -1065,6 +1065,217 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
 
 
+# 📗 Read the existing handbook's syntax and field tables from the same manuscript used by Better than Word.
+# The Worker receives only these two sections, not a second author-maintained schema or the full handbook.
+def toon_guide_text(handbook: str) -> str:
+    parts = []
+    for heading in ('### TOON の書き方（早見）', '### 📖 項目の一覧（部品ごと・全部）'):
+        match = re.search(r'^' + re.escape(heading) + r'\n.*?(?=^#{1,3} |\Z)', handbook, re.M | re.S)
+        if not match:
+            raise ValueError('missing TOON handbook section: ' + heading)
+        parts.append(match.group().strip())
+    return '\n\n'.join(parts)
+
+
+def _toon_guide() -> str:
+    if _CHAT_SOURCE.parent.name == 'scripts':
+        return toon_guide_text(_MANUSCRIPT.read_text(encoding='utf-8'))
+    return _CHAT_SOURCE.with_name('toon-guide.md').read_text(encoding='utf-8')
+
+
+def _toon_question(question: str) -> bool:
+    return bool(re.search(r'(?i)(?<![a-z0-9])toon(?![a-z0-9])', question))
+
+
+def _bounded(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
+def _toon_column_fields(cell: str) -> set[str]:
+    """Unambiguous top-level field names in a handbook column, not options in parentheses or alternatives."""
+    depth, outside = 0, []
+    for char in cell:
+        if char == '（':
+            depth += 1
+        elif char == '）':
+            depth = max(0, depth - 1)
+        elif not depth:
+            outside.append(char)
+    fields = set()
+    for part in re.split('[、・]', ''.join(outside)):
+        # Don't infer a requirement from conditional descriptions or `a` か `b`.
+        if re.fullmatch(r'\s*`([A-Za-z][A-Za-z0-9_-]*)`\s*', part):
+            fields.add(part.strip().strip('`'))
+    return fields
+
+
+def _toon_handbook_evidence(question: str, limit: int) -> str:
+    guide = _toon_guide()
+    syntax, fields = guide.split('### 📖 項目の一覧', 1)
+    terms = set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', question.lower())) - {'toon'}
+    # Retain the table's labels, scope, required/optional distinction. Nested rows follow their parent.
+    rows = []
+    parent, group, parent_variant = '', '', ''
+    for line in fields.splitlines():
+        if line.startswith('#### '):
+            group, parent, parent_variant = line[5:], '', ''
+        elif line.startswith('`ui-mock` の `parts`'):
+            group, parent, parent_variant = 'ui-mock parts', 'ui-mock', 'ui-mock'
+        elif line.startswith('`text-art` は'):
+            group, parent, parent_variant = 'text-art', 'text-art', 'text-art'
+        elif line.startswith('`blocks` の1件'):
+            group, parent, parent_variant = 'blocks', 'blocks', 'blocks'
+        elif line.startswith('| '):
+            cells = line.strip('| ').split(' | ')
+            if len(cells) < 2 or cells[0].startswith('---'):
+                continue
+            label = cells[0]
+            labels = set(re.findall(r'`([A-Za-z][A-Za-z0-9_-]*)`', label.lower()))
+            if not labels:
+                continue
+            nested = label.startswith('└')
+            if not nested and group not in ('ui-mock parts', 'text-art', 'blocks'):
+                head = re.search(r'`([^`]+)`', label)
+                parent = head[1] if head else ''
+                parent_variant = parent + (label[head.end():] if head else '')
+            scope = parent_variant if nested or group in ('ui-mock parts', 'text-art', 'blocks') else ''
+            scope_terms = set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', scope.lower()))
+            match_label = labels & terms
+            match_scope = len(scope_terms & terms)
+            body_keys = set(re.findall(r'`([A-Za-z][A-Za-z0-9_-]*)`', ' '.join(cells[1:]).lower()))
+            matches = body_keys & terms
+            if not (match_label or matches or match_scope):
+                continue
+            score = 8 * len(match_label) + 7 * match_scope + 3 * len(matches)
+            if nested and not match_scope:
+                score -= 3
+            rows.append((score, scope, label, cells[1], cells[2] if len(cells) > 2 else '', matches))
+    if rows and max(row[0] for row in rows) > 0:
+        scoped = [row for row in rows if (bool(set(re.findall(r'[A-Za-z][A-Za-z0-9_-]*', row[1].lower())) & terms) if row[1] else
+                  bool(set(re.findall(r'`([A-Za-z][A-Za-z0-9_-]*)`', row[2].lower())) & terms))]
+        if scoped:
+            rows = scoped
+        rows.sort(key=lambda row: -row[0])
+        selected = []
+        # The model is not the authority on a documented column. Explicitly state observed field classification.
+        _, scope, label, required, optional, _ = rows[0]
+        req, opt = _toon_column_fields(required), _toon_column_fields(optional)
+        facts = [(name, WORDS['ask_toon_required']) for name in sorted(req - opt) if name.lower() in terms]
+        facts += [(name, WORDS['ask_toon_optional']) for name in sorted(opt - req) if name.lower() in terms]
+        variant = re.search(r'`layout: ([^`]+)`', scope + label)
+        # No unscoped field claim or ambiguous equal-ranked result; a layout variant must be explicitly named.
+        if facts and scoped and (len(rows) == 1 or rows[0][0] > rows[1][0]) and (not variant or variant[1] in terms):
+            context = (scope + ' / ' if scope else '') + label
+            selected.append(_say('ask_toon_fact', fields=context + '：' + '、'.join(f'{name}: {status}' for name, status in facts)))
+        for score, scope, label, required, optional, matches in rows[:2]:
+            # Keep the beginning of the optional column or a literal window around a named field.
+            named = [m.start() for key in sorted(matches) if (m := re.search(r'`'+re.escape(key)+r'`', optional, re.I))]
+            if named and min(named) > 0:
+                at = min(named)
+                optional = '…' + optional[at:]
+            prefix = (scope + ' / ' if scope else '') + label + ' | 必須: ' + required + ' | 任意: '
+            room = limit - sum(len(x) + 1 for x in selected)
+            if room < 60:
+                break
+            # Prefer the best row, retaining space for a second relevant row if both score well.
+            cap = room if len(rows) == 1 else min(room, max(110, limit * 2 // 3))
+            selected.append(_bounded(prefix + optional, cap))
+        return '\n'.join(selected)
+    if re.search(r'項目|必須|任意|部品|fields?', question, re.I):
+        intro = next(line for line in fields.splitlines() if '部品ごとに全部' in line)
+        names = list(dict.fromkeys(re.findall(r'^\| `([A-Za-z][A-Za-z0-9_-]*)`', fields.split('`ui-mock` の `parts`', 1)[0], re.M)))[:8]
+        return _bounded(intro + '\n' + _say('ask_toon_catalog', names='、'.join(names)), limit)
+    # Syntax questions use exact rows of the eight-form quick reference instead of guessing a renderer schema.
+    lines = [line for line in syntax.splitlines() if line.startswith('| `') or line.startswith('| 字下げ')]
+    cues = (('配列', 'キー[n]'), ('表', 'キー[n]{'), ('字下げ', '字下げ'), ('インデント', '字下げ'),
+            ('文字', '"…"'), ('真偽', 'null'), ('null', 'null'), ('件数', 'キー[n]'))
+    wanted = [example for keyword, example in cues if keyword in question]
+    selected = [line for line in lines if any(example in line for example in wanted)] or lines[:4]
+    intro = next(line for line in syntax.splitlines() if '字下げは' in line)
+    tail = next(line for line in syntax.splitlines() if line.startswith('`[n]`'))
+    # Preserve the declared-length rule before lower-ranked examples; never cut a short example mid-row.
+    result = [intro, tail.split('。', 1)[0] + '。']
+    for row in selected:
+        if len('\n'.join([*result, row])) <= limit:
+            result.append(row)
+    return _bounded('\n'.join(result), limit)
+
+
+def _toon_query_tokens(question: str) -> tuple[list[str], list[str]]:
+    """Whole explicit filename/path tokens, not substring matches. Quote paths with spaces/non-ASCII names.
+
+    Retain suffixes (e.g. .toon.bak) and qualifiers (including unknown repositories) so a miss
+    never becomes a valid bare-filename lookup. Japanese particles after an ASCII name are not part of the path.
+    """
+    tokens, filenames = [], []
+    for match in re.finditer(r'`([^`\n]+)`|"([^"\n]+)"|「([^」\n]+)」|『([^』\n]+)』|([A-Za-z0-9_./%+~@:#-]+)', question):
+        token = next(value for value in match.groups() if value is not None)
+        tokens.append(token)
+        if '.toon' not in token.lower() or token.lower() == '.toon':
+            continue
+        if match.group(5) is not None:
+            # An unquoted non-ASCII prefix may be part of a path, not a standalone basename.
+            # Preserve it as a qualified miss rather than substituting a different indexed source.
+            prefix = re.split(r'[\s`"「」『』（）(),、。!?！？]', question[:match.start()])[-1]
+            if prefix and ('/' in prefix or ('/' not in token and not prefix[-1].isascii() and prefix[-1] not in 'のはがをにとで')):
+                token = prefix + token
+            # An earlier, unfinished qualifier separated by spaces also disqualifies an unquoted bare lookup.
+            if '/' not in token and any('/' in prior and '.toon' not in prior.lower() for prior in tokens[:-1]):
+                token = ' '.join([*tokens[:-1], token])
+        filenames.append(token)
+    return tokens, list(dict.fromkeys(filenames))
+
+
+def _toon_evidence(question: str, index=None, fetch=None, *, lite=False) -> tuple[str, list[tuple[str, str]]]:
+    """Only explicit TOON questions. Guidance is local; an explicitly named recorded public file may be read once.
+    Other file queries use the already recorded index. No model/tool-generated URL is fetched here."""
+    index = (_STATE['index'] if index is None else index) or {}
+    limit = 300 if lite else 600
+    entries = [(name, path, size) for name, path, size in index.get('files', []) if path.lower().endswith('.toon')]
+    tokens, filenames = _toon_query_tokens(question)
+    words = {token.casefold() for token in tokens}
+    named_repos = {name for name in index.get('commits', {}) if name.casefold() in words}
+    matches = []
+    for filename in filenames:
+        repo, slash, path = filename.partition('/')
+        if slash:
+            # Qualified tokens select only that exact path in that repository. No basename fallback.
+            found = [entry for entry in entries if entry[0].casefold() == repo.casefold() and entry[1] == path]
+        else:
+            found = [entry for entry in entries if (not named_repos or entry[0] in named_repos)
+                     and entry[1].rsplit('/', 1)[-1] == filename]
+        matches.extend(entry for entry in found if entry not in matches)
+    if len(filenames) == 1 and len(matches) == 1:
+        name, path, size = matches[0]
+        links = _file_links(index, name, path)
+        label = f'{name}/{path}'
+        if size > 65_536:
+            text = _say('ask_toon_file_large', file=label)
+        else:
+            # /show's existing bounded parser, commit selection and error handling are the authoritative read.
+            reader = fetch or _STATE['fetch'] or _fetch
+            def bounded_reader(url):
+                raw = reader(url)
+                if not isinstance(raw, str) or len(raw.encode('utf-8')) > 65_536:
+                    raise ValueError('TOON file exceeds the answer limit')
+                return raw
+            summary = show_reply(index, label, bounded_reader)
+            lines = summary.splitlines()
+            matching = [line for line in lines if line.startswith('| `') and any(_said(key, question) for key in re.findall(r'`([^`]+)`', line[:line.find(' | ', 2)]))]
+            body = '\n'.join([*matching, *[line for line in lines if line and not line.startswith('###') and line not in matching]])
+            text = label + '\n' + _bounded(body, max(80, limit - len(label) - 1))
+        return _bounded(text, limit), [(label, links['blob'])]
+    if re.search(r'ファイル|file|\.toon|どこ', question, re.I):
+        if 'files' not in index:
+            return WORDS['ask_toon_no_index'], []
+        if not filenames:
+            matches = [entry for entry in entries if not named_repos or entry[0] in named_repos]
+        labels = [(f'{name}/{path}', _file_links(index, name, path)['blob']) for name, path, _ in matches[:4]]
+        note = _index_note(index, next(iter(named_repos)) if len(named_repos) == 1 else None)
+        return _bounded(_say('ask_toon_index_only', count=len(matches), files='、'.join(label for label, _ in labels)) + ('\n' + note if note else ''), limit), labels
+    return _toon_handbook_evidence(question, limit), [('📗 書き方の手引き（TOON）', 'https://myon-bioinformatics.github.io/tools/#better-than-word')]
+
+
 def _ask_question(text: str) -> str:
     """🤖 The question of an /ask: the message without ``/ask`` and its optional mode flag (the page's CHAT_JS only tells them apart)."""
     return re.sub(r'^/ask(?:\s+--(?:(?:no-)?nli|lite)(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
@@ -1074,6 +1285,8 @@ def ask_nli_hypotheses(text: str, fetch=None) -> str:
     """Request local inference only after keyword routing returned an empty list: JSON ``{question, hypotheses}``, the question
     the judge scores and the candidates (``{}``: none needed; ``null``: the lab's readers did not load, so no judge)."""
     question = _ask_question(text)
+    if _toon_question(question):
+        return json.dumps({'question': question, 'hypotheses': {}}, ensure_ascii=False)
     hypotheses = _shared_session(fetch=fetch).nli_hypotheses(question) if _lab(fetch) else None
     return json.dumps({'question': question, 'hypotheses': hypotheses}, ensure_ascii=False)
 
@@ -1083,9 +1296,21 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
     ``trace=False`` (🔥 the page reading an /ask's start ahead) leaves the trail, the route and the 🧾 trace as they were."""
     question = _ask_question(text)
+    if lite and len(question.encode('utf-8')) > 256:
+        raise ValueError(WORDS['script_lite_short'])
+    if trace:
+        _STATE['toon_sources'] = []
+        _STATE['toon_excerpt'] = ''
+    if _toon_question(question):
+        evidence, sources = _toon_evidence(question, index, fetch, lite=lite)
+        if trace:
+            _STATE['calls'] = []
+            _STATE['route'] = {'source': 'toon_reference', 'offered': []}
+            _STATE['toon_sources'] = sources
+            _STATE['toon_excerpt'] = evidence
+        return json.dumps([{'role': 'system', 'content': WORDS['ask_toon_system'] + '\n' + evidence},
+                           {'role': 'user', 'content': question}], ensure_ascii=False)
     if lite:
-        if len(question.encode('utf-8')) > 256:
-            raise ValueError(WORDS['script_lite_short'])
         if trace:
             _STATE['calls'] = []
             _STATE['route'] = None
@@ -1124,6 +1349,8 @@ def ask_route(question: str, fetch=None, *, nli_scores=None, trace: bool = True)
 
 def ask_tools(index: dict | None = None, fetch=None) -> str:
     """The offered tools from the shared session as OpenAI-style JSON tools for wllama."""
+    if (_STATE['route'] or {}).get('source') == 'toon_reference':
+        return '[]'
     return json.dumps(_shared_session(index, fetch).openai_tools(), ensure_ascii=False)
 
 
@@ -1139,17 +1366,33 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     could not run, or was not needed because Jev decided alone (no candidates to score), says so above the answer."""
     parts = md.split_reasoning(output)
     thought = '\n'.join(parts['reasoning']).strip()
-    route = {} if lite else (_STATE['route'] or {})
+    reference = (_STATE['route'] or {}).get('source') == 'toon_reference'
+    route = {} if lite or reference else (_STATE['route'] or {})
     judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
     trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
              + (' · '.join(f'`{t}`' for t in route['offered']) or WORDS['ask_no_tools']) + '  \n' if route else '')
-    if nli_failed or nli_skipped:
+    if (nli_failed or nli_skipped) and not reference:
         trail += WORDS['ask_nli_failed' if nli_failed else 'ask_nli_skipped'] + '  \n'
     trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in (() if lite else _STATE['calls']))
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''
     where = '⚡ WebGPU' if webgpu else f'🧮 CPU 🧵{threads}'
     model = RUNTIME['lite' if lite else 'model'].rsplit('/', 1)[-1]
+    if reference:
+        excerpt = _STATE['toon_excerpt']
+        evidence = WORDS['ask_toon_excerpt'] + '\n\n' + _code(excerpt)
+        sources = ' · '.join(f'[{label}]({url})' for label, url in _STATE['toon_sources'])
+        if sources:
+            evidence += '\n\n' + WORDS['ask_toon_sources'] + sources
+        if lite:
+            evidence = WORDS['ask_lite_toon_note'] + '\n\n' + evidence
+        # Use native disclosure for a deterministic field classification: the model can contradict its own evidence.
+        model_answer = md.markdown_to_html(answer)
+        if excerpt.startswith(WORDS['ask_toon_fact'].split('{fields}')[0]):
+            model_answer = '<details><summary>' + WORDS['ask_toon_model_note'] + '</summary>' + model_answer + '</details>'
+        else:
+            model_answer = md.markdown_to_html(WORDS['ask_toon_model_note'] + '\n\n' + answer)
+        return md.markdown_to_html(evidence) + model_answer + md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
     if lite:
         answer = WORDS['ask_lite_note'] + '  \n\n' + answer
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
