@@ -1070,7 +1070,8 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_onl
                 if local_only:
                     continue
                 base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
-                spec = json.loads(fetch(base + 'docs/guide.page.json', 2 * 1024 * 1024, 'application/json'))
+                # 📜 the guide's TOON original at the pinned commit, through Ironmate's parse_toon
+                spec = _chat().toon.parse_toon(fetch(base + 'docs/guide.page.toon', 2 * 1024 * 1024, 'text/plain').decode('utf-8'))
                 images = _guide_gifs(spec)
                 entries = []
                 for image in images:
