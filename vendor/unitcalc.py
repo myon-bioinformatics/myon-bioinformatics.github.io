@@ -19,6 +19,7 @@
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
   python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
+  olnm aoi research/unitcalc/unitcalc.py --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
 
 終了コード（docs/propositions.md の 64 以上＝システム側の失敗に合わせる）:
   0 = 計算できた（近似の δ は出力に出る。終了コードでは区別しない）
@@ -1055,9 +1056,16 @@ def call(fn, args, reg):
 
 
 def _load(spec, paths):
-    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。"""
+    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。
+
+    OLNM_CHECKOUTS（olnm が使う、checkout を並べたフォルダ）があれば、そのモジュールを持つ checkout も paths の後ろに足す。"""
     import importlib
+    import os
     mod, _, name = spec.partition(':')
+    top, home = mod.split('.')[0], os.environ.get('OLNM_CHECKOUTS')
+    if home and os.path.isdir(home):                           # olnm から呼ばれたら、並んだ checkout から持ち主を探す
+        paths = [*paths, *(os.path.join(home, d) for d in sorted(os.listdir(home))
+                           if os.path.isfile(os.path.join(home, d, top, '__init__.py')) or os.path.isfile(os.path.join(home, d, top + '.py')))]
     sys.path[:0] = [p for p in paths if p not in sys.path]
     try:
         m = importlib.import_module(mod)
