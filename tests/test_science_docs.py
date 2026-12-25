@@ -276,8 +276,7 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### 会話状態とアバター選択のUI設計候補", 1)[1].split("#### スマホの会話・添付・動画のコメント欄", 1)[0]
-    specs = [rich_markdown._toon().parse_toon(fence)
-             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     layout, morph = [item["frames"]["frames"] for item in specs if "frames" in item]
     assert len(layout) == 3 and len(morph) == 4
     for i, frame in enumerate(layout):
@@ -357,8 +356,7 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
-    specs = [rich_markdown._toon().parse_toon(fence)
-             for fence in re.findall(r"```toon\n(.*?)\n```", section, re.S)]
+    specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
     outputs = {"scan", "region", "angles"}
     assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs

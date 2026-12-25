@@ -1,5 +1,4 @@
 """The AI agent design patterns note: a definition list, references to the canonical nephron note, static diagrams only."""
-import re
 from pathlib import Path
 
 import markdown as md
@@ -9,9 +8,7 @@ from tools import rich_markdown
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = (ROOT / "docs/ai-agent-design-patterns.md").read_text(encoding="utf-8")
 NEPHRON = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
-FENCE = re.compile(r"^```toon\n(.*?)\n```$", re.M | re.S)
-
-FIGURES = [rich_markdown._toon().parse_toon(body) for body in FENCE.findall(NOTE)]
+FIGURES = [rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(NOTE)]
 
 
 def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:

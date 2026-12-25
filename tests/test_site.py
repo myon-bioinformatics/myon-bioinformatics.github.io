@@ -626,7 +626,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     tool_pages = '## 🧰 道具のページを足す・作り直す'                                 # (it sits between the catalogue and 🗺️)
     source = (source[:source.index(CATALOGUE)] + source[source.index(tool_pages):source.index('## 🗺️ どこを直すと何が変わるか')]
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
-    bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
+    bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
     assert len(bodies) == 30
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
@@ -689,7 +689,7 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
     text = rich.preset_documents()['docs/site.md#handbook']
     part = text[text.index(CATALOGUE):text.index('## 📏 決まりごと')]
     drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
-    kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
+    kinds = {re.match(r'"?([\w-]+)', body)[1] for body in rich.TOON_FENCE.findall(drawn)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
     # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
     assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series', 'xyz', 'structure'}, offered - kinds

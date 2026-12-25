@@ -18,7 +18,7 @@ def test_twelve_terms_are_a_term_to_effect_definition_list() -> None:
 
 
 def test_one_static_graph_whose_arrows_are_the_terms_it_compares() -> None:
-    figures = re.findall(r"^```toon\n(.*?)\n```$", NOTE, re.M | re.S)
+    figures = rich_markdown.TOON_FENCE.findall(NOTE)
     assert len(figures) == 1
     graph = rich_markdown._toon().parse_toon(figures[0])["graph"]
     assert graph["directed"] is True and len(graph["edges"]) == len(graph["edge_labels"]) == 5
