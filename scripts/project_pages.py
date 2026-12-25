@@ -2553,20 +2553,28 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         return shell
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
-    drawn, unsupported = [], []
-    for _, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
-        if lang.strip() != 'toon':
-            continue
-        named = re.match(r'\s*([\w-]+)\s*[\[:{]', body)
-        kind = named[1] if named else '(式)'
-        try:
-            drawn.append((kind, body, rich.render_fragment(f'```toon\n{body}```\n', build_time={})))
-        except Exception:                                      # 🚧 a sample that needs its neighbours: said, not hidden
-            unsupported.append(kind)
+    # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
+    solid = '立体の図。Plotly を載せたページだけで描ける'
+    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid,
+             'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
+             'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる'}
+    drawn, context, unsupported = [], set(), set()
+    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
+        written = len(ticks) > 3                               # 📄 a sample shown as written: tried, and not counted in 📏
+        for sample in ([found[2] for found in rich.FENCE.findall(body) if found[1].strip() == 'toon'] if written
+                       else [body] * (lang.strip() == 'toon')):
+            named = re.match(r'\s*([\w-]+)\s*[\[:{]', sample)
+            kind = named[1] if named else '(式)'
+            try:
+                output_html = rich.render_fragment(f'```toon\n{sample}```\n', build_time={})
+            except Exception:                                  # 🚧 said, not hidden: with its reason when the kind has one
+                (context if written and kind in needs else unsupported).add(kind)
+            else:
+                drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
-    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(set(unsupported)),
-                              {'all': len(cards), 'manuscript': alone})
+    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
+                              {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context])
     fragment = rich.render_fragment(text, build_time={})
     css = market.fragment_css(fragment, ascii_artist=aa)
     page = page.replace(HONESTY_SLOT, fragment, 1)

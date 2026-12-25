@@ -60,4 +60,10 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert '道具 17 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 16 個は' in text
     assert '単体では描けなかった種類: `app`・`xyz`。' in text
     assert '手引きの見本は、どれも単体で描けました。' in honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1})
+    assert '周りがあって' not in text                                                    # no reason given, none said
+    told = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, context=[('xyz', '立体'), ('app', '印'), ('mesh', '立体')])
+    assert ('- 手引きの見本のうち、周りがあって初めて描ける種類（単体では描けないのが仕様）:\n  - `xyz`・`mesh`: 立体。\n  - `app`: 印。\n'
+            '- それ以外の見本は、どれも単体で描けました。\n') in told and '単体では描けなかった種類' not in told
+    both = honesty.manuscript(report, gains, ['bar'], {'all': 1, 'manuscript': 1}, context=[('app', '印')])
+    assert '  - `app`: 印。\n- 手引きの見本のうち、単体では描けなかった種類: `bar`。\n' in both and 'どれも単体で' not in both
     assert text.count('```toon') == text.count('\n```\n') and text.endswith('\n')

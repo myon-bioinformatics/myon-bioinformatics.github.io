@@ -123,10 +123,11 @@ def _cell(text: str) -> str:
     return text.replace('|', '\\|').replace('\n', ' ')
 
 
-def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8) -> str:
+def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=()) -> str:
     """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet. ``unsupported`` names the
-    kinds that could not be drawn on their own; ``tools`` counts the site's tools (``all``) and those that are a manuscript
-    alone (``manuscript``)."""
+    kinds that could not be drawn on their own and nobody said why; ``context`` is (kind, reason) pairs for the kinds that are
+    drawn only with what is around them, the reason in the caller's words; ``tools`` counts the site's tools (``all``) and
+    those that are a manuscript alone (``manuscript``)."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
     out = [f'## 🔎 点検 {passed}/{checked}', '',
@@ -166,6 +167,12 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += ['', '## 🚧 TOON がまだ届いていないところ', '',
             f'- 道具 {tools["all"]} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {tools["manuscript"]} 個。'
             f'残り {tools["all"] - tools["manuscript"]} 個は Python・JavaScript の作り込みを持ちます。']
+    reasons = {}
+    for kind, reason in context:
+        reasons.setdefault(reason, []).append(kind)
+    if reasons:
+        out += ['- 手引きの見本のうち、周りがあって初めて描ける種類（単体では描けないのが仕様）:']
+        out += [f'  - {"・".join(f"`{kind}`" for kind in kinds)}: {reason}。' for reason, kinds in reasons.items()]
     out += ([f'- 手引きの見本のうち、単体では描けなかった種類: {"・".join(f"`{name}`" for name in unsupported)}。']
-            if unsupported else ['- 手引きの見本は、どれも単体で描けました。'])
+            if unsupported else [f'- {"それ以外の" if reasons else "手引きの"}見本は、どれも単体で描けました。'])
     return '\n'.join(out) + '\n'
