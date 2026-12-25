@@ -11,6 +11,7 @@ SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
           "k": [1, 2, 4, 4, 4, 4]}
 CSS = """
 [data-model-workspace]{gap:var(--ui-model-gap,.75rem)}
+@media(min-width:901px){[data-ui-design-scope=model-studio][data-ui-design=editing] [data-model-workspace]{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-model-source))}}
 [data-model-workspace]>*{min-width:0}
 #model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
 #model-view[data-state=unavailable]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
@@ -196,14 +197,8 @@ def model_panel(ui):
     manuscript = rich["read"](SOURCE)
     title, words, _ = rich["app_words"](manuscript, "model-studio")
     layout = rich["app_layout"](manuscript, "model-studio", "page", "workspace")
-    vocabulary = {"regions": tuple(layout["workspace"]), "movable": ("source",), "variables": ("--ui-model-gap",)}
-    spec = rich["app_data"](manuscript, "model-studio")["design"]
-    design = ui.validate_design_presets(spec, **vocabulary)
-    if design["scope"] != "model-studio" or next(p for p in design["presets"] if p["id"] == design["default"])["regions"] != layout["workspace"]:
-        raise ValueError("model-studio default design must preserve the authored layout")
-    choices = tuple((p["id"], p["label"]) for p in design["presets"])
-    chooser = '<div data-ui-design-local>' + ui.draft_select(choices, key="model-design", id="model-design-choice",
-        label=words["design"], selected=design["default"]) + '</div>'
+    design = rich["app_design"](ui, manuscript, "model-studio", layout["workspace"],
+                                movable=(), variables=("--ui-model-gap","--ui-model-source"), label=words["design"], key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values["apply_attrs"] = ui.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
@@ -211,7 +206,7 @@ def model_panel(ui):
     values["picker"] = rich["library_picker"](ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
                                               id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
     preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>'.format_map(values)
-    editor = """<section data-ui-design-region="source" data-ui-design-movable aria-label="{source}">
+    editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source}
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
@@ -224,8 +219,8 @@ def model_panel(ui):
     workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich["region_html"](layout["workspace"], {
         "preview": preview, "source": editor,
     }) + '</div>'
-    body = ('<main class="ui-page" data-ui-design-scope="model-studio" data-ui-design="' + design["default"] + '"><h1>{title}</h1>').format_map(values) + rich["region_html"](layout["page"], {
-        "library": values["picker"] + chooser, "workspace": workspace,
+    body = ('<main class="ui-page"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich["region_html"](layout["page"], {
+        "library": values["picker"] + design["chooser"], "workspace": workspace,
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
     sources = rich["toon_sources"]()
@@ -246,10 +241,9 @@ def encode(text):
         return "null"
 """
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design, "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
               "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
-    chrome = ui.chrome_rows_script({"settings": [{"label": words["design"], "key": "model-design",
-                                              "options": [{"value": key, "label": label} for key, label in choices]}]})
+    chrome = ui.chrome_rows_script({"settings": design["settings"]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
-                              css=ui.bundled_css() + CSS + ui.design_presets_css(spec, **vocabulary) + rich["LIBRARY_PICKER_CSS"])
+                              css=ui.bundled_css() + CSS + design["css"] + rich["LIBRARY_PICKER_CSS"])
     return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}

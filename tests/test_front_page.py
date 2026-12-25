@@ -1083,6 +1083,57 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     assert not errors
 
 
+def fixed_document_design(page, tool, field, frame_selector, workspace_selector, movable, label_selector, labels):
+    """A whole design preference must not detach the focused editor or live preview document."""
+    root = page.locator(f'[data-ui-design-scope="{tool}"]')
+    local = root.locator(f'#{tool}-design-choice')
+    workspace = root.locator(workspace_selector)
+    common = f'[data-chrome-choice="{tool}-design"]'
+    expect(local).to_be_hidden()
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    field.focus()
+    field.press("Tab")
+    page.evaluate("window.designTabTarget=document.activeElement")
+    field.focus()
+    selection = field.evaluate("""el=>{el.setSelectionRange(1,Math.min(3,el.value.length));
+      window.documentDesignField=el;window.documentDesignBlur=0;
+      el.addEventListener('blur',()=>window.documentDesignBlur++);return [el.selectionStart,el.selectionEnd]}""")
+    page.evaluate("""selector=>{const frame=document.querySelector(selector);
+      window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
+    start = field.input_value()
+    for design, text in (("review",labels[1]),("standard",labels[0])):
+        # The native preference's input is the same provider operation the common header dispatches.
+        local.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", design)
+        expect(root).to_have_attribute("data-ui-design", design)
+        expect(root.locator(label_selector)).to_have_text(text)
+        expect(page.locator(common)).to_have_value(design)
+        assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all("es=>es.map(e=>e.dataset.uiDesignRegion)") == [movable,"preview"]
+        assert field.evaluate("el=>[el.selectionStart,el.selectionEnd]") == selection
+        assert field.evaluate("el=>el===window.documentDesignField && document.activeElement===el && window.documentDesignBlur===0")
+        expect(field).to_have_value(start)
+        assert page.evaluate("""selector=> {const frame=document.querySelector(selector);
+          return frame===window.documentDesignFrame && frame.contentDocument===window.documentDesignFrameDoc;}""", frame_selector)
+        if design == "review":
+            assert workspace.evaluate("el=>getComputedStyle(el).gap") == "24px"
+            boxes = [pane.bounding_box() for pane in workspace.locator(":scope > [data-ui-design-region]").all()]
+            if page.viewport_size["width"] >= 901:
+                assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
+                assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
+            else:
+                assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Switch while editing again and prove subsequent native Tab order is unchanged.
+    local.evaluate("el=>{el.value='review';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    expect(root).to_have_attribute("data-ui-design", "review")
+    field.press("Tab")
+    assert page.evaluate("document.activeElement===window.designTabTarget")
+    # Test the actual visible common settings control as well, leaving standard selected.
+    choose(page, common, "standard")
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(field).to_have_value(start)
+
+
 @pytest.mark.parametrize("width", [320, 1280])
 def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, width, tmp_path):
     page.set_viewport_size({"width": width, "height": 848})
@@ -1158,6 +1209,32 @@ math:
     expect(live.locator("hr")).to_have_count(3)
     expect(preview).to_have_count(0)
     expect(source).to_have_value(edited)
+    # Native unsaved edit, same document/frame/selection in both whole designs, then undo.
+    source.focus()
+    source.press("Control+End")
+    suffix = "\n\n## デザイン確認\n"
+    page.keyboard.insert_text(suffix)
+    expect(source).to_have_value(edited + suffix)
+    expect(live.locator("h2",has_text="デザイン確認")).to_have_count(1,timeout=60000)
+    for theme in ("terminal","github-like"):
+        choose(page,COLOURS,theme)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        fixed_document_design(page,"better-than-word",source,"#rich-markdown-live","#rich-markdown-workspace","editor",
+                              '[data-ui-design-region="editor"] > summary',("✍️ Markdown 原稿を編集","Markdown 原稿を編集"))
+    source.focus()
+    source.press("Control+z")
+    expect(source).to_have_value(edited)
+    expect(live.locator("h2",has_text="デザイン確認")).to_have_count(0,timeout=60000)
+    # Real export is independent of presentation preference.
+    chosen = '[data-chrome-choice="better-than-word-design"]'
+    choose(page,chosen,"review")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    review_export = save(edited,"review-pages.html")
+    choose(page,chosen,"standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    standard_export = save(edited,"standard-pages.html")
+    assert review_export.read_bytes() == standard_export.read_bytes()
+    assert b"data-ui-design" not in review_export.read_bytes()
 
     exported = page.context.new_page()
     try:
@@ -2105,6 +2182,26 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     expect(preview.locator('[data-document-field="contact"]')).to_have_text("<script>literal</script>")
     expect(preview.locator("script")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    name_field = fields.locator('[name="applicantName"]')
+    name_field.focus()
+    name_field.press("End")
+    page.keyboard.insert_text("試")
+    expect(preview.locator('[data-document-field="applicantName"]')).to_have_text("架空 花子試")
+    fixed_document_design(page,"pdf-studio",name_field,"#pdf-studio-preview","#pdf-studio-workspace","form",
+                          '[data-ui-design-region="preview"] > h2',("📑 改ページプレビュー","改ページプレビュー"))
+    expect(fields).to_have_attribute("data-chrome-private","")
+    name_field.focus()
+    name_field.press("Control+z")
+    expect(name_field).to_have_value("架空 花子")
+    expect(preview.locator('[data-document-field="applicantName"]')).to_have_text("架空 花子")
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"review")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    with page.expect_download() as review_event:
+        save("paged-html")
+    review_bytes = Path(review_event.value.path()).read_bytes()
+    assert b"data-ui-design" not in review_bytes and b"data-chrome-private" not in review_bytes
+    choose(page,'[data-chrome-choice="pdf-studio-design"]',"standard")
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     page.evaluate("location.hash = 'better-than-word'")
     page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('pdf-studio').childNodes.length")
     page.evaluate("location.hash = 'pdf-studio'")
@@ -2117,6 +2214,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         save("paged-html")
     html_path = tmp_path / "downloaded.html"
     event.value.save_as(html_path)
+    assert html_path.read_bytes() == review_bytes
     assert html_path.read_bytes().startswith(b"<!doctype html>")
     exported = page.context.new_page()
     try:

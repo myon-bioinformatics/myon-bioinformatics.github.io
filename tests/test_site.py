@@ -796,13 +796,17 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
                 '# t\n```toon\napp: x\nlayout:\n  extra[1]: preview\n```\n'):
         with pytest.raises(ValueError, match="layout must name"):
             rich.app_layout(bad, "x", "workspace")
-    # Reversing only the manuscript's workspace slots moves the real PDF iframe and form;
+    # A changed build-time workspace order changes the generated markup, not runtime live-node movement;
     # the print data, native controller and confidential field handling remain unchanged.
     original = rich.pdf_panel(ui)
     read = rich.read
     def reversed_pdf(source, *args, **kwargs):
         text = read(source, *args, **kwargs)
-        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form") if source == "docs/site.md#pdf-studio" else text
+        if source != "docs/site.md#pdf-studio":
+            return text
+        # Both design descriptions must follow the newly authored fixed DOM order.
+        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form").replace(
+            "regions[2]: form,preview", "regions[2]: preview,form")
     monkeypatch.setattr(rich, "read", reversed_pdf)
     reordered = rich.pdf_panel(ui)
     assert original.index('id="pdf-studio-field-form"') < original.index('id="pdf-studio-preview"')
@@ -812,6 +816,41 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
     assert 'id="pdf-studio-field-form" data-chrome-private' in reordered
     assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in reordered
     assert 'sandbox="allow-same-origin"' in reordered and rich.PDF_STUDIO_JS in reordered
+
+
+def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads():
+    import copy
+    import pysaiyanweboo as ui
+    rich = _front()._rich_markdown()
+    for tool, region, field, frame in (
+        ("better-than-word", "editor", "rich-markdown-source", "rich-markdown-live"),
+        ("pdf-studio", "form", "pdf-studio-field-form", "pdf-studio-preview"),
+    ):
+        manuscript = SITE_READ(f"docs/site.md#{tool}")
+        layout = rich.app_layout(manuscript, tool, "page", "workspace")
+        vocabulary = {"regions": (region, "preview"), "movable": (), "variables": ("--ui-document-gap","--ui-document-preview")}
+        spec = rich.app_data(manuscript, tool)["design"]
+        design = rich.app_design(ui, manuscript, tool, layout["workspace"], movable=(), variables=vocabulary["variables"])
+        assert [p["id"] for p in design["data"]["presets"]] == ["standard","review"]
+        assert all(p["regions"] == [region,"preview"] for p in design["data"]["presets"])
+        for mutate in (lambda row: row.update(regions=["preview", region]),
+                       lambda row: row.update(vars={"--ui-document-gap":"url(x)","--ui-document-preview":"2fr"})):
+            invalid = copy.deepcopy(spec)
+            mutate(invalid["presets"][1])
+            with pytest.raises(ValueError):
+                ui.validate_design_presets(invalid, **vocabulary)
+        page = shell_panel(tool)
+        assert page.count(f'data-ui-design-region="{region}" data-ui-design-live') == 1
+        assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
+        assert 'data-ui-design-movable' not in page
+        assert page.count(f'data-ui-draft="{tool}-design"') == 1
+        assert page.count(f'id="{field}"') == 1 and page.count(f'id="{frame}"') == 1
+        assert 'bindDesignPresets(root,spec' in page
+        if tool == "pdf-studio":
+            payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
+            assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
+            assert 'id="pdf-studio-field-form" data-chrome-private' in page
+            assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in page
 
 
 def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch):
@@ -1190,11 +1229,11 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     rich = PAGES._rich()
     data = rich.app_data(SITE_READ(model.SOURCE), "model-studio")
     spec = data["design"]
-    vocabulary = {"regions": ("preview", "source"), "movable": ("source",), "variables": ("--ui-model-gap",)}
+    vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
     design = ui.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
-        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem"}),
-        ("editing", ["source", "preview"], "words", {"--ui-model-gap": "1rem"}),
+        ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem","--ui-model-source":"1fr"}),
+        ("editing", ["preview", "source"], "words", {"--ui-model-gap": "1rem","--ui-model-source":"1.5fr"}),
     ]
     for mutate in (lambda p: p.update(regions=["preview", "preview"]),
                    lambda p: p.update(regions=["source", "<iframe>"]),
@@ -1205,7 +1244,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
             ui.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
-    assert page.count('data-ui-design-region="source" data-ui-design-movable') == 1
+    assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
     assert page.index('data-ui-design-region="preview"') < page.index('data-ui-design-region="source"')
     assert 'data-ui-design-scope="model-studio" data-ui-design="standard"' in page
     assert page.count('data-ui-draft="model-design"') == 1
