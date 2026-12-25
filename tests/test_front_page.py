@@ -2390,49 +2390,9 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(nav.locator("[data-pick-category]")).to_have_count(7)
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
-    # The third design is a compact operation desk over the existing real heat calculation and Plotly host.
-    heat = pocket.locator("[data-sim='heat']")
-    expect(heat.locator("[data-readout]")).to_contain_text("60 / 60")
-    heat_snapshot = heat.locator("[data-readout]").inner_text()
-    page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
-      window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
-        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
-    choose(page, '[data-chrome-choice="simulation-design"]', 'compact')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(pocket.locator('main[data-ui-design="compact"]')).to_be_visible()
-    expect(pocket.locator("#simulation-design-choice")).to_have_value("compact")
-    assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
-    controls = heat.locator(".pocket-conditions").bounding_box()
-    observation = heat.locator(".pocket-observation").bounding_box()
-    if width == 1280:
-        assert observation["x"] >= controls["x"] + controls["width"] - 1
-        assert abs(observation["y"] - controls["y"]) < 2
-    else:
-        assert observation["y"] >= controls["y"] + controls["height"] - 1
-    expect(heat.locator("[data-param]:visible")).to_have_count(5)
-    expect(heat.locator("[data-run]")).to_be_visible()
-    expect(heat.locator("[data-t]")).to_be_visible()
-    heat.locator("[data-param]").first.focus()
-    page.keyboard.press("Tab")
-    expect(heat.locator("[data-param]").nth(1)).to_be_focused()
-    first_input = heat.locator("[data-param]").first.bounding_box()
-    second_input = heat.locator("[data-param]").nth(1).bounding_box()
-    assert first_input["height"] >= 44 and second_input["height"] >= 44
-    assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
-    assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
-      return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
-        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
-    expect(heat.locator("[data-readout]")).to_have_text(heat_snapshot)
-    expect(heat.locator("[data-param=hot]")).to_have_value("100")
-    heat.locator("[data-t]").evaluate("el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    expect(heat.locator("[data-readout]")).to_contain_text("1 / 60")
-    expect(heat.locator("[data-readout]")).to_contain_text("100.0 ℃")
-    heat.locator("[data-t]").evaluate("el=>{el.value='59';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    expect(heat.locator("[data-readout]")).to_have_text(heat_snapshot)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    choose(page, '[data-chrome-choice="simulation-design"]', 'iconic')
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(pocket.locator('main[data-ui-design="iconic"]')).to_be_visible()
+    # The Front fixture stages the host, not Pages' NumPy/Plotly bundles.
+    # Heat's actual 60-frame compact-layout check belongs to the existing
+    # test_pocket_lab_runs_each_simulation_from_makimono_modules Pages test.
     # Category and card buttons pick the actual existing native library select. A computed canvas and its
     # frame state survive category changes; no additional player, parameters or result object is created.
     nav.locator("[data-pick-category='earth']").click()
@@ -2462,6 +2422,45 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
     assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
     previous_theme = page.locator('body').get_attribute('data-ui-theme')
+    # This real canvas computation works in the Front fixture without Plotly.
+    # Preserve the already-computed result, frame and controls in the compact desk.
+    choose(page, design, 'compact')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'compact')
+    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
+    assert forest.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+    controls = forest.locator(".pocket-conditions").bounding_box()
+    observation = forest.locator(".pocket-observation").bounding_box()
+    if width == 1280:
+        assert observation["x"] >= controls["x"] + controls["width"] - 1
+        assert abs(observation["y"] - controls["y"]) < 2
+    else:
+        assert observation["y"] >= controls["y"] + controls["height"] - 1
+    expect(forest.locator("[data-param]:visible")).to_have_count(6)
+    expect(forest.locator("[data-run]")).to_be_visible()
+    expect(forest.locator("[data-t]")).to_be_visible()
+    forest.locator("[data-param]").first.focus()
+    page.keyboard.press("Tab")
+    expect(forest.locator("[data-param]").nth(1)).to_be_focused()
+    first_input = forest.locator("[data-param]").first.bounding_box()
+    second_input = forest.locator("[data-param]").nth(1).bounding_box()
+    assert first_input["height"] >= 44 and second_input["height"] >= 44
+    assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+    assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
+      return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
+        old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    expect(forest.locator('[data-param=frames]')).to_have_value('10')
+    expect(forest.locator('[data-t]')).to_have_value('0')
+    assert forest.locator('[data-gif]').get_attribute('href') == saved
+    forest.locator('[data-t]').evaluate("el => { el.value='9'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+    expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
+    forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
+    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    choose(page, design, 'iconic')
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(main).to_have_attribute('data-ui-design', 'iconic')
     choose(page, design, 'textual')
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     expect(main).to_have_attribute('data-ui-design', 'textual')
