@@ -5195,7 +5195,7 @@ design:
       vars:
         --ui-model-gap: 1rem
         --ui-model-source: 1.5fr
-words[16]{name,text}:
+words[19]{name,text}:
   design,画面デザイン
   preview,立体プレビュー
   source,メッシュ TOON / JSON
@@ -5208,7 +5208,10 @@ words[16]{name,text}:
   rendered,頂点と三角形を描画しました。
   changed,編集内容をプレビュー更新で反映します。
   invalid,有限の頂点座標と有効な三角形の添字を指定してください。
-  unavailable,3D描画を開始できません。TOON・JSON の編集・保存はできます。
+  unavailable,3D描画中に失敗しました。再度プレビュー更新をお試しください。
+  webgl_unavailable,このブラウザーでは WebGL が使えません。別のブラウザーや端末でお試しください。
+  plotly_unavailable,描画ライブラリを読み込めませんでした。通信を確認して再度プレビュー更新をお試しください。
+  editable,TOON・JSON の編集・保存は引き続きできます。
   too_large,256 KiB 以下の TOON または JSON を開いてください。
   toon_unavailable,TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
   noscript,3Dプレビューには JavaScript が必要です。
@@ -5376,7 +5379,7 @@ design:
       vars:
         --ui-motion-gap: 16px
         --ui-motion-tracks: 1.5fr
-words[149]{name,text}:
+words[150]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
@@ -5421,6 +5424,7 @@ words[149]{name,text}:
   annotation_gif_animated,アニメーションGIF素材には下のGIF工房を使ってください。
   annotation_gif_animated_en,Use the GIF maker below for animated GIF sources.
   script,📝 原稿
+  preview_idle,原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
   drawing_scenes,⏳ 🐍 描画中…
@@ -6348,7 +6352,7 @@ design:
       regions[2]: viewer,summary
       vars:
         --ui-molecule-gap: 8px
-words[90]{name,text}:
+words[93]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
   salt-bridge-candidate,⚡ 塩橋
@@ -6378,6 +6382,9 @@ words[90]{name,text}:
   links,候補線（推定相互作用）の表示切替
   status,📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view,分子の 3D 表示
+  preview_idle,PDB ID を入力するか 📂 で分子構造を開いてください。
+  preview_failed,3Dプレビューは未表示です。上の状態をご確認ください。
+  viewer_load_failed,3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary,原本・構成情報
   composition,構成元素
   composition_title,⚛️ 構成元素

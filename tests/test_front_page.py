@@ -3390,7 +3390,13 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(timeline).to_have_attribute("data-position-us", "0")
     expect(timeline.locator('[data-track="speech"] [data-clip]')).to_have_count(3)
     expect(page.locator("#video-caption")).to_have_text("画面右上の共有ボタンを押します")
+    expect(page.locator("#video-idle")).to_be_hidden()
+    expect(page.locator('[data-motion-script] code')).to_have_text(["---", "|1500"])
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    page.locator("#video-speech").fill("")
+    expect(page.locator("#video-idle")).to_be_visible()
+    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-caption")).to_be_hidden()
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")

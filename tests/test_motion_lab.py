@@ -228,6 +228,9 @@ class MotionLabTests(unittest.TestCase):
                 row["vars"]["--ui-motion-gap"] = "url(x)"
             with self.assertRaises(ValueError):
                 ui.validate_design_presets(broken, **vocabulary)
+        self.assertIn('id="video-idle"', self.page)
+        self.assertIn('<code translate="no">---</code>', self.page)
+        self.assertIn('<code translate="no">|1500</code>', self.page)
         self.assertEqual(self.page.count('data-ui-design-region="preview" data-ui-design-live'),1)
         self.assertEqual(self.page.count('data-ui-design-region="tracks" data-ui-design-live'),1)
         self.assertNotIn("data-ui-design-movable",self.page)
