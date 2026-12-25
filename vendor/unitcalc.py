@@ -19,7 +19,7 @@
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
   python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
-  olnm aoi research/unitcalc/unitcalc.py --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
+  olnm aoi unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
 
 終了コード（docs/propositions.md の 64 以上＝システム側の失敗に合わせる）:
   0 = 計算できた（近似の δ は出力に出る。終了コードでは区別しない）
