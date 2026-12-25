@@ -11,7 +11,6 @@ import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import zipfile
-import zlib
 from xml.etree import ElementTree
 
 import pytest
@@ -21,6 +20,7 @@ from btk import serve_static
 from btklib import gif_recorder
 
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
+PILLOW_MIN = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "vendor/pillow_min.py"))   # 🖼 the parent's stdlib Pillow subset (PNG encode)
 
 
 def choose_library(page, source_id, value):
@@ -98,29 +98,16 @@ def _page(browser, origin, *, mobile=False):
     return page
 
 
-def _chunk(kind, data):
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-
 def _fixture_png():
-    row = b"\x00" + b"\xff\x00\x00" * 9 + b"\x00\x00\xff" * 10
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", struct.pack(">IIBBBBB", 19, 13, 8, 2, 0, 0, 0))
-        + _chunk(b"IDAT", zlib.compress(row * 13))
-        + _chunk(b"IEND", b"")
-    )
+    """🖼️ 19×13, nine red columns then ten blue, encoded by the vendored pillow_min (zlib's default level: 81 bytes)."""
+    pixels = (b"\xff\x00\x00" * 9 + b"\x00\x00\xff" * 10) * 13
+    return PILLOW_MIN["encode_png"](PILLOW_MIN["Image"].frombytes("RGB", (19, 13), pixels), compress_level=-1)
 
 
 def _rgba_png(width, height, rgba=(255, 0, 0, 255), *, level=-1):
     """🖼️ An RGBA PNG written here, not by a browser: one row repeated, its pixels taking the colours in turn (alpha included)."""
-    row = b"\x00" + bytes(rgba[i % len(rgba)] for i in range(width * 4))
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-        + _chunk(b"IDAT", zlib.compress(row * height, level))
-        + _chunk(b"IEND", b"")
-    )
+    pixels = bytes(rgba[i % len(rgba)] for i in range(width * 4)) * height
+    return PILLOW_MIN["encode_png"](PILLOW_MIN["Image"].frombytes("RGBA", (width, height), pixels), compress_level=level)
 
 
 def _studio(page, origin, name):
