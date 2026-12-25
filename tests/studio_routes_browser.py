@@ -1313,6 +1313,26 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             cold, center = raster.getpixel((0, 0)), raster.getpixel((16, 16))
             assert cold == (214, 234, 248, 255)
             return center, max(values), sum(values)
+        # The actual NumPy / Plotly modules only ship in the Pages artifact.
+        # Test the compact whole desk there, in the same 2 widths × 2 themes
+        # as the existing independent heat raster and numerical checks.
+        root = page.locator('#simulation main[data-ui-design]')
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        def choose_design(design):
+            if not settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+            settings.locator('[data-chrome-choice="simulation-design"]').select_option(design)
+            expect(root).to_have_attribute("data-ui-design", design)
+            expect(root.locator("#simulation-design-choice")).to_have_value(design)
+            if settings.evaluate("el=>el.open"):
+                settings.locator(":scope > summary").click()
+        expect(root).to_have_attribute("data-ui-design", "iconic")
+        expect(root.locator("#simulation-design-choice")).to_be_hidden()
+        expect(readout).to_contain_text("60 / 60")
+        snapshot = readout.inner_text()
+        page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
+          window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
+            range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
         for theme in ("github-like", "terminal"):
             page.locator("[data-ui-theme-switch]").first.evaluate(
                 "(el, theme) => { el.value = theme; el.dispatchEvent(new Event('change', {bubbles:true})); }", theme)
@@ -1323,6 +1343,40 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             assert peak == pytest.approx(2.5803623521904226) and total == pytest.approx(956.0381019030166)
             # The late frame must not collapse to an almost uniform cold color.
             assert sum(abs(a - b) for a, b in zip(center[:3], (214, 234, 248))) > 100
+            iconic_end = (center, peak, total)
+            choose_design("compact")
+            assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
+            controls = heat.locator(".pocket-conditions").bounding_box()
+            observation = heat.locator(".pocket-observation").bounding_box()
+            if width == 1280:
+                assert observation["x"] >= controls["x"] + controls["width"] - 1
+                assert abs(observation["y"] - controls["y"]) < 2
+            else:
+                assert observation["y"] >= controls["y"] + controls["height"] - 1
+            expect(heat.locator("[data-param]:visible")).to_have_count(5)
+            expect(heat.locator("[data-run]")).to_be_visible()
+            expect(slider).to_be_visible()
+            heat.locator("[data-param]").first.focus()
+            page.keyboard.press("Tab")
+            expect(heat.locator("[data-param]").nth(1)).to_be_focused()
+            first_input = heat.locator("[data-param]").first.bounding_box()
+            second_input = heat.locator("[data-param]").nth(1).bounding_box()
+            assert first_input["height"] >= 44 and second_input["height"] >= 44
+            assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
+            assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
+              return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
+                old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
+            expect(readout).to_have_text(snapshot)
+            expect(heat.locator("[data-param=hot]")).to_have_value("100")
+            expect(slider).to_have_value("59")
+            center, peak, total = frame_pixels(0)
+            expect(readout).to_contain_text("100.0 ℃")
+            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
+            assert frame_pixels(59) == iconic_end
+            expect(readout).to_have_text(snapshot)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            choose_design("iconic")
+            expect(readout).to_have_text(snapshot)
         gif = page.locator('[data-sim="forest"] [data-gif]')
         assert gif.get_attribute("href").startswith("blob:")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
