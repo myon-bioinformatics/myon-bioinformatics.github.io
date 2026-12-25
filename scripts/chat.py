@@ -215,7 +215,7 @@ POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'calls': [],
-          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None, 'toon_sources': []}
+          'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'error_guide': None, 'error_guide_key': None, 'toon_sources': [], 'toon_excerpt': ''}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
@@ -1091,6 +1091,24 @@ def _bounded(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
+def _toon_column_fields(cell: str) -> set[str]:
+    """Unambiguous top-level field names in a handbook column, not options in parentheses or alternatives."""
+    depth, outside = 0, []
+    for char in cell:
+        if char == '（':
+            depth += 1
+        elif char == '）':
+            depth = max(0, depth - 1)
+        elif not depth:
+            outside.append(char)
+    fields = set()
+    for part in re.split('[、・]', ''.join(outside)):
+        # Don't infer a requirement from conditional descriptions or `a` か `b`.
+        if re.fullmatch(r'\s*`([A-Za-z][A-Za-z0-9_-]*)`\s*', part):
+            fields.add(part.strip().strip('`'))
+    return fields
+
+
 def _toon_handbook_evidence(question: str, limit: int) -> str:
     guide = _toon_guide()
     syntax, fields = guide.split('### 📖 項目の一覧', 1)
@@ -1136,6 +1154,13 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
             rows = scoped
         rows.sort(key=lambda row: -row[0])
         selected = []
+        # The model is not the authority on a documented column. Explicitly state observed field classification.
+        _, scope, label, required, optional, _ = rows[0]
+        req, opt = _toon_column_fields(required), _toon_column_fields(optional)
+        facts = [(name, WORDS['ask_toon_required']) for name in sorted(req - opt) if name.lower() in terms]
+        facts += [(name, WORDS['ask_toon_optional']) for name in sorted(opt - req) if name.lower() in terms]
+        if facts:
+            selected.append(_say('ask_toon_fact', fields='、'.join(f'{name}: {status}' for name, status in facts)))
         for score, scope, label, required, optional, matches in rows[:2]:
             # Keep the beginning of the optional column or a literal window around a named field.
             named = [m.start() for key in sorted(matches) if (m := re.search(r'`'+re.escape(key)+r'`', optional, re.I))]
@@ -1147,7 +1172,7 @@ def _toon_handbook_evidence(question: str, limit: int) -> str:
             if room < 60:
                 break
             # Prefer the best row, retaining space for a second relevant row if both score well.
-            cap = room if not selected and len(rows) == 1 else min(room, max(110, limit * 2 // 3))
+            cap = room if len(rows) == 1 else min(room, max(110, limit * 2 // 3))
             selected.append(_bounded(prefix + optional, cap))
         return '\n'.join(selected)
     if re.search(r'項目|必須|任意|部品|fields?', question, re.I):
@@ -1241,12 +1266,14 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
         raise ValueError(WORDS['script_lite_short'])
     if trace:
         _STATE['toon_sources'] = []
+        _STATE['toon_excerpt'] = ''
     if _toon_question(question):
         evidence, sources = _toon_evidence(question, index, fetch, lite=lite)
         if trace:
             _STATE['calls'] = []
             _STATE['route'] = {'source': 'toon_reference', 'offered': []}
             _STATE['toon_sources'] = sources
+            _STATE['toon_excerpt'] = evidence
         return json.dumps([{'role': 'system', 'content': WORDS['ask_toon_system'] + '\n' + evidence},
                            {'role': 'user', 'content': question}], ensure_ascii=False)
     if lite:
@@ -1318,10 +1345,22 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     where = '⚡ WebGPU' if webgpu else f'🧮 CPU 🧵{threads}'
     model = RUNTIME['lite' if lite else 'model'].rsplit('/', 1)[-1]
     if reference:
-        if _STATE['toon_sources']:
-            answer += '\n\n' + WORDS['ask_toon_sources'] + ' · '.join(f'[{label}]({url})' for label, url in _STATE['toon_sources'])
+        excerpt = _STATE['toon_excerpt']
+        evidence = WORDS['ask_toon_excerpt'] + '\n\n' + _code(excerpt)
+        sources = ' · '.join(f'[{label}]({url})' for label, url in _STATE['toon_sources'])
+        if sources:
+            evidence += '\n\n' + WORDS['ask_toon_sources'] + sources
+        if lite:
+            evidence = WORDS['ask_lite_toon_note'] + '\n\n' + evidence
+        # Use native disclosure for a deterministic field classification: the model can contradict its own evidence.
+        model_answer = md.markdown_to_html(answer)
+        if excerpt.startswith(WORDS['ask_toon_fact'].split('{fields}')[0]):
+            model_answer = '<details><summary>' + WORDS['ask_toon_model_note'] + '</summary>' + model_answer + '</details>'
+        else:
+            model_answer = md.markdown_to_html(WORDS['ask_toon_model_note'] + '\n\n' + answer)
+        return md.markdown_to_html(evidence) + model_answer + md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
     if lite:
-        answer = WORDS['ask_lite_toon_note' if reference else 'ask_lite_note'] + '  \n\n' + answer
+        answer = WORDS['ask_lite_note'] + '  \n\n' + answer
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
 
 

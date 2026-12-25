@@ -2671,9 +2671,18 @@ def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monke
         assert 'labels[3]: 4月,5月,6月' in say('TOONの配列の書き方は？')
         scoped = say('TOONのchecklistのitemsのnoteは必須？')
         assert 'checklist / └ `items`' in scoped and '任意: `note`、`url`' in scoped and 'ui-mock' not in scoped
+        assert 'note: 任意（必須ではない）' in scoped
+        # Actual lightweight Qwen contradicted this row. Keep the observed classification visible;
+        # model prose must never masquerade as the source and is closed by default for a classified field.
+        contradicted = CHAT.ask_html('チェックリストのitemsのnoteは必須です。', 16, 10, lite=lite)
+        assert 'note: 任意（必須ではない）' in contradicted
+        assert '<details><summary>' in contradicted and '<details open' not in contradicted
+        assert contradicted.index('note: 任意（必須ではない）') < contradicted.index('チェックリストのitemsのnoteは必須です。')
         graph = say('TOON graphのfont_sizeは？')
         assert '`font_size`（1〜128 px、省略時 12' in graph and '必須: `nodes`・`edges`' in graph
         assert 'ui-mock / `bubble` | 必須: `text`' in say('TOONのui-mock bubbleは？')
+        assert CHAT._toon_column_fields('`label`・`state`（`done`・`todo`）') == {'label', 'state'}
+        assert not CHAT._toon_column_fields('`label` または `icon`')
         assert not fetched and CHAT.ask_tools(CHAT_INDEX, read) == '[]'
         assert json.loads(CHAT.ask_nli_hypotheses('/ask TOONの配列', read))['hypotheses'] == {}
         assert '書き方の手引き' in CHAT.ask_html('回答', 3, 1, lite=lite)
