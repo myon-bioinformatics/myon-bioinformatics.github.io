@@ -87,8 +87,8 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
 
 
 def test_load_module_relative_path():
-    pillow_min = load_module('test_pillow_min', 'vendor/pillow_min.py')
-    assert hasattr(pillow_min, 'paeth')
+    png = load_module('test_png', 'vendor/png.py')
+    assert hasattr(png, 'paeth')
 
 
 def test_load_module_absolute_path():
@@ -790,7 +790,7 @@ def test_copy_source_copies_only_public_files_verbatim(tmp_path):
     root = tmp_path / 'checkout'
     development = ('AGENTS.md', 'README.md', '.coverage', 'pyproject.toml', 'uv.lock', '.git/HEAD',
                    '.github/workflows/pages.yml', 'tests/test_sample.py', 'scripts/chat.py', 'tools/rich_markdown.py',
-                   '_src/tools/panel.js', 'vendor/pillow_min.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/mcp_inprocess.py',
+                   '_src/tools/panel.js', 'vendor/png.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/mcp_inprocess.py',
                    'docs/evidence/scratch.gif', 'api/private.json',
                    'assets/brand/.cache/preview.png', 'tools/niconico/__pycache__/sample.pyc')
     for name in (*assets.PUBLIC_SOURCE_FILES, *development):
