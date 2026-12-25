@@ -23,6 +23,7 @@ from btklib import gif_recorder
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
+PNG = __import__('runpy').run_path(str(ROOT / 'vendor/png.py'))           # 🖼 DRAgoWing's stdlib PNG module (encode)
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 CURATED = json.loads((ROOT / "projects.json").read_text(encoding="utf-8"))
@@ -57,13 +58,8 @@ def browser():
 
 
 def _png(width, height, rgb):
-    """A solid-colour PNG (stdlib only) for the GIF tests."""
-    import struct
-    import zlib
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    rows = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """A solid-colour PNG for the GIF tests, encoded by the vendored png.py (stdlib only; zlib's default level)."""
+    return PNG["encode_png"](PNG["Image"].new("RGB", (width, height), tuple(rgb)), compress_level=-1)
 
 
 # ═══ 🎬 動画・GIF工房 and 🎥 moving samples (PySaiyanWeBoo gif.js) ═══════════════════════════════════════════════════
