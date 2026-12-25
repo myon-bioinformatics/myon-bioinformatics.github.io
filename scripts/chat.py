@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import functools
 import hashlib
 import io
 import json
@@ -65,7 +66,7 @@ FIND_ROWS = 20
 # 🗂 TalkCompress's shorthand compressor (layer 3) and the files it imports or reads, in the repository's layout
 TALKCOMPRESS = ('shared/__init__.py', 'shared/ledger.py', 'shared/lex_policy.py', 'shared/romance_gate.py',
                 'shared/unicode_boundary.py', 'ShorthandSessionEdge/shorthand_session_edge.py',
-                'ShorthandSessionEdge/ledger/conventions.json', 'ShorthandSessionEdge/default_map.toon',   # 📜 DEFAULT_MAP's original
+                'ShorthandSessionEdge/ledger/conventions.toon', 'ShorthandSessionEdge/default_map.toon',   # 📜 the ledger's and DEFAULT_MAP's originals
                 'vendor/ironmate/ironlib/json_structure.py',                                              # 📜 its pinned TOON reader
                 *(f'vendor/ironmate/toon_format/{name}.py' for name in ('__init__', '_api', '_decoder', '_encoder', '_errors', '_text')))
 _ONTO = {'ontology', 'taxonomy', 'kgraph', 'graph', 'graphs', 'knowledge', 'triples', 'owl', 'rdf', 'skos', 'otl', 'relations'}
@@ -1226,6 +1227,62 @@ def _toon_query_tokens(question: str) -> tuple[list[str], list[str]]:
     return tokens, list(dict.fromkeys(filenames))
 
 
+@functools.lru_cache(maxsize=1)
+def _toon_contracts() -> dict:
+    if _CHAT_SOURCE.parent.name == 'scripts':
+        from scripts.project_pages import toon_contracts
+        return toon_contracts()
+    return toon.parse_toon(_CHAT_SOURCE.with_name('toon-contracts.toon').read_text(encoding='utf-8'))
+
+
+def _toon_contract_evidence(question: str) -> tuple[str, list[tuple[str, str]]] | None:
+    """An explicit component and field select scoped provider facts, never an identically named node elsewhere."""
+    data = _toon_contracts()
+    tokens = re.findall(r'[A-Za-z][A-Za-z0-9_-]*', question.casefold())
+    scopes = {row['scope'] for row in data['fields']}
+    explicit = set()
+    field_terms = set()
+    for i, token in enumerate(tokens):
+        j = i + 1
+        if token == 'ui-mock':
+            if tokens[j:j+1] == ['parts']:
+                j += 1
+            prefix = 'ascii_artist/ui-mock/parts/'
+        elif token in ('dragowing', 'draw'):
+            prefix = 'DRAgoWing/'
+        else:
+            continue
+        if j < len(tokens):
+            match = {scope for scope in scopes if scope.casefold() == (prefix + tokens[j]).casefold()}
+            if match:
+                explicit.update(match)
+                field_terms.update(tokens[j+1:])
+    if len(explicit) != 1:
+        return None
+    scope = next(iter(explicit))
+    local = [row for row in data['fields'] if row['scope'] == scope]
+    valid = {row['field'].casefold() for row in local}
+    # A second named component could be a comparison, not a single-scope question. A name
+    # that is actually a field of this scope (e.g. bubble/text) is not such a component.
+    other_kinds = {s.rsplit('/', 1)[-1].casefold() for s in scopes - {scope}}
+    if field_terms & (other_kinds - valid):
+        return None
+    facts = [row for row in local if row['field'].casefold() in field_terms]
+    statuses = {'required': WORDS['ask_toon_required'], 'optional': WORDS['ask_toon_optional']}
+    if facts:
+        labels = [f"{r['field']}: {statuses[r['relation']]}" for r in facts]
+    elif len(field_terms) == 1 and re.search(r'必須|任意|不明|required|optional', question, re.I):
+        # Absence from this one version's explicit contract is not proof of a global absence.
+        labels = [next(iter(field_terms)) + ': ' + WORDS['ask_toon_contract_unknown']]
+    else:
+        return None
+    owner = local[0]['provider']
+    source = data['providers'][owner]
+    text = _say('ask_toon_contract_fact', fields=scope + '：' + '、'.join(labels))
+    return text, [(owner + ' / ' + source['file'],
+                   f"https://github.com/{OWNER}/{owner}/blob/{source['commit']}/{source['file']}")]
+
+
 def _toon_evidence(question: str, index=None, fetch=None, *, lite=False) -> tuple[str, list[tuple[str, str]]]:
     """Only explicit TOON questions. Guidance is local; an explicitly named recorded public file may be read once.
     Other file queries use the already recorded index. No model/tool-generated URL is fetched here."""
@@ -1273,7 +1330,12 @@ def _toon_evidence(question: str, index=None, fetch=None, *, lite=False) -> tupl
         labels = [(f'{name}/{path}', _file_links(index, name, path)['blob']) for name, path, _ in matches[:4]]
         note = _index_note(index, next(iter(named_repos)) if len(named_repos) == 1 else None)
         return _bounded(_say('ask_toon_index_only', count=len(matches), files='、'.join(label for label, _ in labels)) + ('\n' + note if note else ''), limit), labels
-    return _toon_handbook_evidence(question, limit), [('📗 書き方の手引き（TOON）', 'https://myon-bioinformatics.github.io/tools/#better-than-word')]
+    guide, links = _toon_handbook_evidence(question, limit), [('📗 書き方の手引き（TOON）', 'https://myon-bioinformatics.github.io/tools/#better-than-word')]
+    contract = _toon_contract_evidence(question)
+    if contract:
+        fact, sources = contract
+        return _bounded(fact if re.search(r'必須|任意|不明|required|optional', question, re.I) else fact + '\n' + guide, limit), sources + links
+    return guide, links
 
 
 def _ask_question(text: str) -> str:
@@ -1388,7 +1450,7 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
             evidence = WORDS['ask_lite_toon_note'] + '\n\n' + evidence
         # Use native disclosure for a deterministic field classification: the model can contradict its own evidence.
         model_answer = md.markdown_to_html(answer)
-        if excerpt.startswith(WORDS['ask_toon_fact'].split('{fields}')[0]):
+        if excerpt.startswith(tuple(WORDS[key].split('{fields}')[0] for key in ('ask_toon_fact', 'ask_toon_contract_fact'))):
             model_answer = '<details><summary>' + WORDS['ask_toon_model_note'] + '</summary>' + model_answer + '</details>'
         else:
             model_answer = md.markdown_to_html(WORDS['ask_toon_model_note'] + '\n\n' + answer)

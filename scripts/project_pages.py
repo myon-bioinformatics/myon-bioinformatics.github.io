@@ -1336,6 +1336,11 @@ const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
 let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
 const lightweight = () => liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+// The NLI worker is a separate slot; never hold both GGUFs if a memory hint changes between uses.
+async function releaseLiteSlot(){
+ if (liteAnswer) {await liteAnswer.unload(); liteWarmReady = false;}
+}
+
 // /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
 const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli|--lite))?(?=\s|$)/i;
 const unknownMemory = () => generateAnswer.plan().gb === undefined;
@@ -1444,6 +1449,7 @@ async function ask(text,reply){
  // Unobserved memory is not measured shortage. The existing, consent-bound lightweight llama.cpp path serves ordinary short questions too.
  if (!generateAnswer.plan().model && unknownMemory()) return askLite(text,question,reply);
  if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
+ if (liteWarmReady) await releaseLiteSlot();
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
@@ -1536,6 +1542,9 @@ async function runWarm(){
       // Recheck the memory plan. Do not start the normal GGUF on an unobserved device.
       const plan = generateAnswer.plan();
       if ((trial && (plan.gb === undefined || plan.gb >= 1)) || (dual && plan.gb >= 3 && plan.model)) {
+        if (trial) await generateAnswer.unload();
+        else if (liteWarmReady) await releaseLiteSlot();
+        if (!live()) return;
         warmingModel = trial ? lightweight() : generateAnswer;
         const messages = JSON.parse(await python("ask_messages",["/ask"],{lite:trial,trace:false}));
         if (!live()) return;
@@ -1639,12 +1648,77 @@ def _chat() -> ModuleType:
     return load_module('chat', 'scripts/chat.py')
 
 
+@functools.lru_cache(maxsize=1)
+def toon_contracts() -> dict:
+    """Build the scoped contract graph from the actual locked providers, not from inferred handbook words.
+    Project only its local field neighbourhoods for the chat worker; the full graph need not be shipped."""
+    import tomllib
+    from importlib.metadata import distribution
+    chat, rich = _chat(), _rich()
+    packages = tomllib.loads((ROOT / 'uv.lock').read_text(encoding='utf-8'))['package']
+    ascii_source = next(p['source']['git'] for p in packages if p['name'] == 'ascii-artist-dev')
+    ascii_pin = ascii_source.rsplit('#', 1)[1]
+    installed = json.loads(distribution('ascii-artist-dev').read_text('direct_url.json') or '{}')
+    if installed.get('vcs_info', {}).get('commit_id') != ascii_pin:
+        raise ValueError('ascii_artist contract source must match uv.lock')
+    draw = next(row for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']
+                if row['destination'] == 'vendor/dragowing/dragowing.py')
+    if hashlib.sha256((ROOT / draw['destination']).read_bytes()).hexdigest() != draw['sha256']:
+        raise ValueError('DRAgoWing contract source must match vendor.lock.json')
+    providers = {
+        'ascii_artist': {'commit': ascii_pin, 'file': 'ascii_artist.py'},
+        'DRAgoWing': {'commit': draw['commit'], 'file': draw['source']},
+    }
+    graph_api = rich._onto_graphs()
+    nodes = [{'id': p, 'type': 'Provider'} for p in providers]
+    edges = []
+    scopes = []
+    def add(provider, scope, required, optional):
+        sid = provider + '/' + scope
+        if set(required) & set(optional):
+            raise ValueError('conflicting contract: ' + sid)
+        nodes.append({'id': sid, 'type': 'Component'})
+        edges.append({'source': sid, 'relation': 'providedBy', 'target': provider})
+        scopes.append(sid)
+        for relation, fields in (('required', required), ('optional', optional)):
+            for field in fields:
+                fid = sid + '/' + field
+                nodes.append({'id': fid, 'type': 'Field'})
+                edges.append({'source': sid, 'relation': relation, 'target': fid})
+    for kind, (required, optional) in chat.aa._MOCK_PART_FIELDS.items():
+        add('ascii_artist', 'ui-mock/parts/' + kind, required, optional)
+    parent = 'ascii_artist/ui-mock/parts'
+    nodes.append({'id': parent, 'type': 'Component'})
+    edges.append({'source': parent, 'relation': 'providedBy', 'target': 'ascii_artist'})
+    edges.extend({'source': parent, 'relation': 'hasPart', 'target': sid} for sid in scopes)
+    for kind, factory in rich._dragowing().FIGURE_KINDS.items():
+        parameters = inspect.signature(factory).parameters
+        if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in parameters.values()):
+            raise ValueError('unbounded function signature: ' + kind)
+        add('DRAgoWing', kind, [k for k, v in parameters.items() if v.default is v.empty],
+            [k for k, v in parameters.items() if v.default is not v.empty])
+    graph = graph_api.build_graph(nodes, edges)
+    rows = []
+    for scope in scopes:
+        fragment = graph_api.slice_graph(graph, scope, depth=1, direction='out',
+                                         relations=('providedBy', 'required', 'optional'))
+        owner = [e['target'] for e in fragment['edges'] if e['relation'] == 'providedBy']
+        if len(owner) != 1:
+            raise ValueError('missing or ambiguous provider for ' + scope)
+        for edge in fragment['edges']:
+            if edge['relation'] in ('required', 'optional'):
+                rows.append({'scope': scope, 'field': edge['target'].removeprefix(scope + '/'),
+                             'relation': edge['relation'], 'provider': owner[0]})
+    return {'providers': providers, 'fields': rows}
+
+
 def chat_sources() -> dict[str, str]:
     """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
                'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
+               'toon-contracts.toon': chat.toon.dump_toon(toon_contracts()),  # graph-derived provider facts
                **_rich().toon_sources(),                                   # 📦 the pinned TOON codec the manuscript is read with,
                'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8')}   # 📜 through Ironmate's parse_toon
     for name in chat.MODULES:
