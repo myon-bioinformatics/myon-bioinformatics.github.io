@@ -102,7 +102,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 🖼️ 自分の CSP を持つ文書（アプリ）は枠（`<iframe srcdoc>`）で、ほかは画面に入って動きます。ファイルはサイトの根から（`/tools/…`）読み、`#` リンクは枠の中に留まり、外へ出るリンクは画面で開きます。🆔 id がぶつかると、このサイトの道具ならビルドが止まり、ほかのリポジトリの道具なら ⏸ になります。
 
-`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。いくつかの道具が同じように使うモジュール（TOON、`markdown.py`・`ascii_artist.py`、DRAgoWing、Ironmate の書き出し）は `tools/python/` に 1 回だけ置き、各道具はそれを先に、自分の束を後に読みます（`tools/rich_markdown.py` の `SHARED_ROOMS`）。
+`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。いくつかの道具が同じように使うモジュール（TOON、`markdown.py`・`ascii_artist.py`、DRAgoWing、Ironmate の書き出し）は `tools/python/` に 1 回だけ置き、各道具はそれを先に、自分の束を後に読みます（`tools/rich_markdown.py` の `SHARED_ROOMS`）。提供元ごとに別のパスで固定されている同じ中身のファイルは、束の中で `{"same": "先のファイル"}` と書いて 1 回だけ配ります。
 
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南を表示しません。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
@@ -113,6 +113,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 📄 PDF工房 | 枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
+| 📐 単位付き算出工房 | 単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#unit-studio) |
 | 🧊 3D工房 | 頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#model-studio) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |

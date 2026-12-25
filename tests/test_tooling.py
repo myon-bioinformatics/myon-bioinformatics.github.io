@@ -394,6 +394,39 @@ def test_dragon_art_save_is_a_header_row():
     assert '<a download="london-dragon.json" href="./worlds/london-dragon.json" data-chrome-io="🐉 原画 JSON">' in page
 
 
+def test_unit_studio_places_aois_calculator_and_its_record_without_restating_units(tmp_path):
+    """📐 tools/#unit-studio: the page's words and examples are the manuscript's, the unit list is Aoi's record row for row,
+    and the shipped bundle answers through MAKIMONO's room call exactly as the page asks (unitcalc.answer)."""
+    import pysaiyanweboo as ui
+    studio = assets.load_module('unit_studio', 'scripts/unit_studio.py')
+    made = studio.unit_panel(ui)
+    assert set(made) == {'tools/#unit-studio', studio.SOURCES}
+    page, record = made['tools/#unit-studio'], studio.units_in_use()
+    assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
+    assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
+    assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
+    assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
+    assert 'data-unit-studio-fill="3 kW * 2 h -&gt; kWh" data-unit-studio-run>' in page
+    assert './unit-studio/python.json' in page and 'cdn.jsdelivr.net/npm/pyodide' in page
+    sources = json.loads(made[studio.SOURCES])
+    assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'}
+    assert sources['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
+    for name, text in sources.items():
+        (tmp_path / name).write_text(text, encoding='utf-8')
+    code = """import json, sys
+sys.path.insert(0, sys.argv[1])
+from makimono_pyodide import invoke_json
+ask = lambda text, **kw: json.loads(invoke_json('unitcalc', 'answer', json.dumps({'args': [text], 'kwargs': kw})))
+exact, cut, wrong, name = ask('3 kW * 2 h -> kWh'), ask('10 J / 3 s -> W', steps=True), ask('6 kWh -> W'), ask('heat_capacity_j_per_kg_k')
+assert exact['ok'] and exact['exact'] and exact['shown'] == '6' and exact['dim'] == 'kg·m²·s⁻²'
+assert cut['ok'] and cut['delta'] != '0' and len(cut['lines']) > 3
+assert wrong['ok'] is False and wrong['lines'][0].startswith('❌')
+assert name['unit'] == 'J/(kg*K)' and name['dim'] == 'm²·s⁻²·K⁻¹'
+"""
+    done = subprocess.run([sys.executable, '-I', '-c', code, str(tmp_path)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-600:]
+
+
 def test_molecule_way_in_and_out_are_header_rows():
     """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
     import pysaiyanweboo as ui
@@ -582,6 +615,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
+        'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon',            # 📐 Aoi's unit calculator and its record of the units in use
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
