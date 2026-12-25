@@ -412,6 +412,13 @@ def test_molecule_way_in_and_out_are_header_rows():
     # 📚 the IDs to try are the pull-down at the page's top that 📝 📄 🪄 share, not a datalist on the ID box
     assert page.index('<h1>') < page.index('<p class="library-picker"><label for="molecule-case">📚 ライブラリから選択</label>') < page.index('id="molecule-id"')
     assert '<datalist' not in page and '<option value="1CRN">🧬 1CRN</option>' in page
+    assert page.count('data-ui-design-scope="molecule"') >= 1
+    assert page.count('id="molecule-design-choice"') == 1
+    assert page.count('data-ui-design-region="viewer" data-ui-design-live') == 1
+    assert page.count('data-ui-design-region="summary" data-ui-design-live') == 1
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in page
+    assert 'data-ui-design-iconic="📏 計測" data-ui-design-words="計測"' in page
+    assert ui.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
