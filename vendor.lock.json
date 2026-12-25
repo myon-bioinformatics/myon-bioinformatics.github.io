@@ -630,6 +630,33 @@
       "destination": "vendor/taxolib/emoji-moods.toon",
       "blob_sha": "a6025cd5967c288e695e9011848c037e3d6eb438",
       "sha256": "8b1dad0c90396f693703d1244e54cb64de9f29ca076a04c988615bb2cd4f445e"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "f4b3bcf44ab6ad9f59d21e9706b7f2b2ad3da0aa",
+      "source": "research/unitcalc/unitcalc.py",
+      "destination": "vendor/unitcalc.py",
+      "blob_sha": "e538bf6647818aca3ba8a0ec9ef4c8bd48f7728a",
+      "sha256": "dd8d3f3a31ba677dc9700f7181c57121bd42181ee9ee69c6e83e9ceb4012ac23"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "f4b3bcf44ab6ad9f59d21e9706b7f2b2ad3da0aa",
+      "source": "research/unitcalc/units-in-use.toon",
+      "destination": "vendor/units-in-use.toon",
+      "blob_sha": "6284c9b5af317950c748b331240085f4313ec0ee",
+      "sha256": "be42f60cd609a80c8721e5b06b85dd88e6de5584cf82cd2a4e8eb6a2225528e1"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "f4b3bcf44ab6ad9f59d21e9706b7f2b2ad3da0aa",
+      "source": "LICENSE",
+      "destination": "vendor/aoi-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }
