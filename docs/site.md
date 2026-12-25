@@ -4776,6 +4776,27 @@ Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・�
 
 ```toon
 app: chat
+layout:
+  workspace[5]: log,chips,commands,composer,status
+design:
+  schema: pswb-design-presets/1
+  scope: chat
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 8px
+        --ui-chat-log-extra: 0px
+    - id: reading
+      label: 読書（文字ラベル）
+      labels: words
+      regions[5]: log,chips,commands,composer,status
+      vars:
+        --ui-chat-gap: 4px
+        --ui-chat-log-extra: 48px
 ```
 
 コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
@@ -6022,6 +6043,27 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
+layout:
+  workspace[4]: question,evidence,materials,result
+design:
+  schema: pswb-design-presets/1
+  scope: search
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン）
+      labels: iconic
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 12px
+        --ui-search-cards: 16px
+    - id: compact
+      label: コンパクト（文字ラベル）
+      labels: words
+      regions[4]: question,evidence,materials,result
+      vars:
+        --ui-search-gap: 8px
+        --ui-search-cards: 12px
 words[38]{name,text}:
   paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text,テキスト
