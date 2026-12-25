@@ -15,7 +15,6 @@ import re
 import runpy
 import types
 from pathlib import Path
-from urllib.parse import quote
 
 # 🌐 The site's address (services.json): a card's sample opens its tool there.
 _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').read_text(encoding='utf-8'))['services']

@@ -1,7 +1,6 @@
 """🧰 Tooling: the module loader, callable entrypoints, the generated PySaiyanWeBoo assets and the repos API builder (fleet contracts: test_fleet.py)."""
 
 import hashlib
-import importlib.util
 import json
 import re
 import shutil
@@ -117,10 +116,7 @@ PARSERS = [
 
 def load(path):
     # Deliberately fresh module for the import-side-effect and callable-main checks.
-    spec = importlib.util.spec_from_file_location('entrypoint_under_test', ROOT / path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return support_load_module('entrypoint_under_test', path)
 
 
 @pytest.mark.parametrize('path', PARSERS)
@@ -558,8 +554,6 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
 
 
 def test_refresh_and_cli_output_are_reproducible(tmp_path):
-    import subprocess
-    import sys
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
