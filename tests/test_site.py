@@ -169,7 +169,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
-                      'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook',
+                      # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
+                      'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items() if path != 'docs/site.md#handbook'},
+                      'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
@@ -1038,6 +1040,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
     catalogue = [path for path, _ in rich.preset_entries()]
+    # 📗 the opened manuscript is the textarea's own text (the script puts it first among the presets), so it ships once
+    opened = html.unescape(re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', shell, re.S)[1])
+    assert catalogue[0] == rich.SOURCE == config['source'] and rich.SOURCE not in config['presets']
+    assert opened == rich.preset_documents()[rich.SOURCE] and not opened.startswith('\n') and '\r' not in opened
+    config['presets'] = {rich.SOURCE: opened, **config['presets']}
     assert list(config['presets']) == catalogue + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
     expected = []
     for path in catalogue:
