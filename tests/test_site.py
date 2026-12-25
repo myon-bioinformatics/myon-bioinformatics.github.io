@@ -37,6 +37,16 @@ def _staged_site() -> tuple:
 
 
 SITE, PAGES = _staged_site()
+
+
+def room_of(addresses, base: str = 'tools') -> dict[str, str]:
+    """🐍 What a Python room holds once booted: its bundles (addresses from ``base``) written in order, as MAKIMONO's pythonRoom does."""
+    room = {}
+    for address in addresses:
+        bundle = json.loads((SITE / base / address).read_text(encoding='utf-8'))
+        assert not set(bundle) & set(room), address                             # 📦 each file is in one bundle only
+        room.update(bundle)
+    return room
 # 🧰 the tools stage() built from checkouts (.test-deps/) of the repositories the cards build from (each card's build), if any
 _RECEIPT = SITE / PAGES.TOOLS
 MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_file() else []
@@ -167,7 +177,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
-    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
+    assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
+                                 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items() if path != 'docs/site.md#handbook'},
@@ -181,7 +193,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
-    room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
+    room = room_of(rich.room_addresses())                                  # 🐍 the room: this tool's module and its owners' files
     # The drawing provider's room layout derives from the locked placements.
     # Continue checking exact membership and exact bytes, without a second
     # hard-coded list of its nested source names.
@@ -1111,7 +1123,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
-    room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
+    room = room_of(rich.room_addresses())
     bundle = tmp_path / 'bundle'
     for name, content in room.items():
         target = bundle / name
@@ -2400,7 +2412,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
-        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
+        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': list(PAGES.chat_rooms()),
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js',
         'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                      for name, entry in CHAT.COMMANDS.items()},
@@ -4831,7 +4843,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    sources = json.loads((SITE / PAGES.CHAT_SOURCES).read_text(encoding='utf-8'))       # 🐍 fetched when the chat opens
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', PAGES.CHAT_SOURCES]
+    sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     errlib = Path(util.find_spec('errlib').origin).parent     # 📦 errlib.guide: it and what it imports of errlib, not the whole package
     files = lambda n: ({f'errlib/{f}.py': errlib / f'{f}.py' for f in ('__init__', 'corpus', 'graph_algorithms', 'guide', 'knowledgegraph')}
@@ -4852,7 +4865,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -5599,7 +5612,9 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
-    assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'],
+                      'sources': ['python/toon.json', 'python/xml.json', 'python/ooxml.json', 'save/python.json']}
+    assert room_of(config['sources']) == PAGES.save_sources()                   # 📦 the bundles together are the room's files
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
     plain = PAGES.render_shell(ui, {'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     plain_config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', plain)[1])
@@ -6532,3 +6547,23 @@ def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
         low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
         drawn = {int(key.rsplit('/', 1)[1]) for key in catalog['grids'] if key.startswith(mask + '/')}
         assert drawn == {size for size in ui.PIXEL_GRID_SIZES if low <= size <= high}, mask
+
+
+def test_python_rooms_load_what_they_share_from_one_bundle_each():
+    """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
+    pythonRoom writes them in order), so nothing of 50 KB or more is in two of the site's bundles."""
+    rich = _front()._rich_markdown()
+    bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
+               for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
+    assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
+    assert {'tools/chat/sources.json', 'tools/save/python.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    held = {}
+    for name, files in bundles.items():
+        for file, text in files.items():
+            held.setdefault((file, text), []).append(name)
+    assert [(file, names) for (file, text), names in held.items() if len(names) > 1 and len(text.encode()) >= 50_000] == []
+    whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5'}
+    split = rich.room_bundles(whole, 'tools/mine/python.json')                  # 📦 only a bundle held whole is taken out (words: no ascii_artist.py)
+    assert list(split) == ['tools/python/toon.json', 'tools/mine/python.json'] and split['tools/mine/python.json'] == {'markdown.py': '4', 'mine.py': '5'}
+    assert {file: text for files in split.values() for file, text in files.items()} == whole
+    assert json.loads(rich.room_files(split)['tools/python/toon.json']) == split['tools/python/toon.json']

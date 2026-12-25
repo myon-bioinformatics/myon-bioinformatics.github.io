@@ -846,7 +846,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
     assert 'id: id || ("track-" + index)' in player
-    assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
+    assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: ["./python.json"].map(source => new URL(source, import.meta.url).href)' in player
+    assert 'sources: ["../python/toon.json", "python.json"].map(' in audition_js('https://runtime.example/pyodide/', ('../python/toon.json', 'python.json'))
     assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
                                         'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
     # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the

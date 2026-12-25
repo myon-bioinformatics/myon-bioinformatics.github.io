@@ -991,14 +991,15 @@ def molecule_panel(ui) -> dict[str, str]:
             '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">{others}</h3>'
             '<ol id="molecule-other-contact-list"></ol></section></details></section>'
             '<noscript><p>{noscript}</p></noscript></main>').format_map(words)
+    rooms = rich.room_bundles(molecule_python_sources(), 'tools/molecule/python.json')   # 📦 DRAgoWing is the bundle 📝 loads too
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT + rich.document_design_js(design, 'molecule-panel'), data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
-        'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
+        'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
     page = ui.render_document(title=MOLECULE_TITLE,
                               trusted_html=body + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
                               css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
-    return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}
+    return {'tools/#molecule': page, **rich.room_files(rooms)}
 
 
 def pages_urls(root: Path = ROOT) -> dict[str, str]:
@@ -1785,6 +1786,12 @@ def chat_sources() -> dict[str, str]:
     return sources
 
 
+@functools.cache
+def chat_rooms() -> dict[str, dict[str, str]]:
+    """📦 ``chat_sources()`` as the bundles the chat's room loads: the ones other rooms load too, then ``CHAT_SOURCES``."""
+    return _rich().room_bundles(chat_sources(), CHAT_SOURCES)
+
+
 def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
     step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time. Each command names its
@@ -1849,7 +1856,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
-    config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
+    config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': [at(room) for room in chat_rooms()],
               'nli': at(ASSET_BASE + 'js/nli-judge.js'),
               'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': entry.examples}
                            for name, entry in _chat().COMMANDS.items()},
@@ -1918,7 +1925,7 @@ CHAT_SOURCES = 'tools/chat/sources.json'   # 🐍 chat_sources(), beside it: the
 
 def chat_panel(ui) -> dict[str, bytes | str]:
     """💬 The chat's panel (``chat_document``) and 🐍 the sources it fetches when it opens."""
-    return {'tools/#chat': chat_document(ui), CHAT_SOURCES: json.dumps(chat_sources(), ensure_ascii=False)}
+    return {'tools/#chat': chat_document(ui), **_rich().room_files(chat_rooms())}
 def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
     """Use gh_identity's verified full-tree inventory at the exact commit."""
     import gh_identity
@@ -2372,7 +2379,7 @@ const rowsOf = csv => { const rows = [[""]]; let quoted = false;                
   if (rows[rows.length - 1].join("") === "") rows.pop(); return rows; };
 let room;
 const ironmate = async (module, name, args) => {                                    // 🐍 the room starts on the first such press
-  room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: "makimono_pyodide"});
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
   if (!room.ready) { said("⏳ 🐍"); try { await room.boot(); } catch (error) { room = undefined; throw error; } }
   return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args})]));
 };
@@ -2562,7 +2569,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     # 💾 What answers the rows listens from the start (it looks for the header only when a row is pressed), on every screen: 📜 the
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
-    config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
+    config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]},
                         ensure_ascii=False).replace('<', '\\u003c')
     page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
     page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
@@ -2621,8 +2628,9 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
-        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
-        payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
+        rooms = _rich().room_bundles(music.python_sources(root), 'tools/listen/python.json')
+        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in rooms]).encode()
+        payload.update({name: text.encode() for name, text in _rich().room_files(rooms).items()})
     site = _site_url().rstrip('/') + '/'                                  # 🗺️ what a crawler may read and where the pages are
     pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
@@ -2631,7 +2639,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
                               + ''.join(f'  <url><loc>{html.escape(page)}</loc></url>\n' for page in pages) + '</urlset>\n').encode()
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
     payload[SHELL_PAGE] = honest(shell, output, payload)
-    payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
+    for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
+        payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
