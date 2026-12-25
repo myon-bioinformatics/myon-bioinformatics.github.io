@@ -896,6 +896,42 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     expect(cells.nth(1)).to_have_attribute("data-paint", "#FFCC00")
     expect(cells.first).to_have_text("3")
     assert page.locator('#downloads a[download$=".csv"]').evaluate("async a => (await fetch(a.href)).text()") == data
+    # A whole design changes only layout and complete labels, not the live
+    # contenteditable table, formula, painting, selection, or actual export.
+    root = page.locator("#simplex-design-panel")
+    settings = page.locator('.ui-chrome [data-menu="settings"]')
+    chooser = settings.locator('[data-chrome-choice="simplex-cells-design"]')
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    expect(root.locator("#simplex-cells-design-choice")).to_be_hidden()
+    raw = page.locator("#source").input_value()
+    page.evaluate("""() => {
+        window.tableBeforeDesign = {table:document.querySelector('#data-table'),
+          cell:document.querySelector('td[data-formula="=B1+C1"]'),
+          figure:document.querySelector('#view'), source:document.querySelector('#source')};
+    }""")
+    for theme in ("github-like", "modern"):
+        if not settings.evaluate("el=>el.open"):
+            settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        for preset, label, gap in (("wide","行","8px"),("standard","➕ 行","16px")):
+            chooser.select_option(preset)
+            expect(root).to_have_attribute("data-ui-design", preset)
+            expect(page.locator("#add-row")).to_have_text(label)
+            assert root.locator("[data-simplex-workspace]").evaluate("el => getComputedStyle(el).gap") == gap
+            assert page.evaluate("""() => {
+              const before=window.tableBeforeDesign;
+              return before.table===document.querySelector('#data-table') &&
+                before.cell===document.querySelector('td[data-formula="=B1+C1"]') &&
+                before.figure===document.querySelector('#view') && before.source===document.querySelector('#source');
+            }""")
+            assert page.locator("#source").input_value() == raw
+            expect(cells.first).to_have_text("3")
+            expect(cells.nth(1)).to_have_attribute("data-paint", "#FFCC00")
+            assert csv.evaluate("async a => (await fetch(a.href)).text()") == data
+            if preset == "wide":
+                assert figure.bounding_box()["y"] >= table.bounding_box()["y"] + table.bounding_box()["height"] - 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        settings.locator(":scope > summary").click()
     # Paint a formula and a missing cell as well, then change only the rendered order.
     table.locator('td[data-formula="=B1+C1"]').focus()
     page.locator("#simplex-cells #paint-cell").click()
@@ -942,6 +978,23 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     expect(page.locator("#status")).to_contain_text("循環参照")
     page.locator("#simplex-cells #file").set_input_files(matrix_input)
     expect(cells.first).to_have_text("0")
+    # Provider's own data reset must not overwrite the design's one preference.
+    settings.locator(":scope > summary").click()
+    chooser.select_option("wide")
+    expect(root).to_have_attribute("data-ui-design", "wide")
+    settings.locator(":scope > summary").click()
+    page.locator("#reset-draft").click()
+    expect(root).to_have_attribute("data-ui-design", "wide")
+    assert page.evaluate("localStorage.getItem('pswb-drafts:simplex-cells-design')") == "wide"
+    assert page.evaluate("localStorage.getItem('dragowing-heatmap/2:simplex-cells-design')") is None
+    page.reload()
+    page.wait_for_function("uiViews.current === 'simplex-cells'")
+    expect(root).to_have_attribute("data-ui-design", "wide")
+    if not settings.evaluate("el=>el.open"):
+        settings.locator(":scope > summary").click()
+    chooser.select_option("standard")
+    expect(root).to_have_attribute("data-ui-design", "standard")
+    settings.locator(":scope > summary").click()
 
 
 @pytest.mark.parametrize("width", (320, 1280))

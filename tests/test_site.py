@@ -1340,7 +1340,7 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
-    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
+    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
                 '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
                 '<section><form id="heatmap-form"></form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
@@ -1348,17 +1348,28 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '<details class="hm-details" id="table-details" open hidden>'
                 '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
                 '<table id="data-table"></table></details></section><div><p id="downloads"></p></div></section>'
-                '<script type="module">const literal="上の入力欄";</script></body></html>')
+                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
     assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
     # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
-    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace>'):actual.index('id="heatmap-form"')]
+    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>'):actual.index('id="heatmap-form"')]
     assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
     assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
     assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
     assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
-    assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
+    assert '<script type="module">const literal="上の入力欄";</script>' in actual
+    assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
+    assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
+    assert actual.count('id="simplex-cells-design-choice"') == 1
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
+    import pysaiyanweboo as ui
+    assert ui.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
+    with_own = fragment.replace('</main>', ui.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
+    declared = PAGES.simplex_cells_document(with_own, source)
+    assert declared.count('id="ui-chrome-rows"') == 1
+    assert ui.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
+    assert ui.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
