@@ -2222,7 +2222,13 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert modules() == []
         frame = page.frame_locator("#rich-markdown-live")
         original = box.input_value()
-        box.fill(original + "\n## unchanged\n")
+        # Append a heading as a real edit. Replacing the entire 100k-character handbook through fill()
+        # spends most of the browser action on reinserting unchanged text, before the app can render.
+        suffix = "\n## unchanged\n"
+        box.press("Control+End")
+        assert box.evaluate("el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length")
+        page.keyboard.insert_text(suffix)
+        assert box.input_value() == original + suffix
         expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=180000)
         assert modules() == []
         started = time.perf_counter()
