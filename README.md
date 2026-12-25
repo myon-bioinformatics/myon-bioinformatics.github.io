@@ -102,7 +102,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 🖼️ 自分の CSP を持つ文書（アプリ）は枠（`<iframe srcdoc>`）で、ほかは画面に入って動きます。ファイルはサイトの根から（`/tools/…`）読み、`#` リンクは枠の中に留まり、外へ出るリンクは画面で開きます。🆔 id がぶつかると、このサイトの道具ならビルドが止まり、ほかのリポジトリの道具なら ⏸ になります。
 
-`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。いくつかの道具が同じように使うモジュール（TOON、`markdown.py`・`ascii_artist.py`、DRAgoWing、Ironmate の書き出し）は `tools/python/` に 1 回だけ置き、各道具はそれを先に、自分の束を後に読みます（`tools/rich_markdown.py` の `SHARED_ROOMS`）。
+`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。いくつかの道具が同じように使うモジュール（TOON、`markdown.py`・`ascii_artist.py`、DRAgoWing、Ironmate の書き出し）は `tools/python/` に 1 回だけ置き、各道具はそれを先に、自分の束を後に読みます（`tools/rich_markdown.py` の `SHARED_ROOMS`）。提供元ごとに別のパスで固定されている同じ中身のファイルは、束の中で `{"same": "先のファイル"}` と書いて 1 回だけ配ります。
 
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南を表示しません。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 

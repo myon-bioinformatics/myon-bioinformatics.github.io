@@ -46,7 +46,8 @@ def room_of(addresses, base: str = 'tools') -> dict[str, str]:
         bundle = json.loads((SITE / base / address).read_text(encoding='utf-8'))
         assert not set(bundle) & set(room), address                             # 📦 each file is in one bundle only
         room.update(bundle)
-    return room
+    assert all(isinstance(room[held['same']], str) for held in room.values() if not isinstance(held, str))
+    return {file: held if isinstance(held, str) else room[held['same']] for file, held in room.items()}   # ♻️ the same bytes, shipped once
 # 🧰 the tools stage() built from checkouts (.test-deps/) of the repositories the cards build from (each card's build), if any
 _RECEIPT = SITE / PAGES.TOOLS
 MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_file() else []
@@ -178,7 +179,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -5613,7 +5614,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
                                     'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
     assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'],
-                      'sources': ['python/toon.json', 'python/xml.json', 'python/ooxml.json', 'save/python.json']}
+                      'sources': ['python/toon.json', 'python/xml.json', 'python/ooxml.json', 'python/room.json']}   # 📦 all of it is shared
     assert room_of(config['sources']) == PAGES.save_sources()                   # 📦 the bundles together are the room's files
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
     plain = PAGES.render_shell(ui, {'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
@@ -6551,19 +6552,29 @@ def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
 
 def test_python_rooms_load_what_they_share_from_one_bundle_each():
     """📦 A module several rooms run ships once: each room lists the shared bundles it holds whole, then its own (MAKIMONO's
-    pythonRoom writes them in order), so nothing of 50 KB or more is in two of the site's bundles."""
+    pythonRoom writes them in order), so nothing of 50 KB or more is under one path in two of the site's bundles. Bytes a room
+    holds under two paths (each provider's own pin) ship once too: the second is ``{same: file}``."""
     rich = _front()._rich_markdown()
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
                for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
-    assert {'tools/chat/sources.json', 'tools/save/python.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    assert {'tools/chat/sources.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    assert not (SITE / PAGES.SAVE_SOURCES).exists()                             # 💾 the shared bundles hold all of its room: no file of its own
+    same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
+    assert same['pswlib/xml_structure.py'] == 'ironlib/xml_structure.py' and same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'
+    assert not any(held for name in bundles if name.startswith('tools/python/') for held in bundles[name].values() if not isinstance(held, str))
     held = {}
     for name, files in bundles.items():
         for file, text in files.items():
-            held.setdefault((file, text), []).append(name)
-    assert [(file, names) for (file, text), names in held.items() if len(names) > 1 and len(text.encode()) >= 50_000] == []
-    whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5'}
+            if isinstance(text, str):
+                held.setdefault(text, []).append((name, file))
+    twice = [places for text, places in held.items() if len(places) > 1 and len(text.encode()) >= 50_000]
+    # what is left: one module two rooms hold under different paths (💬 cli_args.py, 📝 DRAgoWing's own pin of it)
+    assert [places for places in twice if len({file for _, file in places}) == 1 or len({name for name, _ in places}) == 1] == []
+    whole = {'toon_format/__init__.py': '1', 'toon_format/LICENSE': '2', 'ironlib/json_structure.py': '3', 'markdown.py': '4', 'mine.py': '5',
+             'vendor/copy.py': '3'}
     split = rich.room_bundles(whole, 'tools/mine/python.json')                  # 📦 only a bundle held whole is taken out (words: no ascii_artist.py)
-    assert list(split) == ['tools/python/toon.json', 'tools/mine/python.json'] and split['tools/mine/python.json'] == {'markdown.py': '4', 'mine.py': '5'}
-    assert {file: text for files in split.values() for file, text in files.items()} == whole
+    assert list(split) == ['tools/python/toon.json', 'tools/mine/python.json'] and split['tools/mine/python.json'] == {
+        'markdown.py': '4', 'mine.py': '5', 'vendor/copy.py': {'same': 'ironlib/json_structure.py'}}
+    assert list(rich.room_bundles({'makimono_pyodide.py': '1'}, 'tools/mine/python.json')) == ['tools/python/room.json']   # nothing of its own left
     assert json.loads(rich.room_files(split)['tools/python/toon.json']) == split['tools/python/toon.json']
