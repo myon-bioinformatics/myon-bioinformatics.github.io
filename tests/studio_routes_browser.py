@@ -2964,6 +2964,15 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("sfx")
         color.fill("#386641")  # an empty lane's authored look is still part of the plan
         saved = save_plan(page)
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if not settings.evaluate("el=>el.open"):
+            settings.locator("> summary").click()
+        settings.locator('[data-chrome-choice="motion-design"]').select_option("editing")
+        expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
+        settings.locator("> summary").click()
+        assert save_plan(page) == saved  # same actual TOON payload with the alternate design
+        expect(slot).to_have_value("sfx")
+        expect(color).to_have_value("#386641")
         assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
