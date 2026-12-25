@@ -135,6 +135,8 @@ WORLD_LOOK = {"grass": ("#8fd694", "", False), "sand": ("#efd9a0", "", False), "
               "house": ("", "🏠", False), "castle": ("", "🏰", True), "fire": ("", "🔥", False), "shadow": ("", "👤", False),
               "plant": ("", "🪴", False), "lab": ("#bdd9df", "🧪", False), "book": ("#dac8a2", "📚", False),
               "pc": ("#c8d7eb", "💻", False), "mat": ("#aec2dc", "", False)}
+# 🖼 A prop's glyph as a 32×32 tile picture: world_css draws each kind's, worldBloom a cleared target's (the same SVG).
+GLYPH_TILE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
 _WORLD_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 WORLD_SIGNS = ("led", "wood")      # a spot drawn as a small board on a bold dot: an electronic one (amber on black) or a wooden one
 
@@ -3045,8 +3047,7 @@ def world_css(spec: Any, *, base: bool = True) -> str:
         colour, glyph, once = WORLD_LOOK[kind]
         picture = ""
         if glyph:
-            svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>{glyph}</text></svg>"
-            picture = f'url("data:image/svg+xml,{quote(svg)}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
+            picture = f'url("data:image/svg+xml,{quote(GLYPH_TILE_SVG.format(glyph=glyph))}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
         rules.append(f".ui-prop[data-kind={kind}]{{border:0;border-radius:0;background:{picture}{colour or 'transparent'}}}")
     categories = _world_categories(world["floors"])
     if _world_shell(world):
@@ -4652,7 +4653,8 @@ def rpg_module(records_url: str) -> str:
 # The garden is PySaiyanWeBoo's counter garden (``counter_garden`` / play.js ``counterGarden``) with its glyphs and rewards,
 # except that a step outside ±1/5/10 is skipped rather than refused (the games only ever send a ``worldGardenStep``).
 WORLD_RADAR_JS = ("const WORLD_GARDEN_GLYPHS=" + json.dumps(GARDEN_GLYPHS, ensure_ascii=False)
-                  + ",WORLD_GARDEN_REWARDS=" + json.dumps(GARDEN_REWARDS, ensure_ascii=False) + ";\n" + r"""
+                  + ",WORLD_GARDEN_REWARDS=" + json.dumps(GARDEN_REWARDS, ensure_ascii=False)
+                  + ",WORLD_GLYPH_SVG=" + json.dumps(GLYPH_TILE_SVG, ensure_ascii=False) + ";\n" + r"""
 export function worldRandomWord(seed){
  let x=(Number(seed)>>>0)||0x6D2B79F5;
  x^=((x<<13)&0xFFFFFFFF);x>>>=0;
@@ -4739,10 +4741,9 @@ function worldEl(tag,props={},...kids){
  return node;
 }
 
-// 🌸 A cleared target's tile shows its bloom: the glyph as a 32×32 SVG, the same picture world_css draws for a prop's glyph.
+// 🌸 A cleared target's tile shows its bloom: GLYPH_TILE_SVG, the same picture world_css draws for a prop's glyph.
 function worldBloom(prop,glyph){
- const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='25' font-size='26' text-anchor='middle'>${glyph}</text></svg>`;
- prop.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+ prop.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(WORLD_GLYPH_SVG.replace("{glyph}",()=>glyph))}")`;
 }
 
 function nearestWorldTarget(px,py,targets,tile=32){
