@@ -251,7 +251,7 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
     cases = {
         "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
         "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
-        "molecule": 1, "search": 2,
+        "molecule": 1, "judgment": 2,
     }
     for tool, count in cases.items():
         source = rich_markdown.read(f"docs/site.md#{tool}")

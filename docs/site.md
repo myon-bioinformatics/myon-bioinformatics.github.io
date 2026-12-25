@@ -242,7 +242,7 @@ tools[19]{id,in,title,text,text_en}:
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
-  search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
+  judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
   honesty,"",🪞 セルフ正直工房,このサイト自身を測る。公開する HTML の点検・重さ・TOON で短く書けた分・TOON がまだ届かないところを、ビルドのたびに。,"This site, measured on every build: page checks, weight, what TOON saves, and where TOON does not reach yet."
 words[23]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
@@ -262,7 +262,7 @@ words[23]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   tetris-board,テトリス風盤面,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
-  search,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
+  judgment,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,セルフ正直工房,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
@@ -285,10 +285,10 @@ pages[18]{tool,from}:
   pyramid-sort-wave,PySaiyanWeBoo
   tetris-board,PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
-  search,PySaiyanWeBoo markdown
+  judgment,PySaiyanWeBoo markdown
   honesty,markdown ascii_artist DRAgoWing PySaiyanWeBoo
 progress[1]{tool,state}:
-  search,done
+  judgment,done
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。文書・図・音・シミュレーションの道具を 🚪 で選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -6712,12 +6712,12 @@ hints[3]{target,title,text}:
 質問から概念を選び、Wikipedia・Wikidata の既存 MCP で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果は TOON です。
 
 ```toon
-app: search
+app: judgment
 layout:
   workspace[4]: question,evidence,materials,result
 design:
   schema: pswb-design-presets/1
-  scope: search
+  scope: judgment
   default: standard
   presets[2]:
     - id: standard
@@ -6897,7 +6897,7 @@ hints[2]{target,title,text}:
 
 # 💬 横断チャットのコマンド
 
-ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
+右側の共通ドックの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
 `book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
 `examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
@@ -7067,7 +7067,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[212]:
+words[213]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -7458,6 +7458,8 @@ words[212]:
     text: "Replace the draft with the selected example?"
   - name: "page_books"
     text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL / TOON、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
+  - name: "page_expect_help"
+    text: "❓ コマンドの一覧（アイコン・コマンド・すること。この 📇 索引と同じ並び）"
   - name: "page_expect_compress"
     text: "🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）"
   - name: "page_expect_mcp"
@@ -7481,13 +7483,13 @@ words[212]:
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"
-    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。`/guide` はエラーの手がかり。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
+    text: "markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。🧭 /guide はエラーの手がかり。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。"
   - name: "page_index"
     text: "📇 道具"
   - name: "page_open"
     text: "💬 チャットを開く"
   - name: "page_open_note"
-    text: "（ヘッダーの 💬。どの道具の横でも開いたまま使える）"
+    text: "（右側の共通ドックの 💬。どの道具の横でも開いたまま使える）"
   - name: "page_noscript"
     text: "⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。"
   - name: "page_asleep"

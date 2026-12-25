@@ -30,7 +30,7 @@ world:
         zh: 冒险指南
       spots[5]: meadow-npc-cat,meadow-npc-fountain,meadow-npc-researcher,meadow-npc-smith,meadow-enemy-golem
   board:
-    title: TRAVEL
+    title: 🧭 旅の案内
     items[4]{text}:
       ようこそ はじまりの村へ！
       🐱・🌿・🎁・👾に近づくとイベント発生

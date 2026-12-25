@@ -838,7 +838,7 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
     import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
     for tool, variables, regions in (
-        ("search", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
+        ("judgment", ("--ui-search-gap", "--ui-search-cards"), ["question", "evidence", "materials", "result"]),
         ("chat", ("--ui-chat-gap", "--ui-chat-log-extra", "--ui-chat-card-min", "--ui-chat-card-gap"), ["log", "chips", "commands", "composer", "status"]),
     ):
         text = SITE_READ(f"docs/site.md#{tool}")
@@ -851,8 +851,8 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
         bad["presets"][1]["regions"] = list(reversed(regions))
         with pytest.raises(ValueError):
             ui.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
-    search = shell_panel("search")
-    assert search.count('id="search-design-choice"') == 1
+    search = shell_panel("judgment")
+    assert search.count('id="judgment-design-choice"') == 1
     assert re.findall(r'data-ui-design-region="([^"]+)"', search) == ["question", "evidence", "materials", "result"]
     for marker in ('search-text', 'search-concepts', 'search-file', 'search-image', 'search-evidence-list', 'search-toon'):
         assert search.count(f'id="{marker}"') == 1
@@ -5434,14 +5434,14 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
 
 def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
     published = {path: PAGES.progress_tool(path) for path in ("index.html", PAGES.SHELL_PAGE)}
-    rows = [{"tool": "search", "state": "todo"}, {"tool": "maps", "state": "doing"},
+    rows = [{"tool": "judgment", "state": "todo"}, {"tool": "maps", "state": "doing"},
             {"tool": "listen-compose", "state": "done"}]
     monkeypatch.setattr(PAGES, "progress_rows", lambda: rows)
     root = PAGES.progress_tool("index.html")
     shell = PAGES.progress_tool(PAGES.SHELL_PAGE)
     assert root["slot"] == shell["slot"] == "head"
-    assert [row["href"] for row in root["links"]] == ["./tools/#search", "./tools/#maps", "./tools/#listen-compose"]
-    assert [row["href"] for row in shell["links"]] == ["#search", "#maps", "#listen-compose"]
+    assert [row["href"] for row in root["links"]] == ["./tools/#judgment", "./tools/#maps", "./tools/#listen-compose"]
+    assert [row["href"] for row in shell["links"]] == ["#judgment", "#maps", "#listen-compose"]
     assert [row["label"].split(" ", 1)[0] for row in shell["links"]] == ["⏳", "🔄", "✅"]
     assert all(not any(state in row["label"] for state in ("todo", "doing", "done")) for row in shell["links"])
     for path in ("index.html", PAGES.SHELL_PAGE):
@@ -6702,8 +6702,11 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     assert b'--ui-workbench-rail' not in previous["style.css"]
     assert b'.slides-deck{flex:0 0 var(--ui-workbench-rail)' in assets["style.css"]
     assert b'data-ui-design="cards"' in assets["style.css"]
-    for name, content in assets.items():
-        assert (active / name).read_bytes() == content
+    for name, content in assets.items():   # 🖼 the 🧰 frame's gutter is the one rule the Portfolio adds after PySaiyanWeBoo's (#809)
+        assert (active / name).read_bytes() == content + (studio.FRAME_CSS.encode() if name == "style.css" else b"")
+    # 🎨 #808 #809: the editor takes the 🧰 screen's palette (modern, dark), not the standalone light green
+    assert b'data-ui-theme="modern"' in configured and b'data-ui-theme="green"' not in configured
+    assert b'margin-inline-start:16px' in (active / "style.css").read_bytes()
     assert (active / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
     invalid_rail = source.replace("--ui-workbench-rail: 400px", "--ui-workbench-rail: 401px")
     assert invalid_rail != source

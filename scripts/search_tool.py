@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-MANUSCRIPT = 'docs/site.md#search'
+MANUSCRIPT = 'docs/site.md#judgment'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
     'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
@@ -29,7 +29,7 @@ def _https(url):
 def manuscript(text):
     """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: search``."""
     title = re.match(r'# (.+)\n', text)
-    data = _rich['app_data'](text, 'search')
+    data = _rich['app_data'](text, 'judgment')
     rows = data.get('words')
     if not isinstance(rows, list) or not all(
             isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str) and row['text']
@@ -584,11 +584,11 @@ if (root) {
 
 
 def search_panel(ui):
-    """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#search."""
+    """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#judgment."""
     config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
     manuscript_text = _rich["read"](MANUSCRIPT)
-    layout = _rich["app_layout"](manuscript_text, "search", "workspace")
-    design = _rich["app_design"](ui, manuscript_text, "search", layout["workspace"], movable=(),
+    layout = _rich["app_layout"](manuscript_text, "judgment", "workspace")
+    design = _rich["app_design"](ui, manuscript_text, "judgment", layout["workspace"], movable=(),
                                  variables=("--ui-search-gap", "--ui-search-cards"))
     def label(name):
         return ui.design_label_attrs(WORDS[name])

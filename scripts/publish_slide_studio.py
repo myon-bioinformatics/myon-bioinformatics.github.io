@@ -5,6 +5,10 @@ import runpy
 from pathlib import Path
 
 
+# 🖼 Beside the controls (a wide screen), the slide keeps a 16px gutter from the 🧰 frame's left edge, and the controls keep their room (#809).
+FRAME_CSS = '\n@media not all and (max-width:960px){:where([data-page~="slides"]:not([data-ui-design="cards"])) .slides>.ui-stage{margin-inline-start:16px;max-width:calc(100vw - 392px)}}\n'
+
+
 def preset_catalog(ui):
     # 📐 PSWB's sizes; a shape is drawn only where PIXEL_GRID_MASK_BOUNDS allows (the page says so for the rest)
     sizes = ui.PIXEL_GRID_SIZES
@@ -45,8 +49,10 @@ def publish(office, output, *, manuscript=None):
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')
     page = page.replace('<title>Ironmate</title>', '<title>画像・スライド工房</title>')
+    # 🎨 the 🧰 screen's own palette (modern), not the standalone editor's light green, until ⚙️ picks another (#808 #809)
+    page = page.replace('data-ui-theme="green"', 'data-ui-theme="modern"', 1)
     assets = ui.workbench_static_assets(design_presets=design)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in {"index.html": page.encode(), "model.js": model,
-                       "studio.js": assets["studio.js"], "style.css": assets["style.css"]}.items():
+                       "studio.js": assets["studio.js"], "style.css": assets["style.css"] + FRAME_CSS.encode()}.items():
         (output / name).write_bytes(data)
