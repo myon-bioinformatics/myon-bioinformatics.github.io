@@ -5,9 +5,8 @@ quiz gates and durable first-completion rewards; it does not add another player.
 """
 from html import escape
 import hashlib
-import json
 
-from pysaiyanweboo import badge, js_source, status_html, study_css, study_html
+from pysaiyanweboo import badge, js_source, script_json, status_html, study_css, study_html
 
 
 DEFAULT_RANKS = ["🌱 見学中", "🌱 探検スタート", "🎒 学園探検家", "🔬 バイオ＆データ研究員",
@@ -76,7 +75,7 @@ def education_tail(world):
     if not world.get("education"):
         return ""
     data = {**world["education"], "nodes": education_nodes(world)}
-    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    encoded = script_json(data, separators=(",", ":"))
     return (f'<script type="application/json" class="ui-education-data">{encoded}</script>'
             '<div class="ui-talk" hidden role="region" aria-label="会話" data-t="talk" aria-live="polite">'
             '<strong class="ui-talk-speaker"></strong> <span class="ui-talk-page"></span>'

@@ -457,7 +457,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               + relic_menu(world, specs.values()) +
               f'<details data-world-guide><summary{ui.design_label_attrs("📖 攻略ガイド")}>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
-    knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+    knowledge = ui.script_json(dialogue_graph(world), separators=(",", ":"))
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
     sprite = (f'<template id="dragon-art"><img decoding="async" loading="lazy" class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}" data-chrome-io="🐉 原画 JSON">原画JSONを保存</a>'
