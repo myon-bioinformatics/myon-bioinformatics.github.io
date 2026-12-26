@@ -6019,31 +6019,20 @@ song:
 | 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
-### 全体とトラックの設定（モック）
+### 曲を作る順
 
-説明図です。全体設定と個々のトラックの見た目を区別し、再生は実際の工房で押したときだけ行います。
+カードを押すと、その場所へ移ります。見た目を書かないトラックは、🌐 全体の設定を引き継ぎます。
 
 ```toon
-ui-mock:
-  title: トラック設定の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: select
-      text: 🎨 見た目
-      items[2]: 🌐 全体,トラック
-    - kind: rows
-      items[2]{text,note}:
-        全体,既定の色・書体・大きさ
-        トラック,上書きする設定だけ
-    - kind: buttons
-      items[3]{label,tone}:
-        ▶ 再生,accent
-        ■ 停止,neutral
-        💾 TOON,neutral
-    - kind: text
-      text: 書かない設定は全体から引き継ぐ
-      look: muted
+blocks[1]:
+  - type: gallery
+    label: 曲を作る順
+    items[5]{art,title,note,href}:
+      🎼,曲の土台,キー・BPM・曲順,"#song-key"
+      🎹,音を入れる,鍵盤で鳴らしてトラックに足す,"#song-keys"
+      🎨,見た目,🌐 全体は既定の色・書体・大きさ。トラックは上書きする設定だけ,"#song-pc-bind"
+      ▶️,再生,押したときだけ鳴る。■ で停止,"#song-play"
+      💾,TOON,上の 💾 から書き出す,""
 ```
 
 ## 💡 ヒント
@@ -6193,31 +6182,19 @@ abbr:
 
 候補線と原子間の関係は座標から計算した候補で、結合の確定ではありません。
 
-### 端末内ファイルと外部取得（モック）
+### 端末内ファイルと外部取得
 
-説明図です。ファイルを開く操作と、PDB IDで外部から取り寄せる操作は別です。
+ファイルを開く操作と、PDB ID で外部から取り寄せる操作は別です。カードを押すと、その場所へ移ります。
 
 ```toon
-ui-mock:
-  title: 分子ビューアの見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: tabs
-      items[2]: 📂 ファイル,🔎 PDB ID
-      selected: 1
-    - kind: chip
-      text: 端末内のファイル
-    - kind: image
-      art: ⚛️
-      text: 構造プレビュー（概念図）
-    - kind: buttons
-      items[2]{label,tone}:
-        📏 計測,accent
-        🔗 候補線,neutral
-    - kind: text
-      text: 候補線は結合の確定ではない
-      look: muted
+blocks[1]:
+  - type: gallery
+    label: 構造を開いて調べる
+    items[4]{art,title,note,href}:
+      📂,ファイル,端末の中だけで読む（上の 📂 から）,""
+      🔎,PDB ID,⬇️ RCSB で外部から取り寄せる,"#molecule-id"
+      📏,計測,原子の距離を図と表に,"#molecule-measure"
+      🔗,候補線,結合の確定ではない,"#molecule-links"
 ```
 
 ## 💡 ヒント
@@ -6432,9 +6409,20 @@ judge:
   drop: "この行は画面のボタンや飾りである"
 ```
 
-テキストと HTML は、置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。画像と PDF は、メモリの観測値が4 GiB未満または取得できない端末では読み取りを始めません。判定していない行の TOON スコアは null です。 TOON の `source_index` は同じ記録内の `entries` の0始まりの位置で、選択中の資料を示します。資料がなければ null です。 PDF の途中で読み取りが失敗したときは、完了したページの文字を残します。ページの `read` は成功が true、失敗が false、未実行が null です。
-
-質問の根拠検索では、選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。記事の存在や検索順位は命題の正しさを証明しません。平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。TOON の `research` に質問、検索概念、観点、取得結果と出典を記録します。資料の行の keep/drop スコアは本文らしさの判定であり、事実の確率ではありません。
+```toon
+blocks[2]:
+  - type: notice
+    tone: warn
+    title: 事実の確率ではありません
+    text: 記事の存在や検索順位は命題の正しさを証明しません。資料の行の keep/drop スコアは、本文らしさの判定です。
+  - type: accordion
+    one: true
+    items[4]{text,note}:
+      📎 テキスト・HTML,置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。
+      🖼️ 画像・PDF,"画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。\n\n⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。メモリの観測値が4 GiB未満または取得できない端末では、画像と PDF の読み取りを始めません。\n\nPDF の途中で読み取りが失敗したときは、完了したページの文字を残します。"
+      🔎 根拠の集め方,"選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。\n\n平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。"
+      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は同じ記録内の entries の0始まりの位置で、選択中の資料を示します（資料がなければ null）。ページの read は成功が true、失敗が false、未実行が null です。\n\nresearch に質問、検索概念、観点、取得結果と出典を記録します。"
+```
 
 ## ❓ 使い方
 
@@ -6451,53 +6439,33 @@ judge:
 | 📜 TOON にする | 種類・名前・時刻・寸法・切り取りと、PDF ではページごとの文字レイヤーを TOON で出す（画像そのものは入れない） |
 | ⚖️ 資料の行を判定 | 押したときだけ読む。テキストと HTML は行を判定し、画像と PDF はモデルが書き写してから行を判定する |
 
-### 根拠検索と行の判定（モック）
+### 根拠検索と行の判定
 
-説明図です。検索の送信と端末内の判定は別の操作です。候補や結果は例示であり、実際の検索結果ではありません。
+検索の送信と端末内の判定は別の操作です。行を押すと、その場所へ移ります。
 
 ```toon
-frames:
-  title: 根拠を探す・資料を判定する
-  guide: true
-  frames[2]:
-    - label: 概念候補を選ぶ
-      ui-mock:
-        title: 選んだ概念だけ検索
-        chrome: window
-        window_title: 操作の見取り図
-        parts[4]:
-          - kind: field
-            label: 質問
-            text: 資料Aと資料Bの違い
-          - kind: rows
-            items[3]{text,note}:
-              比較対象,選択
-              適用条件,選択
-              別の候補,未選択
-          - kind: buttons
-            items[1]{label,tone}:
-              🔎 根拠を探す,accent
-          - kind: text
-            text: MCP検索は外部通信
-            look: muted
-      note: 取得した出典と未取得を区別します。
-    - label: 行を判定する
-      ui-mock:
-        title: 端末内の判定
-        chrome: window
-        window_title: 操作の見取り図
-        parts[3]:
-          - kind: rows
-            items[2]{text,note}:
-              資料A,読み取り済み
-              資料B,未判定
-          - kind: buttons
-            items[1]{label,tone}:
-              ⚖️ 資料の行を判定,accent
-          - kind: text
-            text: 取り消し・失敗・未実行は完了と区別
-            look: muted
-      note: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。
+blocks[1]:
+  - type: tabs
+    look: segments
+    tabs[2]:
+      - label: 🔎 根拠を探す
+        blocks[2]:
+          - type: list
+            items[3]{icon,text,note,href}:
+              ✍️,質問を書く,"","#search-text"
+              🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
+              🔎,根拠を探す,外部通信（MCP）,"#search-evidence"
+          - type: notice
+            text: 取得した出典と未取得を区別します。
+      - label: ⚖️ 行を判定する
+        blocks[2]:
+          - type: list
+            items[3]{icon,text,note,href}:
+              📎,資料を置く,"","#search-place"
+              ⚖️,資料の行を判定,押したときだけ,"#search-accuracy"
+              📜,TOON にする,"","#search-toon-button"
+          - type: notice
+            text: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。取り消し・失敗・未実行は完了と区別します。
 ```
 
 ## 💡 ヒント

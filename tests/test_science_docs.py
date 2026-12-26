@@ -502,27 +502,20 @@ def test_workshop_manuals_use_real_parts_where_a_mock_stood(tool, part, links):
     assert sheet.count('<input type="checkbox">') == (3 if tool == "better-than-word" else 0)
 
 
-def test_workshop_manual_mocks_are_readable_inert_explanations():
-    """Use the existing help sheet and provider; a mock must not replace the live app."""
+def test_workshop_manuals_hold_real_parts_instead_of_drawn_controls():
+    """Use the existing help sheet: its operation guides are real parts, and they do not replace the live app."""
     import pysaiyanweboo as ui
 
-    cases = {
-        "maps": 0, "worlds": 0, "pdf-studio": 0, "slide-studio": 0, "simplex-cells": 0, "model-studio": 0,
-        "chat": 0, "motion": 0, "listen-compose": 0, "molecule": 0, "judgment": 0,
-    }
-    for tool, count in cases.items():
+    for tool in ("maps", "worlds", "pdf-studio", "slide-studio", "simplex-cells", "model-studio", "chat", "motion", "listen-compose", "molecule", "judgment"):
         source = rich_markdown.read(f"docs/site.md#{tool}")
         before = rich_markdown.app_named(source)
         body, (manual, _hint) = rich_markdown.help_parts(ui, source, tool)
-        assert rich_markdown.app_named(body) == before == [tool], tool
-        assert '（モック）' not in body and 'class="aa-mock ' not in body, tool
         sheet = manual["html"]
-        figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', sheet, re.S)
-        assert len(figures) == count and "language-toon" not in sheet, tool
-        assert all('role="img"' in figure and re.search(r'aria-label="[^"]+"', figure)
-                   and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
-                   for figure in figures), tool
-        assert sheet.count('class="aa-guide"') == (count > 1), tool
+        assert rich_markdown.app_named(body) == before == [tool], tool
+        assert "（モック）" not in body + sheet and 'class="aa-mock ' not in body + sheet, tool
+        assert re.search(r'class="ui-(?:list|gallery|accordion)"', sheet) and "language-toon" not in sheet and "rich-fence-error" not in sheet, tool
+        if tool in ("listen-compose", "molecule", "judgment"):   # rows or cards that lead to a field of the tool
+            assert re.search(r'<a class="ui-(?:gallery-card|list-row)" href="#[a-z-]+">', sheet), tool
 
 
 def test_document_workshop_manuals_hold_real_parts_that_lead_to_their_fields():
