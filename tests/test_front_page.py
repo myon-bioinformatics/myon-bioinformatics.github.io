@@ -155,7 +155,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     page.goto("/tools/#better-than-word")
     article = page.locator("#rich-markdown-document")
     expect(article).to_be_visible()
-    expect(page).to_have_title("📝 Better than Word")
+    expect(page).to_have_title("📝 文書生成工房")
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()

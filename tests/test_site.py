@@ -1868,7 +1868,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len({tool["id"] for tool in tools}) == len(tools) == 18 and len(front.PORTAL) == 18
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert "文書生成工房" in holders[0]["words"] and "Better than Word" not in holders[0]["words"] and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
@@ -3793,7 +3793,8 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     return {
         'as-written': (tools, names),
         'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], names),
-        'translation-added': (tools, [*names, {'tool': 'better-than-word', **extra}]),
+        # 📝 better-than-word has its own names row since #833, so start from the rows without it and add it back
+        'translation-added': (tools, [row for row in names if row['tool'] != 'better-than-word'] + [{'tool': 'better-than-word', **extra}]),
         'no-translations': (tools, []),
         'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired', 'from': ''}], names),
         'tool-missing': (tools[:-2] + tools[-1:], names),
