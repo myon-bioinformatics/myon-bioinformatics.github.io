@@ -2351,7 +2351,11 @@ def pdf_panel(ui):
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
-                              "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
+                              "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}"
+                              # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
+                              # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
+                              "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}"
+                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
