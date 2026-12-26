@@ -1,6 +1,6 @@
 # 🌀 重ねた 2 物体の分離と再衝突（東大 2009 物理 Q1）
 
-同じ質量 $m$ の 2 物体をばねの上に重ねて単振動させると、垂直抗力 $N = -\frac{1}{2}kx$ が 0 になる **自然長 ($x=0$) で分離** し、上側が 1 周期で自然長に戻る初期条件を選び、そこで完全弾性衝突を仮定すると速度が入れ替わります（SSIS [`ssislib/stacked_spring.py`](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/218)）。
+同じ質量 m の 2 物体をばねの上に重ねて単振動させると、垂直抗力 N = −½kx が 0 になる **自然長 (x = 0) で分離** し、上側が 1 周期で自然長に戻る初期条件を選び、そこで完全弾性衝突を仮定すると速度が入れ替わります（SSIS [ssislib/stacked_spring.py](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/218)）。
 
 ## 分離・単振動・再衝突の 3 段階
 

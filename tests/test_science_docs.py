@@ -24,6 +24,11 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert not any(f"language-{fence}" in html for fence in FIGURES), path
         assert "<script" not in html, path
+        if path in {note for note, _ in rich_markdown.simulation_entries()}:
+            drawn = re.sub(r"<(style|script)\b.*?</\1>", "", html, flags=re.S)
+            visible = re.sub(r"<[^>]+>", "", drawn)
+            assert not re.search(r"\$[^$\n]+\$", visible), path   # 💲 $...$ は描画されない。ノートは Unicode か math: の TOON
+            assert "`" not in visible, path          # [`path`](url) はリンク文字のバッククォートが残る
         if path.endswith(".md") and path != "docs/site-pages.md":
             assert "```mathml" not in text, path          # 数式はキーなしの toon か math: の TOON。MathML フェンスは手引きの記法例だけ
         for target in re.findall(r"\]\(https://github\.com/myon-bioinformatics/myon-bioinformatics\.github\.io/blob/main/([^)\s#]+)", text):

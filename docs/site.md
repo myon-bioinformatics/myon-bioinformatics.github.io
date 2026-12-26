@@ -4449,10 +4449,41 @@ panel:
 | `details` | `summary`・`blocks` | `open` |
 | `card`・`section` | `title` | `text`、`blocks` |
 | `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `id`、`title` |
+| `mode-panels` | `id`・`panels`（`simulation`・`explanation`・`quiz`を各1件、`mode` と `blocks`） | `labels`（各モードの表示名） |
+| `quiz` | `id`・`questions`（1〜200、各問の `question`・`explain`・`answer`） | `title`、各問の `kind`（`choice`・`multi`・`number`・`text`）、`choices`（2〜8）、`tolerance`・`unit`（数値のみ）、`hint` または `hints`（最大5）、`model` |
 | `progress` | `id`・`label` | `value`、`maximum`、`shape`、`indeterminate` |
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+
+クイズの選択番号は0から数えます。複数選択は重複のない番号列で、順序でなく集合を比較します。数値は有限値と非負の許容差、文字回答は1行の文字列または最大20件の別表記を完全一致で比較します。意味・数式の同値性や習得判定は提供元の責務です。以下は書き方の見本で、この手引きでは実行しません。
+
+````markdown
+```toon
+blocks[1]:
+  - type: mode-panels
+    id: practice
+    panels[3]:
+      - mode: simulation
+        blocks[1]:
+          - type: text
+            text: 計算の条件
+      - mode: explanation
+        blocks[1]:
+          - type: text
+            text: 式の読み方
+      - mode: quiz
+        blocks[1]:
+          - type: quiz
+            id: practice-question
+            questions[1]:
+              - kind: number
+                question: 2+2 は？
+                answer: 4
+                tolerance: 0
+                explain: 2を2回足すと4。
+```
+````
 
 #### 🧰 サイトの原稿だけで使うもの
 
@@ -5476,11 +5507,11 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 app: simulation
 layout[2]: conditions,observation
 design[3]{id,label,labels,regions,pocket-space,pocket-card}:
-  iconic,A · 標準アイコン・条件先,iconic,"",8px,10rem
-  textual,B · テキスト・観測先,words,observation conditions,14px,14rem
-  compact,C · 操作卓（数値・並列表示）,words,"",8px,10rem
+  iconic,A · 標準アイコン・条件先,iconic,"",8px,16rem
+  textual,B · テキスト・観測先,words,observation conditions,14px,16rem
+  compact,C · 操作卓（数値・並列表示）,words,"",8px,16rem
 words:
-  lead: 分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
+  lead: 分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。クイズは同じ一覧の末尾にあります。
   categories: 分野を選択
   experiments: 実験・解説
   conditions: ⚙️ 実験条件・パラメータ
@@ -5488,12 +5519,15 @@ words:
   design: 画面デザイン
   run: ▶️ 計算
   running: 計算中…
-  done: ✅ 計算しました。つまみで時刻を送れます。
+  done: ✅ 計算しました。
   unavailable: ⚠️ この端末では計算または描画を始められません。
   time: ⏱️ 時刻
   gif: 💾 GIF
   play: 🔊 鳴らす
   noscript: 動くシミュレーションには JavaScript が必要です。
+  quiz: 📝 クイズ
+  quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
+  quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
 categories[7]{id,label,members}:
   physics,🌊 物理・工学,heat orbit beat circuit-1 circuit-2 stacked-spring semicircular-rail inverted-pendulum pendulum-wall heat-pump ac-transmission
   chemistry,🧪 化学,daniell-cell
@@ -5501,7 +5535,7 @@ categories[7]{id,label,members}:
   earth,🌍 地球・環境,forest circuit-3 fluidized-filter
   systems,🧠 情報・流れ,bottleneck-queue first-order-relaxation
   probability,🎲 確率・統計,brown
-  study,📚 資格・学習,circuit-4 pharmacist-exam-formulas nursing-exam-formulas care-worker-exam-formulas nursery-teacher-exam-formulas civil-service-exam-formulas
+  study,📚 資格・学習,circuit-4 pharmacist-exam-formulas nursing-exam-formulas care-worker-exam-formulas nursery-teacher-exam-formulas civil-service-exam-formulas pharmacist-exam-quiz
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
@@ -5539,7 +5573,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
+⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。実験・解説とクイズは同じ一覧で切り替え、同時には1つだけ出します。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 

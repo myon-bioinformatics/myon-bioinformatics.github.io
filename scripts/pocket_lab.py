@@ -17,8 +17,10 @@ MODULES = {"plotly": "./vendor/plotly.js", "np": "./vendor/numpy-ts.mjs", "gifen
 CSS = """
 .pocket-lab{display:grid;gap:16px}
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
-.pocket-lab .ui-studio-row label{display:inline-grid;gap:0;font-size:.875em}
-.pocket-lab .ui-studio-row input[type=number]{width:8ch}
+.pocket-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.pocket-lab .ui-studio-row label{display:inline-grid;gap:4px;font-size:.875em;min-width:0}
+.pocket-lab .ui-studio-row input[type=number]{width:12ch;min-width:12ch;box-sizing:border-box}
+.pocket-lab [role=status]{text-wrap:balance;overflow-wrap:anywhere}
 .pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
 canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
 .pocket-lab input[type=range]{width:100%;min-height:44px}
@@ -31,8 +33,13 @@ canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contai
 .pocket-nav-row{display:flex;flex-wrap:wrap;gap:var(--ui-pocket-space)}
 .pocket-navigation .ui-button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px}
 .pocket-navigation button[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg)}
-.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-pocket-card)),1fr));gap:var(--ui-pocket-space)}
-.pocket-experiments button{text-align:start}
+.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-pocket-card)),1fr));gap:var(--ui-pocket-space);align-items:stretch}
+.pocket-experiments button{text-align:start;height:100%;display:flex;align-items:center}
+.pocket-quiz{display:grid;gap:var(--ui-pocket-space);min-width:0}
+:is([data-simulation-library],.pocket-quiz) :is(.ffss-experiment,.dw-scrub,.dw-plot){max-width:100%;min-width:0}
+.pocket-quiz .dw-plot img,[data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
+:is([data-simulation-library],.pocket-quiz) .dw-read li{overflow-wrap:normal}
+:is([data-simulation-library],.pocket-quiz) .dw-read li span{white-space:nowrap}
 .pocket-navigation [hidden]{display:none}
 .pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0}
 /* The compact desk changes only geometry of the existing controls. Fixed live
@@ -387,12 +394,15 @@ function chooseExperiment(value) {
   picker.dispatchEvent(new Event("change", {bubbles:true}));
 }
 for (const button of experimentButtons) button.addEventListener("click", () => chooseExperiment(button.dataset.pickExperiment));
+for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) {
+  button.addEventListener("click", () => chooseExperiment(button.dataset.quizOpenCase));
+}
 for (const button of categoryButtons) button.addEventListener("click", () => {
   const group = groups.find(group => group.dataset.experimentGroup === button.dataset.pickCategory);
   if (!group || !group.hidden) return;
   chooseExperiment(group.querySelector("[data-pick-experiment]").dataset.pickExperiment);
 });
-picker.addEventListener("change", syncNavigation);
+picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
 syncNavigation();
 // One authored design, bound by PSWB over the already-mounted live workshop controls.
 let disposeDesign = null;
@@ -447,7 +457,8 @@ async function run(card) {
     const state = card.pocket = {engine, result, p};
     range.max = result.frames - 1;
     range.value = result.frames - 1;
-    await show(card, state);
+    if (card.hidden) card.querySelector("[data-readout]").textContent = engine.readout(result, result.frames - 1, p);
+    else await show(card, state);
     if (save) await gif(card, state, save);
     if (!disposed) status.textContent = words.done;
   } catch (error) {
@@ -475,6 +486,14 @@ function leave(event) {
   disposeDesign?.();
 }
 document.addEventListener("ui-chrome-view", leave);
+async function drawVisible() {
+  if (disposed) return;
+  for (const card of cards) {
+    if (!card.pocket) continue;
+    if (card.hidden) card.querySelector("[data-readout]").textContent = card.pocket.engine.readout(card.pocket.result, Number(card.querySelector("[data-t]").value), card.pocket.p);
+    else await show(card, card.pocket);
+  }
+}
 cards.forEach(run);
 """
 
@@ -530,10 +549,83 @@ def category_rows(data, options):
     return tuple(resolved)
 
 
+def quiz_payload(rich):
+    """FFSS validates and generates this fixed TOON; the host only reads its UI projection."""
+    document = rich["_toon"]().parse_toon((ROOT / "vendor/quiz-ui.toon").read_text(encoding="utf-8"))
+    if set(document) != {"ffss_quiz_ui"}:
+        raise ValueError("expected a generated FFSS quiz UI document")
+    payload = document["ffss_quiz_ui"]
+    if payload.get("schema") != "ffss-quiz/1" or payload.get("category") != "study":
+        raise ValueError("unexpected FFSS quiz schema or category")
+    return payload
+
+
+def quiz_source_href():
+    """Link to the exact provider revision already in the consumer lock."""
+    files = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    row, = (r for r in files if r["destination"] == "vendor/quiz-ui.toon" and
+            r["repository"] == "myon-bioinformatics/FluidFullSpeedSimulation")
+    return f'https://github.com/{row["repository"]}/blob/{row["commit"]}/{row["source"]}'
+
+
+def quiz_spec(payload):
+    """Adapt only the field names and choice IDs; the existing PSWB UI owns grading."""
+    questions = []
+    for item in payload["items"]:
+        fmt = item["format"]
+        question = {"kind": {"numeric": "number"}.get(fmt, fmt),
+                    "question": item["prompt"], "explain": item["explanation"],
+                    "answer": item["answer"], "hints": item.get("hints", [])}
+        if fmt in ("choice", "multi"):
+            ids = [row["id"] for row in item["choices"]]
+            question["choices"] = [row["text"] for row in item["choices"]]
+            answer = item["answer"]
+            question["answer"] = ids.index(answer) if fmt == "choice" else [ids.index(a) for a in answer]
+        elif fmt == "numeric":
+            question["answer"] = item["answer"]["value"]
+            question.update({name: item["answer"][name] for name in ("tolerance", "unit") if name in item["answer"]})
+        elif fmt != "text":
+            raise ValueError("unknown FFSS quiz answer format")
+        if "model" in item:
+            question["model"] = item["model"]
+        questions.append(question)
+    return {"id": payload["id"], "title": payload["title"], "questions": questions}
+
+
+def quiz_parts(ui, rich, payload, case_ids):
+    """Reuse the PSWB renderer and enrich its explanation slots with source conditions."""
+    parts = ui.component_parts("quiz", quiz_spec(payload))
+    marker = '<div data-quiz-explain-slot>'
+    fragments = parts["html"].split(marker)
+    if len(fragments) != len(payload["items"]) + 1:
+        raise ValueError("PSWB quiz explanation slots differ from the FFSS questions")
+    extras = []
+    for item in payload["items"]:
+        opened = item.get("open", {})
+        conditions = opened.get("params", {})
+        extra = ""
+        if item.get("model"):
+            extra += '<p>モデル: <code>' + html.escape(item["model"]) + '</code></p>'
+        if conditions:
+            extra += '<p>原典の参照条件: <code>' + html.escape(json.dumps(conditions, ensure_ascii=False)) + '</code></p>'
+        # The existing library picker selects actual cases. It does not claim to apply arbitrary model parameters.
+        if opened.get("case") in case_ids:
+            case = html.escape(opened["case"], quote=True)
+            extra += f'<button type="button" class="ui-button" data-quiz-open-case="{case}">関連解説を開く</button>'
+        if "circuit" in opened:
+            extra += rich["render_fragment"](rich["toon_fence"]("ffss", opened["circuit"]), build_time={}, ffss_all_axes=True)
+        extras.append(extra)
+    parts["html"] = fragments[0] + "".join(marker + extra + fragment for extra, fragment in zip(extras, fragments[1:]))
+    return parts
+
+
 def case_options(sims, rich, text):
     """The existing app and library are the single authority for the picker choices."""
+    _, words, _ = lab(text, rich)
+    payload = quiz_payload(rich)
     return [*((sim["id"], sim["title"]) for sim in sims),
-            *((key, label) for key, label, _ in rich["simulation_cases"](text=text))]
+            *((key, label) for key, label, _ in rich["simulation_cases"](text=text)),
+            (payload["id"], words["quiz"])]
 
 
 def project_graded_categories(written, graded):
@@ -594,7 +686,7 @@ def _card(ui, sim, words, shown=True):
              if canvas else "") + (f'<button type="button" class="ui-button" data-play{ui.design_label_attrs(words["play"])}>{esc(words["play"])}</button>' if "tone" in uses else "")
     return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}" '
             f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
-            f'<h2>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
+            f'<h2{ui.design_label_attrs(sim["title"])}>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
             f'<h3{ui.design_label_attrs(words["conditions"])}>{esc(words["conditions"])}</h3>'
             f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run{ui.design_label_attrs(words["run"])}>{esc(words["run"])}</button>{extra}</div>'
@@ -630,14 +722,25 @@ def pocket_panel(ui):
     selected = options[0][0]
     picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)
     navigator = _navigator(ui, groups, words, selected)
-    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
-            '<div class="ui-grid pocket-lab" data-pocket>'
+    payload = quiz_payload(rich)
+    part = quiz_parts(ui, rich, payload, {key for key, _ in options if key != payload["id"]})
+    quiz = (f'<section class="ui-card pocket-quiz" data-simulation-slot="quiz" data-library-of="simulation-case" '
+            f'data-library-case="{html.escape(payload["id"], quote=True)}" hidden>'
+            f'<h2{ui.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
+            f'<p>{html.escape(words["quiz_lead"])}</p>'
+            f'<p>{html.escape(payload.get("note", ""))}</p>'
+            f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
+            f'<div data-quiz-mount>{part["html"]}</div>'
+            f'<p>{html.escape(words["quiz_notes"])}</p></section>')
+    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
+            '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
             + "".join(_card(ui, sim, words, shown=not index) for index, sim in enumerate(sims))
-            + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
+            + f'</div>{quiz}<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design},
                                    consts={"engines": entry["JSExpr"](engines_source())})
     chrome = ui.chrome_rows_script({"settings": [{"label": words["design"], "key": "simulation-design",
                                                   "options": [{"value": key, "label": label} for key, label in design_options]}]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
                               css=ui.bundled_css() + CSS + ui.design_presets_css(designs, **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
+    page = ui.add_part(page, {"css": part["css"], "js": part["js"]})
     return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})
