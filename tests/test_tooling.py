@@ -429,6 +429,73 @@ def test_refresh_git_push_uses_only_ephemeral_scoped_credentials(monkeypatch, tm
     assert "api_changed=true" in (tmp_path / "output").read_text()
 
 
+def test_chat_model_cache_fetch_checks_pinned_fixture_before_write(monkeypatch, tmp_path):
+    import io
+    from types import SimpleNamespace
+    from scripts import ci_checks
+
+    data = b"synthetic fixture bytes"
+    monkeypatch.setattr(ci_checks, "STORIES_BYTES", len(data))
+    monkeypatch.setattr(ci_checks, "STORIES_SHA256", hashlib.sha256(data).hexdigest())
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    dest = tmp_path / "fixture.gguf"
+    dest.write_bytes(b"unchanged")
+
+    def response(bytes_):
+        def open_(url, timeout):
+            assert url == ci_checks.STORIES and timeout == 60
+            return io.BytesIO(bytes_)
+        return open_
+
+    for bad in (b"", b"X" * len(data), data + b"x"):
+        monkeypatch.setattr(ci_checks.urllib.request, "urlopen", response(bad))
+        with pytest.raises(ValueError, match="size or SHA-256 mismatch"):
+            ci_checks.cmd_chat_model(SimpleNamespace(fetch=dest))
+        assert dest.read_bytes() == b"unchanged"
+    monkeypatch.setattr(ci_checks.urllib.request, "urlopen", response(data))
+    assert ci_checks.cmd_chat_model(SimpleNamespace(fetch=dest)) == 0
+    assert dest.read_bytes() == data
+    assert f"url={ci_checks.STORIES}" in (tmp_path / "output").read_text()
+
+
+@pytest.mark.parametrize("startup", ["success", "error", "exited"])
+def test_pages_server_closes_parent_log_and_cleans_failed_start(monkeypatch, tmp_path, startup):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts import ci_checks
+
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    process = Mock()
+    process.poll.return_value = 1 if startup == "exited" else None
+    captured = []
+
+    def spawn(_argv, **kwargs):
+        captured.append(kwargs["stdout"])
+        assert not captured[0].closed
+        return process
+
+    def wait(url):
+        assert url == "http://127.0.0.1:8000/index.html"
+        assert captured[0].closed
+        if startup == "error":
+            raise OSError("synthetic start failure")
+
+    monkeypatch.setattr(ci_checks.subprocess, "Popen", spawn)
+    monkeypatch.setattr(ci_checks, "_wait_for_site", wait)
+    args = SimpleNamespace(port=8000, site=tmp_path)
+    if startup == "success":
+        assert ci_checks.cmd_pages_serve(args) == 0
+        process.terminate.assert_not_called()
+    else:
+        with pytest.raises((OSError, RuntimeError)):
+            ci_checks.cmd_pages_serve(args)
+        if startup == "error":
+            process.terminate.assert_called_once()
+            process.wait.assert_called_once_with(timeout=5)
+        else:
+            process.terminate.assert_not_called()
+
+
 def test_repeat_generation_rejects_unreadable_common_files(monkeypatch, tmp_path):
     from types import SimpleNamespace
     from scripts import ci_checks
