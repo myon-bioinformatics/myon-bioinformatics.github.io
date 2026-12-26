@@ -5654,7 +5654,6 @@ words:
   experiments: 実験・解説
   conditions: ⚙️ 実験条件・パラメータ
   observation: 📊 観測結果
-  design: 画面デザイン
   run: ▶️ 計算
   running: 計算中…
   done: ✅ 計算しました。
@@ -5666,20 +5665,20 @@ words:
   quiz: 📝 クイズ
   quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
   quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
-categories[7]{id,label,members}:
-  physics,🌊 物理・工学,heat orbit beat circuit-1 circuit-2 stacked-spring semicircular-rail inverted-pendulum pendulum-wall heat-pump ac-transmission
-  chemistry,🧪 化学,daniell-cell
-  health,🧬 生命・医療,circuit-0 nephron-filtration
-  earth,🌍 地球・環境,forest circuit-3 fluidized-filter
-  systems,🧠 情報・流れ,bottleneck-queue first-order-relaxation
-  probability,🎲 確率・統計,brown
-  study,📚 資格・学習,circuit-4 pharmacist-exam-formulas nursing-exam-formulas care-worker-exam-formulas nursery-teacher-exam-formulas civil-service-exam-formulas pharmacist-exam-quiz
-sims[5]{id,engine,title,text}:
-  heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
-  orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
-  brown,brown,🎲 ブラウン運動,原点から散らばる粒のMSDが4Dtの直線に乗るかを見よう
-  forest,forest,🌲🔥 森林火災セルオートマトン,中央の火が木を伝って燃え広がり、成長と落雷で森が燃えては茂る波を見る
-  beat,beat,🔊 うなり,2つの音の差の回数だけ毎秒ふくらんではしぼむ音量の波を見る
+categories:
+  physics: 🌊 物理・工学
+  chemistry: 🧪 化学
+  health: 🧬 生命・医療
+  earth: 🌍 地球・環境
+  systems: 🧠 情報・流れ
+  probability: 🎲 確率・統計
+  study: 📚 資格・学習
+sims[5]{id,title}:
+  heat,🌡️ 金属板の熱拡散
+  orbit,🪐 三体の軌道
+  brown,🎲 ブラウン運動
+  forest,🌲🔥 森林火災セルオートマトン
+  beat,🔊 うなり
 params[26]{sim,name,label,value,min,max,step}:
   heat,n,🔲 格子数,32,16,64,8
   heat,alpha,💧 拡散数,0.2,0.01,0.25,0.01
@@ -5707,34 +5706,34 @@ params[26]{sim,name,label,value,min,max,step}:
   beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
   beat,window,🪟 窓(秒),0.5,0.05,2,0.05
   beat,frames,🎞️ コマ数,40,10,120,10
-library[27]{case,note}:
-  heat,熱が広がって縁から逃げる様子を色で見る
-  orbit,三体の軌道の乱れとエネルギー保存を3Dで見る
-  brown,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
-  forest,燃え広がりと森の再生がくり返す波をセルで見る
-  beat,2つの音の差で音量がふくらむうなりを聞いて見る
-  circuit-0,飲み薬の吸収と排泄で、血中の量の山を見る
-  circuit-1,崩壊の系列で、途中の核種が増えて減るのを見る
-  circuit-2,壁と窓を通る熱で、寒い部屋の温まり方を見る
-  circuit-3,大気・表層の海・深海の炭素の行き来を見る
-  circuit-4,槽と弁の回路を TOON で書く手順が分かる
-  stacked-spring,重ねた2物体が自然長で離れる条件を確かめる
-  semicircular-rail,2通りの水平投射の飛距離の比を比べる
-  inverted-pendulum,台車の加速だけで棒を立てて止める条件を見る
-  pendulum-wall,糸と剛体棒で、壁に当たる振り子を比べる
-  fluidized-filter,流動性ろ材とロールろ材のろ過を比べる
-  bottleneck-queue,上限を超えた分が滞留し、総量が保存されるのを見る
-  heat-pump,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
-  nephron-filtration,ろ過・再吸収・排出と流路の遅れを追う
-  pharmacist-exam-formulas,薬剤師国家試験の頻出の式を数式で読む（学習用）
-  nursing-exam-formulas,看護師国家試験の頻出の式を数式で読む（学習用）
-  care-worker-exam-formulas,介護福祉士試験の頻出の式を数式で読む（学習用）
-  nursery-teacher-exam-formulas,保育士試験の頻出の式を数式で読む（学習用）
-  civil-service-exam-formulas,数的処理の頻出の式を数式で読む（学習用）
-  first-order-relaxation,時定数 τ で、放電などの減り方の速さを比べる
-  daniell-cell,素焼き板の役割をイオンの保存で追う
-  ac-transmission,電圧を上げると送電の損失が減る理由が分かる
-  pharmacist-exam-quiz,解いて理解を確かめ、関連する解説へ移れる
+library[27]{case,category,note}:
+  heat,physics,熱が広がって縁から逃げる様子を色で見る
+  orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
+  beat,physics,2つの音の差で音量がふくらむうなりを聞いて見る
+  circuit-1,physics,崩壊の系列で、途中の核種が増えて減るのを見る
+  circuit-2,physics,壁と窓を通る熱で、寒い部屋の温まり方を見る
+  stacked-spring,physics,重ねた2物体が自然長で離れる条件を確かめる
+  semicircular-rail,physics,2通りの水平投射の飛距離の比を比べる
+  inverted-pendulum,physics,台車の加速だけで棒を立てて止める条件を見る
+  pendulum-wall,physics,糸と剛体棒で、壁に当たる振り子を比べる
+  heat-pump,physics,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
+  ac-transmission,physics,電圧を上げると送電の損失が減る理由が分かる
+  daniell-cell,chemistry,素焼き板の役割をイオンの保存で追う
+  circuit-0,health,飲み薬の吸収と排泄で、血中の量の山を見る
+  nephron-filtration,health,ろ過・再吸収・排出と流路の遅れを追う
+  forest,earth,燃え広がりと森の再生がくり返す波をセルで見る
+  circuit-3,earth,大気・表層の海・深海の炭素の行き来を見る
+  fluidized-filter,earth,流動性ろ材とロールろ材のろ過を比べる
+  bottleneck-queue,systems,上限を超えた分が滞留し、総量が保存されるのを見る
+  first-order-relaxation,systems,時定数 τ で、放電などの減り方の速さを比べる
+  brown,probability,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
+  circuit-4,study,槽と弁の回路を TOON で書く手順が分かる
+  pharmacist-exam-formulas,study,薬剤師国家試験の頻出の式を数式で読む（学習用）
+  nursing-exam-formulas,study,看護師国家試験の頻出の式を数式で読む（学習用）
+  care-worker-exam-formulas,study,介護福祉士試験の頻出の式を数式で読む（学習用）
+  nursery-teacher-exam-formulas,study,保育士試験の頻出の式を数式で読む（学習用）
+  civil-service-exam-formulas,study,数的処理の頻出の式を数式で読む（学習用）
+  pharmacist-exam-quiz,study,解いて理解を確かめ、関連する解説へ移れる
 ```
 
 ## 🫙 槽と🚰 弁の回路
@@ -5921,6 +5920,7 @@ gather:
 | ⏳ τ | 一次の指数減衰で、平衡値からの差が約 37% に減るまでの時間。小さいほど緩和が速い |
 | モデル進行座標・計算ステップ | 横軸は連続進行座標または更新回数。刻み幅が 0.5 なら座標 1 は 2 ステップ目。縦軸の単位は回路ごとに表示 |
 | コマ送り | 状態と移送の変化を、進行点ごとの文字の絵で追う |
+| 🌡️ 熱の色 | 淡い青が 0 ℃、赤が初期温度。時間を送っても色の範囲は同じなので、低い温度の変化も見える |
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
 | 👆 グラフ下の数値 | 横に送ると、横軸の値が同じ点を条件どうしで比べられる。「—」はその値で観測がない条件 |
 | 🧾 比較表 | 同じ計算ステップの観測値を条件ごとに並べる。総量の誤差欄は出口や移送途中も含めた回路全体の帳尻 |
