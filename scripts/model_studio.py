@@ -215,17 +215,17 @@ render();
 
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
-    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    manuscript = rich["read"](SOURCE)
-    title, words, _ = rich["app_words"](manuscript, "model-studio")
-    layout = rich["app_layout"](manuscript, "model-studio", "page", "workspace")
-    design = rich["app_design"](ui, manuscript, "model-studio", layout["workspace"],
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    manuscript = rich.read(SOURCE)
+    title, words, _ = rich.app_words(manuscript, "model-studio")
+    layout = rich.app_layout(manuscript, "model-studio", "page", "workspace")
+    design = rich.app_design(ui, manuscript, "model-studio", layout["workspace"],
                                 movable=(), variables=("--ui-model-gap","--ui-model-source"), label=words["design"], key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values["apply_attrs"] = ui.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
-    values["picker"] = rich["library_picker"](ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
+    values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
                                               id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
     preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
@@ -238,14 +238,14 @@ def model_panel(ui):
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p>
 </section>""".format_map(values)
-    workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich["region_html"](layout["workspace"], {
+    workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich.region_html(layout["workspace"], {
         "preview": preview, "source": editor,
     }) + '</div>'
-    body = ('<main class="ui-page"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich["region_html"](layout["page"], {
+    body = ('<main class="ui-page"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
         "library": values["picker"] + design["chooser"], "workspace": workspace,
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
-    runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
-    sources = rich["toon_sources"]()
+    runtime = rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
+    sources = rich.toon_sources()
     sources["mesh_toon.py"] = """import json
 from ironlib.json_structure import dump_toon, parse_toon
 
@@ -261,11 +261,11 @@ def encode(text):
     except (ValueError, TypeError, OverflowError, RecursionError):
         return "null"
 """
-    rooms = rich["room_bundles"](sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
+    rooms = rich.room_bundles(sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_toon"]().dump_toon(SAMPLE).rstrip("\n")},
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n")},
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
-                              css=ui.bundled_css() + CSS + design["css"] + rich["LIBRARY_PICKER_CSS"])
-    return {"tools/#model-studio": page, **rich["room_files"](rooms)}
+                              css=ui.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
+    return {"tools/#model-studio": page, **rich.room_files(rooms)}

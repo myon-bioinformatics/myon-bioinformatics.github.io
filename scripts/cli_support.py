@@ -1,5 +1,5 @@
-"""Bootstrap the SHA-locked cli_args provider for Portfolio CI and tests, load sibling modules by path (#622), and 📜 the
-checkout's one TOON reader and writer (``toon``)."""
+"""Bootstrap the SHA-locked cli_args provider for Portfolio CI and tests, load sibling modules by path (#622), 📜 the
+checkout's one TOON reader and writer (``toon``) and 📝 its one rich Markdown (``rich_markdown``: tools/rich_markdown.py)."""
 
 import importlib.util, runpy, sys
 from pathlib import Path
@@ -25,9 +25,13 @@ def load_module(name: str, relative_path: str | Path) -> ModuleType:
 
 
 def __getattr__(name: str):
-    # cli_args and toon are bootstrapped on first use, so importing load_module alone (world.py, publish_composition.py,
-    # project_pages.py) loads neither. 📜 toon is Ironmate's json_structure (parse_toon, dump_toon over the pinned
+    # cli_args, toon and rich_markdown are bootstrapped on first use, so importing load_module alone (world.py,
+    # publish_composition.py, project_pages.py) loads none of them. 📜 toon is Ironmate's json_structure (parse_toon, dump_toon over the pinned
     # toon_format beside it), registered once under one name: every script, test and tools/rich_markdown.py shares it.
+    if name == "rich_markdown":   # 📝 one instance per process, the same one ``from tools import rich_markdown`` gives
+        module = sys.modules.get("tools.rich_markdown") or load_module("tools.rich_markdown", "tools/rich_markdown.py")
+        globals()[name] = sys.modules["tools.rich_markdown"] = module
+        return module
     if name not in ("cli_args", "toon"):
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     load = getattr(sys.modules.get("portfolio_cli_args"), "load_vendored", None) or runpy.run_path(str(_source))["load_vendored"]

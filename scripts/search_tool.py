@@ -6,13 +6,12 @@ Every PDF page is prepared the same way: the text layer and the page image are b
 import html
 import json
 import re
-import runpy
 from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#judgment'
-_rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
+from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich Markdown, one per process (#622)
 _WORDS = (
     'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
@@ -29,7 +28,7 @@ def _https(url):
 def manuscript(text):
     """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: search``."""
     title = re.match(r'# (.+)\n', text)
-    data = _rich['app_data'](text, 'judgment')
+    data = _rich.app_data(text, 'judgment')
     rows = data.get('words')
     if not isinstance(rows, list) or not all(
             isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str) and row['text']
@@ -51,7 +50,7 @@ def manuscript(text):
     return title[1].strip(), words, vlm, pdf, judge
 
 
-TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich['read'](MANUSCRIPT))
+TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich.read(MANUSCRIPT))
 
 SEARCH_CSS = """
 #search-workshop{display:grid;gap:var(--ui-search-gap,12px);max-width:72rem}
@@ -586,9 +585,9 @@ if (root) {
 def search_panel(ui):
     """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#judgment."""
     config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
-    manuscript_text = _rich["read"](MANUSCRIPT)
-    layout = _rich["app_layout"](manuscript_text, "judgment", "workspace")
-    design = _rich["app_design"](ui, manuscript_text, "judgment", layout["workspace"], movable=(),
+    manuscript_text = _rich.read(MANUSCRIPT)
+    layout = _rich.app_layout(manuscript_text, "judgment", "workspace")
+    design = _rich.app_design(ui, manuscript_text, "judgment", layout["workspace"], movable=(),
                                  variables=("--ui-search-gap", "--ui-search-cards"))
     def label(name):
         return ui.design_label_attrs(WORDS[name])
@@ -622,8 +621,8 @@ def search_panel(ui):
                                      "result": '<ol id="search-lines"></ol><pre id="search-toon"></pre>'}.items()}
     body = (f'<main class="ui-page" id="search-workshop"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + '<div data-ui-design-workspace>'
-            + _rich["region_html"](layout["workspace"], regions) + '</div>'
+            + _rich.region_html(layout["workspace"], regions) + '</div>'
             + f'<script type="application/json" id="search-config">{config}</script></main>'
             + ui.chrome_rows_script({"settings": design["settings"]}))
-    binding = _rich["document_design_js"](design, "search-workshop")
+    binding = _rich.document_design_js(design, "search-workshop")
     return ui.render_document(title=TITLE, trusted_html=body + ui.module_script(SEARCH_JS + binding), css=ui.bundled_css() + SEARCH_CSS + design['css'])

@@ -83,12 +83,12 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/unit-studio/python.json."""
-    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    text = rich["read"]("docs/site.md#unit-studio")
-    title, words, _ = rich["app_words"](text, "unit-studio")
-    examples = rich["app_data"](text, "unit-studio")["examples"]
-    layout = rich["app_layout"](text, "unit-studio", "workspace")
-    design = rich["app_design"](ui, text, "unit-studio", layout["workspace"], movable=(),
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    text = rich.read("docs/site.md#unit-studio")
+    title, words, _ = rich.app_words(text, "unit-studio")
+    examples = rich.app_data(text, "unit-studio")["examples"]
+    layout = rich.app_layout(text, "unit-studio", "workspace")
+    design = rich.app_design(ui, text, "unit-studio", layout["workspace"], movable=(),
                                 variables=("--ui-unit-gap", "--ui-unit-answer-size"))
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
@@ -123,5 +123,5 @@ def unit_panel(ui) -> dict[str, str]:
         title=title, css=ui.bundled_css() + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(SCRIPT))
-    page = ui.add_part(page, {"js": rich["document_design_js"](design, "unit-studio-panel")})   # ⚙️ the shared preference binder
+    page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

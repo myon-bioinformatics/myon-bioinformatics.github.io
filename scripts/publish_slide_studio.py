@@ -1,7 +1,6 @@
 """Assemble the Portfolio slide editor from PSWB and current Ironmate Office data."""
 import json
 import re
-import runpy
 from pathlib import Path
 
 
@@ -27,10 +26,10 @@ def preset_catalog(ui):
 
 def slide_app(manuscript=None):
     """Read the existing PSWB layout and optional design from the same TOON fence."""
-    rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
-    text = rich["read"]("docs/site.md#slide-studio") if manuscript is None else manuscript
-    layout = rich["app_layout"](text, "slide-studio", "page", "deck", "toolbar")
-    design = rich["app_data"](text, "slide-studio").get("design")
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    text = rich.read("docs/site.md#slide-studio") if manuscript is None else manuscript
+    layout = rich.app_layout(text, "slide-studio", "page", "deck", "toolbar")
+    design = rich.app_data(text, "slide-studio").get("design")
     return layout, design
 
 
