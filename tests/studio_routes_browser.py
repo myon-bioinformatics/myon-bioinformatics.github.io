@@ -3452,6 +3452,8 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         assert page.locator("[data-video-preview] #gif-make").count() == 1
         if width >= 800:
             assert maker.bounding_box()["x"] + maker.bounding_box()["width"] <= speech.bounding_box()["x"]
+        # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
+        page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 

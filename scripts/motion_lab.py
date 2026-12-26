@@ -79,7 +79,7 @@ CSS = """
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):has(>#video-caption[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
-#video-lab fieldset{margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
+#video-lab fieldset{min-inline-size:0;margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
 .ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:100%}
 #video-lab :is(.ui-studio-row,.ui-studio-track-appearance) :is(.ui-button,select,input:not([type=checkbox],[type=color],[type=file])){block-size:48px;padding-block:0;box-sizing:border-box}
@@ -89,6 +89,8 @@ CSS = """
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
+/* 📱 a phone lists voices with long names: the pull-down shrinks to its track, the page does not widen */
+#video-lab .ui-studio-row :is(label,select){min-width:0;max-width:100%}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
