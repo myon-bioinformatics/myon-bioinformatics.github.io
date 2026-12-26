@@ -1016,9 +1016,10 @@ def _studio_scenes(name, value):
 def _studio_slides(scenes):
     """The static image and its text alternative share the studio's validated slide order."""
     import pysaiyanweboo as ui
+    from pswlib import studio
 
     slides = ui.slide_deck_validate({"schema": ui.SLIDE_DECK_SCHEMA, "slides": [
-        {"schema": ui.STUDIO_SCHEMA, **scene} for scene in scenes]})["slides"]
+        {"schema": studio.STUDIO_SCHEMA, **scene} for scene in scenes]})["slides"]
     for index, scene in enumerate(slides, 1):
         labels = [layer.get("text") or layer.get("name") or layer["id"] for layer in scene["layers"]]
         alt = " · ".join([f"{index} / {len(slides)}", *map(str, filter(None, labels))])
@@ -1027,15 +1028,15 @@ def _studio_slides(scenes):
 
 def _studio_html(scenes):
     """Publish a self-contained drawing without loading the editor or running Python on the reader's device."""
-    import pysaiyanweboo as ui
+    from pswlib import studio
 
     images = []
     for scene, alt in _studio_slides(scenes):
         for layer in scene["layers"]:
             # studio_render decodes mosaics itself but passes untouched PNGs through.
             if layer["kind"] == "image" and layer["cell"] == 1 and layer["levels"] == 256:
-                ui.studio_png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True))
-        svg = base64.b64encode(ui.studio_render(scene).encode()).decode("ascii")
+                studio.studio_png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True))
+        svg = base64.b64encode(studio.studio_render(scene).encode()).decode("ascii")
         images.append(f'<img decoding="async" class="rich-studio-image" alt="{html.escape(alt)}" src="data:image/svg+xml;base64,{svg}">')
     return "".join(images)
 
