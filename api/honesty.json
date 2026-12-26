@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T02:51:03Z",
+  "generatedAt": "2026-12-26T03:51:27Z",
   "owner": "myon-bioinformatics",
   "day14": "2026-12-12",
   "day30": "2026-11-26",
@@ -7,8 +7,8 @@
   "repos": [
     {
       "name": "Aoi",
-      "openIssues": 1,
-      "openPulls": 0,
+      "openIssues": 0,
+      "openPulls": 1,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -17,7 +17,7 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": "success",
+        "latest": "skipped",
         "observed": true
       },
       "tests": true,
@@ -79,7 +79,7 @@
     },
     {
       "name": "BlueProbe",
-      "openIssues": 0,
+      "openIssues": 1,
       "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
@@ -233,7 +233,7 @@
       "ci": {
         "sampled": 20,
         "failed": 1,
-        "latest": "failure",
+        "latest": "success",
         "observed": true
       },
       "tests": true,
@@ -241,7 +241,7 @@
     },
     {
       "name": "FluidFullSpeedSimulation",
-      "openIssues": 1,
+      "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
@@ -386,7 +386,7 @@
     {
       "name": "MAKIMONO",
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -394,8 +394,8 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
-        "latest": null,
+        "failed": 1,
+        "latest": "success",
         "observed": true
       },
       "tests": true,
@@ -440,7 +440,7 @@
     {
       "name": "myon-bioinformatics",
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -448,7 +448,7 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 0,
         "latest": "success",
         "observed": true
       },
@@ -457,8 +457,8 @@
     },
     {
       "name": "myon-bioinformatics.github.io",
-      "openIssues": 8,
-      "openPulls": 1,
+      "openIssues": 16,
+      "openPulls": 4,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -466,8 +466,8 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 2,
-        "latest": "success",
+        "failed": 0,
+        "latest": null,
         "observed": true
       },
       "tests": true,
@@ -601,8 +601,8 @@
     },
     {
       "name": "PySaiyanWeBoo",
-      "openIssues": 3,
-      "openPulls": 4,
+      "openIssues": 2,
+      "openPulls": 3,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -611,7 +611,7 @@
       "ci": {
         "sampled": 20,
         "failed": 1,
-        "latest": null,
+        "latest": "success",
         "observed": true
       },
       "tests": true,
@@ -620,7 +620,7 @@
     {
       "name": "PythDRagoras",
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -629,7 +629,7 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
+        "latest": "success",
         "observed": true
       },
       "tests": true,
@@ -746,7 +746,7 @@
     {
       "name": "TalkCompress",
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -755,7 +755,7 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
+        "latest": "success",
         "observed": true
       },
       "tests": true,
@@ -889,14 +889,14 @@
     }
   ],
   "totals": {
-    "openIssues": 16,
-    "openPulls": 9,
+    "openIssues": 22,
+    "openPulls": 8,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
     "stalePulls30": 0,
     "labeled": 0,
-    "ciFailed": 7,
+    "ciFailed": 5,
     "ciSampled": 600,
     "missingTests": 0,
     "codeScanning": null
