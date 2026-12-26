@@ -5,13 +5,12 @@ FFSSの[簡易モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSi
 ## ろ材方式の比較
 
 ```toon
-checklist:
-  title: ロールろ材 vs 流動性ろ材
-  sections[1]:
-    - heading: 循環・目詰まり・メンテナンス
-      items[2]{label,state,note}:
-        ロールろ材（固定式）,todo,固形分の一部を捕捉する設定。清掃を入れると除去量として別に計上する。
-        流動性ろ材（エア循環）,done,この計算例では捕捉分がゼロになる設定。目詰まりや清掃の有無を実証したものではない。
+blocks[1]:
+  - type: gallery
+    label: ロールろ材と流動性ろ材の循環・目詰まり・メンテナンス
+    items[2]{art,title,note}:
+      🧻,ロールろ材（固定式）,固形分の一部を捕捉する設定。清掃を入れると除去量として別に計上する。
+      🫧,流動性ろ材（エア循環）,この計算例では捕捉分がゼロになる設定。目詰まりや清掃の有無を実証したものではない。
 ```
 
 ## 14日間の累積換算量（DRAgoWing）
@@ -31,45 +30,11 @@ series:
 ## 質量保存と硝化反応
 
 ```toon
-math:
-  row[9]:
-    - sub[2]:
-        - M
-        - text: in
-    - op: =
-    - sub[2]:
-        - M
-        - text: nitrified
-    - op: +
-    - sub[2]:
-        - M
-        - text: trapped
-    - op: +
-    - sub[2]:
-        - M
-        - text: effluent
-    - op: +
-    - sub[2]:
-        - M
-        - text: cleaned
+math: M_in = M_nitrified + M_trapped + M_effluent + M_cleaned
 ```
 
 ```toon
-math:
-  row[5]:
-    - sub[2]:
-        - text: NH
-        - 3
-    - op: →
-    - subsup[3]:
-        - text: NO
-        - 2
-        - op: "-"
-    - op: →
-    - subsup[3]:
-        - text: NO
-        - 3
-        - op: "-"
+math: NH_3 → NO_2^- → NO_3^-
 ```
 
 ## パラメータと運転状態

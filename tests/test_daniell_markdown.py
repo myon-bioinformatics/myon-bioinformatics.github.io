@@ -42,6 +42,11 @@ def _fences(source):
     return re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", source, re.M | re.S)
 
 
+def _figures(source):
+    # The note's schematic is the short TOON fence (graph: is kind, its fields are args); the replayed series stay the producer's own fences.
+    return _fences(re.sub(r"^\x60\x60\x60toon\ngraph:\n", "\x60\x60\x60dragowing-figure\nkind: graph\nargs:\n", source, flags=re.M))
+
+
 def _replay(tmp_path, monkeypatch):
     """Generate CLI JSONL, then compare with the independent simulator history."""
     dw = _module("portfolio_e34_dragowing", DRA / "dragowing.py", monkeypatch)
@@ -132,8 +137,9 @@ def _document(dw, source, theme):
     import ascii_artist
     import markdown
     from pswlib import render_market as market
+    from scripts.cli_support import toon
 
-    return market.render_document(source, markdown=markdown, ascii_artist=ascii_artist,
+    return market.render_document(source, markdown=markdown, ascii_artist=ascii_artist, toon=toon._toon(),
                                   dragowing=dw, theme=theme, title="E34")
 
 
@@ -154,8 +160,8 @@ def _assert_external_document(dw, bp, records):
     # Check both the existing note and the remaining electron/charge projections.
     extra = "\n".join(generated[field] for field in FIELDS if field not in PUBLISHED_FIELDS)
     for text in (source, extra):
-        expected = [src for body in _fences(text) for src in _images(bp, dw.figure_fence_html(body))]
-        assert len(expected) == len(_fences(text))
+        expected = [src for body in _figures(text) for src in _images(bp, dw.figure_fence_html(body))]
+        assert len(expected) == len(_figures(text))
         for theme in THEMES:
             _observe(bp, _document(dw, text, theme), expected)
 
@@ -179,7 +185,7 @@ def test_e34_actual_jsonl_and_rich_markdown(tmp_path, monkeypatch):
     # using its locked vendored renderer, without a special page or converter.
     rich = _module("portfolio_e34_rich_markdown", ROOT / "tools/rich_markdown.py", monkeypatch)
     fragment = rich.render_fragment(source, build_time={})
-    assert len(_images(bp, fragment)) == len(_fences(source))
+    assert len(_images(bp, fragment)) == len(_figures(source)) == 7
     assert not bp.HtmlTree(fragment).css("code.language-dragowing-figure")
 
 
@@ -198,7 +204,7 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
 
     dw, bp, _ = replay
     source = DOC.read_text(encoding="utf-8")
-    expected = [src for body in _fences(source) for src in _images(bp, dw.figure_fence_html(body))]
+    expected = [src for body in _figures(source) for src in _images(bp, dw.figure_fence_html(body))]
     assert len(expected) == 7  # existing schematic plus six observed series
     (tmp_path / "note.html").write_text(_document(dw, source, theme), encoding="utf-8")
     evidence = ROOT / "test-results" / "e34"
