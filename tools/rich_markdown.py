@@ -1260,7 +1260,7 @@ def preview(text, languages=(), paged=False):
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
 # 🖼️ a drawn picture: an image's address (Base64), or DRAgoWing's inline SVG, which becomes one.
 DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+)"'
-                         r'|<figure class="dragowing-figure">(?:(?!</figure>|<img\b).)*?(<svg\b.*?</svg>)', re.S)
+                         r'|<figure class="dragowing-figure">(?:(?!</figure>|<[iI]mg\b).)*?(<svg\b.*?</svg>)', re.S)
 
 
 def drawn_pictures(drawn):
