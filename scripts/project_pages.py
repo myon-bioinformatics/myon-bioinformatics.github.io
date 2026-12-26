@@ -192,11 +192,11 @@ def tools_places(prefix: str = '../') -> list[dict]:
 @functools.lru_cache(maxsize=None)
 def _site() -> dict:
     """🧰 What docs/site.md's 🧰 Tools says of the site itself: ``site`` (the one screen's ``about`` and ``label``, ``not_recorded``,
-    README's ``readme`` heading and ``this_site``) and, as ``words``, its ``words`` rows that name no tool (🌐's names for the
+    README's ``readme`` heading and ``this_site``) and its ``words`` (🌐's names for the
     site's own controls, ``{ja: [the ten other languages]}``)."""
     front = _front_module()
     written = front.manuscript()
-    return {**written['site'], 'words': {row['ja']: [row[code] for code in front.LANGUAGES] for row in written['words'] if not row['tool']}}
+    return {**written['site'], 'words': {row['ja']: [row[code] for code in front.LANGUAGES] for row in written['words']}}
 
 
 def tools_words() -> dict[str, list[str]]:
@@ -368,15 +368,14 @@ if (bell) {
 _PROGRESS = {"todo": "⏳", "doing": "🔄", "done": "✅"}
 
 
-def progress_rows() -> list[dict]:
-    """🔔 Finished-work rows from docs/site.md 🧰 Tools ``progress``: a tool, and todo, doing or done. Ongoing tools are not listed."""
-    rows = _front_module().manuscript().get('progress', [])
-    tools = {row['tool'] for row in _front_module().manuscript()['pages']}
-    if (not isinstance(rows, list) or not all(
-            isinstance(row, dict) and set(row) == {'tool', 'state'} and row['tool'] in tools and row['state'] in _PROGRESS
-            for row in rows) or len({row['tool'] for row in rows}) != len(rows)):
-        raise ValueError('docs/site.md: 🔔 progress names a page and todo, doing or done, once')
-    return rows
+def progress_states() -> dict[str, str]:
+    """🔔 Finished work from docs/site.md 🧰 Tools ``progress``: a tool's id, and todo, doing or done. Ongoing tools are not listed."""
+    written = _front_module().manuscript()
+    states = written.get('progress', {})
+    if not isinstance(states, dict) or not set(states) <= {row['id'] for row in written['tools'] if row['from']} \
+            or not set(states.values()) <= set(_PROGRESS):
+        raise ValueError('docs/site.md: 🔔 progress names a tool and todo, doing or done')
+    return states
 
 
 def progress_tool(path: str) -> dict:
@@ -385,8 +384,8 @@ def progress_tool(path: str) -> dict:
     names = {tool['id']: tool['title'].partition(' ')[2] or tool['title'] for tool in front.portal_tools()}
     prefix = '../' * path.count('/') or './'
     root = '' if path == SHELL_PAGE else prefix + 'tools/'
-    links = [{'label': f'{_PROGRESS[row["state"]]} {names[row["tool"]]}', 'href': f'{root}#{row["tool"]}'}
-             for row in progress_rows() if row['tool'] in names]
+    links = [{'label': f'{_PROGRESS[state]} {names[tool]}', 'href': f'{root}#{tool}'}
+             for tool, state in progress_states().items() if tool in names]
     return {'label': '通知', 'label_en': 'Notifications', 'slot': 'head',
             **({'links': links} if links else {'body': '通知はありません'})}
 
@@ -2936,7 +2935,7 @@ def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
         'grid-height': '3D figures require an explicit Plotly host',
         'xyz': '3D figures require an explicit Plotly host',
         'structure': '3D figures require an explicit Plotly host',
-        'app': 'TOON renderer is not selected by the host',
+        'app': 'TOON fence requires exactly one renderer key',   # 🧰 the app's own TOON follows its id
         'gather': 'TOON renderer is not selected by the host',
         'blocks': 'quiz requires a page host; not a static fragment block',
     }
@@ -3069,7 +3068,7 @@ def stage_once(output: Path, root: Path = ROOT) -> Path:
 
 
 def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
-    """📶 Stage the site with every 🧰 page's manuscript (docs/site.md ``pages``) cut to one ``level`` of its gradation
+    """📶 Stage the site with every 🧰 page's manuscript (docs/site.md) cut to one ``level`` of its gradation
     (tools/rich_markdown.py ``gradation``, from bare to everything). It is staged from a copy of the source by that copy's own
     ``--stage``, so the tree stays as written; checkouts the tools are built from (.test-deps) are shared, not copied."""
     if level not in _rich().GRADATION:
@@ -3082,7 +3081,7 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
         if (root / '.test-deps').is_dir():
             (copy / '.test-deps').symlink_to((root / '.test-deps').resolve(), target_is_directory=True)
         rich, wired = _rich(), _front_module().wiring(_front_module().manuscript(root), root)
-        tools = {rich.read(wired[row['tool']]['source'], root) for row in _front_module().manuscript(root)['pages']}
+        tools = {rich.read(tool['source'], root) for tool in wired.values() if 'source' in tool}
         pages = rich.site_split((root / rich.SITE).read_text(encoding='utf-8'))
         def graded_page(page):
             if page not in tools:

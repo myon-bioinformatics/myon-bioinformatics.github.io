@@ -36,7 +36,7 @@ from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS,
 # file finds it however the caller loaded it (by path, as a script, or as scripts.world).
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.cli_support import load_module as _load_module, toon as _toon   # 📜 toon: Ironmate's TOON reader
+from scripts.cli_support import load_module as _load_module, rich_markdown as _rich_markdown, toon as _toon   # 📜 toon: Ironmate's TOON reader
 
 
 def _support_module(stem):
@@ -2278,7 +2278,7 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
 
 
 # 📜 A manuscript's one ```toon fence, as the rich Markdown tool finds and reads it (its toon_block).
-_toon_block = _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py").toon_block
+_toon_block = _rich_markdown.toon_block
 
 
 # The words of a shell world's chrome that are the world's own, from their manuscript (docs/world-text.md): the page shows icons; these

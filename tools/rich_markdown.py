@@ -846,14 +846,14 @@ def room_files(bundles):
 
 
 def _manifest():
-    """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields and pdfForms."""
+    """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields, requiredFields and pdfForms."""
     return _toon().parse_toon((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
 
 
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _manifest()
-    extra = set(data) - {"presets", "simulations", "documentFields", "pdfForms"} if isinstance(data, dict) else {"?"}
+    extra = set(data) - {"presets", "simulations", "documentFields", "requiredFields", "pdfForms"} if isinstance(data, dict) else {"?"}
     if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
@@ -895,20 +895,14 @@ def simulation_entries():
 
 def document_fields():
     """Local ontology identifiers and variables for the authored casebook (not an official schema)."""
-    rows = _manifest()["documentFields"]
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("documentFields must be a nonempty table")
-    aliases = set()
-    for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"name", "label", "ontology", "required"}
-                or not isinstance(row["name"], str) or not re.fullmatch(r"[a-z][a-zA-Z0-9]*", row["name"])
-                or not isinstance(row["label"], str) or not row["label"].strip()
-                or row["ontology"] != f'urn:portfolio:document-field:{row["name"]}'
-                or type(row["required"]) is not bool
-                or row["name"] in aliases or row["ontology"] in aliases):
-            raise ValueError(f"invalid/duplicate document field: {row!r}")
-        aliases.update((row["name"], row["ontology"]))
-    return rows
+    data = _manifest()
+    labels, required = data["documentFields"], data["requiredFields"]
+    if (not isinstance(labels, dict) or not labels or not isinstance(required, list) or not set(required) <= set(labels)
+            or any(not re.fullmatch(r"[a-z][a-zA-Z0-9]*", name) or not isinstance(label, str) or not label.strip()
+                   for name, label in labels.items())):
+        raise ValueError("documentFields must map each name to its label, and requiredFields must list some of the names")
+    return [{"name": name, "label": label, "ontology": f"urn:portfolio:document-field:{name}", "required": name in required}
+            for name, label in labels.items()]
 
 
 def paged_fragment(text, render):
@@ -967,7 +961,7 @@ def preset_documents() -> dict[str, str]:
 
 def site_edits() -> dict[str, str]:
     """✏️ Each 🧰 page of docs/site.md as the editor opens it from that page's ✏️ (drawn when opened, not shipped drawn)."""
-    return {f"{SITE}#{row['tool']}": read(f"{SITE}#{row['tool']}") for row in _site_written()[1].get("pages", [])}
+    return {f"{SITE}#{row['id']}": read(f"{SITE}#{row['id']}") for row in _site_written()[1]}
 
 
 def edit_link(source):
@@ -1776,16 +1770,34 @@ def pdf_geometry_case(data):
     }
 
 
+def pdf_form_documents():
+    """The authored ``pdfForms`` as the whole documents people save and open: IDs, page numbers and constants are filled in."""
+    forms = _manifest()["pdfForms"]
+    if not isinstance(forms, dict) or next(iter(forms), None) != "geometry":
+        raise ValueError("invalid PDF form list or order")
+    documents = []
+    for key, form in forms.items():
+        width, height = form.pop("size")
+        pages, fields = [], {}
+        for number, page in enumerate(form["pages"], 1):
+            font, omitted = page.pop("font", None), {name: page.pop(name, 0) for name in ("omitted_drawings", "omitted_images")}
+            geometry = {"unit": "0.01pt", "page": {"width": width, "height": height}, **page, "strokes": [
+                {**row, "width": row.get("width", 14), "dash": [int(size) for size in str(row.get("dash", "")).split()]}
+                for row in page.get("strokes", [])]}
+            if "texts" in page:
+                geometry["texts"] = [{"id": f"p{number}-t{index:03}", **row, "font": row.get("font", font), "source": "pdf-text"}
+                                     for index, row in enumerate(page["texts"], 1)]
+            pages.append({"number": number, **omitted, "geometry": geometry})
+        for row in form.get("fields", []):
+            fields.setdefault(row.pop("name"), []).append({"page": 1, **row})
+        documents.append({"id": key, **form, "pages": pages, "fields": [
+            {"name": name, "value": "", "placements": placements} for name, placements in fields.items()]})
+    return documents
+
+
 def pdf_form_cases():
     """The ordered original documents, not separate dropdown items per page."""
-    rows = _manifest()["pdfForms"]
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("invalid PDF form list")
-    cases = [pdf_geometry_case(row) for row in rows]
-    ids = [case["id"] for case in cases]
-    if ids[0] != "geometry" or len(ids) != len(set(ids)):
-        raise ValueError("invalid PDF form order or duplicate ID")
-    return cases
+    return [pdf_geometry_case(document) for document in pdf_form_documents()]
 
 
 def document_field_form(fields, *, scope, state, geometry=False):
@@ -2345,7 +2357,7 @@ def toon_block(text, refused):
 
 
 def _toon_tables(text):
-    """📜 What a page's ``toon`` tables hold together (``tools``, ``pages``, …), each read with Ironmate's parse_toon."""
+    """📜 What a page's ``toon`` tables hold together (``tools``, ``words``, …), each read with Ironmate's parse_toon."""
     data = {}
     for body in TOON_FENCE.findall(text):
         data |= _toon().parse_toon(body)
@@ -2532,24 +2544,22 @@ FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 
 def _site_written():
-    """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
+    """📄 docs/site.md's front page and its ``tools`` rows that are pages (made ``from`` some repository), in the shelf's order."""
     front = read(SITE)
-    return front, _toon_tables(front)
+    return front, [row for row in _toon_tables(front)["tools"] if row["from"]]
 
 
 def _manuscript_map():
     """🗺️ Which manuscript makes which part of the site, read from the manuscripts themselves: docs/site.md's front page
-    sections and its other pages (each 🧰 tool's, in ``pages``, and the rest), the worlds' manuscripts and the notes' catalogue."""
-    front, data = _site_written()
+    sections and its other pages (each 🧰 tool's, in ``tools``, and the rest), the worlds' manuscripts and the notes' catalogue."""
+    front, tools = _site_written()
     rows = [("🏠 トップ：" + heading.strip(), SITE, "文章と TOON の表")
             for heading in re.findall(r"^## (?![❓💡] )(.+)$", front, re.M)]
-    titles = {row["id"]: row["title"] for row in data.get("tools", [])}
-    rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", f"{SITE}#{row['tool']}",
-              "道具（app:）の上と下に文章" if row["tool"] in app_named(read(f"{SITE}#{row['tool']}"))
-              else "原稿だけのページ") for row in data.get("pages", [])]
-    tools = {f"# {titles.get(row['tool'], row['tool'])}" for row in data.get("pages", [])}
+    rows += [(f"🧰 道具：{row['title']}", f"{SITE}#{row['id']}",
+              "道具（app:）の上と下に文章" if row["id"] in app_named(read(f"{SITE}#{row['id']}")) else "原稿だけのページ") for row in tools]
+    titles = {f"# {row['title']}" for row in tools}
     rows += [("📄 ページ：" + page.partition("\n")[0][2:], f"{SITE}#{page.partition(chr(10))[0][2:]}", "TOON の原稿")
-             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in tools]
+             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in titles]
     for path in sorted((ROOT / "docs").glob("world-*.md")):
         title = re.match(r"# (.+)", path.read_text(encoding="utf-8"))
         if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
@@ -2563,10 +2573,10 @@ def _manuscript_map():
 
 def site_pages(notes):
     """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
-    page, then each 🧰 tool page in docs/site.md's ``pages`` order, each under its ``# `` title with the manuscript
+    page, then each 🧰 tool page in docs/site.md's ``tools`` order, each under its ``# `` title with the manuscript
     it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
-    pages = [f"{SITE}#{row['tool']}" for row in _site_written()[1].get("pages", [])]
+    pages = [f"{SITE}#{row['id']}" for row in _site_written()[1]]
 
     def drawn(match):
         if match[2].strip() != "toon":
@@ -2635,17 +2645,33 @@ def app_data(text, tool):
 
 
 def app_layout(text, tool, *groups):
-    """Placement data from an app's existing TOON fence, not another renderer or runtime."""
+    """Placement data from an app's existing TOON fence, not another renderer or runtime. ``layout[n]: a,b`` alone is the workspace."""
     layout = app_data(text, tool).get("layout")
+    layout = {"workspace": layout} if isinstance(layout, list) else layout
     if not isinstance(layout, dict) or set(layout) != set(groups):
         raise ValueError(f"🧰 app: {tool} layout must name {', '.join(groups)}")
     return layout
 
 
+def app_designs(ui, text, tool, scope=None):
+    """🎨 An app's ``design[n]{id,label,labels,<length>…}`` rows as PySaiyanWeBoo's whole preset: the first row is the default, a length's
+    column is its ``--ui-`` variable, and the regions follow ``layout`` (its workspace, 📽️ its deck) unless a row's ``regions`` orders them."""
+    data = app_data(text, tool)
+    rows, layout = data.get("design"), data.get("layout")
+    if isinstance(layout, dict):
+        layout = layout.get("workspace", layout.get("deck"))
+    if not isinstance(layout, list) or not isinstance(rows, list) or not rows or not all(isinstance(row, dict) and "id" in row for row in rows):
+        raise ValueError(f"🎨 app: {tool} carries layout and design[n]{{id,label,labels,…}}")
+    own = ("id", "label", "labels", "regions")
+    return {"schema": ui.DESIGN_PRESETS_SCHEMA, "scope": scope or tool, "default": rows[0]["id"], "presets": [
+        {**{key: row.get(key) for key in own[:3]}, "regions": str(row.get("regions") or "").split() or list(layout),
+         "vars": {"--ui-" + key: value for key, value in row.items() if key not in own}} for row in rows]}
+
+
 def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
     """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
     vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
-    spec = app_data(manuscript, tool)["design"]
+    spec = app_designs(ui, manuscript, tool)
     design = ui.validate_design_presets(spec, **vocabulary)
     if design["scope"] != tool or next(p for p in design["presets"] if p["id"] == design["default"])["regions"] != layout:
         raise ValueError(f"{tool} default design must preserve the authored layout")
@@ -2692,23 +2718,27 @@ def abbr_marked(text, abbr):
     return text
 
 
+def said(data, key, tool):
+    """🗣️ A map of names to what is said (``words:``, ``abbr:``, 📍 ``tokyo:``) in an app's TOON, each a text with something in it."""
+    rows = data.get(key)
+    if not isinstance(rows, dict) or not rows or not all(isinstance(text, str) and text for text in rows.values()):
+        raise ValueError(f"🧰 app: {tool} carries {key}: a line of name: text for each")
+    return rows
+
+
 def app_words(text, tool):
-    """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words[n]{name,text}`` (a name once) with, when
-    there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for); its other keys are the app's (``app_data``).
-    A word left out raises where it is used."""
+    """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words:`` (``name: text``) with, when there,
+    ``en:`` (the same names in English, handed on as ``<name>_en``) and ``abbr:`` (a term the page marks up with what it stands
+    for); its other keys are the app's (``app_data``). A word left out raises where it is used."""
     title = re.match(r"# (.+)\n", text)
-    said = {}
-    for key, rows in app_data(text, tool).items():
-        if key not in ("words", "abbr"):    # 🧰 the app's own data (🪄 its sims and params, 📍 tokyo): app_data reads it
-            continue
-        if (not isinstance(rows, list)
-                or not all(isinstance(row, dict) and set(row) == {"name", "text"} and isinstance(row["text"], str) and row["text"]
-                           for row in rows) or len({str(row["name"]) for row in rows}) != len(rows)):
-            raise ValueError(f"🧰 app: {tool} carries words[n]{{name,text}} (and abbr[n]{{name,text}}), a name once")
-        said[key] = {str(row["name"]): row["text"] for row in rows}
-    if not title or "words" not in said:
-        raise ValueError(f"🧰 a # title and words in the app: {tool} fence")
-    return title[1].strip(), said["words"], said.get("abbr", {})
+    data = app_data(text, tool)
+    if not title:
+        raise ValueError(f"🧰 a # title above the app: {tool} fence")
+    words = said(data, "words", tool)
+    english = said(data, "en", tool) if "en" in data else {}
+    if set(english) - set(words) or any(name + "_en" in words for name in english):
+        raise ValueError(f"🧰 app: {tool} says in en: only what words: names")
+    return title[1].strip(), {**words, **{name + "_en": text for name, text in english.items()}}, said(data, "abbr", tool) if "abbr" in data else {}
 
 
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")
