@@ -51,6 +51,10 @@ def publish(office, output, *, manuscript=None):
     page = page.replace('<title>Ironmate</title>', '<title>画像・スライド工房</title>')
     # 🎨 the 🧰 screen's own palette (modern), not the standalone editor's light green, until ⚙️ picks another (#808 #809)
     page = page.replace('data-ui-theme="green"', 'data-ui-theme="modern"', 1)
+    # 🔰 the app fence's library rows on 👾's shapes: the first is the one 👾 opens drawn, each with its note
+    from scripts.cli_support import rich_markdown as rich
+    text = rich.read("docs/site.md#slide-studio") if manuscript is None else manuscript
+    page = rich.library_marked(page, rich.app_data(text, "slide-studio").get("library"), id="pixel-library")
     assets = ui.workbench_static_assets(design_presets=design)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in {"index.html": page.encode(), "model.js": model,
