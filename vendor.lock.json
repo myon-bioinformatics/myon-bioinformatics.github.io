@@ -40,11 +40,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "cfed3deb25656920289549d57045895ae3fe44d7",
+      "commit": "7487d628b96b649a0768f504897ef669963d1dba",
       "source": "dragolib/png.py",
       "destination": "vendor/png.py",
-      "blob_sha": "f5e76c9811c27d6669b7b81f0efc5dd06ef6e420",
-      "sha256": "61f3426573acfeabbbe04c056fef8bfbb3ad19ccc0ae3a6fad3a1d6c4f047f62"
+      "blob_sha": "d8c470b02edcd8b2b6a97380cdecda94310f71af",
+      "sha256": "387e76a3060cc80e8a64a144d9e142c6620c3b995d53d9e6bb7dd85985e6e986"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "ec992cf8dd1ad98b7798e5ef6f969f143d38aa0d",
+      "commit": "7487d628b96b649a0768f504897ef669963d1dba",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "e2979808195704d934a629ec60bd5530851b0a67",
-      "sha256": "5d3f68dcf0f0d0fbf54e5d0e1ceea51cca1843a865cf775ee3a38f00d73a862a"
+      "blob_sha": "99d0bacf6ea6004e2a267f9118b4436f260b001f",
+      "sha256": "d32717837986fc9051f3a7b051a3ed675e0673951c4a23283e0beb0cd8f49224"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
@@ -112,11 +112,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "72ba5213d87d3953c3dce4769b426546e139322a",
+      "commit": "7487d628b96b649a0768f504897ef669963d1dba",
       "source": "dragolib/gif.py",
       "destination": "vendor/dragowing/dragolib/gif.py",
-      "blob_sha": "0522e93c0d29fd5f5cbdf36baadfb53096078aa7",
-      "sha256": "2718fe55eb8ef5e57978a25b2e9b3aa43baf68d8a13215fdf9c1dfff89344e13"
+      "blob_sha": "edae1196a8393e03602821d31720b095b224f795",
+      "sha256": "42f5d6ef6ed22f7e725ca4490a01c8331c16e218612da1aa013f84384014e5e3"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -585,6 +585,24 @@
       "destination": "vendor/dragowing/vendor/ironmate/toon_format/_text.py",
       "blob_sha": "ba96fcd47026fc345c7a81b108db7e51297bf22c",
       "sha256": "b6e1fc249ee473be80768d608b63cef193ff609c33e6623af5db301960b467cd"
+    },
+    {
+      "repository": "myon-bioinformatics/markdown",
+      "ref": "main",
+      "commit": "e214b35c387486a455d3a05da00a1531349a6267",
+      "source": "markdown.py",
+      "destination": "vendor/dragowing/vendor/markdown/markdown.py",
+      "blob_sha": "be3622eb8c64ae7ab4df8441dcb6fbea054c1064",
+      "sha256": "466679128a25d534fa3b2d9b4c1fdb32e05fe9c74509bf7db8b50d55da58c54e"
+    },
+    {
+      "repository": "myon-bioinformatics/markdown",
+      "ref": "main",
+      "commit": "e214b35c387486a455d3a05da00a1531349a6267",
+      "source": "LICENSE",
+      "destination": "vendor/dragowing/vendor/markdown/LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
