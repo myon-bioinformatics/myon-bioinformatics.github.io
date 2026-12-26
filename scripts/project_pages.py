@@ -961,7 +961,14 @@ $("spin").addEventListener("click", () => {
 });
 $("png").addEventListener("click", () => {
   if (!viewer) return;
-  const link = Object.assign(document.createElement("a"), {href: viewer.pngURI(), download: "molecule.png"});
+  // The canonical viewer spins every 25 ms; pause its renderer for the synchronous canvas snapshot.
+  // Keep the user's spin choice and resume even if PNG capture throws.
+  const resume = spinning;
+  if (resume) viewer.spin(false);
+  let href;
+  try { href = viewer.pngURI(); }
+  finally { if (resume) viewer.spin("y"); }
+  const link = Object.assign(document.createElement("a"), {href, download: "molecule.png"});
   link.click();
 });
 """
