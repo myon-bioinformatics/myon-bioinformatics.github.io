@@ -319,31 +319,16 @@ HTML は貼っても読み込めます（見出し・本文・表・リンクを
 
 ### HTMLをページに分けて保存する
 
-チャットを開かなくても、次の3コマで手順を確認できます。
+できた手順に ☑ を付けながら進められます（☑ は保存されません）。`---` の行は、通常のプレビューでは水平線です。
 
 ```toon
-frames:
-  title: 改ページHTMLの保存
-  guide: true
-  frames[3]:
-    - label: 区切りを入れる
-      ui-mock:
-        parts[1]:
-          - kind: input
-            text: "---"
-      note: 前後を空行にして「---」だけの行を入れます。通常のプレビューでは水平線です。
-    - label: 保存形式を選ぶ
-      ui-mock:
-        parts[1]:
-          - kind: chip
-            text: 💾 → HTML（---で改ページ）
-      note: サイドの 💾 から「HTML（---で改ページ）」を選ぶと、HTMLを1ファイルで保存できます。
-    - label: 保存したHTMLを開く
-      ui-mock:
-        parts[1]:
-          - kind: text
-            text: markdown-pages.html
-      note: 保存したファイルを開き、区切りの後が次のページに移ったことを確かめます。
+blocks[1]:
+  - type: checklist
+    title: 改ページHTMLの保存
+    items[3]{text}:
+      ① 区切りを入れる … 前後を空行にして「---」だけの行
+      ② 保存形式を選ぶ … サイドの 💾 →「HTML（---で改ページ）」で1ファイルに
+      ③ 保存したHTMLを開く … markdown-pages.html で、区切りの後が次のページに移ったことを確かめる
 ```
 
 ### 画像とスライドを原稿に入れる
@@ -4678,31 +4663,20 @@ tokyo: この地点の地図URL・座標ピン留め
 | 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
 | 📤 共有 | サイドの ⋯ に地点リンク、Google・Apple の URL、共有テキスト、地点の共有が並ぶ |
 
-### 地点から共有する（モック）
+### 地点から共有する
 
-説明図です。緯度・経度と地点名を確認し、実際の地点の共有は ⋯ から行います。
+上から順に進めます。› の行は、押すとその欄へ移ります。
 
 ```toon
-ui-mock:
-  title: 地点の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: field
-      label: 地点名
-      text: 東京駅
-    - kind: field
-      label: 緯度・経度
-      text: "35.681,139.767"
-    - kind: chip
-      text: 📌 ピン留め
-    - kind: rows
-      items[2]{text,note}:
-        Apple Maps,共有URL
-        Google Maps,共有URL
-    - kind: buttons
-      items[1]{label,tone}:
-        ⋯ この画面の操作,accent
+blocks[1]:
+  - type: list
+    items[6]{icon,text,note,href}:
+      📍,代表地点から選ぶ,東京駅 など,"#map-place"
+      🧭,緯度・経度を確かめる,"35.681, 139.767","#map-lat"
+      🏷️,地点名を付ける,任意,"#map-name"
+      📌,ピン留め,このブラウザに残る,""
+      📤,共有テキスト,コピーして渡す,"#map-share"
+      ⋯,地点リンク・Apple Maps・Google Maps の URL,サイドの ⋯,""
 ```
 
 ## 💡 ヒント
@@ -4740,28 +4714,22 @@ design[2]{id,label,labels,world-design-gap}:
 | 📜 ⚔️ | 冒険手帳でクエスト・実績・図鑑・装備を見る。⚔️ 探索で周りの魔物をさがして戦う |
 | 📖 | 攻略ガイドで、探索の巻物をいつ使うか、戦闘でぼうぎょと薬草のどちらを先にするか |
 
-### エリアと階を移る（モック）
+### エリアと階を移る
 
-説明図です。ワールド内部の場所と、別エリア・階への移動を区別します。
+別のエリアへは、下のカードか 🛗 で移ります。📍 はこの階の中を歩く先、🛗 は別の空間・階への移動です。
 
 ```toon
-ui-mock:
-  title: ワールド移動の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[3]:
-    - kind: breadcrumb
-      items[3]: 🌍 ワールド,大阪,この階
-    - kind: rows
-      items[3]{text,note}:
-        🛗 エリア・階,別の空間へ
-        📍 この階の場所,選んで歩く
-        📜 冒険手帳,進み具合を確認
-    - kind: nav
-      items[3]{label,icon}:
-        主人公,🧑
-        持ち物,🎒
-        設定,🕹️
+blocks[1]:
+  - type: gallery
+    label: 🛗 エリア
+    items[7]{art,title,href}:
+      🌍,村,"#world"
+      🏫,Quiz School,"#school"
+      🏯,世界の尾張,"#nagoya"
+      🗼,パラレル東京,"#tokyo"
+      🏮,せやかて大阪,"#osaka"
+      🎡,Reverse London,"#london"
+      🥖,Fake Paris,"#paris"
 ```
 
 ## 💡 ヒント

@@ -484,13 +484,31 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
                   "あとの食塩水": 200, "あとの濃度の百分率値": "5/2"}) is True
 
 
+@pytest.mark.parametrize("tool, part, links", [
+    ("maps", '<ul class="ui-list"', ["map-place", "map-lat", "map-name", "map-share"]),
+    ("worlds", '<section class="ui-gallery"', ["world", "school", "nagoya", "tokyo", "osaka", "london", "paris"]),
+    ("better-than-word", '<div class="ui-checklist"', []),
+])
+def test_workshop_manuals_use_real_parts_where_a_mock_stood(tool, part, links):
+    """The part works in the help sheet (links to the live fields and areas, boxes to tick); the app itself stays single and untouched."""
+    import pysaiyanweboo as ui
+
+    source = rich_markdown.read(f"docs/site.md#{tool}")
+    body, (manual, _hint) = rich_markdown.help_parts(ui, source, tool)
+    sheet = manual["html"]
+    assert rich_markdown.app_named(body) == rich_markdown.app_named(source) == [tool]
+    assert "（モック）" not in source and "aa-mock" not in sheet and "blocks[" not in sheet
+    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet) == links
+    assert sheet.count('<input type="checkbox">') == (3 if tool == "better-than-word" else 0)
+
+
 def test_workshop_manual_mocks_are_readable_inert_explanations():
     """Use the existing help sheet and provider; a mock must not replace the live app."""
     import pysaiyanweboo as ui
 
     cases = {
         "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
-        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
+        "chat": 1, "motion": 1, "listen-compose": 1,
         "molecule": 1, "judgment": 2,
     }
     for tool, count in cases.items():

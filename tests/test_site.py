@@ -6741,11 +6741,14 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     sources = [(row['id'], f"docs/site.md#{row['id']}") for row in _front().manuscript(ROOT)['tools'] if row['from']]
     assert len(sources) == len(PAGES._front_module().portal_tools())
     # 📏 and each says enough: ❓ rows (table rows and list items) and 💡 hints per page, 🏠 the top's too, at least the floor
-    fill = {}
+    fill, ids = {}, {key for page in (SITE / 'tools/index.html', *(SITE / 'tools/views').glob('*.html'))
+                     for key in re.findall(r'\sid="([^"]+)"', page.read_text(encoding='utf-8'))}
     for tool, source in [('home', 'docs/site.md'), *sources]:
         rest, parts = rich.help_parts(ui, SITE_READ(source), rich.page_key(source))
         assert [part['html'].count('data-chrome-help="manual"') + 2 * part['html'].count('data-chrome-help="hint"') for part in parts] == [1, 2], source
         manual, hint = (part['html'] for part in parts)
+        missing = set(re.findall(r'<a [^>]*href="#([^"]+)"', manual)) - ids   # ↪️ a manual's row that jumps to a field lands on one
+        assert not missing, (source, missing)
         fill[tool] = (manual.count('<tr') - manual.count('<thead') + manual.count('<li'), hint.count('data-ui-coach-target='))
     assert all(rows >= 4 and hints >= 2 for rows, hints in fill.values()), fill
     assert '<td>どこを直すか</td>' in rich.render_fragment(rich.preset_documents()['docs/site.md#handbook'], build_time={})
