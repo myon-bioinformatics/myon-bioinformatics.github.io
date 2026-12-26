@@ -50,8 +50,8 @@ def studio_origin(tmp_path_factory):
     assert receipt["made"] == ["slide-studio"] and not receipt["failed"], receipt
     pages.build(site)
     assert sorted(file.relative_to(site).as_posix() for file in site.rglob("*.html") if file.parent != site / "tools/views") == [
-        "index.html", "tools/index.html",
-    ]  # Published HTML remains two pages (🗑 no /tools/slide-studio/, phone/ or pc/); hosted Ironmate documents live in views.
+        "404.html", "index.html", "tools/index.html",
+    ]  # Published HTML remains two pages and 🧭 the error page (🗑 no /tools/slide-studio/, phone/ or pc/); hosted Ironmate documents live in views.
     # 🪶 tools/views/ holds the heavy views' markup, fetched when each is opened: pieces of the screen, not pages.
     assert not (site / "tools/ironmate").exists() and not list((site / "tools").glob("*-studio/index.html"))
     with serve_static(site) as origin:
