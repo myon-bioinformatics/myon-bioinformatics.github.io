@@ -863,3 +863,44 @@ def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
     fixed = next(r for r in records if not r["symbols"])
     for expr in ("0.10000000000000000001=0.10000000000000000001", "1e-5=0.00001", "1*m=1*s", "1=2"):
         bad(lambda r,e=expr:r.update(equation=e),fixed)
+
+
+def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
+    from copy import deepcopy
+    from scripts import unit_studio
+    import pysaiyanweboo as ui
+
+    library = rich_markdown.simulation_library_html()
+    cases = {key: source for key, _, source in rich_markdown.simulation_cases()}
+    for key, count in (("thin-lens-imaging", 6), ("arrhenius-ramp", 4)):
+        assert f'data-library-case="{key}" hidden' in library
+        source = cases[key]
+        cards = rich_markdown.render_fragment(source, build_time={})
+        assert cards.count('data-equation-review="verified"') == 2
+        assert cards.count('data-example="true"') == count
+        assert 'data-equation-review="rejected"' not in cards
+        assert cards.count('<details class="equation-example" data-example="true">') == count
+        terminal = rich_markdown.render_terminal(source, color=False)
+        assert "一般証明ではない" in terminal
+        records = rich_markdown.toon_values(source, "checked-equation")
+        for record in records:
+            invalid = deepcopy(record)
+            # Change only a claimed result, while retaining dimensions and premise.
+            values = invalid["examples"][0]["values"]
+            symbol = next(iter(values))
+            values[symbol] = str(float(values[symbol]) * 2 + 1)
+            invalid_html = rich_markdown.render_fragment(
+                rich_markdown.toon_fence("checked-equation", invalid), build_time={})
+            assert 'data-equation-review="rejected"' in invalid_html
+            assert "<math" not in invalid_html
+
+    studio = unit_studio.unit_panel(ui)["tools/#unit-studio"]
+    for label, expr, result in (
+        ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m", "3/20"),
+        ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K", "298"),
+    ):
+        from html import escape
+        assert label in studio and f'data-unit-studio-fill="{escape(expr, quote=True)}"' in studio
+        answer = rich_markdown._equation_unitcalc().answer(expr)
+        assert answer["ok"] and answer["exact"] and answer["mid"] == result
+    assert not rich_markdown._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]
