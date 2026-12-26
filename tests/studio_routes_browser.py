@@ -1668,6 +1668,58 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                 row["observation"] = observation
                 assert observation["ok"] and observation["observed"], observation
                 assert not observation["horizontal_overflow"], observation
+                # The outer probe cannot traverse the hosted document. Check the
+                # actual slide SVG inside its already-ready frame, with the same
+                # provider and no separate navigation. HTML img and SVG image
+                # are different element types; the injected pair below exercises
+                # only BTK's HTML image counters, not SVG image decoding.
+                if name == "slide-studio":
+                    expect(frame).to_have_count(1)
+                    child = frame.element_handle().content_frame()
+                    assert child is not None
+                    stage = child.locator("#slides-stage")
+                    svg = stage.locator("svg")
+                    expect(stage).to_be_visible()
+                    expect(svg).to_have_count(1)
+                    expect(svg).to_be_visible()
+                    stage_box, svg_box = stage.bounding_box(), svg.bounding_box()
+                    assert stage_box and svg_box and contains_box(stage_box, svg_box), (stage_box, svg_box)
+                    geometry = stage.evaluate("el=>({client:el.clientWidth, scroll:el.scrollWidth, svg_images:el.querySelectorAll('svg image').length})")
+                    row["slide_stage_geometry"] = {"stage": stage_box, "svg": svg_box, **geometry}
+                    assert geometry["scroll"] <= geometry["client"] + 1, geometry
+                    before = view_audit_checkpoint(child, "#slides-stage", "slides-stage")
+                    row["slide_frame_observation"] = before
+                    assert before["ok"] and before["observed"] and not before["horizontal_overflow"], before
+                    assert before["images"]["broken"] == 0, before
+                    # Test-only local DOM witnesses: a decoded one-pixel image
+                    # and invalid PNG bytes. No network request or saved edit.
+                    child.evaluate("""() => {
+                        const stage = document.getElementById('slides-stage');
+                        for (const [id, src] of [
+                          ['btk-slide-probe-loaded', 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221%22%20height%3D%221%22%2F%3E'],
+                          ['btk-slide-probe-broken', 'data:image/png;base64,AA==']
+                        ]) {
+                            if (document.getElementById(id)) throw new Error('duplicate audit witness');
+                            const im = document.createElement('img');
+                            im.id = id; im.width = 1; im.height = 1; im.alt = '';
+                            stage.append(im); im.src = src;
+                        }
+                    }""")
+                    try:
+                        child.wait_for_function("""() => ['btk-slide-probe-loaded','btk-slide-probe-broken']
+                            .every(id => document.getElementById(id)?.complete)""")
+                        injected = view_audit_checkpoint(child, "#slides-stage", "slides-stage")
+                        outer = view_audit_checkpoint(page, "body > section[data-ui-view]", name,
+                            ready_attribute="data-ui-view-ran")
+                        row["slide_frame_witness"] = injected["images"]
+                        assert injected["images"]["loaded"] == before["images"]["loaded"] + 1, injected
+                        assert injected["images"]["broken"] == before["images"]["broken"] + 1, injected
+                        assert outer["images"] == observation["images"], outer
+                    finally:
+                        child.evaluate("""() => ['btk-slide-probe-loaded','btk-slide-probe-broken']
+                            .forEach(id => document.getElementById(id)?.remove())""")
+                    restored = view_audit_checkpoint(child, "#slides-stage", "slides-stage")
+                    assert restored["images"] == before["images"], restored
                 # Common design setting: real open panel and actual control bounds.
                 # A workshop without this option is explicitly not applicable.
                 selector = '#tools-chrome [data-menu="settings"] select[data-chrome-choice$="-design"]'
