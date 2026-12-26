@@ -258,7 +258,7 @@ class ListenLabTests(unittest.TestCase):
                 names.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names.add(node.module.split(".")[0])
-        self.assertTrue(names <= set(sys.stdlib_module_names) | {"ssislib"})
+        self.assertTrue(names <= set(sys.stdlib_module_names) | {"ssislib", "scripts"})   # scripts: this repository's own loader (cli_support)
         self.assertNotIn("numpy", names)
         self.assertNotIn("audioop", names)
         self.assertNotIn("sakanalytics", names)

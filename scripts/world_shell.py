@@ -1,8 +1,6 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
 import re
-import runpy
-from pathlib import Path
 from html import escape
 
 from pysaiyanweboo import emoji_key
@@ -433,10 +431,10 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
-    rich = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))
-    manuscript = rich["read"]("docs/site.md#worlds")
-    layout = rich["app_layout"](manuscript, "worlds", "workspace")
-    design = rich["app_design"](ui, manuscript, "worlds", layout["workspace"], movable=(),
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    manuscript = rich.read("docs/site.md#worlds")
+    layout = rich.app_layout(manuscript, "worlds", "workspace")
+    design = rich.app_design(ui, manuscript, "worlds", layout["workspace"], movable=(),
                                 variables=("--ui-world-design-gap",))
     specs = {name: world.example_data(name) for name, _, _ in SPACE_GROUPS}
     sections, tree = [], places(world)
@@ -467,10 +465,10 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
     scene = (f'<div data-world-shell data-ui-design-region="world" data-ui-design-live data-world-spaces="{spaces}" data-player-base="{base}">'
              + sprite + header + ''.join(sections) + '</div>')
-    workspace = '<div data-ui-design-workspace>' + rich["region_html"](layout["workspace"], {"world": scene}) + '</div>'
+    workspace = '<div data-ui-design-workspace>' + rich.region_html(layout["workspace"], {"world": scene}) + '</div>'
     body = (f'<main id="world-design-panel"{design["root"]}>' + design["chooser"] + workspace + '</main>'
             + ui.chrome_rows_script({"settings": design["settings"]})
-            + ui.module_script(rich["document_design_js"](design, "world-design-panel"))
+            + ui.module_script(rich.document_design_js(design, "world-design-panel"))
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
             + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + ui.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
