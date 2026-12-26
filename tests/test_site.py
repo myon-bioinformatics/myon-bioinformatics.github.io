@@ -977,6 +977,7 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     rich = _front()._rich_markdown()
     forms = rich.pdf_form_cases()
     assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
+    assert all("東京都版の複製で、他県では書式が異なります。" in case["source"] for case in forms)
     ns = "{http://www.w3.org/2000/svg}"
     docs = [rich._toon().parse_toon(case["toon"]) for case in forms]
     assert docs == rich.pdf_form_documents()   # 💾 the saved coordinates are the whole document, not the short authored form

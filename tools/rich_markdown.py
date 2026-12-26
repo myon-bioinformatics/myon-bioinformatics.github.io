@@ -1965,7 +1965,7 @@ def pdf_geometry_case(data):
     w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
     toon = _toon().dump_toon(data)
     title = data["label"] + f'・全{len(pages)}頁の枠線'
-    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。"
+    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。この様式は東京都版の複製で、他県では書式が異なります。"
     if text_rows:
         note += " 第1頁の横書き印刷文字は原本の文字レイヤー由来（代替フォントあり）。回転文字・第2頁の文字は未収録です。"
     else:
@@ -2281,6 +2281,7 @@ def pdf_panel(ui):
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case")
+        + '<p class="ui-studio-lead">この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。</p>'
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
         + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
