@@ -4626,13 +4626,36 @@ blocks[6]:
 | 🤪 | — | はちゃめちゃ・ふざけ・テンション高い |
 | 😺 | 上機嫌 | ねこ・にゃー |
 
-`ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
+`ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）・パンくず（`breadcrumb`）・評価（`rating`）・数値のタイル（`stats`）・進み具合（`progress`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、ターミナルでも同じ内容が読めます。`list` の `href` を書いた行はリンクになり、`value` は行の右端に出ます。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。手順数より1つ大きい番号にすると全部が済みになります。手順は `label` と `note` で注記つきにもできます。`rating` の `value` は 0.5 刻みで、半分は数字で示します。
 
 ```toon
-blocks[4]:
+blocks[7]:
+  - type: breadcrumb
+    items[3]:
+      - label: 道具
+        href: "#top"
+      - 文書生成工房
+      - 書き方の手引き
   - type: stepper
     steps[3]: 入力,確認,完了
     current: 2
+  - type: stepper
+    label: 原稿から動画へ
+    current: 4
+    steps[3]:
+      - label: 原稿
+        note: Markdown＋TOON で書く
+      - label: コマにする
+        note: 見出しと図がコマになる
+      - label: 書き出す
+        note: GIF か WebM
+  - type: rating
+    items[2]:
+      - label: 読みやすさ
+        value: 4.5
+        note: 図が多い
+      - label: 書く手間
+        value: 3
   - type: notice
     title: 確認
     text: 入力した内容を確かめてください。
@@ -4648,6 +4671,7 @@ blocks[4]:
       - text: 見積もりの件
         icon: 田
         note: "10:24"
+        value: 3件
       - text: 請求書を送りました
         note: 12/20
 ```
@@ -4986,8 +5010,10 @@ panel:
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
 | `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
-| `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
-| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
+| `stepper` | `steps`（2〜8。1件は文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順数+1 で全部済み）、`label` |
+| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の値）・`href`） | |
+| `breadcrumb` | `items`（2〜8。1件は文字か、`label` と省ける `href`。最後が今いる場所） | `label` |
+| `rating` | `items`（1〜10。1件は `label`・`value`（0.5 刻み）、省ける `note`） | `maximum`（3〜10、既定 5） |
 | `badges` | `items`（文字か、`text` と `status`） | |
 | `links` | `items`（1件は `label`・`href`） | |
 | `image` | `src`・`alt` | `width`、`height` |
