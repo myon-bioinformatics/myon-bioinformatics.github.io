@@ -548,6 +548,182 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     return add_skip_link(built)
 
 
+
+# 🌐 #834: the English front page (/) still carried Japanese in its ❓ manual, 💡 hints and 💬 chat controls.
+# Each Japanese wording gets its English beside it (data-texts / data-labels, which PySaiyanWeBoo's language switch
+# follows); the English front page starts in English, and 🌐 日本語 brings the Japanese back.
+FRONT_ENGLISH = {
+    # ❓ manual
+    'トップと 🧰 Tools の 🏠 の使い方です。': 'How to use the top page and 🏠 in 🧰 Tools.',
+    '操作': 'Control',
+    'できること': 'What it does',
+    'このページの節へ': 'Go to a section of this page',
+    '🏠 の一覧': 'The 🏠 list',
+    '🧰 Tools では、道具の名前を押すとその道具の画面へ': 'In 🧰 Tools, press a tool name to open that tool',
+    '下の一覧から、ほかの道具やページへ': 'Go to another tool or page from the list below',
+    'どのページからでも、道具やリポジトリのことを聞ける': 'Ask about tools or repositories from any page',
+    'どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く': 'On any page, 🐦 at the bottom opens the introduction and links (GitHub, X and others)',
+    'どのページでも、そのページの使い方とヒントがここに出る': 'On any page, that page\'s manual and hints appear here',
+    # 💡 hints
+    '🗒️ このページの中': '🗒️ On this page',
+    'ページの目次（見出し）が並び、押すとそこへ移ります。': 'Lists the page contents (its headings); press one to go there.',
+    '💬 チャット': '💬 Chat',
+    '道具やリポジトリのことを聞けます。': 'Ask about tools or repositories.',
+    '🚪 ほかのページへ': '🚪 Other pages',
+    'ここから、ほかの道具やページへ移れます。': 'Go to other tools or pages from here.',
+    '🐦 自己紹介': '🐦 Introduction',
+    '作った人のメッセージと、GitHub・X などへのリンクが開きます。': 'Opens a message from the author and links to GitHub, X and others.',
+    'スキップ': 'Skip',
+    '次へ': 'Next',
+    '最初': 'First',
+    '前へ': 'Previous',
+    '最後': 'Last',
+    'ステップ': 'Step',
+    'ステップ 1': 'Step 1',
+    'ステップ 2': 'Step 2',
+    'ステップ 3': 'Step 3',
+    'ステップ 4': 'Step 4',
+    '閉じる': 'Close',
+    '❓ 使い方': '❓ How to use',
+    '💡 ヒント': '💡 Hints',
+    # 💬 chat controls
+    '画面デザイン': 'Screen design',
+    '標準（アイコン）': 'Standard (icons)',
+    '読書（文字ラベル）': 'Reading (text labels)',
+    '調査（根拠・判定カード）': 'Investigation (evidence and verdict cards)',
+    '🧰 機能・オプション': '🧰 Functions & options',
+    '機能・オプション': 'Functions & options',
+    '機能': 'Function',
+    'オプション・例': 'Options & examples',
+    '入力欄へ': 'Put in the input',
+    '質問か、/help でコマンド一覧': 'Ask a question, or type /help for commands',
+}
+
+FRONT_LANGUAGE_JS = """<script>
+(() => {
+  // 🌐 #834: ❓ 💡 and the 💬 design names follow 🌐; their lang says which language they are in now.
+  const roots = () => [document.getElementById('home-manual'), document.getElementById('home-hint'),
+    document.querySelector('[data-ui-sheet-open="home-manual"]'), document.querySelector('[data-ui-tour-start="home-hint"]'),
+    document.getElementById('chat-design-workspace')].filter(Boolean);
+  const sync = () => {
+    const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';
+    for (const root of roots()) {
+      root.lang = lang;
+      for (const node of root.querySelectorAll('[data-front-words]')) {
+        const words = JSON.parse(node.dataset.frontWords), text = words[lang];
+        if (node.textContent !== text) node.textContent = text;
+        if (node.hasAttribute('aria-label')) node.setAttribute('aria-label', text);
+        for (const attr of ['data-ui-design-iconic', 'data-ui-design-words']) if (node.hasAttribute(attr)) node.setAttribute(attr, text);
+      }
+    }
+    const input = document.getElementById('tools-chat-input');
+    if (input?.dataset.placeholderTexts) input.placeholder = JSON.parse(input.dataset.placeholderTexts)[lang];
+  };
+  document.addEventListener('ui-lang', sync);
+  document.addEventListener('DOMContentLoaded', sync);   // this script sits in <head>, ahead of the page content
+  // the design switch writes its own (Japanese) summary label back; say it again in the page's language
+  document.addEventListener('change', event => { if (event.target?.id === 'chat-design-choice') queueMicrotask(sync); });
+  sync();
+})();
+</script>"""
+
+
+def _front_texts(ja: str) -> str:
+    return html.escape(json.dumps({'en': FRONT_ENGLISH[ja], 'ja': ja}, ensure_ascii=False), quote=True)
+
+
+def english_front(page: str) -> str:
+    """🌐 The English front page says its ❓ manual, 💡 hints and 💬 chat controls in English first (#834)."""
+    start = page.find('<button type="button" lang="ja" class="ui-button ui-sheet-open" data-ui-sheet-open="home-manual"')
+    end = page.find('</dialog></div></div>', page.find('id="home-hint-4-steps"'))
+    if start < 0 or end < 0:
+        raise ValueError('the front page has no 🏠 manual and hints to localize')
+    end += len('</dialog></div></div>')
+    help_html = page[start:end]
+
+    def text_node(match):
+        ja = match.group(2)
+        if ja not in FRONT_ENGLISH:
+            return match.group(0)
+        return f'{match.group(1)}<span data-texts="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</span>{match.group(3)}'
+
+    help_html = re.sub(r'(>)([^<>]+)(<)', text_node, help_html)
+
+    def labelled(match):
+        tag = match.group(0)
+        found = {}
+        for attr in ('aria-label', 'title'):
+            hit = re.search(rf' {attr}="([^"]*)"', tag)
+            if hit and html.unescape(hit.group(1)) in FRONT_ENGLISH:
+                found[attr] = html.unescape(hit.group(1))
+        if not found or 'data-labels=' in tag or 'data-t=' in tag:
+            return tag
+        words = found.get('aria-label') or found.get('title')
+        for attr, ja in found.items():
+            tag = tag.replace(f' {attr}="{html.escape(ja, quote=True)}"', f' {attr}="{html.escape(FRONT_ENGLISH[ja], quote=True)}"', 1)
+        labels = html.escape(json.dumps({'en': FRONT_ENGLISH[words], 'ja': words}, ensure_ascii=False), quote=True)
+        return tag[:-1].rstrip() + f' data-labels="{labels}"' + (' />' if tag.endswith('/>') else '>')
+
+    help_html = re.sub(r'<[a-z][^<>]*>', labelled, help_html)
+    page = page[:start] + help_html + page[end:]
+
+    def chat_text(ja: str, tag: str) -> str:
+        return f'<{tag} data-front-words="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</{tag}>'
+
+    swaps = [
+        ('<label for="chat-design-choice">画面デザイン</label>',
+         '<label for="chat-design-choice">' + chat_text('画面デザイン', 'span') + '</label>'),
+        ('<label for="chat-command-choice">機能</label>',
+         '<label for="chat-command-choice">' + chat_text('機能', 'span') + '</label>'),
+        ('<label for="chat-command-example">オプション・例</label>',
+         '<label for="chat-command-example">' + chat_text('オプション・例', 'span') + '</label>'),
+        ('data-chat-command-insert>入力欄へ</button>',
+         'data-chat-command-insert>' + chat_text('入力欄へ', 'span') + '</button>'),
+    ]
+    for ja in ('標準（アイコン）', '読書（文字ラベル）', '調査（根拠・判定カード）'):
+        swaps.append((f'>{ja}</option>', f' data-texts="{_front_texts(ja)}">{html.escape(FRONT_ENGLISH[ja], quote=False)}</option>'))
+    for old, new in swaps:
+        if page.count(old) != 1:
+            raise ValueError(f'the front chat has no single {old}')
+        page = page.replace(old, new, 1)
+
+    # 📇 the picker's book names (the manuscript's Japanese book labels) read in English too
+    choice = re.search(r'<select class="ui-input" id="chat-command-choice"[^>]*>.*?</select>', page, re.S)
+    if not choice:
+        raise ValueError('the front chat has no command choice')
+    block = choice.group(0)
+    for ja, en in (('🗂 圧縮 · 🔌 MCP', '🗂 Compression · 🔌 MCP'), ('🧬 オントロジー', '🧬 Ontology'), ('🧯 失敗 · 🤖 LLM', '🧯 Failures · 🤖 LLM')):
+        if ja not in block:
+            raise ValueError(f'the front chat command choice has no {ja}')
+        texts = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
+        block = re.sub(r'(<option [^>]*>)' + re.escape(ja) + r'( · )',
+                       lambda m: m.group(1) + f'<span data-texts="{texts}">{html.escape(en, quote=False)}</span>' + m.group(2), block)
+    page = page.replace(choice.group(0), block, 1)
+
+    summary = re.search(r'<summary data-ui-design-iconic="🧰 機能・オプション"[^>]*>🧰 機能・オプション</summary>', page)
+    if not summary:
+        raise ValueError('the front chat has no 機能・オプション summary')
+    tag = summary.group(0)
+    # the design binder needs this summary text-only, so the summary itself carries both wordings
+    new = tag.replace('>🧰 機能・オプション</summary>', '>🧰 Functions &amp; options</summary>')
+    new = new.replace('<summary ', '<summary data-front-words="' + _front_texts('🧰 機能・オプション') + '" ', 1)
+    new = new.replace('aria-label="🧰 機能・オプション"', 'aria-label="🧰 Functions &amp; options"')
+    new = new.replace('data-ui-design-iconic="🧰 機能・オプション"', 'data-ui-design-iconic="🧰 Functions &amp; options"')
+    new = new.replace('data-ui-design-words="機能・オプション"', 'data-ui-design-words="Functions &amp; options"')
+    page = page.replace(tag, new, 1)
+
+    old = 'placeholder="質問か、/help でコマンド一覧"'
+    if page.count(old) != 1:
+        raise ValueError('the front chat has no single placeholder')
+    page = page.replace(old, f'placeholder="{html.escape(FRONT_ENGLISH["質問か、/help でコマンド一覧"], quote=True)}" data-placeholder-texts="{_front_texts("質問か、/help でコマンド一覧")}"', 1)
+
+    # 💬 the chat script stays the last thing before </body>, and the shared chrome the first thing in <body> (tests hold both),
+    # so this one goes in <head> and waits for DOMContentLoaded
+    if page.count('</head>') != 1:
+        raise ValueError('the front page has no single </head>')
+    return page.replace('</head>', FRONT_LANGUAGE_JS + '</head>', 1)
+
+
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from docs/site.md and api/repos.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, 🗒️ lists its sections).
@@ -565,7 +741,8 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         '<p class="ui-world-empty"><span data-texts="{&quot;en&quot;: &quot;No favorites yet&quot;, &quot;ja&quot;: &quot;お気に入りはまだありません&quot;}">No favorites yet</span></p><ul class="ui-world-rows ui-world-favs">',
         1,
     )
-    return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
+    page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
+    return {'index.html': ui.stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
 def maps_panel(ui) -> str:

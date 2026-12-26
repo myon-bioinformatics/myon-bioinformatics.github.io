@@ -5442,3 +5442,45 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
     expect(frame.locator("article")).to_contain_text("graphml")
 
+
+
+def test_front_english_help_and_chat_controls_and_empty_filter(page):
+    """🌐 🈳 #834: on the English top page the ❓ manual, 💡 hints and 💬 controls read in English (日本語 brings the Japanese
+    back), and a search with no match says so and offers to clear the filters."""
+    page.set_viewport_size({"width": 1280, "height": 937})
+    page.goto("/")
+    expect(page.locator("html")).to_have_attribute("lang", "en")
+    manual = page.locator("#home-manual")
+    expect(manual).to_contain_text("How to use the top page")
+    expect(manual).to_have_attribute("lang", "en")
+    expect(page.locator("#home-hint-1")).to_contain_text("Lists the page contents")
+    design = page.locator("#chat-design-choice")
+    expect(design.locator("option")).to_have_text(["Standard (icons)", "Reading (text labels)",
+                                                    "Investigation (evidence and verdict cards)"])
+    expect(page.locator("#tools-chat-input")).to_have_attribute("placeholder", "Ask a question, or type /help for commands")
+    page.locator("#tools-chrome [data-menu=settings] > summary").click()
+    page.locator("select[data-lang]").select_option("ja")
+    expect(page.locator("html")).to_have_attribute("lang", "ja")
+    expect(manual).to_contain_text("トップと 🧰 Tools の 🏠 の使い方です。")
+    expect(manual).to_have_attribute("lang", "ja")
+    expect(design.locator("option").first).to_have_text("標準（アイコン）")
+    page.locator("select[data-lang]").select_option("en")
+    expect(design.locator("option").first).to_have_text("Standard (icons)")
+    page.keyboard.press("Escape")
+
+    page.locator("#project-filters > summary").click()
+    empty = page.locator("#projects-empty")
+    expect(empty).to_be_hidden()
+    shelf = page.locator("#projects-shelf .ui-shelf-row")
+    page.locator("#project-topic-filter").select_option("baseball")
+    shelf.evaluate("e => e.scrollLeft = 300")
+    page.locator("#project-topic-filter").select_option("")
+    assert shelf.evaluate("e => e.scrollLeft") == 0
+    page.locator("#project-search-input").fill("no-such-repository-987654321")
+    expect(empty).to_be_visible()
+    expect(empty).to_contain_text("No repositories match this search or topic.")
+    expect(page.locator("#projects-shelf li:visible")).to_have_count(0)
+    page.locator("#projects-clear").click()
+    expect(empty).to_be_hidden()
+    expect(page.locator("#project-search-input")).to_have_value("")
+    expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)

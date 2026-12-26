@@ -3654,7 +3654,7 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
     # 🌐 The repository filter's words have one source: project_filters() writes them, the page script only reads data-words.
     import html as _html
     words = json.loads(_html.unescape(re.search(r'<details id="project-filters" data-words="([^"]+)"', page)[1]))
-    assert set(words) == {'en', 'ja'} and all(set(said) == {'all', 'search', 'count'} for said in words.values())
+    assert set(words) == {'en', 'ja'} and all(set(said) == {'all', 'search', 'count', 'none', 'clear'} for said in words.values())
     assert f'placeholder="{words["en"]["search"]}"' in page and f'<option value="">{words["en"]["all"]}</option>' in page
     assert all('{shown}' in said['count'] and '{total}' in said['count'] for said in words.values())
     leads = {word.split('{')[0].strip() for said in words.values() for word in said.values()} - {''}
