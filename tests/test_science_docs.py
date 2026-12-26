@@ -276,7 +276,7 @@ def test_the_pattern_sheet_filters_its_twelve_cards_by_cost_and_risk() -> None:
 
 SERIES = (   # 📖 each series in its fixed order, and where its links lead
     ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
-     ["stacked-spring", "semicircular-rail", "inverted-pendulum", "pendulum-wall", "moving-pendulum", "heat-pump", "ac-transmission",
+     ["stacked-spring", "semicircular-rail", "inverted-pendulum", "pendulum-wall", "heat-pump", "ac-transmission",
       "thin-lens-imaging", "bernoulli-streamline", "daniell-cell", "arrhenius-ramp", "nephron-filtration", "fluidized-filter",
       "bottleneck-queue", "first-order-relaxation"]),
     ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
@@ -291,7 +291,6 @@ def test_each_note_of_a_series_ends_in_a_pager_to_its_neighbours(address, series
     """📖 One pager, at the foot: 前へ and 次へ are the neighbours in the series under the names the catalogue gives them, so a walk
     from the first note reaches each of the others once; a 🪄 series runs in the order of the workshop's own list."""
     names = {Path(path).stem: label for path, label in (*rich_markdown.preset_entries(), *rich_markdown.simulation_entries())}
-    names["moving-pendulum"] = "🎢 移動台と振り子"                                    # a file of the repository, not in the catalogue
     for at, note in enumerate(series):
         text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
         pagers = [block for body in rich_markdown.TOON_FENCE.findall(text) if "type: pager" in body
@@ -305,7 +304,13 @@ def test_each_note_of_a_series_ends_in_a_pager_to_its_neighbours(address, series
         assert re.findall(r'href="([^"]+)"', nav) == [expected[key] for key in ("prev_href", "next_href") if key in expected], note
     if series[0] in {Path(path).stem for path, _ in rich_markdown.simulation_entries()}:
         listed = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
-        assert [case for case in listed if case in series] == [note for note in series if note != "moving-pendulum"]
+        assert [case for case in listed if case in series] == series
+        # 🎢 a file of the repository, in neither catalogue: it leads into the series, and no note of it leads out of 🪄
+        text = (ROOT / "docs/moving-pendulum.md").read_text(encoding="utf-8")
+        body, = [body for body in rich_markdown.TOON_FENCE.findall(text) if "type: pager" in body]
+        assert rich_markdown._toon().parse_toon(body)["blocks"] == [
+            {"type": "pager", "prev": names["pendulum-wall"], "prev_href": address.format("pendulum-wall"),
+             "next": names["heat-pump"], "next_href": address.format("heat-pump")}]
 
 
 def test_the_two_condition_notes_switch_between_their_conditions() -> None:

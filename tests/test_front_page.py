@@ -1296,8 +1296,8 @@ def test_the_handbook_search_and_page_links_act_in_the_page_and_in_the_frame(pag
     frame = page.frame_locator("#rich-markdown-live")
     for framed, article in ((False, page.locator("#rich-markdown-document")), (True, frame.locator("#rich-markdown-document"))):
         if framed:
-            open_document(page, "docs/heat-pump.md")
-            expect(article).to_contain_text("ヒートポンプ")
+            open_document(page, "docs/agent-terms-glossary.md")
+            expect(article).to_contain_text("エージェント開発の用語集")
             open_document(page, rich_markdown.SOURCE)
         article.locator(".ui-tabs label").filter(has_text="🧭 進む").click()
         search = article.locator("form.ui-search")
@@ -2826,7 +2826,7 @@ def test_a_simulation_notes_pager_opens_the_neighbour_in_place(page):
     picker, shown = pocket.locator("#simulation-case"), pocket.locator("[data-library-case]:visible")
     choose_library(page, "simulation-case", "heat-pump")
     expect(picker).to_have_value("heat-pump")
-    for way, key in (("next", "ac-transmission"), ("prev", "heat-pump"), ("prev", "moving-pendulum")):
+    for way, key in (("next", "ac-transmission"), ("prev", "heat-pump"), ("prev", "pendulum-wall")):
         shown.locator(f"nav.ui-series a[rel={way}]").click()
         expect(picker).to_have_value(key)
         expect(shown).to_have_count(1)
@@ -2837,7 +2837,7 @@ def test_a_simulation_notes_pager_opens_the_neighbour_in_place(page):
     with page.context.expect_page() as opened:
         shown.locator("nav.ui-series a[rel=next]").click(modifiers=["Control"])
     assert opened.value.url.endswith("/blob/main/docs/heat-pump.md")
-    expect(picker).to_have_value("moving-pendulum")
+    expect(picker).to_have_value("pendulum-wall")
 
 
 @pytest.mark.parametrize("width", (320, 1280))

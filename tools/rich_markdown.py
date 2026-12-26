@@ -1278,11 +1278,8 @@ def _search_links(markup):
     from urllib.parse import urlencode
 
     def link(form):
-        fields = [{key: html.unescape(value) for key, value in re.findall(r'\b(name|value)="([^"]*)"', tag)}
-                  for tag in re.findall(r"<input\b[^>]*>", form[0])]
-        to = html.unescape(form[1])
-        if fields[0].get("value"):
-            to += "?" + urlencode([(row["name"], row.get("value", "")) for row in fields])
+        fields = [tuple(map(html.unescape, pair)) for pair in re.findall(r' name="([^"]*)"(?: value="([^"]*)")?', form[0])]
+        to = html.unescape(form[1]) + ("?" + urlencode(fields) if fields[0][1] else "")
         return f'<p><a href="{html.escape(to)}" target="_blank" rel="noopener noreferrer">🔍 {form[2]}</a></p>'
     return re.sub(r'<form class="ui-search"[^>]*? action="([^"]*)"[^>]*><label><span>(.*?)</span>.*?</form>', link, markup, flags=re.S)
 

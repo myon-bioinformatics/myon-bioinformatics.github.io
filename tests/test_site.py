@@ -967,7 +967,7 @@ def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch
         source = f'前\n\n```toon\n{fence % value}```\n\n後\n'
         form = rich.render_fragment(source, build_time={})
         assert form.count('<form class="ui-search"') == 1
-        monkeypatch.setattr(rich, '_drawn', lambda: {'toon\n' + fence % value: re.search(r'<form.*?</form>', form, re.S)[0]})
+        monkeypatch.setattr(rich, '_drawn', lambda: {'toon\n' + (fence % value).rstrip('\n'): re.search(r'<form.*?</form>', form, re.S)[0]})
         assert '<form class="ui-search"' in rich.preview(source)             # the room's own frame keeps it: its button opens the address
         saved = rich.preview(source, paged=True)
         assert not re.search(r'<(?:form|input|button)\b', saved) and '前' in saved and '後' in saved

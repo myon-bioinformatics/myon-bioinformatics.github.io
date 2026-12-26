@@ -52,6 +52,6 @@ blocks[1]:
   - type: pager
     prev: 📏 倒立振子の安定化
     prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md"
-    next: 🎢 移動台と振り子
-    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/moving-pendulum.md"
+    next: ❄️ エアコンのヒートポンプ
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
 ```

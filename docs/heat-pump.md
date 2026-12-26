@@ -82,8 +82,8 @@ checked-equation:
 ```toon
 blocks[1]:
   - type: pager
-    prev: 🎢 移動台と振り子
-    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/moving-pendulum.md"
+    prev: 📐 振子と壁の接触
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md"
     next: ⚡ 高電圧送電と電力損失
     next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ac-transmission.md"
 ```
