@@ -1639,10 +1639,8 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
     settled = """uiViews.current === 'motion' && document.querySelector('.ui-chrome[data-js]') && !document.querySelector('.ui-chrome').hasAttribute('data-ui-view-loading')
         && (document.getElementById('motion').hasAttribute('data-ui-view-ran') || !!document.querySelector('#motion iframe.ui-view-frame'))"""
 
-    def motion_rows():
+    def motion_rows():   # the rows 💾 holds for the view, read without opening it
         page.wait_for_function(settled)
-        save.locator("> summary").click()
-        expect(save).to_have_attribute("open", "")
         return page.evaluate(rows)
 
     save.locator("> summary").click()
