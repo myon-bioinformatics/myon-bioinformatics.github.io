@@ -1,4 +1,5 @@
 """🪞 scripts/honesty.py: a site measured from its files alone, and the manuscript that says what was found."""
+import re
 import gzip
 
 from scripts.cli_support import load_module
@@ -61,6 +62,8 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     text = honesty.manuscript(report, gains, ['app', 'xyz'], {'all': 17, 'manuscript': 1})
     assert text.startswith(f'## 🔎 点検 {report["passed"]}/{report["checked"]}\n')
     assert f'needle:\n  value: {report["passed"]}\n  lo: 0\n  hi: {report["checked"]}\n' in text
+    ticks = [int(tick) for tick in re.search(r'  ticks\[\d+\]: ([\d,]+)\n', text)[1].split(',')]   # 🔢 #840: whole numbers, from 0 to the count
+    assert ticks[0] == 0 and ticks[-1] == report['checked'] and ticks == sorted(set(ticks)) and 2 <= len(ticks) <= 5
     assert text.count('checklist:') == 3 and '        "h1 が 1 つ",done,""' in text and '        "h1 が 1 つ",todo,""' in text
     assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text                 # the two inert ones
     assert '  labels[2]: bar,hints\n  values[2]: 100,2\n' in text
