@@ -568,7 +568,7 @@ when supported and there are no effect files. A WebM plan with only effect
 clips (no captions, images or other visible/text clips) records the existing
 audio timeline without a canvas track, retaining its planned silent gaps.
 Mixed and video-only plans retain their existing video recording path.
-Narration remains preview-only.
+Narration is rendered as audio and written into the WebM or MP4. Annotations stay extra timeline tracks and are painted into the video.
 Attach original media separately; paths inside a plan are not opened by the CLI.
 
 ```sh

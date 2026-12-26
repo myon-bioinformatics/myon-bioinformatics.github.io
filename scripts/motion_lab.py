@@ -54,7 +54,7 @@ SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "
                 "annotation_gif_done", "annotation_gif_limit", "annotation_gif_animated", "voice", "voice_default", "voice_unavailable", "voice_remote", "remove_track",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
-                "drawing_scenes", "drawn", "undrawable", "replace_sample")   # 🎬 the module's
+                "drawing_scenes", "drawn", "undrawable", "replace_sample", "preparing_speech")   # 🎬 the module's
 PANEL = "tools/#motion"
 PLAYER = "tools/motion/studio.mjs"
 
@@ -203,6 +203,7 @@ def studio_js() -> str:
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {bindDesignPresets} from "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
+import {loadSpeech, speechBuffer} from "./speech.mjs";
 
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
@@ -587,13 +588,14 @@ const exportStatus = (status, progress = null) => {
 const stopPlayback = (position_us = null) => {
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
+  for (const source of state.playing?.sources || []) { try { source.stop(); } catch {} }
   const capture = state.playing;
   if (capture?.record) {
     if ($("video-export").dataset.uiOperationState === "doing") exportStatus("cancelled");
     if (capture.recorder.state !== "inactive") capture.recorder.stop();
     capture.stream.getTracks().forEach(track => track.stop());
     capture.audioCtx?.close().catch(() => {});
-  }
+  } else capture?.audioCtx?.close().catch(() => {});
   try { speechSynthesis.cancel(); } catch {}
   state.playing = null;
   timeline?.position(position_us);
@@ -626,8 +628,11 @@ const renderTimeline = plan => {
 const soundOnly = plan => plan.sfx.length > 0 && !plan.visuals.length && !plan.speech.length
   && !(plan.text_tracks ?? []).some(row => row.clips.length);
 const nativeMp4Type = "video/mp4;codecs=avc1.42001f";
+const nativeMp4AudioType = "video/mp4;codecs=avc1.42001f,opus";
+const hasNarration = plan => plan.speech.length > 0
+  || (plan.text_tracks ?? []).some(row => extraKind(row.id) === "narration" && row.clips.length);
 const mp4Offered = plan => !state.source && !plan.sfx.length && !!plan.duration_us
-  && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(nativeMp4Type));
+  && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(hasNarration(plan) ? nativeMp4AudioType : nativeMp4Type));
 const updateMp4Option = plan => {
   const control = $("video-export-mp4");
   control.hidden = !mp4Offered(plan);
@@ -658,9 +663,23 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const narration = [...plan.speech.map(clip => ({...clip,voice:plan.speech_voice})), ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
     .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
   const sounded = new Set();
-  let stream, recorder, chunks = [];
+  const sources = [];
+  let stream, recorder, chunks = [], audioCtx = null;
+  if (narration.length) {
+    say(words.preparing_speech);
+    try {
+      const speak = await loadSpeech();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      for (const clip of narration) clip._speech = speechBuffer(audioCtx, await speak(clip.text));
+    } catch (error) {
+      try { await audioCtx?.close(); } catch {}
+      return say(words.cannot_play + (error?.message || error));
+    }
+  }
   if (record) {
-    let audioCtx, dest;
+    let dest;
     try {
       if (!audioOnly) {
         canvas.hidden = false;
@@ -668,9 +687,9 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
         await paint(plan, 0, {toCanvas: true});
         stream = canvas.captureStream(30);
       }
-      if (plan.sfx.length) {
+      if (plan.sfx.length || narration.length) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioCtx();
+        if (!audioCtx) audioCtx = new AudioCtx();
         if (audioCtx.state === "suspended") await audioCtx.resume();
         dest = audioCtx.createMediaStreamDestination();
         for (const clip of plan.sfx) {
@@ -690,10 +709,11 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
           stream = dest.stream;
         } else for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
       }
-      const types = audioOnly ? ["audio/webm;codecs=opus", "audio/webm"] : plan.sfx.length
+      const heard = plan.sfx.length > 0 || narration.length > 0;
+      const types = audioOnly ? ["audio/webm;codecs=opus", "audio/webm"] : heard
         ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
         : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
-      const mime = mp4 ? nativeMp4Type : types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      const mime = mp4 ? (narration.length ? nativeMp4AudioType : nativeMp4Type) : types.find(type => MediaRecorder.isTypeSupported(type)) || "";
       if (audioOnly && !mime) throw new Error(words.no_webm);
       const options = audioOnly ? {} : {videoBitsPerSecond: 2_500_000};
       recorder = new MediaRecorder(stream, mime ? {...options, mimeType:mime} : options);
@@ -712,12 +732,12 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       throw error;
     }
     started = performance.now();
-    state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan, stream};
+    state.playing = {raf: 0, audios, sources, recorder, audioCtx, dest, done, record: true, plan, stream};
     exportStatus("doing", "0%");
     updateMp4Option(plan);
     say(mp4 ? words.mp4_exporting : audioOnly ? words.audio_exporting : words.exporting);
   } else {
-    state.playing = {raf: 0, audios, record: false, plan};
+    state.playing = {raf: 0, audios, sources, audioCtx, record: false, plan};
     say(words.playing);
   }
 
@@ -763,14 +783,12 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       for (const clip of narration) {
         if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
         spoken.add(clip.id);
-        if (!record && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
-          try {
-            const utter = new SpeechSynthesisUtterance(clip.text);
-            utter.lang = /[ぁ-んァ-ン一-龯]/.test(clip.text) ? "ja-JP" : "en-US";
-            const voice = clip.voice && voices().find(v => v.voiceURI === clip.voice);
-            if (voice) { utter.voice = voice; utter.lang = voice.lang; }
-            speechSynthesis.speak(utter);
-          } catch {}  // optional platform TTS must not stop the shared visual clock
+        if (clip._speech && state.playing.audioCtx) {
+          const source = state.playing.audioCtx.createBufferSource();
+          source.buffer = clip._speech;
+          source.connect(record && state.playing.dest ? state.playing.dest : state.playing.audioCtx.destination);
+          source.start();
+          sources.push(source);
         }
       }
       for (const clip of plan.sfx) {
@@ -1226,6 +1244,19 @@ def motion_document(ui) -> str:
     return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM["LIBRARY_PICKER_CSS"])
 
 
-def motion_panel(ui) -> dict[str, str]:
-    """🧰 Tools maker: the #motion panel and its studio module."""
-    return {PANEL: motion_document(ui), PLAYER: studio_js()}
+SPEECH_FILES = (
+    "openjtalk-wasm-wrapper.js", "openjtalk-wasm.wasm", "open_jtalk_dic_utf_8-1.11.tar.gz", "mei_normal.htsvoice",
+    "LICENSE.openjtalkjs", "LICENSE.hts_engine", "LICENSE.mei_normal.htsvoice", "COPYING.open_jtalk_dic", "NOTICE",
+)
+
+
+def motion_panel(ui) -> dict[str, str | bytes]:
+    """🧰 Tools maker: the #motion panel, its studio module, and the narration voice it publishes."""
+    speech = ROOT / "tools/vendor/speech"
+    made: dict[str, str | bytes] = {
+        PANEL: motion_document(ui), PLAYER: studio_js(),
+        "tools/motion/speech.mjs": (ROOT / "tools/motion/speech.mjs").read_text(encoding="utf-8"),
+    }
+    for name in SPEECH_FILES:
+        made["tools/vendor/speech/" + name] = (speech / name).read_bytes()
+    return made

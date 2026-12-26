@@ -176,7 +176,10 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-layer"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})   # 🎨 the appearance module is PSWB's, served with it
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs",
+                                           *("tools/vendor/speech/" + name for name in self.lab.SPEECH_FILES)})
+        self.assertIn("configureMemory", self.parts["tools/vendor/speech/openjtalk-wasm-wrapper.js"].decode())
+        self.assertTrue(self.parts["tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"].startswith(b"\x1f\x8b"))
 
     def test_labels_notes_and_8px_controls_sit_where_they_act(self):
         import html
@@ -257,6 +260,8 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("mediaSpanTrack", self.player)
         self.assertIn("captureStream", self.player)
         self.assertIn("MediaRecorder", self.player)
+        self.assertIn('from "./speech.mjs"', self.player)
+        self.assertIn("loadSpeech", self.player)
         self.assertIn("speechSynthesis", self.player)
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)

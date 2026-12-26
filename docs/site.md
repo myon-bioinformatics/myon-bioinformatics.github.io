@@ -5432,14 +5432,14 @@ design:
       vars:
         --ui-motion-gap: 16px
         --ui-motion-tracks: 1.5fr
-words[150]{name,text}:
+words[152]{name,text}:
   replace_sample,編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
   audio_saved,💾 audio-kobo.webm を書き出しました。
   audio_saved_en,Saved audio-kobo.webm.
-  mp4_export,MP4を書き出す（映像のみ）
-  mp4_export_en,Export MP4 (video only)
+  mp4_export,MP4を書き出す
+  mp4_export_en,Export MP4
   mp4_exporting,💾 MP4を書き出し中…
   mp4_exporting_en,Exporting MP4…
   mp4_saved,💾 video-kobo.mp4を書き出しました。
@@ -5546,12 +5546,14 @@ words[150]{name,text}:
   voice_remote_en,Browser remote service
   remove_track,トラックを削除
   remove_track_en,Remove track
-  export_note,🔇 読み上げ音声は 💾 WebM に入りません。
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
-  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
+  export_note,🔊 読み上げは音声として 💾 WebM に入ります。注釈は動画の追加トラックです。
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。読み上げは工房の声で音声になります。注釈はタイムラインの追加トラックです。
+  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Narration is rendered as audio with the workshop voice. Annotations are extra timeline tracks.
+  preparing_speech,🗣️ 読み上げを音声にしています…
+  preparing_speech_en,Rendering narration as audio…
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
-  speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
+  speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。再生と書き出しでは、その文を音声にします。
   speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx,💿 効果音
   sfx_note,下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
@@ -5570,7 +5572,7 @@ words[150]{name,text}:
   timeline,動画タイムライン
   no_timeline,"タイムラインを表示できません: "
   empty,読み上げか GIF／画像を入れてください。
-  exporting,💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）
+  exporting,💾 WebM を書き出し中…（字幕・注釈・読み上げ音声・効果音）
   playing,▶ 再生中
   no_webm,WebM を書けませんでした（このブラウザでは録画できません）。
   saved_webm,💾 video-kobo.webm を書き出しました。
@@ -5593,10 +5595,10 @@ words[150]{name,text}:
 | 🗣️ 読み上げ | 1行＝1フレーズ。`\|1200` で長さ（ms）を指定 |
 | 💿 効果音 | 音声を追加し、開始秒を指定 |
 | 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
-| ▶ ■ | タイムライン再生・停止（読み上げはブラウザの音声合成） |
+| ▶ ■ | タイムライン再生・停止（読み上げは音声。注釈は追加トラック） |
 | 🔍 | 計画 JSON など中間データを表示 |
 | 🎨 見た目 | 原稿の `video:` TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 `appearance` は全トラック共通。書かないところは既定（メイリオ）のまま |
-| 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
+| 💾 WebM | 同じタイムラインを WebM に書き出し（字幕、注釈トラック、読み上げ音声、効果音） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
 
@@ -5632,7 +5634,7 @@ words[150]{name,text}:
 hints[5]{target,title,text}:
   "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
   "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
-  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
+  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げ音声を進めます。
   "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
   "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
 ```
