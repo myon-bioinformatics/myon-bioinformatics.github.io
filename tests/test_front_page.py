@@ -1706,7 +1706,21 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
         assert len(selected) <= 4
         for term in local_only:
             expect(candidate_view).to_contain_text(term)
+            expect(candidate_view.get_by_role("button", name=term)).to_have_attribute("aria-pressed", "false")
+        for term in selected:
+            expect(candidate_view.get_by_role("button", name=term)).to_have_attribute("aria-pressed", "true")
         assert page.evaluate("window.evidenceTerms") == []
+    draft.fill("カメは同じ体重の他の爬虫類より平均寿命が長いのか")
+    page.locator("#search-concept-extract").click()
+    spare = candidate_view.get_by_role("button", name="同じ")
+    expect(spare).to_have_attribute("aria-pressed", "false")
+    spare.click()
+    expect(page.locator("#search-evidence-status")).to_contain_text("1〜4件")
+    candidate_view.get_by_role("button", name="カメ").click()
+    spare.click()
+    chosen = concepts.input_value().splitlines()
+    assert "同じ" in chosen and "カメ" not in chosen and len(chosen) == 4
+    expect(spare).to_have_attribute("aria-pressed", "true")
     draft.fill("なぜ亀は長生きするのか")
     page.locator("#search-concept-extract").click()
     assert "亀" in concepts.input_value() and "長生き" in concepts.input_value()
@@ -1877,6 +1891,7 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     page.locator("#search-place").click()
     expect(cards).to_have_count(1)
     expect(cards.first.locator("pre")).to_have_text("置いた本文")
+    expect(cards.first.locator("[data-read]")).to_have_text("未判定")
     page.locator("#search-file").set_input_files({
         "name": "note.html", "mimeType": "text/html",
         "buffer": "<h1>見出し</h1><p>本文</p><script>window.hacked = 1</script>".encode(),
@@ -2091,6 +2106,8 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         page.wait_for_function("window.pdfDestroy === 1")
         page.locator("#search-accuracy").click()
         expect(page.locator("#search-status")).to_have_text("行を判定しました。")
+        expect(page.locator("#search-list > li").first.locator("[data-read]")).to_have_text("読み取り済み")
+        expect(page.locator("#search-list > li").nth(1).locator("[data-read]")).to_have_text("未判定")
         record = json.loads(page.locator("#search-toon").text_content())
         assert record["markdown"] == "新しい資料" and record["prepared"] == []
         assert record["source_index"] == 0
@@ -2098,6 +2115,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         return
     if mode == "partial":
         expect(page.locator("#search-status")).to_contain_text("synthetic OCR failure")
+        expect(page.locator("#search-list > li [data-read]")).to_have_text("失敗")
         expect(page.locator("#search-accuracy")).to_be_enabled()
         record = json.loads(page.locator("#search-toon").text_content())
         assert record["markdown"] == "頁1"
