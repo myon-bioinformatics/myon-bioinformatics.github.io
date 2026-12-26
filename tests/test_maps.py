@@ -52,7 +52,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(page.locator(MAP + '[data-place] option')).to_have_count(9)       # 自分で入力 and the manuscript's 8 places, no Parallel Tokyo
         native_place = page.locator(MAP + '[data-place]')
         expect(native_place).to_have_value('tokyo-station')
-        assert native_place.evaluate('el=>el.selectedOptions[0].textContent') == '東京駅'   # 📍 #832: closed label matches the point
+        assert native_place.evaluate('el=>el.selectedOptions[0].textContent') == '東京駅'   # 📍 #832: live selectedOptions, not only the static attribute
         expect(native_place.locator('option[value="tokyo-station"]')).to_have_attribute('selected', '')
         expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('東京駅')
         expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('35.681236')
@@ -309,6 +309,46 @@ def test_a_tokyo_sheet_opens_the_map_at_its_coordinates(site, browser):
         expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
         expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
         expect(page.locator(MAP + '[data-place]')).to_have_value('')               # 神田 is not one of the map's own places
+    finally:
+        page.close()
+
+
+def _place_choice(page):
+    """Live pull-down state: value, selectedOptions text, and which option still carries the static selected attribute."""
+    return page.locator(MAP + '[data-place]').evaluate("""el => ({
+      value: el.value,
+      text: el.selectedOptions[0] && el.selectedOptions[0].textContent,
+      attr: [...el.options].filter(option => option.hasAttribute('selected')).map(option => option.value),
+      chosen: [...el.options].filter(option => option.selected).map(option => option.value),
+    })""")
+
+
+def test_maps_place_select_follows_the_live_point_apart_from_the_static_attribute(site, browser):
+    """📍 #832: the closed pull-down follows the live point. The static selected attribute stays on the start place."""
+    page = browser.new_page()
+    try:
+        page.goto(site[1] + '/tools/#maps')
+        assert _place_choice(page) == {'value': 'tokyo-station', 'text': '東京駅',
+                                       'attr': ['tokyo-station'], 'chosen': ['tokyo-station']}
+        page.goto(site[1] + '/tools/?lat=35.170915&lon=136.881537&name=名古屋駅#maps')
+        assert _place_choice(page) == {'value': 'nagoya-station', 'text': '名古屋駅',
+                                       'attr': ['tokyo-station'], 'chosen': ['nagoya-station']}
+        page.goto(site[1] + '/tools/?lat=35.17&lon=136.88&name=中心#maps')
+        assert _place_choice(page) == {'value': '', 'text': '自分で入力',
+                                       'attr': ['tokyo-station'], 'chosen': ['']}
+        page.goto(site[1] + '/tools/#maps')
+        page.locator(MAP + '[data-lat]').fill('35.000000')
+        page.locator(MAP + '[data-lon]').fill('135.000000')
+        assert _place_choice(page) == {'value': '', 'text': '自分で入力',
+                                       'attr': ['tokyo-station'], 'chosen': ['']}
+        page.locator(MAP + '[data-place]').select_option('osaka-station')
+        page.locator(MAP + '[data-pin]').click()
+        page.reload()
+        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('大阪駅')
+        assert _place_choice(page)['value'] == 'tokyo-station'                     # reload starts at the manuscript point again
+        page.locator(MAP + '[data-pins-list] button').first.click()
+        assert _place_choice(page) == {'value': 'osaka-station', 'text': '大阪駅',
+                                       'attr': ['tokyo-station'], 'chosen': ['osaka-station']}
     finally:
         page.close()
 
