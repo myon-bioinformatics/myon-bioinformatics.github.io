@@ -378,6 +378,23 @@ hints[3]{target,title,text}:
 
 このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。共通ドック右側の 📚 ライブラリで 📗 を選べば、このまま書き換えて 💾 で保存できます。
 
+```toon
+blocks[1]:
+  - type: nav
+    look: sticky
+    label: 手引きの見出し
+    items[9]{icon,label,href}:
+      🧩,図と式,"#-図表数式の書き方"
+      ✍️,TOON,"#toon-の書き方早見"
+      🔤,記法,"#-markdown-の記法"
+      ✏️,文字の図,"#️-文字で組む図ascii_artist"
+      📈,グラフ,"#-グラフdragowing"
+      🧱,部品,"#blockspswb-のページ部品見出し表数値タイルなど"
+      📖,項目,"#-項目の一覧部品ごと全部"
+      🧰,道具,"#-道具のページを足す作り直す"
+      🗺️,直す所,"#️-どこを直すと何が変わるか"
+```
+
 ## 🧩 図・表・数式の書き方
 
 `toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。キーを書かず、式を1行だけ置いた `toon` フェンスは数式になります。📝 Better than Word では最初に出来上がりが表示されます。「✍️ Markdown 原稿を編集」で原稿を開くと、仕上がりと見比べて直せます。🔍 中間データでブロックや HTML も見られます。
@@ -1340,6 +1357,71 @@ mfrac
 
 いま原稿に書けるものを、ひと通り並べました。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
 
+```toon
+blocks[1]:
+  - type: dialog
+    label: 🔎 見せたいことから探す
+    title: 図の種類
+    blocks[1]:
+      - type: filter
+        label: 何を見せる？
+        tags[8]: 流れ,つながり,比べる,変化,量と割合,画面と会話,式と検証,文章と絵
+        items[53]{text,icon,note,tags,href}:
+          algorithm,🧮,疑似コード,式と検証,"#algorithm疑似コード字下げ注目行つき"
+          axis,📏,数直線に区間と目印,比べる,"#axis1本の数直線に区間と目印を並べる"
+          bento,🍱,タイルのダッシュボード,画面と会話,"#bentoタイルを並べたダッシュボード風の枠"
+          bits,🔢,ビット列の区切り,量と割合,"#bitsビット列バイト列の区切り図"
+          card-board,🗂️,カードの一覧,比べる,"#card-boardカードを並べた一覧ボード凡例バッジつき"
+          chat-scene,💬,会話の場面,画面と会話,"#chat-sceneチャット画面風の会話"
+          checklist,☑️,確認リスト,流れ,"#checklist状態つきの確認リスト進み具合リンクつき"
+          compare,⚖️,2つを左右に,比べる,"#compare2つを左右に並べて比べる"
+          diagram,🔗,ノードと線,つながり|流れ,"#diagramノードを線でつなぐ図文字カード帯"
+          flow,➡️,入力から手順へ,流れ,"#flow入力から手順へ流れるカード"
+          frames,🎞️,段階をコマ送り,流れ|変化,"#frames前後段階をコマ送りで見せる"
+          grid,▦,値を色のマス目に,量と割合,"#grid値ごとに色と文字を割り当てるマス目"
+          icon-array,👥,アイコンで割合,量と割合,"#icon-arrayアイコンを並べて割合を見せる"
+          panel,🪟,図を並べて1つに,比べる,"#panel図を並べて1つにまとめる"
+          prompt,📣,指示文,文章と絵,"#prompt指示文手順と守ることをそのまま見せる"
+          sequence,🔁,やりとりの順,流れ|画面と会話,"#sequence登場人物どうしのやりとりシーケンス図"
+          set-relation,⭕,2つの集合の関係,つながり|比べる,"#set-relation2つの集合の関係包含交差など"
+          terminal,🖥️,端末の画面,画面と会話,"#terminal端末の画面コマンド記録状態"
+          tree,🌳,入れ子のリスト,つながり,"#tree入れ子のリスト札色アイコンつき"
+          ui-mock,📱,押せない画面の下書き,画面と会話,"#ui-mock画面の簡単なモック"
+          text-art,🔤,文字だけの図,文章と絵,"#text-art文字だけで描く図バナー箱表図形json-の木分かれ道"
+          diagram-diff,🔀,2つの図の変更点,比べる|変化,"#diagram-diff2つの図の変更点足した消した変えた"
+          bar,📊,棒グラフ,量と割合|比べる,"#bar棒グラフ"
+          clock,🕙,アナログ時計,文章と絵,"#clockアナログ時計時刻を明示して描く"
+          graph,🕸️,関係図・遷移図,つながり|流れ,"#graph関係図遷移図矢印の太さ"
+          matrix,🟧,ヒートマップ,量と割合,"#matrixヒートマップ"
+          multi-series,📈,折れ線（複数）,変化|比べる,"#multi-series折れ線複数系列"
+          needle,🧭,針メーター,量と割合,"#needle針メーター"
+          pie,🥧,円グラフ・ドーナツ,量と割合,"#pie円グラフドーナツ"
+          series,📉,折れ線（1本）,変化,"#series折れ線1系列"
+          spatial,📍,基準点と図形,つながり,"#spatial基準点と図形の空間図"
+          stacked-bar,🧱,積み上げ棒,量と割合|比べる,"#stacked-bar積み上げ棒グラフ"
+          grid-height,⛰️,高さの立体,量と割合,"#grid-height行列の値を高さにした立体のグラフ"
+          sankey,🌊,流れの分かれ方,流れ|量と割合,"#sankey流れの分かれ方サンキー図"
+          waterfall,🪜,合計までの段,変化|量と割合,"#waterfall合計から次の合計までの段ウォーターフォール"
+          contact-distance,🧬,原子の距離の分布,量と割合,"#contact-distance原子どうしの距離の分布ssis-の記録"
+          range-screen,🔎,範囲のふるい分け,式と検証,"#range-screen範囲のふるい分けの記録pythdragoras-の記録"
+          rank-trajectory,🏁,順位の軌跡,変化,"#rank-trajectory得点順位--失点順位の軌跡aoi-の記録"
+          team-heatmap,⚾,球団 × 年,比べる,"#team-heatmap球団--年の色分けaoi-の記録"
+          region-grid,🔳,条件の重なり,つながり,"#region-grid条件の重なりを格子に置くpythdragoras-の記録"
+          region-breakdown,🧾,重なりの内訳,量と割合,"#region-breakdown重なりの内訳を積み上げ棒にするpythdragoras-の記録"
+          xyz,🧊,XYZ 座標,文章と絵,"#xyz表の行の-xyz-座標立体"
+          structure,⚛️,分子の構造,文章と絵,"#structure分子の構造ssis-の構造グラフ立体"
+          caption,💭,画像のテロップ,文章と絵,"#caption画像や枠に重ねるテロップ"
+          document-block,📄,文章のかたまり,文章と絵,"#document-block名前を付けた文章のかたまり色書体大きさ"
+          hypothesis,🧪,検証計画,式と検証,"#hypothesis仮説変数軸をまとめた検証計画"
+          math,➗,式を木で書く,式と検証,"#math式を木で書く"
+          preview,👀,画面を切り替える,画面と会話,"#preview複数の画面を切り替えて見せるプレビュー"
+          frame,🖼️,枠・影・背景,文章と絵,"#frame枠線影背景で中身を強調する画像の枠も"
+          blocks,🧱,押せるページ部品,画面と会話,"#blockspswb-のページ部品見出し表数値タイルなど"
+          onto,🧠,型つきの関係,つながり,"#onto型つきの知識グラフonto-が確かめてカードの図にする"
+          scene,🎨,重ねて1枚の絵,文章と絵,"#sceneレイヤーを重ねて1枚の絵を描く"
+          slides,📽️,スライド,文章と絵,"#slides画像スライド工房のレイヤーでスライドを描く同じ寸法で120枚"
+```
+
 ### 🔤 Markdown の記法
 
 文章の中で使える記法です。上が原稿、下が出来上がりです。
@@ -2246,6 +2328,8 @@ tree:
 
 #### `ui-mock`：画面の簡単なモック
 
+作る前に画面の形を試す下書きです。全体が1枚の絵で、押せません。押せる本物は、下の `blocks` の「絵と本物」の表にあります。
+
 ```toon
 ui-mock:
   title: 検索画面の案
@@ -2264,55 +2348,224 @@ ui-mock:
       count: 3
 ```
 
-`theme` は `light` か `dark` です。`chrome: note` は付箋で、題の帯も `theme` もありません。`checklist` はチェックの付いた項目、`card` は題と本文のカードで、`tone` で色を変えられます。
+枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
-ui-mock:
-  title: 付箋のメモ
-  chrome: note
-  parts[3]:
-    - kind: text
-      text: 今日やること
-      look: heading
-    - kind: checklist
-      items[2]{text,checked}:
-        原稿を直す,true
-        図を足す,false
-    - kind: card
-      title: 締め切り
-      text: 金曜の17時
-      tone: warning
+frames:
+  title: 枠と部品の見本
+  guide: true
+  frames[8]:
+    - label: 付箋
+      note: note は題の帯も theme もない。card は tone で色が変わる。
+      ui-mock:
+        chrome: note
+        parts[3]:
+          - kind: text
+            text: 今日やること
+            look: heading
+          - kind: checklist
+            items[2]{text,checked}:
+              原稿を直す,true
+              図を足す,false
+          - kind: card
+            title: 締め切り
+            text: 金曜の17時
+            tone: warning
+    - label: スマホ
+      note: タブ・一覧の行・お知らせ・下のナビ。
+      ui-mock:
+        chrome: phone
+        window_title: 受信箱
+        parts[4]:
+          - kind: tabs
+            items[3]: すべて,未読,重要
+            selected: 2
+          - kind: rows
+            items[3]{text,icon,note}:
+              見積もりの件,田,"10:24"
+              来週の打ち合わせ,佐,昨日
+              請求書を送りました,,12/20
+          - kind: toast
+            text: 1件をアーカイブしました
+            tone: success
+            icon: ✓
+          - kind: nav
+            items[3]{label,icon}:
+              ホーム,🏠
+              検索,🔍
+              設定,⚙
+            selected: 1
+    - label: ブラウザ
+      note: 現在地・メニュー・数字・表（1行目が見出し）・ページ送り。
+      ui-mock:
+        chrome: browser
+        window_title: example.com/dashboard
+        parts[5]:
+          - kind: breadcrumb
+            items[3]: ホーム,レポート,12月
+          - kind: menu
+            items[3]: 今月,先月,1年
+            selected: 1
+          - kind: stats
+            items[3]{label,value}:
+              記事,"12"
+              閲覧,"1,240"
+              反応,"87"
+          - kind: table
+            rows[3]:
+              - [3]: 記事,閲覧,反応
+              - [3]: TOON の書き方,"420","31"
+              - [3]: 枠と影,"310","22"
+          - kind: pagination
+            count: 5
+            selected: 2
+    - label: ダイアログ
+      note: 手順・入力欄（invalid でエラー）・選択肢・進み具合。
+      ui-mock:
+        chrome: dialog
+        window_title: アカウントを作る
+        parts[6]:
+          - kind: stepper
+            items[3]: 入力,確認,完了
+            selected: 2
+          - kind: field
+            label: 名前
+            text: みょん
+          - kind: field
+            label: メール
+            text: myon@example
+            note: 形式が正しくありません
+            invalid: true
+          - kind: radio
+            items[2]: 個人,チーム
+            selected: 1
+          - kind: progress
+            text: 入力の進み具合
+            value: 60
+          - kind: buttons
+            items[2]{label,tone,mark}:
+              戻る,neutral,
+              次へ,accent,cursor
+    - label: 設定
+      note: スイッチ・スライダー・区切り・折りたたみ・評価。
+      ui-mock:
+        chrome: window
+        window_title: 設定
+        parts[6]:
+          - kind: toggle
+            text: 通知を受け取る
+            on: true
+          - kind: toggle
+            text: 暗いテーマ
+          - kind: slider
+            text: 文字の大きさ
+            value: 40
+          - kind: divider
+            text: くわしい設定
+          - kind: accordion
+            items[2]{text,open}:
+              プライバシー,true
+              データの書き出し,false
+          - kind: rating
+            value: 4
+            text: このアプリの評価
+    - label: 操作パネル
+      note: art は 🖼 の代わりの4文字まで（웃 は棒人間に見える）。muted は注記。
+      ui-mock:
+        chrome: plain
+        parts[6]:
+          - kind: image
+            art: 웃웃웃
+          - kind: text
+            text: 棒人間の構成プレビュー
+            look: muted
+          - kind: segments
+            items[3]: 発光,カラー,白黒
+            selected: 1
+          - kind: select
+            text: 姿勢
+            items[2]: 歩行,眼鏡
+          - kind: slider
+            text: Seed
+            value: 21
+          - kind: buttons
+            items[2]{label}:
+              🔀 配色変更
+              ⧉ 生成条件をコピー
+    - label: カードの列
+      note: columns は1〜4（省くと2）。thumb の handheld で絵が小さな携帯機になる。
+      ui-mock:
+        chrome: plain
+        parts[1]:
+          - kind: gallery
+            columns: 2
+            thumb: handheld
+            items[4]{title,note,art,tone}:
+              320 px,modern,웃웃웃,accent
+              1280 px,modern,웃웃웃,accent
+              320 px,github-like,웃웃웃,neutral
+              1280 px,github-like,웃웃웃,neutral
+    - label: 観測メモ
+      note: カード・文字の絵・浮いたボタン・アイコンだけのナビ。波形は文字で描いた模式で、測定の結果ではない。
+      ui-mock:
+        chrome: phone
+        parts[5]:
+          - kind: appbar
+            title: 観測メモ
+            leading: ☰
+            actions[1]: ⋯
+          - kind: card
+            title: 記録 A
+            text: 輝度波形を比較する
+            note: 合成例・未検証
+            action: 詳細
+          - kind: canvas
+            text: 模式的な波形
+            tone: accent
+            lines[2]: ╭─╮    ╭──╮,╯ ╰────╯  ╰─
+          - kind: fab
+            icon: ＋
+            label: 記録を追加
+            tone: accent
+          - kind: nav
+            items[3]{icon}:
+              🏠
+              📊
+              ⚙
+            selected: 2
 ```
 
-よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試すための下書きで、全体が1枚の絵です（押せません）。押せる本物は、下の `blocks` の「絵と本物」の表にあります。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
-  title: スマホの一覧画面
-  chrome: phone
-  window_title: 受信箱
-  parts[4]:
-    - kind: tabs
-      items[3]: すべて,未読,重要
+  title: 歩行姿勢のプレビュー
+  chrome: handheld
+  parts[2]:
+    - kind: image
+      text: 歩行・行進・全力走（位相 0.3）
+      lines[9]:
+        - [6]: 0,0,-0.24,0.97,0.25,1.84
+        - [6]: 0.73,0.1,0.08,0.86,0.25,1.84
+        - [4]: 0.25,1.84,0.32,2.44
+        - [6]: 1.8,0,1.59,0.98,1.98,1.9
+        - [6]: 2.32,0.78,1.37,1.11,1.98,1.9
+        - [4]: 1.98,1.9,1.98,2.5
+        - [6]: 3.6,0,3.13,0.88,4.06,1.24
+        - [6]: 4.93,0.32,3.93,0.25,4.06,1.24
+        - [4]: 4.06,1.24,4.57,1.56
+      faces[3]:
+        - [3]: 0.35,2.66,0.3
+        - [3]: 1.98,2.72,0.3
+        - [3]: 4.76,1.68,0.3
+      face_wear[3]: look-happy,glasses,hat-left
+      face_colors:
+        head: "#93c5fd"
+        hat: "#065f46"
+    - kind: segments
+      items[2]: 発光,カラー
       selected: 2
-    - kind: rows
-      items[3]{text,icon,note}:
-        見積もりの件,田,"10:24"
-        来週の打ち合わせ,佐,昨日
-        請求書を送りました,,12/20
-    - kind: toast
-      text: 1件をアーカイブしました
-      tone: success
-      icon: ✓
-    - kind: nav
-      items[3]{label,icon}:
-        ホーム,🏠
-        検索,🔍
-        設定,⚙
-      selected: 1
 ```
-
-
 #### 会話状態とアバター選択のUI設計候補
 
 この節は架空の画面によるデザイン候補です。実際の会話・アバター画像・設定情報は使いません。上部に状態をまとめる型と、名前の下に小さな状態チップを置く型を、既存のアプリバー・チップ・入力欄・3項目ナビ・独立した資料操作で比べます。アプリバーのアバターは記号による略図で、入力中はナビと資料操作を隠します。チップの位置やボタンの輪郭も模式的な見本であり、実際の操作・端末のキーボードではありません。
@@ -2494,77 +2747,68 @@ frames:
 
 このコマ送りは手引きの見本です。実際の画面に接続する場合は、既存の処理状態・資料取得・成功・失敗・停止の通知を使い、アバターの前景線だけを切り替えます。モデルの推論速度や進捗率をこの絵から推定しません。
 
-アバター設定の候補では、顔のある輪郭に加えて顔のない球体や輪つき球も選べるようにします。サムネイルは配置を示す記号です。生成・アップロード・初期値に戻す・保存を実行する部品ではなく、画像を開いたり設定を保存したりもしません。
+輪郭と配色は、実物の `face` を切り替えて選べます。目と口は同じまま、輪郭だけ・色だけが変わります。選んだ顔を保存したり、画像を生成・アップロードしたりはしません。
 
 ```toon
-ui-mock:
-  title: アバター設定の構想
-  chrome: phone
-  theme: dark
-  parts[8]:
-    - kind: appbar
-      title: アバター設定
-      leading: ←
-      actions[1]: 完了
-    - kind: tabs
-      items[3]: 既定,生成,アップロード
-      selected: 1
-    - kind: image
-      text: 選択中：顔のない球体
-      dots[1]:
-        - [3]: 0,0,1
-    - kind: gallery
-      columns: 3
-      items[6]{title,art,tone}:
-        丸,○,neutral
-        雲,☁,neutral
-        花,✿,neutral
-        四角,□,neutral
-        三角,△,neutral
-        ひし形,◇,neutral
-    - kind: gallery
-      columns: 3
-      items[5]{title,art,tone}:
-        ハート,♡,neutral
-        しずく,♧,neutral
-        もこもこ,❋,neutral
-        球体,●,accent
-        輪つき球,◉,neutral
-    - kind: gallery
-      columns: 3
-      items[6]{title,art,tone}:
-        青,🟦,accent
-        紫,🟪,neutral
-        緑,🟩,neutral
-        橙,🟧,neutral
-        黄,🟨,neutral
-        銀,⬜,neutral
-    - kind: buttons
-      items[2]{label,tone}:
-        初期値に戻す,neutral
-        保存,accent
-    - kind: text
-      text: 選択項目と色は見本。生成やアップロードはしない。
-      look: muted
-```
-
-色は球体にも顔付きの形にも共通の候補にします。次は既存の `grid` の色定義です（画面の絵文字の色とは別の指定）。
-
-```toon
-grid:
-  title: アバターの配色候補
-  matrix[2]:
-    - [3]: 0,1,2
-    - [3]: 3,4,5
-  items[6]{value,char,label,color}:
-    0,B,青,"#93c5fd"
-    1,P,紫,"#c4b5fd"
-    2,G,緑,"#86efac"
-    3,O,橙,"#fdba74"
-    4,Y,黄,"#fde68a"
-    5,S,銀,"#cbd5e1"
-  cell_style: blocks
-  show_labels: true
+blocks[1]:
+  - type: tabs
+    look: segments
+    tabs[2]:
+      - label: 輪郭
+        blocks[1]:
+          - type: gallery
+            label: 輪郭の候補
+            items[9]:
+              - title: 丸
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#93c5fd"
+              - title: 雲
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,cloud,solid,dots,none,none,"#93c5fd"
+              - title: 花
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,flower,solid,dots,none,none,"#93c5fd"
+              - title: 四角
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,square,solid,dots,none,none,"#93c5fd"
+              - title: 三角
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,triangle,solid,dots,none,none,"#93c5fd"
+              - title: ひし形
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,diamond,solid,dots,none,none,"#93c5fd"
+              - title: ハート
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,heart,solid,dots,none,none,"#93c5fd"
+              - title: しずく
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,drop,solid,dots,none,none,"#93c5fd"
+              - title: もこもこ
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,blob,solid,dots,none,none,"#93c5fd"
+      - label: 配色
+        blocks[1]:
+          - type: gallery
+            label: 配色の候補
+            items[6]:
+              - title: 青
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#93c5fd"
+              - title: 紫
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#c4b5fd"
+              - title: 緑
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#86efac"
+              - title: 橙
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#fdba74"
+              - title: 黄
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#fde68a"
+              - title: 銀
+                blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
+                  face,round,solid,dots,none,none,"#cbd5e1"
 ```
 
 顔がない形は `scene` の楕円で描けます。こちらは同じ青の球体・輪つき球の静止見本です。目や口を重ねず、球の形状と輪はそれぞれ独立したレイヤーにしています。
@@ -2641,15 +2885,6 @@ scene:
       text: 輪つき球
       fontSize: 15
       fill: "#e5e7eb"
-```
-
-顔付きの輪郭も既存の `face` で描けます。同じ青、同じ目、同じ口の条件で輪郭だけを変えた3つの例です。全輪郭と表情・小物の書き方は後の丸顔の項を参照してください。
-
-```toon
-blocks[3]{type,shape,style,eyes,mouth,cheeks,colors{head},size,label}:
-  face,blob,solid,dots,none,none,"#93c5fd",64,もこもこ
-  face,cloud,solid,dots,none,none,"#93c5fd",64,雲
-  face,diamond,solid,dots,none,none,"#93c5fd",64,ひし形
 ```
 
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
@@ -2820,171 +3055,113 @@ frames:
       note: キーボードを閉じても同じ実行中の表示・停止を残す。下部ナビは図としてだけ描く。
 ```
 
-動画の見本は同じ枠の中に映像・再生位置・コメント欄を置きます。返信の所属は矢印と本文で明示した簡略図です。実際の返信ツリー、動画や音声、時刻リンクはこのモックでは実装しません。
+動画とコメント欄は、絵でなく本物の部品で組めます。枠は `screen`、映像の代わりは再生位置の `progress`、返信のつながりは `bubbles` です。「動画」と「コメント」を押すと入れ替わります。動画や音声の再生、返信の投稿、時刻リンクは付きません。
 
 ```toon
-ui-mock:
-  title: 動画と返信コメントの見本
-  chrome: phone
-  window_title: 🎬 学習動画
-  parts[8]:
-    - kind: image
-      art: ▶
-      text: 架空の解説動画
-    - kind: slider
-      value: 65
-      text: 03:15 / 05:00
-    - kind: buttons
-      items[3]{label,tone}:
-        ⏮,neutral
-        ▶,accent
-        ⏭,neutral
-    - kind: divider
-      text: コメント ✕
-    - kind: segments
-      items[2]: 人気順,新着順
-      selected: 1
-    - kind: rows
-      items[2]{text,icon,note}:
-        "03:10 図の意味が分かりました",👤,親コメント
-        ↳ 軸の単位を確認するとよいですね,👤,上のコメントへの返信
-    - kind: chip
-      text: 👍 4　💬 1
-    - kind: input
-      icon: ＋
-      text: コメントを書く
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎬 学習動画（架空）
+    blocks[1]:
+      - type: tabs
+        look: segments
+        tabs[2]:
+          - label: 🎬 動画
+            blocks[2]:
+              - type: progress
+                label: 03:15 / 05:00
+                value: 195
+                maximum: 300
+              - type: text
+                text: 👍 4　💬 1
+                muted: true
+          - label: 💬 コメント
+            blocks[1]:
+              - type: bubbles
+                items[2]{who,text,side,reaction}:
+                  "👤 03:10",図の意味が分かりました,,👍
+                  ↳ 上のコメントへの返信,軸の単位を確認するとよいですね,right,
 ```
 
 #### 科学・編集工房の設計例
 
-次の図は既存のTOONで描く構想例で、実稼働の画面、計算結果、外部サービスの実装状況を保証するものではない。図中の入力・再生・コピーなどは操作できない。棒人間の姿勢・丸顔・配色の例は後述の「歩行姿勢のプレビュー」と同じ座標線画を使う。
+次の図は既存のTOONで描く構想例で、計算結果や外部サービスの実装状況を保証するものではありません。押せる部品は、書いてある見出しやページへ移るか、その場の表示が変わるだけです。
 
-計算や取得を共通化する前後は、`diagram` の同じ分岐を並べると担当処理の数を比較できる。RGBから輝度への変換や投影の数学的正しさは別途検証する。
-
-```toon
-diagram:
-  title: 変更前・投影別に輝度計算する模式図
-  layout: cards
-  connections: lines
-  appearance: tinted
-  nodes[7]{id,label,tone}:
-    rgb,元画像,info
-    a,輝度計算,danger
-    b,輝度計算,danger
-    c,輝度計算,danger
-    scan,走査線,info
-    region,領域投影,info
-    angles,多角度投影,info
-  rows[3]:
-    - [1]: rgb
-    - [3]: a,b,c
-    - [3]: scan,region,angles
-  edges[6]{source,target}:
-    rgb,a
-    rgb,b
-    rgb,c
-    a,scan
-    b,region
-    c,angles
-```
+計算や取得を共通化する前後は、`diagram` の同じ分岐を切り替えて、担当処理の数を比べられます。RGBから輝度への変換や投影の数学的正しさは別途検証します。
 
 ```toon
-diagram:
-  title: 変更後・共通輝度を投影へ渡す模式図
-  layout: cards
-  connections: lines
-  appearance: tinted
-  nodes[5]{id,label,tone}:
-    rgb,元画像,info
-    luma,共通輝度波形,success
-    scan,走査線,info
-    region,領域投影,info
-    angles,多角度投影,info
-  rows[3]:
-    - [1]: rgb
-    - [1]: luma
-    - [3]: scan,region,angles
-  edges[4]{source,target}:
-    rgb,luma
-    luma,scan
-    luma,region
-    luma,angles
+frames:
+  title: 輝度計算を1つにまとめる前と後（模式図）
+  guide: true
+  frames[2]:
+    - label: 変更前
+      note: 投影別に輝度を計算する。
+      diagram:
+        layout: cards
+        connections: lines
+        appearance: tinted
+        nodes[7]{id,label,tone}:
+          rgb,元画像,info
+          a,輝度計算,danger
+          b,輝度計算,danger
+          c,輝度計算,danger
+          scan,走査線,info
+          region,領域投影,info
+          angles,多角度投影,info
+        rows[3]:
+          - [1]: rgb
+          - [3]: a,b,c
+          - [3]: scan,region,angles
+        edges[6]{source,target}:
+          rgb,a
+          rgb,b
+          rgb,c
+          a,scan
+          b,region
+          c,angles
+    - label: 変更後
+      note: 共通の輝度を投影へ渡す。
+      diagram:
+        layout: cards
+        connections: lines
+        appearance: tinted
+        nodes[5]{id,label,tone}:
+          rgb,元画像,info
+          luma,共通輝度波形,success
+          scan,走査線,info
+          region,領域投影,info
+          angles,多角度投影,info
+        rows[3]:
+          - [1]: rgb
+          - [1]: luma
+          - [3]: scan,region,angles
+        edges[4]{source,target}:
+          rgb,luma
+          luma,scan
+          luma,region
+          luma,angles
 ```
 
-波形と入力パネルの見取り図。折れ線の値は描画確認用の架空の無音データであり、音声や周波数の実測・合成ではない。キーや位相・振幅の表示だけを試す。
+分野から解説を選ぶ形は、絵でなく本物の `filter` で置けます。分野を1つ選ぶと、その分野の行だけが残ります（`one: true`）。行を押すと、その文書がこの画面で開きます。実験の計算は [🪄 シミュレーション工房](#simulation)、鍵盤で音を鳴らすのは [🎵 音楽工房](#listen-compose) です。
 
 ```toon
-ui-mock:
-  title: 波形と入力パネルの見本
-  chrome: plain
-  parts[9]:
-    - kind: buttons
-      items[3]{label,tone}:
-        音 OFF,neutral
-        保持,accent
-        リセット,neutral
-    - kind: image
-      text: 無音の波形模式図
-      lines[2]:
-        - [18]: 0,0,1,1,2,-1,3,2,4,-2,5,1,6,-1,7,2,8,0
-        - [18]: 0,0,1,0.4,2,-0.4,3,0.4,4,-0.4,5,0.4,6,-0.4,7,0.4,8,0
-    - kind: divider
-      text: キー入力（見本）
-    - kind: buttons
-      items[3]{label,tone}:
-        Q,neutral
-        W,neutral
-        E,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        A,neutral
-        S,accent
-        D,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        Z,neutral
-        X,neutral
-        C,neutral
-    - kind: divider
-      text: 位相・振幅
-    - kind: slider
-      text: 位相 50%
-      value: 50
-    - kind: slider
-      text: 振幅 50%
-      value: 50
+blocks[1]:
+  - type: filter
+    label: 分野から文書を選ぶ
+    one: true
+    tags[5]: 🔬 科学,🤖 AI,🔧 開発,📄 書類,🎬 演出
+    items[8]{icon,text,note,tags,href}:
+      ⚗️,化学と物理の代表的な式,式と成立条件を確かめる,🔬 科学,"#better-than-word?edit=chemistry-physics-formulas"
+      🤖,AI エージェントの設計パターン,効果の名前で頼む型,🤖 AI,"#better-than-word?edit=ai-agent-design-patterns"
+      📖,エージェント開発の用語集,頻出の12語,🤖 AI,"#better-than-word?edit=agent-terms-glossary"
+      🧭,エージェント運用パターン12,カード盤と早見表,🤖 AI,"#better-than-word?edit=agent-pattern-sheet"
+      💣,AI開発の公開前チェック 12,GitHub へ出す前に見直す,🤖 AI|🔧 開発,"#better-than-word?edit=pre-publish-landmines"
+      🌿,Git の合流と巻き戻し,5つの合流を図で比べる,🔧 開発,"#better-than-word?edit=git-merge-strategies"
+      📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
+      💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
 ```
 
-シミュレーションのカテゴリ→実験→条件と観測の粒度を示す。実際の工房では原稿の `library` の分野から既存の実験と解説を開ける。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
-
-```toon
-ui-mock:
-  title: シミュレーションのカテゴリ選択案
-  chrome: plain
-  parts[5]:
-    - kind: buttons
-      items[3]{label,tone}:
-        🌊 物理,accent
-        🧪 化学,neutral
-        🧬 生命,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        🏦 経済,neutral
-        🧠 情報,neutral
-        🎲 確率,neutral
-    - kind: divider
-      text: 物理の実験候補
-    - kind: rows
-      items[3]{text,note}:
-        流体・水循環,▶
-        ばね・振子・力学,▶
-        波動・熱伝導,▶
-    - kind: text
-      text: 計算担当の候補：FFSS・SSIS
-      look: muted
-```
-
-水槽の液面を配置する見本は標準の `scene` レイヤーで描く。数値は水位の実測ではない。矢印と液面に続く共通の操作・観測パネルは別のUIモックで表す。
+水槽の液面は標準の `scene` レイヤーで描けます。水位は実測ではありません。
 
 ```toon
 scene:
@@ -3093,35 +3270,9 @@ scene:
       fill: "#172554"
 ```
 
-```toon
-ui-mock:
-  title: シミュレーション共通操作案
-  chrome: plain
-  parts[5]:
-    - kind: buttons
-      items[3]{label,tone}:
-        📂 開く,neutral
-        💾 保存,neutral
-        ↩ 戻す,neutral
-    - kind: buttons
-      items[3]{label,tone}:
-        ▶ 再生,accent
-        Ⅱ 停止,neutral
-        ⏭ 次へ,neutral
-    - kind: segments
-      items[4]: 2D,3D,履歴,文書
-      selected: 1
-    - kind: rows
-      items[3]{text,note}:
-        実験条件,パラメータ
-        観測結果,保存則・解析解との差
-        提供元,計算と描画
-    - kind: text
-      text: 時間のない実験には再生を置かない
-      look: muted
-```
+時間のない実験には再生を置きません。観測結果には、保存則や解析解との差を添えます。
 
-ボトルネックの模式図。初期滞留0台、14秒間に流入6台/秒・通過上限4台/秒を一定と仮定した単純な収支例。流入84台、流出56台、滞留28台、通過率約67%で、台数保存は84 = 56 + 28。実交通の観測値ではない。
+ボトルネックの模式図です。初期滞留0台、14秒間に流入6台/秒・通過上限4台/秒を一定と仮定した単純な収支例で、実交通の観測値ではありません。図の下の数字は `blocks` です。
 
 ```toon
 diagram:
@@ -3141,305 +3292,23 @@ diagram:
 ```
 
 ```toon
-ui-mock:
-  title: 流入と通過上限の観測パネル
-  chrome: plain
-  parts[5]:
-    - kind: slider
-      text: 流入 6台/秒（上限10）
-      value: 60
-    - kind: slider
-      text: 通過上限 4台/秒（上限10）
-      value: 40
-    - kind: stats
-      items[3]{label,value}:
-        滞留,28台
-        通過率,約67%
-        状態,滞留あり
-    - kind: chip
-      text: 台数保存 84 = 56 + 28
-    - kind: text
-      text: 14秒後・初期滞留0台・一定流入の模式値
-      look: muted
-```
-
-画像工房のレイヤーと選択を説明する見本。標準の座標図を作り、選択枠は破線ではなく枠線・四隅で簡略表示する。実際のキャンバスの編集機能とは別である。
-
-```toon
-ui-mock:
-  title: 画像編集の選択と共通操作案
-  chrome: window
-  window_title: 画像工房
-  parts[5]:
-    - kind: buttons
-      items[3]{label,tone}:
-        📂 開く,neutral
-        💾 保存,neutral
-        📋 コピー,neutral
-    - kind: image
-      text: 風景のレイヤーと選択枠（線画）
-      lines[4]:
-        - [6]: 0,0,3,3,6,0
-        - [6]: 3,0,7,2,10,0
-        - [10]: 0.5,0.5,0.5,3.5,5.5,3.5,5.5,0.5,0.5,0.5
-        - [4]: 0,0,10,0
-      dots[5]:
-        - [3]: 8,3,0.4
-        - [3]: 0.5,0.5,0.08
-        - [3]: 0.5,3.5,0.08
-        - [3]: 5.5,3.5,0.08
-        - [3]: 5.5,0.5,0.08
-    - kind: buttons
-      items[3]{label,tone}:
-        T 文字,neutral
-        図形,neutral
-        画像,neutral
-    - kind: rows
-      items[2]{text,note}:
-        選択中の図形,上のレイヤー
-        背景,下のレイヤー
-    - kind: buttons
-      items[2]{label,tone}:
-        ↩ 元に戻す,neutral
-        重ね順,accent
-```
-
-成果物ごとの共通メニュー切り替えは `menu` で候補を示し、選択後の対応形式を一覧にする。追加候補も含むデザイン案で、すべての形式が現行で使えるという意味ではない。
-
-```toon
-ui-mock:
-  title: 共通ヘッダー・成果物メニュー案
-  chrome: window
-  window_title: 共通ヘッダー
-  parts[4]:
-    - kind: menu
-      items[5]: 📝 文書生成,🖼 画像・スライド,🎞 動画・GIF,🎵 音楽,⚙ サイト設定
-      selected: 2
-    - kind: divider
-      text: 画像の入出力候補
-    - kind: rows
-      items[3]{text,note}:
-        開く,画像・編集原稿
-        保存,PNG・SVG・TOON
-        コピー,画像・Base64
-    - kind: text
-      text: 選択した成果物に必要な操作だけを表示する構想
-      look: muted
-```
-
-
-`chrome: browser` はアドレス欄つきのブラウザです。現在地（`breadcrumb`）、数値のタイル（`stats`）、表（`table`、1行目が見出し）、ページ送り（`pagination`）の例です。
-
-```toon
-ui-mock:
-  title: ブラウザのダッシュボード
-  chrome: browser
-  window_title: example.com/dashboard
-  parts[4]:
-    - kind: breadcrumb
-      items[3]: ホーム,レポート,12月
-    - kind: stats
-      items[3]{label,value}:
-        記事,"12"
-        閲覧,"1,240"
-        反応,"87"
-    - kind: table
-      rows[3]:
-        - [3]: 記事,閲覧,反応
-        - [3]: TOON の書き方,"420","31"
-        - [3]: 枠と影,"310","22"
-    - kind: pagination
-      count: 5
-      selected: 2
-```
-
-`chrome: dialog` は浮いたダイアログです。手順（`stepper`）、ラベルつきの入力欄（`field`、`invalid: true` でエラーの見た目）、選択肢（`radio`）、進み具合（`progress`）の例です。
-
-```toon
-ui-mock:
-  title: 登録のダイアログ
-  chrome: dialog
-  window_title: アカウントを作る
-  parts[6]:
-    - kind: stepper
-      items[3]: 入力,確認,完了
-      selected: 2
-    - kind: field
-      label: 名前
-      text: みょん
-    - kind: field
-      label: メール
-      text: myon@example
-      note: 形式が正しくありません
-      invalid: true
-    - kind: radio
-      items[2]: 個人,チーム
-      selected: 1
-    - kind: progress
-      text: 入力の進み具合
-      value: 60
-    - kind: buttons
-      items[2]{label,tone,mark}:
-        戻る,neutral,
-        次へ,accent,cursor
-```
-
-設定の画面の例です。スイッチ（`toggle`）、スライダー（`slider`）、区切り（`divider`）、折りたたみ（`accordion`）、評価（`rating`）を使っています。
-
-```toon
-ui-mock:
-  title: 設定の画面
-  window_title: 設定
-  parts[6]:
-    - kind: toggle
-      text: 通知を受け取る
-      on: true
-    - kind: toggle
-      text: 暗いテーマ
-    - kind: slider
-      text: 文字の大きさ
-      value: 40
-    - kind: divider
-      text: くわしい設定
-    - kind: accordion
-      items[2]{text,open}:
-        プライバシー,true
-        データの書き出し,false
-    - kind: rating
-      value: 4
-      text: このアプリの評価
-```
-
-絵のプレビューに操作パネルを付けた形です。`image` の `art` には、🖼 の代わりに出す文字を 4 文字まで書けます（`웃` は棒人間に見える文字です）。`text` の `look: muted` は注記、`segments` は切り替えボタン、`select` はラベルの後ろに閉じたプルダウンを並べます。
-
-```toon
-ui-mock:
-  title: 棒人間のプレビューと操作パネル
-  chrome: plain
-  parts[6]:
-    - kind: image
-      art: 웃웃웃
-    - kind: text
-      text: 棒人間の構成プレビュー（標準 SVG による試作）
-      look: muted
-    - kind: segments
-      items[3]: 発光,カラー,白黒
-      selected: 1
-    - kind: select
-      text: 姿勢
-      items[2]: 歩行,眼鏡
-    - kind: slider
-      text: Seed
-      value: 21
-    - kind: buttons
-      items[2]{label}:
-        🔀 配色変更
-        ⧉ 生成条件をコピー
-```
-
-検証する組み合わせをカードで並べる形です。`gallery` はサムネイル・題・補足のカードを `columns` 列（1〜4、省くと 2）に並べ、`thumb: handheld` でサムネイルが小さな携帯機になります。`text` の `look: heading` は見出しです。
-
-```toon
-ui-mock:
-  title: 実ブラウザでの検証対象
-  chrome: plain
-  parts[4]:
-    - kind: text
-      text: 実ブラウザでの検証対象
-      look: heading
-    - kind: gallery
-      thumb: handheld
-      items[4]{title,note,art,tone}:
-        320 px,modern・検証待ち,웃웃웃,accent
-        1280 px,modern・検証待ち,웃웃웃,accent
-        320 px,github-like・検証待ち,웃웃웃,neutral
-        1280 px,github-like・検証待ち,웃웃웃,neutral
-    - kind: text
-      text: 検証構成のイメージ。実際の CI スクリーンショットではない。
-      look: muted
-    - kind: table
-      rows[3]:
-        - [2]: 検証項目,試験の登録
-        - [2]: 携帯機型・標準型,済み
-        - [2]: タッチ・キーボード・方向キー,済み
-```
-
-カード（`card`）、文字キャンバス（`canvas`）、浮動ボタン（`fab`）を組み合わせると、実験の観測メモも1枚のモックとして試せます。ここでの波形は模式的な文字列で、計算や測定の結果ではありません。下部ナビの項目はアイコンだけでも書けます。
-
-```toon
-ui-mock:
-  title: 観測メモの画面
-  chrome: phone
-  parts[5]:
-    - kind: appbar
-      title: 観測メモ
-      leading: ☰
-      actions[1]: ⋯
-    - kind: card
-      title: 記録 A
-      text: 輝度波形を比較する
-      note: 合成例・未検証
-      action: 詳細
-    - kind: canvas
-      text: 模式的な波形
-      tone: accent
-      lines[2]: ╭─╮    ╭──╮,╯ ╰────╯  ╰─
-    - kind: fab
-      icon: ＋
-      label: 記録を追加
-      tone: accent
-    - kind: nav
-      items[3]{icon}:
-        🏠
-        📊
-        ⚙
-      selected: 2
-```
-
-`chrome: handheld` にすると、モック全体が携帯機（左に方向キー、右に丸いキー）になります。
-
-```toon
-ui-mock:
-  title: 携帯機型の画面
-  chrome: handheld
-  parts[2]:
-    - kind: image
-      art: 웃웃웃
-    - kind: segments
-      items[2]: 発光,カラー
-      selected: 2
-```
-
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
-
-```toon
-ui-mock:
-  title: 歩行姿勢のプレビュー
-  chrome: handheld
-  parts[2]:
-    - kind: image
-      text: 歩行・行進・全力走（位相 0.3）
-      lines[9]:
-        - [6]: 0,0,-0.24,0.97,0.25,1.84
-        - [6]: 0.73,0.1,0.08,0.86,0.25,1.84
-        - [4]: 0.25,1.84,0.32,2.44
-        - [6]: 1.8,0,1.59,0.98,1.98,1.9
-        - [6]: 2.32,0.78,1.37,1.11,1.98,1.9
-        - [4]: 1.98,1.9,1.98,2.5
-        - [6]: 3.6,0,3.13,0.88,4.06,1.24
-        - [6]: 4.93,0.32,3.93,0.25,4.06,1.24
-        - [4]: 4.06,1.24,4.57,1.56
-      faces[3]:
-        - [3]: 0.35,2.66,0.3
-        - [3]: 1.98,2.72,0.3
-        - [3]: 4.76,1.68,0.3
-      face_wear[3]: look-happy,glasses,hat-left
-      face_colors:
-        head: "#93c5fd"
-        hat: "#065f46"
-    - kind: segments
-      items[2]: 発光,カラー
-      selected: 2
+blocks[4]:
+  - type: progress
+    label: 流入 6台/秒（上限10）
+    value: 6
+    maximum: 10
+  - type: progress
+    label: 通過上限 4台/秒（上限10）
+    value: 4
+    maximum: 10
+  - type: stats
+    items[3]:
+      - [3]: 滞留,28台,14秒後
+      - [3]: 通過率,約67%,56 ÷ 84
+      - [3]: 台数保存,84台,84 = 56 + 28
+  - type: badges
+    items[1]{text,status}:
+      滞留あり,fail
 ```
 
 #### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
@@ -4545,7 +4414,7 @@ frame:
 
 ```toon
 frame:
-  image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
+  image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAYAAABWKLW/AAAAFUlEQVR42mOQdE37D8MMUIYCMgeMARkBDv1WqP9eAAAAAElFTkSuQmCC"
   slice: 1
   repeat: stretch
   fill: true
@@ -4557,330 +4426,344 @@ frame:
 
 #### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
 
-```toon
-blocks[3]:
-  - type: heading
-    text: 今月の数字
-    level: 3
-  - type: stats
-    items[2]:
-      - [2]: 記事,12
-      - [2]: 閲覧,"1,240"
-  - type: kv
-    rows[2]:
-      - [2]: 更新日,2026-12-18
-      - [2]: 担当,Myon
-```
-
-`blocks` の `type` は、上の `heading`・`stats`・`kv` のほかに次のものがあります。`details`・`card`・`section` の中には、さらに `blocks` を置けます。
-
-```toon
-blocks[9]:
-  - type: text
-    text: 本文の段落です。
-  - type: text
-    text: 補足は muted で薄くします。
-    muted: true
-  - type: output
-    text: "$ python -m pytest\n3 passed"
-  - type: table
-    caption: 月別の本数
-    headers[2]: 月,本数
-    rows[2]:
-      - [2]: 4月,12
-      - [2]: 5月,18
-  - type: badges
-    items[3]:
-      - 下書き
-      - text: 合格
-        status: pass
-      - text: 不合格
-        status: fail
-  - type: links
-    items[1]{label,href}:
-      書き方の手引き,"#better-than-word?edit=handbook"
-  - type: revision
-    old: 12本
-    new: 18本
-  - type: details
-    summary: くわしく見る
-    blocks[1]:
-      - type: text
-        text: 折りたたみの中にも部品を置けます。
-  - type: card
-    title: カード
-    text: 見出しと本文をひとまとめにします。
-```
-
-サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。`wear` に身につけるものを書くと、書いた順に上へ重ねて描きます。選べるのは `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`heart` 💕・`monocle` 🧐・`bowtie` 🤵・`headphones` 🎧・`beret` 🧢・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀 です。頭にかぶるもの（`hat`・`cap`・`crown`・`ribbon`・`beret`）は、右上に小さく載ります。名前の後ろに `-left` を付けると左上、`-eyes` で目が隠れるように深くかぶり、`-full` で頭の上にフルサイズになります。`colors` は顔の部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色、`size` は幅（px）、`label` は絵の名前です。`shape` は輪郭（`round`・`blob`・`cloud`・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`style` は描き方（`flat`・`solid`・`kaomoji`）です。ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
-
-```toon
-blocks[7]:
-  - type: face
-    label: ふつうの顔
-  - type: face
-    wear[2]: glasses,hat
-    label: 案内役
-  - type: face
-    wear[1]: hat-left
-    label: 左上に載せる
-  - type: face
-    wear[1]: hat-eyes
-    label: 目深にかぶる
-  - type: face
-    wear[3]: glasses,brows,mustache
-    label: 変装
-  - type: face
-    wear[2]: sunglasses,cap
-    colors:
-      cap: "#be123c"
-    label: 休日
-  - type: face
-    wear[2]: crown-full,ribbon-left
-    colors:
-      head: "#93c5fd"
-    size: 128
-    label: 王さま
-```
-
-丸顔の表情は `expression` で選びます。`happy` 😄・`calm` 😌・`wink` 😉・`love` 😍・`star` 🤩・`sleepy` 😴・`surprised` 😲・`neutral` 😐・`sad` 🙁・`worried` 😟・`dizzy` 😵・`eyeroll` 🙄・`smirk` 😏・`tongue` 😜・`grimace` 😬・`silent` 😶・`zipped` 🤐・`cry` 😭・`kiss` 😘 があり、書かなければいつもの笑顔（`smile`）です。身につけるものや色とそのまま組み合わせられます。
-
-```toon
-blocks[8]:
-  - type: face
-    expression: happy
-    label: うれしい
-  - type: face
-    expression: wink
-    label: ウインク
-  - type: face
-    expression: love
-    label: 大好き
-  - type: face
-    expression: surprised
-    label: びっくり
-  - type: face
-    expression: sad
-    wear[1]: tear
-    label: かなしい
-  - type: face
-    expression: sleepy
-    wear[1]: mask
-    label: おやすみ
-  - type: face
-    expression: star
-    wear[2]: glasses,crown-left
-    colors:
-      head: "#93c5fd"
-    label: きらきら
-  - type: face
-    expression: smirk
-    wear[3]: brows,mustache,hat
-    label: にやり
-```
-
-目と口を別々に選ぶこともできます。`eyes` は `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`oval`・`x`・`up`・`side`・`hearts`・`stars`・`crying`、`mouth` は `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` です。`oval` は縦長の目で、色は `colors` の `eyes` です。頬は `cheeks` で、`round` がいつもの頬、`none` は頬を描きません。`expression` と一緒に書くと、その部分だけが入れ替わります。丸顔にない表情は、`emoji` に絵文字を1つ書けば文字のまま置けます（見た目は端末ごとに変わり、身につけるもの・色・表情は付けられません）。
-
-かつてのヘッダーの丸顔も、同じ `face` で置けます。水色の頭、縦長の目、口なし、頬なしです。 立体表示は `style: solid`、平面表示は `style: flat` です。
+`type` で種類を選んで並べます。`details`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。下は横に送って見る見本で、カードの題が `type` の名前です。
 
 ```toon
 blocks[1]:
-  - type: face
-    shape: blob
-    style: solid
-    eyes: oval
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#83deed"
-      eyes: "#172f40"
-    label: 旧い丸顔
+  - type: gallery
+    look: wide
+    label: 基本の部品
+    items[9]:
+      - title: heading・stats・kv
+        blocks[3]:
+          - type: heading
+            text: 今月の数字
+            level: 3
+          - type: stats
+            items[2]:
+              - [2]: 記事,12
+              - [2]: 閲覧,"1,240"
+          - type: kv
+            rows[2]:
+              - [2]: 更新日,2026-12-18
+              - [2]: 担当,Myon
+      - title: text
+        blocks[2]:
+          - type: text
+            text: 本文の段落です。
+          - type: text
+            text: 補足は muted で薄くします。
+            muted: true
+      - title: output
+        blocks[1]:
+          - type: output
+            text: "$ python -m pytest\n3 passed"
+      - title: table
+        blocks[1]:
+          - type: table
+            caption: 月別の本数
+            headers[2]: 月,本数
+            rows[2]:
+              - [2]: 4月,12
+              - [2]: 5月,18
+      - title: badges
+        blocks[1]:
+          - type: badges
+            items[3]:
+              - 下書き
+              - text: 合格
+                status: pass
+              - text: 不合格
+                status: fail
+      - title: links
+        blocks[1]:
+          - type: links
+            items[1]{label,href}:
+              書き方の手引き,"#better-than-word?edit=handbook"
+      - title: revision
+        blocks[1]:
+          - type: revision
+            old: 12本
+            new: 18本
+      - title: details
+        blocks[1]:
+          - type: details
+            summary: くわしく見る
+            blocks[1]:
+              - type: text
+                text: 折りたたみの中にも部品を置けます。
+      - title: card
+        blocks[1]:
+          - type: card
+            title: カード
+            text: 見出しと本文をひとまとめにします。
 ```
 
+サイトの丸顔（ヘッダーの 🫧 と同じ絵）は `face` で置けます。項目はどれも任意で、書かなければいつもの笑顔（`smile`）です。自由に組み合わせられ、ターミナルでは `😃👓🎩 案内役` のように絵文字で出ます。
+
+:::details 📋 顔の項目と選べるもの
+| 項目 | 選べるもの |
+| --- | --- |
+| `wear` | `glasses` 👓・`sunglasses` 🕶️・`brows`（眉）🤨・`mustache`（口ひげ）🥸・`beard`（あごひげ）🧔・`tear`（涙）💧・`sweat`（汗）💦・`mask` 😷・`heart` 💕・`monocle` 🧐・`bowtie` 🤵・`headphones` 🎧・`beret` 🧢・`hat` 🎩・`cap` 🧢・`crown` 👑・`ribbon` 🎀。書いた順に上へ重ねる |
+| └ かぶるもの | `hat`・`cap`・`crown`・`ribbon`・`beret` は右上に小さく載る。名前の後ろの `-left` で左上、`-eyes` で目深、`-full` で頭の上にフルサイズ |
+| `expression` | `happy` 😄・`calm` 😌・`wink` 😉・`love` 😍・`star` 🤩・`sleepy` 😴・`surprised` 😲・`neutral` 😐・`sad` 🙁・`worried` 😟・`dizzy` 😵・`eyeroll` 🙄・`smirk` 😏・`tongue` 😜・`grimace` 😬・`silent` 😶・`zipped` 🤐・`cry` 😭・`kiss` 😘 |
+| `eyes` | `open`・`happy`・`closed`・`wink`・`wide`・`dots`・`oval`（縦長）・`x`・`up`・`side`・`hearts`・`stars`・`crying` |
+| `mouth` | `smile`・`grin`・`flat`・`frown`・`open`・`small`・`wavy`・`smirk`・`tongue`・`teeth`・`zip`・`wail`・`kiss`・`none` |
+| `cheeks` | `round`（いつもの頬）・`none` |
+| `shape` | 輪郭: `round`・`blob`・`cloud`・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop` |
+| `style` | `flat`・`solid`（陰影・つや・足もとの影の付いた立体）・`kaomoji`（顔文字） |
+| `colors` | 部品（`head`・`cheeks`・`eyes`・`mouth`）と身につけたものの色。顔文字では `head` が地の色 |
+| `badge` | 右下に小さく添える絵文字1つ（💤・💬・🔔 など） |
+| `size`・`label` | 幅（px）・絵の名前 |
+| `emoji` | 丸顔にない表情を、絵文字1つのまま置く |
+:::
+
+`expression` と `eyes`・`mouth` を一緒に書くと、その部分だけが入れ替わります。`emoji` は端末ごとに見た目が変わり、身につけるもの・色・表情は付けられません。顔文字は目と口を1文字ずつ組み立てたもので、汗は `;`、涙は `｡`、ハートは後ろに付き、輪郭（`shape`）はありません。旧い丸顔は、かつてのヘッダーの顔です。
 
 ```toon
-blocks[4]:
-  - type: face
-    eyes: x
-    mouth: grin
-    label: 目がバツで笑う
-  - type: face
-    expression: happy
-    mouth: tongue
-    label: 笑って舌を出す
-  - type: face
-    eyes: up
-    mouth: wavy
-    wear[1]: sweat
-    label: 困った
-  - type: face
-    emoji: 🥳
-    label: お祝い
+blocks[1]:
+  - type: tabs
+    look: select
+    tabs[7]:
+      - label: 🎩 身につける
+        blocks[8]:
+          - type: face
+            label: ふつうの顔
+          - type: face
+            wear[2]: glasses,hat
+            label: 案内役
+          - type: face
+            wear[1]: hat-left
+            label: 左上に載せる
+          - type: face
+            wear[1]: hat-eyes
+            label: 目深にかぶる
+          - type: face
+            wear[3]: glasses,brows,mustache
+            label: 変装
+          - type: face
+            wear[2]: sunglasses,cap
+            colors:
+              cap: "#be123c"
+            label: 休日
+          - type: face
+            style: solid
+            expression: calm
+            wear[1]: headphones
+            colors:
+              head: "#f9a8d4"
+            label: ヘッドホン
+          - type: face
+            wear[2]: crown-full,ribbon-left
+            colors:
+              head: "#93c5fd"
+            size: 128
+            label: 王さま
+      - label: 😄 表情
+        blocks[8]:
+          - type: face
+            expression: happy
+            label: うれしい
+          - type: face
+            expression: wink
+            label: ウインク
+          - type: face
+            expression: love
+            label: 大好き
+          - type: face
+            expression: surprised
+            label: びっくり
+          - type: face
+            expression: sad
+            wear[1]: tear
+            label: かなしい
+          - type: face
+            expression: sleepy
+            wear[1]: mask
+            label: おやすみ
+          - type: face
+            expression: star
+            wear[2]: glasses,crown-left
+            colors:
+              head: "#93c5fd"
+            label: きらきら
+          - type: face
+            expression: smirk
+            wear[3]: brows,mustache,hat
+            label: にやり
+      - label: 👀 目と口
+        blocks[5]:
+          - type: face
+            eyes: x
+            mouth: grin
+            label: 目がバツで笑う
+          - type: face
+            expression: happy
+            mouth: tongue
+            label: 笑って舌を出す
+          - type: face
+            eyes: up
+            mouth: wavy
+            wear[1]: sweat
+            label: 困った
+          - type: face
+            shape: blob
+            style: solid
+            eyes: oval
+            mouth: none
+            cheeks: none
+            colors:
+              head: "#83deed"
+              eyes: "#172f40"
+            label: 旧い丸顔
+          - type: face
+            emoji: 🥳
+            label: お祝い
+      - label: 🔮 描き方
+        blocks[8]:
+          - type: face
+            style: solid
+            label: 立体
+          - type: face
+            style: solid
+            expression: love
+            label: 立体の大好き
+          - type: face
+            style: solid
+            expression: cry
+            colors:
+              head: "#93c5fd"
+            label: 立体の号泣
+          - type: face
+            style: solid
+            wear[2]: glasses,hat
+            label: 立体の案内役
+          - type: face
+            style: kaomoji
+            label: 顔文字
+          - type: face
+            style: kaomoji
+            expression: happy
+            wear[1]: sweat
+            label: 顔文字の冷や汗
+          - type: face
+            style: kaomoji
+            mood: 号泣
+            label: 顔文字の号泣
+          - type: face
+            style: kaomoji
+            mood: ファンサ
+            label: 顔文字のファンサ
+      - label: ☁️ 輪郭
+        blocks[7]:
+          - type: face
+            shape: blob
+            style: solid
+            eyes: dots
+            mouth: none
+            wear[2]: beret,monocle
+            colors:
+              head: "#fcd34d"
+            label: もこもこ
+          - type: face
+            shape: triangle
+            style: solid
+            eyes: closed
+            mouth: none
+            wear[2]: glasses,bowtie
+            label: 三角
+          - type: face
+            shape: heart
+            style: solid
+            mouth: none
+            wear[1]: sunglasses
+            colors:
+              head: "#c084fc"
+            label: ハート
+          - type: face
+            shape: flower
+            style: solid
+            eyes: dots
+            mouth: none
+            wear[1]: monocle
+            colors:
+              head: "#fb923c"
+            label: 花
+          - type: face
+            shape: drop
+            eyes: dots
+            wear[1]: beret-left
+            colors:
+              head: "#60a5fa"
+            label: しずく
+          - type: face
+            shape: diamond
+            wear[2]: sunglasses,bowtie
+            colors:
+              head: "#fef08a"
+            label: ひし形
+          - type: face
+            shape: cloud
+            style: solid
+            eyes: dots
+            mouth: none
+            colors:
+              head: "#e5e7eb"
+            label: 雲
+      - label: 💤 印を添える
+        blocks[4]:
+          - type: face
+            style: solid
+            expression: sleepy
+            badge: 💤
+            label: おやすみ中
+          - type: face
+            shape: cloud
+            style: solid
+            badge: 💬
+            colors:
+              head: "#bae6fd"
+            label: 横断チャット
+          - type: face
+            shape: heart
+            badge: 🔔
+            colors:
+              head: "#f9a8d4"
+            label: 通知あり
+          - type: face
+            style: kaomoji
+            expression: sleepy
+            badge: 💤
+            colors:
+              head: "#e0e7ff"
+              eyes: "#4338ca"
+            label: 顔文字のおやすみ
+      - label: 💭 気持ち
+        blocks[6]:
+          - type: face
+            mood: 悲しい
+            label: 悲しい
+          - type: face
+            mood: 号泣
+            label: 号泣
+          - type: face
+            mood: ファンサ
+            label: ファンサ
+          - type: face
+            mood: 冷や汗
+            label: 冷や汗
+          - type: face
+            mood: 変装
+            wear[1]: hat-left
+            label: 変装
+          - type: face
+            mood: お祝い
+            label: お祝い
 ```
 
-丸顔は `style` で描き方を変えられます。`solid` は立体（球に見える陰影・つや・足もとの影）、`kaomoji` は顔文字です。表情・身につけるもの・`emoji`・`mood` はそのまま使えます。顔文字は目と口を1文字ずつ組み立てたもので、汗は `;`、涙は `｡`、ハートは後ろに付きます。ターミナルでも同じ文字で出ます。色（`colors`）は立体にも顔文字にも使えます。顔文字では `head` が文字の後ろの地色、`eyes`・`mouth` がその文字の色です。
+気持ちや場面の言葉から顔を選ぶこともできます（上の 💭 気持ち）。`mood` に言葉を書くと、その言葉に結びついた顔が出ます。言葉は、ひらがな・カタカナの読み（「かなしい」）でも、送り仮名ちがい（「悲しみ」）でも引けます。丸顔で描ける顔（28 個）は丸顔で、まだ描けない顔は絵文字のまま出ます。同じ言葉が複数の顔にあるときは、最初の顔になります（「悲しい」は 🙁、もっと泣かせたいときは「号泣」で 😭）。描ける顔には `wear` や `colors` を足せます。
 
-```toon
-blocks[8]:
-  - type: face
-    style: solid
-    label: 立体
-  - type: face
-    style: solid
-    expression: love
-    label: 立体の大好き
-  - type: face
-    style: solid
-    expression: cry
-    colors:
-      head: "#93c5fd"
-    label: 立体の号泣
-  - type: face
-    style: solid
-    wear[2]: glasses,hat
-    label: 立体の案内役
-  - type: face
-    style: kaomoji
-    label: 顔文字
-  - type: face
-    style: kaomoji
-    expression: happy
-    wear[1]: sweat
-    label: 顔文字の冷や汗
-  - type: face
-    style: kaomoji
-    mood: 号泣
-    label: 顔文字の号泣
-  - type: face
-    style: kaomoji
-    mood: ファンサ
-    label: 顔文字のファンサ
-```
-
-輪郭は `shape` で変えられます（`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）。目・ほお・口の位置は同じで、周りの形だけが変わるので、表情・色・`style: solid`・身につけるものとそのまま組み合わせられます。小物にはモノクル（`monocle`）・蝶ネクタイ（`bowtie`）・ヘッドホン（`headphones`）・ベレー帽（`beret`。帽子と同じく `-left`・`-eyes`・`-full`）もあります。顔文字（`kaomoji`）には輪郭がありません。
-
-```toon
-blocks[8]:
-  - type: face
-    shape: blob
-    style: solid
-    eyes: dots
-    mouth: none
-    wear[2]: beret,monocle
-    colors:
-      head: "#fcd34d"
-    label: もこもこ
-  - type: face
-    shape: triangle
-    style: solid
-    eyes: closed
-    mouth: none
-    wear[2]: glasses,bowtie
-    label: 三角
-  - type: face
-    shape: heart
-    style: solid
-    mouth: none
-    wear[1]: sunglasses
-    colors:
-      head: "#c084fc"
-    label: ハート
-  - type: face
-    shape: flower
-    style: solid
-    eyes: dots
-    mouth: none
-    wear[1]: monocle
-    colors:
-      head: "#fb923c"
-    label: 花
-  - type: face
-    style: solid
-    expression: calm
-    wear[1]: headphones
-    colors:
-      head: "#f9a8d4"
-    label: ヘッドホン
-  - type: face
-    shape: drop
-    eyes: dots
-    wear[1]: beret-left
-    colors:
-      head: "#60a5fa"
-    label: しずく
-  - type: face
-    shape: diamond
-    wear[2]: sunglasses,bowtie
-    colors:
-      head: "#fef08a"
-    label: ひし形
-  - type: face
-    shape: cloud
-    style: solid
-    eyes: dots
-    mouth: none
-    colors:
-      head: "#e5e7eb"
-    label: 雲
-```
-
-`badge` に絵文字を1つ書くと、顔の右下に小さく添えられます（💤・💬・🔔 など）。どの描き方の顔にも付き、ターミナルでは顔の後ろに並びます。`face` の項目はどれも任意で、書かなければ何も変わりません。
-
-```toon
-blocks[4]:
-  - type: face
-    style: solid
-    expression: sleepy
-    badge: 💤
-    label: おやすみ中
-  - type: face
-    shape: cloud
-    style: solid
-    badge: 💬
-    colors:
-      head: "#bae6fd"
-    label: 横断チャット
-  - type: face
-    shape: heart
-    badge: 🔔
-    colors:
-      head: "#f9a8d4"
-    label: 通知あり
-  - type: face
-    style: kaomoji
-    expression: sleepy
-    badge: 💤
-    colors:
-      head: "#e0e7ff"
-      eyes: "#4338ca"
-    label: 顔文字のおやすみ
-```
-
-気持ちや場面の言葉から顔を選ぶこともできます。`mood` に言葉を書くと、その言葉に結びついた顔が出ます。言葉は、ひらがな・カタカナの読み（「かなしい」）でも、送り仮名ちがい（「悲しみ」）でも引けます。丸顔で描ける顔（28 個）は丸顔で、まだ描けない顔は絵文字のまま出ます。同じ言葉が複数の顔にあるときは、最初の顔になります（「悲しい」は 🙁、もっと泣かせたいときは「号泣」で 😭）。描ける顔には `wear` や `colors` を足せます。
-
-```toon
-blocks[6]:
-  - type: face
-    mood: 悲しい
-    label: 悲しい
-  - type: face
-    mood: 号泣
-    label: 号泣
-  - type: face
-    mood: ファンサ
-    label: ファンサ
-  - type: face
-    mood: 冷や汗
-    label: 冷や汗
-  - type: face
-    mood: 変装
-    wear[1]: hat-left
-    label: 変装
-  - type: face
-    mood: お祝い
-    label: お祝い
-```
-
+:::details 丸顔で描ける28の顔と言葉
 | 顔 | 感情 | 場面 |
 | --- | --- | --- |
 | 😃 | 笑顔 | あいさつ・こんにちは |
@@ -4911,9 +4794,11 @@ blocks[6]:
 | 🥸 | — | 変装・なりすまし・お忍び |
 | 🤠 | 陽気 | 冒険・西部 |
 | 🤴 | — | 王さま・優勝・一番 |
+:::
 
 ここまでが丸顔で描ける顔です。次の顔は、いまは絵文字のまま出ます。顔と言葉の対応は TaxOntOy の語彙表（`taxolib/emoji-moods.toon`）にあり、言葉は「感情」と「場面」に分けてあります。
 
+:::details 絵文字のまま出る顔と言葉
 | 顔 | 感情 | 場面 |
 | --- | --- | --- |
 | 🥳 | — | お祝い・誕生日・達成 |
@@ -4948,24 +4833,31 @@ blocks[6]:
 | 🫨 | — | 震える・激震・がくがく |
 | 🤪 | — | はちゃめちゃ・ふざけ・テンション高い |
 | 😺 | 上機嫌 | ねこ・にゃー |
+:::
 
 `ui-mock` で絵として試した形のうち、ページで役に立つものは本物の部品になりました。文字を選べ、読み上げられ、押せば動きます。
 
 | 絵（`ui-mock`） | 本物（`blocks` の `type`） | 押すと・書くと |
 | --- | --- | --- |
-| `tabs`・`segments` | `tabs`（つながった見た目は `look: segments`） | 中身が入れ替わる |
+| `tabs`・`segments`・`select` | `tabs`（つながった見た目は `look: segments`、プルダウンは `look: select`） | 中身が入れ替わる。タブが多いと1行のまま横に送る |
+| `toggle` | `switch` | オンの間は `blocks`、オフの間は `off` が出る |
+| `radio` | `filter`（1つだけ選ぶなら `one: true`） | 札を押すと、下の一覧がその `tags` の行だけになり、件数も変わる |
 | `accordion` | `accordion` | 開閉する。`one: true` なら開くのは1つだけ |
 | `checklist` | `checklist` | チェックが付き、数が変わる（保存はしない） |
-| `gallery` | `gallery` | 横に送る。`href` のカードはリンク |
+| `gallery` | `gallery` | 横に送る。`href` のカードはリンク。`blocks` を書くと中に本物の部品が入り、`look: wide` で読むための広いカードになる |
 | `rows` | `list` | `href` の行はリンク |
 | `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`） | 書いた先へ移る |
+| `nav` | `nav` | 見出しやページへ移る。`look: sticky` で上に残る（このページの上の帯） |
+| `menu` | `menu` | ボタンの横に行き先の一覧が開き、選ぶと移る |
+| `pagination` | `pager` | 続きものの前・次・上のページへ移る |
+| `input` | `search` | 書いた言葉を外の検索へ送り、新しいタブで開く |
 | `bubble`・`toast`・`chip` | `bubbles`・`notice`・`badges` | — |
 | `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
 | `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
 | `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
-| `statusbar`・`appbar`・`nav`・`menu`・`fab` | 絵のまま | ページには共通ヘッダーがある |
-| `input`・`field`・`select`・`radio`・`toggle`・`slider` | 絵のまま | 動かす相手が要る。道具のページは `params` |
-| `pagination`・`canvas`・`lines`・`chrome` の `handheld`・`note`・`plain` | 絵のまま | ページ送りは横に送れば足りる。ほかは説明のための絵 |
+| `statusbar`・`appbar`・`fab` | 絵のまま | ページには共通ヘッダーがある |
+| `field`・`slider` | 絵のまま | 書いた値を受け取る相手が要る。道具のページは `params` |
+| `canvas`・`lines`・`chrome` の `handheld`・`note`・`plain` | 絵のまま | 説明のための絵 |
 
 タブを押すと、種類ごとの実物が出ます。`look` は箱の見た目で、`clear`（透明）・`strong`（太枠）・`shadow`（影）を空白で区切って組み合わせます。
 
@@ -4973,44 +4865,81 @@ blocks[6]:
 blocks[1]:
   - type: tabs
     look: segments
-    tabs[6]:
+    tabs[7]:
       - label: ☑️ 選ぶ
         blocks[3]:
+          - type: switch
+            label: 🖥️ 端末での見え方
+            blocks[1]{type,text}:
+              output,済み ▕██████████████░░░░░░▏ 7 / 10
+            off[1]{type,label,value,maximum}:
+              progress,済み,7,10
+          - type: filter
+            label: 何を作る？
+            tags[3]: 📝 文書,🎨 絵,🔢 計算
+            items[5]{icon,text,tags,href}:
+              📄,PDF工房,📝 文書,"#pdf-studio"
+              📽️,画像・スライド工房,📝 文書|🎨 絵,"#slide-studio"
+              🧊,3D工房,🎨 絵,"#model-studio"
+              🧮,表作成工房,📝 文書|🔢 計算,"#simplex-cells"
+              📐,単位付き算出工房,🔢 計算,"#unit-studio"
           - type: checklist
             title: 原稿を直す
             items[3]{text,checked,note}:
               ✍️ で原稿を開く,true,
               件数を合わせる,,"[n]"
               仕上がりを見る,,⚠️ が出たら行を直す
+      - label: 📂 開く
+        blocks[3]:
           - type: accordion
             one: true
             items[2]{text,note,open}:
               件数が合わないと？,ブロックは描かれず、何行目が違うかが出ます。,true
               空のセルは？,items の空のセルは、その項目を書かなかったのと同じです。,
+          - type: menu
+            label: ☰ 工房へ
+            items[4]{icon,text,note,href}:
+              📝,文書生成工房,文章と図,"#better-than-word"
+              📽️,画像・スライド工房,絵とスライド,"#slide-studio"
+              🎬,動画・GIF工房,コマと書き出し,"#motion"
+              🎵,音楽工房,作曲,"#listen-compose"
           - type: dialog
             label: 💾 保存できる形
             title: 保存できる形
             note: Markdown・Word・HTML などに保存できます。
       - label: 🧭 進む
-        blocks[6]:
+        blocks[7]:
           - type: breadcrumb
             items[2]{label,href}:
               📝 Better than Word,"#better-than-word"
               📗 書き方の手引き,""
-          - type: stepper
-            steps[3]: 入力,確認,完了
-            current: 2
+          - type: nav
+            label: 部品の一覧の中
+            items[4]{icon,label,href,here}:
+              ✏️,文字の図,"#️-文字で組む図ascii_artist",
+              📈,グラフ,"#-グラフdragowing",
+              🧱,部品,"",true
+              📖,項目,"#-項目の一覧部品ごと全部",
+          - type: pager
+            prev: 📈 グラフ
+            prev_href: "#-グラフdragowing"
+            next: 📖 項目の一覧
+            next_href: "#-項目の一覧部品ごと全部"
+            up: 🧰 書ける部品の一覧
+            up_href: "#-書ける部品の一覧総動員"
+          - type: search
+            label: 部品のリポジトリを探す
+            action: https://github.com/search
+            value: "user:myon-bioinformatics markdown"
+            hidden[1]{name,value}:
+              type,repositories
           - type: stepper
             label: 原稿から動画へ
-            current: 4
+            current: 2
             steps[3]{label,note}:
               原稿,Markdown＋TOON で書く
               コマにする,見出しと図がコマになる
               書き出す,GIF か WebM
-          - type: notice
-            tone: warn
-            title: 確認
-            text: メールの形式が正しくありません。
           - type: list
             items[3]{icon,text,note,href}:
               📗,書き方の手引き,原稿,"#better-than-word?edit=handbook"
@@ -5022,11 +4951,15 @@ blocks[1]:
               📄 PDF工房,"#pdf-studio"
               🧮 表作成工房,"#simplex-cells"
       - label: 💬 話す
-        blocks[3]:
+        blocks[4]:
           - type: bubbles
             items[2]{who,text,side,reaction}:
               わたし,この図の見方を教えて,right,
               相談室,横軸は時刻、縦軸は観測値です。,,❤️
+          - type: notice
+            tone: warn
+            title: 確認
+            text: メールの形式が正しくありません。
           - type: divider
             text: 評価
           - type: rating
@@ -5050,18 +4983,43 @@ blocks[1]:
             action: 開く
             href: "#pdf-studio"
       - label: 🎨 look
-        blocks[4]{type,look,title,text}:
-          card,clear,透明,後ろが透けます
-          card,strong,太枠,目立たせます
-          card,shadow,影,浮かせます
-          card,clear strong shadow,全部,空白で区切って重ねます
+        blocks[1]:
+          - type: gallery
+            look: wide
+            label: 箱の見た目
+            items[4]:
+              - title: clear
+                blocks[1]{type,look,title,text}:
+                  card,clear,透明,後ろが透けます
+              - title: strong
+                blocks[1]{type,look,title,text}:
+                  card,strong,太枠,目立たせます
+              - title: shadow
+                blocks[1]{type,look,title,text}:
+                  card,shadow,影,浮かせます
+              - title: clear strong shadow
+                blocks[1]{type,look,title,text}:
+                  card,clear strong shadow,全部,空白で区切って重ねます
       - label: 📊 量
-        blocks[5]{type,shape,label,value,maximum}:
-          progress,bar,bar,7,10
-          progress,ring,ring,7,10
-          progress,ticks,ticks,7,10
-          progress,tank,tank,7,10
-          progress,waffle,waffle,7,10
+        blocks[1]:
+          - type: tabs
+            look: select
+            tabs[5]:
+              - label: bar 棒
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,bar,済み,7,10
+              - label: ring 輪
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,ring,済み,7,10
+              - label: ticks 目盛
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,ticks,済み,7,10
+              - label: tank 水槽
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,tank,済み,7,10
+              - label: waffle 升目
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,waffle,済み,7,10
 ```
 
 `gallery` は何枚並べても縦に伸びず、横に送って見ます。絵は `art`（絵文字）か `src`（画像）です。
@@ -5103,56 +5061,67 @@ blocks[1]:
 
 ```toon
 blocks[1]:
-  - type: tool-screen
-    pattern: kanban
-    columns[2]:
-      - id: todo
-        title: これから
-        items[1]{id,title}:
-          a,原稿を書く
-      - id: done
-        title: 済み
-        items[1]{id,title}:
-          b,図を描く
-```
-
-ほかの型も同じ書き方です。`gantt` は期間の帯、`calendar` は月の予定、`timeline` は出来事の列、`inbox` は承認待ち、`dashboard` は数字のタイル、`history` は変更の履歴です。
-
-```toon
-blocks[6]:
-  - type: tool-screen
-    pattern: gantt
-    start: "2026-12-01"
-    end: "2026-12-31"
-    ticks[3]: 12/1,12/15,12/31
-    rows[2]{id,title,start,end,status}:
-      g1,原稿,"2026-12-01","2026-12-12",doing
-      g2,図,"2026-12-08","2026-12-20",todo
-  - type: tool-screen
-    pattern: calendar
-    year: 2026
-    month: 12
-    events[2]{day,title,id}:
-      12,原稿の締切,c1
-      20,図の締切,c2
-  - type: tool-screen
-    pattern: timeline
-    entries[2]{id,when,title}:
-      t1,12/14,修正を受けた
-      t2,12/11,初稿を出した
-  - type: tool-screen
-    pattern: inbox
-    items[1]{id,title,meta,by}:
-      i1,"外注費 80,000",図の作成,鈴木
-  - type: tool-screen
-    pattern: dashboard
-    stats[2]:
-      - [2]: 進行中,2
-      - [2]: 締切間近,1
-  - type: tool-screen
-    pattern: history
-    entries[1]{id,when,who,field,old,new}:
-      h1,12/14 10:02,田中,締切,12/16,12/19
+  - type: tabs
+    look: select
+    tabs[7]:
+      - label: kanban カンバン
+        blocks[1]:
+          - type: tool-screen
+            pattern: kanban
+            columns[2]:
+              - id: todo
+                title: これから
+                items[1]{id,title}:
+                  a,原稿を書く
+              - id: done
+                title: 済み
+                items[1]{id,title}:
+                  b,図を描く
+      - label: gantt 期間の帯
+        blocks[1]:
+          - type: tool-screen
+            pattern: gantt
+            start: "2026-12-01"
+            end: "2026-12-31"
+            ticks[3]: 12/1,12/15,12/31
+            rows[2]{id,title,start,end,status}:
+              g1,原稿,"2026-12-01","2026-12-12",doing
+              g2,図,"2026-12-08","2026-12-20",todo
+      - label: calendar 月の予定
+        blocks[1]:
+          - type: tool-screen
+            pattern: calendar
+            year: 2026
+            month: 12
+            events[2]{day,title,id}:
+              12,原稿の締切,c1
+              20,図の締切,c2
+      - label: timeline 出来事の列
+        blocks[1]:
+          - type: tool-screen
+            pattern: timeline
+            entries[2]{id,when,title}:
+              t1,12/14,修正を受けた
+              t2,12/11,初稿を出した
+      - label: inbox 承認待ち
+        blocks[1]:
+          - type: tool-screen
+            pattern: inbox
+            items[1]{id,title,meta,by}:
+              i1,"外注費 80,000",図の作成,鈴木
+      - label: dashboard 数字のタイル
+        blocks[1]:
+          - type: tool-screen
+            pattern: dashboard
+            stats[2]:
+              - [2]: 進行中,2
+              - [2]: 締切間近,1
+      - label: history 変更の履歴
+        blocks[1]:
+          - type: tool-screen
+            pattern: history
+            entries[1]{id,when,who,field,old,new}:
+              h1,12/14 10:02,田中,締切,12/16,12/19
 ```
 
 `master-detail`・`inline-table`・`wizard`・`facets`・`bulk` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`wizard` の `html` は手順の中身です。`facets` は `target` に絞り込む一覧の `id` を書きます。
@@ -5381,6 +5350,7 @@ slides[2]:
 
 #### ✏️ ascii_artist の図
 
+:::details 📋 ascii_artist の図の項目
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | `flow` | `sources`・`steps` | `title`、`sources_label`、`connector`（`down`・`both`）、`align`（`center`・`start`） |
@@ -5446,9 +5416,11 @@ slides[2]:
 | └ `cards` の1件 | `id`・`label` | `number`、`tag`、`tone`、`done`、`href` |
 | `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption` |
 | `diagram-diff` | `before`・`after`（どちらもカードの `diagram`） | `title`、`before_label`、`after_label` |
+:::
 
 `ui-mock` の `parts` は、`kind` ごとに書く項目が決まっています。
 
+:::details 📋 ui-mock の部品の項目
 | `kind` | 必ず書く | 省ける |
 | --- | --- | --- |
 | `text` | `text` | `look`（`muted`・`heading`） |
@@ -5484,6 +5456,7 @@ slides[2]:
 | `card` | `title` | `text`、`note`、`action`、`tone` |
 | `fab` | `icon` | `label`、`tone` |
 | `canvas` | `lines`（1〜8行、各1〜48文字） | `text`、`tone` |
+:::
 
 `grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
 
@@ -5505,6 +5478,7 @@ panel:
 
 `text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80 です。
 
+:::details 📋 text-art の描き方の項目
 | `art` | 必ず書く | 省ける |
 | --- | --- | --- |
 | `banner` | `text` | `char`、`spacing`、`fallback`（描けない字の代わり） |
@@ -5515,11 +5489,13 @@ panel:
 | `diamond` | `half_height` | `char` |
 | `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`） |
 | `branch` | `root`・`branches` | `target`、`charset` |
+:::
 
 #### 📈 DRAgoWing のグラフ
 
 `annotations` はグラフに重ねる注記、`axes` は軸の設定、`value_format`・`tick_format` は数字の書式（`",.2f"` など）です。どの部品にも `ink`（`#RRGGBB`）を書くと、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。
 
+:::details 📋 DRAgoWing のグラフの項目
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
 | `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
@@ -5545,9 +5521,11 @@ panel:
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
 | `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
 | `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+:::
 
 #### 🧱 そのほかの部品
 
+:::details 📋 そのほかの部品の項目
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | キーなし（数式） | 式を1行 | |
@@ -5574,9 +5552,11 @@ panel:
 | └ `nodes` の1件 | `id` | `name`、`type` |
 | └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
+:::
 
 `blocks` の1件は `type` で種類を選びます。`items` を表（`items[3]{text,note,href}:`）で書くとき、空のセルはその項目を書かなかったのと同じなので、形のちがう行も1つの表に入ります（`stats` は並び、`badges`・`links` は空のセルなし）。`look` は `clear`・`strong`・`shadow` を空白で区切って組み合わせます。部品の中の部品は4段までです。`href` はサイト内（`#id`・相対パス）か https です。
 
+:::details 📋 blocks の部品の項目
 | `type` | 必ず書く | 省ける |
 | --- | --- | --- |
 | `heading` | `text` | `level` |
@@ -5590,7 +5570,7 @@ panel:
 | `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の短い値）・`href`） | `look` |
 | `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |
-| `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`） | `label`（読み上げの名前）、`look` |
+| `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`・`blocks`（カードの中の本物の部品）） | `label`（読み上げの名前）、`look`（ほかの部品の3つに加えて `wide`＝読むための広いカード） |
 | `accordion` | `items`（1〜100。1件は `text`、省ける `note`・`open`・`blocks`） | `one`（`true` で開くのは1つだけ）、`id`、`look` |
 | `dialog` | `title` | `label`（ボタンの文字。省くと `title`）、`note`、`blocks`、`id`、`look` |
 | `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look` |
@@ -5598,6 +5578,12 @@ panel:
 | `bubbles` | `items`（1〜100。1件は `text`、省ける `who`・`side`（`left`・`right`＝自分）・`reaction`） | |
 | `rating` | `items`（1〜10。1件は `label`・`value`（0.5刻み）、省ける `note`） | `maximum`（3〜10。省くと5） |
 | `divider` | | `text` |
+| `switch` | `label` | `on`（`true` で初めからオン）、`note`、`blocks`（オンの間に出る部品）、`off`（オフの間に出る部品）、`id`、`look` |
+| `filter` | `tags`（1〜8）・`items`（1件は `text`、省ける `tags`（複数は半角の縦棒で区切る）・`icon`・`note`・`value`・`href`） | `label`、`one`（`true` で選べるのは1つだけ）、`id`、`look` |
+| `nav` | `items`（1件は `label` か `icon`、`href`。今いる所は `here: true`） | `label`（読み上げの名前）、`look`（ほかの部品の3つに加えて `sticky`＝上に残る） |
+| `menu` | `items`（1件は `text`・`href`、省ける `icon`・`note`） | `label`（ボタンの文字）、`id` |
+| `pager` | `prev`・`next` のどちらか（それぞれ `prev_href`・`next_href` と一緒に） | `up`・`up_href`（上のページへ） |
+| `search` | `action`（`?` のない https の検索先） | `label`、`name`（送る名前。省くと `q`）、`placeholder`、`value`（初めの言葉）、`button`、`hidden`（一緒に送る `name`・`value` の表） |
 | `badges` | `items`（文字か、`text` と `status`） | |
 | `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
 | `image` | `src`・`alt` | `width`、`height` |
@@ -5605,13 +5591,14 @@ panel:
 | `details` | `summary`・`blocks` | `open`、`look` |
 | `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
 | `section` | `title` | `blocks`、`look` |
-| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて `segments`）、`id` |
+| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて、つながった `segments` かプルダウンの `select`）、`id` |
 | `mode-panels` | `id`・`panels`（`simulation`・`explanation`・`quiz`を各1件、`mode` と `blocks`） | `labels`（各モードの表示名） |
 | `quiz` | `id`・`questions`（1〜200、各問の `question`・`explain`・`answer`） | `title`、各問の `kind`（`choice`・`multi`・`number`・`text`）、`choices`（2〜8）、`tolerance`・`unit`（数値のみ）、`hint` または `hints`（最大5）、`model` |
 | `progress` | `label` | `value`、`maximum`（既定 1）、`shape`（`bar`・`ring`・`ticks`・`tank`・`waffle`）、`indeterminate`（`value` がないときの言葉）、`id` |
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+:::
 
 クイズの選択番号は0から数えます。複数選択は重複のない番号列で、順序でなく集合を比較します。数値は有限値と非負の許容差、文字回答は1行の文字列または最大20件の別表記を完全一致で比較します。意味・数式の同値性や習得判定は提供元の責務です。以下は書き方の見本で、この手引きでは実行しません。
 
@@ -5764,7 +5751,7 @@ gather:
 | ❓ 💡 の書き方 | 原稿の `## ❓` と `## 💡` に書くと、サイドの ❓ 💡 から開ける。💡 は指す場所（CSS のセレクター）・題・説明を1行ずつ |
 | 🧮 数式・コード | 数式は、キーのない `toon` フェンスの1行か `math:` の TOON で書き、MathML や TeX も置けます。言語名を付けたコードはビルド時に色が付く |
 | 🌳 タグを1行ずつ | MathML・SVG などの XML を、字下げした1行1タグで書く |
-| 🧰 書ける部品の一覧 | いま書ける図・グラフ・部品・記法を、原稿と出来上がりで全部見る |
+| 🧰 書ける部品の一覧 | いま書ける図・グラフ・部品・記法を、原稿と出来上がりで全部見る。🔎 で、見せたいことから図を探せる |
 | 📏 | 決まりごと: 1行目はページの名前、道具のカードの説明は70字まで、公開 JSON は直接直さない |
 
 ## 💡 ヒント

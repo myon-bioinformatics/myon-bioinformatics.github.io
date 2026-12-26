@@ -312,7 +312,9 @@ const failure = error => '⚠️ ' + String(error?.message ?? error).trim().spli
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
-  event.preventDefault(); const id = link.getAttribute('href').slice(1);
+  const id = link.getAttribute('href').slice(1);
+  if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) return;   // 🧰 another page of this screen: its route opens it
+  event.preventDefault();
   // The first element with the id in the page is the link's target only when it is inside the document itself.
   const target = id && document.getElementById(id);
   if (target && article.contains(target)) jump(target);
