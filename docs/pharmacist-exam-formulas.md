@@ -291,3 +291,10 @@ Beer–Lambert の法則です。吸光度は、吸光係数、濃度、光路�
 | `"BSA"` | 体表面積 |
 | `"N"` | 規定度 |
 | `λ` | 崩壊定数 |
+
+```toon
+blocks[1]:
+  - type: pager
+    next: 🩺 看護師国家試験の式
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md"
+```

@@ -79,6 +79,13 @@ def _headline(text):
     return {name: value for name, value, *_ in tiles}, {bar["label"]: bar["value"] for bar in bars}
 
 
+def _switched(text):
+    """🔘 A note's one ``switch`` and the rows of its list while on and while off."""
+    block, = (block for body in rich_markdown.TOON_FENCE.findall(text) if "type: switch" in body
+              for block in rich_markdown._toon().parse_toon(body)["blocks"])
+    return block, block["blocks"][0]["items"], block["off"][0]["items"]
+
+
 def _aoi(expression, **given):
     """📐 Aoi's own answer (the pinned ``vendor/unitcalc.py``), in the unit after ``->``: a wrong unit is refused there."""
     from fractions import Fraction
@@ -117,11 +124,16 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
         "nephron-filtration": ({"残りは": "180 L*(1-99/100) -> L"}, None, None),
         "first-order-relaxation": ({"1/e ≈ ": f"100/{e}", "倍で、約 ": f"100 µC/{e} -> µC", "約 36.8・": f"100 µC*{e}^(-1/2) -> µC",
                                     "・60.7・": f"100 µC*{e}^(-1/4) -> µC"}, None, None),
-        "ac-transmission": ({f"| {v} V（{k}倍） | {before}": expression.replace("{v}", str(v))
-                             for v, k, amps, lost in ((100, 1, 10, 200), (1000, 10, 1, 2))
-                             for before, expression in (("", "1000 W/({v} V) -> A"), (f"{amps} A | ", f"{loss} -> W"),
-                                                        (f"{amps} A | {lost} W | ", f"{power}-{loss} -> W"))}, None, None),
     }
+    # ⚡ the switch's two voltages: the current, the loss and what arrives
+    ac = (ROOT / "docs/ac-transmission.md").read_text(encoding="utf-8")
+    switch, *states = _switched(ac)
+    assert switch["note"] == f"P = {power}・R = 2 Ω"
+    for rows, volts in zip(states, ("1000", "100"), strict=True):
+        voltage, *results = (row["value"].split(" ") for row in rows)
+        assert voltage == [volts, "V"]
+        for (number, unit), expression in zip(results, ("1000 W/({v} V)", loss, f"{power}-{loss}"), strict=True):
+            assert _as_shown(number, _aoi(f"{expression} -> {unit}".replace("{v}", volts))), (volts, number, unit)
     for note, (printed, curve, count) in notes.items():
         text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
         cells = {name: value.replace(" 台", "") for name, value in re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", text, re.M)}
@@ -236,13 +248,88 @@ def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> Non
 def test_the_publish_checklist_repeats_the_board_in_order() -> None:
     """☑️ Each tick box is one card's own bold conclusion, with that card's number and title as its note."""
     text = (ROOT / "docs/pre-publish-landmines.md").read_text(encoding="utf-8")
-    ticks, board = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
+    ticks, board, lookup = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
     cards = board["card-board"]["cards"]
     assert ticks["blocks"][0]["type"] == "checklist" and len(cards) == 12
     assert ticks["blocks"][0]["items"] == [
         {"text": next(line["text"] for line in card["lines"] if line["tone"] == "warn").strip("*"), "note": f"{number}. {card['title']}"}
         for number, card in enumerate(cards, 1)]
-    assert rich_markdown.render_fragment(text, build_time={}).count('<input type="checkbox">') == 12
+    shown = rich_markdown.render_fragment(text, build_time={})
+    assert shown.count('<input type="checkbox">') == 12
+    # 🔍 card 11 says to check a package on the official site: the form does that, as a plain GET in a new tab
+    form, = re.findall(r"<form .*?</form>", shown, re.S)
+    assert [block["type"] for block in lookup["blocks"]] == ["search"] and text.index("## 11 の確かめ方") < text.index("type: search")
+    assert cards[10]["badge"] == "npm" and 'action="https://www.npmjs.com/search"' in form and 'name="q"' in form
+    assert 'method="get"' in form and 'target="_blank"' in form and "noopener" in form
+
+
+def test_the_pattern_sheet_filters_its_twelve_cards_by_cost_and_risk() -> None:
+    """🧭 The chooser has the board's twelve patterns in its order; what a row says of cost and risk is what its chips find."""
+    text = (ROOT / "docs/agent-pattern-sheet.md").read_text(encoding="utf-8")
+    board, chooser, _pager = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
+    cards, (block,) = board["card-board"]["cards"], chooser["blocks"]
+    assert block["type"] == "filter" and block["one"] is True and len(cards) == 12
+    assert [row["text"] for row in block["items"]] == [f"{card['title']}（{card['badge']}）" for card in cards]
+    for row in block["items"]:
+        said, when = row["note"].split("。", 1)
+        assert row["tags"].split("|") == said.split("・") and re.fullmatch(r"コスト[低中高]\|リスク[低中]", row["tags"]), row
+        assert re.fullmatch(r"\S.* ⚠️ \S.*", when), row
+    assert {tag for row in block["items"] for tag in row["tags"].split("|")} == set(block["tags"])
+    html = rich_markdown.render_fragment(text, build_time={})
+    assert html.count('class="ui-filter"') == 1 and html.count('type="radio"') == 1 + len(block["tags"])     # すべて, then each tag
+    assert "出典はなく、測った値でもありません" in text
+
+
+SERIES = (   # 📖 each series in its fixed order, and where its links lead
+    ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
+     ["stacked-spring", "semicircular-rail", "inverted-pendulum", "pendulum-wall", "moving-pendulum", "heat-pump", "ac-transmission",
+      "thin-lens-imaging", "bernoulli-streamline", "daniell-cell", "arrhenius-ramp", "nephron-filtration", "fluidized-filter",
+      "bottleneck-queue", "first-order-relaxation"]),
+    ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
+     [f"{name}-exam-formulas" for name in ("pharmacist", "nursing", "care-worker", "nursery-teacher", "civil-service")]),
+    ("https://myon-bioinformatics.github.io/tools/#better-than-word?edit={}",
+     ["ai-agent-design-patterns", "agent-terms-glossary", "agent-pattern-sheet"]),
+)
+
+
+@pytest.mark.parametrize("address, series", SERIES)
+def test_each_note_of_a_series_ends_in_a_pager_to_its_neighbours(address, series) -> None:
+    """📖 One pager, at the foot: 前へ and 次へ are the neighbours in the series under the names the catalogue gives them, so a walk
+    from the first note reaches each of the others once; a 🪄 series runs in the order of the workshop's own list."""
+    names = {Path(path).stem: label for path, label in (*rich_markdown.preset_entries(), *rich_markdown.simulation_entries())}
+    names["moving-pendulum"] = "🎢 移動台と振り子"                                    # a file of the repository, not in the catalogue
+    for at, note in enumerate(series):
+        text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
+        pagers = [block for body in rich_markdown.TOON_FENCE.findall(text) if "type: pager" in body
+                  for block in rich_markdown._toon().parse_toon(body)["blocks"]]
+        expected = {"type": "pager"}
+        for way, neighbour in (("prev", at - 1), ("next", at + 1)):
+            if 0 <= neighbour < len(series):
+                expected |= {way: names[series[neighbour]], f"{way}_href": address.format(series[neighbour])}
+        assert pagers == [expected] and text.rstrip().endswith("```"), note
+        nav, = re.findall(r'<nav class="ui-series".*?</nav>', rich_markdown.render_fragment(text, build_time={}), re.S)
+        assert re.findall(r'href="([^"]+)"', nav) == [expected[key] for key in ("prev_href", "next_href") if key in expected], note
+    if series[0] in {Path(path).stem for path, _ in rich_markdown.simulation_entries()}:
+        listed = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
+        assert [case for case in listed if case in series] == [note for note in series if note != "moving-pendulum"]
+
+
+def test_the_two_condition_notes_switch_between_their_conditions() -> None:
+    """🔘 One switch each: its label is the condition, and both states name the same quantities in the same order."""
+    states = {"ac-transmission": (False, ["1000 V", "1 A", "2 W", "998 W"], ["100 V", "10 A", "200 W", "800 W"]),
+              "inverted-pendulum": (True, ["0", "0", ""], ["0", "< 0", ""])}
+    for note, (on, when_on, when_off) in states.items():
+        text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
+        block, on_rows, off_rows = _switched(text)
+        assert block.get("on", False) is on, note
+        assert [row.get("value", "") for row in on_rows] == when_on and [row.get("value", "") for row in off_rows] == when_off, note
+        named = [[row["text"] for row in rows if row.get("value")] for rows in (on_rows, off_rows)]
+        assert named[0] == named[1], note
+        html = rich_markdown.render_fragment(text, build_time={})
+        assert html.count('role="switch"') == 1 and html.count("data-ui-state=") == 2, note
+        shown = rich_markdown.render_terminal(text, color=False, width=80)
+        assert all(value in shown for value in when_on + when_off), note
+    assert "加速度面積の正負が相殺し同時停止" in on_rows[2]["text"] and "棒は立つが台車が左へ動き続ける" in off_rows[2]["text"]
 
 
 def test_git_merge_strategies_note_is_a_gallery_with_static_diagrams() -> None:
@@ -373,7 +460,8 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
     ):
         text = (ROOT / "docs" / name).read_text(encoding="utf-8")
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
-        assert text.count("\n```toon\n") == 47
+        assert text.count("\n```toon\n") == 47 + 1                                   # 47 formulas, and the pager at the foot
+        assert len(re.findall(r"^```toon\n(?!blocks)[^\n]+\n```$", text, re.M)) == 47
         assert "<math" in html and "line-through" in html
         if name != "civil-service-exam-formulas.md":
             assert "臨床的な妥当性は未検証" in html

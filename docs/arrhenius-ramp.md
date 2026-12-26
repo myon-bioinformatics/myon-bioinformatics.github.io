@@ -44,3 +44,12 @@ checked-equation:
 ```
 
 この巻物は温度・保存量とモデルの適用範囲を解説する静的な参照である。指数・積分は正規 SSIS・FFSS 計算に委ね、単位付き計算工房で厳密に検算できる温度・保存量の関係と、近似数値積分の結果を混同しない。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🔋 ダニエル電池と素焼き板
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/daniell-cell.md"
+    next: 💧 腎臓のろ過と再吸収
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md"
+```

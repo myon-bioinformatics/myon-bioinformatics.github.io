@@ -46,3 +46,12 @@ math: e = 1/(2 (cos θ - cos θ_0) cos θ), I_wall = (2 m v_0)/(cos θ), I_rod =
 | --- | --- | --- | --- |
 | θ = 30° | 2/3 | (4/√3) m v₀ | (2/√3) m v₀ |
 | θ = 45° | 1 | 2√2 m v₀ | 2 m v₀ |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 📏 倒立振子の安定化
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md"
+    next: 🎢 移動台と振り子
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/moving-pendulum.md"
+```

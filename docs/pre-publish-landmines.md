@@ -264,6 +264,19 @@ card-board:
           hook,gh
 ```
 
+## 11 の確かめ方
+
+AI が挙げた名前を入れると、npm の公式サイトで探せます。
+
+```toon
+blocks[1]:
+  - type: search
+    label: 📦 npm で探す
+    action: "https://www.npmjs.com/search"
+    name: q
+    placeholder: パッケージ名
+```
+
 ## 確認していないこと
 
 - 元の動画のタイミングやアイコン形状は再現していません。残したのは確認項目・流れ・要約です。

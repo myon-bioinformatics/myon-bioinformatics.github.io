@@ -310,3 +310,12 @@ g を mg に、mg を g に、mg を μg に直します。
 | `"AG"` | アニオンギャップ |
 | `"心係数"` | 体表面積あたりの心拍出量 |
 | `"駆出率"` | 拡張末期量に対する1回拍出量の割合 |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 💊 薬剤師国家試験の式
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pharmacist-exam-formulas.md"
+    next: 🤲 介護福祉士試験の式
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md"
+```

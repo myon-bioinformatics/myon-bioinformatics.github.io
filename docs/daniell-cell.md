@@ -152,3 +152,12 @@ E = E^"∘" - (R T)/(2 F) ln "[Zn²⁺]"/"[Cu²⁺]"
 | 解析基準 | `SciSeqInfSuites` | Nernst 起電力・Faraday 物質量・仕切り状態の判定 |
 | 整数保存 | `FluidFullSpeedSimulation` | 2 槽間の Zn / Cu / SO₄²⁻ 整数パケット保存 |
 | 図・文書 | `DRAgoWing` / `markdown` | 関係図とMarkdown＋TOON 表現 |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 💧 同じ高さの流線と静圧
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bernoulli-streamline.md"
+    next: 🧪 温度変化と一次反応の速度
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md"
+```

@@ -50,3 +50,10 @@ ffss:
     - label: RC = 8
       openings[1]: 0.25
 ```
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🚧 ボトルネック通過と滞留の保存則
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md"
+```

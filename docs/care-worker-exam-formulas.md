@@ -304,3 +304,12 @@ C_1*"mg/mL"*V_1*~~"mL"~~ = C_2*"mg/mL"*V_2*~~"mL"~~
 | `"kg"` | キログラム |
 | `"m"` | メートル。SI の基本単位 |
 | `"s"` | 秒 |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🩺 看護師国家試験の式
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursing-exam-formulas.md"
+    next: 🧸 保育士試験の式
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md"
+```

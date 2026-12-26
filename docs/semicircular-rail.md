@@ -44,3 +44,12 @@ math: v_T = sqrt(v_0^2 - 4 g R) ; x_T/x_B = sqrt(3) sqrt(1 - (4 g R)/v_0^2)
 | 極限比 (v₀→∞) | √3 ≈ 1.732 |
 
 上端通過の条件は v₀² ≥ 5gR（R = 1.0 m で √5gR ≈ 7.0 m/s）。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🌀 重ねた 2 物体の分離と再衝突
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/stacked-spring.md"
+    next: 📏 倒立振子の安定化
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/inverted-pendulum.md"
+```

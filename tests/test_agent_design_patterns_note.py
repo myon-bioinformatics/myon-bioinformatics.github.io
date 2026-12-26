@@ -23,7 +23,8 @@ def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
     assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
     assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon\nffss:\n" in NEPHRON
     assert "todo / doing / done" in NOTE
-    assert [list(figure) for figure in FIGURES] == [["blocks"], ["blocks"], ["graph"]]  # only the independent HarnessMM diagram
+    assert [list(figure) for figure in FIGURES] == [["blocks"], ["blocks"], ["graph"], ["blocks"], ["blocks"]]  # only the independent HarnessMM diagram
+    assert [figure["blocks"][0]["type"] for figure in FIGURES if "blocks" in figure] == ["gallery", "stepper", "search", "pager"]
     assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))
 
 
@@ -35,6 +36,13 @@ def test_the_figures_are_valid_static_toon_and_the_harnessmm_graph_is_a_chain_wi
     assert len(edges) == len(harness[0]["edge_labels"])
     assert [edge for edge in edges if edge[1] == "model"] == [["check", "model"]]
     assert "animat" not in NOTE and "transition" not in NOTE
+
+
+def test_the_unconfirmed_pattern_can_be_looked_up_where_papers_are() -> None:
+    form, = re.findall(r"<form .*?</form>", rich_markdown.render_fragment(NOTE, build_time={}), re.S)
+    assert 'action="https://scholar.google.com/scholar"' in form and 'name="q" value="HarnessMM"' in form
+    assert 'method="get"' in form and 'target="_blank"' in form and "noopener" in form
+    assert NOTE.index("公開された出典は確認できておらず") < NOTE.index("type: search")
 
 
 def test_the_same_optimization_table_and_cross_links() -> None:
