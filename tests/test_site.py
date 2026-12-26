@@ -6433,7 +6433,7 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
     assert len(groups) == 7 and len(options) == 27
-    assert options[-1] == ('quiz', words['quiz'])
+    assert options[-1] == ('pharmacist-exam-quiz', words['quiz'])
     assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
     panel = shell_panel('simulation')
     assert re.findall(r'data-pick-category="([a-z-]+)"', panel) == [key for key, _, _ in groups]
@@ -6541,7 +6541,12 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
     assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
-    assert 'data-library-case="quiz"' in page
+    assert 'data-library-case="pharmacist-exam-quiz"' in page
+    assert page.count('data-quiz-kind=') == 3
+    assert 'Henderson–Hasselbalch' in page and 'data-quiz-open-case="pharmacist-exam-formulas"' in page
+    assert '臨床的な妥当性は未検証' in page
+    from scripts import pocket_lab as lab
+    assert lab.quiz_source_href() in page and 'FFSS 正規クイズ資料' in page
     assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
     assert page.count('class="ffss-experiment"') >= 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6

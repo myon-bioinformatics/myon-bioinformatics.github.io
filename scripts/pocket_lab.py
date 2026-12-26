@@ -36,10 +36,10 @@ canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contai
 .pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-pocket-card)),1fr));gap:var(--ui-pocket-space);align-items:stretch}
 .pocket-experiments button{text-align:start;height:100%;display:flex;align-items:center}
 .pocket-quiz{display:grid;gap:var(--ui-pocket-space);min-width:0}
-[data-simulation-library] :is(.ffss-experiment,.dw-scrub,.dw-plot){max-width:100%;min-width:0}
-[data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
-[data-simulation-library] .dw-read li{overflow-wrap:normal}
-[data-simulation-library] .dw-read li span{white-space:nowrap}
+:is([data-simulation-library],.pocket-quiz) :is(.ffss-experiment,.dw-scrub,.dw-plot){max-width:100%;min-width:0}
+.pocket-quiz .dw-plot img,[data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
+:is([data-simulation-library],.pocket-quiz) .dw-read li{overflow-wrap:normal}
+:is([data-simulation-library],.pocket-quiz) .dw-read li span{white-space:nowrap}
 .pocket-navigation [hidden]{display:none}
 .pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0}
 /* The compact desk changes only geometry of the existing controls. Fixed live
@@ -394,6 +394,9 @@ function chooseExperiment(value) {
   picker.dispatchEvent(new Event("change", {bubbles:true}));
 }
 for (const button of experimentButtons) button.addEventListener("click", () => chooseExperiment(button.dataset.pickExperiment));
+for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) {
+  button.addEventListener("click", () => chooseExperiment(button.dataset.quizOpenCase));
+}
 for (const button of categoryButtons) button.addEventListener("click", () => {
   const group = groups.find(group => group.dataset.experimentGroup === button.dataset.pickCategory);
   if (!group || !group.hidden) return;
@@ -546,12 +549,83 @@ def category_rows(data, options):
     return tuple(resolved)
 
 
+def quiz_payload(rich):
+    """FFSS validates and generates this fixed TOON; the host only reads its UI projection."""
+    document = rich["_toon"]().parse_toon((ROOT / "vendor/quiz-ui.toon").read_text(encoding="utf-8"))
+    if set(document) != {"ffss_quiz_ui"}:
+        raise ValueError("expected a generated FFSS quiz UI document")
+    payload = document["ffss_quiz_ui"]
+    if payload.get("schema") != "ffss-quiz/1" or payload.get("category") != "study":
+        raise ValueError("unexpected FFSS quiz schema or category")
+    return payload
+
+
+def quiz_source_href():
+    """Link to the exact provider revision already in the consumer lock."""
+    files = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    row, = (r for r in files if r["destination"] == "vendor/quiz-ui.toon" and
+            r["repository"] == "myon-bioinformatics/FluidFullSpeedSimulation")
+    return f'https://github.com/{row["repository"]}/blob/{row["commit"]}/{row["source"]}'
+
+
+def quiz_spec(payload):
+    """Adapt only the field names and choice IDs; the existing PSWB UI owns grading."""
+    questions = []
+    for item in payload["items"]:
+        fmt = item["format"]
+        question = {"kind": {"numeric": "number"}.get(fmt, fmt),
+                    "question": item["prompt"], "explain": item["explanation"],
+                    "answer": item["answer"], "hints": item.get("hints", [])}
+        if fmt in ("choice", "multi"):
+            ids = [row["id"] for row in item["choices"]]
+            question["choices"] = [row["text"] for row in item["choices"]]
+            answer = item["answer"]
+            question["answer"] = ids.index(answer) if fmt == "choice" else [ids.index(a) for a in answer]
+        elif fmt == "numeric":
+            question["answer"] = item["answer"]["value"]
+            question.update({name: item["answer"][name] for name in ("tolerance", "unit") if name in item["answer"]})
+        elif fmt != "text":
+            raise ValueError("unknown FFSS quiz answer format")
+        if "model" in item:
+            question["model"] = item["model"]
+        questions.append(question)
+    return {"id": payload["id"], "title": payload["title"], "questions": questions}
+
+
+def quiz_parts(ui, rich, payload, case_ids):
+    """Reuse the PSWB renderer and enrich its explanation slots with source conditions."""
+    parts = ui.component_parts("quiz", quiz_spec(payload))
+    marker = '<div data-quiz-explain-slot>'
+    fragments = parts["html"].split(marker)
+    if len(fragments) != len(payload["items"]) + 1:
+        raise ValueError("PSWB quiz explanation slots differ from the FFSS questions")
+    extras = []
+    for item in payload["items"]:
+        opened = item.get("open", {})
+        conditions = opened.get("params", {})
+        extra = ""
+        if item.get("model"):
+            extra += '<p>モデル: <code>' + html.escape(item["model"]) + '</code></p>'
+        if conditions:
+            extra += '<p>原典の参照条件: <code>' + html.escape(json.dumps(conditions, ensure_ascii=False)) + '</code></p>'
+        # The existing library picker selects actual cases. It does not claim to apply arbitrary model parameters.
+        if opened.get("case") in case_ids:
+            case = html.escape(opened["case"], quote=True)
+            extra += f'<button type="button" class="ui-button" data-quiz-open-case="{case}">関連解説を開く</button>'
+        if "circuit" in opened:
+            extra += rich["render_fragment"](rich["toon_fence"]("ffss", opened["circuit"]), build_time={}, ffss_all_axes=True)
+        extras.append(extra)
+    parts["html"] = fragments[0] + "".join(marker + extra + fragment for extra, fragment in zip(extras, fragments[1:]))
+    return parts
+
+
 def case_options(sims, rich, text):
     """The existing app and library are the single authority for the picker choices."""
     _, words, _ = lab(text, rich)
+    payload = quiz_payload(rich)
     return [*((sim["id"], sim["title"]) for sim in sims),
             *((key, label) for key, label, _ in rich["simulation_cases"](text=text)),
-            ("quiz", words["quiz"])]
+            (payload["id"], words["quiz"])]
 
 
 def project_graded_categories(written, graded):
@@ -647,11 +721,15 @@ def pocket_panel(ui):
     selected = options[0][0]
     picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)
     navigator = _navigator(ui, groups, words, selected)
+    payload = quiz_payload(rich)
+    part = quiz_parts(ui, rich, payload, {key for key, _ in options if key != payload["id"]})
     quiz = (f'<section class="ui-card pocket-quiz" data-simulation-slot="quiz" data-library-of="simulation-case" '
-            f'data-library-case="quiz" hidden>'
+            f'data-library-case="{html.escape(payload["id"], quote=True)}" hidden>'
             f'<h2{ui.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
             f'<p>{html.escape(words["quiz_lead"])}</p>'
-            f'<div data-quiz-mount></div>'
+            f'<p>{html.escape(payload.get("note", ""))}</p>'
+            f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
+            f'<div data-quiz-mount>{part["html"]}</div>'
             f'<p>{html.escape(words["quiz_notes"])}</p></section>')
     body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
             '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
@@ -663,4 +741,5 @@ def pocket_panel(ui):
                                                   "options": [{"value": key, "label": label} for key, label in design_options]}]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
                               css=ui.bundled_css() + CSS + ui.design_presets_css(data["design"], **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
+    page = ui.add_part(page, {"css": part["css"], "js": part["js"]})
     return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})

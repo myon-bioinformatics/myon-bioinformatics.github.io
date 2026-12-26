@@ -5707,8 +5707,8 @@ words[17]{name,text}:
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
   quiz,📝 クイズ
-  quiz_lead,資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。問題データと採点画面は、この枠に載せます。
-  quiz_notes,いまは 📚 資格・学習 の解説ノートを開けます。対話形式の出題は、この枠へ後から載せます。
+  quiz_lead,資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
+  quiz_notes,関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
 design:
   schema: pswb-design-presets/1
   scope: simulation
@@ -5756,7 +5756,7 @@ categories[7]:
     members[1]: brown
   - id: study
     label: 📚 資格・学習
-    members[7]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas,quiz
+    members[7]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas,pharmacist-exam-quiz
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
