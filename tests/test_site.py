@@ -145,7 +145,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction, and three formula lines
+    assert article.count("<math ") == 12 + summoned                                  # 🌳 one-tag examples, the TOON fraction, three formula lines, and three in a sentence
+    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 3   # ∑ the inline ones carry no block
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
@@ -223,7 +224,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py', 'ironlib/math-notation.toon',
         'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
@@ -236,7 +237,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     from importlib.resources import files
     for name in ('element_appearance.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
-    for name in ('html_structure.py', 'mathml.py'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
+    for name in ('html_structure.py', 'mathml.py', 'math-notation.toon'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
         assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
     # 🌳 mathml reads one-tag-per-line through xml_structure: the one copy in the room is this site's own pin
     assert room['ironlib/xml_structure.py'] == (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8')
@@ -465,8 +466,9 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     rich = _front()._rich_markdown()
     _room_of(rich, monkeypatch)
     assert set(rich.NOTATION_OPTIONS) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
-                                          'image_figures', 'ruby', 'captions'}
-    assert all(value is True for value in rich.NOTATION_OPTIONS.values())
+                                          'image_figures', 'ruby', 'captions', 'inline_math'}
+    assert all(value is True for name, value in rich.NOTATION_OPTIONS.items() if name != 'inline_math')
+    assert rich.NOTATION_OPTIONS['inline_math'] is rich.inline_formula   # ∑ $...$ in a sentence: Ironmate's inline MathML
     assert 'caption_labels' not in rich.NOTATION_OPTIONS  # the provider's own 表／図 labels are the site's Japanese
     drawn = {
         'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, heading_ids=True, blocks=False),
@@ -1173,6 +1175,14 @@ for path, source, expected in json.load(sys.stdin):
 shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60')
 assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
 import toon_format
+# Fresh typed reviewed equations must use the installed canonical notation
+# table, not a cached preset. Check the actual isolated editor projection.
+record = {"title":"検算", "condition":"厳密な無次元等式", "source":"https://www.bipm.org/en/publications/si-brochure", "symbols":[], "examples":[]}
+for expression, markup in (("2^-3=0.125", "<msup><mn>2</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup>"),
+                           ("2*(3+4)=14", "<mo>(</mo><mrow><mn>3</mn><mo>+</mo><mn>4</mn></mrow><mo>)</mo>")):
+    authored = '\x60\x60\x60toon\n' + toon_format.dumps({"checked-equation":dict(record, equation=expression)}) + '\n\x60\x60\x60'
+    fresh = preview(authored)
+    assert 'data-equation-review="verified"' in fresh and markup in fresh, expression
 assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
 matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
 def fence(value):
