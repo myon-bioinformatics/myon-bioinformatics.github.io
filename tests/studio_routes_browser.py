@@ -3667,3 +3667,66 @@ def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium, request
         capture_output=True, text=True, timeout=10,
     )
     assert denied.returncode == 1 and "tools/index.html" in denied.stderr
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Portfolio")
+@pytest.mark.parametrize("width,theme", [(320,"terminal"),(1280,"github-like")])
+def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme):
+    """The Aoi integration suite also runs this exact staged-page check."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width":width,"height":848}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(origin + "/tools/#better-than-word")
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.locator('.ui-chrome [data-ui-theme-switch]').select_option(theme)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        open_document(page,"docs/chemistry-physics-formulas.md")
+        doc = page.frame_locator("#rich-markdown-live").locator("#rich-markdown-document")
+        expect(doc.locator('[data-equation-review="verified"]')).to_have_count(21, timeout=90000)
+        expect(doc.locator('details[data-example="true"][open]')).to_have_count(0)
+        temp = doc.locator("section.reviewed-equation").filter(has_text="セルシウス温度から熱力学温度へ")
+        example = temp.locator('details[data-example="true"]').first
+        expect(example.locator("p").first).not_to_be_visible()
+        example.locator("summary").click()
+        expect(example.locator("p").first).to_contain_text("25 ℃")
+        expect(example.locator("math")).to_contain_text("298.15")
+        example.locator("summary").click()
+        expect(example.locator("p").first).not_to_be_visible()
+        expect(temp.locator("mi.eq-symbol-0")).to_have_text("T")
+        expect(temp.locator("ul").first.locator(".eq-symbol-0")).to_have_text("T")
+        style = lambda locator: locator.evaluate("(el) => { const s=getComputedStyle(el); return [s.color,s.fontWeight,s.textDecorationLine,s.textDecorationStyle]; }")
+        first_symbol = style(temp.locator("mi.eq-symbol-0"))
+        second_symbol = style(temp.locator("mi.eq-symbol-1"))
+        assert first_symbol == style(temp.locator("ul").first.locator(".eq-symbol-0"))
+        assert first_symbol[0] != second_symbol[0]
+        assert int(first_symbol[1]) >= 600 and "underline" in first_symbol[2]
+        assert first_symbol[3] != second_symbol[3]
+        assert doc.evaluate("el=>el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.documentElement.clientWidth + 1")
+        page.goto(origin + "/tools/#simulation")
+        choose_library(page,"simulation-case","heat-pump")
+        note = page.locator('[data-library-case="heat-pump"]')
+        expect(note).to_be_visible()
+        expect(note.locator('[data-equation-review="verified"]')).to_have_count(2)
+        expect(note.locator('details[data-example="true"][open]')).to_have_count(0)
+        case = note.locator('details[data-example="true"]').first
+        expect(case.locator("p").first).not_to_be_visible()
+        case.locator("summary").click()
+        expect(case.locator("p").first).to_contain_text("2000 W")
+        case.locator("summary").click()
+        expect(case.locator("p").first).not_to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.goto(origin + "/tools/#unit-studio")
+        field = page.locator("#unit-studio-expr")
+        expect(field).to_have_value("")
+        expect(field).to_have_attribute("placeholder","単位つきの式・等式を入力")
+        examples = page.locator('#unit-studio-panel details[data-example="true"]')
+        expect(examples.locator('button').first).not_to_be_visible()
+        examples.locator("summary").click()
+        expect(examples.locator("button").first).to_be_visible()
+        expect(examples.locator('[data-example-kind="rejected"]')).to_contain_text("時間の指定なし")
+        examples.locator("summary").click()
+        expect(examples.locator("button").first).not_to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors

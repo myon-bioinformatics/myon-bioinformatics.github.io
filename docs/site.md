@@ -435,6 +435,24 @@ math:
 
 キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。単位も `" "` で囲みます。打ち消す単位は `~~ ~~` で取り消し線にします。これまでの `math:` の木も、そのまま表示されます。
 
+
+学習用の数式には `checked-equation` を使うと、記号の定義・成立条件・参照先を明示し、Aoiの単位付き算出で例の左右を厳密に照合してから表示できます。例の値は初期状態で閉じたカードに入ります。色・太字・下線の記号は式と記号表で対応します。記号ありの式には異なる2件以上の前提付き検算が必要です。有限個の検算は一般的な証明ではありません。通常の `math:` や TeX は表記のための入口で、等式が正しいことを証明しません。
+
+````markdown
+```toon
+checked-equation:
+  title: 長さの単位
+  condition: 同じ長さの換算（SI定義）。
+  source: https://www.bipm.org/en/publications/si-brochure
+  equation: 1*km=1000*m
+  symbols[0]:
+  examples[0]:
+```
+````
+
+記号ありの原稿例は、📚「⚗️ 化学と物理の代表的な式」を開いて確認できます。値は引用符を付けた数値、単位なしは `"1"`。値または次元が不一致・判定不能・前提不足・定義域外・数値が描画時に丸められる場合は、数式を表示せず原稿を直す案内を出します。
+
+
 ```toon
 x_1/2
 ```
@@ -4406,6 +4424,7 @@ panel:
 | --- | --- | --- |
 | キーなし（数式） | 式を1行 | |
 | `math` | 式の木。節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
+| `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`）、`align`（`start`・`center`・`end`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
 | `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`background`（`#RRGGBB`、透かすなら `#RRGGBBAA`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
@@ -5045,7 +5064,7 @@ hints[4]{target,title,text}:
 
 # 📐 単位付き算出工房
 
-単位つきの式を、丸めずに計算します。次元が合わない足し算や換算は止まり、有限の桁で表せない分は δ として残します。計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。
+単位つきの式を、丸めずに計算します。見本は前提付きカードを開いたときだけ表示します。次元が合わない足し算や換算は止まり、有限の桁で表せない分は δ として残します。計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。
 
 ⚙️ 画面デザインで標準と、答えを大きく・間隔を広くする読みやすさ優先を切り替えられます。式・答え・単位の一覧は共通です。
 
@@ -5057,7 +5076,7 @@ design[2]{id,label,labels,unit-gap,unit-answer-size}:
   reading,読みやすさ優先（大きな答え・広めの間隔）,words,16px,24px
 words:
   expression: 式か名前
-  placeholder: 3 kW * 2 h -> kWh
+  placeholder: 単位つきの式・等式を入力
   run: 計算
   steps: 🪜 途中式
   answer: 答え
@@ -5070,7 +5089,17 @@ words:
   booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
   noscript: この計算には JavaScript が必要です。
-examples[10]: 3 kW * 2 h -> kWh,10 J / 3 s -> W,"R_gas -> L*atm/(mol*K)",R_gas * T_0 / 1 atm -> L/mol,180 deg -> rad,sqrt(2 m^2),6 kWh -> W,1 kWh = 3.6e6 J,heat_capacity_j_per_kg_k,760 mmHg -> Pa
+examples[10]{label,premise,expression,expect}:
+  電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
+  平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
+  気体定数,SI定義値を別の単位へ換算する。表示だけを丸める。,"R_gas -> L*atm/(mol*K)",rounded
+  理想気体のモル体積,理想気体で0℃・1 atmの条件を仮定する。,R_gas * T_0 / 1 atm -> L/mol,rounded
+  角度換算,半回転をラジアンで表す。πの誤差範囲を保持する。,180 deg -> rad,interval
+  平方根,面積2 m²の正方形の辺の長さを求める。,sqrt(2 m^2),interval
+  次元違反の拒否例,電力量だけから時間の指定なしに仕事率は求められない。,6 kWh -> W,rejected
+  等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,equality
+  変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,name
+  圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg -> Pa,exact
 ```
 
 ## ❓ 使い方
