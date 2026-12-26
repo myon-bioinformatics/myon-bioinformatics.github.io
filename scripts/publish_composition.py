@@ -1342,14 +1342,14 @@ if (editor) {
       const box = stamped?.closest("[data-song-track]");
       const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
       const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
-      const octave = Number($("song-octave").value) + Math.floor(step / 7);
-      const semi = (root + scale[step % 7]) % 12;
-      const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi) || "C";
+      const semi = root + scale[step % 7];   // 🎼 from C: 12 and more is the next octave's note, in the sound and in what is shown
+      const octave = Number($("song-octave").value) + Math.floor(step / 7) + Math.floor(semi / 12);
+      const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi % 12);
       const yCut = 400 * (15 ** ny);
       if (filterNode && ctx) filterNode.frequency.setTargetAtTime(yCut, ctx.currentTime, 0.02);
       if (step !== lastStep) {
         lastStep = step;
-        playKey(note, octave + Math.floor((root + scale[step % 7]) / 12), transpose, voice);
+        playKey(note, octave, transpose, voice);
       }
       $("song-xy-status").textContent = `🎹 ${note}${octave} / LPF ${Math.round(yCut)} Hz`;
     };
