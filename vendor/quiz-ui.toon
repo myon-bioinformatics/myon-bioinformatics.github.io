@@ -1,0 +1,93 @@
+ffss_quiz_ui:
+  schema: ffss-quiz/1
+  id: pharmacist-exam-quiz
+  category: study
+  title: 薬剤師国家試験の式
+  note: 学習用の見本であり、臨床的な妥当性は未検証。実際の投薬判断には使わない。
+  items[3]:
+    - id: dilution-c1v1
+      format: numeric
+      prompt: 10 mg/mL の液 5 mL を水で 25 mL にした。濃度は何 mg/mL か。
+      explanation: C1 V1 = C2 V2 より 10×5 = C2×25 なので 2 mg/mL。
+      answer:
+        value: 2
+        unit: mg/mL
+        tolerance: 0
+      hints[2]: 希釈の前後で濃度と体積の積は変わらない,C1 V1 = C2 V2
+      model: ffss-concentration
+      case: pharmacist-exam-formulas
+      conditions:
+        c1_mg_ml: 10
+        v1_ml: 5
+        v2_ml: 25
+      tags[3]: 薬剤師,希釈,濃度
+      difficulty: easy
+      open:
+        href: "#simulation?case=pharmacist-exam-formulas&model=ffss-concentration&c1_mg_ml=10&v1_ml=5&v2_ml=25"
+        params:
+          c1_mg_ml: 10
+          v1_ml: 5
+          v2_ml: 25
+        case: pharmacist-exam-formulas
+        model: ffss-concentration
+    - id: half-life-double
+      format: choice
+      prompt: 一次消失で半減期が 2 倍になると、同じ残量まで減る時間はどうなるか。
+      explanation: 半減期が 2 倍なら、同じ割合まで減る時間も 2 倍になる。
+      choices[3]{id,text}:
+        half,半分になる
+        same,変わらない
+        double,2倍になる
+      answer: double
+      hints[1]: 半減期は 0.693 を消失速度定数で割る
+      model: ffss-pk
+      case: circuit-0
+      conditions:
+        ke_per_h: 0.15
+        openings[2]: 1,0.5
+      tags[2]: 薬剤師,体内動態
+      difficulty: medium
+      open:
+        href: "#simulation?case=circuit-0&model=ffss-pk&ke_per_h=0.15&openings=%5B1%2C0.5%5D"
+        params:
+          ke_per_h: 0.15
+          openings[2]: 1,0.5
+        case: circuit-0
+        model: ffss-pk
+        circuit:
+          quantity: volume
+          unit: 薬の量（モデル量）
+          observe: blood
+          checkpoints[3]: 2,6,12
+          node_labels:
+            gut: 腸
+            blood: 血液
+            urine: 排泄
+          circuit:
+            dt: 1
+            t_end: 24
+            tanks[3]{name,area,volume}:
+              gut,1,100
+              blood,1,0
+              urine,1,0
+            links[2]{law,src,dst,tau,delay}:
+              valve,gut,blood,2,0
+              valve,blood,urine,6,0
+          cases[2]:
+            - label: 基準
+              openings[2]: 1,1
+            - label: 出口が半分
+              openings[2]: 1,0.5
+    - id: henderson-form
+      format: text
+      prompt: 弱酸とその塩の比から pH を読む式の名前を書け。
+      explanation: 弱酸とその塩の比から pH を読む Henderson–Hasselbalch の式。
+      answer[2]: Henderson-Hasselbalch,Henderson–Hasselbalch
+      hints[1]: pH = pKa + log(A-/HA)
+      case: pharmacist-exam-formulas
+      tags[2]: 薬剤師,緩衝液
+      difficulty: easy
+      open:
+        href: "#simulation?case=pharmacist-exam-formulas"
+        params:
+        case: pharmacist-exam-formulas

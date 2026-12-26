@@ -25,7 +25,7 @@ def _https(url):
 
 
 def manuscript(text):
-    """⚖️ Title, words (the rich Markdown's ``app_words``), image-reader contract, PDF reader and judge lines from ``app: search``."""
+    """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: judgment``."""
     title, words, _ = _rich.app_words(text, 'judgment')
     data = _rich.app_data(text, 'judgment')
     vlm, pdf, judge = data.get('vlm'), data.get('pdf'), data.get('judge')
@@ -39,7 +39,7 @@ def manuscript(text):
             or not pdf['runtime'].endswith('.mjs') or not pdf['worker'].endswith('.mjs')
             or not isinstance(judge, dict) or set(judge) != {'keep', 'drop'}
             or not all(isinstance(judge[key], str) and judge[key] for key in judge)):
-        raise ValueError(f'{MANUSCRIPT}: a # title, and words, vlm (Q8_0), pdf and judge in app: search')
+        raise ValueError(f'{MANUSCRIPT}: words, vlm (Q8_0), pdf and judge in app: judgment')
     return title, words, vlm, pdf, judge
 
 

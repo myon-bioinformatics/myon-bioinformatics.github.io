@@ -1,6 +1,6 @@
 # 🎢 半円レールの水平投射・飛距離比（京大2022 物理 Q1）
 
-下端（高さ $R$）での速さを $v_0$ とし、その場で水平に出る場合と、半円レールに沿って上端（高さ $3R$）まで上がってから水平に出る場合を比較します。上端まで接触を保つ条件は $v_0^2 \ge 5gR$ です。条件を満たすとき、飛距離の比は $v_0$ が大きくなるほど $\sqrt{3}$ に近づきます（[SSISの解析解](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/17c7917f4d66682d8f69b64b40a053c98cb90200/ssislib/semicircular_rail.py)）。
+下端（高さ R）での速さを v₀ とし、その場で水平に出る場合と、半円レールに沿って上端（高さ 3R）まで上がってから水平に出る場合を比較します。上端まで接触を保つ条件は v₀² ≥ 5gR です。条件を満たすとき、飛距離の比は v₀ が大きくなるほど √3 に近づきます（[SSISの解析解](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/17c7917f4d66682d8f69b64b40a053c98cb90200/ssislib/semicircular_rail.py)）。
 
 ## 下端 vs 上端の比較
 

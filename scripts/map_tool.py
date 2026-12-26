@@ -8,16 +8,12 @@ from urllib.parse import urlencode
 
 def manuscript(text):
     """📍 The tool's title, words and places from its manuscript (docs/site.md#maps): its ``# `` line, and what its ``app: maps`` fence
-    carries, ``words`` (name, text: PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
-    representative places to pick from; their order does not set the default point) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
+    carries, ``words`` (PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
+    representative places to pick from; their order does not set the default point) and ``tokyo`` (``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
-    title, words, _ = _rich.app_words(text, 'maps')   # 📝 the # title and words[n]{name,text}, as every app's
+    title, words, _ = _rich.app_words(text, 'maps')
     data = _rich.app_data(text, 'maps')
-    rows = data.get('tokyo')
-    if not isinstance(rows, list) or not all(isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str)
-                                             and row['text'] for row in rows) or len({row['name'] for row in rows}) != len(rows):
-        raise ValueError(f'{MANUSCRIPT}: app: maps carries tokyo[n]{{name,text}}, a name once')
-    tokyo = {row['name']: row['text'] for row in rows}
+    tokyo = _rich.said(data, 'tokyo', 'maps')
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')

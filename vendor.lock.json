@@ -470,6 +470,15 @@
       "sha256": "05921c537600ad91572cd51b4d04704cf292e84d10a532701986317af80d615e"
     },
     {
+      "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
+      "ref": "main",
+      "commit": "3cb29b4fab1ffc286cd61432332f7ba22a590ec5",
+      "source": "docs/quiz-ui.toon",
+      "destination": "vendor/quiz-ui.toon",
+      "blob_sha": "464f2c779db41c5d7e015ea7a0f1b9ccc9c25705",
+      "sha256": "96148e9b4995716185355f0fbae2e82303219d67bf35d52dac66e792d17ba059"
+    },
+    {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
       "commit": "96a675edd73e7f49cc6a7c47fe1c18aa25afd6de",

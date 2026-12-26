@@ -641,7 +641,8 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     assert not errors, errors
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
-    section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
+    # Keep the same evidence region; finish cosmetic transitions before Playwright waits for its stability.
+    section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"), animations="disabled")
 
 
 def _in_view(page, id, frame=None):
@@ -888,7 +889,7 @@ def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width
     assert not errors, errors
 
 
-@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),[A-Za-z]", SITE_READ("docs/site.md").partition("pages[")[2].partition("```")[0], re.M)])
+@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),(?!.*,\"\"$)", SITE_READ("docs/site.md").partition("\ntools[")[2].partition("\nnames[")[0], re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the
     page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's place is on the page (its frame's, for a framed one)."""
@@ -2664,7 +2665,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
     # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    expect(picker.locator("option")).to_have_count(26)
+    expect(picker.locator("option")).to_have_count(27)
     expect(picker).to_have_value("heat")
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
     expect(pocket.locator("[data-sim='heat']")).to_be_visible()
@@ -2673,6 +2674,33 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(nav.locator("[data-pick-category]")).to_have_count(7)
     expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
     expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
+    # The generated FFSS pack is the actual quiz, not an empty mount or a second picker.
+    nav.locator("[data-pick-category='study']").click()
+    nav.locator("[data-pick-experiment='pharmacist-exam-quiz']").click()
+    expect(picker).to_have_value("pharmacist-exam-quiz")
+    quiz = pocket.locator("[data-library-case='pharmacist-exam-quiz'] [data-ui-quiz]")
+    expect(quiz).to_be_visible()
+    cards = quiz.locator(".ui-quiz-card")
+    expect(cards).to_have_count(3)
+    cards.nth(0).locator("[data-quiz-number]").fill("2")
+    cards.nth(0).locator("[data-quiz-submit]").click()
+    expect(cards.nth(0).locator("[data-quiz-feedback]")).to_have_text("正解")
+    cards.nth(0).locator("[data-quiz-open-case]").click()
+    expect(picker).to_have_value("pharmacist-exam-formulas")
+    nav.locator("[data-pick-experiment='pharmacist-exam-quiz']").click()
+    expect(cards.nth(0).locator("[data-quiz-feedback]")).to_have_text("正解")
+    cards.nth(0).locator("[data-quiz-submit]").click()
+    cards.nth(1).locator("fieldset input[type=radio]").nth(2).check()
+    cards.nth(1).locator("[data-quiz-submit]").click()
+    expect(cards.nth(1).locator("[data-quiz-feedback]")).to_have_text("正解")
+    expect(cards.nth(1).locator("[data-quiz-explain-slot] .ffss-experiment")).to_be_visible()
+    cards.nth(1).locator("[data-quiz-submit]").click()
+    cards.nth(2).locator("[data-quiz-text]").fill("Henderson–Hasselbalch")
+    cards.nth(2).locator("[data-quiz-submit]").click()
+    expect(cards.nth(2).locator("[data-quiz-feedback]")).to_have_text("正解")
+    cards.nth(2).locator("[data-quiz-submit]").click()
+    expect(quiz.locator("[data-quiz-score]")).to_have_text("3 / 3 正解")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # The Front fixture stages the host, not Pages' NumPy/Plotly bundles.
     # Heat's actual 60-frame compact-layout check belongs to the existing
     # test_pocket_lab_runs_each_simulation_from_makimono_modules Pages test.
@@ -4223,7 +4251,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     receipt = directory / "media/tools/receipt.json"
     made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
     cards = {card["id"]: card for card in front.portal_tools()}
-    tools = [row["tool"] for row in front.manuscript(ROOT)["pages"]]
+    tools = [row["id"] for row in front.manuscript(ROOT)["tools"] if row["from"]]
     said, frames, verdicts = [], [], []
     with serve_static(directory) as origin:
         context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
