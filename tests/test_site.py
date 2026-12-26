@@ -223,8 +223,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
-        'pswlib/render_market.py', 'pswlib/xml_structure.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
@@ -233,8 +233,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('element_appearance.py', 'html.py', 'mathml.py', 'render_market.py', 'xml_structure.py'):   # 🌳 mathml reads one-tag-per-line through xml_structure
+    for name in ('element_appearance.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
+    for name in ('html_structure.py', 'mathml.py'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
+        assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
+    # 🌳 mathml reads one-tag-per-line through xml_structure: the one copy in the room is this site's own pin
+    assert room['ironlib/xml_structure.py'] == (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8')
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
@@ -6836,7 +6840,9 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     assert {'tools/chat/sources.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
     assert not (SITE / PAGES.SAVE_SOURCES).exists()                             # 💾 the shared bundles hold all of its room: no file of its own
     same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
-    assert same['pswlib/xml_structure.py'] == 'ironlib/xml_structure.py' and same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'
+    assert same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'
+    assert not [file for name, files in bundles.items() for file in files if file.startswith('pswlib/') and file.rsplit('/', 1)[-1] in (
+        'html.py', 'mathml.py', 'xml_structure.py', 'json_structure.py')]       # 🏷 Ironmate's modules ship once, under ironlib/
     assert not any(held for name in bundles if name.startswith('tools/python/') for held in bundles[name].values() if not isinstance(held, str))
     held = {}
     for name, files in bundles.items():

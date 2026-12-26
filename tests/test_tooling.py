@@ -930,7 +930,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     # track moved as a whole), then Ironmate's MusicXML, which opens as typed
     sources = python_sources(ROOT)
     assert {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py',
-            'song_toon.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/__init__.py'} <= set(sources)
+            'song_toon.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/__init__.py'} <= set(sources)
     assert any(name.startswith('toon_format/') for name in sources)
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
