@@ -854,12 +854,12 @@ def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
+def test_judgment_manual_mock_guide_does_not_operate_the_app(page, width, theme):
     """Select a mock panel, not the drawn controls of the real workshop."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("judgment", "未判定")):
+    for tool, second_text in (("judgment", "未判定"),):
         page.goto(f"/tools/#{tool}")
         page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
         choose(page, COLOURS, theme)
@@ -918,17 +918,60 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
-    if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps",
-                "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
+    if tool in {"maps", "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
         page.locator('.ui-chrome [data-menu="help"] > summary').click()
         manual = view.locator(f"#{tool}-manual")
         expect(manual).to_be_visible()
         mocks = manual.locator(".aa-mock")
-        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "judgment"} else 1)
+        expect(mocks).to_have_count(2 if tool == "judgment" else 1)
         expect(mocks.first).to_be_visible()
         expect(mocks.locator("button,input,select,textarea,form,a")).to_have_count(0)
         page.keyboard.press("Escape")
         expect(manual).not_to_be_visible()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+@pytest.mark.parametrize("tool,phrase", (("pdf-studio", "印刷では空欄"), ("slide-studio", "上のレイヤー"),
+                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "type: mesh3d")))
+def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool, phrase, width, theme):
+    """❓ The parts of the 帳票・スライド・表・3D manuals work: each row or card shows its field on the same view, and 📄 slides fold."""
+    receipt = site[0] / "media/tools/receipt.json"
+    made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
+    if tool in ("slide-studio", "simplex-cells") and tool not in made:
+        pytest.skip("this build has no checkout of the tool")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto(f"/tools/#{tool}")
+    page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    choose(page, COLOURS, theme)
+    view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if tool == "slide-studio" else page
+    manual = view.locator(f"#{tool}-manual")
+    opener = page.locator('.ui-chrome [data-menu="help"] > summary')
+    opener.click()
+    expect(manual).to_contain_text(phrase)
+    expect(manual.locator(".aa-mock")).to_have_count(0)
+    assert manual.evaluate("sheet => sheet.scrollWidth <= sheet.clientWidth + 1")
+    if tool == "slide-studio":                                 # 📽️ the frame starts under the header: scroll the page to its foot
+        page.locator("#slide-studio iframe.ui-view-frame").evaluate("frame => frame.scrollIntoView({block: 'end'})")
+        slides = manual.locator(".ui-accordion > details")
+        slides.nth(1).locator("summary").click()
+        expect(slides.nth(0)).not_to_have_attribute("open", "")
+        expect(slides.nth(1)).to_have_attribute("open", "")
+    links = manual.locator("a.ui-gallery-card, a.ui-list-row")
+    targets = links.evaluate_all("links => links.map(link => link.getAttribute('href'))")
+    for i, target in enumerate(targets):
+        if not manual.is_visible():
+            opener.click()
+        links.nth(i).click()
+        page.wait_for_function("hash => location.hash === hash", arg=target)
+        if manual.is_visible():
+            page.keyboard.press("Escape")
+        expect(manual).not_to_be_visible()
+        expect(page.locator(target)).to_be_in_viewport()
+        assert page.evaluate("uiViews.current") == tool
     assert not errors, errors
 
 

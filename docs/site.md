@@ -4793,53 +4793,18 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
 | 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
 
-### 枠線と様式の切替（モック）
+### 枠線と様式の切替
 
-見本の切替で表示の違いを確認できます。図は操作の説明用で、実際の帳票や入力欄ではありません。
+押すと、その欄へ移ります。座標の原本とページ順は、どちらの表示でも同じです。
 
 ```toon
-frames:
-  title: 枠線と様式の見取り図
-  guide: true
-  frames[2]:
-    - label: 枠線のみ
-      ui-mock:
-        title: 枠線だけ
-        chrome: window
-        window_title: 操作の見取り図
-        parts[3]:
-          - kind: segments
-            items[2]: 枠線のみ,枠＋様式
-            selected: 1
-          - kind: table
-            rows[3]:
-              - [2]: "",""
-              - [2]: "",""
-              - [2]: "",""
-          - kind: text
-            text: 項目名や記入値は表示しない
-            look: muted
-      note: 座標の原本とページ順はそのまま。
-    - label: 枠＋様式
-      ui-mock:
-        title: 項目名と値
-        chrome: window
-        window_title: 操作の見取り図
-        parts[4]:
-          - kind: segments
-            items[2]: 枠線のみ,枠＋様式
-            selected: 2
-          - kind: field
-            label: 氏名（項目名は固定）
-            text: 見本の値
-          - kind: field
-            label: 住所（未入力）
-            text: ""
-            note: 印刷では空欄
-          - kind: buttons
-            items[1]{label,tone}:
-              PDF（印刷）,accent
-      note: 項目名と記入値を分離し、未入力の仮表示は印刷しません。
+blocks[1]:
+  - type: gallery
+    label: 枠線と様式
+    items[3]{art,title,note,href}:
+      🔲,枠線のみ,枠だけを出す。項目名や記入値は表示しない,"#pdf-studio-mode"
+      📝,枠＋様式,固定の項目名と記入値を分けて出し、記入欄も開く,"#pdf-studio-mode"
+      📑,プレビュー,未入力の欄は印刷では空欄。仮の表示は印刷しない,"#pdf-studio-preview"
 ```
 
 ## 💡 ヒント
@@ -4887,32 +4852,24 @@ design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail
 | 🔽 🔄 🔼 🎛️ 🔲 | 縮小・元の大きさ・拡大、詳細設定、グリッド |
 | 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、画像に重ねる |
 
-### スライドとレイヤーの関係（モック）
+### スライドとレイヤーの関係
 
-説明図です。実際の編集は工房のキャンバスと操作ボタンで行います。
+レイヤーはスライドごとに持ちます。編集するのは選んだ 1 枚だけです。
 
 ```toon
-ui-mock:
-  title: スライド編集の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: rows
-      items[2]{text,icon,note}:
-        1枚目,📄,編集対象
-        2枚目,📄,別スライド
-    - kind: image
-      art: 🔷
-      text: 選択中のスライド
-    - kind: rows
-      items[2]{text,note}:
-        文字,上のレイヤー
-        図形,下のレイヤー
-    - kind: rows
-      items[3]{text,icon}:
-        重ね順,⬆
-        複製,⧉
-        書き出す,💾
+blocks[1]:
+  - type: accordion
+    one: true
+    items[2]:
+      - text: 📄 1枚目（編集対象）
+        open: true
+        blocks[1]:
+          - type: list
+            items[2]{icon,text,note}:
+              🔤,文字,上のレイヤー
+              🔷,図形,下のレイヤー
+      - text: 📄 2枚目（別スライド）
+        note: 1枚目のレイヤーとは別に、自分のレイヤーを持つ。
 ```
 
 ## 💡 ヒント
@@ -4963,34 +4920,18 @@ words:
 
 設定と入力はこのブラウザに一時保存するだけで、外へは送りません。
 
-### 原本の式と表示値（モック）
+### 原本の式と表示値
 
-説明図です。式は数値の表示に置き換えず、原稿に保持します。
+A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式は数値に置き換えず、原稿に残します。押すと、その欄へ移ります。
 
 ```toon
-ui-mock:
-  title: 式と値の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: table
-      rows[2]:
-        - [3]: A,B,C
-        - [3]: "2","3","5"
-    - kind: field
-      label: C1 の原本
-      text: =A1+B1
-      note: 表示値は5
-    - kind: segments
-      items[2]: 値の配色,セルの塗り
-      selected: 1
-    - kind: text
-      text: セルを塗っても値と式は変わらない
-      look: muted
-    - kind: buttons
-      items[2]{label,tone}:
-        TOON,accent
-        CSV,neutral
+blocks[1]:
+  - type: gallery
+    label: 式・塗り・配色
+    items[3]{art,title,note,href}:
+      🧮,セル,原本は式、表示は計算した値,"#data-table"
+      🎨,セルの塗り,塗っても値と式は変わらない,"#paint-cell"
+      🌈,値の配色,値から色を決める。塗りとは別,"#palette"
 ```
 
 ## 💡 ヒント
@@ -5122,31 +5063,35 @@ words:
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
-### 頂点と面の関係（モック）
+### 頂点と面の関係
 
-説明図です。三角形の3頂点は表の0始まりの添字で指定し、プレビュー更新で反映します。
+三角形の 3 頂点は、0 始まりの添字で指定します。
+
+| 添字 | x | y | z |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 1 | 1 | 0 | 0 |
+| 2 | 0 | 1 | 0 |
+
+面 i,j,k が 0,1,2 の三角形は、次の TOON です。貼り付けて ▶️ を押すと、この 1 枚が出ます。
+
+```text
+type: mesh3d
+x[3]: 0,1,0
+y[3]: 0,0,1
+z[3]: 0,0,0
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
 
 ```toon
-ui-mock:
-  title: 三角形の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: table
-      rows[4]:
-        - [4]: 添字,x,y,z
-        - [4]: "0","0","0","0"
-        - [4]: "1","1","0","0"
-        - [4]: "2","0","1","0"
-    - kind: field
-      label: "面 i,j,k"
-      text: "0,1,2"
-    - kind: buttons
-      items[1]{label,tone}:
-        プレビュー更新,accent
-    - kind: image
-      art: 🔺
-      text: 立体プレビュー（概念図）
+blocks[1]:
+  - type: list
+    items[3]{icon,text,href}:
+      ✏️,メッシュ TOON / JSON,"#model-source"
+      ▶️,プレビュー更新,"#model-apply"
+      🧊,立体プレビュー,"#model-view"
 ```
 
 ## 💡 ヒント

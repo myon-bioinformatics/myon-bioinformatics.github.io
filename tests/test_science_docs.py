@@ -507,9 +507,8 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
     import pysaiyanweboo as ui
 
     cases = {
-        "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
-        "chat": 1, "motion": 1, "listen-compose": 1,
-        "molecule": 1, "judgment": 2,
+        "maps": 0, "worlds": 0, "pdf-studio": 0, "slide-studio": 0, "simplex-cells": 0, "model-studio": 0,
+        "chat": 0, "motion": 0, "listen-compose": 0, "molecule": 0, "judgment": 0,
     }
     for tool, count in cases.items():
         source = rich_markdown.read(f"docs/site.md#{tool}")
@@ -524,12 +523,37 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
                    and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
                    for figure in figures), tool
         assert sheet.count('class="aa-guide"') == (count > 1), tool
+
+
+def test_document_workshop_manuals_hold_real_parts_that_lead_to_their_fields():
+    """❓ The 帳票・スライド・表・3D manuals: no drawn control is left, each part is drawn, and the rows name the fields they open."""
+    import pysaiyanweboo as ui
+
+    cases = {
+        "pdf-studio": ("ui-gallery", ["pdf-studio-mode", "pdf-studio-mode", "pdf-studio-preview"]),
+        "slide-studio": ("ui-accordion", []),                  # a framed editor: its manual explains, it does not move the frame
+        "simplex-cells": ("ui-gallery", ["data-table", "paint-cell", "palette"]),
+        "model-studio": ("ui-list", ["model-source", "model-apply", "model-view"]),
+    }
+    for tool, (part, targets) in cases.items():
+        source = rich_markdown.read(f"docs/site.md#{tool}")
+        before = rich_markdown.app_named(source)
+        body, (manual, _hint) = rich_markdown.help_parts(ui, source, tool)
+        assert rich_markdown.app_named(body) == before == [tool], tool
+        sheet = manual["html"]
+        assert "（モック）" not in source and "aa-mock" not in sheet and f'class="{part}"' in sheet, tool
+        assert "language-toon" not in sheet and "rich-fence-error" not in sheet, tool
+        assert re.findall(r'<a class="ui-(?:gallery-card|list-row)" href="#([^"]+)"', sheet) == targets, tool
         if tool == "slide-studio":
             # The framed editor allows stylesheet hashes, not style attributes.
-            import ascii_artist as aa
-            assert not re.search(r'<[^>]+\sstyle=', sheet)
-            assert "<style>" not in sheet
-            assert aa.figure_css("ui-mock") in manual["css"]
+            assert not re.search(r'<[^>]+\sstyle=', sheet) and "<style>" not in sheet
+            assert re.findall(r"<details[^>]*>", sheet)[0].endswith(" open>") and sheet.count("<details") == 2
+        if tool == "model-studio":                             # 🔺 the triangle to paste is the one its table lists
+            mesh = rich_markdown._toon().parse_toon(re.search(r"```text\n(type: mesh3d\n.*?)```", source, re.S)[1])
+            rows = [tuple(map(int, row)) for row in re.findall(r"^\| (\d) \| (\d) \| (\d) \| (\d) \|$", source, re.M)]
+            assert rows == [(n, *point) for n, point in enumerate(zip(mesh["x"], mesh["y"], mesh["z"], strict=True))]
+            assert (mesh["i"], mesh["j"], mesh["k"]) == ([0], [1], [2])
+
 
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     source = rich_markdown.read(rich_markdown.SOURCE)
