@@ -1356,7 +1356,7 @@ mfrac
 
 ## 🧰 書ける部品の一覧（総動員）
 
-いま原稿に書けるものを、ひと通り並べました。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
+いま原稿に書けるものを、ひと通り並べました。部品ごとに、まず説明と見本を1つ見せ、ほかの書き方は「ほかの書き方・見本」を開くと出ます。項目の全部は末尾の「📖 項目の一覧」にあります。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
 
 ```toon
 blocks[1]:
@@ -1671,6 +1671,8 @@ Figure: 利用者の割合
 
 #### `algorithm`：疑似コード（字下げ・注目行つき）
 
+手順を上から読む疑似コードにします。`indent` が字下げの深さ、`mark` を付けた行が注目行です。必ず書くのは `title`・`lines`（1〜40） です。
+
 ```toon
 algorithm:
   title: 二分探索
@@ -1687,6 +1689,8 @@ algorithm:
 ```
 
 #### `axis`：1本の数直線に区間と目印を並べる
+
+数直線の上に、区間（`segments`）と点（`markers`）を行ごとに並べます。範囲や時刻の比較に向きます。必ず書くのは `title`・`min`・`max`・`rows`（1〜12） です。
 
 ```toon
 axis:
@@ -1711,6 +1715,7 @@ axis:
         28,35,danger
 ```
 
+:::details ほかの書き方・見本（1）
 `direction: rtl` で右から左へ進む軸になり、`align` は題と説明の寄せ方です。区間は `style`（実線・破線）、`arrow`（矢印の向き）、`closed_start`・`closed_end`（端を含むか）、`endpoints`（端の印を出すか）で描き分け、目印の `symbol` は `dot`・`ring`・`cross`・`diamond` から選びます。
 
 ```toon
@@ -1731,8 +1736,11 @@ axis:
         6,いま,diamond,info
         0,締め切り,cross,danger
 ```
+:::
 
 #### `bento`：タイルを並べたダッシュボード風の枠
+
+大きさの違うタイルを1枚の枠に詰めます。要点をひと目で見せるまとめに向きます。必ず書くのは `title`・`cards`（1〜16） です。
 
 ```toon
 bento:
@@ -1760,6 +1768,7 @@ bento:
       tone: warning
 ```
 
+:::details ほかの書き方・見本（1）
 タイルの `body` には `checklist`・`ui-mock`・`bits`・帯の `diagram` を1つ入れられます。`layout: hub` にすると、`center` の図（`terminal`・`tree`・`ui-mock`・帯の `diagram` のどれか）を真ん中に置き、番号つきのカードがそのまわりを囲みます。
 
 ```toon
@@ -1777,8 +1786,11 @@ bento:
     check,テストを通す,"3",確かめる,warning,false,""
     publish,公開する,"4",出す,success,false,https://myon-bioinformatics.github.io/
 ```
+:::
 
 #### `bits`：ビット列・バイト列の区切り図
+
+ビットやバイトの並びを、区切りと名前つきのマスで見せます。必ず書くのは `title`・`rows`（1〜16） です。
 
 ```toon
 bits:
@@ -1802,6 +1814,8 @@ bits:
 ```
 
 #### `card-board`：カードを並べた一覧ボード（凡例・バッジつき）
+
+カードを列やグループに分けて並べます。凡例の印とバッジで状態を示せます。必ず書くのは `title`・`cards`（1〜16） です。
 
 ```toon
 card-board:
@@ -1828,6 +1842,7 @@ card-board:
   footer: 要対応が残るあいだは公開しない
 ```
 
+:::details ほかの書き方・見本（1）
 `layout: rows` は1件を1行に並べる形です。`table` に比べる軸を書くと、各カードの `facts` が表になります（`scale: ordinal` の列は `scale` に並べた段階から選ぶ）。`groups` は見出しでまとめ、`href` は題をリンクにし、カードの中には帯の `diagram` か `ui-mock` を1つ入れられます。
 
 ```toon
@@ -1880,8 +1895,11 @@ card-board:
           - kind: lines
             count: 2
 ```
+:::
 
 #### `chat-scene`：チャット画面風の会話
+
+発言を吹き出しで並べた会話の場面です。画面は動かず、書いたとおりに並びます。必ず書くのは `title`・`cast`（1〜8）・`messages`（1〜32） です。
 
 ```toon
 chat-scene:
@@ -1931,6 +1949,8 @@ checklist:
 
 #### `compare`：2つを左右に並べて比べる
 
+2つの案を左右に置き、同じ行どうしで比べます。必ず書くのは `title`・`sides`（ちょうど2つ） です。
+
 ```toon
 compare:
   title: 書き方の比較
@@ -1940,6 +1960,7 @@ compare:
   caption: 操作の数が少ないほうを選ぶ
 ```
 
+:::details ほかの書き方・見本（1）
 `body` には文章（`text`）のかわりに、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` の図を1つ入れられます。
 
 ```toon
@@ -1962,6 +1983,7 @@ compare:
           total: 10
           lit: 7
 ```
+:::
 
 #### `diagram`：ノードを線でつなぐ図（文字・カード・帯）
 
@@ -1980,6 +2002,7 @@ diagram:
     md,term
 ```
 
+:::details ほかの書き方・見本（3）
 `layout: adjacency` は「どこからどこへ」の一覧、`charset: ascii` は罫線を半角の記号だけにします（既定は `unicode`）。
 
 ```toon
@@ -2083,8 +2106,11 @@ diagram:
     draft,ok,軽い修正,dashed,"","","",true
   caption: 点数は見本で、図の側では計算しない
 ```
+:::
 
 #### `flow`：入力から手順へ流れるカード
+
+入力（`sources`）が手順（`steps`）へ流れる様子をカードで並べます。必ず書くのは `sources`・`steps` です。
 
 ```toon
 flow:
@@ -2104,6 +2130,8 @@ flow:
 `connector` は手順のあいだの矢印で、`down`（下向きだけ）か `both`（行き来する）です。`align` は文字の寄せ方で、`center` か `start` です。
 
 #### `frames`：前後・段階をコマ送りで見せる
+
+同じ種類の図をコマとして並べ、前後や段階の違いを見せます。コマの中身はほかの図と同じ書き方です。必ず書くのは `title`・`frames`（2〜8） です。
 
 ```toon
 frames:
@@ -2126,6 +2154,7 @@ frames:
               図を入れる,done
 ```
 
+:::details ほかの書き方・見本（1）
 コマに入れられる図は `checklist`・`ui-mock` のほかに `diagram`・`grid`・`icon-array`・`sequence`・`terminal`・`bento` です。`tabs: true` でコマをタブで切り替え、`numbered: false` で番号を消します。`note` はコマの説明、`reply` はコマに添える返事、`duration_ms` はコマの長さ（ミリ秒。題の横に出る。書くなら全部のコマに書く）です。
 
 ```toon
@@ -2177,8 +2206,11 @@ frames:
           a,左
           b,右
 ```
+:::
 
 #### `grid`：値ごとに色と文字を割り当てるマス目
+
+マス目の値ごとに色と文字を決めて塗ります。盤面や小さな分布図に向きます。必ず書くのは `matrix`（長方形、各辺64まで） です。
 
 ```toon
 grid:
@@ -2195,6 +2227,7 @@ grid:
     1,"#","#27865e",予約済み,"",■
 ```
 
+:::details ほかの書き方・見本（1）
 `items` のかわりに `colors` でマスごとの色を直接書くこともできます。`show_values: true` で数字を出し、`cell_style` は `square`（すき間のない正方形）か `blocks`（すき間のある角丸のブロック）です。
 
 ```toon
@@ -2211,8 +2244,11 @@ grid:
     - [3]: "#dbeafe","#dbeafe","#bfdbfe"
     - [3]: "#fed7aa","#fdba74","#fed7aa"
 ```
+:::
 
 #### `icon-array`：アイコンを並べて割合を見せる
+
+アイコンを並べ、そのうち何個が該当するかで割合を見せます。必ず書くのは `title`・`icon`・`total`（1〜200） です。
 
 ```toon
 icon-array:
@@ -2241,6 +2277,8 @@ panel:
 
 #### `prompt`：指示文（手順と守ること）をそのまま見せる
 
+指示文を、役割・手順・守ることに分けてそのまま見せます。必ず書くのは `title`・`steps`（1〜12） です。
+
 ```toon
 prompt:
   title: レビュー依頼の指示
@@ -2251,6 +2289,8 @@ prompt:
 ```
 
 #### `sequence`：登場人物どうしのやりとり（シーケンス図）
+
+登場人物を縦の線で並べ、やりとりを上から順に矢印で書きます。必ず書くのは `title`・`actors`（2〜5）・`messages`（1〜24） です。
 
 ```toon
 sequence:
@@ -2267,6 +2307,8 @@ sequence:
 ```
 
 #### `set-relation`：2つの集合の関係（包含・交差など）
+
+2つの集合が、含む・重なる・離れているのどれかを図にします。必ず書くのは `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） です。
 
 ```toon
 set-relation:
@@ -2329,7 +2371,7 @@ tree:
 
 #### `ui-mock`：画面の簡単なモック
 
-作る前に画面の形を試す下書きです。全体が1枚の絵で、押せません。押せる本物は、下の `blocks` の「絵と本物」の表にあります。
+作る前に画面の形を試す下書きです。部品（`parts`）を上から並べた1枚の絵で、押せません。押せる本物は、下の `blocks` の「絵と本物」の表にあります。必ず書くのは `title`・`parts`（1〜10） です。
 
 ```toon
 ui-mock:
@@ -2349,6 +2391,7 @@ ui-mock:
       count: 3
 ```
 
+:::details ほかの書き方・見本（2）
 枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
@@ -2567,6 +2610,8 @@ ui-mock:
       items[2]: 発光,カラー
       selected: 2
 ```
+:::
+
 #### 会話状態とアバター選択のUI設計候補
 
 この節は架空の画面によるデザイン候補です。実際の会話・アバター画像・設定情報は使いません。上部に状態をまとめる型と、名前の下に小さな状態チップを置く型を、既存のアプリバー・チップ・入力欄・3項目ナビ・独立した資料操作で比べます。アプリバーのアバターは記号による略図で、入力中はナビと資料操作を隠します。チップの位置やボタンの輪郭も模式的な見本であり、実際の操作・端末のキーボードではありません。
@@ -2682,6 +2727,7 @@ frames:
       note: 入力中も同じ状態と下書きを残す。ナビと資料操作は表示しない。
 ```
 
+:::details ほかの書き方・見本（3）
 アバターの状態は、球体の位置と大きさを固定し、その前の線だけを紐・虫眼鏡・確認印に変える構想です。既存の座標線画で球の輪郭を `dots`、前景線を `lines` として分けます。幾何の比較なので全コマは同色の線画で、塗りやつやの候補は後の図にあります。
 
 ```toon
@@ -2887,6 +2933,7 @@ scene:
       fontSize: 15
       fill: "#e5e7eb"
 ```
+:::
 
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
 
@@ -2965,6 +3012,7 @@ frames:
       note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
 ```
 
+:::details ほかの書き方・見本（2）
 長くかかる処理には、アバター付きアプリバーに実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
 
 ```toon
@@ -3083,6 +3131,7 @@ blocks[1]:
                   "👤 03:10",図の意味が分かりました,,👍
                   ↳ 上のコメントへの返信,軸の単位を確認するとよいですね,right,
 ```
+:::
 
 #### 科学・編集工房の設計例
 
@@ -3162,6 +3211,7 @@ blocks[1]:
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
 ```
 
+:::details ほかの書き方・見本（3）
 水槽の液面は標準の `scene` レイヤーで描けます。水位は実測ではありません。
 
 ```toon
@@ -3311,6 +3361,7 @@ blocks[4]:
     items[1]{text,status}:
       滞留あり,fail
 ```
+:::
 
 #### `text-art`：文字だけで描く図（バナー・箱・表・図形・JSON の木・分かれ道）
 
@@ -3329,6 +3380,7 @@ text-art:
   caption: 描けない文字（♪）は fallback の文字になる
 ```
 
+:::details ほかの書き方・見本（7）
 `box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
 
 ```toon
@@ -3413,6 +3465,7 @@ text-art:
   title: 分かれ道
   caption: charset は json-tree と同じ
 ```
+:::
 
 #### `diagram-diff`：2つの図の変更点（足した・消した・変えた）
 
@@ -3464,6 +3517,7 @@ bar:
     0.5,0.96,5月が最多
 ```
 
+:::details ほかの書き方・見本（1）
 `orientation: h` で横向きになります。`value_prefix`・`value_suffix` は数字の前後に付ける文字、`value_format` は数字の書式（`",.0f"` は3桁区切り・小数なし）です。軸の数字は元の値のままです。
 
 ```toon
@@ -3475,6 +3529,7 @@ bar:
   value_prefix: "¥"
   value_format: ",.0f"
 ```
+:::
 
 #### `clock`：アナログ時計（時刻を明示して描く）
 
@@ -3511,6 +3566,7 @@ graph:
   title: 遷移の確率
 ```
 
+:::details ほかの書き方・見本（4）
 数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
 
 ```toon
@@ -3584,6 +3640,7 @@ graph:
   title: 4点の輪（立体）
 ```
 ````
+:::
 
 #### `matrix`：ヒートマップ
 
@@ -3605,6 +3662,7 @@ matrix:
     0.83,0.75,最多
 ```
 
+:::details ほかの書き方・見本（1）
 `matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）で、`reverse: true` は向きを逆にします。
 
 ```toon
@@ -3627,6 +3685,7 @@ matrix:
       reverse: true
   colorbar_title: ℃
 ```
+:::
 
 #### `multi-series`：折れ線（複数系列）
 
@@ -3721,6 +3780,7 @@ series:
   title: 待ち行列の伸び
 ```
 
+:::details ほかの書き方・見本（1）
 `mode: markers` で点だけになります。`axes` を書くときは `x_title`・`y_title` を書きません。
 
 ```toon
@@ -3742,6 +3802,7 @@ series:
       step: 2
   title: 曜日ごとの来客
 ```
+:::
 
 #### `spatial`：基準点と図形の空間図
 
@@ -3792,6 +3853,7 @@ spatial:
       color: "#c0392b"
 ```
 
+:::details ほかの書き方・見本（1）
 `dims: 3` で立体になり、`z_title` と `aspect`（箱の辺の比）が書けます。`timeline` は時刻ごとの折れ線（`polyline`）の形で、スライダーで切り替わります。立体なので原稿だけ載せます。
 
 ````markdown
@@ -3829,6 +3891,7 @@ spatial:
           - 捕手
 ```
 ````
+:::
 
 #### `stacked-bar`：積み上げ棒グラフ
 
@@ -3849,6 +3912,7 @@ stacked-bar:
       color: "#00b894"
 ```
 
+:::details ほかの書き方・見本（1）
 `barmode: group` で横に並べ、`orientation: v` で縦向きにします（`relative` は正と負を 0 から別々に積みます）。
 
 ```toon
@@ -3868,6 +3932,7 @@ stacked-bar:
   annotations[1]{x,y,text}:
     0.5,1,5月は差が広がった
 ```
+:::
 
 #### `gif-series`：系列が線を引いていく GIF
 
@@ -3924,6 +3989,7 @@ gif-chain:
 ```
 ````
 
+:::details ほかの書き方・見本（1）
 軸に単位を付けるときは `x_title`・`y_title` の代わりに `axes` を書きます（`type` は `continuous` だけ）。
 
 ````markdown
@@ -3942,6 +4008,7 @@ gif-chain:
     y: 縦,m,continuous
 ```
 ````
+:::
 
 #### `grid-height`：行列の値を高さにした立体のグラフ
 
@@ -4226,6 +4293,7 @@ caption:
   position: bottom
 ```
 
+:::details ほかの書き方・見本（2）
 飾らない1行なら `text` に書きます。`ratio` は縦横比（`16:9`・`9:16`）、`align` は左右の寄せ、`outline` は文字の縁どり（`none`・`thin`・`thick`）です。
 
 ```toon
@@ -4252,6 +4320,7 @@ caption:
   outline: none
 ```
 ````
+:::
 
 #### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
 
@@ -4315,6 +4384,7 @@ math:
         - n
 ```
 
+:::details ほかの書き方・見本（1）
 残りの節です。`sub`・`sup` は添字、`root` は n 乗根、`under`・`over` は下・上に重ねる形、`strike` は打ち消し線（約した単位など）、`text` は立体の文字、`matrix` は行列です。
 
 ```toon
@@ -4336,6 +4406,7 @@ math:
         - [2]: 1,0
         - [2]: 0,1
 ```
+:::
 
 #### `preview`：複数の画面を切り替えて見せるプレビュー
 
@@ -4351,6 +4422,7 @@ preview:
 ```
 ````
 
+:::details ほかの書き方・見本（1）
 `layout: handheld` は携帯ゲーム機ふうの枠です。`seed` は最初に見せる画面を決める数、`direction`（十字ボタン）・`slider`（つまみ）・`choices`（選ぶ欄）・`spell`（状態を文字で保存する欄）は `false` で消せます。`buttons` は4つまでで、`action` は `previous`・`next`・`reset`・`seed` です。
 
 ````markdown
@@ -4371,6 +4443,7 @@ preview:
     後,7/10,●,10,7
 ```
 ````
+:::
 
 #### `frame`：枠線・影・背景で中身を強調する（画像の枠も）
 
@@ -4384,6 +4457,7 @@ frame:
   markdown: "**お知らせ**：枠線と影で囲みました。"
 ```
 
+:::details ほかの書き方・見本（3）
 `line` は `solid`・`dashed`・`dotted`・`double` から選びます。
 
 ```toon
@@ -4424,10 +4498,11 @@ frame:
   padding: 16
   markdown: "**お知らせ**：枠の中は普通の Markdown です。"
 ```
+:::
 
 #### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
 
-`type` で種類を選んで並べます。`details`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。下は横に送って見る見本で、カードの題が `type` の名前です。
+見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`details`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
 
 ```toon
 blocks[1]:
@@ -5023,6 +5098,7 @@ blocks[1]:
                   progress,waffle,済み,7,10
 ```
 
+:::details ほかの書き方・見本（5）
 `gallery` は何枚並べても縦に伸びず、横に送って見ます。絵は `art`（絵文字）か `src`（画像）です。
 
 ```toon
@@ -5194,6 +5270,7 @@ blocks[1]:
 ````
 
 `section` は `card` と同じ書き方で、大きな見出し（h2）の付いた区画になります。ページの見出しと並んでしまうので、ここでは描きません。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
+:::
 
 #### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
 
@@ -5214,6 +5291,7 @@ onto:
     orange,contains,vitc
 ```
 
+:::details ほかの書き方・見本（1）
 `focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。`caption` は図の下の説明です。
 
 ```toon
@@ -5237,6 +5315,7 @@ onto:
     apple,contains,vitc
     orange,contains,vitc
 ```
+:::
 
 #### `scene`：レイヤーを重ねて1枚の絵を描く
 
@@ -5330,6 +5409,8 @@ scene:
 ```
 
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
+
+画像・スライド工房と同じレイヤー（図形・文字・矢印など）を重ねて、スライドを描きます。全部のスライドが同じ `width`・`height` を使います。
 
 ```toon
 slides[2]:
