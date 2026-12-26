@@ -357,7 +357,7 @@ import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {keeper} from "../vendor/pswb/js/ui.js";
-import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances} from "../vendor/pswb/js/element-appearance.js";
+import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
@@ -594,6 +594,12 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
           duration, {label: words.song_order}));
         timeline.render(tracks, duration, {label: words.song_timeline});
         paintTimelineAppearances(timelineHost, detail.tracks);
+        for (const track of detail.tracks) {
+          const lane = timelineHost.querySelector(`.ui-media-track[data-track="${CSS.escape(track.id)}"]`);
+          if (!lane || !track.appearance) continue;
+          const font = appearanceFontCss(track.appearance, {weight: "400"});
+          lane.querySelectorAll(".ui-media-label, .ui-media-clip").forEach(node => { node.style.font = font; });
+        }
       } catch (error) {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
         timeline.clear();
@@ -692,8 +698,16 @@ if (editor) {
   const trackIndex = id => Math.max(0, trackBoxes().findIndex(box => box.dataset.trackId === id));
   const baseOf = id => defaultAppearance(id ? trackIndex(id) : 0, TRACK_COLORS);
   const readAppearance = id => resolveAppearance(trackAppearances.get(id), songAppearance, baseOf(id));
+  const paintTrackFont = (root, appearance) => {
+    const font = appearanceFontCss(appearance, {weight: "400"});
+    root.querySelectorAll("[data-track-name], [data-track-text], .ui-media-label, .ui-media-clip").forEach(node => { node.style.font = font; });
+  };
   const syncTrackChrome = box => {
-    applyTrackChrome(box, readAppearance(box.dataset.trackId));
+    const appearance = readAppearance(box.dataset.trackId);
+    applyTrackChrome(box, appearance);
+    paintTrackFont(box, appearance);
+    const lane = document.getElementById("song-timeline")?.querySelector(`.ui-media-track[data-track="${CSS.escape(box.dataset.trackId)}"]`);
+    if (lane) paintTrackFont(lane, appearance);
     const name = box.querySelector("[data-track-name]")?.value?.trim();
     if (name) box.dataset.songTrack = name;
   };
