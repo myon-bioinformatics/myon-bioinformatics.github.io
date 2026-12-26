@@ -555,6 +555,26 @@ def test_document_workshop_manuals_hold_real_parts_that_lead_to_their_fields():
             assert (mesh["i"], mesh["j"], mesh["k"]) == ([0], [1], [2])
 
 
+
+def test_chat_and_motion_manuals_use_real_parts_and_real_targets():
+    """The former sketches are PSWB parts: the order of steps, the rows, and links to controls the app really has."""
+    import pysaiyanweboo as ui
+    from scripts import motion_lab
+
+    controls = set(re.findall(r'\bid="([^"]+)"', motion_lab.motion_document(ui)))
+    for tool, steps, rows, links in (("chat", ["機能・オプション", "例を選ぶ", "入力欄へ", "送る"], 8, 0),
+                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 9, 7)):
+        _body, (manual, _hint) = rich_markdown.help_parts(ui, rich_markdown.read(f"docs/site.md#{tool}"), tool)
+        sheet = manual["html"]
+        stepper = re.search(r'<ol class="ui-stepper".*?</ol>', sheet, re.S)[0]
+        labels = re.findall(r"<li[^>]*>(.*?)</li>", stepper, re.S)
+        assert len(labels) == len(steps) and all(word in label for word, label in zip(steps, labels)), tool
+        assert len(re.findall(r'class="ui-list-row"', sheet)) == rows, tool
+        targets = re.findall(r'<a class="ui-list-row" href="#([^"]+)"', sheet)
+        assert len(targets) == links and set(targets) <= controls, (tool, set(targets) - controls)
+        assert "rich-fence-error" not in sheet and "language-toon" not in sheet, tool
+
+
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     source = rich_markdown.read(rich_markdown.SOURCE)
     section = source.split("#### 会話状態とアバター選択のUI設計候補", 1)[1].split("#### スマホの会話・添付・動画のコメント欄", 1)[0]
