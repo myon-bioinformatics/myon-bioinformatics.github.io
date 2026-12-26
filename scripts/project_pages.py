@@ -525,7 +525,7 @@ LIBRARY_CHROME_CSS = (
     'html[data-ui-view-loading=pdf-studio] #tools-chrome[data-ui-view-loading] .ui-world-side [data-menu=tool]{visibility:visible}'
     'html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details{pointer-events:none}'
     # 📄 the loaded view scrolls, so its scrollbar narrows the page: keep that width while it loads too
-    'html:has(#pdf-studio){scrollbar-gutter:stable}'
+    'html[data-ui-view-loading=pdf-studio],html:has(#pdf-studio:not([hidden])){scrollbar-gutter:stable}'
 )
 
 

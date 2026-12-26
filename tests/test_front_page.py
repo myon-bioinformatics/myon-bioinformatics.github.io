@@ -1288,6 +1288,8 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
                 if page.viewport_size["width"] >= 901:
                     assert boxes[1]["x"] >= boxes[0]["x"] + boxes[0]["width"] - 1
                     assert abs(boxes[1]["y"]-boxes[0]["y"]) <= 1
+                elif tool == "pdf-studio":
+                    assert boxes[0]["y"] >= boxes[1]["y"] + boxes[1]["height"] - 1
                 else:
                     assert boxes[1]["y"] >= boxes[0]["y"] + boxes[0]["height"] - 1
             if design == "cards":
@@ -2488,7 +2490,11 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     panes = panel.locator("#pdf-studio-workspace > div")
     expect(panes).to_have_count(2)
     form_box, preview_box = [pane.bounding_box() for pane in panes.all()]
-    assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1  # standard: original vertical order at either width
+    if width <= 900:
+        assert form_box["y"] >= preview_box["y"] + preview_box["height"] - 1
+        assert preview_box["y"] < page.viewport_size["height"], "preview must be reachable in the first mobile view"
+    else:
+        assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
@@ -2535,6 +2541,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     page.evaluate("location.hash = 'better-than-word'")
     page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('pdf-studio').childNodes.length")
+    assert page.evaluate("getComputedStyle(document.documentElement).scrollbarGutter") == "auto"
     page.evaluate("location.hash = 'pdf-studio'")
     expect(fields.locator('[name="licenseType"]')).to_have_value("DEMO-PDF")
     expect(preview.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
@@ -2689,8 +2696,13 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
     # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    expect(picker.locator("option")).to_have_count(29)
-    for key in ("thin-lens-imaging", "arrhenius-ramp"):
+    from collections import Counter
+    authored = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
+    assert len(authored) == len(set(authored))
+    expect(picker.locator("option")).to_have_count(len(authored))
+    actual = picker.locator("option").evaluate_all("options => options.map(option => option.value)")
+    assert Counter(actual) == Counter(authored)
+    for key in ("thin-lens-imaging", "arrhenius-ramp", "bernoulli-streamline"):
         expect(picker.locator(f'option[value="{key}"]')).to_have_count(1)
     expect(picker).to_have_value("heat")
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
