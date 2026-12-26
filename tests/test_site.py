@@ -194,7 +194,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'python/look.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'python/unit.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -224,12 +224,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
     }
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert room['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files

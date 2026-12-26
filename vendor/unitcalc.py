@@ -33,6 +33,7 @@ import re
 import statistics
 import sys
 import time
+import urllib.parse
 from fractions import Fraction as F
 
 MAX_VALUE_BITS = 12000  # 有理数の分子・分母。巨大演算と整数文字列変換を制限する
@@ -1285,6 +1286,138 @@ def answer(text, digits=15, steps=False):
     except CalcError as e:
         lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e)}
     return {**rec, 'lines': lines}
+
+
+
+def review_equation(value):
+    """Validate a restricted, exact equation and the examples of that same equation.
+
+    The author provides scope and symbols, never an asserted verification
+    result. For symbolic laws/definitions the exact substitutions and
+    dimensions are checked; finite cases are not a proof of a physical law.
+    """
+    required = {"title", "condition", "source", "equation", "symbols", "examples"}
+    if not isinstance(value, dict) or set(value) != required:
+        raise ValueError("title・condition・source・equation・symbols・examples が必要")
+    for key in ("title", "condition", "source", "equation"):
+        if not isinstance(value[key], str) or not value[key].strip() or len(value[key]) > 1024:
+            raise ValueError(f"{key} は1〜1024文字")
+    source = urllib.parse.urlsplit(value["source"])
+    if source.scheme != "https" or not source.hostname or source.username or source.password:
+        raise ValueError("source は HTTPS の参照先")
+    symbols, examples = value["symbols"], value["examples"]
+    if not isinstance(symbols, list) or len(symbols) > 6 or not isinstance(examples, list) or len(examples) > 8:
+        raise ValueError("symbols は6件以内、examples は8件以内")
+    specs = {}
+    for row in symbols:
+        if not isinstance(row, dict) or not {"symbol", "label", "unit"} <= set(row) <= {"symbol", "label", "unit", "minimum", "exclusive"}:
+            raise ValueError("symbol・label・unit が必要")
+        symbol, label, unit = (row[k] for k in ("symbol", "label", "unit"))
+        if not isinstance(symbol, str) or not re.fullmatch(r"[A-Za-z]", symbol) or symbol in specs:
+            raise ValueError("記号は重複しない英字1文字")
+        if not isinstance(label, str) or not label.strip() or not isinstance(unit, str) or not unit.strip():
+            raise ValueError("記号の意味と単位が必要（無次元は 1）")
+        unit_tokens = tokenize(unit)
+        # A unit is a provider-recognized unit expression, not a second equation.
+        if not unit_tokens or any(k == "o" and t not in {"*", "/", "^", "-", "+", "(", ")"} for k,t in unit_tokens):
+            raise ValueError("単位の記法が不正")
+        q, target, _ = evaluate(unit, Reg())
+        if not isinstance(q, Q) or target is not None or q.r or q.m <= 0:
+            raise ValueError("単位は正の厳密な量")
+        minimum = row.get("minimum")
+        exclusive = row.get("exclusive", False)
+        if type(exclusive) is not bool or (minimum is None and exclusive):
+            raise ValueError("下限の排他指定が不正")
+        if minimum is not None:
+            if not isinstance(minimum, str) or not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", minimum) or len(minimum) > 100:
+                raise ValueError("最小値は引用した有限小数")
+            F(minimum)
+        specs[symbol] = row
+    tokens = tokenize(value["equation"])
+    if sum(t == "=" for _,t in tokens) != 1 or any(k == "o" and t not in {"=", "+", "-", "*", "/", "^", "(", ")"} for k,t in tokens):
+        raise ValueError("1つの等式（+ - * / ^ と括弧）を指定")
+    used = {t for k,t in tokens if k == "i" and t in specs}
+    if used != set(specs):
+        raise ValueError("式と記号一覧の記号が一致しない")
+    # Explicit * avoids the unit parser's implicit-quantity syntax differing
+    # from presentation notation (each side uses the same token stream).
+    if any(a[0] in ("n", "i") and b[0] in ("n", "i") for a,b in zip(tokens,tokens[1:])):
+        raise ValueError("掛け算は * を明示")
+    if specs and not 2 <= len(examples) <= 8:
+        raise ValueError("記号がある式は異なる2件以上の前提付き検算が必要")
+    if not specs and examples:
+        raise ValueError("単位の恒等式は examples[0] とする")
+    cases = []
+    seen = set()
+    for item in examples if specs else [None]:
+        if item is not None:
+            if not isinstance(item, dict) or set(item) != {"label", "premise", "values"}:
+                raise ValueError("例には label・premise・values が必要")
+            if any(not isinstance(item[k], str) or not item[k].strip() for k in ("label", "premise")) or not isinstance(item["values"], dict):
+                raise ValueError("例の名称・前提・値が必要")
+            vals = item["values"]
+            if set(vals) != set(specs):
+                raise ValueError("例で全記号の値を指定")
+            exact = []
+            for symbol in specs:
+                v = vals[symbol]
+                if not isinstance(v, str) or not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", v) or len(v) > 100:
+                    raise ValueError("例の値は引用した数値リテラル")
+                number = F(v)
+                row = specs[symbol]
+                if row.get("minimum") is not None:
+                    low = F(row["minimum"])
+                    if number < low or (number == low and row.get("exclusive", False)):
+                        raise ValueError("例の値が記号の定義域を外れる")
+                exact.append(number)
+            if tuple(exact) in seen:
+                raise ValueError("同一の値を繰り返さない")
+            seen.add(tuple(exact))
+            bound = {symbol: (f"({vals[symbol]})" if row["unit"] == "1" else f"({vals[symbol]}*({row['unit']}))")
+                     for symbol,row in specs.items()}
+        else:
+            bound = {}
+        expression = " ".join(bound.get(t,t) if k == "i" else t for k,t in tokens)
+        check = answer(expression)
+        if not (check.get("ok") and check.get("kind") == "eq" and check.get("equal") is True
+                and check.get("diff_mid") == "0" and check.get("diff_rad") == "0"):
+            raise ValueError("左右の値・次元が厳密に一致しない、または判定不能")
+        cases.append((item, expression, check["dim_left"]))
+    if len({d for _,_,d in cases}) != 1:
+        raise ValueError("検算ごとの次元が一致しない")
+    return tokens, specs, cases
+
+
+def review_calculation_examples(examples):
+    """Check an authored calculator example as an exact result, rounded
+    presentation, interval, equality, deliberate rejection or unit name.
+    Never render an unchecked example as a successful calculation.
+    """
+    if not isinstance(examples, list) or not 1 <= len(examples) <= 32:
+        raise ValueError("例は1〜32件")
+    reviewed = []
+    for row in examples:
+        if not isinstance(row, dict) or set(row) != {"label", "premise", "expression", "expect"}:
+            raise ValueError("例には label・premise・expression・expect が必要")
+        if any(not isinstance(v, str) or not v.strip() or len(v) > 1024 for v in row.values()):
+            raise ValueError("例の名称・前提・式・期待値が必要")
+        result = answer(row["expression"])
+        if result.get("ok") is False:
+            kind = "rejected"
+        elif result.get("kind") == "eq":
+            kind = "equality" if result.get("equal") is True and result.get("diff_rad") == "0" else "unresolved"
+        elif "name" in result:
+            kind = "name"
+        elif result.get("exact") is False:
+            kind = "interval"
+        elif result.get("exact") is True:
+            kind = "exact" if result.get("delta") == "0" else "rounded"
+        else:
+            kind = "unresolved"
+        if kind == "unresolved" or kind != row["expect"]:
+            raise ValueError("例の期待結果と実際の判定が一致しない: " + row["label"])
+        reviewed.append((row, kind, result))
+    return reviewed
 
 
 def _main_survey(args):

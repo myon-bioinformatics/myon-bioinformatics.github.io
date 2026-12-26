@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = "tools/unit-studio/python.json"   # 🐍 fetched when the room starts (the first ▶)
+SOURCES = "tools/python/unit.json"   # 🐍 fetched when the room starts (the first ▶)
 
 # 🐍 MAKIMONO's room (PySaiyanWeBoo's async-task.js) calls unitcalc.answer(text, digits, steps); the page keeps no arithmetic.
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
@@ -74,7 +74,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 
 def unit_panel(ui) -> dict[str, str]:
-    """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/unit-studio/python.json."""
+    """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     text = rich.read("docs/site.md#unit-studio")
     title, words, _ = rich.app_words(text, "unit-studio")
@@ -85,8 +85,13 @@ def unit_panel(ui) -> dict[str, str]:
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
     labels = [source["label"] for source in record["sources"]]
-    chips = "".join(f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(example, quote=True)}" '
-                    f'data-unit-studio-run>{html.escape(example, quote=False)}</button>' for example in examples)
+    reviewed = rich._equation_unitcalc().review_calculation_examples(examples)
+    chips = "".join(
+        f'<article class="ui-card" data-example-kind="{kind}"><strong>{html.escape(row["label"])}</strong>'
+        f'<p>{html.escape(row["premise"])}</p>'
+        f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(row["expression"], quote=True)}" '
+        f'data-unit-studio-run>{html.escape(row["expression"], quote=False)}</button></article>'
+        for row, kind, _ in reviewed)
     rows = "".join(
         "<tr><td>" + (f'<button type="button" class="ui-button" data-unit-studio-fill="1 {html.escape(row["unit"], quote=True)}" translate="no">'
                       f'{html.escape(row["unit"], quote=False)}</button>' if row["dim"] else html.escape(row["unit"], quote=False))
@@ -102,7 +107,7 @@ def unit_panel(ui) -> dict[str, str]:
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
             f'<pre id="unit-studio-out" role="status" aria-label="{said["answer"]}" translate="no"></pre>'
-            f'<div class="unit-studio-chips" aria-label="{said["examples"]}">{chips}</div></div>'
+            f'<details data-example="true"><summary>{said["examples"]}・前提を開く</summary><div class="unit-studio-chips" aria-label="{said["examples"]}">{chips}</div></details></div>'
             f'<details id="unit-studio-units" data-ui-design-region="units" data-ui-design-live><summary>{said["units"]}（{len(record["units"])}）</summary>'
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'

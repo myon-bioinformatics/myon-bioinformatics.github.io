@@ -233,6 +233,8 @@ def notation_css(fragment, markdown, typed=False):
         css += markdown.span_stylesheet() + SPAN_THEME_CSS
     if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
+    if typed or 'class="reviewed-equation"' in fragment:
+        css += EQUATION_CSS
     return css
 
 
@@ -819,7 +821,7 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "cli_args.py", "markdown.py"),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py")}
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",)}
 
 
 def room_bundles(sources, own):
@@ -1029,6 +1031,128 @@ def _studio_html(scenes):
     return "".join(images)
 
 
+
+# Aoi owns arithmetic and dimensional equality; Ironmate owns formula
+# parsing and MathML. This adapter connects a manuscript's claims to their
+# exact checks, then renders only successful claims (never a supplied badge).
+EQUATION_CSS = """
+.reviewed-equation{border:1px solid var(--ui-border,#8888);border-radius:12px;padding:12px;margin:12px 0;min-width:0;overflow-wrap:anywhere}
+.reviewed-equation h4,.reviewed-equation p{margin:.35rem 0}
+.reviewed-equation .equation-example{border-top:1px solid currentColor;margin-top:12px;padding-top:8px}
+.reviewed-equation summary{cursor:pointer;font-weight:bold}
+.reviewed-equation .equation-scroll{overflow-x:auto;max-width:100%;padding:.5rem}
+.reviewed-equation .eq-symbol{font-weight:bold;text-decoration:underline;text-underline-offset:.18em}
+.reviewed-equation .eq-symbol-0{color:light-dark(#164e63,#a5f3fc);text-decoration-style:solid}
+.reviewed-equation .eq-symbol-1{color:light-dark(#9a3412,#fdba74);text-decoration-style:double}
+.reviewed-equation .eq-symbol-2{color:light-dark(#5b21b6,#ddd6fe);text-decoration-style:dashed}
+.reviewed-equation .eq-symbol-3{color:light-dark(#166534,#86efac);text-decoration-style:dotted}
+.reviewed-equation .eq-symbol-4{color:light-dark(#9f1239,#fda4af);text-decoration-style:wavy}
+.reviewed-equation .eq-symbol-5{color:light-dark(#1e40af,#93c5fd);text-decoration-style:solid}
+.reviewed-equation .equation-variables{display:grid;gap:.25rem;list-style:none;padding:0}
+.reviewed-equation .equation-variables li{border-inline-start:3px solid currentColor;padding-inline-start:.5rem}
+.reviewed-equation .equation-verified{font-weight:bold}
+"""
+
+@functools.cache
+def _equation_unitcalc():
+    # The browser room receives the same pinned Aoi file as unit-studio.
+    # At build time read that file, not an environmental package.
+    if (ROOT / "vendor/unitcalc.py").is_file():
+        return _module("rich_markdown_unitcalc", ROOT / "vendor/unitcalc.py")
+    import unitcalc
+    return unitcalc
+
+
+def _equation_review(value):
+    """The exact review belongs to Aoi; render only its validated result."""
+    return _equation_unitcalc().review_equation(value)
+
+
+def _equation_math(tokens, specs):
+    """Render precisely the checked token stream through Ironmate.
+    For direct products in a fraction, identical unit factors may cancel.
+    No cancellation across sums, powers or general expressions.
+    """
+    from ironlib.mathml import formula, parse_formula_line
+    from xml.etree import ElementTree as ET
+
+    source = "".join(t if k != "i" or t in specs or t == "sqrt" else '"' + t + '"' for k,t in tokens)
+    spec = parse_formula_line(source)
+    def cancel(node):
+        if isinstance(node, list):
+            for child in node:
+                cancel(child)
+        elif isinstance(node, dict):
+            for child in node.values():
+                cancel(child)
+            if "frac" in node:
+                numerator, denominator = node["frac"]
+                if (isinstance(numerator, dict) and set(numerator) == {"row"}
+                        and isinstance(denominator, dict) and set(denominator) == {"text"}):
+                    row = numerator["row"]
+                    if (len(row) >= 3 and len(row) % 2 and
+                            all(x == {"op": "×"} for x in row[1::2]) and
+                            all(not isinstance(x, dict) or set(x) == {"text"} for x in row[::2]) and
+                            denominator in row[::2]):
+                        idx = next(i for i in range(0,len(row),2) if row[i] == denominator)
+                        row[idx] = {"strike": row[idx]}
+                        node["frac"][1] = {"strike": denominator}
+    cancel(spec)
+    rendered = formula(spec)
+    # Ironmate's handwritten notation may round decimals or interpret
+    # exponent spellings differently; reject if a displayed number changed.
+    raw = [t for k,t in tokens if k == "n"]
+    shown = [n.text for n in ET.fromstring(rendered).iter() if n.tag.rsplit("}",1)[-1] == "mn"]
+    uc = _equation_unitcalc()
+    if [uc.F(t) for t in raw] != [uc.F(t) for t in shown]:
+        raise ValueError("数値を丸めず描画できない")
+    roles = {symbol:i for i,symbol in enumerate(specs)}
+    # Exact validated <mi> token, not free-form HTML.
+    return re.sub(r"<mi>([A-Za-z])</mi>", lambda m:
+                  f'<mi class="eq-symbol eq-symbol-{roles[m[1]]}">{m[1]}</mi>' if m[1] in roles else m[0],
+                  rendered)
+
+
+def _reviewed_equation(value, *, terminal=False):
+    try:
+        tokens, specs, cases = _equation_review(value)
+        uc = _equation_unitcalc()
+        formula = _equation_math(tokens, specs)
+        example_math = [_equation_math(uc.tokenize(e), {}) for item,e,_ in cases if item is not None]
+    except (ValueError, TypeError, ArithmeticError, _equation_unitcalc().CalcError):
+        # An unreviewable equality is not placed in rendered math, even when
+        # typed in the editor. The original remains in the source text.
+        return ("⚠️ 数式は非表示：前提・記号・左右の値と次元・検算条件を確認してください。" if terminal else
+                '<p class="rich-fence-error" data-equation-review="rejected" role="status">⚠️ 数式は非表示：前提・記号・左右の値と次元・検算条件を確認してください。</p>')
+    status = ("記載した検算条件で値と次元が厳密に一致（一般証明ではない）" if specs else "左右の値と次元が厳密に一致")
+    if terminal:
+        lines = [value["title"], value["condition"], value["equation"], status, "参照: " + value["source"]]
+        lines.extend(f"{s}：{r['label']} [{r['unit']}]" for s,r in specs.items())
+        for item,e,d in cases:
+            if item:
+                lines.extend(["例：" + item["label"], item["premise"], e, "次元：" + d])
+        return "\n".join(lines)
+    esc = html.escape
+    def domain(row):
+        if row.get("minimum") is None:
+            return ""
+        return "、下限 " + ("> " if row.get("exclusive") else "≥ ") + esc(row["minimum"])
+    rows = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(r["label"])} [{esc(r["unit"] if r["unit"] != "1" else "無次元")}]{domain(r)}</li>'
+                   for i,(s,r) in enumerate(specs.items()))
+    example_cards = []
+    for (item,_,dim), markup in zip((x for x in cases if x[0] is not None), example_math):
+        values = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(item["values"][s])} {esc(r["unit"] if r["unit"] != "1" else "（無次元）")}</li>'
+                         for i,(s,r) in enumerate(specs.items()))
+        example_cards.append(f'<details class="equation-example" data-example="true"><summary>例題・検算を開く（{esc(item["label"])}）</summary>'
+                             f'<p><strong>前提：</strong>{esc(item["premise"])}</p><ul class="equation-variables">{values}</ul>'
+                             f'<div class="equation-scroll">{markup}</div><p>左右の次元：{esc(dim)}、差：0（厳密）</p></details>')
+    return (f'<section class="reviewed-equation" data-equation-review="verified" data-equation-scope="{"substitution" if specs else "exact"}"><h4>{esc(value["title"])}</h4>'
+            f'<p><strong>成立条件：</strong>{esc(value["condition"])}</p><div class="equation-scroll">{formula}</div>'
+            f'<ul class="equation-variables">{rows}</ul><p class="equation-verified">✓ {status}</p>'
+            f'<p>左右の次元：{esc(cases[0][2])}。<a href="{esc(value["source"], quote=True)}">参照・出典</a></p>'
+            + "".join(example_cards) + '</section>')
+
+
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
@@ -1065,7 +1189,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, **_studio_renderers(md, illustration)}
     # 🌗 The site's themes can be dark: each still figure's one image also holds its drawing in the dark palette's text colour
     # (PSWB's modern --ui-fg, the dark half of `auto`), which DRAgoWing shows only where the page's colour-scheme is dark.
     # A light page draws exactly what it drew before.
@@ -1549,7 +1673,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
             return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, "onto": onto, **_studio_renderers(md, illustration)},
+        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
@@ -2147,6 +2271,7 @@ def _room_paths():
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
+    room["unitcalc.py"] = ROOT / "vendor/unitcalc.py"
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
     room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
     return room
