@@ -3577,7 +3577,7 @@ def choose_library(page, source_id, value):
     expect(menu).to_be_visible()
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    menu.locator(f'[data-library-source="{source_id}"] input[value="{value}"]').check()   # 📚 one press on its row, no pull-down
+    menu.locator(f'[data-library-source="{source_id}"] input[value="{value}"]').click()   # 📚 one press on its row, no pull-down (a kept draft leaves it unchecked)
 
 
 def open_document(page, path):

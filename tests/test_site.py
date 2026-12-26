@@ -2312,10 +2312,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                         menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
                         menu.locator("> summary").click()
                         library = menu.locator('[data-library-source="rich-markdown-case"]')   # 📚 its rows, one press each
-                        library.locator('input[value="document-library"]').check()
+                        library.locator('input[value="document-library"]').click()
                         page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
                         menu.locator("> summary").click()
-                        library.locator('input[value="handbook"]').check()
+                        library.locator('input[value="handbook"]').click()
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')

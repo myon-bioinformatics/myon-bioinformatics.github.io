@@ -456,8 +456,9 @@ if (menu) {
       panel.append(choice);
       binding.set(pick, choice);
       wrapper.hidden = true;
-      choice.addEventListener('change', event => {
-        if (!pick.isConnected || pick.disabled) return;
+      // A press (or an arrow key) opens the row, the shown one too: pressing it again reloads it, as picking it did.
+      choice.addEventListener('click', event => {
+        if (event.target.type !== 'radio' || !pick.isConnected || pick.disabled) return;
         pick.value = event.target.value;
         pick.dispatchEvent(new pick.ownerDocument.defaultView.Event('change', {bubbles: true}));
         sync();                                          // ✋ a draft the view kept (its confirm said no) keeps its own row checked
