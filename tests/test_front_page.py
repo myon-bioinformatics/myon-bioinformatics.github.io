@@ -3584,6 +3584,8 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     expect(page.locator("#video-speech")).to_have_value("\n".join(f"{caption}|{ms}" for caption, ms in zip(captions, (1500, 2500, 2500))))
     assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500", "2500", "2500"]
     expect(page.locator("#video-caption")).to_have_text(captions[0])
+    expect(page.locator("#video-frame")).to_be_visible()
+    expect(page.locator("#video-idle")).to_be_hidden()
     page.locator("#video-stage").scroll_into_view_if_needed()
     cam.hold(800)
     assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
@@ -3827,16 +3829,37 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(timeline).to_have_attribute("data-position-us", "0")
     expect(timeline.locator('[data-track="speech"] [data-clip]')).to_have_count(3)
     expect(page.locator("#video-caption")).to_have_text("画面右上の共有ボタンを押します")
-    expect(page.locator("#video-idle")).to_be_hidden()
+    expect(page.locator("#video-caption")).to_be_visible()
+    # A caption is not an image: explain why the visual is absent without
+    # generating one, and keep both the speech preview and help inside the stage.
+    expect(page.locator("#video-frame")).to_be_hidden()
+    expect(page.locator("#video-canvas")).to_be_hidden()
+    expect(page.locator("#video-idle")).to_be_visible()
+    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    def assert_preview_contains_text():
+        stage = page.locator("#video-stage").bounding_box()
+        assert stage
+        for selector in ("#video-caption", "#video-idle"):
+            box = page.locator(selector).bounding_box()
+            if box:
+                assert box["x"] >= stage["x"] - 1
+                assert box["y"] >= stage["y"] - 1
+                assert box["x"] + box["width"] <= stage["x"] + stage["width"] + 1
+                assert box["y"] + box["height"] <= stage["y"] + stage["height"] + 1
+    assert_preview_contains_text()
     expect(page.locator('[data-motion-script] code')).to_have_text(["---", "|1500"])
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
     page.locator("#video-speech").fill("")
     expect(page.locator("#video-idle")).to_be_visible()
     expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
     expect(page.locator("#video-caption")).to_be_hidden()
+    assert_preview_contains_text()
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")
+    expect(page.locator("#video-caption")).to_be_visible()
+    expect(page.locator("#video-idle")).to_be_visible()
+    assert_preview_contains_text()
     root = page.locator('[data-ui-design-scope="motion"]')
     local = root.locator("#motion-design-choice")
     workspace = root.locator("[data-video-workspace]")
