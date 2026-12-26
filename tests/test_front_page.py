@@ -2129,7 +2129,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-text-choice")).to_be_disabled()
     toc = page.locator("#pdf-studio-page-toc button")
     expect(toc).to_have_count(2)
-    toc.nth(1).scroll_into_view_if_needed()
+    toc.nth(1).evaluate("el=>el.scrollIntoView({block:'center'})")   # clear of the fixed 🚪 footer: the click itself scrolls nothing
     held = page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")
     toc.nth(1).click()
     assert frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top < innerHeight")
