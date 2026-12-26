@@ -5480,6 +5480,7 @@ slides[2]:
 
 #### ✏️ ascii_artist の図
 
+:::details 項目の表を開く（104 行）
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | `flow` | `sources`・`steps` | `title`、`sources_label`、`connector`（`down`・`both`）、`align`（`center`・`start`） |
@@ -5614,11 +5615,13 @@ panel:
 | `diamond` | `half_height` | `char` |
 | `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`） |
 | `branch` | `root`・`branches` | `target`、`charset` |
+:::
 
 #### 📈 DRAgoWing のグラフ
 
 `annotations` はグラフに重ねる注記、`axes` は軸の設定、`value_format`・`tick_format` は数字の書式（`",.2f"` など）です。どの部品にも `ink`（`#RRGGBB`）を書くと、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。
 
+:::details 項目の表を開く（23 行）
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
 | `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
@@ -5644,9 +5647,11 @@ panel:
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
 | `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
 | `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+:::
 
 #### 🧱 そのほかの部品
 
+:::details 項目の表を開く（57 行）
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | キーなし（数式） | 式を1行 | |
@@ -5711,6 +5716,7 @@ panel:
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+:::
 
 クイズの選択番号は0から数えます。複数選択は重複のない番号列で、順序でなく集合を比較します。数値は有限値と非負の許容差、文字回答は1行の文字列または最大20件の別表記を完全一致で比較します。意味・数式の同値性や習得判定は提供元の責務です。以下は書き方の見本で、この手引きでは実行しません。
 
