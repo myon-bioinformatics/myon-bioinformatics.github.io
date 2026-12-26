@@ -1631,6 +1631,27 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
           e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(), foot=document.querySelector('.ui-door-foot').getBoundingClientRect();
           return r.bottom<=foot.top+1 && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         }"""), selector
+    # 🧭 #808: 💾 left open on #judgment closes on the way to #motion, and lists #motion's own rows there (as #motion opened afresh)
+    save = page.locator('.ui-chrome [data-menu="save"]')
+    rows = """() => [...document.querySelectorAll('.ui-chrome [data-menu=save] .ui-world-rows :is(a,button)')]
+        .filter(n => !n.closest('[hidden]')).map(n => n.textContent.trim())"""
+    settled = """uiViews.current === 'motion' && !document.querySelector('.ui-chrome').hasAttribute('data-ui-view-loading')
+        && (document.getElementById('motion').hasAttribute('data-ui-view-ran') || !!document.querySelector('#motion iframe.ui-view-frame'))"""
+
+    def motion_rows():
+        page.wait_for_function(settled)
+        save.locator("> summary").click()
+        expect(save).to_have_attribute("open", "")
+        return page.evaluate(rows)
+
+    save.locator("> summary").click()
+    expect(save).to_have_attribute("open", "")
+    page.evaluate("location.hash = '#motion'")
+    page.wait_for_function(settled)
+    expect(save).not_to_have_attribute("open", "")
+    routed = motion_rows()
+    page.goto("/tools/#motion")
+    assert routed == motion_rows(), routed
 
 
 @pytest.mark.parametrize("width", (320, 1280))
