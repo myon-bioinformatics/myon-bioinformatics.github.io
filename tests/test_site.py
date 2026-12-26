@@ -4329,7 +4329,7 @@ def test_chat_answers_every_command_from_the_fleets_modules():
 
 def test_chat_commands_come_from_their_manuscript():
     """💬 docs/site.md#💬 横断チャットのコマンド is the commands' manuscript: COMMANDS, TYPOS, the MCP tools, KINDS and WORDS are read
-    from it, and a broken manuscript (no block, two blocks, a command or tool written twice, no examples) is refused."""
+    from it, and a broken manuscript (no block, two blocks, a name written twice, no examples) is refused."""
     text = SITE_READ('docs/site.md#💬 横断チャットのコマンド')
     commands, typos, tools, kinds, aliases, words = CHAT.chat_manuscript(text)
     assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
@@ -4337,16 +4337,21 @@ def test_chat_commands_come_from_their_manuscript():
     assert tools == CHAT.CHAT_TOOLS and list(tools) == ['find', 'show', 'onto']
     assert tools['find'][1]['kind']['enum'] == list(CHAT.KINDS) and tools['show'][2] == ['target']
     assert 'chat.md' in PAGES.chat_sources() and 'toon_format/__init__.py' in PAGES.chat_sources()
-    for broken in ('# 💬\n', text + '\n' + text, text.replace('- name: "here"', '- name: "help"', 1),
-                   text.replace('examples[1]: "/help"', 'examples[1]: ""'),
-                   text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1),
-                   text.replace('name: "lock"', 'name: "onto"', 1),
-                   text.replace('"ndjson"', '"onto"', 1),
-                   text.replace('name: "here_unknown"', 'name: "help_heading"', 1),
-                   text.replace('text: "すること"', 'text: ""', 1),
-                   text.replace('"/find onto"', '"onto"', 1),                                 # 📇 an example is its /name (#650)
-                   text.replace('book: "🧷 OLNM"', 'book: "🧷 OLMN"', 1),                     # 📇 a book page_books names
-                   text.replace('chip: true', 'chip: false', 1)):
+    for broken in ('# 💬\n', text + '\n' + text, text.replace('\n  here:', '\n  help:', 1),        # 🗺️ a name written twice: TOON refuses it
+                   text.replace('examples[1]: /help', 'examples[1]: ""'),
+                   text.replace('\n  onto:\n    does: ', '\n  find:\n    does: ', 1),
+                   text.replace('\n      repo,string,', '\n      words,string,', 1),
+                   text.replace('\n  lock,', '\n  onto,', 1),
+                   text.replace(',ndjson\n', ',onto\n', 1),
+                   text.replace(',ndjson\n', ',概念\n', 1),
+                   text.replace('\n  here_unknown: ', '\n  help_heading: ', 1),
+                   text.replace('help_does_column: すること', 'help_does_column: ""', 1),
+                   text.replace('\n  here_unknown: ', '\n  here_unknown_en: ', 1),                    # 🌐 the English is in en
+                   text.replace('\nen:\n', '\nen:\n  script_wram: Warm\n', 1),                        # 🌐 of a word there is
+                   text.replace(': /find onto,', ': onto,', 1),                                # 📇 an example is its /name (#650)
+                   text.replace('book: 🧷 OLNM', 'book: 🧷 OLMN', 1),                         # 📇 a book page_books names
+                   text.replace('\n    chip: true', '\n    chip: false', 1)):
+        assert broken != text
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 
