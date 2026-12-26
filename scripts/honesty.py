@@ -285,9 +285,12 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     already measured with ``stretch`` (and ``deferred`` / ``partial`` when the caller knows that)."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
+    step = max(1, -(-checked // 4))                       # 🔢 items are counted in whole numbers: 22 reads 0·6·12·18·22, not 5.5 and 16.5 (#840)
+    ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
            '検索エンジンの採点ではなく、公開する HTML から機械的に確かめられる項目の自己点検です。', '',
-           '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目', '```', '']
+           '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
+           f'  ticks[{len(ticks)}]: ' + ','.join(map(str, ticks)), '```', '']
     for page in report['pages']:
         out += ['```toon', 'checklist:', f'  title: "{page["path"]}"', '  sections[1]:', '    - heading: ページ',
                 f'      items[{len(page["checks"])}]{{label,state,note}}:']

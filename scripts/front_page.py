@@ -812,15 +812,15 @@ h2{margin:0 0 .75rem}
 /* Career timeline */
 .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
 .timeline::before {
-  content: ''; position: absolute; left: 52px; top: 6px; bottom: 6px;
+  content: ''; position: absolute; left: 75px; top: 6px; bottom: 6px;   /* the middle of the 24px gap after the 64px year column */
   width: 2px; background: var(--border);
 }
 .timeline-item {
-  display: grid; grid-template-columns: 64px 1fr; gap: 12px;
+  display: grid; grid-template-columns: 64px 1fr; gap: 24px;   /* 🗓 the marker sits in this gap, not on the year's last digits (#852) */
   position: relative; margin-bottom: 1.25rem;
 }
 .timeline-item::before {
-  content: ''; position: absolute; left: 48px; top: 5px;
+  content: ''; position: absolute; left: 69px; top: 5px;
   width: 10px; height: 10px; border-radius: 50%;
   background: var(--fg); border: 2px solid var(--bg);
   box-shadow: 0 0 0 2px var(--border);
@@ -1158,12 +1158,14 @@ function bindRepositoryFilters() {
   const count = document.getElementById('projects-count');
   const words = JSON.parse(document.getElementById('project-filters').dataset.words);   // Python's project_filters() owns the words
   rows.forEach((row, i) => { row.dataset.project = projects[i].name; });
-  const update = () => {
+  const update = event => {
     const shown = new Set(pswbCollections.filterItems(projects, {
       query: search.value, text: p => [p.name, p.label, p.desc, ...p.topics],
       facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
     }).map(p => p.name));
     rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
+    // ⏮ a new answer starts at its first card: clearing a topic used to stay scrolled where the narrower list had been (#834)
+    if (event?.type !== 'ui-lang') for (const shelf of document.querySelectorAll('#projects-shelf .ui-shelf-row')) shelf.scrollLeft = 0;
     const said = words[document.documentElement.lang === 'ja' ? 'ja' : 'en'];
     topic.options[0].textContent = said.all;
     search.placeholder = said.search;
