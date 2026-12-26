@@ -1640,10 +1640,10 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{origin}/tools/#home")
         settings = page.locator('#tools-chrome [data-menu="settings"]')
-        settings.locator("summary").click()
+        settings.locator(":scope > summary").click()
         settings.locator("[data-ui-theme-switch]").select_option(theme)
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
-        settings.locator("summary").click()
+        settings.locator(":scope > summary").click()
         names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
         assert len(names) == len(set(names)) == 18, names
         for name in names:
@@ -1676,14 +1676,14 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                 if row["design_control_count"]:
                     expect(control).to_have_count(1)
                     if not settings.evaluate("el=>el.open"):
-                        settings.locator("summary").click()
+                        settings.locator(":scope > summary").click()
                     expect(control).to_be_visible()
                     control.scroll_into_view_if_needed()
-                    panel = settings.locator(".ui-world-panel")
+                    panel = settings.locator(":scope > .ui-world-panel")
                     assert contains_box(panel.bounding_box(), control.bounding_box()), (name, panel.bounding_box(), control.bounding_box())
                     row["design_layout"] = layout_checkpoint(page, [selector], duration_ms=48)
                     assert row["design_layout"]["ok"], row["design_layout"]
-                    settings.locator("summary").click()
+                    settings.locator(":scope > summary").click()
                 row["page_error_count"] = len(errors) - start_errors
                 assert row["page_error_count"] == 0
                 row["ok"] = True
