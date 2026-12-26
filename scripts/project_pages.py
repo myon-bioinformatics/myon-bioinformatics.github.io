@@ -274,6 +274,12 @@ def spell_keys() -> tuple[str, ...]:
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
 
 
+# 🚪 The shared foot is position:sticky and 57px tall. PSWB's .ui-page pad is 1rem, so the last controls sit under it (#830).
+_DOOR_FOOT_CLEARANCE_CSS = """
+html:has(body > .ui-door-foot){scroll-padding-bottom:calc(57px + 1.5rem)}
+body:has(> .ui-door-foot) :is(main, .ui-page){padding-bottom:calc(57px + 1.5rem)}
+"""
+
 # Keyboard entry to the current document or tool, across both layouts of the shared chrome (its words: ``_site``'s 本文へ移動).
 _SKIP_CSS = """
 .ui-skip-content:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
@@ -496,6 +502,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
     built = ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views)
+    built = ui.add_part(built, {'css': _DOOR_FOOT_CLEARANCE_CSS})          # 🚪 sticky foot is 57px; main's 16px pad leaves last controls under it (#830)
     return add_skip_link(built)
 
 
@@ -1973,7 +1980,21 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
              '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-msg[data-chat-verdict]{align-self:stretch;'
              'max-width:100%;border-inline-start:3px solid var(--ui-accent)}')
     wide += design["css"]
-    return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
+    page = ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
+    return _chat_sheet_title_not_first_heading(page)
+
+
+_CHAT_SHEET_TITLE = re.compile(r'<h2 class="ui-sheet-title" id="tools-chat-sheet-title">(.*?)</h2>', re.S)
+
+
+def _chat_sheet_title_not_first_heading(page: str) -> str:
+    """💬 The closed chat sheet sits in the chrome before ``<main>``, so its ``<h2>`` was the document's first heading (#830).
+    PySaiyanWeBoo's chrome binds ``[data-menu=chat] dialog`` and lays the open sheet out as a descendant of that menu, so the
+    dialog stays there. The closed title keeps its id and heading role without being an ``h1``/``h2`` in document order."""
+    if page.count('id="tools-chat-sheet-title"') != 1 or not _CHAT_SHEET_TITLE.search(page):
+        raise ValueError('the shared chat sheet needs one tools-chat-sheet-title heading')
+    return _CHAT_SHEET_TITLE.sub(
+        r'<p class="ui-sheet-title" id="tools-chat-sheet-title" role="heading" aria-level="2">\1</p>', page, count=1)
 
 
 CHAT_SOURCES = 'tools/chat/sources.json'   # 🐍 chat_sources(), beside it: the page fetches them when the chat opens
@@ -2626,8 +2647,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             '<meta name="twitter:card" content="summary">'
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Define redirects only for explicitly retained routes; there are none today.
-    route_aliases: dict[str, str] = {}
+    # ⚖️ Old #search bookmarks open the judgment workshop; the alias mechanism stays for explicitly retained routes (#830).
+    route_aliases = {'#search': '#judgment'}
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
