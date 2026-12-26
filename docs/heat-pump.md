@@ -51,7 +51,7 @@ graph:
 定常の冷房運転で、蒸発器が取り込む熱流率を L、凝縮器から放出する熱流率を H、圧縮機に入る仕事率を W とします。実機の損失や温度差は別に測定する必要があり、この例は運転条件の保証ではありません。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 熱収支
   condition: 定常サイクル、冷媒に入る熱と仕事は正。周囲との未計上の熱・仕事がない理想化。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"
@@ -66,7 +66,7 @@ graph:
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 冷房の成績係数
   condition: 冷房のCOPは室内から取り込む熱流率を正の投入仕事率で割った比。運転可能性・カルノー限界は別の温度条件で判断する。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"

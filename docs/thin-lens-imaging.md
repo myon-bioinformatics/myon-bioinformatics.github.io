@@ -7,7 +7,7 @@
 正規計算は [SSIS thin_lens_image()](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/thin_lens_reference.py)。独立検算は [Aoi PR4I4](https://github.com/myon-bioinformatics/Aoi/blob/b188e3f4fdc9a701e0bdf282670377ca563e3416/research/physics-root-identities-4/README.md)。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 薄レンズの結像式
   condition: 近軸光線と薄レンズ。物体距離は正、焦点距離・像距離は非零で有限。焦点上および逆像距離の絶対値が正規計算器の閾値未満となる条件では有限像を返さない。
   source: "https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/thin_lens_reference.py"
@@ -31,7 +31,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 横倍率
   condition: 有限の像距離を用いる。物体距離は正。倍率の負は倒立、正は正立を表す。
   source: "https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/thin_lens_reference.py"

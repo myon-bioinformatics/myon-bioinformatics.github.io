@@ -9,7 +9,7 @@
 FFSS の [arrhenius_temperature_ramp](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/4ab1e0c9405d435bafe308dbf877f268417e3708/fluidlib/generalized_exam_suite.py) では初期温度と非負の温度上昇率を入力として扱う。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 外部から与える温度
   condition: 初期絶対温度は正、時刻・上昇率は非負。一定上昇率で与える温度であって反応熱を予測する式ではない。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/4ab1e0c9405d435bafe308dbf877f268417e3708/fluidlib/generalized_exam_suite.py"
@@ -29,7 +29,7 @@ FFSS の [arrhenius_temperature_ramp](https://github.com/myon-bioinformatics/Flu
 FFSSは反応物の減少分を生成物の増加分として同じ量だけ移し、規格化した全量の保存を観測する。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 規格化した全量の保存
   condition: 単一の一次反応で反応物から生成物へ同量が移る。外への流出入はなく、全量で規格化する。各量は非負。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/4ab1e0c9405d435bafe308dbf877f268417e3708/fluidlib/generalized_exam_suite.py"

@@ -7,7 +7,7 @@
 同じ高さでは位置による項が相殺され、静圧と動圧の和（圧力の次元）が等しい。[SSIS の正規計算](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/bernoulli_potential_flow_reference.py) の `bernoulli_head` と `pressure_from_bernoulli` を用いる。[Aoi B1](https://github.com/myon-bioinformatics/Aoi/tree/main/research/bernoulli-streamline) は流線上での頭圧の残差を検算する。[OpenStax University Physics 14.6](https://openstax.org/books/university-physics-volume-1/pages/14-6-bernoullis-equation) も参照。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 同じ高さのベルヌーイの関係
   condition: 同一流線上、定常・非圧縮・密度一定・損失なし、同じ高さ。ポンプやタービンによる仕事なし。
   source: "https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/bernoulli_potential_flow_reference.py"

@@ -37,7 +37,7 @@ profile:
   name: myon-bioinformatics
   headline: "Practical tools for security, backend development, and data analysis"
   about: "Bioinformatics was my starting point. My background includes genomic data pipelines, network security tooling, and backend development."
-  motto: "I build practical tools and templates you can run today."
+  motto: I build practical tools and templates you can run today.
   links:
     github: "https://github.com/myon-bioinformatics"
     twitter: "https://x.com/myonitbusiness"
@@ -46,60 +46,34 @@ profile:
     portfolio: "https://myon-bioinformatics.github.io/"
   skills[3]:
     - category: Languages
-      items[5]:
-        - name: Python
-          level: 90
-        - name: Node.js
-          level: 70
-        - name: Bash
-          level: 70
-        - name: TypeScript
-          level: 45
-        - name: Go
-          level: 35
+      items[5]{name,level}:
+        Python,90
+        Node.js,70
+        Bash,70
+        TypeScript,45
+        Go,35
     - category: Domain
-      items[4]:
-        - name: Bioinformatics
-          level: 85
-        - name: "GUI / Desktop"
-          level: 80
-        - name: "Network Security"
-          level: 75
-        - name: "Backend / API"
-          level: 65
-    - category: "Tools & Infra"
-      items[7]:
-        - name: "Linux / CLI"
-          level: 85
-        - name: "Git / GitHub"
-          level: 80
-        - name: AWS
-          level: 70
-        - name: Azure
-          level: 70
-        - name: "Wireshark / Scapy / Ghidra"
-          level: 70
-        - name: Docker
-          level: 60
-        - name: "Flutter / Dart"
-          level: 60
-  career[5]:
-    - year: "2020"
-      title: "Started Bioinformatics"
-      desc: "Began working with genomic data pipelines and sequence analysis tools."
-    - year: "2021"
-      title: "Python GUI Tooling"
-      desc: "Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
-    - year: "2022"
-      title: "Security / Backend Focus"
-      desc: "Shifted focus toward security tooling and backend service development."
-    - year: "2023"
-      title: "Multi-language Engineering"
-      desc: "Expanding into Go and TypeScript for backend APIs and developer tooling."
-    - year: "2026–"
-      title: "Single-file Tools & Verified Workflows"
-      desc: "Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
-  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)","Question-driven baseball data analysis (Aoi and its subprojects)","Cross-browser verification with Playwright and CI evidence (BrowserTestKit)","Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)","DNA / protein sequence search and analysis (SciSeqInfSuites)"
+      items[4]{name,level}:
+        Bioinformatics,85
+        GUI / Desktop,80
+        Network Security,75
+        Backend / API,65
+    - category: Tools & Infra
+      items[7]{name,level}:
+        Linux / CLI,85
+        Git / GitHub,80
+        AWS,70
+        Azure,70
+        Wireshark / Scapy / Ghidra,70
+        Docker,60
+        Flutter / Dart,60
+  career[5]{year,title,desc}:
+    "2020",Started Bioinformatics,Began working with genomic data pipelines and sequence analysis tools.
+    "2021",Python GUI Tooling,"Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
+    "2022",Security / Backend Focus,Shifted focus toward security tooling and backend service development.
+    "2023",Multi-language Engineering,Expanding into Go and TypeScript for backend APIs and developer tooling.
+    2026–,Single-file Tools & Verified Workflows,"Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
+  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)",Question-driven baseball data analysis (Aoi and its subprojects),Cross-browser verification with Playwright and CI evidence (BrowserTestKit),"Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)",DNA / protein sequence search and analysis (SciSeqInfSuites)
 ```
 
 ---
@@ -473,7 +447,7 @@ x_1/2
 ```
 
 ```toon
-"multi-series":
+multi-series:
   title: 復元の完全性（TOON）
   x_title: セクション番号
   series[2]:
@@ -640,15 +614,15 @@ graph:
     - [2]: before-a,after-a
     - [2]: before-b,after-b
   positions:
-    "before-a"[2]: 0,1
-    "before-b"[2]: 0,0
-    "after-b"[2]: 2,1
-    "after-a"[2]: 2,0
+    before-a[2]: 0,1
+    before-b[2]: 0,0
+    after-b[2]: 2,1
+    after-a[2]: 2,0
   node_labels:
-    "before-a": A
-    "before-b": B
-    "after-b": B
-    "after-a": A
+    before-a: A
+    before-b: B
+    after-b: B
+    after-a: A
   node_colors[4]: "#16a34a","#2563eb","#2563eb","#16a34a"
   edge_colors[2]: "#16a34a","#2563eb"
   edge_dashes[2]: dash,dash
@@ -675,15 +649,15 @@ graph:
     - [2]: sw,pc-c
     - [2]: pc-b,sw
   positions:
-    "pc-a"[2]: 0,1
+    pc-a[2]: 0,1
     sw[2]: 2,1
-    "pc-b"[2]: 4,2
-    "pc-c"[2]: 4,0
+    pc-b[2]: 4,2
+    pc-c[2]: 4,0
   node_labels:
-    "pc-a": PC-A .10
+    pc-a: PC-A .10
     sw: スイッチ
-    "pc-b": PC-B .20
-    "pc-c": PC-C .30
+    pc-b: PC-B .20
+    pc-c: PC-C .30
   directed: true
   title: ARP：問い合わせは全員へ、返事は本人だけ
   steps[4]:
@@ -730,19 +704,13 @@ montage:
           - [2]: pc-a,sw
           - [2]: sw,pc-b
         positions:
-          "pc-a"[2]: 0,0
+          pc-a[2]: 0,0
           sw[2]: 2,0
-          "pc-b"[2]: 4,0
+          pc-b[2]: 4,0
         directed: true
-        steps[2]:
-          - from: pc-a
-            to: sw
-            text: 🔍 .20 の MAC は誰？
-            color: "#f97316"
-          - from: sw
-            to: pc-b
-            text: 📢 全員へ届ける
-            color: "#f97316"
+        steps[2]{from,to,text,color}:
+          pc-a,sw,🔍 .20 の MAC は誰？,"#f97316"
+          sw,pc-b,📢 全員へ届ける,"#f97316"
     - tag: L4
       graph:
         title: TCP 3ウェイハンドシェイク
@@ -886,7 +854,7 @@ graph:
 反射率0.1では透過率が半値に達しません。反射率0.9の狭い共振を読むため中心付近の標本を密にしています。半値全幅が定義できる下限は約0.1715728753です。
 
 ```toon
-"multi-series":
+multi-series:
   title: "反射率と半値"
   x_title: "離隔 (FSR比)"
   y_title: "透過率"
@@ -910,7 +878,7 @@ graph:
 分光放射輝度から分光放射発散度への換算はπです。この波長域の積分は全波長の放射発散度とは区別します。
 
 ```toon
-"multi-series":
+multi-series:
   title: "温度と波長スペクトル"
   x_title: "波長 (µm)"
   y_title: "分光放射発散度 (MW/(m² µm))"
@@ -946,7 +914,7 @@ graph:
 既存FFSSの包絡モデルで有効長により位置を規格化します。端点・節の理論上のゼロはゼロとして記録します。音圧と粒子変位の同一視はしません。
 
 ```toon
-"multi-series":
+multi-series:
   title: "開閉条件と正規化包絡"
   x_title: "位置 / 有効長"
   y_title: "正規化包絡"
@@ -964,7 +932,7 @@ graph:
 R=10 Ω、L=0.05 H、C=20 µF。共振角周波数1000 rad/s、半電力幅200 rad/s。半電力は電流振幅の半値ではなく二乗の半値です。
 
 ```toon
-"multi-series":
+multi-series:
   title: "共振と半電力幅"
   x_title: "角周波数 (rad/s)"
   y_title: "共振時に対する電力比"
@@ -1016,7 +984,7 @@ panel:
 既存の `multi-series` で同じ x 座標を繰り返して垂直な変化を描き、`null` で線を分けます。各セクションの幅は1、中心はセクション番号です。矩形は判定済み区間の表示だけを担い、描画側では異常を推論しません。文字数・容量の波形は完全性の信号とは別のものです。
 
 ```toon
-"multi-series":
+multi-series:
   title: 復元の完全性（模式）
   x_title: セクション番号
   y_title: 完全性の異常信号
@@ -2269,37 +2237,10 @@ scene:
 顔付きの輪郭も既存の `face` で描けます。同じ青、同じ目、同じ口の条件で輪郭だけを変えた3つの例です。全輪郭と表情・小物の書き方は後の丸顔の項を参照してください。
 
 ```toon
-blocks[3]:
-  - type: face
-    shape: blob
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: もこもこ
-  - type: face
-    shape: cloud
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: 雲
-  - type: face
-    shape: diamond
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: ひし形
+blocks[3]{type,shape,style,eyes,mouth,cheeks,colors{head},size,label}:
+  face,blob,solid,dots,none,none,"#93c5fd",64,もこもこ
+  face,cloud,solid,dots,none,none,"#93c5fd",64,雲
+  face,diamond,solid,dots,none,none,"#93c5fd",64,ひし形
 ```
 
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
@@ -3421,24 +3362,10 @@ range-screen:
   report:
     unit: degC
     status: ok
-    active[2]:
-      - id: 絶対零度
-        kind: hard
-        unit: degC
-        source: 物理の下限
-        lower: -273.15
-        upper: null
-        lower_closed: true
-        upper_closed: true
-      - id: 室温
-        kind: typical
-        unit: degC
-        source: 目安
-        lower: 10
-        upper: 30
-        lower_closed: true
-        upper_closed: true
-    skipped[0]:
+    active[2]{id,kind,unit,source,lower,upper,lower_closed,upper_closed}:
+      絶対零度,hard,degC,物理の下限,-273.15,null,true,true
+      室温,typical,degC,目安,10,30,true,true
+    skipped: []
     candidates[3]:
       - value: -300
         status: rejected
@@ -3446,12 +3373,12 @@ range-screen:
         outside_typical[1]: 室温
       - value: 50
         status: outside_reference
-        violated_hard[0]:
+        violated_hard: []
         outside_typical[1]: 室温
       - value: 20
         status: not_excluded
-        violated_hard[0]:
-        outside_typical[0]:
+        violated_hard: []
+        outside_typical: []
 ```
 
 #### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
@@ -3671,21 +3598,9 @@ hypothesis:
 ```toon
 preview:
   revision: demo-1
-  frames[2]:
-    - label: 前
-      screen:
-        icon-array:
-          title: 3/10
-          icon: ●
-          total: 10
-          lit: 3
-    - label: 後
-      screen:
-        icon-array:
-          title: 7/10
-          icon: ●
-          total: 10
-          lit: 7
+  frames[2]{label,screen{"icon-array"{title,icon,total,lit}}}:
+    前,3/10,●,10,3
+    後,7/10,●,10,7
 ```
 ````
 
@@ -4755,7 +4670,7 @@ tokyo: この地点の地図URL・座標ピン留め
 説明図です。緯度・経度と地点名を確認し、実際の地点の共有は ⋯ から行います。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: 地点の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -4817,7 +4732,7 @@ design[2]{id,label,labels,world-design-gap}:
 説明図です。ワールド内部の場所と、別エリア・階への移動を区別します。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: ワールド移動の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -4907,7 +4822,7 @@ frames:
   guide: true
   frames[2]:
     - label: 枠線のみ
-      "ui-mock":
+      ui-mock:
         title: 枠線だけ
         chrome: window
         window_title: 操作の見取り図
@@ -4925,7 +4840,7 @@ frames:
             look: muted
       note: 座標の原本とページ順はそのまま。
     - label: 枠＋様式
-      "ui-mock":
+      ui-mock:
         title: 項目名と値
         chrome: window
         window_title: 操作の見取り図
@@ -4996,7 +4911,7 @@ design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail
 説明図です。実際の編集は工房のキャンバスと操作ボタンで行います。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: スライド編集の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -5072,7 +4987,7 @@ words:
 説明図です。式は数値の表示に置き換えず、原稿に保持します。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: 式と値の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -5231,7 +5146,7 @@ words:
 説明図です。三角形の3頂点は表の0始まりの添字で指定し、プレビュー更新で反映します。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: 三角形の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -5296,7 +5211,7 @@ design[3]{id,label,labels,chat-gap,chat-log-extra,chat-card-min,chat-card-gap}:
 説明図です。機能・オプションから例を選んでも入力欄が埋まるだけで、自動送信やモデル起動はしません。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: コマンド選択の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -5463,7 +5378,7 @@ words:
 説明図です。原稿の見出しと図から作ったコマをタイムラインで確認し、必要な形式だけ書き出します。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: タイムラインの見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -5571,11 +5486,7 @@ frames:
             title: Tools
           - kind: canvas
             text: 道具と中心性
-            lines[4]:
-              - "📝 文書生成工房"
-              - "16 · 0.864 · 17.5 · 30"
-              - "📄 PDF工房"
-              - "3 · 0.543 · 11 · 0"
+            lines[4]: 📝 文書生成工房,16 · 0.864 · 17.5 · 30,📄 PDF工房,3 · 0.543 · 11 · 0
       note: 数字は次数、近接、調和、媒介。
     - label: 動画
       ui-mock:
@@ -5590,8 +5501,8 @@ frames:
             value: 5
           - kind: buttons
             items[2]{label,tone}:
-              "1×",accent
-              "🔊",neutral
+              1×,accent
+              🔊,neutral
       note: 動画の下に位置と速さがある。
 ```
 ````
@@ -6204,7 +6115,7 @@ song:
 説明図です。全体設定と個々のトラックの見た目を区別し、再生は実際の工房で押したときだけ行います。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: トラック設定の見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -6378,7 +6289,7 @@ abbr:
 説明図です。ファイルを開く操作と、PDB IDで外部から取り寄せる操作は別です。
 
 ```toon
-"ui-mock":
+ui-mock:
   title: 分子ビューアの見取り図
   chrome: window
   window_title: 操作の見取り図
@@ -6641,7 +6552,7 @@ frames:
   guide: true
   frames[2]:
     - label: 概念候補を選ぶ
-      "ui-mock":
+      ui-mock:
         title: 選んだ概念だけ検索
         chrome: window
         window_title: 操作の見取り図
@@ -6662,7 +6573,7 @@ frames:
             look: muted
       note: 取得した出典と未取得を区別します。
     - label: 行を判定する
-      "ui-mock":
+      ui-mock:
         title: 端末内の判定
         chrome: window
         window_title: 操作の見取り図

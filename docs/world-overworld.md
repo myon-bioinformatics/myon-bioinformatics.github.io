@@ -440,74 +440,62 @@ rpg:
   hero:
     gold: 25
   npcs:
-    "meadow-npc-cat":
+    meadow-npc-cat:
       speaker: 案内猫ミョン
       emoji: 🐱
       on_contact: true
       greeting: にゃーん！ ようこそ『はじまりの村』へ！ まずは基本の歩き方をお伝えしますにゃ。
-      lines[2]:
-        - 矢印キー / WASD で歩けます。村人(🐱👴🔬)や落ちもの(🌿💧)、宝箱(🎁)、魔物(🟢🦇👾)はクリックでも近づけます。近づくとイベントが始まるにゃ！
-        - 上の『📜』ボタンでクエスト・実績・図鑑・装備を確認できますにゃ。まずは道ばたの🌿やくそうや🎁はじまりの剣を探してみよう！
-    "meadow-npc-elder":
+      lines[2]: 矢印キー / WASD で歩けます。村人(🐱👴🔬)や落ちもの(🌿💧)、宝箱(🎁)、魔物(🟢🦇👾)はクリックでも近づけます。近づくとイベントが始まるにゃ！,上の『📜』ボタンでクエスト・実績・図鑑・装備を確認できますにゃ。まずは道ばたの🌿やくそうや🎁はじまりの剣を探してみよう！
+    meadow-npc-elder:
       speaker: 村長
       emoji: 👴
       on_contact: true
       greeting: ほう、旅のエンジニアか！ この村は『myon-bioinformatics』の学びと実験が集うはじまりの場所じゃ。
-      lines[2]:
-        - PythonやFlutterの共通UI（PySaiyanWeBoo）から生まれ、バイオインフォマティクスやCLIツールへと枝分かれしていったのだ。
-        - まずは研究員(🔬)に草原の話を聞いて、北にいる『👾 スパゲッティゴーレム』を鎮めてくれぬか？
-    "meadow-npc-smith":
+      lines[2]: PythonやFlutterの共通UI（PySaiyanWeBoo）から生まれ、バイオインフォマティクスやCLIツールへと枝分かれしていったのだ。,まずは研究員(🔬)に草原の話を聞いて、北にいる『👾 スパゲッティゴーレム』を鎮めてくれぬか？
+    meadow-npc-smith:
       speaker: 道具屋の店主
       emoji: ⚒️
       on_contact: true
       shop: true
       greeting: いらっしゃい！ 旅の支度はばっちりかい？ 魔物から得たゴールドで回復どうぐを買えるぞ。
-      lines[1]:
-        - 『おみせ』ボタンを押せば、昼ヶ丘名物のサツマイモだんごも並べてあるよ！
+      lines[1]: 『おみせ』ボタンを押せば、昼ヶ丘名物のサツマイモだんごも並べてあるよ！
       topic:
         question: サツマイモは誰にあげるといい？
         answer: 昼ヶ丘のいもを焼くと、リバースロンドンの木の看板の陰から鼻先がのぞくんだって。ドラゴンもあの甘い匂いが好きみたいだよ。
-    "meadow-npc-researcher":
+    meadow-npc-researcher:
       speaker: 研究員
       emoji: 🔬
       on_contact: true
       greeting: こんにちは！ 草原で見かけた薬草や水を記録しています。
-      lines[1]:
-        - 拾った薬草は戦闘に持っていけますよ。技術の練習問題はQuiz Schoolの黒板にあります。
-    "meadow-npc-fountain":
+      lines[1]: 拾った薬草は戦闘に持っていけますよ。技術の練習問題はQuiz Schoolの黒板にあります。
+    meadow-npc-fountain:
       speaker: 回復の泉
       emoji: ⛲
       on_contact: true
       heal: true
       greeting: 澄みわたる泉の水面がきらきらと光っている……。『いやす』で何度でも全回復できます。
-      lines[1]:
-        - ピンチのときはいつでもこの泉にもどってきてくださいね。
-    "meadow-npc-monument":
+      lines[1]: ピンチのときはいつでもこの泉にもどってきてくださいね。
+    meadow-npc-monument:
       speaker: PSWB石碑
       emoji: 🗿
       on_contact: true
       greeting: 【碑文】PySaiyanWeBoo（PSWB）：1ファイル完結の設計と決定的RNG・オーブ演出がここに息づく。
-      lines[2]:
-        - Ironmateの『見かけも中身も同じ』検証原則や、Aoiの軽量モジュール連携もこの世界と同じ思想で組み立てられています。
-        - すべての計算はページ内のピュア関数だけで完結し、外部へ勝手に送信することはありません。
-    "meadow-cat":
+      lines[2]: Ironmateの『見かけも中身も同じ』検証原則や、Aoiの軽量モジュール連携もこの世界と同じ思想で組み立てられています。,すべての計算はページ内のピュア関数だけで完結し、外部へ勝手に送信することはありません。
+    meadow-cat:
       speaker: 散歩猫
       emoji: 🐱
       greeting: ぐるる… 今日も昼ヶ丘のサツマイモが豊作だにゃ。
-      lines[1]:
-        - 北の方にはスパゲッティコードから生まれたゴーレムがいるから、🎁はじまりの剣を取ってから向かうのにゃ！
-    "meadow-dog":
+      lines[1]: 北の方にはスパゲッティコードから生まれたゴーレムがいるから、🎁はじまりの剣を取ってから向かうのにゃ！
+    meadow-dog:
       speaker: 村の道案内犬
       emoji: 🦮
       greeting: ワン！ 村の西に🟢バグスライム、東に🦇タイポコウモリが出没しているぞ。
-      lines[1]:
-        - 戦闘の『✨ とくぎ』で弱点を突けば一気にカタがつくワン！
-    "meadow-bird":
+      lines[1]: 戦闘の『✨ とくぎ』で弱点を突けば一気にカタがつくワン！
+    meadow-bird:
       speaker: 伝令バト
       emoji: 🐦
       greeting: クルックー！ フッターの🛗から森・山・砂漠・海辺・お城へも旅立てますよ！
-      lines[1]:
-        - 森や山の宝箱、砂漠の落とし物も探してみてください！
+      lines[1]: 森や山の宝箱、砂漠の落とし物も探してみてください！
 ```
 
 ## 🎁 落とし物・宝箱・敵
@@ -517,29 +505,29 @@ rpg:
 ```toon
 rpg:
   loot:
-    "meadow-drop-herb":
+    meadow-drop-herb:
       kind: drop
       item_type: heal
       hp: 15
       exp: 5
-    "meadow-drop-mana":
+    meadow-drop-mana:
       kind: drop
       item_type: mana
       mp: 10
       exp: 5
-    "meadow-drop-scroll":
+    meadow-drop-scroll:
       kind: drop
       item_type: scroll
       exp: 8
       consumable: false
-    "meadow-chest-sword":
+    meadow-chest-sword:
       kind: chest
       item_type: weapon
       atk: 4
       exp: 10
       gold: 15
       opened_mark: 📭
-    "meadow-chest-shield":
+    meadow-chest-shield:
       kind: chest
       item_type: armor
       def: 3
@@ -547,7 +535,7 @@ rpg:
       exp: 10
       gold: 15
       opened_mark: 📭
-    "meadow-chest-charm":
+    meadow-chest-charm:
       kind: chest
       item_type: charm
       atk: 2
@@ -557,11 +545,11 @@ rpg:
       gold: 40
       opened_mark: 📭
       requires_enemy: meadow-enemy-golem
-    "meadow-hirugaoka":
+    meadow-hirugaoka:
       kind: drop
       item_type: food
       exp: 5
-    "forest-chest-cloak":
+    forest-chest-cloak:
       kind: chest
       item_type: armor
       def: 3
@@ -569,20 +557,20 @@ rpg:
       exp: 15
       gold: 25
       opened_mark: 📭
-    "mountain-chest-pick":
+    mountain-chest-pick:
       kind: chest
       item_type: weapon
       atk: 5
       exp: 20
       gold: 30
       opened_mark: 📭
-    "desert-drop-elixir":
+    desert-drop-elixir:
       kind: drop
       item_type: heal
       hp: 30
       mp: 10
       exp: 15
-    "coast-chest-compass":
+    coast-chest-compass:
       kind: chest
       item_type: charm
       atk: 3
@@ -590,7 +578,7 @@ rpg:
       exp: 20
       gold: 35
       opened_mark: 📭
-    "castle-chest-crown":
+    castle-chest-crown:
       kind: chest
       item_type: trophy
       atk: 5
@@ -600,7 +588,7 @@ rpg:
       gold: 80
       opened_mark: 📭
   enemies:
-    "meadow-enemy-slime":
+    meadow-enemy-slime:
       name: バグスライム
       emoji: 🟢
       level: 1
@@ -612,7 +600,7 @@ rpg:
       weakness: バグ
       on_contact: true
       taunt: ぬるぬるしたバグスライムが飛び出してきた！
-    "meadow-enemy-bat":
+    meadow-enemy-bat:
       name: タイポコウモリ
       emoji: 🦇
       level: 2
@@ -624,7 +612,7 @@ rpg:
       weakness: パイプライン
       on_contact: true
       taunt: 識別子をかじるタイポコウモリが襲いかかってきた！
-    "meadow-enemy-golem":
+    meadow-enemy-golem:
       name: スパゲッティゴーレム
       emoji: 👾
       level: 4
@@ -638,7 +626,7 @@ rpg:
       boss: true
       on_contact: true
       taunt: 巨大ボス『スパゲッティゴーレム』が立ちはだかる！
-    "forest-enemy-ent":
+    forest-enemy-ent:
       name: 古樹トレント
       emoji: 🌳
       level: 3
@@ -650,7 +638,7 @@ rpg:
       weakness: バグ
       on_contact: true
       taunt: 絡みつく枝の古樹トレントが現れた！
-    "mountain-enemy-gargoyle":
+    mountain-enemy-gargoyle:
       name: 岩ゴーレム
       emoji: 🪨
       level: 4
@@ -662,7 +650,7 @@ rpg:
       weakness: パイプライン
       on_contact: true
       taunt: ロックファイルを背負った岩ゴーレムが目を覚ました！
-    "desert-enemy-scorpion":
+    desert-enemy-scorpion:
       name: 大サソリ
       emoji: 🦂
       level: 4
@@ -674,7 +662,7 @@ rpg:
       weakness: バグ
       on_contact: true
       taunt: 砂塵の中から大サソリがハサミを鳴らした！
-    "coast-enemy-kraken":
+    coast-enemy-kraken:
       name: 潮風クラーケン
       emoji: 🦑
       level: 5
@@ -686,7 +674,7 @@ rpg:
       weakness: パイプライン
       on_contact: true
       taunt: 波しぶきと共に潮風クラーケンが現れた！
-    "castle-enemy-daemon":
+    castle-enemy-daemon:
       name: 幻影ドラゴン
       emoji: 🐲
       level: 6
@@ -818,7 +806,7 @@ rpg:
       power: 0
       desc: 敵の攻撃を半減しつつ反撃(125%)
   synergy:
-    "cities-spot-london-rl-chest-lance":
+    cities-spot-london-rl-chest-lance:
       emoji: 🔱
       label: 円卓の白銀聖槍
       atk: 25
@@ -829,24 +817,24 @@ rpg:
         mp: 6
         mult_pct: 260
         desc: 聖なる白銀の連撃(260%)
-    "cities-spot-london-rl-chest-monocle":
+    cities-spot-london-rl-chest-monocle:
       emoji: 🧐
       label: 名探偵の片眼鏡
       atk: 8
       def: 12
       hp: 20
-    "cities-spot-london-rl-chest-boots":
+    cities-spot-london-rl-chest-boots:
       emoji: 👢
       label: 疾風のエルメスブーツ
       def: 8
       hp: 15
-    "cities-spot-london-rl-drop-compass":
+    cities-spot-london-rl-drop-compass:
       emoji: 🧭
       label: 星盤の羅針盤
       atk: 10
       def: 8
       mp: 15
-    "cities-spot-london-rl-dragon-pyth":
+    cities-spot-london-rl-dragon-pyth:
       emoji: 📐
       label: ピタゴラスの幾何結晶
       atk: 15
@@ -857,7 +845,7 @@ rpg:
         mp: 5
         mult_pct: 220
         desc: 幾何学の理で敵を貫く(220%)
-    "cities-spot-london-rl-dragon-wing":
+    cities-spot-london-rl-dragon-wing:
       emoji: 🪽
       label: ドラゴウィングの風翔翼
       atk: 20
@@ -868,7 +856,7 @@ rpg:
         mp: 6
         mult_pct: 240
         desc: 流体嵐の一撃(240%)
-    "cities-spot-london-rl-dragon-queryu":
+    cities-spot-london-rl-dragon-queryu:
       emoji: 💎
       label: クエリの蒼深珠
       def: 16
@@ -879,7 +867,7 @@ rpg:
         mp: 6
         mult_pct: 210
         desc: 電脳潮流の知恵撃(210%)
-    "cities-spot-london-rl-dragon-cachere":
+    cities-spot-london-rl-dragon-cachere:
       emoji: ♾️
       label: カシェールの無限環
       hp: 35
@@ -892,7 +880,7 @@ rpg:
         kind: heal
         power: 25
         desc: キャッシュ再生でHP超回復
-    "cities-spot-london-rl-dragon-nogard":
+    cities-spot-london-rl-dragon-nogard:
       emoji: 👑
       label: 始祖龍ノガードの逆鱗
       atk: 22
@@ -905,7 +893,7 @@ rpg:
         mp: 8
         mult_pct: 320
         desc: 始祖龍の神話的一撃(320%)
-    "nagoya-spot-nagoya-chest-uniform":
+    nagoya-spot-nagoya-chest-uniform:
       emoji: 🎽
       label: 青き魂の応援ユニフォーム
       def: 8
@@ -917,7 +905,7 @@ rpg:
         kind: guard
         mult_pct: 140
         desc: 青き魂の誇りで身を守り被ダメ半減(140%)
-    "nagoya-spot-nagoya-chest-bat":
+    nagoya-spot-nagoya-chest-bat:
       emoji: 🏏
       label: 黄金の金シャチバット
       atk: 12
@@ -927,12 +915,12 @@ rpg:
         mp: 6
         mult_pct: 190
         desc: 黄金の鯱の如く唸る豪快な一振り(190%)
-    "nagoya-spot-nagoya-chest-mitt":
+    nagoya-spot-nagoya-chest-mitt:
       emoji: 🧤
       label: 守護のキャッチャーミット
       def: 8
       hp: 25
-    "nagoya-spot-nagoya-chest-flag":
+    nagoya-spot-nagoya-chest-flag:
       emoji: 🚩
       label: 歓喜のビクトリーフラッグ
       atk: 6
@@ -945,7 +933,7 @@ rpg:
         kind: heal
         power: 30
         desc: 歓喜のファンファーレで味方を回復
-    "cities-spot-london-rl-dragon-dragoon":
+    cities-spot-london-rl-dragon-dragoon:
       emoji: 🐲
       label: 蒼天竜のメガストーン
       atk: 18

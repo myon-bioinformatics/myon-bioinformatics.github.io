@@ -398,15 +398,12 @@ rpg:
 ```toon
 rpg:
   npcs:
-    "nagoya-npc-ouendan":
+    nagoya-npc-ouendan:
       speaker: 応援団長リュウジ
       emoji: 📣
       on_contact: true
       greeting: ようこそ聖地ナゴヤへ！俺は私設応援団長のリュウジだ！ドラ魂を熱く燃やしてるか！？
-      lines[3]:
-        - ドームでの熱い声援は選手たちに最大の力を与える！
-        - メガホンを片手に、スタンドと街全体が青く染まる瞬間が最高なんだ！
-        - コール＆レスポンスを合わせて、俺たちと一緒に声を出してみるか！？
+      lines[3]: ドームでの熱い声援は選手たちに最大の力を与える！,メガホンを片手に、スタンドと街全体が青く染まる瞬間が最高なんだ！,コール＆レスポンスを合わせて、俺たちと一緒に声を出してみるか！？
       help:
         deed_id: cheer-call
         stamina_cost: 1
@@ -415,15 +412,12 @@ rpg:
         fame: 15
         action_label: 熱血コールを練習する
         done_text: 「いーい声出てるぞ！そのドラ魂があればどこに行っても立派なサポーターだ！」知名度が 15pt 上昇した！
-    "nagoya-npc-boy":
+    nagoya-npc-boy:
       speaker: 野球少年コータ
       emoji: 🧢
       on_contact: true
       greeting: こんにちは！ぼく将来ドラゴンズのエースになるのが夢なんだ！
-      lines[3]:
-        - 今日もドームの前で選手の練習を見てたんだ！
-        - でも…大事な練習用ボールを落としちゃったみたいで探してるんだ。
-        - もし見つけたら、ぼくに教えてくれると嬉しいな！
+      lines[3]: 今日もドームの前で選手の練習を見てたんだ！,でも…大事な練習用ボールを落としちゃったみたいで探してるんだ。,もし見つけたら、ぼくに教えてくれると嬉しいな！
       help:
         deed_id: give-ball
         title: 少年へのサインボール譲渡
@@ -431,29 +425,23 @@ rpg:
         action_label: サインボールを渡す
         req_item: nagoya-drop-ball
         done_text: 「わぁっ！ぼくの探してたボールだ！ありがとう！一生大切にするよ！」知名度が 20pt 上昇した！
-    "nagoya-npc-cafe":
+    nagoya-npc-cafe:
       speaker: モーニングのママ
       emoji: ☕
       shop: true
       greeting: いらっしゃい！ナゴヤの朝は喫茶店のモーニングから始まるのよ。ゆっくりしていってね。
-      lines[3]:
-        - 焼きたての小倉トーストに、ゆで卵と深煎り珈琲。これが活力の源よ！
-        - ドームに応援へ行く前にも、みんなここに寄って腹ごしらえしていくの。
-        - 朝の仕込みを手伝ってくれたら、自慢のモーニングをごちそうするわよ。
+      lines[3]: 焼きたての小倉トーストに、ゆで卵と深煎り珈琲。これが活力の源よ！,ドームに応援へ行く前にも、みんなここに寄って腹ごしらえしていくの。,朝の仕込みを手伝ってくれたら、自慢のモーニングをごちそうするわよ。
       help:
         deed_id: morning-prep
         title: 喫茶モーニング仕込み手伝い
         fame: 15
         action_label: 小倉餡の仕込みを手伝う
         done_text: 「手際がいいわね！おかげで今日も美味しい小倉トーストが焼けたわ。ありがとう！」知名度が 15pt 上昇した！
-    "nagoya-npc-craftsman":
+    nagoya-npc-craftsman:
       speaker: 金シャチ職人タツゾウ
       emoji: 🔨
       greeting: おう！ワシは城の金シャチや飾りを手入れしている職人のタツゾウだ。
-      lines[3]:
-        - 天守閣の金シャチは名古屋の誇り。街が綺麗であってこそ、その黄金も曇りなく輝く。
-        - だが最近、ポイ捨てされたゴミを見かけることがあって嘆かわしいんじゃ。
-        - 街のゴミを拾って分別して届けてくれたら、ワシからも礼をさせてもらうぞ。
+      lines[3]: 天守閣の金シャチは名古屋の誇り。街が綺麗であってこそ、その黄金も曇りなく輝く。,だが最近、ポイ捨てされたゴミを見かけることがあって嘆かわしいんじゃ。,街のゴミを拾って分別して届けてくれたら、ワシからも礼をさせてもらうぞ。
       help:
         deed_id: clean-trash
         title: 街の美化活動（ゴミ拾い）
@@ -461,29 +449,23 @@ rpg:
         action_label: 拾ったゴミを分別して渡す
         req_item: nagoya-drop-trash
         done_text: 「おお、綺麗に分別して持ってきてくれたか！街を愛する心こそ真のファンの鑑じゃ！」知名度が 15pt 上昇した！
-    "nagoya-npc-grandpa":
+    nagoya-npc-grandpa:
       speaker: 生き字引 爺さん
       emoji: 👴
       greeting: フォッフォッフォ…ようこそ。ワシはこの地で何十年もドラゴンズとナゴヤを見守ってきた老兵じゃ。
-      lines[3]:
-        - ナゴヤ球場時代の猛打爆発からドームの堅守まで、数々の名勝負が胸に刻まれとる。
-        - 歴史を知れば、今の一球一打が何倍も熱く、深く味わえるようになるぞ。
-        - 話の続きはナゴヤ球場のスタンドで、君の目で見届けておくれ。
+      lines[3]: ナゴヤ球場時代の猛打爆発からドームの堅守まで、数々の名勝負が胸に刻まれとる。,歴史を知れば、今の一球一打が何倍も熱く、深く味わえるようになるぞ。,話の続きはナゴヤ球場のスタンドで、君の目で見届けておくれ。
       help:
         deed_id: history-quiz
         title: 聖地の語り部
         fame: 20
         action_label: 歴史講話に深く聞き入る
         done_text: 「熱心に聞いてくれて嬉しいのう。青き伝統はこうして次の世代へ受け継がれるのじゃ。」知名度が 20pt 上昇した！
-    "nagoya-farm-ballpark":
+    nagoya-farm-ballpark:
       speaker: ナゴヤ球場
       emoji: ⚾
       on_contact: true
       greeting: ナゴヤ球場ではまもなく二軍の試合が始まる。グラウンドから選手たちの声が聞こえる。
-      lines[3]:
-        - 守備練習が終わり、今日の先発選手の名前が読み上げられた。
-        - 観戦チケット（30G）を購入して入場すれば、スタンドから熱い現地応援に参加できるぞ。
-        - 青き魂をひとつにして、スタンドから勝利の歓喜を分かち合おう！
+      lines[3]: 守備練習が終わり、今日の先発選手の名前が読み上げられた。,観戦チケット（30G）を購入して入場すれば、スタンドから熱い現地応援に参加できるぞ。,青き魂をひとつにして、スタンドから勝利の歓喜を分かち合おう！
       help:
         deed_id: dome-sponsor
         stamina_cost: 3
@@ -494,24 +476,19 @@ rpg:
         repeatable: true
         action_label: ナゴヤ球場で二軍の試合を観る
         done_text: 「スタンドで二軍の試合を観戦した！若手選手に声援を送り、知名度が 25pt 上昇した！」
-    "nagoya-aeon-mall":
+    nagoya-aeon-mall:
       speaker: モール店員ナミ
       emoji: 🛍️
       shop: true
       on_contact: true
       greeting: いらっしゃいませ！イオンモール ナゴヤドーム前へようこそ！応援グッズや名物お弁当を豊富に取り揃えています。
-      lines[3]:
-        - ドーム観戦の前後に多くのお客様にお立ち寄りいただいています！
-        - 応援青メガホンや選手名タオル、観戦用のお弁当など、準備万端でドームへ向かいましょう！
-        - 当店でお買い物をして応援気分を高めていってくださいね。
-    "nagoya-oasis21":
+      lines[3]: ドーム観戦の前後に多くのお客様にお立ち寄りいただいています！,応援青メガホンや選手名タオル、観戦用のお弁当など、準備万端でドームへ向かいましょう！,当店でお買い物をして応援気分を高めていってくださいね。
+    nagoya-oasis21:
       speaker: オアシス21・水の宇宙船
       emoji: 🛸
       heal: true
       greeting: 地上14メートルの空中水面から、心地よい風と光が降り注いでいる。
-      lines[2]:
-        - 澄んだ水底を透かして広場を見下ろせる、ナゴヤの近未来的な憩いの空間。
-        - 吹き抜ける風が冒険の疲れを優しく癒やしてくれる。
+      lines[2]: 澄んだ水底を透かして広場を見下ろせる、ナゴヤの近未来的な憩いの空間。,吹き抜ける風が冒険の疲れを優しく癒やしてくれる。
 ```
 
 ## 🎁 落とし物・宝箱・敵
@@ -521,37 +498,37 @@ rpg:
 ```toon
 rpg:
   loot:
-    "nagoya-drop-megaphone":
+    nagoya-drop-megaphone:
       kind: drop
       item_type: charm
       atk: 2
       def: 1
       exp: 15
       gold: 20
-    "nagoya-drop-toast":
+    nagoya-drop-toast:
       kind: drop
       item_type: heal
       hp: 40
       exp: 10
       gold: 15
-    "nagoya-drop-wings":
+    nagoya-drop-wings:
       kind: drop
       item_type: mana
       mp: 25
       exp: 12
       gold: 25
-    "nagoya-drop-ball":
+    nagoya-drop-ball:
       kind: drop
       item_type: charm
       atk: 3
       exp: 20
       gold: 30
-    "nagoya-drop-trash":
+    nagoya-drop-trash:
       kind: drop
       item_type: scroll
       exp: 10
       gold: 5
-    "nagoya-chest-uniform":
+    nagoya-chest-uniform:
       kind: chest
       item_type: armor
       def: 8
@@ -559,14 +536,14 @@ rpg:
       exp: 50
       gold: 100
       opened_mark: 🎽
-    "nagoya-chest-bat":
+    nagoya-chest-bat:
       kind: chest
       item_type: weapon
       atk: 10
       exp: 60
       gold: 120
       opened_mark: 🏏
-    "nagoya-chest-mitt":
+    nagoya-chest-mitt:
       kind: chest
       item_type: armor
       def: 6
@@ -574,7 +551,7 @@ rpg:
       exp: 40
       gold: 80
       opened_mark: 🧤
-    "nagoya-chest-flag":
+    nagoya-chest-flag:
       kind: chest
       item_type: relic
       atk: 5
@@ -584,7 +561,7 @@ rpg:
       gold: 200
       opened_mark: 🚩
   enemies:
-    "nagoya-station":
+    nagoya-station:
       name: 熱血ビジターサポーター
       emoji: 🤼
       level: 2
@@ -595,7 +572,7 @@ rpg:
       gold: 30
       weakness: 熱血応援コール
       taunt: アウェイの意地を見せてやる！応援合戦だ！
-    "nagoya-tv-tower":
+    nagoya-tv-tower:
       name: スタジアムの魔球使い
       emoji: ⚾
       level: 4
@@ -606,7 +583,7 @@ rpg:
       gold: 60
       weakness: 金シャチフルスイング
       taunt: この七色の変化球を打ち返せるかな！？
-    "nagoya-hisaya":
+    nagoya-hisaya:
       name: 覇王ドラゴントレーナー
       emoji: 👑
       level: 6
@@ -766,7 +743,7 @@ rpg:
     shachi-swing,⚡,金シャチスイング,6,attack,185,0,豪快なフルスイングで大ダメージ(185%)
     victory-song,🎺,歓喜の応援歌,5,heal,100,25,スタジアムの応援歌で気力を充実させHP回復
   synergy:
-    "cities-spot-london-rl-chest-lance":
+    cities-spot-london-rl-chest-lance:
       emoji: 🔱
       label: 円卓の白銀聖槍
       atk: 25
@@ -777,7 +754,7 @@ rpg:
         mp: 6
         mult_pct: 260
         desc: 聖なる白銀の連撃(260%)
-    "cities-spot-london-rl-dragon-dragoon":
+    cities-spot-london-rl-dragon-dragoon:
       emoji: 🐲
       label: 蒼天竜のメガストーン
       atk: 18
@@ -790,7 +767,7 @@ rpg:
         mp: 8
         mult_pct: 220
         desc: 蒼き守護竜の咆哮が敵を一掃する！
-    "cities-spot-london-rl-dragon-nogard":
+    cities-spot-london-rl-dragon-nogard:
       emoji: 👑
       label: 始祖龍ノガードの逆鱗
       atk: 22
@@ -803,12 +780,12 @@ rpg:
         mp: 8
         mult_pct: 320
         desc: 始祖龍の神話的一撃(320%)
-    "overworld-spot-meadow-chest-sword":
+    overworld-spot-meadow-chest-sword:
       emoji: 🗡️
       label: 村の宝剣
       atk: 10
       def: 4
-    "overworld-spot-meadow-chest-shield":
+    overworld-spot-meadow-chest-shield:
       emoji: 🛡️
       label: 英雄の盾
       def: 10
