@@ -2133,8 +2133,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     assert rows == [('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)),
-                    ('caption', '0'), ('scene', '0'), ('hypothesis', '0'), ('text-art', '0'),
-                    ('slides', '0'), ('bits', '0'), ('flow', '0')], rows
+                    ('caption', '0'), ('scene', '0'), ('text-art', '0'), ('hypothesis', '0'),
+                    ('flow', '0'), ('bits', '0'), ('slides', '0')], rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
