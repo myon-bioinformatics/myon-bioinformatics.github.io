@@ -40,11 +40,12 @@ def slide_layout(manuscript=None):
 
 def publish(office, output, *, manuscript=None):
     import pysaiyanweboo as ui
+    from pswlib import workbench
 
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
     model = (office / "ironlib/studio_model.cjs").read_bytes()
     layout, design = slide_app(manuscript)
-    page = ui.workbench_pages(shell, preset_catalog(ui), layout=layout, design_presets=design)["index.html"].decode()
+    page = workbench.workbench_pages(shell, preset_catalog(ui), layout=layout, design_presets=design)["index.html"].decode()
     # The embedded editor has no standalone app, icon or manifest; Portfolio owns those.
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')
@@ -55,7 +56,7 @@ def publish(office, output, *, manuscript=None):
     from scripts.cli_support import rich_markdown as rich
     text = rich.read("docs/site.md#slide-studio") if manuscript is None else manuscript
     page = rich.library_marked(page, rich.app_data(text, "slide-studio").get("library"), id="pixel-library")
-    assets = ui.workbench_static_assets(design_presets=design)
+    assets = workbench.workbench_static_assets(design_presets=design)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in {"index.html": page.encode(), "model.js": model,
                        "studio.js": assets["studio.js"], "style.css": assets["style.css"] + FRAME_CSS.encode()}.items():

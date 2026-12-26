@@ -802,9 +802,9 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
     renders = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
     layer = dict(scene["layers"][0], cell=1, levels=256, rotation=0, opacity=1)
     assert renders == [[dict(scene, background="#FFFFFF", layers=[layer])]] * 2
-    import pysaiyanweboo as ui
+    from pswlib import studio
     assert rich.render_fragment(draft, build_time={}).count("rich-fence-error") == 2  # not a PNG
-    png = ui.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
+    png = studio.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
     ready = draft.replace(asset, "data:image/png;base64," + base64.b64encode(png).decode())
     assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == 2
     # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
@@ -6882,6 +6882,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     """Only the PSWB slots move; shared controls, model, files and host protocol do not."""
     from scripts import publish_slide_studio as studio
     import pysaiyanweboo as ui
+    from pswlib import workbench
 
     office = tmp_path / "office" / "ironlib"
     office.mkdir(parents=True)
@@ -6892,7 +6893,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     parse_layout = studio.slide_layout
     authored, design = studio.slide_app(source)
     shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
-    assert ui.workbench_pages(shell, presets, layout=authored) == ui.workbench_pages(shell, presets)
+    assert workbench.workbench_pages(shell, presets, layout=authored) == workbench.workbench_pages(shell, presets)
     # The same source design reaches HTML and CSS/JS, while a legacy layout is still byte-identical.
     active = tmp_path / "active"
     studio.publish(office.parent, active)
@@ -6913,8 +6914,8 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     legacy["presets"].pop()
     for row in legacy["presets"]:
         del row["vars"]["--ui-workbench-rail"]
-    previous = ui.workbench_static_assets(design_presets=legacy)
-    assets = ui.workbench_static_assets(design_presets=design)
+    previous = workbench.workbench_static_assets(design_presets=legacy)
+    assets = workbench.workbench_static_assets(design_presets=design)
     assert assets["studio.js"] == previous["studio.js"]
     assert b'--ui-workbench-rail' not in previous["style.css"]
     assert b'.slides-deck{flex:0 0 var(--ui-workbench-rail)' in assets["style.css"]
