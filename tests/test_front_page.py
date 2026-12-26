@@ -604,7 +604,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
             }
             return {background: 'rgb(255, 255, 255)', color: style.color, scheme: style.colorScheme};
         }""")
-        assert inherited["scheme"] == ("dark" if theme == "terminal" else "light"), inherited
+        assert inherited["scheme"] in (("dark",) if theme == "terminal" else ("light", "normal")), inherited   # normal: the page says nothing, so light
         assert image.locator("text").first.evaluate("e => getComputedStyle(e).fill") == inherited["color"]
         svg_page = page.context.new_page()
         try:
