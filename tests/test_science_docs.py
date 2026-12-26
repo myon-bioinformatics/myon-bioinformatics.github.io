@@ -27,7 +27,7 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
         if path in {note for note, _ in rich_markdown.simulation_entries()}:
             drawn = re.sub(r"<(style|script)\b.*?</\1>", "", html, flags=re.S)
             visible = re.sub(r"<[^>]+>", "", drawn)
-            assert not re.search(r"\$[^$\n]+\$", visible), path   # 💲 $...$ は描画されない。ノートは Unicode か math: の TOON
+            assert not re.search(r"\$[^$\n]+\$", visible), path   # 💲 文中の $...$ は Ironmate のインライン MathML になる。読めずに残ったものはここで落ちる
             assert "`" not in visible, path          # [`path`](url) はリンク文字のバッククォートが残る
         if path.endswith(".md") and path != "docs/site-pages.md":
             assert "```mathml" not in text, path          # 数式はキーなしの toon か math: の TOON。MathML フェンスは手引きの記法例だけ
@@ -530,3 +530,19 @@ def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -
         with pytest.raises(ValueError, match=error):
             rich_markdown.render_fragment("\x60\x60\x60toon\n" + toon.dump_toon(record) + "\x60\x60\x60",
                                           build_time={}, raw_html=True)
+
+
+def test_formulas_inside_sentences_and_cells_are_drawn_and_read_in_the_terminal() -> None:
+    """∑ ``$...$`` in a sentence or a table cell: inline MathML on the page (no block), the same formula as text in the
+    terminal, and a price stays a price."""
+    text = "分離初速 $v_sep = gT/2$ と密度 $kg/m^3$。値段は $5 と $10。\n\n| 量 | 値 |\n| --- | --- |\n| $x_T / x_B$ | 1.351 |\n"
+    html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
+    drawn = re.sub(r"<math\b.*?</math>", "", html, flags=re.S)
+    assert html.count("<math") == 3 and 'display="block"' not in html and "<msub>" in html and "<msup>" in html
+    assert "v_sep" not in drawn and "x_T" not in drawn and "値段は $5 と $10" in drawn
+    shown = rich_markdown.render_terminal(text, color=False)
+    assert "$v_sep" not in shown and "kg/m³" in shown and "$5 と $10" in shown
+    for name in ("stacked-spring.md", "semicircular-rail.md"):       # 🌀 the notes' own table cells
+        page = rich_markdown.render_fragment((ROOT / "docs" / name).read_text(encoding="utf-8"), build_time={}, raw_html=True)
+        cells = re.sub(r"<math\b.*?</math>", "", "".join(re.findall(r"<td>.*?</td>", page, flags=re.S)), flags=re.S)
+        assert not re.search(r"[A-Za-z]_[A-Za-z]", cells), name

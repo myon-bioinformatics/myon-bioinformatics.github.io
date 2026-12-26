@@ -145,7 +145,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction, and three formula lines
+    assert article.count("<math ") == 12 + summoned                                  # 🌳 one-tag examples, the TOON fraction, three formula lines, and three in a sentence
+    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 3   # ∑ the inline ones carry no block
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
@@ -464,8 +465,9 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     rich = _front()._rich_markdown()
     _room_of(rich, monkeypatch)
     assert set(rich.NOTATION_OPTIONS) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
-                                          'image_figures', 'ruby', 'captions'}
-    assert all(value is True for value in rich.NOTATION_OPTIONS.values())
+                                          'image_figures', 'ruby', 'captions', 'inline_math'}
+    assert all(value is True for name, value in rich.NOTATION_OPTIONS.items() if name != 'inline_math')
+    assert rich.NOTATION_OPTIONS['inline_math'] is rich.inline_formula   # ∑ $...$ in a sentence: Ironmate's inline MathML
     assert 'caption_labels' not in rich.NOTATION_OPTIONS  # the provider's own 表／図 labels are the site's Japanese
     drawn = {
         'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, heading_ids=True, blocks=False),
