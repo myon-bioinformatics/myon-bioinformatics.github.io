@@ -287,6 +287,43 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual([scene["caption"] for scene in scenes], ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"])
         self.assertEqual([scene["ms"] for scene in scenes], [1500, 2500, 2500])
         self.assertEqual([len(scene["frames"]) for scene in scenes], [0, 1, 1])               # ⬛ words alone, then a DRAgoWing figure each
+        self.assertEqual([scene.get("mocks") for scene in scenes], [[], [], []])
+        rich = _load("portfolio_motion_mocks", "tools/rich_markdown.py")
+        mocked = rich.motion("""# 会話|1500
+
+```toon
+ui-mock:
+  title: 会話
+  chrome: phone
+  parts[1]:
+    - kind: text
+      text: Tools
+```
+""", draw=lambda body: rich.render_fragment(body, build_time={}))
+        self.assertEqual(mocked[0]["frames"], [])
+        self.assertEqual(len(mocked[0]["mocks"]), 1)
+        self.assertIn("aa-mock", mocked[0]["mocks"][0])
+        framed = rich.motion("""# 画面|1800
+
+```toon
+frames:
+  title: 画面
+  frames[2]:
+    - label: 会話
+      ui-mock:
+        parts[1]:
+          - kind: text
+            text: Tools
+    - label: 動画
+      ui-mock:
+        parts[1]:
+          - kind: text
+            text: 再生
+```
+""", draw=lambda body: rich.render_fragment(body, build_time={}))
+        self.assertEqual(len(framed[0]["mocks"]), 2)
+        self.assertIn("会話", framed[0]["mocks"][0])
+        self.assertIn("再生", framed[0]["mocks"][1])
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
         # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
         self.assertEqual(room["sources"], _load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses())

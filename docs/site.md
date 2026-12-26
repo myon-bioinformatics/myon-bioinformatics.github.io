@@ -5478,7 +5478,7 @@ words[152]{name,text}:
   annotation_gif_animated_en,Use the GIF maker below for animated GIF sources.
   script,📝 原稿
   preview_idle,原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
-  script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
+  script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）と `ui-mock`、`frames` の各コマがコマになります。
   draw,🎨 コマにする
   drawing_scenes,⏳ 🐍 描画中…
   drawn,✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
@@ -5591,7 +5591,7 @@ words[152]{name,text}:
 
 | 操作 | できること |
 | --- | --- |
-| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図がコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
+| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図と `ui-mock` と `frames` の各コマがコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
 | 🗣️ 読み上げ | 1行＝1フレーズ。`\|1200` で長さ（ms）を指定 |
 | 💿 効果音 | 音声を追加し、開始秒を指定 |
 | 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
@@ -5676,6 +5676,67 @@ series:
   x[5]: 1,2,3,4,5
   y[5]: 1,2,4,8,16
   title: コマ
+```
+````
+
+### 📱 画面モックの3コマ
+
+````markdown
+# 会話|1800
+
+```toon
+frames:
+  title: 会話と動画の画面
+  frames[3]:
+    - label: 会話
+      ui-mock:
+        chrome: phone
+        theme: dark
+        window_title: Math physics simulation features
+        parts[4]:
+          - kind: appbar
+            title: Math physics simulation features
+            leading: ‹
+          - kind: text
+            text: Tools の一覧とデスクトップの動画
+          - kind: chip
+            text: 9h ago
+          - kind: input
+            text: Follow up...
+            trailing: 🎙
+      note: 画像と動画が会話に並ぶ。
+    - label: Tools の一覧
+      ui-mock:
+        chrome: phone
+        theme: dark
+        window_title: Tools
+        parts[2]:
+          - kind: appbar
+            title: Tools
+          - kind: canvas
+            text: 道具と中心性
+            lines[4]:
+              - "📝 文書生成工房"
+              - "16 · 0.864 · 17.5 · 30"
+              - "📄 PDF工房"
+              - "3 · 0.543 · 11 · 0"
+      note: 数字は次数、近接、調和、媒介。
+    - label: 動画
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[3]:
+          - kind: image
+            text: デスクトップの Tools
+            art: 🖥
+          - kind: slider
+            text: 再生位置
+            value: 5
+          - kind: buttons
+            items[2]{label,tone}:
+              "1×",accent
+              "🔊",neutral
+      note: 動画の下に位置と速さがある。
 ```
 ````
 

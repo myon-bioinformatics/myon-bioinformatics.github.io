@@ -966,6 +966,28 @@ const picture = (url, name) => {
     image.src = url;
   });
 };
+// 🖼 A ui-mock is HTML. The workshop paints that figure into a PNG frame; ascii_artist still owns the mock itself.
+const mockPicture = async (markup, name) => {
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:30rem;background:#111;color:#eee";
+  host.innerHTML = markup;
+  document.body.append(host);
+  try {
+    const figure = host.querySelector("figure");
+    const box = figure.getBoundingClientRect();
+    const width = Math.max(1, Math.ceil(box.width)), height = Math.max(1, Math.ceil(box.height));
+    const xml = new XMLSerializer().serializeToString(figure);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${xml}</div></foreignObject></svg>`;
+    const image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await image.decode();
+    const [canvas, pen] = sheet(width * 2, height * 2, "#111");
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await png(canvas, name);
+  } finally {
+    host.remove();
+  }
+};
 const drawScenes = async () => {
   $("motion-draw").disabled = true;
   if (libraryPicker) libraryPicker.disabled = true;
@@ -979,7 +1001,9 @@ const drawScenes = async () => {
     appearancePicker?.syncFields();
     for (const [index, scene] of scenes.entries()) {
       const name = scene.caption || "#" + (index + 1), ms = scene.ms || estimateSpeechMs(name);
-      const made = scene.frames.length ? await Promise.all(scene.frames.map(url => picture(url, name)))
+      const pictures = await Promise.all((scene.frames || []).map(url => picture(url, name)));
+      const mocks = await Promise.all((scene.mocks || []).map((markup, index) => mockPicture(markup, name + "-" + (index + 1))));
+      const made = pictures.length || mocks.length ? [...pictures, ...mocks]
         : [await png(sheet(640, 360, "#111")[0], name)];   // ⬛ a scene of words alone is its caption on black
       lines.push(`${name}|${ms}`);
       for (const file of made) { files.push(file); holds.push(Math.max(40, Math.round(ms / made.length))); }
