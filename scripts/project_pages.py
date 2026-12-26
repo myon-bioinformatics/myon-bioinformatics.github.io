@@ -2418,8 +2418,8 @@ def _named(name: str):
 
 @functools.cache
 def _sibling(path: str) -> ModuleType:
-    """A repository script (a card's maker, 🪐 world_shell, 📍 map_tool), loaded once per build: 🔀 sort_wave_lab's three cards
-    share one, 🎧 listen_lab makes its clips once."""
+    """A repository script (a card's maker, 🪐 world_shell for the world page and spell keys, 📍 map_tool), loaded once per
+    build: 🔀 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
     return load_module(Path(path).stem, path)
 
 
@@ -2797,7 +2797,7 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[
     """
     front = _front_module()
     tools = {tool['id'] for tool in front.portal_tools()}
-    worlds = set(_sibling('scripts/world_shell.py').SPACES)
+    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)   # 🧪 test_tooling stands a stub in for load_module here
     nodes = ['front', 'tools', *sorted(tools)]
 
     edges: set[tuple[str, str]] = set()
