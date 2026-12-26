@@ -360,6 +360,12 @@ def sup(n):
     return str(n).translate(SUP)
 
 
+def shown_unit(label):
+    """📐 A unit as people read it: ``kg/m^3`` → ``kg/m³``, ``s^-2`` → ``s⁻²``. Only whole-number powers change, and the
+    result is still a unit this module reads back; the machine record keeps the unit as written."""
+    return re.sub(r'\^(-?\d+)(?!\.?\d)', lambda m: sup(m.group(1)), label)
+
+
 class Reg:
     """単位表と次元スロットの名前。テストで汚し合わないよう、インスタンスごとに持つ。"""
 
@@ -666,7 +672,7 @@ def _bound(a, up):
 def render(x, label, sig, steps):
     """目標の単位に直した無次元の量 x を行にする。戻り値は (行のリスト, 機械向けの辞書)。"""
     rec = {'unit': label, 'mid': _fs(x.m), 'rad': _fs(x.r), 'exact': not x.r, 'notes': list(x.n)}
-    lines = []
+    lines, label = [], shown_unit(label)   # 📐 the lines show the unit; rec keeps it as written
     if not x.r:
         if x.m == 0:
             shown, delta, frac, s = F(0), F(0), F(0), 0
@@ -684,7 +690,7 @@ def render(x, label, sig, steps):
             lines.append('δ %s%s×10%s  (≈%s) %s' % (
                 '-' if x.m < 0 else '+', _fs(frac), sup(-s), _bound(delta, delta > 0), label))
             if steps:
-                lines.append('🪜 (%s)×10^%d = %d + %s' % (_fs(abs(x.m)), s, q, _fs(frac)))
+                lines.append('🪜 (%s)×10%s = %d + %s' % (_fs(abs(x.m)), sup(s), q, _fs(frac)))
     else:
         rho = x.r / abs(x.m) if x.m else None
         n_ok = min(sig, max(1, -_e10(rho))) if rho else sig       # 誤差半径で保証できる桁まで

@@ -215,8 +215,16 @@ FIGURE_THEME_CSS = "figure:has(>figcaption)>img{display:block;max-width:100%;hei
 
 # The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes,
 # so the build, the editor and the paged HTML draw the same document. Their markup needs no script or animation.
+def inline_formula(source):
+    """∑ A formula written inside a sentence (``$...$``), as Ironmate's inline MathML: ``$v_sep = gT/2$``, ``$kg/m^3$``, and
+    the TeX spellings people type by habit (``\\frac{1}{2}``). What Ironmate refuses stays as written."""
+    from ironlib.mathml import formula_inline
+
+    return formula_inline(source)
+
+
 NOTATION_OPTIONS = {"table_alignment": True, "bracketed_spans": True, "inline_marks": True, "abbreviations": True,
-                    "image_figures": True, "ruby": True, "captions": True}
+                    "image_figures": True, "ruby": True, "captions": True, "inline_math": inline_formula}
 
 
 def notation_css(fragment, markdown, typed=False):
@@ -1751,11 +1759,11 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     composed = {}
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
-        return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed)
+        return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
     def hints(rows):   # 💡 the same table as in the editor
-        return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
+        return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, inline_math=market.inline_math_text)
     def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
-        return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed)
+        return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
     def illustration(name, value):
         try:
             return "\n".join(alt for _, alt in _studio_slides(_studio_scenes(name, value)))
@@ -1766,7 +1774,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for,
     ))
-    return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
+    return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
 
 
 def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字なし）", *, values=()):
@@ -2353,7 +2361,7 @@ def _room_paths():
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "interactive_preview.py", "render_market.py")},
             # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
-            **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py")},
+            **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py", "math-notation.toon")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
             "cli_args.py": importlib.util.find_spec("cli_args").origin,

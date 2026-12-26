@@ -3308,7 +3308,10 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
         font.fill("Yu Gothic")
         slot.select_option("gif")
-        expect(font).to_have_value("Yu Gothic")
+        # PSWB shows inherited values as placeholders, not persisted overrides.
+        expect(font).to_have_value("")
+        expect(font).to_have_attribute("placeholder", "Yu Gothic")
+        expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Yu Gothic"))
         slot.select_option("speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
         color.fill("#ab1234")
@@ -3327,6 +3330,13 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(slot).to_have_value("sfx")
         expect(color).to_have_value("#386641")
         assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
+        from scripts.cli_support import toon as structure
+        plan = structure.parse_toon(saved)
+        assert plan["appearance"]["font"] == "Yu Gothic"
+        tracks = {row["id"]: row for row in plan["tracks"]}
+        assert tracks["speech"]["appearance"] == {"color": "#ab1234", "font": "Yu Mincho", "size": 42}
+        assert tracks["sfx"]["appearance"] == {"color": "#386641"}
+        assert not tracks.get("gif", {}).get("appearance")
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
@@ -3339,7 +3349,8 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(size).to_have_value("42")
         slot.select_option("sfx")
         expect(color).to_have_value("#386641")
-        expect(font).to_have_value("Yu Gothic")
+        expect(font).to_have_value("")
+        expect(font).to_have_attribute("placeholder", "Yu Gothic")
         assert save_plan(page) == saved
         legacy = {"schema": "portfolio-video-plan/1", "speech": [{"text": "旧原稿", "duration_us": 900000}]}
         page.locator("#video-open-plan").set_input_files(
@@ -3348,8 +3359,12 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(color).to_have_value("#ea580c")
         slot.select_option("speech")
         expect(color).to_have_value("#2563eb")
-        expect(font).to_have_value("Meiryo")
-        expect(size).to_have_value("36")
+        expect(font).to_have_value("")
+        expect(font).to_have_attribute("placeholder", "Meiryo")
+        expect(size).to_have_value("")
+        expect(size).to_have_attribute("placeholder", "36")
+        expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Meiryo"))
+        expect(page.locator("#video-caption")).to_have_css("font-size", "36px")
 
 
 @pytest.mark.parametrize("width", [320, 1280])
