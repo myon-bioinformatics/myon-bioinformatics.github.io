@@ -1164,7 +1164,7 @@ function bindRepositoryFilters() {
       facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
     }).map(p => p.name));
     rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
-    // ⏮ a new answer starts at its first card: back to "All" used to stay scrolled where the narrower list had been (#834)
+    // ⏮ a new answer starts at its first card: clearing a topic used to stay scrolled where the narrower list had been (#834)
     if (event?.type !== 'ui-lang') for (const shelf of document.querySelectorAll('#projects-shelf .ui-shelf-row')) shelf.scrollLeft = 0;
     const said = words[document.documentElement.lang === 'ja' ? 'ja' : 'en'];
     topic.options[0].textContent = said.all;
