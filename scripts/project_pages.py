@@ -3114,6 +3114,8 @@ def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
         'grid-height': '3D figures require an explicit Plotly host',
         'xyz': '3D figures require an explicit Plotly host',
         'structure': '3D figures require an explicit Plotly host',
+        'graph': '3D figures require an explicit Plotly host',     # (dims: 3 only: a 2D one that fails is still said)
+        'spatial': '3D figures require an explicit Plotly host',
         'app': 'TOON fence requires exactly one renderer key',   # 🧰 the app's own TOON follows its id
         'gather': 'TOON renderer is not selected by the host',
         'blocks': 'quiz requires a page host; not a static fragment block',
@@ -3199,7 +3201,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     files |= payload | {SHELL_PAGE: shell}
     # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
     solid = '立体の図。Plotly を載せたページだけで描ける'
-    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid,
+    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid, 'graph': solid, 'spatial': solid,
              'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
              'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる',
              'blocks': 'クイズを含むページ部品。対話用のページホストで描く'}

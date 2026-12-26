@@ -146,9 +146,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 12 + summoned                                  # 🌳 one-tag examples, the TOON fraction, three formula lines, and three in a sentence
+    assert article.count("<math ") == 14 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, three formula lines, and three in a sentence
     assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 3   # ∑ the inline ones carry no block
-    assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
+    assert ('<pre class="shiki' in article, article.count('<msqrt>') == 2) == (summoned, summoned)   # (one more is the `math` tree's own sqrt)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f'<h4 id="{title}">{title}</h4>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
@@ -655,7 +655,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
-    assert len(bodies) == 31
+    assert len(bodies) == 32
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -2132,17 +2132,19 @@ def test_the_honesty_page_says_what_this_build_measured():
     # ✍️ a kind that saves little says where it is really written: 💡 hints on every tool page, the others in the samples only
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
-    assert rows == [('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)),
-                    ('caption', '0'), ('scene', '0'), ('text-art', '0'), ('hypothesis', '0'),
-                    ('flow', '0'), ('bits', '0'), ('slides', '0')], rows
+    # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
+    # the first row and the membership are held, not the order.
+    assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
+    assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '8'), ('scene', '0'), ('hypothesis', '0'),
+                                       ('flow', '0'), ('bits', '0')]), rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
-    # 🚧 the handbook's samples, classified: six kinds shown as written need what is around them (each with its reason), and
+    # 🚧 the handbook's samples, classified: eight kinds shown as written need what is around them (each with its reason), and
     # no other sample fails alone. A new failing sample shows up here as 単体では描けなかった種類.
     reach = panel[panel.index('🚧 TOON がまだ届いていないところ</h2>'):]
     assert re.findall(r'<li>((?:<code>[\w-]+</code>・?)+): ', reach) == [
-        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>', '<code>blocks</code>']
+        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>・<code>graph</code>・<code>spatial</code>', '<code>app</code>', '<code>gather</code>', '<code>blocks</code>']
     assert '<li>それ以外の見本は、どれも単体で描けました。</li>' in reach and '単体では描けなかった種類' not in panel
     assert 'クイズを含むページ部品。対話用のページホストで描く' in reach
     err = ValueError('quiz requires a page host; not a static fragment block')

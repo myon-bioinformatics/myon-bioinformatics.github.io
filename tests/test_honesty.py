@@ -167,6 +167,8 @@ def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
         ('grid-height', '3D figures require an explicit Plotly host'),
         ('xyz', '3D figures require an explicit Plotly host'),
         ('structure', '3D figures require an explicit Plotly host'),
+        ('graph', '3D figures require an explicit Plotly host'),
+        ('spatial', '3D figures require an explicit Plotly host'),
         ('app', 'TOON fence requires exactly one renderer key'),
         ('gather', 'TOON renderer is not selected by the host'),
     ):
