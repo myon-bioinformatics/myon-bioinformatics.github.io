@@ -2066,12 +2066,17 @@ def test_the_honesty_page_says_what_this_build_measured():
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
-    # 🚧 the handbook's samples, classified: five kinds shown as written need what is around them (each with its reason), and
+    # 🚧 the handbook's samples, classified: six kinds shown as written need what is around them (each with its reason), and
     # no other sample fails alone. A new failing sample shows up here as 単体では描けなかった種類.
     reach = panel[panel.index('🚧 TOON がまだ届いていないところ</h2>'):]
     assert re.findall(r'<li>((?:<code>[\w-]+</code>・?)+): ', reach) == [
-        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>']
+        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>', '<code>blocks</code>']
     assert '<li>それ以外の見本は、どれも単体で描けました。</li>' in reach and '単体では描けなかった種類' not in panel
+    assert 'クイズを含むページ部品。対話用のページホストで描く' in reach
+    err = ValueError('quiz requires a page host; not a static fragment block')
+    assert PAGES._honesty_needs_context('blocks', True, err)
+    assert not PAGES._honesty_needs_context('blocks', False, err)
+    assert not PAGES._honesty_needs_context('blocks', True, ValueError('invalid question'))
 
 
 def test_tools_built_from_other_repositories_never_404():
@@ -2942,7 +2947,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
                         assert page.evaluate("window.judgeWarms") == 1
                         assert lite_models == [CHAT.RUNTIME['lite']] and models == []
-                        assert page.evaluate("window.liteContexts") == [512]
+                        assert page.evaluate("window.liteContexts") == [1024]  # provider keeps the explicitly lite model's requested context
                         assert page.evaluate("window.liteOutputLimit") == 1
                         assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
                         box.fill(pair); box.press('Enter')
@@ -3025,7 +3030,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                     box.fill('/ask 短い質問'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
                     assert lite_models == [CHAT.RUNTIME['lite']] and models == []
-                    assert page.evaluate("window.liteContexts") == [512]
+                    assert page.evaluate("window.liteContexts") == [1024]  # provider keeps the explicitly lite model's requested context
                     assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
                     assert page.evaluate("window.modelExits") == 1
                     assert page.evaluate("window.judgeCloses") == 2
@@ -6393,9 +6398,11 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert panel.count('data-ui-design-workspace') == 5  # only five real wrappers; controller is the provider
     assert panel.count('data-ui-design-region="conditions" data-ui-design-movable') == panel.count('data-ui-design-region="observation"') == 5
     assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
-    assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
-    assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
-    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:16rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
+    assert 'input[type=number]{width:12ch;min-width:12ch' in panel
+    assert '.pocket-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}' in panel
     assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
     assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
     assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
@@ -6431,10 +6438,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     text = SITE_READ(lab.SOURCE)
     data = rich["app_data"](text, lab.TOOL)
     _, words, sims = lab.lab(text, rich)
-    options = [*((sim["id"], sim["title"]) for sim in sims),
-               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
-    assert len(groups) == 7 and len(options) == 26
+    assert len(groups) == 7 and len(options) == 27
+    assert options[-1] == ('pharmacist-exam-quiz', words['quiz'])
     assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
     panel = shell_panel('simulation')
     assert re.findall(r'data-pick-category="([a-z-]+)"', panel) == [key for key, _, _ in groups]
@@ -6541,6 +6548,13 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
+    assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
+    assert 'data-library-case="pharmacist-exam-quiz"' in page
+    assert page.count('data-quiz-kind=') == 3
+    assert 'Henderson–Hasselbalch' in page and 'data-quiz-open-case="pharmacist-exam-formulas"' in page
+    assert '臨床的な妥当性は未検証' in page
+    from scripts import pocket_lab as lab
+    assert lab.quiz_source_href() in page and 'FFSS 正規クイズ資料' in page
     assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
     assert page.count('class="ffss-experiment"') >= 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
@@ -6556,7 +6570,7 @@ def test_the_pocket_engines_run_in_node():
         pytest.skip('node is not installed')
     from scripts import pocket_lab as lab
     _, words, sims = lab.lab()
-    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript'}
+    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript', 'quiz', 'quiz_lead', 'quiz_notes'}
     defaults = {sim['id']: {row['name']: row['value'] for row in sim['params']} for sim in sims}
     js = ('const engines = ' + lab.engines_source() + ';'
           'const cases = JSON.parse(require("node:fs").readFileSync(0, "utf8")); const out = {};'
