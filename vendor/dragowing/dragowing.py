@@ -2247,7 +2247,7 @@ def _themed_color(color: str, target: float = 3) -> str:
     return color if light == dark else f"light-dark({light},{dark})"
 
 
-def figure_themed_svg(spec: dict, *, label: str = "", id_prefix: str = "", ink: str | None = None) -> str:
+def figure_themed_svg(spec: dict, *, label: str = "", ink: str | None = None) -> str:
     """🌗 The figure as one inline ``<svg>`` that follows the page it stands on, with no script and no second drawing.
 
     A page shows through a transparent figure, so what must be read is judged against that page (WCAG contrast):
@@ -2261,15 +2261,22 @@ def figure_themed_svg(spec: dict, *, label: str = "", id_prefix: str = "", ink: 
     - 🪟 a see-through area keeps its colour, except a near-white one on a dark page (or the reverse): mostly the page's.
     - 🏷️ a word on an area is black or white, whichever reads on it, and wears that area's colour around it.
 
+    It names no id, so one page can hold the same figure twice: the plot area clips by its own corners, not by reference.
     The attributes hold the light page's colours, so a renderer without ``light-dark()`` draws those. A caller's own opaque
     background is its own page: such a figure is drawn as built. ``ink`` is the author's one colour already in ``spec``
     (a fence's ``ink``): its words and axes stay that hue, read on each page as any coloured word is.
     """
+    def plain(svg):
+        corners = {name: [f"{x:g}px {y:g}px" for x, y in ((l, t), (l + w, t), (l + w, t + h), (l, t + h))] for name, l, t, w, h in (
+            (found[1], *map(float, found.groups()[1:])) for found in re.finditer(
+                r'<clipPath id="([^"]*)"><rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/></clipPath>', svg))}
+        return re.sub(r'clip-path="url\(#([^)]*)\)"', lambda found: f'style="clip-path:polygon({",".join(corners[found[1]])}) view-box"',
+                      re.sub(r"<clipPath .*?</clipPath>", "", svg))
+
     layout = spec["layout"]
     head = f' role="img" aria-label="{html.escape(label, quote=True)}"' if label else ""
     if any(layout.get(key) not in ("rgba(0,0,0,0)", "transparent") for key in ("paper_bgcolor", "plot_bgcolor")):
-        drawn = figure_svg(spec, id_prefix=id_prefix).decode("utf-8").strip()
-        return drawn.replace(' xmlns="http://www.w3.org/2000/svg"', head, 1)
+        return plain(figure_svg(spec).decode("utf-8").strip()).replace(' xmlns="http://www.w3.org/2000/svg"', head, 1)
     inks, pages = ((ink, ink) if ink else ("#1f2328", "#d1f7c4")), ("#eeeeee", "#1b1b1b")
     heat = any(trace.get("type") == "heatmap" for trace in spec["data"])
     meta = [trace.get("meta") or {} for trace in spec["data"]]   # a graph's pale edge: its own outline carries it
@@ -2280,7 +2287,7 @@ def figure_themed_svg(spec: dict, *, label: str = "", id_prefix: str = "", ink: 
     drawings = []
     for each in inks:
         halos = {}
-        raw = figure_svg(_ink(deepcopy(spec), each), id_prefix=id_prefix).decode("utf-8").strip()
+        raw = figure_svg(_ink(deepcopy(spec), each)).decode("utf-8").strip()
         parts = re.split(r"(<[^>]*>)", halo_of.sub(lambda m: f'<halo c="{m[1]}" w="{m[2]}">', raw))
         kept = []
         for part in parts:
@@ -2405,7 +2412,7 @@ def figure_themed_svg(spec: dict, *, label: str = "", id_prefix: str = "", ink: 
             attrs.pop("font-family", None)
         css = f' style="{";".join(f"{k}:{v}" for k, v in style.items())}"' if style else ""
         out.append(f"<{tag}" + "".join(f' {k}="{v}"' for k, v in attrs.items()) + css + ("/>" if closed else ">"))
-    return "".join(out)
+    return plain("".join(out))
 
 
 def write_ffss(records_path, out_dir, *, svg: bool = True) -> list[Path]:
@@ -3017,14 +3024,14 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
     Categories may overlap: no scientific count or contact is inferred here.
     """
     _figure_color(bar_color)
-    def svg(spec, height, id_prefix):
+    def svg(spec, height):
         layout = spec["layout"]
         layout.update(width=width, height=height)
         for trace in spec["data"]:
             trace.setdefault("marker", {"color": bar_color})
-        return figure_themed_svg(spec, id_prefix=id_prefix)
+        return figure_themed_svg(spec)
 
-    figures = [svg(contact_distance_figure(geometry), 320, "contact-distance")]
+    figures = [svg(contact_distance_figure(geometry), 320)]
     counts = geometry["contact_types"]
     kinds = [(name, counts[key], _figure_color(color) if color else bar_color)
              for key, name, color in labels if counts.get(key)]
@@ -3032,7 +3039,7 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
         bars = bar_figure([name for name, _, _ in kinds], [count for _, count, _ in kinds],
                           title="🏷️ 候補の種類", x_title="件数", orientation="h")
         bars["data"][0]["marker"] = {"color": [color for _, _, color in kinds]}
-        figures.append(svg(bars, 96 + 40 * len(kinds), "contact-kind"))
+        figures.append(svg(bars, 96 + 40 * len(kinds)))
     return figures
 
 
@@ -4371,8 +4378,7 @@ def figure_fence_html(source: str) -> str:
                  f'src="data:image/gif;base64,{base64.b64encode(raw).decode("ascii")}">')
     else:
         raw = figure_svg(spec)
-        ids = "dw-" + hashlib.sha256(raw).hexdigest()[:12]   # its clip paths' ids, by what it draws
-        image = figure_themed_svg(spec, label=label, id_prefix=ids, ink=_figure_record(source)["args"].get("ink")).replace(
+        image = figure_themed_svg(spec, label=label, ink=_figure_record(source)["args"].get("ink")).replace(
             "<svg ", '<svg style="max-width:100%;height:auto" ', 1)
     if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
