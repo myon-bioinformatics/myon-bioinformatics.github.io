@@ -1623,6 +1623,8 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
     page.locator("#search-concept-extract").click()
     concepts = page.locator("#search-concepts")
     assert len(concepts.input_value().splitlines()) == 4
+    # 💾 #808: the tool's own TOON ask starts the save room, which only writes its ⏳ 🐍; it never opens 💾 by itself
+    expect(page.locator('.ui-chrome [data-menu="save"]')).not_to_have_attribute("open", "")
     assert concepts.evaluate("e=>e.scrollHeight<=e.clientHeight+1"), concepts.evaluate("e=>[e.scrollHeight,e.clientHeight]")
     for selector in ("#search-toon-button", "#search-cut > summary"):
         assert page.locator(selector).evaluate("""e=>{
