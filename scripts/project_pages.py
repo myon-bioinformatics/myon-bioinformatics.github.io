@@ -2677,6 +2677,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
              'groups': [group for group in groups if set(group) <= names],
              'home': {'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
                       'entry_titles': {place['id']: place['label'] for place in places.values() if place['id'] in names}}}
+    # 🧺 the sheets most views repeat word for word (#853: 13 × the manuscript panel's, 8 × ascii_artist's ui-mock): once, in the
+    # views' own sheet. Both are closed over their own classes, so they are safe on every view.
+    import ascii_artist as aa
+    asked['shared_css'] = (_rich().MANUSCRIPT_CSS, aa.figure_css('ui-mock').strip('\n'))
     if files is not None:
         asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
                              for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_VIEW_BYTES}
