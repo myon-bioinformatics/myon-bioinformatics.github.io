@@ -41,4 +41,4 @@ def test_pdf_studio_keeps_the_side_icons_while_it_loads():
     css = pages["LIBRARY_CHROME_CSS"]
     assert "html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}" in css
     assert "html[data-ui-view-loading=pdf-studio] #tools-chrome[data-ui-view-loading] .ui-world-side [data-menu=tool]{visibility:visible}" in css
-    assert "html[data-ui-view-loading=pdf-studio],html:has(#pdf-studio:not([hidden])){scrollbar-gutter:stable}" in css
+    assert "html[data-ui-view-loading=pdf-studio]{overflow-y:scroll}" in css

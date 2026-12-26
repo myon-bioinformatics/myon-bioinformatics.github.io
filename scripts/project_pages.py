@@ -524,8 +524,9 @@ LIBRARY_CHROME_CSS = (
     'html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}'
     'html[data-ui-view-loading=pdf-studio] #tools-chrome[data-ui-view-loading] .ui-world-side [data-menu=tool]{visibility:visible}'
     'html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details{pointer-events:none}'
-    # 📄 the loaded view scrolls, so its scrollbar narrows the page: keep that width while it loads too
-    'html[data-ui-view-loading=pdf-studio],html:has(#pdf-studio:not([hidden])){scrollbar-gutter:stable}'
+    # 📄 keep the normal scrollbar behavior: a reserved gutter shifts the shared dock by 15px on mobile.
+    # A loading PDF is about to scroll; force only its loading scrollbar, respecting overlay/hidden scrollbars.
+    'html[data-ui-view-loading=pdf-studio]{overflow-y:scroll}'
 )
 
 
