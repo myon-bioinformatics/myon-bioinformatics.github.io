@@ -105,10 +105,11 @@ def _world() -> ModuleType:
 
 def worlds_panel(ui) -> dict[str, bytes | str]:
     """🪐 The world's panel (``world_page``) and the files it loads beside it: its engine's CSS and JS, 🐉 the London dragon."""
+    from pswlib import pixel_grid
     grid = _world().dragon_grid()   # 🐉 the TOON original; the 原画 download stays the pixel grid's JSON, as Ironmate/PySaiyanWeBoo read it
     return {'tools/#worlds': world_page(ui), WORLD_CSS_ASSET: '@layer components{' + _world().world_base_css() + '}',
             WORLD_JS_ASSET: _world().WORLD_JS, DRAGON_GRID_ASSET: json.dumps(grid, ensure_ascii=False, separators=(',', ':')) + '\n',
-            DRAGON_PNG_ASSET: ui.pixel_grid_png(grid)}
+            DRAGON_PNG_ASSET: pixel_grid.pixel_grid_png(grid)}
 
 
 def world_page(ui) -> str:
@@ -3114,6 +3115,8 @@ def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
         'grid-height': '3D figures require an explicit Plotly host',
         'xyz': '3D figures require an explicit Plotly host',
         'structure': '3D figures require an explicit Plotly host',
+        'graph': '3D figures require an explicit Plotly host',     # (dims: 3 only: a 2D one that fails is still said)
+        'spatial': '3D figures require an explicit Plotly host',
         'app': 'TOON fence requires exactly one renderer key',   # 🧰 the app's own TOON follows its id
         'gather': 'TOON renderer is not selected by the host',
         'blocks': 'quiz requires a page host; not a static fragment block',
@@ -3199,7 +3202,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     files |= payload | {SHELL_PAGE: shell}
     # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
     solid = '立体の図。Plotly を載せたページだけで描ける'
-    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid,
+    needs = {'grid-height': solid, 'xyz': solid, 'structure': solid, 'graph': solid, 'spatial': solid,
              'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
              'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる',
              'blocks': 'クイズを含むページ部品。対話用のページホストで描く'}
@@ -3242,7 +3245,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
 
     def written(views):
         text = honesty.manuscript(report, gains, sorted(unsupported),
-                                  {'all': len(cards), 'manuscript': alone},
+                                  {'all': len(cards), 'manuscript': alone}, dump=rich._toon().dump_toon,
                                   context=[(kind, needs[kind]) for kind in needs if kind in context],
                                   used=dict(used), observed=observed, views=views)
         fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side

@@ -4,16 +4,9 @@
 
 ## 下端 vs 上端の比較
 
-```toon
-checklist:
-  title: 下端 (高さ R) vs 上端 (高さ 3R)
-  sections[1]:
-    - heading: 落下時間・水平速度・飛距離
-      items[3]{label,state,note}:
-        下端から水平投射,done,高さ R から落下時間 t_B = √(2R/g)、水平速度 v_0 で飛距離 x_B = v_0 t_B。
-        上端から水平投射,done,2R 上昇で位置エネルギー 2mgR を失い v_T = √(v_0^2 - 4gR)、落下時間 t_T = √(6R/g) = √3 t_B。
-        高速極限 (v_0 → ∞),done,上昇による減速割合が 0 に近づき v_T / v_0 → 1、よって飛距離比 x_T / x_B → √3。
-```
+1. **下端から水平投射** — 高さ $R$ から落下時間 $t_B = \sqrt{2R/g}$、水平速度 $v_0$ で飛距離 $x_B = v_0 t_B$。
+2. **上端から水平投射** — $2R$ 上昇で位置エネルギー $2 m g R$ を失い $v_T = \sqrt{v_0^2 - 4 g R}$、落下時間 $t_T = \sqrt{6R/g} = \sqrt{3} t_B$。
+3. **高速極限（v₀ → ∞）** — 上昇による減速割合が 0 に近づき $v_T / v_0 \to 1$、よって飛距離比 $x_T / x_B \to \sqrt{3}$。
 
 ## 初速と飛距離比（DRAgoWing）
 
@@ -30,30 +23,7 @@ series:
 ## 力学的エネルギー保存と飛距離比
 
 ```toon
-math:
-  row[8]:
-    - sub[2]: v,T
-    - op: =
-    - sqrt:
-        row[5]:
-          - subsup[3]: v,0,2
-          - op: "-"
-          - 4
-          - g
-          - R
-    - op: ;
-    - frac[2]:
-        - sub[2]: x,T
-        - sub[2]: x,B
-    - op: =
-    - sqrt: 3
-    - sqrt:
-        row[3]:
-          - 1
-          - op: "-"
-          - frac[2]:
-              - row[3]: 4,g,R
-              - subsup[3]: v,0,2
+math: v_T = sqrt(v_0^2 - 4 g R) ; x_T/x_B = sqrt(3) sqrt(1 - (4 g R)/v_0^2)
 ```
 
 ## パラメータと代表値（v₀ = 10.0 m/s, R = 1.0 m）

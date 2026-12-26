@@ -37,7 +37,7 @@ profile:
   name: myon-bioinformatics
   headline: "Practical tools for security, backend development, and data analysis"
   about: "Bioinformatics was my starting point. My background includes genomic data pipelines, network security tooling, and backend development."
-  motto: "I build practical tools and templates you can run today."
+  motto: I build practical tools and templates you can run today.
   links:
     github: "https://github.com/myon-bioinformatics"
     twitter: "https://x.com/myonitbusiness"
@@ -46,60 +46,34 @@ profile:
     portfolio: "https://myon-bioinformatics.github.io/"
   skills[3]:
     - category: Languages
-      items[5]:
-        - name: Python
-          level: 90
-        - name: Node.js
-          level: 70
-        - name: Bash
-          level: 70
-        - name: TypeScript
-          level: 45
-        - name: Go
-          level: 35
+      items[5]{name,level}:
+        Python,90
+        Node.js,70
+        Bash,70
+        TypeScript,45
+        Go,35
     - category: Domain
-      items[4]:
-        - name: Bioinformatics
-          level: 85
-        - name: "GUI / Desktop"
-          level: 80
-        - name: "Network Security"
-          level: 75
-        - name: "Backend / API"
-          level: 65
-    - category: "Tools & Infra"
-      items[7]:
-        - name: "Linux / CLI"
-          level: 85
-        - name: "Git / GitHub"
-          level: 80
-        - name: AWS
-          level: 70
-        - name: Azure
-          level: 70
-        - name: "Wireshark / Scapy / Ghidra"
-          level: 70
-        - name: Docker
-          level: 60
-        - name: "Flutter / Dart"
-          level: 60
-  career[5]:
-    - year: "2020"
-      title: "Started Bioinformatics"
-      desc: "Began working with genomic data pipelines and sequence analysis tools."
-    - year: "2021"
-      title: "Python GUI Tooling"
-      desc: "Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
-    - year: "2022"
-      title: "Security / Backend Focus"
-      desc: "Shifted focus toward security tooling and backend service development."
-    - year: "2023"
-      title: "Multi-language Engineering"
-      desc: "Expanding into Go and TypeScript for backend APIs and developer tooling."
-    - year: "2026–"
-      title: "Single-file Tools & Verified Workflows"
-      desc: "Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
-  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)","Question-driven baseball data analysis (Aoi and its subprojects)","Cross-browser verification with Playwright and CI evidence (BrowserTestKit)","Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)","DNA / protein sequence search and analysis (SciSeqInfSuites)"
+      items[4]{name,level}:
+        Bioinformatics,85
+        GUI / Desktop,80
+        Network Security,75
+        Backend / API,65
+    - category: Tools & Infra
+      items[7]{name,level}:
+        Linux / CLI,85
+        Git / GitHub,80
+        AWS,70
+        Azure,70
+        Wireshark / Scapy / Ghidra,70
+        Docker,60
+        Flutter / Dart,60
+  career[5]{year,title,desc}:
+    "2020",Started Bioinformatics,Began working with genomic data pipelines and sequence analysis tools.
+    "2021",Python GUI Tooling,"Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
+    "2022",Security / Backend Focus,Shifted focus toward security tooling and backend service development.
+    "2023",Multi-language Engineering,Expanding into Go and TypeScript for backend APIs and developer tooling.
+    2026–,Single-file Tools & Verified Workflows,"Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
+  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)",Question-driven baseball data analysis (Aoi and its subprojects),Cross-browser verification with Playwright and CI evidence (BrowserTestKit),"Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)",DNA / protein sequence search and analysis (SciSeqInfSuites)
 ```
 
 ---
@@ -346,31 +320,16 @@ HTML は貼っても読み込めます（見出し・本文・表・リンクを
 
 ### HTMLをページに分けて保存する
 
-チャットを開かなくても、次の3コマで手順を確認できます。
+できた手順に ☑ を付けながら進められます（☑ は保存されません）。`---` の行は、通常のプレビューでは水平線です。
 
 ```toon
-frames:
-  title: 改ページHTMLの保存
-  guide: true
-  frames[3]:
-    - label: 区切りを入れる
-      ui-mock:
-        parts[1]:
-          - kind: input
-            text: "---"
-      note: 前後を空行にして「---」だけの行を入れます。通常のプレビューでは水平線です。
-    - label: 保存形式を選ぶ
-      ui-mock:
-        parts[1]:
-          - kind: chip
-            text: 💾 → HTML（---で改ページ）
-      note: サイドの 💾 から「HTML（---で改ページ）」を選ぶと、HTMLを1ファイルで保存できます。
-    - label: 保存したHTMLを開く
-      ui-mock:
-        parts[1]:
-          - kind: text
-            text: markdown-pages.html
-      note: 保存したファイルを開き、区切りの後が次のページに移ったことを確かめます。
+blocks[1]:
+  - type: checklist
+    title: 改ページHTMLの保存
+    items[3]{text}:
+      ① 区切りを入れる … 前後を空行にして「---」だけの行
+      ② 保存形式を選ぶ … サイドの 💾 →「HTML（---で改ページ）」で1ファイルに
+      ③ 保存したHTMLを開く … markdown-pages.html で、区切りの後が次のページに移ったことを確かめる
 ```
 
 ### 画像とスライドを原稿に入れる
@@ -474,7 +433,7 @@ x_1/2
 ```
 
 ```toon
-"multi-series":
+multi-series:
   title: 復元の完全性（TOON）
   x_title: セクション番号
   series[2]:
@@ -641,15 +600,15 @@ graph:
     - [2]: before-a,after-a
     - [2]: before-b,after-b
   positions:
-    "before-a"[2]: 0,1
-    "before-b"[2]: 0,0
-    "after-b"[2]: 2,1
-    "after-a"[2]: 2,0
+    before-a[2]: 0,1
+    before-b[2]: 0,0
+    after-b[2]: 2,1
+    after-a[2]: 2,0
   node_labels:
-    "before-a": A
-    "before-b": B
-    "after-b": B
-    "after-a": A
+    before-a: A
+    before-b: B
+    after-b: B
+    after-a: A
   node_colors[4]: "#16a34a","#2563eb","#2563eb","#16a34a"
   edge_colors[2]: "#16a34a","#2563eb"
   edge_dashes[2]: dash,dash
@@ -676,15 +635,15 @@ graph:
     - [2]: sw,pc-c
     - [2]: pc-b,sw
   positions:
-    "pc-a"[2]: 0,1
+    pc-a[2]: 0,1
     sw[2]: 2,1
-    "pc-b"[2]: 4,2
-    "pc-c"[2]: 4,0
+    pc-b[2]: 4,2
+    pc-c[2]: 4,0
   node_labels:
-    "pc-a": PC-A .10
+    pc-a: PC-A .10
     sw: スイッチ
-    "pc-b": PC-B .20
-    "pc-c": PC-C .30
+    pc-b: PC-B .20
+    pc-c: PC-C .30
   directed: true
   title: ARP：問い合わせは全員へ、返事は本人だけ
   steps[4]:
@@ -731,19 +690,13 @@ montage:
           - [2]: pc-a,sw
           - [2]: sw,pc-b
         positions:
-          "pc-a"[2]: 0,0
+          pc-a[2]: 0,0
           sw[2]: 2,0
-          "pc-b"[2]: 4,0
+          pc-b[2]: 4,0
         directed: true
-        steps[2]:
-          - from: pc-a
-            to: sw
-            text: 🔍 .20 の MAC は誰？
-            color: "#f97316"
-          - from: sw
-            to: pc-b
-            text: 📢 全員へ届ける
-            color: "#f97316"
+        steps[2]{from,to,text,color}:
+          pc-a,sw,🔍 .20 の MAC は誰？,"#f97316"
+          sw,pc-b,📢 全員へ届ける,"#f97316"
     - tag: L4
       graph:
         title: TCP 3ウェイハンドシェイク
@@ -755,17 +708,10 @@ montage:
           client[2]: 0,0
           server[2]: 4,0
         directed: true
-        steps[3]:
-          - from: client
-            to: server
-            text: SYN
-          - from: server
-            to: client
-            text: SYN+ACK
-            color: "#16a34a"
-          - from: client
-            to: server
-            text: ACK
+        steps[3]{from,to,text,color}:
+          client,server,SYN,null
+          server,client,SYN+ACK,"#16a34a"
+          client,server,ACK,null
     - tag: L7
       graph:
         title: DHCP
@@ -780,21 +726,11 @@ montage:
           pc: PC
           dhcp: DHCPサーバ
         directed: true
-        steps[4]:
-          - from: pc
-            to: dhcp
-            text: Discover
-          - from: dhcp
-            to: pc
-            text: Offer
-            color: "#16a34a"
-          - from: pc
-            to: dhcp
-            text: Request
-          - from: dhcp
-            to: pc
-            text: ✅ Ack（IP が決まる）
-            color: "#16a34a"
+        steps[4]{from,to,text,color}:
+          pc,dhcp,Discover,null
+          dhcp,pc,Offer,"#16a34a"
+          pc,dhcp,Request,null
+          dhcp,pc,✅ Ack（IP が決まる）,"#16a34a"
     - tag: L7
       graph:
         title: DNS
@@ -813,21 +749,34 @@ montage:
           resolver: リゾルバ
           auth: 権威サーバ
         directed: true
-        steps[4]:
-          - from: pc
-            to: resolver
-            text: 🔍 example.com は？
-          - from: resolver
-            to: auth
-            text: 問い合わせを代行
-          - from: auth
-            to: resolver
-            text: 93.184.215.14
-            color: "#16a34a"
-          - from: resolver
-            to: pc
-            text: ✅ 答えを返す
-            color: "#16a34a"
+        steps[4]{from,to,text,color}:
+          pc,resolver,🔍 example.com は？,null
+          resolver,auth,問い合わせを代行,null
+          auth,resolver,93.184.215.14,"#16a34a"
+          resolver,pc,✅ 答えを返す,"#16a34a"
+```
+
+1枚のカードに重ねるときは、同じ項目の下に部品の名前を続けて書きます（3つまで、書いた順）。`tag` は省けます。
+
+```toon
+montage:
+  title: 同じ数字を2通りに
+  columns: 2
+  items[2]:
+    - tag: 割合
+      pie:
+        labels[2]: 済み,残り
+        values[2]: 7,3
+      icon-array:
+        title: 7 / 10
+        icon: ●
+        total: 10
+        lit: 7
+    - needle:
+        value: 70
+        lo: 0
+        hi: 100
+        unit: "%"
 ```
 
 ### 区間ごとの変化を比べる
@@ -887,21 +836,21 @@ graph:
 反射率0.1では透過率が半値に達しません。反射率0.9の狭い共振を読むため中心付近の標本を密にしています。半値全幅が定義できる下限は約0.1715728753です。
 
 ```toon
-"multi-series":
-  title: "反射率と半値"
-  x_title: "離隔 (FSR比)"
-  y_title: "透過率"
+multi-series:
+  title: 反射率と半値
+  x_title: 離隔 (FSR比)
+  y_title: 透過率
   series[4]:
-    - name: "R=0.1"
+    - name: R=0.1
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.669421488,0.691242235,0.755735614,0.85425322,0.907621042,0.954967279,0.973793304,0.988059488,0.996969297,0.999239427,1,0.999239427,0.996969297,0.988059488,0.973793304,0.954967279,0.907621042,0.85425322,0.755735614,0.691242235,0.669421488
-    - name: "R=0.2"
+    - name: R=0.2
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.444444444,0.469343509,0.550013975,0.698390165,0.79514376,0.893364144,0.936223586,0.970318277,0.99236397,0.998077038,1,0.998077038,0.99236397,0.970318277,0.936223586,0.893364144,0.79514376,0.698390165,0.550013975,0.469343509,0.444444444
-    - name: "R=0.9"
+    - name: R=0.9
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.0027700831,0.0030616332,0.00422613081,0.0079759483,0.0132981103,0.0282670002,0.0484993674,0.101938596,0.310935732,0.643136478,1,0.643136478,0.310935732,0.101938596,0.0484993674,0.0282670002,0.0132981103,0.0079759483,0.00422613081,0.0030616332,0.0027700831
-    - name: "半値"
+    - name: 半値
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5
 ```
@@ -911,15 +860,15 @@ graph:
 分光放射輝度から分光放射発散度への換算はπです。この波長域の積分は全波長の放射発散度とは区別します。
 
 ```toon
-"multi-series":
-  title: "温度と波長スペクトル"
-  x_title: "波長 (µm)"
-  y_title: "分光放射発散度 (MW/(m² µm))"
+multi-series:
+  title: 温度と波長スペクトル
+  x_title: 波長 (µm)
+  y_title: 分光放射発散度 (MW/(m² µm))
   series[2]:
-    - name: "3000 K"
+    - name: 3000 K
       x[29]: 0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.3,2.4,2.5,2.6,2.7,2.8,2.9,3
       y[29]: 0.00004505189,0.0175655414,0.226815583,0.817657104,1.62578454,2.35807196,2.8520501,3.08820631,3.11772702,3.00750326,2.81529814,2.58324655,2.33912668,2.09982475,1.87472567,1.66836096,1.48227675,1.31627702,1.16921857,1.03950296,0.925370815,0.82507061,0.736949541,0.659496979,0.591359937,0.531342603,0.478397346,0.431611674,0.390193747
-    - name: "5778 K"
+    - name: 5778 K
       x[29]: 0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.3,2.4,2.5,2.6,2.7,2.8,2.9,3
       y[29]: 4.57885074,38.264606,72.4521595,82.8616107,77.0601841,65.3499346,53.1614002,42.5077886,33.8241657,26.9566257,21.5893181,17.4051812,14.1355849,11.5677187,9.5379701,7.92215908,6.62641143,5.57970055,4.72808958,4.03040373,3.45501722,2.97747811,2.57875262,2.24392369,1.96122214,1.72130154,1.51669235,1.34138847,1.19053202
 ```
@@ -929,15 +878,15 @@ graph:
 格子間隔2 µm、波長0.5 µm。粗い観測格子での最大値を厳密な主極大とみなさず、次数と隣接極小を独立に検査します。
 
 ```toon
-"multi-series":
-  title: "スリット数と回折強度"
-  x_title: "回折角 (rad)"
-  y_title: "正規化強度"
+multi-series:
+  title: スリット数と回折強度
+  x_title: 回折角 (rad)
+  y_title: 正規化強度
   series[2]:
-    - name: "8本"
+    - name: 8本
       x[49]: 0,0.0125,0.025,0.0375,0.05,0.0625,0.075,0.0875,0.1,0.1125,0.125,0.1375,0.15,0.1625,0.175,0.1875,0.2,0.2125,0.225,0.2375,0.25,0.2625,0.275,0.2875,0.3,0.3125,0.325,0.3375,0.35,0.3625,0.375,0.3875,0.4,0.4125,0.425,0.4375,0.45,0.4625,0.475,0.4875,0.5,0.5125,0.525,0.5375,0.55,0.5625,0.575,0.5875,0.6
       y[49]: 1,0.577538568,0.0565839212,0.0261393588,0.0409918239,0.00000052323830699999997,0.0215207292,0.0070206096,0.00570241232,0.0147185075,0.0000167013343,0.0140300246,0.00687999927,0.00544225744,0.0223275026,0.000368180261,0.0351171624,0.0353367905,0.0255623549,0.457739565,0.977848078,0.734316951,0.149722234,0.00492248185,0.0523367741,0.00849404075,0.0106752211,0.0196276521,0.00013524248,0.013153843,0.00935369656,0.00127093323,0.0159129042,0.00456619354,0.00644981489,0.0225564093,0.00186639434,0.0234332144,0.0497701687,0.000116047332,0.184571967,0.727046415,0.995130066,0.604940123,0.113608092,0.00397202145,0.05187103,0.0212570424,0.0013545278
-    - name: "16本"
+    - name: 16本
       x[49]: 0,0.0125,0.025,0.0375,0.05,0.0625,0.075,0.0875,0.1,0.1125,0.125,0.1375,0.15,0.1625,0.175,0.1875,0.2,0.2125,0.225,0.2375,0.25,0.2625,0.275,0.2875,0.3,0.3125,0.325,0.3375,0.35,0.3625,0.375,0.3875,0.4,0.4125,0.425,0.4375,0.45,0.4625,0.475,0.4875,0.5,0.5125,0.525,0.5375,0.55,0.5625,0.575,0.5875,0.6
       y[49]: 1,0.0551611353,0.0370205679,0.0171303902,0.00386405959,0.00000052322955499999998,0.00214530259,0.00451986355,0.00382258929,0.00120607822,0.0000166834828,0.00171963379,0.00412743053,0.00392371085,0.0011065279,0.000363722898,0.00658721848,0.0175505373,0.0209650536,0.00372488253,0.912743517,0.245258882,0.0470852364,0.00466270142,0.000964863095,0.00647818496,0.00640749003,0.0017364861,0.000134252274,0.00279137459,0.00382131289,0.00116769074,0.00023301615,0.00336822728,0.0043313065,0.000731592064,0.00174782905,0.00966744178,0.00840838994,0.000115918563,0.0420474754,0.232770413,0.980405221,0.0772460006,0.0482675639,0.00380526689,0.00469641309,0.0097627921,0.00129265606
 ```
@@ -947,15 +896,15 @@ graph:
 既存FFSSの包絡モデルで有効長により位置を規格化します。端点・節の理論上のゼロはゼロとして記録します。音圧と粒子変位の同一視はしません。
 
 ```toon
-"multi-series":
-  title: "開閉条件と正規化包絡"
-  x_title: "位置 / 有効長"
-  y_title: "正規化包絡"
+multi-series:
+  title: 開閉条件と正規化包絡
+  x_title: 位置 / 有効長
+  y_title: 正規化包絡
   series[2]:
-    - name: "片側閉鎖 k=2"
+    - name: 片側閉鎖 k=2
       x[17]: 0,0.0625,0.125,0.1875,0.25,0.3125,0.375,0.4375,0.5,0.5625,0.625,0.6875,0.75,0.8125,0.875,0.9375,1
       y[17]: 0,0.290284677,0.555570233,0.773010453,0.923879533,0.995184727,0.98078528,0.881921264,0.707106781,0.471396737,0.195090322,0.0980171403,0.382683432,0.634393284,0.831469612,0.956940336,1
-    - name: "両側開口 k=2"
+    - name: 両側開口 k=2
       x[17]: 0,0.0625,0.125,0.1875,0.25,0.3125,0.375,0.4375,0.5,0.5625,0.625,0.6875,0.75,0.8125,0.875,0.9375,1
       y[17]: 0,0.382683432,0.707106781,0.923879533,1,0.923879533,0.707106781,0.382683432,0,0.382683432,0.707106781,0.923879533,1,0.923879533,0.707106781,0.382683432,0
 ```
@@ -965,15 +914,15 @@ graph:
 R=10 Ω、L=0.05 H、C=20 µF。共振角周波数1000 rad/s、半電力幅200 rad/s。半電力は電流振幅の半値ではなく二乗の半値です。
 
 ```toon
-"multi-series":
-  title: "共振と半電力幅"
-  x_title: "角周波数 (rad/s)"
-  y_title: "共振時に対する電力比"
+multi-series:
+  title: 共振と半電力幅
+  x_title: 角周波数 (rad/s)
+  y_title: 共振時に対する電力比
   series[2]:
-    - name: "電力比"
+    - name: 電力比
       x[19]: 600,650,700,750,800,850,900,904.987562,950,1000,1050,1100,1104.98756,1150,1200,1250,1300,1350,1400
       y[19]: 0.0339622642,0.0482297333,0.0700750804,0.105186267,0.164948454,0.272882856,0.472992701,0.499999999,0.791558175,1,0.807599863,0.523243243,0.50000001,0.337143995,0.229299363,0.164948454,0.124333272,0.097277011,0.0784
-    - name: "半電力"
+    - name: 半電力
       x[19]: 600,650,700,750,800,850,900,904.987562,950,1000,1050,1100,1104.98756,1150,1200,1250,1300,1350,1400
       y[19]: 0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5
 ```
@@ -1017,7 +966,7 @@ panel:
 既存の `multi-series` で同じ x 座標を繰り返して垂直な変化を描き、`null` で線を分けます。各セクションの幅は1、中心はセクション番号です。矩形は判定済み区間の表示だけを担い、描画側では異常を推論しません。文字数・容量の波形は完全性の信号とは別のものです。
 
 ```toon
-"multi-series":
+multi-series:
   title: 復元の完全性（模式）
   x_title: セクション番号
   y_title: 完全性の異常信号
@@ -1045,34 +994,20 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[4]:
-    - id: q
-      label: 検査方式
-    - id: hit
-      label: 結果を復元
-      tone: success
-    - id: miss
-      label: 直接探索
-      tone: info
-    - id: out
-      label: 厳密到達集合
+  nodes[4]{id,label,tone}:
+    q,検査方式,neutral
+    hit,結果を復元,success
+    miss,直接探索,info
+    out,厳密到達集合,neutral
   rows[3]:
     - [1]: q
     - [2]: hit,miss
     - [1]: out
-  edges[4]:
-    - source: q
-      target: hit
-      label: 保存済み
-      tone: success
-    - source: q
-      target: miss
-      label: 未保存
-      style: dashed
-    - source: hit
-      target: out
-    - source: miss
-      target: out
+  edges[4]{source,target,label,tone,style}:
+    q,hit,保存済み,success,solid
+    q,miss,未保存,neutral,dashed
+    hit,out,"",neutral,solid
+    miss,out,"",neutral,solid
 ```
 
 #### ワークフローの部分再実行
@@ -1085,26 +1020,13 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[6]:
-    - id: input
-      label: 入力・変更確認
-      tone: neutral
-    - id: py
-      label: Python検査
-      tone: warning
-    - id: js
-      label: JS検査
-      tone: success
-    - id: rerun
-      label: 関連テスト再実行
-      tone: warning
-      note: 影響あり・再実行
-    - id: restore
-      label: 検証済み結果復元
-      tone: success
-      note: 影響なし・再利用候補
-    - id: join
-      label: 検証結果の統合
+  nodes[6]{id,label,tone,note}:
+    input,入力・変更確認,neutral,""
+    py,Python検査,warning,""
+    js,JS検査,success,""
+    rerun,関連テスト再実行,warning,影響あり・再実行
+    restore,検証済み結果復元,success,影響なし・再利用候補
+    join,検証結果の統合,neutral,""
   rows[4]:
     - [1]: input
     - [2]: py,js
@@ -1153,21 +1075,11 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[4]:
-    - id: all
-      label: 楽器全体
-      tone: neutral
-      note: 対象3件
-    - id: string
-      label: 弦楽器
-      tone: info
-    - id: electronic
-      label: 電子楽器
-      tone: info
-    - id: both
-      label: エレキギター
-      tone: success
-      note: 両方の属性
+  nodes[4]{id,label,tone,note}:
+    all,楽器全体,neutral,対象3件
+    string,弦楽器,info,""
+    electronic,電子楽器,info,""
+    both,エレキギター,success,両方の属性
   rows[3]:
     - [1]: all
     - [2]: string,electronic
@@ -1689,6 +1601,7 @@ algorithm:
     1,a[mid] = x なら mid を返す,""
     1,a[mid] < x なら lo ← mid + 1、そうでなければ hi ← mid − 1,""
     0,-1 を返す,""
+  caption: 1回比べるたびに、探す範囲が半分になる
 ```
 
 #### `axis`：1本の数直線に区間と目印を並べる
@@ -1698,7 +1611,13 @@ axis:
   title: 室温の目安
   min: 10
   max: 35
-  ticks: 6
+  ticks: 5
+  tick_labels[6]: 10℃,15℃,20℃,25℃,30℃,35℃
+  regions[1]{from,to,label,style,tone}:
+    20,26,快適な帯,dashed,success
+  legend[2]{label,tone}:
+    快適,success
+    暑い,danger
   rows[2]:
     - label: 快適
       segments[1]{from,to,tone}:
@@ -1710,16 +1629,71 @@ axis:
         28,35,danger
 ```
 
+`direction: rtl` で右から左へ進む軸になり、`align` は題と説明の寄せ方です。区間は `style`（実線・破線）、`arrow`（矢印の向き）、`closed_start`・`closed_end`（端を含むか）、`endpoints`（端の印を出すか）で描き分け、目印の `symbol` は `dot`・`ring`・`cross`・`diamond` から選びます。
+
+```toon
+axis:
+  title: 締め切りまでの残り日数
+  min: 0
+  max: 10
+  ticks: 5
+  direction: rtl
+  align: left
+  rows[1]:
+    - label: 作業
+      segments[2]{from,to,style,arrow,tone,closed_start,closed_end,endpoints}:
+        6,10,solid,none,info,true,false,true
+        0,6,dashed,start,warning,true,true,false
+      markers[3]{value,label,symbol,tone}:
+        10,開始,ring,neutral
+        6,いま,diamond,info
+        0,締め切り,cross,danger
+```
+
 #### `bento`：タイルを並べたダッシュボード風の枠
 
 ```toon
 bento:
   title: 今週のふりかえり
+  layout: grid
   columns: 4
-  cards[3]{id,label,tone,col_span,row_span}:
-    done,✅ 完了 12件,success,2,1
-    wip,🔄 進行中 3件,info,1,1
-    risk,⚠️ 遅れ 1件,warning,1,1
+  cards[3]:
+    - id: done
+      label: ✅ 完了 12件
+      tone: success
+      col_span: 2
+      row_span: 1
+    - id: wip
+      label: 🔄 進行中
+      tone: info
+      body:
+        checklist:
+          sections[1]:
+            - heading: 残り
+              items[2]{label,state}:
+                図の差し替え,doing
+                リンクの確認,todo
+    - id: risk
+      label: ⚠️ 遅れ 1件
+      tone: warning
+```
+
+タイルの `body` には `checklist`・`ui-mock`・`bits`・帯の `diagram` を1つ入れられます。`layout: hub` にすると、`center` の図（`terminal`・`tree`・`ui-mock`・帯の `diagram` のどれか）を真ん中に置き、番号つきのカードがそのまわりを囲みます。
+
+```toon
+bento:
+  title: 公開までの道のり
+  layout: hub
+  center:
+    tree:
+      nodes[2]{label,note}:
+        docs/site.md,原稿
+        api/,公開データ
+  cards[4]{id,label,number,tag,tone,done,href}:
+    write,原稿を書く,"1",書く,info,true,""
+    draw,図を描く,"2",描く,accent,true,""
+    check,テストを通す,"3",確かめる,warning,false,""
+    publish,公開する,"4",出す,success,false,https://myon-bioinformatics.github.io/
 ```
 
 #### `bits`：ビット列・バイト列の区切り図
@@ -1742,6 +1716,7 @@ bits:
   spans[2]{from,to,label,tone}:
     1,4,上位ニブル,info
     5,8,下位ニブル,success
+  caption: 16進の1桁が4ビットにあたる
 ```
 
 #### `card-board`：カードを並べた一覧ボード（凡例・バッジつき）
@@ -1764,8 +1739,64 @@ card-board:
       title: ライセンス
       badge: 要対応
       badge_tone: danger
-      lines[1]{text,tone}:
+      lines[2]{text,tone}:
         LICENSE ファイルが未作成,warn
+        MIT か Apache-2.0 から選ぶ,tip
+  caption: 色と印の意味は上の凡例のとおり
+  footer: 要対応が残るあいだは公開しない
+```
+
+`layout: rows` は1件を1行に並べる形です。`table` に比べる軸を書くと、各カードの `facts` が表になります（`scale: ordinal` の列は `scale` に並べた段階から選ぶ）。`groups` は見出しでまとめ、`href` は題をリンクにし、カードの中には帯の `diagram` か `ui-mock` を1つ入れられます。
+
+```toon
+card-board:
+  title: 図の置き方の候補
+  layout: rows
+  numbered: true
+  tags[2]: 案,比較
+  table:
+    title: 比べる軸
+    row_label: 案
+    scale[3]: 低,中,高
+    columns[2]{key,label,scale}:
+      effort,手間,ordinal
+      fit,向く場面,text
+  groups[2]:
+    - label: 流れを見せる
+      ids[1]: strip
+    - label: 画面を見せる
+      ids[1]: mock
+  cards[2]:
+    - id: strip
+      title: 帯の図
+      href: https://github.com/myon-bioinformatics/ascii_artist
+      lines[1]{text,tone}:
+        手順を左から右へ並べる,tip
+      facts:
+        effort: 低
+        fit: 手順の説明
+      diagram:
+        layout: strip
+        nodes[2]{id,label}:
+          a,書く
+          b,出す
+        rows[2]:
+          - [1]: a
+          - [1]: b
+        edges[1]{source,target}:
+          a,b
+    - id: mock
+      title: 画面の絵
+      lines[1]{text,tone}:
+        部品を並べて見せる,plain
+      facts:
+        effort: 中
+        fit: 画面の説明
+      ui-mock:
+        chrome: plain
+        parts[1]:
+          - kind: lines
+            count: 2
 ```
 
 #### `chat-scene`：チャット画面風の会話
@@ -1773,12 +1804,47 @@ card-board:
 ```toon
 chat-scene:
   title: 道案内
-  cast[1]{id,name,icon}:
+  caption: stage を書くと、speaker のほかの人が目立たなくなる
+  stage: dim_others
+  speaker: guide
+  cast[2]{id,name,icon}:
     guide,案内係,🧭
-  messages[3]{who,text}:
-    you,名古屋駅から栄まではどう行けばいい？
-    guide,地下鉄東山線で2駅、約5分です。
-    you,ありがとう！
+    staff,駅員,🚉
+  messages[4]{who,text,side}:
+    you,名古屋駅から栄まではどう行けばいい？,""
+    guide,地下鉄東山線で2駅、約5分です。,""
+    staff,改札は中央コンコースの先です。,right
+    you,ありがとう！,""
+```
+
+`stage` は `dim_others`（薄くする）・`darken_others`（暗くする）・`gray_others`（灰色にする）から選びます。書かなければ全員が同じ濃さです。
+
+#### `checklist`：状態つきの確認リスト（進み具合・リンクつき）
+
+`state` は `done`・`doing`・`todo`・`blocked`・`info` の5つです。`progress: true` で進み具合を出し、`align` で寄せ方（`left`・`center`・`right`）を変え、項目の `url` はリンクになります。
+
+```toon
+checklist:
+  title: 公開前の確認
+  caption: 止まっている項目には理由を書く
+  align: center
+  progress: true
+  sections[2]:
+    - heading: 原稿
+      items[3]:
+        - label: 本文を書く
+          state: done
+        - label: 図を入れる
+          state: doing
+          note: 残り2枚
+        - label: 書き方を確かめる
+          state: info
+          note: 手引きを見る
+          url: https://myon-bioinformatics.github.io/
+    - heading: 公開
+      items[2]{label,state,note}:
+        レビュー,blocked,担当の返事待ち
+        公開する,todo,""
 ```
 
 #### `compare`：2つを左右に並べて比べる
@@ -1789,6 +1855,151 @@ compare:
   sides[2]{label,tone,verdict,body{text}}:
     Before,danger,読みにくい,ボタン配置で時刻を切り替える
     After,success,すっきり,x軸の範囲をドラッグで動かす
+  caption: 操作の数が少ないほうを選ぶ
+```
+
+`body` には文章（`text`）のかわりに、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` の図を1つ入れられます。
+
+```toon
+compare:
+  title: 利用者の割合
+  sides[2]:
+    - label: 導入前
+      tone: neutral
+      body:
+        icon-array:
+          icon: 👤
+          total: 10
+          lit: 3
+    - label: 導入後
+      tone: info
+      verdict: 4人増えた
+      body:
+        icon-array:
+          icon: 👤
+          total: 10
+          lit: 7
+```
+
+#### `diagram`：ノードを線でつなぐ図（文字・カード・帯）
+
+`layout` を書かないか `layered` にすると、文字と罫線だけの図になります。
+
+```toon
+diagram:
+  title: 原稿が届くまで
+  layout: layered
+  nodes[3]{id,label}:
+    md,原稿
+    html,HTML
+    term,ターミナル
+  edges[2]{source,target}:
+    md,html
+    md,term
+```
+
+`layout: adjacency` は「どこからどこへ」の一覧、`charset: ascii` は罫線を半角の記号だけにします（既定は `unicode`）。
+
+```toon
+diagram:
+  title: 原稿が届くまで（一覧）
+  layout: adjacency
+  charset: ascii
+  nodes[3]{id,label}:
+    md,原稿
+    html,HTML
+    term,ターミナル
+  edges[2]{source,target}:
+    md,html
+    md,term
+```
+
+`layout: cards` はカードの図です。`step` は手順の番号、`icon` は絵文字、ノードの `rows` は中に入れるノード（入れ子）で、`density: tiles` にすると中身が小さなタイルになります。`connections` は `lines`（線で結ぶ）か `local`（カードに行き先を書く）、`appearance` は `cards`・`tinted`・`compact` です。線には `label`・`style`（`solid`・`dashed`）・`tone` を付けられます。
+
+```toon
+diagram:
+  title: 記事ができるまで（番号つき）
+  layout: cards
+  connections: local
+  appearance: compact
+  nodes[5]:
+    - id: write
+      label: 書く
+      icon: ✍️
+      step: 1
+    - id: parts
+      label: 部品をそろえる
+      step: 2
+      density: tiles
+      rows[1]:
+        - [2]: fig,table
+    - id: fig
+      label: 図
+      tone: accent
+    - id: table
+      label: 表
+    - id: publish
+      label: 公開する
+      step: 3
+      tone: success
+  rows[3]:
+    - [1]: write
+    - [1]: parts
+    - [1]: publish
+  edges[2]{source,target,label,style,tone}:
+    write,parts,下書き,solid,info
+    parts,publish,確認済み,solid,accent
+  caption: 入れ子にした図と表は、親のカードの中に並ぶ
+```
+
+`layout: strip` は左から右へ進む帯です。`rows` が段で、線は次の段へ進みます。戻る線には `return`（`limit` は繰り返す上限）、段を飛ばす線には `skip` を書きます。`shape` は `decision`（分かれ道）・`barrier`（関門）・`meter`（`value` と `threshold`、`display` の文字つきの目盛り）・`chip`（小さな札）で、`items` は中の短い項目、`active` はいまいる所、`chosen` は選ばれた所です。`boxes` は同じ段のノードを枠で囲みます。表の空のセル（`""`）は、書かなかったのと同じです。
+
+```toon
+diagram:
+  title: レビューの関門
+  layout: strip
+  nodes[5]:
+    - id: draft
+      label: 下書き
+      icon: 📝
+      shape: chip
+      items[2]: 本文,図
+    - id: lint
+      label: 自動チェック
+      shape: barrier
+      active: true
+    - id: score
+      label: 読みやすさ
+      shape: meter
+      value: 72
+      threshold: 60
+      display: 72点
+      tone: success
+    - id: ok
+      label: 通す？
+      shape: decision
+    - id: out
+      label: 公開
+      tone: success
+      chosen: true
+  rows[4]:
+    - [1]: draft
+    - [2]: lint,score
+    - [1]: ok
+    - [1]: out
+  boxes[1]:
+    - label: 機械が見る
+      tone: info
+      members[2]: lint,score
+  edges[7]{source,target,label,style,tone,return,limit,skip}:
+    draft,lint,"","","","","",""
+    draft,score,"","","","","",""
+    lint,ok,"","","","","",""
+    score,ok,"","","","","",""
+    ok,out,はい,solid,success,"","",""
+    ok,draft,いいえ,dashed,warning,true,3,""
+    draft,ok,軽い修正,dashed,"","","",true
+  caption: 点数は見本で、図の側では計算しない
 ```
 
 #### `flow`：入力から手順へ流れるカード
@@ -1796,6 +2007,8 @@ compare:
 ```toon
 flow:
   title: 記事を公開するまで
+  connector: both
+  align: start
   sources_label: 素材
   sources[2]{title,note}:
     原稿,Markdown＋TOON
@@ -1806,11 +2019,14 @@ flow:
     公開,GitHub Pages
 ```
 
+`connector` は手順のあいだの矢印で、`down`（下向きだけ）か `both`（行き来する）です。`align` は文字の寄せ方で、`center` か `start` です。
+
 #### `frames`：前後・段階をコマ送りで見せる
 
 ```toon
 frames:
   title: 作業の前と後
+  caption: 1コマに図を1つ入れる
   frames[2]:
     - label: 着手前
       checklist:
@@ -1828,18 +2044,90 @@ frames:
               図を入れる,done
 ```
 
+コマに入れられる図は `checklist`・`ui-mock` のほかに `diagram`・`grid`・`icon-array`・`sequence`・`terminal`・`bento` です。`tabs: true` でコマをタブで切り替え、`numbered: false` で番号を消します。`note` はコマの説明、`reply` はコマに添える返事、`duration_ms` はコマの長さ（ミリ秒。題の横に出る。書くなら全部のコマに書く）です。
+
+```toon
+frames:
+  title: コマに入れられる図
+  tabs: true
+  numbered: false
+  frames[6]:
+    - label: diagram
+      note: 線でつなぐ
+      duration_ms: 1200
+      diagram:
+        nodes[2]{id,label}:
+          a,書く
+          b,出す
+        edges[1]{source,target}:
+          a,b
+    - label: grid
+      duration_ms: 1200
+      grid:
+        matrix[1]:
+          - [4]: 0,1,1,0
+    - label: icon-array
+      duration_ms: 1200
+      icon-array:
+        icon: ●
+        total: 5
+        lit: 2
+    - label: sequence
+      duration_ms: 1200
+      reply: 開きました
+      sequence:
+        actors[2]{id,label}:
+          a,読む人
+          b,ページ
+        messages[1]{from,to,label}:
+          a,b,開く
+    - label: terminal
+      duration_ms: 1200
+      terminal:
+        command: ls docs
+        status[1]{key,value}:
+          files,"3"
+    - label: bento
+      duration_ms: 1200
+      bento:
+        columns: 2
+        cards[2]{id,label}:
+          a,左
+          b,右
+```
+
 #### `grid`：値ごとに色と文字を割り当てるマス目
 
 ```toon
 grid:
   title: 座席表（#=予約済み）
+  caption: 色と記号は items で決める
+  row_labels[3]: A列,B列,C列
+  column_labels[4]: "1","2","3","4"
   matrix[3]:
     - [4]: 0,1,1,0
     - [4]: 0,0,1,0
     - [4]: 1,0,0,0
-  items[2]{value,char,color}:
-    0,.,"#eeeeee"
-    1,"#","#27865e"
+  items[2]{value,char,color,label,note,glyph}:
+    0,.,"#eeeeee",空き,予約できる,□
+    1,"#","#27865e",予約済み,"",■
+```
+
+`items` のかわりに `colors` でマスごとの色を直接書くこともできます。`show_values: true` で数字を出し、`cell_style` は `square`（すき間のない正方形）か `blocks`（すき間のある角丸のブロック）です。
+
+```toon
+grid:
+  title: 朝と昼の気温（数字つき）
+  cell_style: square
+  show_values: true
+  row_labels[2]: 朝,昼
+  column_labels[3]: 月,火,水
+  matrix[2]:
+    - [3]: 12,14,9
+    - [3]: 19,23,15
+  colors[2]:
+    - [3]: "#dbeafe","#dbeafe","#bfdbfe"
+    - [3]: "#fed7aa","#fdba74","#fed7aa"
 ```
 
 #### `icon-array`：アイコンを並べて割合を見せる
@@ -1851,6 +2139,22 @@ icon-array:
   total: 10
   lit: 3
   label: 利用者
+  caption: 色のついた 👤 が利用者
+```
+
+#### `panel`：図を並べて1つにまとめる
+
+`figures` に図を1〜8個（1件は部品名1つをキーにする）並べます。`columns` は横に並べる数、`formula` は図の下に出す1行の式です。
+
+```toon
+panel:
+  title: 集合の関係を並べる
+  columns: 2
+  formula: A ∩ B ≠ ∅　／　B ⊆ A
+  caption: 面積は件数を表さない
+  figures[2]{"set-relation"{title,a,b,relation}}:
+    交わる,果物,赤いもの,intersects
+    すべて含む,果物,りんご,contains_all
 ```
 
 #### `prompt`：指示文（手順と守ること）をそのまま見せる
@@ -1861,6 +2165,7 @@ prompt:
   target: プルリクエスト
   steps[3]: 差分を読む,テストを実行する,気になる点を箇条書きで返す
   guard: マージはしない
+  caption: そのまま貼って渡せる形にする
 ```
 
 #### `sequence`：登場人物どうしのやりとり（シーケンス図）
@@ -1876,6 +2181,7 @@ sequence:
     user,web,メールアドレスを入力,false
     web,api,確認コードを依頼,false
     api,web,コードを送信済み,true
+  caption: 確認コードが届くまでのやりとり
 ```
 
 #### `set-relation`：2つの集合の関係（包含・交差など）
@@ -1889,12 +2195,63 @@ set-relation:
   caption: りんごは両方に入る
 ```
 
+#### `terminal`：端末の画面（コマンド・記録・状態）
+
+`command` は打ったコマンド、`body` は画面の中の図（`tree`・`checklist`・`sequence`・帯の `diagram` のどれか1つ）、`log` は時刻つきの記録、`status` は下に並ぶ値、`legend` は印の説明、`tabs` は上のタブ（開いているもの1つに `active`）です。`body` のかわりに `frames` を書くと、手で送る画面になります（上の「時間の動きをコマ送りで読む」の見本）。
+
+```toon
+terminal:
+  title: サイトを組み立てる
+  tabs[2]{label,active}:
+    build,true
+    test,false
+  command: python scripts/project_pages.py --stage out
+  body:
+    tree:
+      nodes[2]{label,note}:
+        index.html,入口
+        api/,公開データ
+  log[3]{time,actor,text,tone}:
+    "10:00",build,原稿を読む,info
+    "10:01",build,図を描く,accent
+    "10:02",check,リンク切れ 1件,warning
+  status[2]{key,value,tone}:
+    pages,"3",success
+    errors,"1",danger
+  legend[2]{key,label,tone,mark}:
+    ok,できた,success,✓
+    ng,要確認,warning,!
+  caption: 時刻や件数は見本
+```
+
+#### `tree`：入れ子のリスト（札・色・アイコンつき）
+
+`layout` は `list`（字下げのリスト。書かなければこれ）か `branches`（枝分かれの地図。上の「中心から枝分かれする地図」の見本）です。`tag` は名前の横の小さな札で、`tone` はその札の色です。
+
+```toon
+tree:
+  title: 原稿のフォルダ
+  layout: list
+  caption: 札の色で種類を分ける
+  nodes[2]:
+    - label: docs
+      icon: 📁
+      children[2]{label,tag,tone,note}:
+        site.md,原稿,info,サイト全体
+        ssot.md,方針,warning,編集の決まり
+    - label: api
+      icon: 📁
+      children[1]{label,tag,tone,note}:
+        repos.json,公開,success,リポジトリの一覧
+```
+
 #### `ui-mock`：画面の簡単なモック
 
 ```toon
 ui-mock:
   title: 検索画面の案
   chrome: window
+  theme: light
   window_title: 🔍 さがす
   parts[3]:
     - kind: input
@@ -1908,7 +2265,27 @@ ui-mock:
       count: 3
 ```
 
-よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試して、使えそうなものを本物の表示機能に育てるための下書きです。押せるボタンや入力欄は出ません（全体が1枚の絵です）。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
+`theme` は `light` か `dark` です。`chrome: note` は付箋で、題の帯も `theme` もありません。`checklist` はチェックの付いた項目、`card` は題と本文のカードで、`tone` で色を変えられます。
+
+```toon
+ui-mock:
+  title: 付箋のメモ
+  chrome: note
+  parts[3]:
+    - kind: text
+      text: 今日やること
+      look: heading
+    - kind: checklist
+      items[2]{text,checked}:
+        原稿を直す,true
+        図を足す,false
+    - kind: card
+      title: 締め切り
+      text: 金曜の17時
+      tone: warning
+```
+
+よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試すための下書きで、全体が1枚の絵です（押せません）。押せる本物は、下の `blocks` の「絵と本物」の表にあります。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
 
 ```toon
 ui-mock:
@@ -2270,37 +2647,10 @@ scene:
 顔付きの輪郭も既存の `face` で描けます。同じ青、同じ目、同じ口の条件で輪郭だけを変えた3つの例です。全輪郭と表情・小物の書き方は後の丸顔の項を参照してください。
 
 ```toon
-blocks[3]:
-  - type: face
-    shape: blob
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: もこもこ
-  - type: face
-    shape: cloud
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: 雲
-  - type: face
-    shape: diamond
-    style: solid
-    eyes: dots
-    mouth: none
-    cheeks: none
-    colors:
-      head: "#93c5fd"
-    size: 64
-    label: ひし形
+blocks[3]{type,shape,style,eyes,mouth,cheeks,colors{head},size,label}:
+  face,blob,solid,dots,none,none,"#93c5fd",64,もこもこ
+  face,cloud,solid,dots,none,none,"#93c5fd",64,雲
+  face,diamond,solid,dots,none,none,"#93c5fd",64,ひし形
 ```
 
 #### スマホの会話・添付・動画のコメント欄（UI設計の見本）
@@ -3034,9 +3384,7 @@ ui-mock:
     - kind: canvas
       text: 模式的な波形
       tone: accent
-      lines[2]:
-        - "╭─╮    ╭──╮"
-        - "╯ ╰────╯  ╰─"
+      lines[2]: ╭─╮    ╭──╮,╯ ╰────╯  ╰─
     - kind: fab
       icon: ＋
       label: 記録を追加
@@ -3104,7 +3452,12 @@ ui-mock:
 ```toon
 text-art:
   art: banner
-  text: TOON
+  title: 大きな文字
+  text: TOON♪
+  char: "@"
+  spacing: 2
+  fallback: "?"
+  caption: 描けない文字（♪）は fallback の文字になる
 ```
 
 `box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
@@ -3116,9 +3469,14 @@ text-art:
   text: "Markdown + TOON\n書いたとおりに描く"
   style: rounded
   box_title: メモ
+  align: center
+  padding: 2
+  width: 32
+  shadow: true
+  caption: width は外枠の幅、padding は左右の余白、shadow は影
 ```
 
-`table` は罫線の表です。数字も文字として書きます。
+`table` は罫線の表です。数字も文字として書きます。`align` は列ごとの寄せ方（`left`・`right`・`center`）、`padding` はセルの左右の余白です。
 
 ```toon
 text-art:
@@ -3128,6 +3486,10 @@ text-art:
     - [2]: 4月,"12"
     - [2]: 5月,"18"
   style: single
+  align[2]: left,right
+  padding: 2
+  title: 罫線の表
+  caption: 本数は右に寄せる
 ```
 
 図形は `square`（`size`）・`triangle`（`height`）・`diamond`（`half_height`）の3つで、`char` で描く文字を変えられます。
@@ -3135,15 +3497,39 @@ text-art:
 ```toon
 text-art:
   art: diamond
+  title: ひし形
   half_height: 3
+  char: +
+  caption: half_height は上半分の段の数
 ```
 
-`json-tree` は JSON の文字列を木にします。
+```toon
+text-art:
+  art: square
+  title: 正方形
+  size: 3
+  char: "#"
+  caption: size は1辺の文字の数
+```
+
+```toon
+text-art:
+  art: triangle
+  title: 三角形
+  height: 4
+  char: "*"
+  caption: height は段の数
+```
+
+`json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
 text-art:
   art: json-tree
   source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+  charset: ascii
+  title: JSON の木
+  caption: 値の型と並びの番号も出る
 ```
 
 `branch` は1つから分かれて、また1つに集まる道です。`target` を省くと分かれるだけになります。
@@ -3154,6 +3540,9 @@ text-art:
   root: 原稿
   branches[2]: HTML,ターミナル
   target: 読む人
+  charset: unicode
+  title: 分かれ道
+  caption: charset は json-tree と同じ
 ```
 
 #### `diagram-diff`：2つの図の変更点（足した・消した・変えた）
@@ -3187,24 +3576,47 @@ diagram-diff:
 
 ### 📈 グラフ（DRAgoWing）
 
+どのグラフにも共通の項目が3つあります。`annotations` は図に重ねる注記で、`x`・`y` は図の中の位置（0〜1）です。`axes` は軸の決まり（`label`・`unit`・`type`、数の軸なら `min`・`max`・`step`、逆向きは `reverse: true`）で、`x_title`・`y_title` の代わりに書きます。`ink` は文字と目盛の色です。
+
 #### `bar`：棒グラフ
+
+`name` は系列の名前、`annotations` は棒の上に重ねる注記です。
 
 ```toon
 bar:
   labels[3]: 4月,5月,6月
   values[3]: 12,18,9
   title: 月別の記事数
+  name: 記事
+  x_title: 月
   y_title: 本
   value_suffix: 本
+  annotations[1]{x,y,text}:
+    0.5,0.96,5月が最多
+```
+
+`orientation: h` で横向きになります。`value_prefix`・`value_suffix` は数字の前後に付ける文字、`value_format` は数字の書式（`",.0f"` は3桁区切り・小数なし）です。軸の数字は元の値のままです。
+
+```toon
+bar:
+  labels[3]: 交通費,宿泊費,会場費
+  values[3]: 12800,24500.5,60000
+  title: 出張の費用
+  orientation: h
+  value_prefix: "¥"
+  value_format: ",.0f"
 ```
 
 #### `clock`：アナログ時計（時刻を明示して描く）
+
+`ink` に `#RRGGBB` を書くと、文字と目盛がその色になります（どのグラフにも書けます）。
 
 ```toon
 clock:
   local_time: "2026-12-18T09:30:00+09:00"
   timezone: Asia/Tokyo
   title: 開始時刻
+  ink: "#194566"
 ```
 
 #### `graph`：関係図・遷移図（矢印の太さ）
@@ -3222,10 +3634,91 @@ graph:
   directed: true
   edge_labels[4]: 90%,10%,100%,50%
   edge_widths[4]: 7.2,0.8,8,4
+  node_colors[3]: "#3c66ae","#3c66ae","#e17055"
+  legend[2]{color,label}:
+    "#3c66ae",続く状態
+    "#e17055",戻る状態
+  legend_orientation: h
   title: 遷移の確率
 ```
 
+数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
+
+```toon
+graph:
+  nodes[3]: 下書き,確認,公開
+  edges[3]:
+    - [2]: 下書き,確認
+    - [2]: 確認,下書き
+    - [2]: 確認,公開
+  positions:
+    下書き[2]: 0,0
+    確認[2]: 2,2
+    公開[2]: 4,0
+  directed: true
+  edge_labels[3]: 出す,直す,通す
+  edge_widths[3]: 6,2,6
+  edge_colors[3]: "#3c66ae","#e17055","#00b894"
+  edge_opacity: 0.6
+  edge_outline: "#1f2937"
+  text_halo: strong
+  node_size: 24
+  width: 480
+  height: 320
+  font_size: 14
+  title: 縁どりと文字のふち
+```
+
+`values` は節ごとの量で、色になります。`spine` に本線の節を順に書くと縦1列に並び、`labels: spine` で本線の名前だけを出します（ほかの名前はホバーに残ります）。
+
+```toon
+graph:
+  nodes[5]: 受付,設計,実装,試験,メモ
+  edges[4]:
+    - [2]: 受付,設計
+    - [2]: 設計,実装
+    - [2]: 実装,試験
+    - [2]: 設計,メモ
+  values[5]: 2,5,8,3,1
+  spine[4]: 受付,設計,実装,試験
+  labels: spine
+  title: 本線だけ名前を出す（色は作業量）
+```
+
+`layout: brain` は節を左右の半球の形に置きます。`shell` は飾りの点の数（または座標の並び）で、節にも辺にもなりません。
+
+```toon
+graph:
+  nodes[4]: 記憶,言葉,計算,音楽
+  edges[3]:
+    - [2]: 記憶,言葉
+    - [2]: 記憶,計算
+    - [2]: 言葉,音楽
+  layout: brain
+  shell: 96
+  title: 概念の地図
+```
+
+`dims: 3` で立体になります。立体は Plotly を載せたページだけで描けるので、原稿だけ載せます。
+
+````markdown
+```toon
+graph:
+  nodes[4]: A,B,C,D
+  edges[4]:
+    - [2]: A,B
+    - [2]: B,C
+    - [2]: C,D
+    - [2]: D,A
+  dims: 3
+  node_size: 8
+  title: 4点の輪（立体）
+```
+````
+
 #### `matrix`：ヒートマップ
+
+`color_range` は色の下端と上端（省くと値の範囲）、`colorbar_title` は色の目盛の題です。
 
 ```toon
 matrix:
@@ -3235,33 +3728,113 @@ matrix:
   z[2]:
     - [3]: 8,5,3
     - [3]: 2,7,9
+  x_title: 時間帯
+  y_title: 曜日
+  color_range[2]: 0,10
   colorbar_title: 人数
+  annotations[1]{x,y,text}:
+    0.83,0.75,最多
+```
+
+`matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）で、`reverse: true` は向きを逆にします。
+
+```toon
+matrix:
+  title: 席ごとの温度
+  x[3]: 1,2,3
+  y[2]: 1,2
+  z[3]:
+    - [2]: 21,22
+    - [2]: 23,24
+    - [2]: 22,26
+  matrix_order: xy
+  axes:
+    x:
+      label: 列
+      type: discrete
+    y:
+      label: 段
+      type: discrete
+      reverse: true
+  colorbar_title: ℃
+```
+
+#### `multi-series`：折れ線（複数系列）
+
+系列ごとに `mode`（`lines`・`markers`・`lines+markers`）、`color`、`dash`（`dash`・`dot` など）、`point_labels`（点の名前。空の文字は出さない）を書けます。`shapes` は帯などの図形、`axes` は軸の範囲と刻みです。
+
+```toon
+multi-series:
+  title: 気温の予報と実測
+  series[2]:
+    - name: 予報
+      mode: lines
+      color: "#64748b"
+      dash: dash
+      x[4]: 1,2,3,4
+      y[4]: 12,14,13,15
+    - name: 実測
+      mode: lines+markers
+      color: "#c0392b"
+      x[4]: 1,2,3,4
+      y[4]: 11,15,13,16
+      point_labels[4]: "","最高","",""
+  shapes[1]{type,xref,x0,x1,yref,y0,y1,fillcolor,opacity}:
+    rect,x,2.5,3.5,y domain,0,1,"#2563eb",0.12
+  axes:
+    x:
+      label: 日
+      type: discrete
+      min: 1
+      max: 4
+      step: 1
+    y:
+      label: 気温
+      unit: ℃
+      type: continuous
+      min: 10
+      max: 18
+      step: 2
+  annotations[1]{x,y,text}:
+    0.62,0.96,青い帯は雨の日
 ```
 
 #### `needle`：針メーター
 
+`ticks` は目盛の位置（省くと5等分）、`value_format`・`tick_format` は数字と目盛の書式です。
+
 ```toon
 needle:
-  value: 72
+  value: 72.5
   lo: 0
   hi: 100
   title: 進み具合
   unit: "%"
+  ticks[5]: 0,25,50,75,100
+  value_format: ".1f"
+  tick_format: d
 ```
 
 #### `pie`：円グラフ・ドーナツ
 
-`hole` を 0 より大きくするとドーナツになります。背景は透明です。
+`hole` を 0 より大きくするとドーナツになります。背景は透明です。`colors` は項目ごとの色、`textinfo` は扇に書く文字（`label+percent`・`percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort: true` は大きい順に並べ直します。ドーナツの真ん中には `annotations` で文字を置けます。
 
 ```toon
 pie:
   labels[3]: 開発,レビュー,会議
   values[3]: 5,3,2
   hole: 0.4
+  colors[3]: "#3c66ae","#00b894","#fdcb6e"
+  textinfo: label+value
+  sort: true
+  annotations[1]{x,y,text}:
+    0.5,0.5,10時間
   title: 時間の割合
 ```
 
 #### `series`：折れ線（1系列）
+
+`x_guides`・`y_guides` は目安の線（下・中央・上の3つ。中央は破線）、`point_labels` は点の名前です。
 
 ```toon
 series:
@@ -3270,18 +3843,58 @@ series:
   name: 滞留台数
   x_title: 経過時間 (s)
   y_title: 台
+  mode: lines+markers
+  y_guides[3]: 6,12,18
+  x_guides[3]: 1,2,3
+  point_labels[5]: "","","半分","","満車"
+  annotations[1]{x,y,text}:
+    0.2,0.95,1秒に6台ずつ増える
   title: 待ち行列の伸び
+```
+
+`mode: markers` で点だけになります。`axes` を書くときは `x_title`・`y_title` を書きません。
+
+```toon
+series:
+  x[4]: 月,火,水,木
+  y[4]: 3,5,4,6
+  name: 来客
+  mode: markers
+  axes:
+    x:
+      label: 曜日
+      type: category
+    y:
+      label: 来客
+      unit: 人
+      type: discrete
+      min: 0
+      max: 8
+      step: 2
+  title: 曜日ごとの来客
 ```
 
 #### `spatial`：基準点と図形の空間図
 
+`anchors` は名前つきの点、`elements` は図形（`line`・`polyline`・`polygon`・`bezier`・`circle`・`ellipse`）です。図形ごとに `name`・`color`・`dash`・`width`、塗るなら `fill`・`fillcolor`・`opacity` を書けます。`show_anchors: false` で基準点を消し、`anchor_labels: false` で名前だけ消します。
+
 ```toon
 spatial:
   title: 部屋の配置
+  x_title: 東西 (m)
+  y_title: 南北 (m)
+  show_anchors: true
+  anchor_labels: true
+  legend_orientation: h
+  margin:
+    l: 64
+    r: 16
+    t: 48
+    b: 64
   anchors:
     入口[2]: 0,0
     窓[2]: 4,3
-  elements[2]:
+  elements[4]:
     - type: polygon
       points[4]:
         - 入口
@@ -3289,29 +3902,107 @@ spatial:
         - 窓
         - [2]: 0,3
       name: 部屋
+      color: "#64748b"
+      fillcolor: "#e2e8f0"
+      opacity: 0.5
     - type: circle
       center[2]: 2,1.5
       rx: 0.5
       name: テーブル
+    - type: line
+      points[2]: 入口,窓
+      name: 動線
+      dash: dash
+      width: 1
+    - type: bezier
+      points[3]:
+        - 入口
+        - [2]: 3,0.5
+        - 窓
+      name: 回り道
+      color: "#c0392b"
 ```
 
+`dims: 3` で立体になり、`z_title` と `aspect`（箱の辺の比）が書けます。`timeline` は時刻ごとの折れ線（`polyline`）の形で、スライダーで切り替わります。立体なので原稿だけ載せます。
+
+````markdown
+```toon
+spatial:
+  dims: 3
+  title: 投げた球の軌道
+  x_title: 距離 (m)
+  y_title: 横 (m)
+  z_title: 高さ (m)
+  aspect:
+    x: 2
+    y: 1
+    z: 1
+  anchors:
+    投手[3]: 0,0,1.8
+    捕手[3]: 18,0,0.5
+  elements[1]:
+    - type: polyline
+      name: 球
+      points[2]:
+        - 投手
+        - [3]: 6,0,1.9
+  timeline[2]:
+    - label: 0.1秒
+      paths:
+        球[2]:
+          - 投手
+          - [3]: 6,0,1.9
+    - label: 0.4秒
+      paths:
+        球[3]:
+          - 投手
+          - [3]: 6,0,1.9
+          - 捕手
+```
+````
+
 #### `stacked-bar`：積み上げ棒グラフ
+
+系列ごとに `color` を書けます。
 
 ```toon
 stacked-bar:
   labels[2]: 4月,5月
   title: 作業時間の内訳
   x_title: 時間
+  value_suffix: h
   series[2]:
     - name: 開発
       values[2]: 30,25
+      color: "#3c66ae"
     - name: レビュー
       values[2]: 10,15
+      color: "#00b894"
+```
+
+`barmode: group` で横に並べ、`orientation: v` で縦向きにします（`relative` は正と負を 0 から別々に積みます）。
+
+```toon
+stacked-bar:
+  labels[2]: 4月,5月
+  title: 収入と支出
+  orientation: v
+  barmode: group
+  y_title: 万円
+  value_prefix: 約
+  value_format: ".1f"
+  series[2]:
+    - name: 収入
+      values[2]: 32,35.5
+    - name: 支出
+      values[2]: 28.5,30
+  annotations[1]{x,y,text}:
+    0.5,1,5月は差が広がった
 ```
 
 #### `gif-series`：系列が線を引いていく GIF
 
-📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印を付けます。
+📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`width`・`height` は画像の大きさ（px）、`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印（`series`・`point` は 0 から数えた番号、`style` は `ring`・`box`）を付けます。
 
 ````markdown
 ```toon
@@ -3323,13 +4014,19 @@ gif-series:
   title: 投げたボールの軌道
   x_title: 距離
   y_title: 高さ
+  width: 320
+  height: 184
   frames: 12
+  delay_cs: 10
+  smear: true
+  highlights[1]{series,point,style,label}:
+    0,2,ring,一番高い所
 ```
 ````
 
 #### `gif-chain`：関節つきの鎖が動く GIF
 
-`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。
+`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。`color` は鎖の色です。
 
 ````markdown
 ```toon
@@ -3348,6 +4045,32 @@ gif-chain:
       - [2]: 1,1
       - [2]: 2,0
   title: 3つの節が曲がる
+  x_title: 横
+  y_title: 縦
+  width: 320
+  height: 184
+  delay_cs: 12
+  smear: true
+  color: "#f97316"
+```
+````
+
+軸に単位を付けるときは `x_title`・`y_title` の代わりに `axes` を書きます（`type` は `continuous` だけ）。
+
+````markdown
+```toon
+gif-chain:
+  frames[2]:
+    - [2]:
+      - [2]: 0,0
+      - [2]: 1,0
+    - [2]:
+      - [2]: 0,0
+      - [2]: 0,1
+  title: 腕を上げる
+  axes[2:]{label,unit,type}:
+    x: 横,m,continuous
+    y: 縦,m,continuous
 ```
 ````
 
@@ -3374,6 +4097,11 @@ grid-height:
 ```toon
 sankey:
   title: 燃料 100 の行き先（%）
+  colors:
+    燃料: "#636e72"
+    煙突: "#d63031"
+    海: "#3c66ae"
+  value_format: ".0f"
   flows[5]{source,target,value}:
     燃料,ボイラ,100
     ボイラ,蒸気,88
@@ -3384,12 +4112,13 @@ sankey:
 
 #### `waterfall`：合計から次の合計までの段（ウォーターフォール）
 
-`values` を順に足し引きして、棒を前の合計の高さから描きます。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
+`values` を順に足し引きして、棒を前の合計の高さから描きます。`value_format` は棒の上の数字の書式です。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
 
 ```toon
 waterfall:
   title: 売上から営業利益まで
   y_title: 億円
+  value_format: ",.1f"
   labels[4]: 売上,原価,販管費,営業利益
   values[4]: 100,-62,-23,0
   measures[4]: absolute,relative,relative,total
@@ -3422,24 +4151,10 @@ range-screen:
   report:
     unit: degC
     status: ok
-    active[2]:
-      - id: 絶対零度
-        kind: hard
-        unit: degC
-        source: 物理の下限
-        lower: -273.15
-        upper: null
-        lower_closed: true
-        upper_closed: true
-      - id: 室温
-        kind: typical
-        unit: degC
-        source: 目安
-        lower: 10
-        upper: 30
-        lower_closed: true
-        upper_closed: true
-    skipped[0]:
+    active[2]{id,kind,unit,source,lower,upper,lower_closed,upper_closed}:
+      絶対零度,hard,degC,物理の下限,-273.15,null,true,true
+      室温,typical,degC,目安,10,30,true,true
+    skipped: []
     candidates[3]:
       - value: -300
         status: rejected
@@ -3447,12 +4162,12 @@ range-screen:
         outside_typical[1]: 室温
       - value: 50
         status: outside_reference
-        violated_hard[0]:
+        violated_hard: []
         outside_typical[1]: 室温
       - value: 20
         status: not_excluded
-        violated_hard[0]:
-        outside_typical[0]:
+        violated_hard: []
+        outside_typical: []
 ```
 
 #### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
@@ -3475,6 +4190,7 @@ rank-trajectory:
 ```toon
 team-heatmap:
   column: wins_vs_pythag
+  team_order[2]: t,d
   rows[4]{league,team,team_name,season,upper_half,wins_vs_pythag}:
     C,d,中日,2023,false,-1.5
     C,d,中日,2024,false,0.5
@@ -3514,6 +4230,7 @@ region-grid:
 ```toon
 region-breakdown:
   by: team_name
+  keep[1]: 巨人
   overlap:
     units[6]:
       - unit: d-2023
@@ -3579,13 +4296,14 @@ region-breakdown:
 
 #### `xyz`：表の行の XYZ 座標（立体）
 
-`points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
+`points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。下の見本は `columns` で東・北・高さの列を選んでいます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
 
 ````markdown
 ```toon
 xyz:
   label: name
-  points[3]{x,y,z,name}:
+  columns[3]: east,north,up
+  points[3]{east,north,up,name}:
     0,0,0,原点
     1,2,3,A
     2,1,0,B
@@ -3594,32 +4312,39 @@ xyz:
 
 #### `structure`：分子の構造（SSIS の構造グラフ、立体）
 
-`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。これも立体なので原稿だけです。
+`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。`backbone_paths` は主鎖の線で、1本は `chain`・`kind`（`protein`・`dna`・`rna`）・`atom_ids`（タンパク質は `CA`、核酸は `C4'` の原子を順に）です。これも立体なので原稿だけです。
 
 ````markdown
 ```toon
 structure:
-  group_by: element
+  group_by: chain
+  backbone_paths[1]:
+    - chain: A
+      kind: protein
+      atom_ids[2]: a0,a1
   graph:
     schema: structure-graph/1
     unit: angstrom
     model: "1"
     contact_count: 1
-    nodes[2]{id,type,chain,residue,residue_id,element,name,altloc,x,y,z}:
-      a0,Atom,A,CYS,"3",S,SG,"",1,2,3
-      a1,Atom,A,CYS,"40",S,SG,"",1,2,5
+    nodes[3]{id,type,chain,residue,residue_id,element,name,altloc,x,y,z}:
+      a0,Atom,A,CYS,"3",C,CA,"",1,2,3
+      a1,Atom,A,GLY,"4",C,CA,"",1,2,6.8
+      a2,Atom,A,CYS,"3",S,SG,"",2.5,2,3
     edges[1]:
       - source: a0
-        target: a1
+        target: a2
         relation: nearAtom
-        distance_angstrom: 2
-        labels[1]: disulfide-candidate
+        distance_angstrom: 1.5
+        labels[1]: side-chain
 ```
 ````
 
 ### 🧱 そのほかの部品
 
 #### `caption`：画像や枠に重ねるテロップ
+
+`runs` は色（`tone`）や大きさ（`size`）を変えた文字の並び、`surface` は文字の下地、`position` は上下の位置です。
 
 ```toon
 caption:
@@ -3631,6 +4356,33 @@ caption:
   surface: band
   position: bottom
 ```
+
+飾らない1行なら `text` に書きます。`ratio` は縦横比（`16:9`・`9:16`）、`align` は左右の寄せ、`outline` は文字の縁どり（`none`・`thin`・`thick`）です。
+
+```toon
+caption:
+  text: 山頂に着きました
+  ratio: "16:9"
+  position: top
+  align: start
+  surface: translucent
+  outline: thick
+```
+
+`image` は後ろに敷く画像です（Markdown の画像の書き方か、パスだけ）。画像の場所は載せるページで変わるので、原稿だけ載せます。
+
+````markdown
+```toon
+caption:
+  text: 山頂に着きました
+  image: "![山頂の写真](summit.png)"
+  ratio: "9:16"
+  position: center
+  align: end
+  surface: outline
+  outline: none
+```
+````
 
 #### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
 
@@ -3644,24 +4396,76 @@ document-block:
   text: "**今月の要点**：記事を 12 本公開しました。"
   appearance:
     color: "#194566"
+    font: Meiryo
     size: 18
     bold: true
+    italic: false
 ```
 ````
 
 #### `hypothesis`：仮説・変数・軸をまとめた検証計画
 
+`substance`（調べる物）、`conditions`（そろえる条件）、`criterion`（判定の基準）は省けます。`arguments` は決めておく値で、`value` を書けます。`axes` の `x`・`y` には `variables` の `id` を書きます。
+
 ```toon
 hypothesis:
   title: 水やりと成長
+  substance: 水
   phenomenon: 水が多いほど早く育つ
+  conditions: 日当たりと土は同じにする
   criterion: 2週間で高さの差が1cm以上
   variables[2]{id,label,unit}:
     water,水やり量,mL
     height,高さ,cm
+  arguments[2]{id,label,unit,value}:
+    days,日数,日,14
+    pots,鉢の数,個,6
   axes:
     x: water
     y: height
+```
+
+#### `math`：式を木で書く
+
+1行で書きにくい式は、節を入れ子にして書きます。`row` は並び、`frac` は分数、`sqrt` は根号、`subsup`・`underover` は上下に2つ付ける形、`op` は演算子です。裸の文字は変数、数は数字になります。
+
+```toon
+math:
+  row[5]:
+    - subsup[3]: x,i,2
+    - op: +
+    - sqrt:
+        frac[2]: a,b
+    - op: =
+    - underover[3]:
+        - op: ∑
+        - row[3]:
+            - k
+            - op: =
+            - 1
+        - n
+```
+
+残りの節です。`sub`・`sup` は添字、`root` は n 乗根、`under`・`over` は下・上に重ねる形、`strike` は打ち消し線（約した単位など）、`text` は立体の文字、`matrix` は行列です。
+
+```toon
+math:
+  row[9]:
+    - sub[2]: v,0
+    - sup[2]: t,2
+    - root[2]: x,3
+    - under[2]:
+        - text: lim
+        - n
+    - over[2]:
+        - x
+        - op: →
+    - strike: m
+    - text: " のとき "
+    - op: =
+    - matrix[2]:
+        - [2]: 1,0
+        - [2]: 0,1
 ```
 
 #### `preview`：複数の画面を切り替えて見せるプレビュー
@@ -3672,21 +4476,30 @@ hypothesis:
 ```toon
 preview:
   revision: demo-1
-  frames[2]:
-    - label: 前
-      screen:
-        icon-array:
-          title: 3/10
-          icon: ●
-          total: 10
-          lit: 3
-    - label: 後
-      screen:
-        icon-array:
-          title: 7/10
-          icon: ●
-          total: 10
-          lit: 7
+  frames[2]{label,screen{"icon-array"{title,icon,total,lit}}}:
+    前,3/10,●,10,3
+    後,7/10,●,10,7
+```
+````
+
+`layout: handheld` は携帯ゲーム機ふうの枠です。`seed` は最初に見せる画面を決める数、`direction`（十字ボタン）・`slider`（つまみ）・`choices`（選ぶ欄）・`spell`（状態を文字で保存する欄）は `false` で消せます。`buttons` は4つまでで、`action` は `previous`・`next`・`reset`・`seed` です。
+
+````markdown
+```toon
+preview:
+  revision: demo-2
+  layout: handheld
+  seed: 1
+  direction: true
+  slider: false
+  choices: true
+  spell: false
+  buttons[2]{action,label}:
+    previous,◀ 前へ
+    next,次へ ▶
+  frames[2]{label,screen{"icon-array"{title,icon,total,lit}}}:
+    前,3/10,●,10,3
+    後,7/10,●,10,7
 ```
 ````
 
@@ -3700,6 +4513,17 @@ frame:
   radius: 8
   shadow: soft
   markdown: "**お知らせ**：枠線と影で囲みました。"
+```
+
+`line` は `solid`・`dashed`・`dotted`・`double` から選びます。
+
+```toon
+frame:
+  border: 2
+  line: dashed
+  radius: 8
+  shadow: lifted
+  markdown: "**お知らせ**：破線の枠と、浮いて見える影です。"
 ```
 
 影は `soft`（うすい）・`lifted`（浮いて見える）・`hard`（ずらしたくっきりした影）の3つです。図やグラフもそのまま囲めます。
@@ -3718,12 +4542,17 @@ frame:
     title: 月別の記事数
 ```
 
-枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。
+枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。`repeat` は辺の模様の並べ方（`round`・`repeat`・`stretch`・`space`）、`fill: true` は中央にも模様を敷きます。
 
 ```toon
 frame:
   image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
   slice: 1
+  repeat: stretch
+  fill: true
+  radius: 8
+  shadow: soft
+  padding: 16
   markdown: "**お知らせ**：枠の中は普通の Markdown です。"
 ```
 
@@ -4121,30 +4950,134 @@ blocks[6]:
 | 🤪 | — | はちゃめちゃ・ふざけ・テンション高い |
 | 😺 | 上機嫌 | ねこ・にゃー |
 
-`ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
+`ui-mock` で絵として試した形のうち、ページで役に立つものは本物の部品になりました。文字を選べ、読み上げられ、押せば動きます。
+
+| 絵（`ui-mock`） | 本物（`blocks` の `type`） | 押すと・書くと |
+| --- | --- | --- |
+| `tabs`・`segments` | `tabs`（つながった見た目は `look: segments`） | 中身が入れ替わる |
+| `accordion` | `accordion` | 開閉する。`one: true` なら開くのは1つだけ |
+| `checklist` | `checklist` | チェックが付き、数が変わる（保存はしない） |
+| `gallery` | `gallery` | 横に送る。`href` のカードはリンク |
+| `rows` | `list` | `href` の行はリンク |
+| `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`） | 書いた先へ移る |
+| `bubble`・`toast`・`chip` | `bubbles`・`notice`・`badges` | — |
+| `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
+| `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
+| `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
+| `statusbar`・`appbar`・`nav`・`menu`・`fab` | 絵のまま | ページには共通ヘッダーがある |
+| `input`・`field`・`select`・`radio`・`toggle`・`slider` | 絵のまま | 動かす相手が要る。道具のページは `params` |
+| `pagination`・`canvas`・`lines`・`chrome` の `handheld`・`note`・`plain` | 絵のまま | ページ送りは横に送れば足りる。ほかは説明のための絵 |
+
+タブを押すと、種類ごとの実物が出ます。`look` は箱の見た目で、`clear`（透明）・`strong`（太枠）・`shadow`（影）を空白で区切って組み合わせます。
 
 ```toon
-blocks[4]:
-  - type: stepper
-    steps[3]: 入力,確認,完了
-    current: 2
-  - type: notice
-    title: 確認
-    text: 入力した内容を確かめてください。
-  - type: notice
-    tone: warn
-    text: メールの形式が正しくありません。
-  - type: list
-    items[3]:
-      - text: 書き方の手引き
-        icon: 📗
-        note: 原稿
-        href: "#better-than-word?edit=handbook"
-      - text: 見積もりの件
-        icon: 田
-        note: "10:24"
-      - text: 請求書を送りました
-        note: 12/20
+blocks[1]:
+  - type: tabs
+    look: segments
+    tabs[6]:
+      - label: ☑️ 選ぶ
+        blocks[3]:
+          - type: checklist
+            title: 原稿を直す
+            items[3]{text,checked,note}:
+              ✍️ で原稿を開く,true,
+              件数を合わせる,,"[n]"
+              仕上がりを見る,,⚠️ が出たら行を直す
+          - type: accordion
+            one: true
+            items[2]{text,note,open}:
+              件数が合わないと？,ブロックは描かれず、何行目が違うかが出ます。,true
+              空のセルは？,items の空のセルは、その項目を書かなかったのと同じです。,
+          - type: dialog
+            label: 💾 保存できる形
+            title: 保存できる形
+            note: Markdown・Word・HTML などに保存できます。
+      - label: 🧭 進む
+        blocks[6]:
+          - type: breadcrumb
+            items[2]{label,href}:
+              📝 Better than Word,"#better-than-word"
+              📗 書き方の手引き,""
+          - type: stepper
+            steps[3]: 入力,確認,完了
+            current: 2
+          - type: stepper
+            label: 原稿から動画へ
+            current: 4
+            steps[3]{label,note}:
+              原稿,Markdown＋TOON で書く
+              コマにする,見出しと図がコマになる
+              書き出す,GIF か WebM
+          - type: notice
+            tone: warn
+            title: 確認
+            text: メールの形式が正しくありません。
+          - type: list
+            items[3]{icon,text,note,href}:
+              📗,書き方の手引き,原稿,"#better-than-word?edit=handbook"
+              田,見積もりの件,"10:24",
+              ,請求書を送りました,12/20,
+          - type: links
+            look: buttons
+            items[2]{label,href}:
+              📄 PDF工房,"#pdf-studio"
+              🧮 表作成工房,"#simplex-cells"
+      - label: 💬 話す
+        blocks[3]:
+          - type: bubbles
+            items[2]{who,text,side,reaction}:
+              わたし,この図の見方を教えて,right,
+              相談室,横軸は時刻、縦軸は観測値です。,,❤️
+          - type: divider
+            text: 評価
+          - type: rating
+            items[2]{label,value,note}:
+              分かりやすさ,4,""
+              手軽さ,3.5,0.5刻み
+      - label: 🪟 囲む
+        blocks[2]:
+          - type: screen
+            chrome: phone
+            title: 📥 受信箱
+            blocks[1]:
+              - type: list
+                items[2]{icon,text,note}:
+                  田,見積もりの件,"10:24"
+                  佐,来週の打ち合わせ,昨日
+          - type: card
+            title: 📄 PDF工房
+            text: 様式を選び、記入して印刷します。
+            note: 道具のページへ移ります
+            action: 開く
+            href: "#pdf-studio"
+      - label: 🎨 look
+        blocks[4]{type,look,title,text}:
+          card,clear,透明,後ろが透けます
+          card,strong,太枠,目立たせます
+          card,shadow,影,浮かせます
+          card,clear strong shadow,全部,空白で区切って重ねます
+      - label: 📊 量
+        blocks[5]{type,shape,label,value,maximum}:
+          progress,bar,bar,7,10
+          progress,ring,ring,7,10
+          progress,ticks,ticks,7,10
+          progress,tank,tank,7,10
+          progress,waffle,waffle,7,10
+```
+
+`gallery` は何枚並べても縦に伸びず、横に送って見ます。絵は `art`（絵文字）か `src`（画像）です。
+
+```toon
+blocks[1]:
+  - type: gallery
+    label: 工房
+    items[6]{art,title,note,href}:
+      📝,Better than Word,文章と図,"#better-than-word"
+      📄,PDF工房,様式と印刷,"#pdf-studio"
+      📽️,画像・スライド工房,絵とスライド,"#slide-studio"
+      🧮,表作成工房,表と式,"#simplex-cells"
+      📐,単位付き算出工房,単位の計算,"#unit-studio"
+      🎵,音楽工房,作曲,"#listen-compose"
 ```
 
 `media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
@@ -4184,36 +5117,114 @@ blocks[1]:
           b,図を描く
 ```
 
-`tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`section` は大きな見出し（h2）の付いた区画で、ページの見出しと並んでしまうので、これも原稿だけです。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
+ほかの型も同じ書き方です。`gantt` は期間の帯、`calendar` は月の予定、`timeline` は出来事の列、`inbox` は承認待ち、`dashboard` は数字のタイル、`history` は変更の履歴です。
+
+```toon
+blocks[6]:
+  - type: tool-screen
+    pattern: gantt
+    start: "2026-12-01"
+    end: "2026-12-31"
+    ticks[3]: 12/1,12/15,12/31
+    rows[2]{id,title,start,end,status}:
+      g1,原稿,"2026-12-01","2026-12-12",doing
+      g2,図,"2026-12-08","2026-12-20",todo
+  - type: tool-screen
+    pattern: calendar
+    year: 2026
+    month: 12
+    events[2]{day,title,id}:
+      12,原稿の締切,c1
+      20,図の締切,c2
+  - type: tool-screen
+    pattern: timeline
+    entries[2]{id,when,title}:
+      t1,12/14,修正を受けた
+      t2,12/11,初稿を出した
+  - type: tool-screen
+    pattern: inbox
+    items[1]{id,title,meta,by}:
+      i1,"外注費 80,000",図の作成,鈴木
+  - type: tool-screen
+    pattern: dashboard
+    stats[2]:
+      - [2]: 進行中,2
+      - [2]: 締切間近,1
+  - type: tool-screen
+    pattern: history
+    entries[1]{id,when,who,field,old,new}:
+      h1,12/14 10:02,田中,締切,12/16,12/19
+```
+
+`master-detail`・`inline-table`・`wizard`・`facets`・`bulk` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`wizard` の `html` は手順の中身です。`facets` は `target` に絞り込む一覧の `id` を書きます。
 
 ````markdown
 ```toon
-blocks[3]:
-  - type: section
-    title: 区画
-    blocks[1]:
-      - type: kv
-        rows[1]:
-          - [2]: 状態,公開中
-  - type: tabs
-    id: months
-    tabs[2]:
-      - label: 4月
-        blocks[1]:
-          - type: text
-            text: 12本
-      - label: 5月
-        blocks[1]:
-          - type: text
-            text: 18本
-  - type: progress
-    id: writing
-    label: 進み具合
-    value: 7
-    maximum: 10
-    shape: ticks
+blocks[5]:
+  - type: tool-screen
+    pattern: master-detail
+    id: handbook-master
+    items[2]:
+      - id: m1
+        title: 原稿
+        summary: 進行中
+        facts[2]:
+          - [2]: 担当,田中
+          - [2]: 締切,12/12
+      - id: m2
+        title: 図
+        summary: 未着手
+        facts[1]:
+          - [2]: 担当,鈴木
+  - type: tool-screen
+    pattern: inline-table
+    id: handbook-inline
+    headers[2]: 案件,担当
+    rows[1]:
+      - [2]:
+        - 原稿
+        - draft: owner
+          label: 担当
+          value: 田中
+  - type: tool-screen
+    pattern: wizard
+    id: handbook-wizard
+    steps[2]{title,html}:
+      案件,"<p>案件名と締切を入れます。</p>"
+      確認,"<p>内容を確かめて登録します。</p>"
+  - type: tool-screen
+    pattern: facets
+    id: handbook-facets
+    target: handbook-list
+    key: status
+    label: 状態
+    options[2]: doing,todo
+  - type: tool-screen
+    pattern: bulk
+    id: handbook-bulk
+    headers[2]: 案件,担当
+    rows[2]:
+      - id: b1
+        cells[2]: 原稿,田中
+      - id: b2
+        cells[2]: 図,鈴木
 ```
 ````
+
+`image` は画像を1枚置きます。`src` はサイト内のパスか HTTPS の URL、`alt` は画像の説明で、`width`・`height`（px）は省けます。画像の場所は載せるページで変わるので、原稿だけ載せます。
+
+````markdown
+```toon
+blocks[1]:
+  - type: image
+    src: assets/summit.png
+    alt: 山頂の写真
+    width: 320
+    height: 180
+```
+````
+
+`section` は `card` と同じ書き方で、大きな見出し（h2）の付いた区画になります。ページの見出しと並んでしまうので、ここでは描きません。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
 
 #### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
 
@@ -4234,23 +5245,119 @@ onto:
     orange,contains,vitc
 ```
 
-`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。
+`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。`caption` は図の下の説明です。
 
 ```toon
 onto:
-  title: りんごのまわりだけ
+  title: りんごから出る関係だけ
+  caption: is_a だけを、矢印の向きに2歩までたどる
   focus: apple
-  depth: 1
-  nodes[4]{id,type,name}:
+  depth: 2
+  direction: out
+  relations[1]: is_a
+  nodes[5]{id,type,name}:
     apple,Food,りんご
     orange,Food,みかん
     fruit,Class,果物
+    plant,Class,植物
     vitc,Nutrient,ビタミンC
-  edges[4]{source,relation,target}:
+  edges[5]{source,relation,target}:
     apple,is_a,fruit
     orange,is_a,fruit
+    fruit,is_a,plant
     apple,contains,vitc
     orange,contains,vitc
+```
+
+#### `scene`：レイヤーを重ねて1枚の絵を描く
+
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling` です。
+
+```toon
+scene:
+  width: 480
+  height: 240
+  background: "#F8FAFC"
+  layers[7]:
+    - id: roof
+      kind: triangle
+      x: 24
+      y: 24
+      w: 120
+      h: 64
+      fill: "#C0392B"
+      stroke: "#7B241C"
+      strokeWidth: 2
+    - id: wall
+      kind: rect
+      x: 40
+      y: 88
+      w: 88
+      h: 72
+      fill: "#FDEBD0"
+      stroke: "#7B241C"
+      strokeWidth: 2
+      opacity: 0.9
+    - id: time
+      kind: clock
+      x: 184
+      y: 24
+      w: 96
+      h: 96
+      hour: 9
+      minute: 30
+      fill: "#FFFFFF"
+      stroke: "#194566"
+      strokeWidth: 3
+    - id: way
+      kind: arrow
+      x: 152
+      y: 160
+      w: 136
+      h: 40
+      fill: "#EFBE4C"
+      stroke: "#D59C22"
+      strokeWidth: 4
+      headSize: 32
+      headPlacement: middle
+      headStyle: beginner
+      rotation: -8
+    - id: note
+      kind: text
+      x: 24
+      y: 176
+      w: 120
+      h: 56
+      text: 9時半に出発。長い文は枠の幅で折り返します。
+      fontSize: 14
+      fill: "#194566"
+      wrap: true
+      bold: true
+      font: mono
+    - id: heat
+      kind: heatmap
+      x: 304
+      y: 16
+      w: 160
+      h: 128
+      z[2]:
+        - [3]: 1,4,7
+        - [3]: 2,5,9
+      low: 0
+      high: 10
+      xlabels[3]: 朝,昼,夜
+      ylabels[2]: 平日,休日
+      levels: 5
+    - id: tile
+      kind: image
+      x: 352
+      y: 160
+      w: 64
+      h: 64
+      src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
+      cell: 1
+      levels: 4
+      sampling: pixelated
 ```
 
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
@@ -4469,7 +5576,7 @@ panel:
 | └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
 
-`blocks` の1件は `type` で種類を選びます。
+`blocks` の1件は `type` で種類を選びます。`items` を表（`items[3]{text,note,href}:`）で書くとき、空のセルはその項目を書かなかったのと同じなので、形のちがう行も1つの表に入ります（`stats` は並び、`badges`・`links` は空のセルなし）。`look` は `clear`・`strong`・`shadow` を空白で区切って組み合わせます。部品の中の部品は4段までです。`href` はサイト内（`#id`・相対パス）か https です。
 
 | `type` | 必ず書く | 省ける |
 | --- | --- | --- |
@@ -4480,19 +5587,29 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
-| `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
-| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
+| `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label` |
+| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の短い値）・`href`） | `look` |
+| `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |
+| `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`） | `label`（読み上げの名前）、`look` |
+| `accordion` | `items`（1〜100。1件は `text`、省ける `note`・`open`・`blocks`） | `one`（`true` で開くのは1つだけ）、`id`、`look` |
+| `dialog` | `title` | `label`（ボタンの文字。省くと `title`）、`note`、`blocks`、`id`、`look` |
+| `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look` |
+| `breadcrumb` | `items`（2〜8。文字か、`label` と省ける `href`。最後が今のページ） | `label`（読み上げ用の名前） |
+| `bubbles` | `items`（1〜100。1件は `text`、省ける `who`・`side`（`left`・`right`＝自分）・`reaction`） | |
+| `rating` | `items`（1〜10。1件は `label`・`value`（0.5刻み）、省ける `note`） | `maximum`（3〜10。省くと5） |
+| `divider` | | `text` |
 | `badges` | `items`（文字か、`text` と `status`） | |
-| `links` | `items`（1件は `label`・`href`） | |
+| `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
 | `image` | `src`・`alt` | `width`、`height` |
 | `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
-| `details` | `summary`・`blocks` | `open` |
-| `card`・`section` | `title` | `text`、`blocks` |
-| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `id`、`title` |
+| `details` | `summary`・`blocks` | `open`、`look` |
+| `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
+| `section` | `title` | `blocks`、`look` |
+| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて `segments`）、`id` |
 | `mode-panels` | `id`・`panels`（`simulation`・`explanation`・`quiz`を各1件、`mode` と `blocks`） | `labels`（各モードの表示名） |
 | `quiz` | `id`・`questions`（1〜200、各問の `question`・`explain`・`answer`） | `title`、各問の `kind`（`choice`・`multi`・`number`・`text`）、`choices`（2〜8）、`tolerance`・`unit`（数値のみ）、`hint` または `hints`（最大5）、`model` |
-| `progress` | `id`・`label` | `value`、`maximum`、`shape`、`indeterminate` |
+| `progress` | `label` | `value`、`maximum`（既定 1）、`shape`（`bar`・`ring`・`ticks`・`tank`・`waffle`）、`indeterminate`（`value` がないときの言葉）、`id` |
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
@@ -4751,31 +5868,20 @@ tokyo: この地点の地図URL・座標ピン留め
 | 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
 | 📤 共有 | サイドの ⋯ に地点リンク、Google・Apple の URL、共有テキスト、地点の共有が並ぶ |
 
-### 地点から共有する（モック）
+### 地点から共有する
 
-説明図です。緯度・経度と地点名を確認し、実際の地点の共有は ⋯ から行います。
+上から順に進めます。› の行は、押すとその欄へ移ります。
 
 ```toon
-"ui-mock":
-  title: 地点の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: field
-      label: 地点名
-      text: 東京駅
-    - kind: field
-      label: 緯度・経度
-      text: "35.681,139.767"
-    - kind: chip
-      text: 📌 ピン留め
-    - kind: rows
-      items[2]{text,note}:
-        Apple Maps,共有URL
-        Google Maps,共有URL
-    - kind: buttons
-      items[1]{label,tone}:
-        ⋯ この画面の操作,accent
+blocks[1]:
+  - type: list
+    items[6]{icon,text,note,href}:
+      📍,代表地点から選ぶ,東京駅 など,"#map-place"
+      🧭,緯度・経度を確かめる,"35.681, 139.767","#map-lat"
+      🏷️,地点名を付ける,任意,"#map-name"
+      📌,ピン留め,このブラウザに残る,""
+      📤,共有テキスト,コピーして渡す,"#map-share"
+      ⋯,地点リンク・Apple Maps・Google Maps の URL,サイドの ⋯,""
 ```
 
 ## 💡 ヒント
@@ -4813,28 +5919,22 @@ design[2]{id,label,labels,world-design-gap}:
 | 📜 ⚔️ | 冒険手帳でクエスト・実績・図鑑・装備を見る。⚔️ 探索で周りの魔物をさがして戦う |
 | 📖 | 攻略ガイドで、探索の巻物をいつ使うか、戦闘でぼうぎょと薬草のどちらを先にするか |
 
-### エリアと階を移る（モック）
+### エリアと階を移る
 
-説明図です。ワールド内部の場所と、別エリア・階への移動を区別します。
+別のエリアへは、下のカードか 🛗 で移ります。📍 はこの階の中を歩く先、🛗 は別の空間・階への移動です。
 
 ```toon
-"ui-mock":
-  title: ワールド移動の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[3]:
-    - kind: breadcrumb
-      items[3]: 🌍 ワールド,大阪,この階
-    - kind: rows
-      items[3]{text,note}:
-        🛗 エリア・階,別の空間へ
-        📍 この階の場所,選んで歩く
-        📜 冒険手帳,進み具合を確認
-    - kind: nav
-      items[3]{label,icon}:
-        主人公,🧑
-        持ち物,🎒
-        設定,🕹️
+blocks[1]:
+  - type: gallery
+    label: 🛗 エリア
+    items[7]{art,title,href}:
+      🌍,村,"#world"
+      🏫,Quiz School,"#school"
+      🏯,世界の尾張,"#nagoya"
+      🗼,パラレル東京,"#tokyo"
+      🏮,せやかて大阪,"#osaka"
+      🎡,Reverse London,"#london"
+      🥖,Fake Paris,"#paris"
 ```
 
 ## 💡 ヒント
@@ -4898,53 +5998,18 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
 | 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
 
-### 枠線と様式の切替（モック）
+### 枠線と様式の切替
 
-見本の切替で表示の違いを確認できます。図は操作の説明用で、実際の帳票や入力欄ではありません。
+押すと、その欄へ移ります。座標の原本とページ順は、どちらの表示でも同じです。
 
 ```toon
-frames:
-  title: 枠線と様式の見取り図
-  guide: true
-  frames[2]:
-    - label: 枠線のみ
-      "ui-mock":
-        title: 枠線だけ
-        chrome: window
-        window_title: 操作の見取り図
-        parts[3]:
-          - kind: segments
-            items[2]: 枠線のみ,枠＋様式
-            selected: 1
-          - kind: table
-            rows[3]:
-              - [2]: "",""
-              - [2]: "",""
-              - [2]: "",""
-          - kind: text
-            text: 項目名や記入値は表示しない
-            look: muted
-      note: 座標の原本とページ順はそのまま。
-    - label: 枠＋様式
-      "ui-mock":
-        title: 項目名と値
-        chrome: window
-        window_title: 操作の見取り図
-        parts[4]:
-          - kind: segments
-            items[2]: 枠線のみ,枠＋様式
-            selected: 2
-          - kind: field
-            label: 氏名（項目名は固定）
-            text: 見本の値
-          - kind: field
-            label: 住所（未入力）
-            text: ""
-            note: 印刷では空欄
-          - kind: buttons
-            items[1]{label,tone}:
-              PDF（印刷）,accent
-      note: 項目名と記入値を分離し、未入力の仮表示は印刷しません。
+blocks[1]:
+  - type: gallery
+    label: 枠線と様式
+    items[3]{art,title,note,href}:
+      🔲,枠線のみ,枠だけを出す。項目名や記入値は表示しない,"#pdf-studio-mode"
+      📝,枠＋様式,固定の項目名と記入値を分けて出し、記入欄も開く,"#pdf-studio-mode"
+      📑,プレビュー,未入力の欄は印刷では空欄。仮の表示は印刷しない,"#pdf-studio-preview"
 ```
 
 ## 💡 ヒント
@@ -4992,32 +6057,24 @@ design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail
 | 🔽 🔄 🔼 🎛️ 🔲 | 縮小・元の大きさ・拡大、詳細設定、グリッド |
 | 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、画像に重ねる |
 
-### スライドとレイヤーの関係（モック）
+### スライドとレイヤーの関係
 
-説明図です。実際の編集は工房のキャンバスと操作ボタンで行います。
+レイヤーはスライドごとに持ちます。編集するのは選んだ 1 枚だけです。
 
 ```toon
-"ui-mock":
-  title: スライド編集の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: rows
-      items[2]{text,icon,note}:
-        1枚目,📄,編集対象
-        2枚目,📄,別スライド
-    - kind: image
-      art: 🔷
-      text: 選択中のスライド
-    - kind: rows
-      items[2]{text,note}:
-        文字,上のレイヤー
-        図形,下のレイヤー
-    - kind: rows
-      items[3]{text,icon}:
-        重ね順,⬆
-        複製,⧉
-        書き出す,💾
+blocks[1]:
+  - type: accordion
+    one: true
+    items[2]:
+      - text: 📄 1枚目（編集対象）
+        open: true
+        blocks[1]:
+          - type: list
+            items[2]{icon,text,note}:
+              🔤,文字,上のレイヤー
+              🔷,図形,下のレイヤー
+      - text: 📄 2枚目（別スライド）
+        note: 1枚目のレイヤーとは別に、自分のレイヤーを持つ。
 ```
 
 ## 💡 ヒント
@@ -5068,34 +6125,18 @@ words:
 
 設定と入力はこのブラウザに一時保存するだけで、外へは送りません。
 
-### 原本の式と表示値（モック）
+### 原本の式と表示値
 
-説明図です。式は数値の表示に置き換えず、原稿に保持します。
+A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式は数値に置き換えず、原稿に残します。押すと、その欄へ移ります。
 
 ```toon
-"ui-mock":
-  title: 式と値の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: table
-      rows[2]:
-        - [3]: A,B,C
-        - [3]: "2","3","5"
-    - kind: field
-      label: C1 の原本
-      text: =A1+B1
-      note: 表示値は5
-    - kind: segments
-      items[2]: 値の配色,セルの塗り
-      selected: 1
-    - kind: text
-      text: セルを塗っても値と式は変わらない
-      look: muted
-    - kind: buttons
-      items[2]{label,tone}:
-        TOON,accent
-        CSV,neutral
+blocks[1]:
+  - type: gallery
+    label: 式・塗り・配色
+    items[3]{art,title,note,href}:
+      🧮,セル,原本は式、表示は計算した値,"#data-table"
+      🎨,セルの塗り,塗っても値と式は変わらない,"#paint-cell"
+      🌈,値の配色,値から色を決める。塗りとは別,"#palette"
 ```
 
 ## 💡 ヒント
@@ -5227,31 +6268,35 @@ words:
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
-### 頂点と面の関係（モック）
+### 頂点と面の関係
 
-説明図です。三角形の3頂点は表の0始まりの添字で指定し、プレビュー更新で反映します。
+三角形の 3 頂点は、0 始まりの添字で指定します。
+
+| 添字 | x | y | z |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 1 | 1 | 0 | 0 |
+| 2 | 0 | 1 | 0 |
+
+面 i,j,k が 0,1,2 の三角形は、次の TOON です。貼り付けて ▶️ を押すと、この 1 枚が出ます。
+
+```text
+type: mesh3d
+x[3]: 0,1,0
+y[3]: 0,0,1
+z[3]: 0,0,0
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
 
 ```toon
-"ui-mock":
-  title: 三角形の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: table
-      rows[4]:
-        - [4]: 添字,x,y,z
-        - [4]: "0","0","0","0"
-        - [4]: "1","1","0","0"
-        - [4]: "2","0","1","0"
-    - kind: field
-      label: "面 i,j,k"
-      text: "0,1,2"
-    - kind: buttons
-      items[1]{label,tone}:
-        プレビュー更新,accent
-    - kind: image
-      art: 🔺
-      text: 立体プレビュー（概念図）
+blocks[1]:
+  - type: list
+    items[3]{icon,text,href}:
+      ✏️,メッシュ TOON / JSON,"#model-source"
+      ▶️,プレビュー更新,"#model-apply"
+      🧊,立体プレビュー,"#model-view"
 ```
 
 ## 💡 ヒント
@@ -5277,47 +6322,36 @@ design[3]{id,label,labels,chat-gap,chat-log-extra,chat-card-min,chat-card-gap}:
   investigation,調査（根拠・判定カード）,words,8px,48px,192px,8px
 ```
 
-コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。 調査デザインは、実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードとして並べます。存在しない情報は見せません。会話と読書デザインに戻しても同じ回答・出典の開閉状態・未送信の入力を保持します。
+コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
 
 ## ❓ 使い方
 
-| 操作 | できること |
-| --- | --- |
-| 💬 | サイドの 💬 から話しかける。`/help` でコマンドの一覧、❓ 📍 のボタンと「機能・オプション」から選べる |
-| 📍 /here | 横で開いている道具が何をするものか、どんな見出しがあるかを出す |
-| 📇 道具 | Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す |
-| 🔎 /find 👀 /show | リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる |
-| 🧭 /guide | エラー名や文の一部から、対処の候補と横断 CI の事例を探す（モデルも通信も使わない。エラーの文をそのまま貼っても同じ） |
-| 🤖 /ask | ページの中で動く LLM に聞く。初回だけモデルを読み込む |
-| ⌨️ もしかして | コマンドを打ち間違えると、近いものを出す |
-| 💾 📂 | やりとりの記録を JSON で保存・読み込み |
-
-### 例を入力してから送る（モック）
-
-説明図です。機能・オプションから例を選んでも入力欄が埋まるだけで、自動送信やモデル起動はしません。
-
 ```toon
-"ui-mock":
-  title: コマンド選択の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: select
-      text: 🧰 機能・オプション
-      items[1]: /ask
-    - kind: radio
-      items[4]: 通常,判定のみ,NLIなし,Qwen軽量試行
-      selected: 1
-    - kind: field
-      label: 入力欄
-      text: /ask 質問
-    - kind: buttons
-      items[2]{label,tone}:
-        入力欄へ,accent
-        送信,neutral
-    - kind: text
-      text: 送信するまでは下書き
-      look: muted
+blocks[5]:
+  - type: stepper
+    label: 例を入力してから送る
+    steps[4]: 🧰 機能・オプション,📇 例を選ぶ,✏️ 入力欄へ（まだ下書き）,📤 送る
+  - type: text
+    text: 例を選んでも入力欄が埋まるだけで、自動送信やモデル起動はしません。
+    muted: true
+  - type: list
+    items[8]{icon,text,note}:
+      💬,サイドから話しかける,/help でコマンドの一覧。❓ 📍 のボタンと 🧰 機能・オプションからも選べる
+      📇,道具,Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す
+      📍,/here,横で開いている道具が何をするものか、どんな見出しがあるかを出す
+      🔎,/find・👀 /show,リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる
+      🧭,/guide,エラー名や文の一部（文をそのまま貼っても同じ）から、対処の候補と横断 CI の事例を探す。モデルも通信も使わない
+      🤖,/ask,ページの中で動く LLM に聞く。通常・判定のみ・NLIなし・Qwen軽量試行。初回だけモデルを読み込む
+      ⌨️,もしかして,コマンドを打ち間違えると、近いものを出す
+      💾,保存・📂 読み込み,やりとりの記録を JSON で
+  - type: text
+    text: ⚙️ 画面デザインを切り替えても、回答・出典の開閉状態・未送信の入力はそのままです。
+  - type: gallery
+    label: 画面デザイン
+    items[3]{art,title,note}:
+      💬,標準,アイコン
+      📖,読書,文字ラベル
+      🔎,調査,実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードで並べる。存在しない情報は見せない
 ```
 
 ## 💡 ヒント
@@ -5446,43 +6480,25 @@ words:
 
 ## ❓ 使い方
 
-| 操作 | できること |
-| --- | --- |
-| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図と `ui-mock` と `frames` の各コマがコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
-| 🗣️ 読み上げ | 1行＝1フレーズ。`\|1200` で長さ（ms）を指定 |
-| 💿 効果音 | 音声を追加し、開始秒を指定 |
-| 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
-| ▶ ■ | タイムライン再生・停止（読み上げは音声。注釈は追加トラック） |
-| 🔍 | 計画 JSON など中間データを表示 |
-| 🎨 見た目 | 原稿の `video:` TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 `appearance` は全トラック共通。書かないところは既定（メイリオ）のまま |
-| 💾 WebM | 同じタイムラインを WebM に書き出し（字幕、注釈トラック、読み上げ音声、効果音） |
-| 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
-| 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
-
-### 原稿からタイムラインへ（モック）
-
-説明図です。原稿の見出しと図から作ったコマをタイムラインで確認し、必要な形式だけ書き出します。
-
 ```toon
-"ui-mock":
-  title: タイムラインの見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: stepper
-      items[4]: 原稿,コマにする,プレビュー,書き出す
-      selected: 3
-    - kind: rows
-      items[3]{text,note}:
-        🗣️ 読み上げ,プレビュー
-        💿 効果音,開始位置を指定
-        🎞 GIF・画像,表示時間を指定
-    - kind: buttons
-      items[2]{label,tone}:
-        ▶ プレビュー,accent
-        ■ 停止,neutral
-    - kind: chip
-      text: 💾 WebM / GIF
+blocks[3]:
+  - type: stepper
+    label: 原稿からタイムラインへ
+    steps[4]: 📝 原稿,🎨 コマにする,▶ プレビュー,💾 必要な形式だけ書き出す
+  - type: list
+    items[9]{icon,text,note,href}:
+      📝,原稿 → 🎨,--- ごとに1場面。見出しが字幕、図と ui-mock と frames の各コマがコマになり、🗣️ 🎞 🎞 GIF にそろって入る,"#motion-script"
+      🗣️,読み上げ,1行＝1フレーズ。|1200 で長さ（ms）を指定,"#video-speech"
+      💿,効果音,音声を追加し、開始秒を指定,"#video-extra-speech"
+      🎞,GIF・画像,コマを追加し、表示時間（ms）を指定,"#video-hold-ms"
+      ▶,再生・■ 停止,タイムラインを動かす（読み上げは音声。注釈は追加トラック）,"#video-transport"
+      🔍,中間データ,計画 JSON などを表示,"#video-layer"
+      🎞,GIF にする,📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存,"#gif-make"
+      💾,WebM,同じタイムラインを書き出し（字幕、注釈トラック、読み上げ音声、効果音）,""
+      🧾,計画・📂,計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択）,""
+  - type: notice
+    title: 🎨 見た目
+    text: "原稿の video: TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 appearance は全トラック共通。書かないところは既定（メイリオ）のまま"
 ```
 
 ## 💡 ヒント
@@ -5572,11 +6588,7 @@ frames:
             title: Tools
           - kind: canvas
             text: 道具と中心性
-            lines[4]:
-              - "📝 文書生成工房"
-              - "16 · 0.864 · 17.5 · 30"
-              - "📄 PDF工房"
-              - "3 · 0.543 · 11 · 0"
+            lines[4]: 📝 文書生成工房,16 · 0.864 · 17.5 · 30,📄 PDF工房,3 · 0.543 · 11 · 0
       note: 数字は次数、近接、調和、媒介。
     - label: 動画
       ui-mock:
@@ -5591,19 +6603,25 @@ frames:
             value: 5
           - kind: buttons
             items[2]{label,tone}:
-              "1×",accent
-              "🔊",neutral
+              1×,accent
+              🔊,neutral
       note: 動画の下に位置と速さがある。
 ```
 ````
 
 ## 対話図と Story
 
-「📂 計画・図」で Archify の図 JSON を開きます。図の検索・拡大や階層の折り畳みは図種に応じて使えます。
-Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした動画を確認できます。
-場面や注目点を指定する場合は、図を `diagram`、公式の第2版の原稿または第1版のショット計画を `story` に入れた JSON を開きます。
-「💾 WebM」で表示中の Story を出力します。HTTPS または localhost で、VP9 と Opus の WebCodecs エンコードに対応したブラウザが必要です。
-処理中の「■ 停止」は書き出しを中止します。「タイムラインに戻る」で元の編集内容に戻ります。
+```toon
+blocks[1]:
+  - type: list
+    items[6]{icon,text,note,href}:
+      📂,計画・図,Archify の図 JSON を開く。図の検索・拡大や階層の折り畳みは図種に応じて使える,""
+      ▶,Story,読み上げ欄の文章と指定時間を字幕にした動画を確認する,""
+      🎯,場面や注目点の指定,図を diagram、公式の第2版の原稿または第1版のショット計画を story に入れた JSON を開く,""
+      💾,WebM,表示中の Story を出力。HTTPS か localhost と、VP9・Opus の WebCodecs エンコード対応ブラウザが必要,""
+      ■,停止,処理中の書き出しを中止する,"#video-stop"
+      📝,タイムラインに戻る,元の編集内容に戻る,""
+```
 
 ---
 
@@ -5708,8 +6726,6 @@ library[30]{case,category,note}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。実験・解説とクイズは同じ一覧で切り替え、同時には1つだけ出します。
-
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
 | 分野 | 🫙 槽 | 🚰 弁 | 👀 見るもの |
@@ -5718,10 +6734,6 @@ library[30]{case,category,note}:
 | ☢️ 原子核 | 核種A・核種B・安定核種 | 崩壊 | 核種Bの量 |
 | 🌡️ 熱 | 暖かい部屋・寒い部屋・外気 | 壁・窓 | 寒い部屋の熱 |
 | 🌍 地球 | 大気・表層の海・深海 | 溶け込み・沈み込み | 大気の炭素 |
-
-各実験の下に、横軸の違うグラフが並びます。同じ進行点を比べるときは、進行座標かステップのグラフを使います。図の下の数値は横に送れます。「—」はその値の観測がない条件です。
-
-原稿の TOON で `openings` や `checkpoints` を変えると、📝 Better than Word で再計算できます。計算は FFSS がします。
 
 ## 💊 飲み薬が血の中で増えて減る
 
@@ -5894,7 +6906,19 @@ gather:
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
 | 👆 グラフ下の数値 | 横に送ると、横軸の値が同じ点を条件どうしで比べられる。「—」はその値で観測がない条件 |
 | 🧾 比較表 | 同じ計算ステップの観測値を条件ごとに並べる。総量の誤差欄は出口や移送途中も含めた回路全体の帳尻 |
-| 📝 書き換え | 原稿の TOON で `openings` や `checkpoints` を変える |
+| 📝 書き換え | 原稿の TOON で `openings` や `checkpoints` を変えると、📝 Better than Word で再計算できる。計算は FFSS がする |
+
+⚙️ の「画面デザイン」は1件だけ選び、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。実験・解説とクイズは同じ一覧で切り替え、同時には1つだけ出します。
+
+```toon
+blocks[1]:
+  - type: gallery
+    label: 画面デザイン
+    items[3]{art,title,note}:
+      🔣,標準アイコン,条件が先
+      🔤,テキスト,観測が先
+      🎛,操作卓,数値・並列表示。広い画面は条件と観測結果を横に、狭い画面は縦に並べる。数値欄は等幅の格子
+```
 
 ## ✍️ 書き方
 
@@ -6200,31 +7224,20 @@ song:
 | 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
-### 全体とトラックの設定（モック）
+### 曲を作る順
 
-説明図です。全体設定と個々のトラックの見た目を区別し、再生は実際の工房で押したときだけ行います。
+カードを押すと、その場所へ移ります。見た目を書かないトラックは、🌐 全体の設定を引き継ぎます。
 
 ```toon
-"ui-mock":
-  title: トラック設定の見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[4]:
-    - kind: select
-      text: 🎨 見た目
-      items[2]: 🌐 全体,トラック
-    - kind: rows
-      items[2]{text,note}:
-        全体,既定の色・書体・大きさ
-        トラック,上書きする設定だけ
-    - kind: buttons
-      items[3]{label,tone}:
-        ▶ 再生,accent
-        ■ 停止,neutral
-        💾 TOON,neutral
-    - kind: text
-      text: 書かない設定は全体から引き継ぐ
-      look: muted
+blocks[1]:
+  - type: gallery
+    label: 曲を作る順
+    items[5]{art,title,note,href}:
+      🎼,曲の土台,キー・BPM・曲順,"#song-key"
+      🎹,音を入れる,鍵盤で鳴らしてトラックに足す,"#song-keys"
+      🎨,見た目,🌐 全体は既定の色・書体・大きさ。トラックは上書きする設定だけ,"#song-pc-bind"
+      ▶️,再生,押したときだけ鳴る。■ で停止,"#song-play"
+      💾,TOON,上の 💾 から書き出す,""
 ```
 
 ## 💡 ヒント
@@ -6374,31 +7387,19 @@ abbr:
 
 候補線と原子間の関係は座標から計算した候補で、結合の確定ではありません。
 
-### 端末内ファイルと外部取得（モック）
+### 端末内ファイルと外部取得
 
-説明図です。ファイルを開く操作と、PDB IDで外部から取り寄せる操作は別です。
+ファイルを開く操作と、PDB ID で外部から取り寄せる操作は別です。カードを押すと、その場所へ移ります。
 
 ```toon
-"ui-mock":
-  title: 分子ビューアの見取り図
-  chrome: window
-  window_title: 操作の見取り図
-  parts[5]:
-    - kind: tabs
-      items[2]: 📂 ファイル,🔎 PDB ID
-      selected: 1
-    - kind: chip
-      text: 端末内のファイル
-    - kind: image
-      art: ⚛️
-      text: 構造プレビュー（概念図）
-    - kind: buttons
-      items[2]{label,tone}:
-        📏 計測,accent
-        🔗 候補線,neutral
-    - kind: text
-      text: 候補線は結合の確定ではない
-      look: muted
+blocks[1]:
+  - type: gallery
+    label: 構造を開いて調べる
+    items[4]{art,title,note,href}:
+      📂,ファイル,端末の中だけで読む（上の 📂 から）,""
+      🔎,PDB ID,⬇️ RCSB で外部から取り寄せる,"#molecule-id"
+      📏,計測,原子の距離を図と表に,"#molecule-measure"
+      🔗,候補線,結合の確定ではない,"#molecule-links"
 ```
 
 ## 💡 ヒント
@@ -6613,9 +7614,20 @@ judge:
   drop: "この行は画面のボタンや飾りである"
 ```
 
-テキストと HTML は、置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。画像と PDF は、メモリの観測値が4 GiB未満または取得できない端末では読み取りを始めません。判定していない行の TOON スコアは null です。 TOON の `source_index` は同じ記録内の `entries` の0始まりの位置で、選択中の資料を示します。資料がなければ null です。 PDF の途中で読み取りが失敗したときは、完了したページの文字を残します。ページの `read` は成功が true、失敗が false、未実行が null です。
-
-質問の根拠検索では、選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。記事の存在や検索順位は命題の正しさを証明しません。平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。TOON の `research` に質問、検索概念、観点、取得結果と出典を記録します。資料の行の keep/drop スコアは本文らしさの判定であり、事実の確率ではありません。
+```toon
+blocks[2]:
+  - type: notice
+    tone: warn
+    title: 事実の確率ではありません
+    text: 記事の存在や検索順位は命題の正しさを証明しません。資料の行の keep/drop スコアは、本文らしさの判定です。
+  - type: accordion
+    one: true
+    items[4]{text,note}:
+      📎 テキスト・HTML,置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。
+      🖼️ 画像・PDF,"画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。\n\n⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。メモリの観測値が4 GiB未満または取得できない端末では、画像と PDF の読み取りを始めません。\n\nPDF の途中で読み取りが失敗したときは、完了したページの文字を残します。"
+      🔎 根拠の集め方,"選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。\n\n平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。"
+      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は同じ記録内の entries の0始まりの位置で、選択中の資料を示します（資料がなければ null）。ページの read は成功が true、失敗が false、未実行が null です。\n\nresearch に質問、検索概念、観点、取得結果と出典を記録します。"
+```
 
 ## ❓ 使い方
 
@@ -6632,53 +7644,33 @@ judge:
 | 📜 TOON にする | 種類・名前・時刻・寸法・切り取りと、PDF ではページごとの文字レイヤーを TOON で出す（画像そのものは入れない） |
 | ⚖️ 資料の行を判定 | 押したときだけ読む。テキストと HTML は行を判定し、画像と PDF はモデルが書き写してから行を判定する |
 
-### 根拠検索と行の判定（モック）
+### 根拠検索と行の判定
 
-説明図です。検索の送信と端末内の判定は別の操作です。候補や結果は例示であり、実際の検索結果ではありません。
+検索の送信と端末内の判定は別の操作です。行を押すと、その場所へ移ります。
 
 ```toon
-frames:
-  title: 根拠を探す・資料を判定する
-  guide: true
-  frames[2]:
-    - label: 概念候補を選ぶ
-      "ui-mock":
-        title: 選んだ概念だけ検索
-        chrome: window
-        window_title: 操作の見取り図
-        parts[4]:
-          - kind: field
-            label: 質問
-            text: 資料Aと資料Bの違い
-          - kind: rows
-            items[3]{text,note}:
-              比較対象,選択
-              適用条件,選択
-              別の候補,未選択
-          - kind: buttons
-            items[1]{label,tone}:
-              🔎 根拠を探す,accent
-          - kind: text
-            text: MCP検索は外部通信
-            look: muted
-      note: 取得した出典と未取得を区別します。
-    - label: 行を判定する
-      "ui-mock":
-        title: 端末内の判定
-        chrome: window
-        window_title: 操作の見取り図
-        parts[3]:
-          - kind: rows
-            items[2]{text,note}:
-              資料A,読み取り済み
-              資料B,未判定
-          - kind: buttons
-            items[1]{label,tone}:
-              ⚖️ 資料の行を判定,accent
-          - kind: text
-            text: 取り消し・失敗・未実行は完了と区別
-            look: muted
-      note: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。
+blocks[1]:
+  - type: tabs
+    look: segments
+    tabs[2]:
+      - label: 🔎 根拠を探す
+        blocks[2]:
+          - type: list
+            items[3]{icon,text,note,href}:
+              ✍️,質問を書く,"","#search-text"
+              🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
+              🔎,根拠を探す,外部通信（MCP）,"#search-evidence"
+          - type: notice
+            text: 取得した出典と未取得を区別します。
+      - label: ⚖️ 行を判定する
+        blocks[2]:
+          - type: list
+            items[3]{icon,text,note,href}:
+              📎,資料を置く,"","#search-place"
+              ⚖️,資料の行を判定,押したときだけ,"#search-accuracy"
+              📜,TOON にする,"","#search-toon-button"
+          - type: notice
+            text: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。取り消し・失敗・未実行は完了と区別します。
 ```
 
 ## 💡 ヒント
@@ -6696,7 +7688,7 @@ hints[5]{target,title,text}:
 
 # 🪞 セルフ正直工房
 
-このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく表です。既知の不具合・できなかったこと・客観指標も、下の表と公開 JSON です。
+このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく行の一覧と表です。既知の不具合・できなかったこと・客観指標も、下の数値のタイルと公開 JSON です。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
 

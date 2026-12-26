@@ -1663,6 +1663,14 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                     expect(frame).to_have_count(1)
                     expect(frame).to_have_attribute("data-ready", "1", timeout=30000)
                     row["frame_ready"] = True
+                # The view marker means its script ran, not that the asynchronous
+                # Plotly mesh render finished. Observe the same real ready state
+                # as the dedicated model test before sampling animation frames.
+                if name == "model-studio":
+                    expect(view.locator("#model-status")).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+                    expect(view.locator("#model-apply")).to_be_enabled(timeout=30000)
+                    assert view.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
+                    row["model_render_ready"] = True
                 observation = view_audit_checkpoint(page, "body > section[data-ui-view]", name,
                     ready_attribute="data-ui-view-ran", scroll_selectors=[".ui-math-scroll", "[data-ui-design-region]"])
                 row["observation"] = observation

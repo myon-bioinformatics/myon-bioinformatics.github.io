@@ -1,0 +1,84 @@
+"""🧰 #867: local bugs and brittle text replacements in tools/rich_markdown.py, each fixed without changing what the site draws today."""
+from types import SimpleNamespace
+
+import markdown as md
+import pysaiyanweboo as ui
+import pytest
+
+from scripts.cli_support import rich_markdown as RICH
+
+GATHER = "```toon\ngather:\n  kind: ffss\n```\n"
+
+
+def test_a_gather_fence_shown_in_a_longer_example_stays_and_a_used_one_still_leaves():
+    shown = "````markdown\n" + GATHER + "````\n"
+    text = "intro\n\n" + shown + "\n" + GATHER + "after\n"
+    assert RICH.picked_out(text, "simulation") == "intro\n\n" + shown + "\nafter\n"
+    assert RICH.picked_out("a\n\n" + GATHER + "b\n", "simulation") == "a\n\nb\n"
+    assert RICH.picked_out(text, "motion") == text
+
+
+def test_a_note_title_becomes_h2_but_an_h1_in_an_example_or_comment_stays():
+    markup = ('<h1 id="top">Note</h1>\n<pre><code class="language-html">&lt;h1&gt;x&lt;/h1&gt;\n<h1>raw</h1>\n</code></pre>\n'
+              '<!-- <h1>comment</h1> -->\n<code><h1>inline</h1></code>\n<script type="text/plain"><h1>s</h1></script>\n'
+              '<h1 class="again">Second</h1></h1>')
+    assert RICH._without_note_title(markup) == markup.replace('<h1 id="top">Note</h1>', '<h2 id="top">Note</h2>').replace(
+        '<h1 class="again">Second</h1></h1>', '<h2 class="again">Second</h2></h2>')
+
+
+def test_the_simulation_library_notes_keep_their_titles_as_h2():
+    library = RICH.simulation_library_html()
+    assert "<h1" not in library and library.count("<h2") >= len(RICH.simulation_entries())
+
+
+def test_the_footnote_styles_survive_an_upstream_spacing_change_and_a_sheet_without_them():
+    fragment = RICH.render_fragment("脚注つき[^1]\n\n[^1]: 補足\n", build_time={})
+    today = RICH.notation_css(fragment, md)
+    assert today.startswith(".footnotes {")
+    spaced = SimpleNamespace(default_stylesheet=lambda: md.default_stylesheet().replace(".footnotes {", ".footnotes{"))
+    assert RICH.notation_css(fragment, spaced).startswith(".footnotes{")
+    assert RICH.notation_css(fragment, SimpleNamespace(default_stylesheet=lambda: "body {}")) == RICH.FOOTNOTE_THEME_CSS
+
+
+def test_a_saved_text_file_is_named_as_a_file_name_any_system_takes():
+    assert RICH.saved("markdown", '# a/b:c*d?"e<f>g|h\n\nbody\n', None)["name"] == "a b c d e f g h.md"
+    assert RICH.saved("txt", "# ../secret\n\nbody\n", None)["name"] == ".. secret.txt"
+    assert RICH.saved("base64", "# ///\n\nbody\n", None)["name"] == "文書.md.b64"
+    assert RICH.saved("markdown", "# Title with spaces\n\nbody\n", None)["name"] == "Title with spaces.md"
+    assert RICH.saved("markdown", "# 目次の確認\n\nbody\n", None)["name"] == "目次の確認.md"
+
+
+def test_a_japanese_help_says_its_language_whatever_the_attribute_order():
+    markup = ('<button class="ui-button" type="button" data-chrome-help="manual">❓ 使い方</button>'
+              '<dialog class="ui-sheet" id="k-manual" data-ui-sheet></dialog><button type="button">✖️</button>')
+    marked = RICH._in_japanese(markup, "k-manual")
+    assert marked.count('lang="ja"') == 2 and '<dialog class="ui-sheet" id="k-manual" lang="ja"' in marked
+    assert '<button type="button">✖️</button>' in marked
+    assert RICH._in_japanese(marked, "k-manual") == marked   # already said: not said twice
+    # as PySaiyanWeBoo writes it today, lang goes where the earlier replacement put it
+    today = '<button type="button" class="ui-button">❓</button><dialog class="ui-sheet" id="k-manual">'
+    assert RICH._in_japanese(today, "k-manual") == (
+        '<button type="button" lang="ja" class="ui-button">❓</button><dialog class="ui-sheet" id="k-manual" lang="ja">')
+
+
+def test_every_manuscript_help_is_unchanged_and_a_manual_carries_its_notation_styles():
+    for tool in ("better-than-word", "pdf-studio", "slide-studio", "simulation", "motion", "molecule"):
+        _, parts = RICH.help_parts(ui, RICH.read(f"docs/site.md#{tool}"), tool)
+        for part in parts:
+            assert part["html"].startswith('<button type="button" lang="ja" '), tool
+    styled = RICH.help_parts(ui, "# t\n\n## ❓ 使い方\n\n> [!NOTE]\n> 確認します。\n\n脚注[^a]。\n\n[^a]: 注です。\n", "x")[1][0]
+    assert ".markdown-alert" in styled["css"] and ".footnotes" in styled["css"]
+
+
+def test_the_mock_stylesheet_leaves_the_manual_only_as_its_own_style_element():
+    import ascii_artist as aa
+
+    embedded = "<style>" + aa.figure_css("ui-mock") + "</style>"
+    sketch = "# t\n\n## ❓ 使い方\n\n```toon\nui-mock:\n  title: 案\n  parts[1]{kind,text}:\n    text,保存\n```\n"
+    assert embedded in RICH.render_fragment(sketch, build_time={})
+    manual = RICH.help_parts(ui, sketch, "x")[1][0]
+    assert embedded not in manual["html"] and aa.figure_css("ui-mock") in manual["css"]
+    shown = "## ❓ 使い方\n\n```html\n" + embedded + "\n```\n"
+    fragment = RICH.render_fragment(shown.split("\n", 1)[1], build_time={}).strip()
+    if embedded in fragment:   # the example shows the text escaped, so nothing to move
+        pytest.fail("a code example kept a raw style element")

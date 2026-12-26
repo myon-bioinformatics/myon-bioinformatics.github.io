@@ -835,6 +835,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
         'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
+        *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').rglob('*.md'))),        # 🪞 every manuscript the honesty page counts TOON fences in (its 見本以外 column)
         'pipelines/pages-browser-modules.toml',                                                # 📜 which modules' OSS the side's 🚪 lists
     ):
         directory = (root / relative).parent

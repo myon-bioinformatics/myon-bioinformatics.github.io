@@ -2434,10 +2434,9 @@ def _school_variant(name):
         pick = random.Random(int(name.rsplit("-", 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|日本語　🧬'
         line = "".join(pick.choice(pool) for _ in range(pick.randint(1, 60))).strip() or "x"
-        quoted = W._toon.dump_toon({"k": line})[3:].removesuffix("\n")
-        first = re.search(r"^( *)lines\[(\d+)\]:\n\1  - .*$", SCHOOL_TEXT, re.M)
-        indent, count = first[1], int(first[2])
-        text = SCHOOL_TEXT.replace(first[0], f"{indent}lines[{count + 1}]:\n{indent}  - {quoted}" + first[0][first[0].index("\n"):], 1)
+        quoted = W._toon.dump_toon({"k": [line]}).removeprefix("k[1]: ").removesuffix("\n")
+        first = re.search(r"^( *)lines\[(\d+)\]: ", SCHOOL_TEXT, re.M)
+        text = SCHOOL_TEXT.replace(first[0], f"{first[1]}lines[{int(first[2]) + 1}]: {quoted},", 1)
         return text, line
     gym = sections[1].replace("## 校庭", "## 体育館").replace("\n  id: yard\n", "\n  id: gym\n").replace("\n  label: 校庭\n", "\n  label: 体育館\n")
     gym = re.sub(r"(- id: |if_item: |\n {6}- id: )(?!gym)([a-z-]+)", lambda m: m[1] + "gym-" + m[2], gym)
@@ -2545,7 +2544,7 @@ def _nagoya_variant(name):
     floors, parts = sections[:2], sections[2:]
     if name.startswith("random-fame-seed-"):                       # 🎲 a deed's fame, read back as written
         fame = random.Random(int(name.rsplit("-", 1)[1])).randint(1, 999)
-        return NAGOYA_TEXT.replace("fame: 15\n      npc_id: nagoya-npc-craftsman", f"fame: {fame}\n      npc_id: nagoya-npc-craftsman", 1), fame
+        return NAGOYA_TEXT.replace(",15,nagoya-npc-craftsman,", f",{fame},nagoya-npc-craftsman,", 1), fame
     npcs = next(part for part in parts if "\n  npcs:\n" in part)
     return {
         "as-written": NAGOYA_TEXT,
@@ -2557,8 +2556,8 @@ def _nagoya_variant(name):
         "part-not-a-game": NAGOYA_TEXT + "\n## 名前\n\n```toon\nnames:\n  style: dots\n```\n",
         "world-as-a-part": NAGOYA_TEXT + "\n## もう1つ\n\n```toon\nworld:\n  id: nagoya\n```\n",
         "rpg-only": head + "".join(parts),
-        "deed-for-nobody": NAGOYA_TEXT.replace("npc_id: nagoya-npc-craftsman", "npc_id: nagoya-npc-nobody", 1),
-        "map-spot-twice": NAGOYA_TEXT.replace("    - id: nagoya-meieki-sky\n", "    - id: nagoya-station\n", 1),
+        "deed-for-nobody": NAGOYA_TEXT.replace(",15,nagoya-npc-craftsman,", ",15,nagoya-npc-nobody,", 1),
+        "map-spot-twice": NAGOYA_TEXT.replace("    nagoya-meieki-sky,", "    nagoya-station,", 1),
     }[name], None
 
 
@@ -2582,6 +2581,55 @@ def test_nagoya_manuscript_variants_are_a_world_or_refused(name):
         assert next(deed["fame"] for deed in world["rpg"]["deeds"] if deed["id"] == "clean-trash") == fame
         assert world["floors"] == written["floors"]
     assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["名古屋の文化"]   # 🏫 the blackboard topic, not a copy
+
+
+@pytest.mark.parametrize("cell", ["count", "group", "needed"])
+def test_an_empty_cell_of_a_manuscript_table_is_a_field_left_out(cell):
+    row = re.search(r"^    nagoya-drop-toast,(.*),(gourmet|drop),(.*)$", NAGOYA_TEXT, re.M)[0]
+    if cell == "needed":                                            # a spot has to have a label
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(NAGOYA_TEXT.replace(row, row.replace("名物小倉トースト", '""', 1), 1)))
+        return
+    spots = {spot["id"]: spot for spot in W.world_manuscript(NAGOYA_TEXT)["floors"][0]["spots"]}
+    assert "" not in {value for spot in spots.values() for value in spot.values() if isinstance(value, str)}
+    assert "mark" not in spots["nagoya-station"] and "item" not in spots["nagoya-station"]
+    assert set(spots["nagoya-drop-toast"]["item"]) == {"emoji", "label", "body"}
+    if cell == "group":                                             # item{emoji,label,body}: every cell empty, so there is no item
+        head, *item = row.rsplit(",", 3)
+        assert len(item) == 3
+        bare = W.world_manuscript(NAGOYA_TEXT.replace(row, head + ',"","",""', 1))["floors"][0]["spots"]
+        assert "item" not in next(spot for spot in bare if spot["id"] == "nagoya-drop-toast")
+        return
+    quests = {quest["id"]: quest for quest in W.manuscript_world("nagoya")["rpg"]["quests"]}
+    assert "count" not in quests["q-talk-ryuji"] and quests["q-fame-starter"]["count"] == 20
+
+
+def test_a_world_without_one_of_its_fields_is_a_world_or_refused():
+    """🕳️ Any one kind of field left out (of the first row that has it): still a world, or a ValueError, never another error."""
+    tried = set()
+
+    def fields(value, kind=()):
+        by_id = kind == ("tools",) or len(kind) == 2 and kind[1] in ("npcs", "loot", "enemies", "dragons", "synergy")   # rows by their id
+        for key, cell in list(value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()):
+            keyed = by_id or isinstance(value, list)
+            yield from fields(cell, (*kind, "*" if keyed else key))
+            if not keyed and (*kind, key) not in tried:
+                tried.add((*kind, key))
+                yield value, key
+
+    for name in ("world", "school", "nagoya", "overworld", "cities"):   # the largest last: only what the others do not have
+        spec = W.example_data(name)
+        for row, key in fields(spec):
+            kept = dict(row)
+            del row[key]
+            try:
+                W.world_validate(spec)
+            except ValueError:
+                pass
+            row.clear()
+            row.update(kept)
+        assert spec == W.example_data(name)
+    assert {("rpg", "synergy", "*", "skill", "label"), ("rpg", "npcs", "*", "help", "deed_id"), ("floors", "*", "place", "points")} <= tried
 
 
 def test_the_nagoya_example_is_its_manuscript():
@@ -2658,7 +2706,7 @@ def _village_variant(name):
         "land-extra-key": VILLAGE_TEXT.replace("theme: forest\n", "theme: forest\n    size: 3\n", 1),
         "part-twice": VILLAGE_TEXT + "\n" + parts[0],
         "unknown-quiz-topic": VILLAGE_TEXT.replace("quizzes: 村の研究室", "quizzes: 海底の研究室", 1),
-        "spot-twice": VILLAGE_TEXT.replace("    - id: forest-landmark\n", "    - id: forest-town\n", 1),
+        "spot-twice": VILLAGE_TEXT.replace("    forest-landmark,", "    forest-town,", 1),
         "lands-only": head + "".join(floors[:6]),
     }[name], None
 

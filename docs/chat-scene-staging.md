@@ -4,20 +4,17 @@
 
 ## 演出名 → 起きること
 
-**dim_others**
-: 話していないキャラの立ち絵を、半分の明るさにする（`opacity: .5`）。話している人だけが通常の明るさで残る。
-
-**darken_others**
-: 話していないキャラの立ち絵の明るさだけを半分に落とす。色味は残る（`filter: brightness(.5)`）。
-
-**gray_others**
-: 話していないキャラの立ち絵を白黒にする（`filter: grayscale(1)`）。
-
-**bubble_left**
-: 吹き出しを左に寄せる。相手側の発言に使う（チャットの `ui-chat-bot` と同じ見た目）。
-
-**bubble_right**
-: 吹き出しを右に寄せる。自分側の発言に使う（チャットの `ui-chat-you` と同じ見た目）。
+```toon
+blocks[1]:
+  - type: gallery
+    label: 演出名 5
+    items[5]{art,title,note}:
+      🌗,dim_others,話していないキャラの立ち絵を、半分の明るさにする（opacity: .5）。話している人だけが通常の明るさで残る。
+      🌑,darken_others,話していないキャラの立ち絵の明るさだけを半分に落とす。色味は残る（filter: brightness(.5)）。
+      🩶,gray_others,話していないキャラの立ち絵を白黒にする（filter: grayscale(1)）。
+      👈,bubble_left,吹き出しを左に寄せる。相手側の発言に使う（チャットの ui-chat-bot と同じ見た目）。
+      👉,bubble_right,吹き出しを右に寄せる。自分側の発言に使う（チャットの ui-chat-you と同じ見た目）。
+```
 
 ## 例: dim_others（話しているのはミナ）
 
@@ -39,10 +36,14 @@
 
 そのときの吹き出し（ミナの発言は `bubble_left`、あなたの返事は `bubble_right`）:
 
-<div class="ui-chat">
-<div class="ui-chat-msg ui-chat-bot"><strong>ミナ</strong>: 次の確認は、ファイルがあるかどうかだけで進めます。</div>
-<div class="ui-chat-msg ui-chat-you">了解。足りないときだけ呼んでください。</div>
-</div>
+```toon
+blocks[1]:
+  - type: bubbles
+    items[2]{who,side,text}:
+      ミナ,left,次の確認は、ファイルがあるかどうかだけで進めます。
+      あなた,right,了解。足りないときだけ呼んでください。
+```
 
 - 暗くするのは CSS の `opacity` と `filter` だけ。アニメーションや `transition` は使わず、静止した状態を並べています。
-- 上の吹き出しは、このサイトのチャット欄と同じクラス（`ui-chat-msg` / `ui-chat-bot` / `ui-chat-you`）を使っています。
+- 立ち絵の札は、このサイトのチャット欄と同じクラス（`ui-chat-msg` / `ui-chat-bot`）です。
+- 吹き出しは `blocks` の `bubbles` で、`side` の `left` が `bubble_left`、`right` が `bubble_right` です。
