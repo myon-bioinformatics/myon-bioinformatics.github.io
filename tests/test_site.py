@@ -2710,7 +2710,10 @@ def test_chat_in_chromium_deferred_route_discards_previous_chrome_choices(previo
             page.route("**/" + address, lambda route: held.append(route))
             page.evaluate("location.hash='better-than-word'")
             page.wait_for_function("document.documentElement.dataset.uiViewLoading === 'better-than-word'")
-            sync_api.expect(page.locator('#better-than-word [data-ui-view-wait]')).to_be_visible()
+            # 🎞️ #841: while the deferred view is fetched, the view that was shown stays (dimmed, inert) instead of ⏳ on the dark page
+            sync_api.expect(page.locator('#better-than-word [data-ui-view-wait]')).to_be_hidden()
+            sync_api.expect(page.locator(f'#{route}[data-route-hold]')).to_be_visible()
+            sync_api.expect(page.locator(f'#{route}')).to_have_attribute('aria-busy', 'true')
             sync_api.expect(page.locator("#better-than-word")).to_have_attribute("aria-busy", "true")
             assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
             assert not library.evaluate("e=>e.open")
