@@ -3234,7 +3234,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
 
     def written(views):
         text = honesty.manuscript(report, gains, sorted(unsupported),
-                                  {'all': len(cards), 'manuscript': alone},
+                                  {'all': len(cards), 'manuscript': alone}, dump=rich._toon().dump_toon,
                                   context=[(kind, needs[kind]) for kind in needs if kind in context],
                                   used=dict(used), observed=observed, views=views)
         fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
