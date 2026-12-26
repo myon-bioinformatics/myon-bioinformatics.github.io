@@ -2963,6 +2963,54 @@ def _honesty_toon_kinds(text: str) -> Counter:
     return counts
 
 
+def _honesty_view_body(shell: str, name: str, output: Path, payload: dict[str, bytes]) -> str | None:
+    """🧰 The published markup of one ``#name`` view: a ``<template>``, the 🪶 file it names, or 🏠 the home view's own body.
+    A checklist inside the view also closes a ``<section>``, so the view ends at its own ``</template></section>``."""
+    found = re.search(rf'<section id="{re.escape(name)}"[^>]*\bdata-ui-view\b[^>]*>', shell)
+    if not found:
+        return None
+    start = found.end()
+    if shell.startswith('<template', start):
+        held = re.match(r'<template(?: data-src="([^"]*)")?>(.*?)</template>', shell[start:], re.S)
+        if not held:
+            return None
+        if held[1]:
+            address = posixpath.normpath(posixpath.join(posixpath.dirname(SHELL_PAGE), html.unescape(held[1])))
+            data = payload.get(address)
+            if data is None:
+                path = output / address
+                data = path.read_bytes() if path.is_file() else b''
+            return data.decode('utf-8')
+        return held[2]
+    depth, at = 1, start
+    for tag in re.finditer(r'</?section\b[^>]*>', shell[start:]):
+        depth += -1 if tag[0].startswith('</') else 1
+        if depth == 0:
+            return shell[start:start + tag.start()]
+        at = tag.end()
+    return shell[start:]
+
+
+def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty) -> list[dict]:
+    """🪞 Each ``#name`` view of the screen, measured with ``honesty.stretch``: a 🪶 deferred view from the file ``payload``
+    already holds, a framed view from its ``srcdoc`` (``stretch`` reads that). 🪞 The honesty view is still the manuscript
+    before this build's write-up is put in, so it is marked ``partial``."""
+    titles = {tool['id']: tool['title'] for tool in _front_module().portal_tools()}
+    titles.setdefault('home', '🧰 Tools')
+    views = []
+    for found in re.finditer(r'<section id="([\w-]+)"[^>]*\bdata-ui-view\b', shell):
+        name = found[1]
+        body = _honesty_view_body(shell, name, output, payload)
+        if body is None:
+            continue
+        views.append({'id': name, 'title': titles.get(name, name),
+                      'deferred': bool(re.search(
+                          rf'<section id="{re.escape(name)}"[^>]*\bdata-ui-view\b[^>]*><template data-src="', shell)),
+                      'partial': name == 'honesty', 'unbuilt': '⏸' in body[:500],
+                      **honesty.stretch(body)})
+    return views
+
+
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     """🪞 セルフ正直工房's page with what this build measured (scripts/honesty.py) in place of its one line that says so: the
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
@@ -3015,15 +3063,33 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         raise ValueError('handbook TOON count exceeds the manuscript count')
     observed_path = ROOT / 'api/honesty.json'
     observed = json.loads(observed_path.read_text(encoding='utf-8')) if observed_path.is_file() else None
-    text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
-                              {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context],
-                              used=dict(used), observed=observed)
-    fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
-    css = market.fragment_css(fragment, ascii_artist=aa)
-    page = page.replace(HONESTY_SLOT, fragment, 1)
-    page = page if not css or css in page else page.replace('</head>', f'<style>{css}</style></head>', 1)
+    report, gains = honesty.measure(files), honesty.gain(drawn)
+    views = _honesty_views(page, output, payload, honesty)
+    keys = ('h2', 'h3', 'p', 'tr', 'details', 'text', 'bytes')
+
+    def written(views):
+        text = honesty.manuscript(report, gains, sorted(unsupported),
+                                  {'all': len(cards), 'manuscript': alone},
+                                  context=[(kind, needs[kind]) for kind in needs if kind in context],
+                                  used=dict(used), observed=observed, views=views)
+        fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
+        css = market.fragment_css(fragment, ascii_artist=aa)
+        filled = page.replace(HONESTY_SLOT, fragment, 1)
+        return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
+
+    filled = page
+    for _ in range(3):                                         # 🪞 the honesty view grows by what it writes about itself
+        filled = written(views)
+        measured = honesty.stretch(_honesty_view_body(filled, 'honesty', output, payload) or '')
+        current = next(view for view in views if view['id'] == 'honesty')
+        if not current.get('partial') and all(current[key] == measured[key] for key in keys):
+            break
+        current.update(measured)
+        current['partial'] = False
+    else:
+        filled = written(views)
     import pysaiyanweboo as ui
-    return ui.stamp_page_size(page).encode('utf-8')                      # 📦 the screen grew by what it says about itself
+    return ui.stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:

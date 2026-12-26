@@ -36,6 +36,16 @@ def test_measure_counts_what_the_files_say_and_nothing_else():
     assert [page['path'] for page in with_piece['pages']] == ['index.html', 'tools/index.html']
     assert (with_piece['passed'], with_piece['checked']) == (report['passed'], report['checked'])
     assert with_piece['kinds']['html'] == report['kinds']['html'] + len(piece['tools/views/a.html'])
+    assert honesty.stretch(GOOD)['h1'] == 1 and honesty.stretch(GOOD)['text'] == len('十文字以上のタイトルです見出し')
+    long = '<h1>題</h1>' + '<h2>節</h2><p>本文</p>' * 12 + '<table>' + '<tr><td>行</td></tr>' * 40 + '</table>'
+    counted = honesty.stretch(long + '<script>document.write("<h2>x</h2>")</script>')
+    assert (counted['h2'], counted['p'], counted['tr'], counted['text']) == (12, 12, 40, len('題') + 12 * len('節本文') + 40)
+    framed = honesty.stretch('<iframe srcdoc="&lt;h1&gt;枠&lt;/h1&gt;&lt;h2&gt;中&lt;/h2&gt;&lt;p&gt;本文&lt;/p&gt;"></iframe>')
+    assert (framed['iframe'], framed['h1'], framed['h2'], framed['p'], framed['text']) == (1, 1, 1, 1, len('枠中本文'))
+    assert honesty.tall(counted) == ['見出し（h2・h3）が 12 以上', '表の行が 40 以上']
+    assert '開くまで別ファイルを取る' in honesty.reflect({**counted, 'deferred': True})
+    assert honesty.reflect({**honesty.stretch(GOOD), 'unbuilt': True}) == 'このビルドでは作っていない'
+    assert honesty.reflect(honesty.stretch(GOOD)) == '測った範囲では、重さも縦の長さも線を越えていない'
 
 
 def test_gain_ranks_kinds_by_how_much_one_character_became():
@@ -68,6 +78,16 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     counted = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, used={'hints': 18})
     assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 | 見本以外 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n' in counted
     assert '| `hints` | 1 | 100 | 150 | 1.5 | 18 |' in counted and '| `bar` | 1 | 10 | 1,000 | 100.0 | 0 |' in counted
+    assert '## 🪞 サブページ' not in text and '## 📐 縦の長さ' not in text          # 🪞 asked for only with ``views``
+    views = [{**honesty.stretch(GOOD), 'id': 'short', 'title': '短い画面'},
+             {**honesty.stretch('<h1>題</h1>' + '<h2>節</h2><p>' + '文' * 4000 + '</p>'),
+              'id': 'long', 'title': '長い|画面', 'deferred': True, 'partial': True}]
+    noted = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, views=views)
+    assert '## 🪞 サブページ' in noted and '## 📐 縦の長さ' in noted
+    assert '| 短い画面 |' in noted and '- 短い画面: 測った範囲では、重さも縦の長さも線を越えていない。' in noted
+    assert '| 長い\\|画面 |' in noted and '- 長い\\|画面: 測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上。' in noted
+    assert '- 長い\\|画面: 見出し 1、段落 1、表の行 0、details 0、本文 4,002 字。本文が 4,000 字以上。' in noted
+    assert 'いちばん縦に長い画面は 長い\\|画面 です' in noted
     assert '## 🩹 既知の不具合' in text and '公開の観測 JSON がまだありません' in text
     observed = {'generatedAt': '2026-12-26T00:00:00Z',
                 'totals': {'openIssues': 2, 'labeled': 1, 'openPulls': 1, 'staleIssues14': 1, 'staleIssues30': 0,
