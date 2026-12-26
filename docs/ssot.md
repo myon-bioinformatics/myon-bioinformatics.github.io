@@ -9,6 +9,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Front-page introduction (EN / JA) | [site.md](site.md) (EN, first section), [intro.ja.md](intro.ja.md) (JA) | Edit the two Markdown versions together. The README links here rather than keeping another copy. |
 | Person / skills / career | the 🧑‍💻 Profile TOON table in [site.md](site.md) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads `profile.json`, so its URL and shape stay |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
+| Honesty observation | `api/honesty.json` | Generated GitHub observation for 🪞 セルフ正直工房: open issues, `bug` / `limitation`, stale issues and PRs, recent CI failures, tests folders, code-scanning counts; do not hand-edit |
 | Portfolio curation | the 📦 Projects TOON table in [site.md](site.md) → `projects.json` (generated) | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
 | Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |
 
@@ -90,6 +91,7 @@ A repository's own agent rules are its 🎯 section, written in the parent; no l
 
 ```text
 GitHub API ──> api/repos.json
+           └─> api/honesty.json
                     │
 projects.json ──────┼──> Portfolio / profile README / MCP / other consumers
 profile.json ───────┤

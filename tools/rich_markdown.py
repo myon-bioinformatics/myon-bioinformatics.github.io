@@ -71,9 +71,9 @@ PREVIEW_DOCUMENT = (
 )
 
 FIELD_CSS = """
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere}
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
 /* 📏 every field spans the same three rows (name, its URN, the box): a URN on two lines moves no box beside it, nor 入力をクリア (#808 #810) */
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
@@ -108,6 +108,8 @@ DOCUMENT_CARD_CSS = """
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
 #rich-markdown-panel{min-width:0;max-width:72rem;margin:auto;padding:16px}
+.ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}
 #rich-markdown-panel *{box-sizing:border-box}
 #rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-document-gap,16px);align-items:start}
 #rich-markdown-workspace>*{min-width:0}
@@ -817,7 +819,7 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "cli_args.py", "markdown.py"),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "pswlib/html.py")}
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py")}
 
 
 def room_bundles(sources, own):
@@ -1204,7 +1206,7 @@ def opened_text(name, text):
 
 def exchange_tex(source):
     """Read the supplied TeX only after Ironmate validates the presentation."""
-    from pswlib.mathml import mathml_exchange
+    from ironlib.mathml import mathml_exchange
 
     return mathml_exchange(source)[1]
 
@@ -1937,9 +1939,12 @@ preview.addEventListener('load', () => {
       const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
       button.textContent=(index+1)+"頁"+(heading?" "+heading:"");
       button.dataset.pdfPage=section.id;
-      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808)
-      button.addEventListener("click",()=>{const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
-        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});});
+      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808 #832)
+      button.addEventListener("click",event=>{event.preventDefault();
+        const hostX=window.scrollX, hostY=window.scrollY;
+        const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
+        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});
+        window.scrollTo(hostX, hostY);});
       li.append(button);return li;
     }));
   }
@@ -2040,9 +2045,12 @@ def pdf_panel(ui):
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
-                         id="pdf-studio-case") +
+                         id="pdf-studio-case")
+        + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
+        + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
         '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。各様式の第1頁では抽出した横書き文字を表示します。回転文字・第2頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
+        '</details>'
     )
     form = (
         document_field_form(fields, scope="pdf-studio", state="open hidden")
@@ -2062,9 +2070,9 @@ def pdf_panel(ui):
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
     )
     preview_region = (
-        '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
+        '<p id="pdf-studio-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
         f'<h2{ui.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
-        '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
+        '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
         '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
@@ -2079,7 +2087,8 @@ def pdf_panel(ui):
     }) + '</div>'
     body = (
         f'<main id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
-        + region_html(layout["page"], {"library": library + design["chooser"], "workspace": workspace, "original": original})
+        '<p class="ui-studio-lead">様式を選び、記入してプレビューする。</p>'
+        + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
         + ui.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]
@@ -2096,7 +2105,9 @@ def pdf_panel(ui):
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
-                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px}"
+                              ".ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
+                              ".ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}"
+                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
@@ -2114,7 +2125,9 @@ def _room_paths():
     drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
                     for path in drawing_paths if path.is_relative_to(drawing_root)}
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "interactive_preview.py", "render_market.py")},
+            # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
+            **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
             "cli_args.py": importlib.util.find_spec("cli_args").origin,
@@ -2241,7 +2254,7 @@ def panel(ui):
         + '</details>'
     )
     preview_region = (
-        '<div id="rich-markdown-preview" data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        '<div id="rich-markdown-preview" class="ui-studio-output" data-ui-studio-output data-ui-design-region="preview" data-ui-design-live><p id="rich-markdown-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
@@ -2262,7 +2275,7 @@ def panel(ui):
     body = (
         f'<main id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
-            "library": picker + library_form + design["chooser"], "workspace": workspace, "inspector": inspector,
+            "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + library_form, "workspace": workspace, "inspector": inspector,
             "conversion": conversion, "equation": equation_exchange, "providers": providers,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'

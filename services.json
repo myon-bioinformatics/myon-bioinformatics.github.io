@@ -24,6 +24,10 @@
       "repositoryCatalog": {
         "kind": "static-data",
         "url": "https://myon-bioinformatics.github.io/api/repos.json"
+      },
+      "honestyObservation": {
+        "kind": "static-data",
+        "url": "https://myon-bioinformatics.github.io/api/honesty.json"
       }
     },
     "projects": {
