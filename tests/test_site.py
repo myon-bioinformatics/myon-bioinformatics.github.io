@@ -3,6 +3,7 @@
 import html
 import importlib.util
 import json
+from collections import Counter
 import os
 import re
 import shutil
@@ -2253,6 +2254,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
                               for name in subdirs + files if fnmatch(name, '*.html'))
     pieces = sorted(name for name in published_html if name.startswith('tools/views/'))   # 🪶 the heavy views, fetched when opened
     assert sorted(set(published_html) - set(pieces)) == ['404.html', 'index.html', PAGES.SHELL_PAGE]   # 🧰 two pages and 🧭 the error page
+    for name in ('index.html', PAGES.SHELL_PAGE):                                             # 🆔 #869: no id is said twice, a view's header declaration included
+        said = Counter(re.findall(r'\sid="([^"]+)"', re.sub(r'<script\b(?![^>]*application/json).*?</script>', '', (SITE / name).read_text(encoding='utf-8'), flags=re.S)))
+        assert not {name: count for name, count in said.items() if count > 1}, name
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
