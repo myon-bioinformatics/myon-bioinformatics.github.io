@@ -3783,7 +3783,8 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     return {
         'as-written': (tools, names),
         'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], names),
-        'translation-added': (tools, [*names, {'tool': 'better-than-word', **extra}]),
+        # 📝 better-than-word has its own names row since #833, so start from the rows without it and add it back
+        'translation-added': (tools, [row for row in names if row['tool'] != 'better-than-word'] + [{'tool': 'better-than-word', **extra}]),
         'no-translations': (tools, []),
         'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired', 'from': ''}], names),
         'tool-missing': (tools[:-2] + tools[-1:], names),
