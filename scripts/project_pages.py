@@ -111,8 +111,7 @@ def worlds_panel(ui) -> dict[str, bytes | str]:
 
 
 def world_page(ui) -> str:
-    shell = load_module('world_shell', 'scripts/world_shell.py')
-    maps = load_module('map_tool', 'scripts/map_tool.py')
+    shell, maps = _sibling('scripts/world_shell.py'), _sibling('scripts/map_tool.py')
     css, js = ('./' + path.removeprefix('tools/') for path in WORLD_ASSETS)       # from tools/ (the screen); ./ : an import specifier needs it
     runtime = {key: _chat().RUNTIME[key] for key in ('wllama', 'model')}
     # Focus may warm the runtime, but only a submitted question may load the model.
@@ -269,7 +268,7 @@ def spell_keys() -> tuple[str, ...]:
     🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
     (``ui-world-rpg:<id>-map``): the one way an adventure travels. The checklists keep their own 📤 JSON."""
-    shell = load_module('world_shell', 'scripts/world_shell.py')
+    shell = _sibling('scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
@@ -523,7 +522,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 def maps_panel(ui) -> str:
     """📍 The map tool, with its manuscript's representative places (docs/site.md#maps)."""
-    return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
+    return _sibling('scripts/map_tool.py').map_document(ui)
 
 
 
@@ -2414,12 +2413,13 @@ def _named(name: str):
     path, _, function = name.rpartition(':')
     if not path:
         return globals()[function]
-    return getattr(_rich() if path == 'tools/rich_markdown.py' else _maker_module(path), function)
+    return getattr(_rich() if path == 'tools/rich_markdown.py' else _sibling(path), function)
 
 
 @functools.cache
-def _maker_module(path: str) -> ModuleType:
-    """A card maker's module, loaded once per build (🔀 sort_wave_lab's three cards share one; 🎧 listen_lab makes its clips once)."""
+def _sibling(path: str) -> ModuleType:
+    """A repository script (a card's maker, 🪐 world_shell, 📍 map_tool), loaded once per build: 🔀 sort_wave_lab's three cards
+    share one, 🎧 listen_lab makes its clips once."""
     return load_module(Path(path).stem, path)
 
 
@@ -2797,7 +2797,7 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[
     """
     front = _front_module()
     tools = {tool['id'] for tool in front.portal_tools()}
-    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)
+    worlds = set(_sibling('scripts/world_shell.py').SPACES)
     nodes = ['front', 'tools', *sorted(tools)]
 
     edges: set[tuple[str, str]] = set()
