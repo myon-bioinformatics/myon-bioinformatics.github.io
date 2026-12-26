@@ -3,6 +3,7 @@
 import html
 import importlib.util
 import json
+from collections import Counter
 import os
 import re
 import shutil
@@ -2082,7 +2083,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert 'wllama' in SITE_READ('docs/site.md#honesty') and 'vendor.lock.json' in SITE_READ('docs/site.md#honesty')
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
-    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views')
+    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html')
+                   if path.parent != SITE / 'tools/views' and path.name != '404.html')   # 🧭 the error page is weighed, not checked
     assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
     for path in pages:                                                     # every published page is weighed and checked
         assert f'<code>{path}</code>' in panel, path
@@ -2090,6 +2092,11 @@ def test_the_honesty_page_says_what_this_build_measured():
     site = PAGES._site_url().rstrip('/') + '/'
     assert (SITE / 'robots.txt').read_text(encoding='utf-8') == f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'
     assert re.findall(r'<loc>(.*?)</loc>', (SITE / 'sitemap.xml').read_text(encoding='utf-8')) == [site, site + 'tools/']
+    # 🌐 #869 / #868: the endpoints file AGENTS.md calls canonical is published, and a missing address gets a way back at any depth
+    assert json.loads((SITE / 'services.json').read_text(encoding='utf-8')) == json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))
+    lost = (SITE / '404.html').read_text(encoding='utf-8')
+    assert f'href="{site}"' in lost and f'href="{site}tools/"' in lost and lost.count('<h1>') == 1
+    assert not re.search(r'(?:href|src)="(?!https://)', lost)                                  # no address that depends on where it was served
     report = honesty.measure({path.relative_to(SITE).as_posix(): path.read_bytes() for path in SITE.rglob('*') if path.is_file()})
     failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
     assert not failing and all(check['ok'] for check in report['site']) and report['passed'] == report['checked']
@@ -2250,7 +2257,10 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         published_html.extend((Path(directory) / name).relative_to(SITE).as_posix()
                               for name in subdirs + files if fnmatch(name, '*.html'))
     pieces = sorted(name for name in published_html if name.startswith('tools/views/'))   # 🪶 the heavy views, fetched when opened
-    assert sorted(set(published_html) - set(pieces)) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    assert sorted(set(published_html) - set(pieces)) == ['404.html', 'index.html', PAGES.SHELL_PAGE]   # 🧰 two pages and 🧭 the error page
+    for name in ('index.html', PAGES.SHELL_PAGE):                                             # 🆔 #869: no id is said twice, a view's header declaration included
+        said = Counter(re.findall(r'\sid="([^"]+)"', re.sub(r'<script\b(?![^>]*application/json).*?</script>', '', (SITE / name).read_text(encoding='utf-8'), flags=re.S)))
+        assert not {name: count for name, count in said.items() if count > 1}, name
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
@@ -3655,6 +3665,10 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     mode_options = settings[settings.index('data-chrome-choice="mode"'):].split('</select>', 1)[0]
     assert re.findall(r'<option value="([a-z-]+)">', mode_options) == list(front.MODES)
     assert 'id="theme-select"' not in page and 'id="view-mode-select"' not in page
+    # 🎨 #834: every chosen colour but Modern, GitHub-like included, drives the page's own colours (its light panels on the dark
+    # terminal page left the card names at a contrast of 1.06)
+    assert 'body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"]) {' in page
+    assert '[data-ui-theme-chosen="github-like"])' not in page
     page = front.document()
     data = page[page.index('id="page-data">') + len('id="page-data">'):]
     assert '<' not in data[:data.index('</script>')]                                     # nothing can close the script element early
@@ -5376,8 +5390,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
             assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
-            send = page.get_by_role('button', name='send', exact=True)
+            send = page.get_by_role('button', name='送信', exact=True)
             chat_input = page.locator('[data-chat-input]')
+            assert chat_input.get_attribute('aria-label') == '💬 メッセージ'
             for width in (320, 1280):
                 page.set_viewport_size({'width': width, 'height': 800})
                 assert send.inner_text() == '📤'
@@ -6701,6 +6716,9 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
+    # 🎨 #867: a manual is a rendered fragment, so its alert and footnote bring their styles as the page's own do
+    styled = rich.help_parts(ui, '# t\n\n## ❓ 使い方\n\n> [!NOTE]\n> 確認します。\n\n脚注[^a]。\n\n[^a]: 注です。\n', 'x')[1][0]
+    assert 'markdown-alert' in styled['html'] and '.markdown-alert' in styled['css'] and '.footnotes' in styled['css']
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')

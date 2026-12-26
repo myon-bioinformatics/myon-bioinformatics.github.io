@@ -91,6 +91,7 @@ PUBLIC_SOURCE_FILES = (
     'manifest.webmanifest',
     'profile.json',
     'projects.json',
+    'services.json',   # 🌐 the public endpoints every repository's AGENTS.md names as canonical (#869: it was a 404)
     'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
     'vendor/xprobe-LICENSE',
@@ -2944,6 +2945,11 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     pages = [site + (posixpath.dirname(name) + '/' if posixpath.dirname(name) else '')
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
     payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
+    # 🧭 GitHub Pages serves /404.html for any missing address, at any depth: its links are whole addresses (#868)
+    payload['404.html'] = ui.render_document(
+        title='404 · myon-bioinformatics', stylesheets=(site + 'tools/vendor/pswb/css/core.css',),
+        trusted_html=f'<main class="ui-page"><h1>🧭 404</h1><p><a class="ui-button" href="{html.escape(site)}">🏠 Home</a> '
+                     f'<a class="ui-button" href="{html.escape(site)}tools/">🧰 Tools</a></p></main>').encode('utf-8')
     xml = _rich()._module('portfolio_xml_structure', ROOT / 'vendor/ironlib/xml_structure.py')   # 🌳 XML is Ironmate's to write
     element = lambda name, children, **attributes: {'kind': 'element', 'name': name, 'attributes': attributes, 'children': children}
     payload['sitemap.xml'] = b'<?xml version="1.0" encoding="UTF-8"?>\n' + xml.structure_to_xml({'schema': xml.SCHEMA, 'children': [
