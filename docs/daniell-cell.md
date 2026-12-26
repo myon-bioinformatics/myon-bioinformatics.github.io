@@ -1,6 +1,6 @@
 # 🔋 ダニエル電池の素焼き板（SSIS・FFSS・Markdown＋TOON）
 
-2 つの電解液（$\text{ZnSO}_4$ 水溶液・$\text{CuSO}_4$ 水溶液）を仕切る **素焼き板** の役割を、SSIS（解析基準）・FFSS（整数イオン保存）と対応づけて整理したノートです。
+2 つの電解液（ZnSO₄ 水溶液・CuSO₄ 水溶液）を仕切る **素焼き板** の役割を、SSIS（解析基準）・FFSS（整数イオン保存）と対応づけて整理したノートです。
 
 ## 3 つの仕切り状態の比較
 
@@ -182,5 +182,5 @@ math:
 | 区分 | 担当リポジトリ | 役割 |
 | --- | --- | --- |
 | 解析基準 | `SciSeqInfSuites` | Nernst 起電力・Faraday 物質量・仕切り状態の判定 |
-| 整数保存 | `FluidFullSpeedSimulation` | 2 槽間の $\text{Zn}/\text{Cu}/\text{SO}_4^{2-}$ 整数パケット保存 |
+| 整数保存 | `FluidFullSpeedSimulation` | 2 槽間の Zn / Cu / SO₄²⁻ 整数パケット保存 |
 | 図・文書 | `DRAgoWing` / `markdown` | 関係図とMarkdown＋TOON 表現 |

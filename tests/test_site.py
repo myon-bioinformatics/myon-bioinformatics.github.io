@@ -6342,9 +6342,11 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert panel.count('data-ui-design-workspace') == 5  # only five real wrappers; controller is the provider
     assert panel.count('data-ui-design-region="conditions" data-ui-design-movable') == panel.count('data-ui-design-region="observation"') == 5
     assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
-    assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
-    assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:14rem}' in panel
-    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:10rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:16rem}' in panel
+    assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
+    assert 'input[type=number]{width:12ch;min-width:12ch' in panel
+    assert '.pocket-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}' in panel
     assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
     assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
     assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
@@ -6380,10 +6382,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     text = SITE_READ(lab.SOURCE)
     data = rich["app_data"](text, lab.TOOL)
     _, words, sims = lab.lab(text, rich)
-    options = [*((sim["id"], sim["title"]) for sim in sims),
-               *((key, label) for key, label, _ in rich["simulation_cases"]())]
+    options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
-    assert len(groups) == 7 and len(options) == 26
+    assert len(groups) == 7 and len(options) == 27
+    assert options[-1] == ('quiz', words['quiz'])
     assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
     panel = shell_panel('simulation')
     assert re.findall(r'data-pick-category="([a-z-]+)"', panel) == [key for key, _, _ in groups]
@@ -6489,6 +6491,8 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
+    assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
+    assert 'data-library-case="quiz"' in page
     assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
     assert page.count('class="ffss-experiment"') >= 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
@@ -6504,7 +6508,7 @@ def test_the_pocket_engines_run_in_node():
         pytest.skip('node is not installed')
     from scripts import pocket_lab as lab
     _, words, sims = lab.lab()
-    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript'}
+    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript', 'quiz', 'quiz_lead', 'quiz_notes'}
     defaults = {sim['id']: {row['name']: row['value'] for row in sim['params']} for sim in sims}
     js = ('const engines = ' + lab.engines_source() + ';'
           'const cases = JSON.parse(require("node:fs").readFileSync(0, "utf8")); const out = {};'

@@ -5691,8 +5691,8 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[14]{name,text}:
-  lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
+words[17]{name,text}:
+  lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。クイズは同じ一覧の末尾にあります。
   categories,分野を選択
   experiments,実験・解説
   conditions,⚙️ 実験条件・パラメータ
@@ -5700,12 +5700,15 @@ words[14]{name,text}:
   design,画面デザイン
   run,▶️ 計算
   running,計算中…
-  done,✅ 計算しました。つまみで時刻を送れます。
+  done,✅ 計算しました。
   unavailable,⚠️ この端末では計算または描画を始められません。
   time,⏱️ 時刻
   gif,💾 GIF
   play,🔊 鳴らす
   noscript,動くシミュレーションには JavaScript が必要です。
+  quiz,📝 クイズ
+  quiz_lead,資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。問題データと採点画面は、この枠に載せます。
+  quiz_notes,いまは 📚 資格・学習 の解説ノートを開けます。対話形式の出題は、この枠へ後から載せます。
 design:
   schema: pswb-design-presets/1
   scope: simulation
@@ -5717,21 +5720,21 @@ design:
       regions[2]: conditions,observation
       vars:
         "--ui-pocket-space": 8px
-        "--ui-pocket-card": 10rem
+        "--ui-pocket-card": 16rem
     - id: textual
       label: B · テキスト・観測先
       labels: words
       regions[2]: observation,conditions
       vars:
         "--ui-pocket-space": 14px
-        "--ui-pocket-card": 14rem
+        "--ui-pocket-card": 16rem
     - id: compact
       label: C · 操作卓（数値・並列表示）
       labels: words
       regions[2]: conditions,observation
       vars:
         "--ui-pocket-space": 8px
-        "--ui-pocket-card": 10rem
+        "--ui-pocket-card": 16rem
 categories[7]:
   - id: physics
     label: 🌊 物理・工学
@@ -5753,7 +5756,7 @@ categories[7]:
     members[1]: brown
   - id: study
     label: 📚 資格・学習
-    members[6]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas
+    members[7]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas,quiz
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
@@ -5791,7 +5794,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
+⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。実験・解説とクイズは同じ一覧で切り替え、同時には1つだけ出します。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
