@@ -77,6 +77,7 @@ DRAGON_ASSETS = (DRAGON_PNG_ASSET, DRAGON_GRID_ASSET)
 PUBLIC_SOURCE_FILES = (
     '.nojekyll',
     'api/repos.json',
+    'api/honesty.json',
     'assets/brand/favicon-16x16.png',
     'assets/brand/favicon-32x32.png',
     'assets/brand/favicon-48x48.png',
@@ -998,8 +999,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled{measure_attrs}>{measure}</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
-            ' aria-label="{links}">🔗</button></div>'
-            '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
+            ' aria-label="{links}">🔗</button></div><p id="molecule-status" class="ui-muted" role="status">{status}</p>'
             '<div class="ui-grid" data-molecule-workspace data-ui-design-workspace><div data-ui-design-region="viewer" data-ui-design-live id="molecule-view" data-state="idle" role="img" aria-label="{view}">{preview_idle}</div>'
             '<section data-molecule-summary data-ui-design-region="summary" data-ui-design-live aria-label="{summary}">'
             '<section id="molecule-composition" aria-label="{composition}" hidden><h2{composition_title_attrs}>{composition_title}</h2>'
@@ -1381,7 +1381,11 @@ const python = async (name, args = [], kwargs) => {
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
 let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
-const lightweight = () => liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+const lightweight = () => {
+ if (!liteUrl) throw new Error("🧠 メモリ未観測: 軽量モデルが指定されていません");
+ return liteAnswer ??= createLocalModel({wllama:normalRuntime.wllama,model:liteUrl,lite:liteUrl},{nCtx:1024});
+};
+const liteMissing = (error) => /軽量モデルが指定されていません/.test(String(error?.message ?? error));
 // The NLI worker is a separate slot; never hold both GGUFs if a memory hint changes between uses.
 async function releaseLiteSlot(){
  if (liteAnswer) {await liteAnswer.unload(); liteWarmReady = false;}
@@ -1498,7 +1502,10 @@ async function ask(text,reply){
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
  // Unobserved memory is not measured shortage. The existing, consent-bound lightweight llama.cpp path serves ordinary short questions too.
  const plan = generateAnswer.plan();   // 🧠 check the load plan before judgeAsk: NLI (~107 MB) must not download when no answer model can load
- if (!plan.model && unknownMemory()) return askLite(text,question,reply);
+ if (!plan.model && unknownMemory()) {
+  if (!liteUrl) {reply.text(words.script_ask_no_lite + words.script_ask_fallback);return;}
+  return askLite(text,question,reply);
+ }
  if(!plan.model){reply.text(words.script_ask_unavailable + words.script_ask_fallback + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
  // Full /ask needs ~1349 tokens. A lean plan that kept the full weights at half context (1024) cannot hold that prompt.
  if (plan.n_ctx < 2048) {reply.text(words.script_ask_context + words.script_ask_fallback);return;}
@@ -1526,6 +1533,10 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
 chat.respond = async (text, reply) => {
   status({request:ASK.test(text) ? "script_answer_running" : "script_command_running"});
   try {return await (ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()}));}
+  catch (error) {
+    if (ASK.test(text) && liteMissing(error)) {reply.text(words.script_ask_no_lite + words.script_ask_fallback);return;}
+    throw error;
+  }
   finally {status({request:undefined});}
 };
 // ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (busy: a gauge with no number, how far is not known), and while
@@ -2982,9 +2993,11 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     used.subtract(_honesty_toon_kinds(rich.read(rich.SOURCE)))
     if any(count < 0 for count in used.values()):
         raise ValueError('handbook TOON count exceeds the manuscript count')
+    observed_path = ROOT / 'api/honesty.json'
+    observed = json.loads(observed_path.read_text(encoding='utf-8')) if observed_path.is_file() else None
     text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
                               {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context],
-                              used=dict(used))
+                              used=dict(used), observed=observed)
     fragment = rich.render_fragment(text, build_time={})
     css = market.fragment_css(fragment, ascii_artist=aa)
     page = page.replace(HONESTY_SLOT, fragment, 1)

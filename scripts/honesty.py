@@ -123,12 +123,55 @@ def _cell(text: str) -> str:
     return text.replace('|', '\\|').replace('\n', ' ')
 
 
-def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=(), used=None) -> str:
-    """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet. ``unsupported`` names the
-    kinds that could not be drawn on their own and nobody said why; ``context`` is (kind, reason) pairs for the kinds that are
-    drawn only with what is around them, the reason in the caller's words; ``tools`` counts the site's tools (``all``) and
-    those that are a manuscript alone (``manuscript``); ``used`` (kind → count) says how often each kind is written outside
-    the samples, so a kind that saves little shows where it is really used."""
+def _known(observed: dict | None) -> list[str]:
+    """🩹 Known issues and 📉 objective metrics from a published observation, or a line that the JSON is not there yet."""
+    if not observed:
+        return ['## 🩹 既知の不具合', '', '公開の観測 JSON がまだありません。日次の GitHub 観測が書くまで、件数は出しません。', '']
+    totals, rows = observed.get('totals') or {}, observed.get('repos') or []
+    labeled = [item for row in rows for item in row.get('labeled') or []]
+    out = ['## 🩹 既知の不具合', '',
+           f'未解決の Issue は {totals.get("openIssues", 0)} 件、うち `bug` / `limitation` は {totals.get("labeled", 0)} 件です。'
+           '隠さず、観測したまま並べます。', '']
+    opened = [row for row in rows if row.get('openIssues')]
+    if opened:
+        out += ['| リポジトリ | 未解決 Issue | 未解決 PR |', '| --- | ---: | ---: |']
+        out += [f'| `{_cell(row["name"])}` | {row.get("openIssues", 0)} | {row.get("openPulls", 0)} |' for row in opened]
+        out.append('')
+    if labeled:
+        out += ['| リポジトリ | Issue | ラベル |', '| --- | --- | --- |']
+        out += [f'| `{_cell(item["repo"])}` | [{_cell(item["title"])}]({item["url"]}) | {_cell(", ".join(item.get("labels") or []))} |'
+                for item in labeled]
+        out.append('')
+    else:
+        out += ['`bug` / `limitation` の未解決 Issue は、この観測では 0 件です。', '']
+    missing = [row['name'] for row in rows if row.get('tests') is False]
+    scans = [row for row in rows if isinstance(row.get('codeScanning'), int)]
+    out += ['## 📉 客観指標', '',
+            f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。CI 失敗は直近の実行、滞留は更新が 14 日 / 30 日より前の未解決です。', '',
+            '| 指標 | 値 |', '| --- | ---: |',
+            f'| 未解決 Issue | {totals.get("openIssues", 0)} |',
+            f'| 未解決 PR | {totals.get("openPulls", 0)} |',
+            f'| 14 日以上滞留した Issue | {totals.get("staleIssues14", 0)} |',
+            f'| 30 日以上滞留した Issue | {totals.get("staleIssues30", 0)} |',
+            f'| 14 日以上滞留した PR | {totals.get("stalePulls14", 0)} |',
+            f'| 30 日以上滞留した PR | {totals.get("stalePulls30", 0)} |',
+            f'| 直近 CI の失敗 | {totals.get("ciFailed", 0)} / {totals.get("ciSampled", 0)} |',
+            f'| tests も test もないリポジトリ | {len(missing)} |',
+            f'| 静的検査の警告（観測できた件数） | {sum(row["codeScanning"] for row in scans) if scans else "未観測"} |',
+            '']
+    if missing:
+        out += ['tests / test が見つからないリポジトリ: ' + '・'.join(f'`{_cell(name)}`' for name in missing) + '。', '']
+    return out
+
+
+def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=(), used=None,
+               observed=None) -> str:
+    """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet, 🩹 known issues and 📉 metrics.
+    ``unsupported`` names the kinds that could not be drawn on their own and nobody said why; ``context`` is (kind, reason)
+    pairs for the kinds that are drawn only with what is around them, the reason in the caller's words; ``tools`` counts the
+    site's tools (``all``) and those that are a manuscript alone (``manuscript``); ``used`` (kind → count) says how often each
+    kind is written outside the samples, so a kind that saves little shows where it is really used; ``observed`` is the
+    published GitHub observation (``api/honesty.json``), drawn as it is."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
     out = [f'## 🔎 点検 {passed}/{checked}', '',
@@ -180,4 +223,5 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
         out += [f'  - {"・".join(f"`{kind}`" for kind in kinds)}: {reason}。' for reason, kinds in reasons.items()]
     out += ([f'- 手引きの見本のうち、単体では描けなかった種類: {"・".join(f"`{name}`" for name in unsupported)}。']
             if unsupported else [f'- {"それ以外の" if reasons else "手引きの"}見本は、どれも単体で描けました。'])
+    out += [''] + _known(observed)
     return '\n'.join(out) + '\n'

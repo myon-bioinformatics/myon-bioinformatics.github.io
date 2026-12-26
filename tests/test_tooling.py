@@ -638,7 +638,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
-        'api/repos.json',
+        'api/repos.json', 'api/honesty.json',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py', 'scripts/search_tool.py', 'scripts/cli_support.py',   # 📦 the sibling-module loader (#622)
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
@@ -775,6 +775,52 @@ def test_catalog_archived_projects_keep_metadata_but_not_pages(monkeypatch):
 
     snapshot = json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))
     assert all(row["pages"] is None for row in snapshot["repos"] if row.get("archived"))
+
+
+def test_honesty_observation_counts_labeled_stale_ci_and_missing_tests(monkeypatch):
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 26, tzinfo=timezone.utc)
+    repos = [{"name": "Aoi", "archived": False}, {"name": "Old", "archived": True, "fork": False}]
+    issues = [
+        {"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 1, "title": "bug",
+         "html_url": "https://github.com/myon-bioinformatics/Aoi/issues/1", "updated_at": "2026-11-01T00:00:00Z",
+         "labels": [{"name": "bug"}]},
+        {"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 2, "title": "later",
+         "html_url": "https://github.com/myon-bioinformatics/Aoi/issues/2", "updated_at": "2026-12-20T00:00:00Z",
+         "labels": []},
+    ]
+    pulls = [{"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 3,
+              "updated_at": "2026-12-01T00:00:00Z"}]
+
+    def fake_search(query):
+        if "is:pr" in query:
+            return pulls
+        if "label:bug" in query:
+            return issues[:1]
+        if "label:limitation" in query:
+            return []
+        return issues
+
+    def fake_optional(path):
+        if path.endswith("/actions/runs?per_page=20"):
+            return {"workflow_runs": [{"conclusion": "failure"}, {"conclusion": "success"}]}
+        if path.endswith("/contents/tests") or path.endswith("/contents/test"):
+            return None
+        if "code-scanning/alerts" in path:
+            return [{"number": 1}]
+        return None
+
+    monkeypatch.setattr(api, "fetch_all_repos", lambda _: repos)
+    monkeypatch.setattr(api, "_search", fake_search)
+    monkeypatch.setattr(api, "_optional", fake_optional)
+    observed = api.build_honesty("myon-bioinformatics", now=now)
+    aoi = next(row for row in observed["repos"] if row["name"] == "Aoi")
+    assert (aoi["openIssues"], aoi["openPulls"], aoi["staleIssues30"], aoi["stalePulls14"]) == (2, 1, 1, 1)
+    assert aoi["labeled"][0]["title"] == "bug" and aoi["ci"]["failed"] == 1 and aoi["tests"] is False
+    assert aoi["codeScanning"] == 1 and observed["totals"]["labeled"] == 1
+    snapshot = json.loads((ROOT / "api/honesty.json").read_text(encoding="utf-8"))
+    assert snapshot["owner"] == "myon-bioinformatics" and "totals" in snapshot
 
 
 # ═══ 🐍 repos API python selection ════════════════════════════════════════════════════════════════════════

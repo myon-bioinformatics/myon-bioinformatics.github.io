@@ -10,10 +10,12 @@ on:
     paths:
       - scripts/repos_catalog.py
       - scripts/repos_catalog_delta.py
+      - api/honesty.json
       - .github/workflows/repos-api.yml
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: repos-api
@@ -44,10 +46,10 @@ jobs:
 
       - name: Ensure .nojekyll marker
         run: touch .nojekyll
-      - name: Build api/repos.json
+      - name: Build api/repos.json and api/honesty.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json
+        run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --honesty api/honesty.json
 
       - name: Commit the refreshed API when it changed
         id: refresh
