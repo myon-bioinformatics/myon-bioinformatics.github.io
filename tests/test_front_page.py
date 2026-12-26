@@ -854,12 +854,12 @@ def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
+def test_pdf_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
     """Select a mock panel, not the drawn controls of the real workshop."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("judgment", "未判定")):
+    for tool, second_text in (("pdf-studio", "印刷では空欄"),):
         page.goto(f"/tools/#{tool}")
         page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
         choose(page, COLOURS, theme)
@@ -882,6 +882,50 @@ def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width
         page.keyboard.press("Escape")
         expect(manual).not_to_be_visible()
         assert page.evaluate("uiViews.current") == tool
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+@pytest.mark.parametrize("tool,targets", (
+    ("listen-compose", ["song-key", "song-keys", "song-pc-bind", "song-play"]),
+    ("molecule", ["molecule-id", "molecule-measure", "molecule-links"]),
+    ("judgment", ["search-text", "search-concept-extract", "search-evidence", "search-place", "search-accuracy", "search-toon-button"]),
+))
+def test_manual_parts_lead_to_the_real_fields(page, tool, targets, width, theme):
+    """❓ The 音楽・分子・判断 manuals hold real parts: every row or card opens a field the reader can see, on the same view."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto(f"/tools/#{tool}")
+    page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="help"] > summary').click()
+    manual = page.locator(f"#{tool}-manual")
+    expect(manual).to_be_visible()
+    expect(manual.locator(".aa-mock")).to_have_count(0)
+    links = manual.locator("a.ui-gallery-card, a.ui-list-row")
+    assert links.evaluate_all("links => links.map(a => a.getAttribute('href').slice(1))") == targets
+    if tool == "judgment":                                     # ⚖️ searching (sent out) and judging (on the device) are two tabs
+        tabs = manual.locator("label.ui-tab")
+        expect(tabs).to_have_count(2)
+        expect(links.nth(0)).to_be_visible()
+        expect(links.nth(3)).to_be_hidden()
+        tabs.nth(1).click()
+        expect(links.nth(0)).to_be_hidden()
+        expect(links.nth(3)).to_be_visible()
+        expect(manual).to_contain_text("外部推論サーバーに送信しません")
+        tabs.nth(0).click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    links.first.click()
+    page.wait_for_function("hash => location.hash === hash", arg="#" + targets[0])
+    if manual.is_visible():
+        page.keyboard.press("Escape")
+    expect(manual).not_to_be_visible()
+    assert page.evaluate("uiViews.current") == tool
+    expect(page.locator("#" + targets[0])).to_be_in_viewport()
+    for target in targets:
+        expect(page.locator(f"#{tool} #{target}")).to_be_visible()
     assert not errors, errors
 
 
@@ -919,12 +963,12 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
     if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps",
-                "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
+                "worlds", "chat", "motion"}:
         page.locator('.ui-chrome [data-menu="help"] > summary').click()
         manual = view.locator(f"#{tool}-manual")
         expect(manual).to_be_visible()
         mocks = manual.locator(".aa-mock")
-        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "judgment"} else 1)
+        expect(mocks).to_have_count(2 if tool == "pdf-studio" else 1)
         expect(mocks.first).to_be_visible()
         expect(mocks.locator("button,input,select,textarea,form,a")).to_have_count(0)
         page.keyboard.press("Escape")

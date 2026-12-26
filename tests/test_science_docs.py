@@ -489,8 +489,8 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
 
     cases = {
         "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
-        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
-        "molecule": 1, "judgment": 2,
+        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 0,
+        "molecule": 0, "judgment": 0,
     }
     for tool, count in cases.items():
         source = rich_markdown.read(f"docs/site.md#{tool}")
@@ -505,6 +505,8 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
                    and not re.search(r'<(?:button|input|select|textarea|form|script|a)\b', figure)
                    for figure in figures), tool
         assert sheet.count('class="aa-guide"') == (count > 1), tool
+        if not count:                                         # 🧱 real parts in the drawing's place: rows or cards that lead to a field of the tool
+            assert '（モック）' not in sheet and re.search(r'<a class="ui-(?:gallery-card|list-row)" href="#[a-z-]+">', sheet), tool
         if tool == "slide-studio":
             # The framed editor allows stylesheet hashes, not style attributes.
             import ascii_artist as aa
