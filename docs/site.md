@@ -7024,6 +7024,8 @@ words:
   script_nli_unavailable: " ⚖️ メモリ未観測か不足のため判定モデル（約 107 MB）も読みません。"
   script_nli_try: " メモリ未観測の場合は、「🔥 両方温める」または前提と命題を送信した際の確認で明示的に許可できます。"
   script_nli_only: " ⚖️ 軽量判定モデルは使用できます。前提と命題を二行で入力してください（LLMは起動しません）。"
+  script_ask_cold: ⏳ まだ準備（温め）をしていないため、回答の前に初回のモデル取得をしています。終わるまで ⏳ が続きます。
+  script_ask_cold_later: 次回は「🔥 温める」で先に準備できます。
   script_warm_unknown: ⚖️ メモリ未観測です。判定モデル（初回約 107 MB）だけ試しますか？端末の使用可能なRAMは不明なので、失敗・タブの再読み込みが起こる可能性があります。大型モデルは起動しません。
   script_lite_hint: " 🧪 短い質問は /ask --lite 質問 で試行できます。"
   script_lite_short: 軽量試行は256 UTF-8バイト以内の短い質問を指定してください。
@@ -7075,13 +7077,15 @@ words:
   page_expect_typo: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   page_expect_ask: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
   page_label: 横断チャット
-  page_description: markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。公開リポジトリの JSON / JSONL / TOON を索引から検索できる。🧭 /guide はエラーの手がかり。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。
+  page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末の中の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
   page_index: 📇 道具
   page_open: 💬 チャットを開く
   page_open_note: （右側の共通ドックの 💬。どの道具の横でも開いたまま使える）
   page_noscript: ⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。
   page_asleep: 💤 🐍 開くと Python（Pyodide）を読み込む
 en:
+  script_ask_cold: ⏳ The models are not prepared yet, so the first download runs before the answer. ⏳ stays until it finishes.
+  script_ask_cold_later: Next time, use 🔥 Warm up to prepare them first.
   script_warm_unknown: ⚖️ Available memory is unknown. Try only the judge (about 107 MB on first use)? It may fail or reload the tab. The large model will not start.
   script_warm: 🔥 Warm up /ask's ⚖️ judge (about 107 MB) and then 🤖 llama.cpp (about 560 MB)? 📶 Wi-Fi recommended for large downloads. Both remain available.
   script_warm_both_unknown: "🔥 Available memory is unknown. Warm the judge (about 107 MB) then lightweight Qwen (about 491 MB, llama.cpp) and keep both? It may fail or reload the tab. The larger model will not start."
