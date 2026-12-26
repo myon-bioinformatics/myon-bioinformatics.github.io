@@ -14,7 +14,9 @@ from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich 
 _WORDS = (
     'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
-    'concepts', 'concept_input', 'concept_candidates', 'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
+    'concepts', 'concept_input', 'concept_candidates', 'concept_selected', 'concept_idle',
+    'material_read', 'material_pending', 'material_failed',
+    'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
     'evidence_failed', 'evidence_empty', 'evidence_limit', 'evidence_lead', 'evidence_match', 'evidence_concept',
 )
 
@@ -52,7 +54,10 @@ SEARCH_CSS = """
 #search-text{width:100%;min-height:6rem;box-sizing:border-box}
 #search-concepts{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;min-block-size:calc(4lh + .5rem);resize:vertical}
 #search-workshop :is(button,input,textarea,select,summary,a[href]){scroll-margin-block-end:4rem}
-#search-concept-candidates{overflow-wrap:anywhere;min-width:0}
+#search-concept-candidates{display:grid;gap:6px;margin:0;padding:0;list-style:none;overflow-wrap:anywhere;min-width:0}
+#search-concept-candidates button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start}
+#search-concept-candidates button[aria-pressed="true"]{font-weight:700}
+#search-list [data-read]{margin:0}
 #search-evidence-list{overflow-wrap:anywhere;min-width:0}
 #search-evidence-list:empty{display:none}
 #search-shot{position:relative;min-height:8rem;border:1px dashed currentColor;display:grid;place-items:center}
@@ -167,9 +172,35 @@ if (root) {
     const modifier = /^(?:同じ|他|他の|異なる|same|other|different)$/i;
     return words.filter(word => !modifier.test(word)).slice(0, 4);
   };
+  const chosenTerms = () => [...new Set(concepts.value.split(/[\n、,]+/u).map(term => term.trim()).filter(Boolean))];
   const showCandidates = () => {
+    // 📚 候補は行で選び、選んだものだけを検索欄へ入れる。未選択の候補は端末内に残す
     conceptCandidates.hidden = !candidates?.length;
-    conceptCandidates.textContent = candidates?.length ? cfg.words.concept_candidates + "：" + candidates.join(" / ") : "";
+    if (!candidates?.length) { conceptCandidates.replaceChildren(); return; }
+    const chosen = new Set(chosenTerms());
+    const caption = document.createElement("li");
+    caption.textContent = cfg.words.concept_candidates;
+    conceptCandidates.replaceChildren(caption, ...candidates.map(term => {
+      const item = document.createElement("li"), button = document.createElement("button");
+      const on = chosen.has(term);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(on));
+      button.textContent = term;
+      const note = document.createElement("span");
+      note.textContent = on ? cfg.words.concept_selected : cfg.words.concept_idle;
+      button.append(note);
+      button.addEventListener("click", () => {
+        const next = chosenTerms(), index = next.indexOf(term);
+        if (index >= 0) next.splice(index, 1);
+        else if (next.length >= 4) { evidenceStatus.textContent = cfg.words.evidence_limit; return; }
+        else next.push(term);
+        concepts.value = next.join("\n");
+        showCandidates();
+        clearResearch();
+      });
+      item.append(button);
+      return item;
+    }));
   };
   const clearResearch = () => {
     if (evidence.dataset.uiOperationState === "doing") operation(evidence, "cancelled");
@@ -177,10 +208,10 @@ if (root) {
     evidenceList.replaceChildren(); evidenceStatus.textContent = ""; writeToon();
   };
   draft.addEventListener("input", () => { concepts.value = ""; candidates = null; showCandidates(); clearResearch(); });
-  concepts.addEventListener("input", clearResearch);
+  concepts.addEventListener("input", () => { showCandidates(); clearResearch(); });
   $("search-concept-extract").addEventListener("click", () => {
-    candidates ??= candidateTerms(draft.value.trim()); showCandidates();
-    concepts.value = suggestedTerms(candidates).join("\n"); clearResearch();
+    candidates ??= candidateTerms(draft.value.trim());
+    concepts.value = suggestedTerms(candidates).join("\n"); showCandidates(); clearResearch();
   });
   const requestEvidence = (term, lang, terms) => new Promise((resolve, reject) => {
     const claimed = !document.dispatchEvent(new CustomEvent("ui-workshop-evidence", {
@@ -325,14 +356,24 @@ if (root) {
       view.textContent = entry.text;
       view.addEventListener("click", () => { if (current !== entry) stage(entry); });
     }
+    const read = document.createElement("p");
+    read.dataset.read = entry.read || "pending";
     const row = document.createElement("div");
     row.className = "search-row";
     const time = document.createElement("time");
     time.dateTime = entry.time; time.textContent = new Date(entry.time).toLocaleString();
     row.append(time, button("📋", cfg.words.copy, () => copyEntry(entry)), button("🗑️", cfg.words.drop, () => remove(entry)));
-    item.append(view, row);
+    item.append(view, read, row);
     entry.card = item;
+    paintRead(entry);
     return item;
+  };
+  const paintRead = entry => {
+    const note = entry?.card?.querySelector("[data-read]");
+    if (!note) return;
+    const state = entry.read || "pending";
+    note.dataset.read = state;
+    note.textContent = state === "read" ? cfg.words.material_read : state === "failed" ? cfg.words.material_failed : cfg.words.material_pending;
   };
   const kindOf = file => {
     const name = (file?.name || "").toLowerCase(), type = file?.type || "";
@@ -420,6 +461,7 @@ if (root) {
     drag = null;
     cancelWork(); markdown = ""; marks = []; prepared = []; lines.replaceChildren();
     entry.crop = width > 1 && height > 1 ? {x, y, width: Math.min(width, picture.naturalWidth - x), height: Math.min(height, picture.naturalHeight - y)} : null;
+    entry.read = "pending"; paintRead(entry);
     cropBox.hidden = !entry.crop;
     void showCut(entry);
     writeToon();
@@ -519,7 +561,11 @@ if (root) {
       if (entry.kind === "text" || entry.kind === "html") {
         markdown = entry.text; prepared = [];
         const judgmentFailed = await judgeLines(live);
-        if (live()) { paint(); await writeToon(); if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); } }
+        if (live()) {
+          entry.read = judgmentFailed ? "pending" : "read"; paintRead(entry);
+          paint(); await writeToon();
+          if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
+        }
         return;
       }
       const {deviceMemoryGb} = await import(new URL("./vendor/pswb/js/local-model.js", location.href).href);
@@ -554,7 +600,7 @@ if (root) {
           marks = unjudgedRows(markdown);
           paint();
           await writeToon();
-          if (live()) say(cfg.words.failed + " " + String(error?.message ?? error));
+          if (live()) { entry.read = "failed"; paintRead(entry); say(cfg.words.failed + " " + String(error?.message ?? error)); }
           return;
         }
       }
@@ -562,8 +608,12 @@ if (root) {
       operation(accuracy, "doing", null);
       if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
       const judgmentFailed = await judgeLines(live);
-      if (live()) { paint(); await writeToon(); if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); } }
-    } catch (error) { if (live()) { operation(accuracy, "failed"); say(cfg.words.failed + " " + String(error?.message ?? error)); } }
+      if (live()) {
+        entry.read = judgmentFailed ? "pending" : "read"; paintRead(entry);
+        paint(); await writeToon();
+        if (live()) { operation(accuracy, judgmentFailed ? "failed" : "done"); say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged); }
+      }
+    } catch (error) { if (live()) { entry.read = "failed"; paintRead(entry); operation(accuracy, "failed"); say(cfg.words.failed + " " + String(error?.message ?? error)); } }
     finally {
       if (reader === ownReader && ownReader) { reader = null; await releaseReader(ownReader); }
       if (live()) accuracy.disabled = !current;
@@ -589,7 +639,7 @@ def search_panel(ui):
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
         f'<button type="button" class="ui-button" id="search-concept-extract"{label("concepts")}>{html.escape(WORDS["concepts"])}</button>'
         f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="4" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
-        f'<p id="search-concept-candidates" hidden></p>'
+        f'<ol id="search-concept-candidates" hidden></ol>'
     )
     evidence = (
         f'<p>{html.escape(WORDS["facets"])}</p><p>{html.escape(WORDS["evidence_note"])}</p>'
