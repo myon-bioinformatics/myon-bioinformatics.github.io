@@ -54,7 +54,9 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
             assert re.search(r"^```toon\nmath:", text, re.M), name
         assert "<math" in html, name
         assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table
-        if expect_table:                                                  # 🧮 conditions: a table; results: stat tiles, written once
+        if expect_table and "$" in text:                                  # ∑ results with formulas stay a table: its cells draw $...$, a tile's name does not
+            assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2 and not _headline(text)[0], name
+        elif expect_table:                                                # 🧮 conditions: a table; results: stat tiles, written once
             assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" not in text and html.count("<table") >= 1, name
             stats, bars = _headline(text)
             assert len(stats) == 4 and html.count('class="ui-card ui-stat"') == 4 and "language-toon" not in html, name
@@ -99,14 +101,14 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
     power, loss = "1000 W", "(1000 W/({v} V))^2*2 Ω"
     notes = {
         "stacked-spring": ({
-            "単振動周期 T": f"2*{half} -> s", "分離初速 v_sep": f"({{重力加速度 g}})*{half} -> m/s",
+            "| 単振動周期 T | ": f"2*{half} -> s", "| 分離初速 $v_sep$ | ": f"({{重力加速度 g}})*{half} -> m/s",
             # pressed by d, the pair passes the natural length at v_sep: ½kd² = 2mgd + ½(2m)v_sep²
-            "必要縮み量 d": "2*({質量 m (各)})*({重力加速度 g})/({ばね定数 k})*(1+sqrt(1+pi^2/2)) -> m",
+            "| 必要縮み量 d | ": "2*({質量 m (各)})*({重力加速度 g})/({ばね定数 k})*(1+sqrt(1+pi^2/2)) -> m",
         }, f"({{重力加速度 g}})*({half}*({{x}} s)-({{x}} s)^2/2) -> m", 5),                 # the first of the two flights
         "semicircular-rail": ({
-            "下端飛距離 x_B": "({初速 v₀})*sqrt(2*({半径 R})/({重力加速度 g})) -> m",
-            "上端飛距離 x_T": "sqrt(({初速 v₀})^2-4*({重力加速度 g})*({半径 R}))*sqrt(6*({半径 R})/({重力加速度 g})) -> m",
-            "飛距離比 x_T / x_B": ratio % "{初速 v₀}", "√3 ≈ ": "sqrt(3)",
+            "| 下端飛距離 $x_B$ | ": "({初速 v₀})*sqrt(2*({半径 R})/({重力加速度 g})) -> m",
+            "| 上端飛距離 $x_T$ | ": "sqrt(({初速 v₀})^2-4*({重力加速度 g})*({半径 R}))*sqrt(6*({半径 R})/({重力加速度 g})) -> m",
+            "| 飛距離比 $x_T / x_B$ | ": ratio % "{初速 v₀}", "√3 ≈ ": "sqrt(3)",
             "√5gR ≈ ": "sqrt(5*({重力加速度 g})*({半径 R})) -> m/s"}, ratio % "{x} m/s", None),
         "bottleneck-queue": ({"滞留台数": "({流入車両}-{ボトルネック通過上限})*14 s",
                               "通過率": "100*({ボトルネック通過上限})/({流入車両})"}, "({流入車両}-{ボトルネック通過上限})*({x} s)", None),
@@ -797,6 +799,11 @@ def test_formulas_inside_sentences_and_cells_are_drawn_and_read_in_the_terminal(
     assert "v_sep" not in drawn and "x_T" not in drawn and "値段は $5 と $10" in drawn
     shown = rich_markdown.render_terminal(text, color=False)
     assert "$v_sep" not in shown and "kg/m³" in shown and "$5 と $10" in shown
+    for name in ("stacked-spring.md", "semicircular-rail.md"):       # 🌀 the notes' own table cells
+        page = rich_markdown.render_fragment((ROOT / "docs" / name).read_text(encoding="utf-8"), build_time={}, raw_html=True)
+        cells = re.sub(r"<math\b.*?</math>", "", "".join(re.findall(r"<td>.*?</td>", page, flags=re.S)), flags=re.S)
+        assert not re.search(r"[A-Za-z]_[A-Za-z]", cells), name
+
 
 
 def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
