@@ -193,6 +193,7 @@ body{margin:0;padding:1rem}
 # Alerts and footnotes are drawn by markdown; its stylesheet is added only when the drawn HTML has them, so a document without
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
+FOOTNOTE_RULE = re.compile(r"\.footnotes\s*\{")
 SPAN_MARKS = ('class="md-tone', 'class="md-badge')
 FIGURE_MARK = "<figure><im"  # a figure that opens with its image: the image_figures / captions markup
 ALERT_THEME_CSS = (
@@ -237,7 +238,9 @@ def notation_css(fragment, markdown, typed=False):
         css += markdown.alert_stylesheet() + ALERT_THEME_CSS
     if FOOTNOTE_MARK in fragment:
         footnotes = markdown.default_stylesheet()
-        css += footnotes[footnotes.index(".footnotes {"):] + FOOTNOTE_THEME_CSS
+        # 🦶 from the footnote rules on, however the upstream sheet spaces ``.footnotes {``; a sheet without them adds none
+        start = FOOTNOTE_RULE.search(footnotes)
+        css += (footnotes[start.start():] if start else "") + FOOTNOTE_THEME_CSS
     if typed or any(mark in fragment for mark in SPAN_MARKS):
         css += markdown.span_stylesheet() + SPAN_THEME_CSS
     if typed or FIGURE_MARK in fragment:
@@ -1428,6 +1431,13 @@ def exchange_tex(source):
     return mathml_exchange(source)[1]
 
 
+def _file_name(title):
+    """💾 A title as a file name any system takes, as Ironmate names the Office files it writes (``page_ooxml._file``): the
+    characters no system takes in a name (``\\ / : * ? " < > |``, controls) become spaces. A title every system already takes
+    stays as it is, spaces included."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title).strip() or "文書"
+
+
 def saved(kind, text, when):
     """Save the original, first table/JSON fence, or Office blocks through their existing owners."""
     import markdown as md
@@ -1452,7 +1462,7 @@ def saved(kind, text, when):
             text = json.dumps(md.markdown_to_json(text), ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         elif kind == "base64":
             text = _wrapped(base64.b64encode(text.encode("utf-8")).decode("ascii")) + "\n"
-        return {"name": f"{title or '文書'}.{suffix}", "type": mime + ";charset=utf-8",
+        return {"name": f"{_file_name(title)}.{suffix}", "type": mime + ";charset=utf-8",
                 "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
     from ironlib import page_ooxml
 
@@ -2989,6 +2999,36 @@ def hints_markdown(rows):
         f"| {cell(row.get('title', ''))} | `{cell(row.get('target', ''))}` | {cell(row.get('text', ''))} |\n" for row in rows)
 
 
+START_TAG = re.compile(r"""<([a-zA-Z][\w:-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>`]+))?)*)\s*/?>""")
+ATTRIBUTE = re.compile(r"""[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>`]+))?""")
+
+
+def _in_japanese(markup, target):
+    """🌐 ``lang="ja"`` on a help's opener (the first button element) and on its sheet or tour (the element whose id is ``target``),
+    read as tags and attributes, so another attribute order or quote style still gets it, and an element that already says its
+    language keeps it. Where the markup is as PySaiyanWeBoo writes it now, ``lang`` goes where the earlier text replacement put it."""
+    tags = list(START_TAG.finditer(markup))
+    opener = next((tag for tag in tags if tag[1].lower() == "button"), None)
+    edits = []
+    for tag in tags:
+        attributes = list(ATTRIBUTE.finditer(tag[2]))
+        named = {a[0].partition("=")[0].lower(): a for a in attributes}
+        if "lang" in named:
+            continue
+        if tag is opener:
+            anchor = named.get("type")
+            at = tag.start(2) + anchor.end() if anchor and anchor[0] == 'type="button"' else tag.end(1)
+        elif "id" in named and named["id"][0] in (f'id="{target}"', f"id='{target}'", f"id={target}"):
+            anchor = named["id"]
+            at = tag.start(2) + anchor.end() if anchor[0] == f'id="{target}"' else tag.end(1)
+        else:
+            continue
+        edits.append(at)
+    for at in sorted(edits, reverse=True):
+        markup = markup[:at] + ' lang="ja"' + markup[at:]
+    return markup
+
+
 def help_parts(ui, text, key):
     """❓ 💡 A manuscript's own help, for the shared side (PySaiyanWeBoo's chrome shows them while their page shows): a ``## ❓ …``
     section is the page's manual (``sheet_html``, its body rendered like the rest), a ``## 💡 …`` section its hints, one ``toon``
@@ -3019,9 +3059,11 @@ def help_parts(ui, text, key):
             import ascii_artist as aa
             mock_css = aa.figure_css("ui-mock")
             embedded = f"<style>{mock_css}</style>"
-            shared_mock_css = mock_css if embedded in fragment else ""
-            if shared_mock_css:
-                fragment = fragment.replace(embedded, "")
+            styles = [tag for tag in _heading_tags(fragment) if tag[2].lower() == "style" and not tag[1]]
+            shared = [tag for tag in styles if fragment.startswith(embedded, tag.start())]
+            shared_mock_css = mock_css if shared else ""
+            for tag in reversed(shared):   # 🎨 only the provider's own <style> elements leave, never the same text shown as an example
+                fragment = fragment[:tag.start()] + fragment[tag.start() + len(embedded):]
             sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
             from pswlib import render_market as market
             # 🎨 the manual is a rendered fragment like the page around it: its alerts, footnotes, badges and captioned figures bring their styles (#867)
@@ -3036,8 +3078,7 @@ def help_parts(ui, text, key):
         # 🌐 A Japanese help says so on its opener and its sheet or tour, so it keeps its language on a page of another (the top is lang="en").
         if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", lines[start] + body):
             target = f'{key}-manual' if mark == "❓" else f'{key}-hint'
-            parts[-1]["html"] = (parts[-1]["html"].replace('<button type="button" ', '<button type="button" lang="ja" ', 1)
-                                 .replace(f' id="{target}"', f' id="{target}" lang="ja"', 1))
+            parts[-1]["html"] = _in_japanese(parts[-1]["html"], target)
     return "".join(remaining), parts
 
 
@@ -3071,6 +3112,9 @@ def gradation(text, level):
     return "".join(kept)
 
 
+GATHER_FFSS = re.compile(r"```toon\ngather:\n  kind: ffss\n```\n?")
+
+
 def picked_out(text, tool):
     """The manuscript below a tool without the ``## `` sections that the 📚 pull-down at the top of its page opens:
     🪄 the circuit write-ups, 🎬 the examples."""
@@ -3083,12 +3127,52 @@ def picked_out(text, tool):
         if not skipping:
             kept.append(line)
     shown = "".join(kept)
-    return re.sub(r"```toon\ngather:\n  kind: ffss\n```\n?", "", shown) if tool == "simulation" else shown
+    if tool != "simulation":
+        return shown
+    return _sub_outside_examples(GATHER_FFSS, lambda match: "", shown)   # 📗 a shown gather fence (in a 4-backtick example) stays
+
+
+# 🏷️ Elements whose text is shown as written (or not shown): an ``<h1>`` there is an example or a comment, not a heading.
+LITERAL_TAGS = frozenset({"pre", "code", "script", "style", "textarea", "title"})
+TAG = re.compile(r"<(/?)([a-zA-Z][\w:-]*)(?:\s[^<>]*?)?/?>")
+
+
+def _heading_tags(markup):
+    """The start and end tags of ``markup`` outside comments and outside elements that show their text as written, in order."""
+    literal, at = [], 0
+    while (opening := markup.find("<", at)) >= 0:
+        if markup.startswith("<!--", opening):
+            close = markup.find("-->", opening + 4)
+            at = len(markup) if close < 0 else close + 3
+            continue
+        tag = TAG.match(markup, opening)
+        if not tag:
+            at = opening + 1
+            continue
+        closing, name = tag[1] == "/", tag[2].lower()
+        if name in LITERAL_TAGS:
+            if closing:
+                if name in literal:
+                    del literal[len(literal) - 1 - literal[::-1].index(name):]
+            elif not tag[0].endswith("/>"):
+                if not literal:
+                    yield tag   # the literal element's own start tag (a <style> to move, say)
+                literal.append(name)
+        elif not literal:
+            yield tag
+        at = tag.end()
 
 
 def _without_note_title(markup):
-    """A note's own title is an h1. The workshop view already has its title, so the opened note uses h2."""
-    return re.sub(r"<h1(\b[^>]*)>", r"<h2\1>", markup).replace("</h1>", "</h2>")
+    """A note's own title is an h1. The workshop view already has its title, so the opened note uses h2. Only the heading
+    elements change: an ``<h1>`` written in a code example, a comment or another element's text stays as it is."""
+    out, at = [], 0
+    for tag in _heading_tags(markup):
+        if tag[2].lower() == "h1":
+            name = "H2" if tag[2] == "H1" else "h2"
+            out += [markup[at:tag.start()], "<" + tag[1] + name + tag[0][len(tag[1]) + 3:]]
+            at = tag.end()
+    return "".join(out) + markup[at:]
 
 
 def library_picker(ui, options, *, id, selected=None, library=None):
