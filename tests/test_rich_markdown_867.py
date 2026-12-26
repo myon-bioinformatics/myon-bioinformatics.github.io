@@ -74,7 +74,9 @@ def test_the_mock_stylesheet_leaves_the_manual_only_as_its_own_style_element():
     import ascii_artist as aa
 
     embedded = "<style>" + aa.figure_css("ui-mock") + "</style>"
-    manual = RICH.help_parts(ui, RICH.read("docs/site.md#slide-studio"), "slide-studio")[1][0]
+    sketch = "# t\n\n## ❓ 使い方\n\n```toon\nui-mock:\n  title: 案\n  parts[1]{kind,text}:\n    text,保存\n```\n"
+    assert embedded in RICH.render_fragment(sketch, build_time={})
+    manual = RICH.help_parts(ui, sketch, "x")[1][0]
     assert embedded not in manual["html"] and aa.figure_css("ui-mock") in manual["css"]
     shown = "## ❓ 使い方\n\n```html\n" + embedded + "\n```\n"
     fragment = RICH.render_fragment(shown.split("\n", 1)[1], build_time={}).strip()

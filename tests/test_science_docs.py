@@ -66,9 +66,10 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
 
 
 def _headline(text):
-    """🔢 A note's headline results, read from its one ``blocks`` fence with the TOON codec: the ``stats`` tiles (name → value as
+    """🔢 A note's headline results, read from its one ``blocks`` fence with ``stats`` by the TOON codec: the ``stats`` tiles (name → value as
     written) and the ``progress`` bars (label → value out of 100). A bar repeats a tile's percentage, so the two are held equal."""
-    fences = [rich_markdown._toon().parse_toon(body)["blocks"] for body in rich_markdown.TOON_FENCE.findall(text) if body.startswith("blocks[")]
+    fences = [blocks for body in rich_markdown.TOON_FENCE.findall(text) if body.startswith("blocks[")
+              for blocks in [rich_markdown._toon().parse_toon(body)["blocks"]] if any(block["type"] == "stats" for block in blocks)]
     if not fences:
         return {}, {}
     blocks, = fences
