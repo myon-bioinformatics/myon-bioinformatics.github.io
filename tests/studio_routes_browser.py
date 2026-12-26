@@ -2124,6 +2124,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             png.click()
         assert download.value.suggested_filename == "molecule.png"
         assert Path(download.value.path()).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
         # Stop the verified rotation before the independent geometry/selection checks.
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
