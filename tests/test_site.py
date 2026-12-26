@@ -2161,7 +2161,7 @@ def test_the_honesty_page_says_what_this_build_measured():
     blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
     assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
     assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '8'), ('scene', '0'), ('hypothesis', '0'),
-                                       ('flow', '0'), ('blocks', str(blocks))]), rows
+                                       ('region-breakdown', '0'), ('blocks', str(blocks))]), rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
