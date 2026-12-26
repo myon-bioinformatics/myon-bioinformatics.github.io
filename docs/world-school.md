@@ -1,6 +1,6 @@
 # 🏫 Quiz School
 
-5つのエリアを歩いて、話しかけ、落ちているどうぐを拾い、宝箱のクイズに答える学校です。この原稿が 🪐 仮想・拡張エリアの Quiz School そのものです。最初の TOON がワールド全体（名前・🛗 の順・ツール・時間割）、`##` ごとの TOON が1フロア（床・家具・話しかける相手・宝箱）です。フロアを足すときは `##` を1つ足し、`education.floors` に id を加えます。
+5つのエリアを歩いて、話しかけ、落ちているどうぐを拾い、宝箱のクイズに答える学校です。この原稿が 🪐 仮想・拡張エリアの Quiz School そのものです。最初の TOON がワールド全体（名前・🛗 の順・ツール・時間割）、`##` ごとの TOON が1フロア（床・家具・話しかける相手・宝箱）です。フロアを足すときは `##` を1つ足し、`education.floors` に id を加えます。表の `""` は「その項目なし」です。
 
 ```toon
 world:
@@ -29,20 +29,13 @@ world:
         🏠 Tools 一覧,"https://myon-bioinformatics.github.io/tools/"
   board:
     title: Quiz School
-    items[6]:
-      - text: 朝の会
-        at: "08:40"
-      - text: 1時間目
-        at: "09:00"
-      - text: 給食
-        at: "12:20"
-      - text: 下校
-        at: "15:30"
-      - text: 今日の授業
-        gauge:
-          from: "09:00"
-          to: "15:30"
-      - text: 歩いて話しかけ、落ちているどうぐ＆宝箱クイズを集めよう！
+    items[6]{text,at,gauge{from,to}}:
+      朝の会,"08:40","",""
+      1時間目,"09:00","",""
+      給食,"12:20","",""
+      下校,"15:30","",""
+      今日の授業,"","09:00","15:30"
+      歩いて話しかけ、落ちているどうぐ＆宝箱クイズを集めよう！,"","",""
 ```
 
 ## 教室
@@ -167,7 +160,6 @@ floor:
     emoji: 🙂
     x: 320
     y: 320
-    speed: 96
   spots[4]:
     - id: bar
       label: 鉄棒
@@ -273,7 +265,6 @@ floor:
     emoji: 🙂
     x: 208
     y: 368
-    speed: 96
   props[21]{kind,x,y,w,h}:
     board,96,0,256,32
     plant,32,32,32,32
@@ -382,7 +373,6 @@ floor:
       link:
         label: 🌊 FluidFullSpeedSimulation (GitHub)
         href: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation"
-  actors: []
 ```
 
 ## 📚 図書室
@@ -400,7 +390,6 @@ floor:
     emoji: 🙂
     x: 208
     y: 368
-    speed: 96
   props[14]{kind,x,y,w,h}:
     book,32,32,96,32
     book,320,32,96,32
@@ -499,7 +488,6 @@ floor:
       link:
         label: 📜 AttentionToJapaneseBeginners (GitHub)
         href: "https://github.com/myon-bioinformatics/AttentionToJapaneseBeginners"
-  actors: []
 ```
 
 ## 💻 情報実習室
@@ -517,7 +505,6 @@ floor:
     emoji: 🙂
     x: 208
     y: 368
-    speed: 96
   props[24]{kind,x,y,w,h}:
     board,96,0,256,32
     mat,192,64,64,288
@@ -629,5 +616,4 @@ floor:
       link:
         label: 🔌 チャットの MCP 実験を開く
         href: "https://myon-bioinformatics.github.io/tools/#chat"
-  actors: []
 ```
