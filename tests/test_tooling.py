@@ -703,7 +703,7 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'compositi
         'SSBOND  1 CYS A    1    CYS B    2', 'CONECT    1    2']
     assert doc['report']['contact_count'] == 1 and doc['report']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
     distance, kinds = doc['figures']
-    assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
+    assert distance.startswith('<svg') and 'currentColor' in distance
     assert [name in kinds for name in ('📏 すべて', '🧪 HETATM', '🤝 鎖間', '🔗 水素結合')] == [True, True, True, False]
     assert doc['report']['contacts'] == [] and doc['report']['listed_contacts'] == 0                     # no 🔗 ⚡ 🟡 🧲 candidate here
     salt = run('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'

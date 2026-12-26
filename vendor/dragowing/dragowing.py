@@ -18,7 +18,7 @@ heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
-import argparse, base64, hashlib, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
+import argparse, base64, colorsys, hashlib, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.parse, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
@@ -2229,6 +2229,185 @@ def figure_svg(spec: dict, *, id_prefix: str = "") -> bytes:
     return static_svg().Figure(spec).to_image("svg", id_prefix=id_prefix)
 
 
+def _lift(color: str, page: str, target: float, alpha: float = 1) -> str:
+    """🎚️ The same hue and saturation, its lightness moved away from ``page`` only as far as the contrast (drawn at
+    ``alpha`` over it) needs to reach ``target``; a colour that already does is returned as it is."""
+    hue, light, saturation = colorsys.rgb_to_hls(*(int(color[k:k + 2], 16) / 255 for k in (1, 3, 5)))
+    step = -.01 if _contrast(page, "#000000") > _contrast(page, "#ffffff") else .01
+    while _contrast(_mix(color, page, alpha), page) < target and 0 < light + step < 1:
+        light += step
+        color = "#" + "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(hue, light, saturation))
+    return color
+
+
+def _themed_color(color: str, target: float = 3) -> str:
+    """🌗 One mark's colour as CSS that reads on a light and on a dark page: itself, or ``light-dark()`` of its two lifts."""
+    solid = "#" + "".join(f"{v:02x}" for v in static_svg()._rgb(color))
+    light, dark = (_lift(solid, page, target) for page in ("#eeeeee", "#1b1b1b"))
+    return color if light == dark else f"light-dark({light},{dark})"
+
+
+def figure_themed_svg(spec: dict, *, label: str = "", id_prefix: str = "", ink: str | None = None) -> str:
+    """🌗 The figure as one inline ``<svg>`` that follows the page it stands on, with no script and no second drawing.
+
+    A page shows through a transparent figure, so what must be read is judged against that page (WCAG contrast):
+
+    - 🔤 words, axes, ticks and the neutral dark strokes are ``currentColor``, the page's own text colour, and the grid is
+      that at a quarter: any theme, not only one light and one dark.
+    - 📈 a coloured line, a small marker or a coloured word keeps its hue and moves only its lightness, only on the page
+      where it is under 3:1 (a word 4.5:1), as ``light-dark(…)``: it follows the page's ``color-scheme``.
+    - 🟦 an area (bar, slice, cell, node) keeps its exact colour, since that is the data. If one is under 2:1 on a page,
+      all of the figure's areas get a thin edge there.
+    - 🪟 a see-through area keeps its colour, except a near-white one on a dark page (or the reverse): mostly the page's.
+    - 🏷️ a word on an area is black or white, whichever reads on it, and wears that area's colour around it.
+
+    The attributes hold the light page's colours, so a renderer without ``light-dark()`` draws those. A caller's own opaque
+    background is its own page: such a figure is drawn as built. ``ink`` is the author's one colour already in ``spec``
+    (a fence's ``ink``): its words and axes stay that hue, read on each page as any coloured word is.
+    """
+    layout = spec["layout"]
+    head = f' role="img" aria-label="{html.escape(label, quote=True)}"' if label else ""
+    if any(layout.get(key) not in ("rgba(0,0,0,0)", "transparent") for key in ("paper_bgcolor", "plot_bgcolor")):
+        drawn = figure_svg(spec, id_prefix=id_prefix).decode("utf-8").strip()
+        return drawn.replace(' xmlns="http://www.w3.org/2000/svg"', head, 1)
+    inks, pages = ((ink, ink) if ink else ("#1f2328", "#d1f7c4")), ("#eeeeee", "#1b1b1b")
+    heat = any(trace.get("type") == "heatmap" for trace in spec["data"])
+    meta = [trace.get("meta") or {} for trace in spec["data"]]   # a graph's pale edge: its own outline carries it
+    pale = {trace["line"]["color"] for trace, own, before in zip(spec["data"], meta, [{}, *meta])
+            if own.get("role") != "outline" and (own.get("framed") or before.get("role") == "outline")}
+    halo_of = re.compile(r'<text [^>]*fill="([^"]*)" stroke="\1" stroke-width="([^"]*)" stroke-linejoin="round"[^>]*>[^<]*</text>'
+                         r'(?=<text )')
+    drawings = []
+    for each in inks:
+        halos = {}
+        raw = figure_svg(_ink(deepcopy(spec), each), id_prefix=id_prefix).decode("utf-8").strip()
+        parts = re.split(r"(<[^>]*>)", halo_of.sub(lambda m: f'<halo c="{m[1]}" w="{m[2]}">', raw))
+        kept = []
+        for part in parts:
+            if part.startswith("<halo "):
+                halos[len(kept)] = re.findall(r'"([^"]*)"', part)
+            elif part:
+                kept.append(part)
+        drawings.append((kept, halos))
+    (light, light_halos), (dark, dark_halos) = drawings
+    if len(light) != len(dark):
+        raise ValueError("the light and the dark drawing differ in more than colour")
+    solid = lambda color: "#" + "".join(f"{v:02x}" for v in static_svg()._rgb(color))
+
+    def veil(color, page):   # a see-through area as asked; a near-white one on a dark page (or the reverse) mostly the page
+        if _contrast(solid(color), page) < 12:
+            return color
+        near = _mix(solid(color), page, .35)
+        return _rgba(near, float(color[color.rindex(",") + 1:-1])) if color.startswith("rgba") else near
+
+    items, areas, fades = [], [], [1.0]
+    for n, (part, other) in enumerate(zip(light, dark)):
+        found = re.match(r"<(\w+)", part)
+        if not found or part.startswith("</"):
+            if part == "</g>":
+                fades.pop()
+            items.append(part)
+            continue
+        tag, attrs, night = found[1], dict(re.findall(r'([\w:-]+)="([^"]*)"', part)), dict(re.findall(r'([\w:-]+)="([^"]*)"', other))
+        if tag == "g":
+            faded = "".join(light[n:light.index("</g>", n)]) if "opacity" in attrs else ""
+            fades.append(0 if re.search(r'fill="[#r]', faded) else fades[-1] * float(attrs.get("opacity", 1)))   # 0: a veil
+        style = {}
+
+        def put(key, day, dusk):
+            attrs[key] = day
+            if day != dusk:
+                style[key] = f"light-dark({day},{dusk})"
+
+        def paint(key, target, fade=1.0):
+            day, dusk = attrs[key], night[key]
+            if day in ("none", "currentColor") or key == "fill" and day == "rgba(0,0,0,0)":
+                return
+            if not ink and (day, dusk) == inks or day == dusk and solid(day) in ("#444444", "#555555") and not day.startswith("rgba"):
+                attrs[key] = "currentColor"
+            elif day.startswith("rgba") and tuple(map(solid, (day, dusk))) == inks:
+                attrs[key + "-opacity"] = day[day.rindex(",") + 1:-1]
+                attrs[key] = "currentColor"
+                if ink:
+                    put(key, *(_lift(ink, page, target) for page in pages))
+            elif day.startswith("rgba"):
+                put(key, veil(day, pages[0]), veil(dusk, pages[1]))
+            elif key == "stroke" and solid(day) == "#ffffff" and attrs.get("fill", "none") != "none":
+                attrs[key] = "var(--ui-bg,Canvas)"   # a white seam between areas stands for the page
+            else:
+                thin = fade < 1   # a pale line is read by what its opacity leaves of it
+                put(key, veil(day, pages[0]) if not fade else day if day in pale else
+                    _lift(solid(day), pages[0], 2 if thin else target, fade),
+                    veil(dusk, pages[1]) if not fade else _lift(solid(dusk), pages[1], 4 if thin else target, fade))
+
+        if tag == "text":
+            size, words = float(attrs["font-size"]), light[n + 1]
+            wide = static_svg()._text_width(html.unescape(words), size)
+            x, y = float(attrs["x"]) + {"start": wide / 2, "end": -wide / 2}.get(attrs["text-anchor"], 0), float(attrs["y"])
+            under = next((area for area in reversed(areas) if area["holds"](x, y, n)), None)
+            around = [halos.get(n) for halos in (light_halos, dark_halos)]
+            if under and not any(around):
+                own = solid(attrs["fill"])
+                attrs["fill"] = own if attrs["fill"] != inks[0] and _contrast(own, under["color"]) >= 4.5 else max(
+                    ("#1a1a1a", "#ffffff"), key=lambda c: _contrast(c, under["color"]))
+                if wide > under["wide"]:
+                    attrs.update({"stroke": under["color"], "stroke-width": "3", "stroke-linejoin": "round", "paint-order": "stroke"})
+            else:
+                paint("fill", 4.5)
+                if any(around):
+                    attrs.update({"stroke-width": max((halo[1] for halo in around if halo), key=float),
+                                  "stroke-linejoin": "round", "paint-order": "stroke"})
+                    put("stroke", *(halo[0] if halo else "transparent" for halo in around))
+        elif tag != "svg":
+            fill = attrs.get("fill", "none")
+            box = {key: float(attrs[key]) for key in ("x", "y", "width", "height", "cx", "cy", "r") if key in attrs}
+            sector = tag == "path" and " A" in attrs["d"] and attrs["d"].endswith("Z")
+            is_area = (fill != "none" and not fill.startswith("rgba") and float(attrs.get("fill-opacity", 1)) == 1
+                       and (tag == "rect" or sector or tag == "circle" and box["r"] >= 6))
+            if is_area:
+                step = heat and tag == "rect" and box["width"] == 14   # a colour bar's 32 steps are one strip
+                area = {"color": solid(fill), "attrs": attrs, "style": style, "edge": "stroke" not in attrs and not step,
+                        "wide": box.get("width", 2 * box.get("r", 0))}
+                if sector:   # its own label is the next thing drawn
+                    area["holds"] = lambda x, y, at, n=n: all(re.match("</?text|[^<]", part) for part in light[n + 1:at])
+                elif tag == "circle":
+                    area["holds"] = lambda x, y, at, b=box: math.hypot(x - b["cx"], y - b["cy"]) <= b["r"]
+                else:
+                    area["holds"] = lambda x, y, at, b=box: (0 <= x - b["x"] <= b["width"] and 0 <= y - b["y"] <= b["height"])
+                areas.append(area)
+            elif fill != "none":
+                paint("fill", 3, fades[-1])
+            if "stroke" in attrs:
+                paint("stroke", 3, fades[-1])
+        items.append((tag, attrs, style, part.endswith("/>")))
+    faint = [any(_contrast(area["color"], page) < 2 for area in areas if area["edge"]) for page in pages]
+    for area in areas:
+        if area["edge"] and any(faint):
+            area["attrs"].update({"stroke": "currentColor" if faint[0] else "none", "stroke-opacity": ".5"})
+            if not all(faint):
+                area["style"]["stroke"] = "light-dark({},{})".format(*("currentColor" if on else "transparent" for on in faint))
+    fonts = Counter(item[1]["font-family"] for item in items if item[0] == "text" and isinstance(item, tuple))
+    family = fonts.most_common(1)[0][0] if fonts else ""
+    out = []
+    for item in items:
+        if isinstance(item, str):
+            out.append(item)
+            continue
+        tag, attrs, style, closed = item
+        if tag == "rect" and attrs.get("fill") == "rgba(0,0,0,0)" and "stroke" not in attrs:
+            continue   # the transparent paper and plot area draw nothing
+        if tag == "svg":
+            attrs.pop("xmlns")
+            attrs = {**attrs, **({"font-family": family} if family else {})}
+            out.append("<svg" + head + "".join(f' {k}="{v}"' for k, v in attrs.items()) + ">")
+            continue
+        if attrs.get("font-family") == family:
+            attrs.pop("font-family", None)
+        css = f' style="{";".join(f"{k}:{v}" for k, v in style.items())}"' if style else ""
+        out.append(f"<{tag}" + "".join(f' {k}="{v}"' for k, v in attrs.items()) + css + ("/>" if closed else ">"))
+    return "".join(out)
+
+
 def write_ffss(records_path, out_dir, *, svg: bool = True) -> list[Path]:
     """📊 FFSS の記録から ffss.html（plotly.js）と svg/F<NN>_<識別子>.svg（static_svg、Chrome なし）を書く。"""
 
@@ -2832,7 +3011,7 @@ def contact_distance_figure(geometry):
 
 
 def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
-    """Render existing contact counts as theme-neutral distance and type charts.
+    """Render existing contact counts as distance and type charts for a light or a dark page (``figure_themed_svg``).
 
     labels are ordered (report key, display label, optional color) triples.
     Categories may overlap: no scientific count or contact is inferred here.
@@ -2840,13 +3019,10 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
     _figure_color(bar_color)
     def svg(spec, height, id_prefix):
         layout = spec["layout"]
-        layout.update(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", width=width, height=height)
-        layout["font"]["color"] = "currentColor"
-        for axis in ("xaxis", "yaxis"):
-            layout[axis]["gridcolor"] = "rgba(128,128,128,0.3)"
+        layout.update(width=width, height=height)
         for trace in spec["data"]:
             trace.setdefault("marker", {"color": bar_color})
-        return figure_svg(spec, id_prefix=id_prefix).decode("utf-8")
+        return figure_themed_svg(spec, id_prefix=id_prefix)
 
     figures = [svg(contact_distance_figure(geometry), 320, "contact-distance")]
     counts = geometry["contact_types"]
@@ -4169,51 +4345,35 @@ _URI_UNSAFE = re.compile(rb"[%#\"<>&'\x00-\x1f\x7f]")   # what would end the att
 def svg_data_uri(svg: bytes) -> str:
     """🖼️ An SVG as a ``data:`` address of readable text, not Base64: only the few bytes that could end the attribute, the
     address or the markup around it are percent-encoded, so the page compresses like the SVG it is and nothing that reads
-    the page as text finds a tag, a quote or an ``id="…"`` of the drawing in it. ``svg_from_data_uri`` gives the bytes back."""
+    the page as text finds a tag, a quote or an ``id="…"`` of the drawing in it."""
     return "data:image/svg+xml," + _URI_UNSAFE.sub(lambda found: b"%%%02X" % found[0][0], svg).decode("utf-8")
 
 
-def svg_from_data_uri(address: str) -> bytes:
-    """🖼️ The SVG bytes of an address ``svg_data_uri`` wrote (a figure's ``<img src>``, its dark drawing's ``href``)."""
-    head, comma, body = address.partition(",")
-    if head != "data:image/svg+xml" or not comma:
-        raise ValueError("not an SVG data address written by svg_data_uri")
-    return urllib.parse.unquote_to_bytes(body)
+def figure_fence_html(source: str) -> str:
+    """Render a fence as inline SVG or an animated GIF image, without JS.
 
-
-def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
-    """Render a fence as an existing SVG or animated GIF image, without JS.
-
-    SVG is embedded as an image (no temporary asset, no active SVG document), its address readable text (``svg_data_uri``).
+    🌗 The SVG follows the page's theme by itself (``figure_themed_svg``): it stands in the page rather than in an ``<img>``,
+    because an image reads the device's light or dark setting (Safari) or a colour nobody told it, never the page's text.
+    An ``ink`` in the record is the author's one colour, so that figure is drawn in it on every page.
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
     its existing Plotly renderer, never silently flatten it to 2D.
-    🌗 ``dark_ink`` (#RRGGBB), for a host whose theme can be dark: the one image also holds the figure drawn in that ink,
-    shown where the <img>'s colour-scheme is dark (``prefers-color-scheme`` inside an SVG image follows its embedding
-    element). Where it is light the image draws exactly what it draws without it: the plain drawing keeps its elements
-    and their order; the inked one is a single ``<image class="dw-dark">`` of its own SVG, appended last.
     """
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
         raise ValueError("3D figures require an explicit Plotly host")
     animated = bool(spec.get("layout", {}).get("meta", {}).get("gif"))
-    raw = figure_gif(spec) if animated else figure_svg(spec)
-    mime = "image/gif" if animated else "image/svg+xml"
-    alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
-    shown = raw
-    if dark_ink is not None and not animated:
-        dark = svg_data_uri(figure_svg(_ink(deepcopy(spec), dark_ink))).encode("utf-8")
-        size = re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw)
-        shown = raw[:raw.rindex(b"</svg>")] + (
-            b'<style>@media not (prefers-color-scheme:dark){.dw-dark{display:none}}'
-            b'@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}</style>'
-            b'<image class="dw-dark" x="0" y="0" width="' + size[1] + b'" height="' + size[2]
-            + b'" href="' + dark + b'"/></svg>')
-    address = f"data:{mime};base64,{base64.b64encode(shown).decode('ascii')}" if animated else svg_data_uri(shown)   # 🎞️ a GIF is binary
-    # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
-    width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
-                     map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
-    image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="'
-             + address + '">')
+    label = figure_fence_alt(spec, animated=animated)
+    if animated:
+        raw = figure_gif(spec)
+        # 📐 the GIF's own logical screen, so the page reserves its box before decoding
+        width, height = int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+        image = (f'<img alt="{html.escape(label, quote=True)}" width="{width}" height="{height}" style="max-width:100%;height:auto" '
+                 f'src="data:image/gif;base64,{base64.b64encode(raw).decode("ascii")}">')
+    else:
+        raw = figure_svg(spec)
+        ids = "dw-" + hashlib.sha256(raw).hexdigest()[:12]   # its clip paths' ids, by what it draws
+        image = figure_themed_svg(spec, label=label, id_prefix=ids, ink=_figure_record(source)["args"].get("ink")).replace(
+            "<svg ", '<svg style="max-width:100%;height:auto" ', 1)
     if not animated and _figure_record(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image)
         if scrub:
@@ -4240,7 +4400,7 @@ def figure_fence_html(source: str, *, dark_ink: str | None = None) -> str:
 # 🎚️ 横スクロール1本の帯（scroll-snap の読み値と、それに結んだ点）。線グラフと関係図の手順で共通。
 # 図ごとに同じ文字列の <style> として出し、図ごとの差分（@keyframes・凡例の色）は別の <style> に分ける（figure_css_once で1回に、#262）。
 _SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub;container-type:inline-size;min-width:0;width:100%}"
-              ".dw-plot{position:relative;width:fit-content}.dw-plot img{display:block}"
+              ".dw-plot{position:relative;width:fit-content}.dw-plot svg{display:block}"
               ".dw-read{display:flex;position:sticky;left:0;min-width:0;width:100%;max-width:100%;"
               "box-sizing:border-box;margin:0;padding:0;list-style:none;"
               "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
@@ -4324,7 +4484,7 @@ def _series_scrub(spec: dict, svg: bytes, image: str) -> str:
         if keys:
             dot_name, rule = _keyframes(str(n), "".join(keys))
             frames.append(rule)
-            dots.append(f'<i class="dw-dot" style="--dw-c:{html.escape(color, quote=True)};'
+            dots.append(f'<i class="dw-dot" style="--dw-c:{html.escape(_themed_color(color), quote=True)};'
                         f'animation-name:{dot_name}"></i>')
     label = layout.get("xaxis", {}).get("title", {}).get("text") or "x"
     label = " ".join(line for line, _bold in pm._lines(label)) if isinstance(label, str) else "x"
@@ -4335,7 +4495,7 @@ def _series_scrub(spec: dict, svg: bytes, image: str) -> str:
             f'{html.escape(num(r.get(v)))}</span>' for t, r in zip(traces, readings)) + "</li>"
         for v in xs)
     # 🎨 one colour per series (on the strip, as --dw-cN), not one style per reading (#262)
-    hues = ";".join(f"--dw-c{n}:{html.escape(c, quote=True)}" for n, c in enumerate(colors))
+    hues = ";".join(f"--dw-c{n}:{html.escape(_themed_color(c), quote=True)}" for n, c in enumerate(colors))
     frames += [f".dw-read>li>span:nth-of-type({n + 1})>i{{color:var(--dw-c{n})}}" for n in range(len(colors))]
     # The next chart in a document must not overwrite this SVG's geometry.
     cursor = (f'<i class="dw-cursor" aria-hidden="true" style="animation-name:{cursor_name};'

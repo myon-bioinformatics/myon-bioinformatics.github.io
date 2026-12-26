@@ -181,7 +181,7 @@ matrix:
         live = page.frame_locator("#rich-markdown-live")
         images = live.locator("img.rich-studio-image")
         expect(images).to_have_count(4, timeout=120000)
-        expect(live.locator("figure.dragowing-figure img")).to_have_count(1)
+        expect(live.locator("figure.dragowing-figure svg")).to_have_count(1)
         expect(live.locator(".rich-fence-error")).to_contain_text("PNG")
         expect(live.locator("pre code")).to_contain_text(outside)
         expect(live.locator("h2")).to_have_text("末尾")
@@ -238,7 +238,8 @@ matrix:
         expect(exported.locator("script, iframe, [data-rich-studio]")).to_have_count(0)
         assert exported.locator(".markdown-page img.rich-studio-image").evaluate_all("imgs => imgs.map(i => i.src)") == urls
         assert exported.locator("img.rich-studio-image").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
-        assert exported.locator("figure.dragowing-figure img").get_attribute("src") == live.locator("figure.dragowing-figure img").get_attribute("src")
+        drawing = "svg => svg.outerHTML"
+        assert exported.locator("figure.dragowing-figure svg").evaluate(drawing) == live.locator("figure.dragowing-figure svg").evaluate(drawing)
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
@@ -3040,11 +3041,9 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 cells = frame.locator("[data-grid-cell-label]")
                 expect(cells).to_have_count(12)
                 assert cells.all_text_contents() == ["MISS", "HIT", "MISS", "HIT", "MISS", "HIT", "HIT", "MISS", "MISS", "MISS", "HIT", "HIT"]
-                image = frame.locator("figure.dragowing-figure img")
+                image = frame.locator("figure.dragowing-figure svg")
                 expect(image).to_have_count(7)
-                from urllib.parse import unquote
-                assert all(node.get_attribute("src").startswith("data:image/svg+xml,") for node in image.all())
-                svgs = [unquote(node.get_attribute("src").split(",", 1)[1]) for node in image.all()]   # 🖼️ readable text (svg_data_uri)
+                svgs = image.evaluate_all("nodes => nodes.map(svg => new XMLSerializer().serializeToString(svg))")
                 assert all(label in svgs[0] for label in ("区間1", "区間2", "区間3", "stroke-dasharray"))
                 for svg, title in zip(svgs[1:6], ("反射率と半値", "温度と波長スペクトル", "スリット数と回折強度",
                                                  "開閉条件と正規化包絡", "共振と半電力幅"), strict=True):
@@ -3081,7 +3080,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
                 expect(frame.locator("mfrac mn").first).to_have_text("3")
-                expect(frame.locator("figure.dragowing-figure img")).to_have_count(1)
+                expect(frame.locator("figure.dragowing-figure svg")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_have_count(1)
                 expect(frame.locator(".ascii-artist-card-diagram")).to_contain_text("検証済み結果復元")
                 assert frame.locator("code.language-toon").count() == 0

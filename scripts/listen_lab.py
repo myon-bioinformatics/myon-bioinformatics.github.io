@@ -357,8 +357,8 @@ LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,
               "#song-bpm{min-inline-size:96px}"   # 🥁 three digits beside the spinner and the presets' arrow (#620)
               "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
-# 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
-# SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a
+# 🌗 The spectra follow the page they stand on, whoever chose its theme (the site's own default is dark on every device): a dark
+# background shows the dark SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With a
 # background that cannot be read, <source media> stays prefers-color-scheme (also what a page without JavaScript gets).
 DARK_MEDIA = "(prefers-color-scheme: dark)"
 LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
@@ -366,9 +366,7 @@ if (root && !root.dataset.bound) {
   root.dataset.bound = 'true';
   const words = JSON.parse(root.dataset.words);
   const chosenScheme = () => {
-    const body = document.body;
-    if (!body.dataset.uiThemeChosen) return '';
-    const rgba = (getComputedStyle(body).backgroundColor.match(/[\\d.]+/g) || []).map(Number);
+    const rgba = (getComputedStyle(document.body).backgroundColor.match(/[\\d.]+/g) || []).map(Number);
     if (rgba.length < 3 || rgba[3] === 0) return '';
     const [r, g, b] = rgba.slice(0, 3).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18 ? 'dark' : 'light';

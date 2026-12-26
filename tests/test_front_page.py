@@ -168,26 +168,22 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     expect(page.locator("#slide-studio iframe")).to_have_count(0)
     workspace.locator("> details > summary").press("Enter")
     expect(page.locator("#rich-markdown-source")).to_be_visible()
-    for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
+    for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure svg", ".ui-card", "math"):
         assert article.locator(selector).count(), selector
     for fence in ("ascii-figure", "dragowing-figure", "mathml", "toon"):
         assert not article.locator(f"code.language-{fence}").count(), fence
-    images = article.locator(".dragowing-figure img")
-    page.wait_for_function("""() => [...document.querySelectorAll('#rich-markdown-document .dragowing-figure img')]
-      .every(img => img.complete && img.naturalWidth > 0)""")
+    images = article.locator(".dragowing-figure svg")
     long_label = "申請状態ABC123長い日本語ラベル"
     found_label = False
     illustrations = {}
     for image in images.all():
-        geometry = image.evaluate("""img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth,
-          card: img.closest('.ui-montage .ui-card')?.getBoundingClientRect().width ?? null})""")
+        geometry = image.evaluate("""svg => ({width: svg.getBoundingClientRect().width, native: svg.viewBox.baseVal.width,
+          card: svg.closest('.ui-montage .ui-card')?.getBoundingClientRect().width ?? null})""")
         if geometry["card"] is None:   # a figure on its own keeps its native size and scrolls sideways
             assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
         else:                          # 🗂 a figure in a montage shrinks to its card instead
             assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
-        head, _, drawn = image.get_attribute("src").partition(",")        # 🖼️ DRAgoWing's SVG is readable text (svg_data_uri)
-        assert head == "data:image/svg+xml", head
-        svg = ET.fromstring(urllib.parse.unquote_to_bytes(drawn))
+        svg = ET.fromstring(image.evaluate("svg => new XMLSerializer().serializeToString(svg)"))
         for node in svg.iter("{http://www.w3.org/2000/svg}text"):
             if "".join(node.itertext()) == long_label:
                 found_label = True
@@ -204,7 +200,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
             name = "correspondence"
             assert labels == ["A", "B", "B", "A", "変更前", "変更後"]
             assert [node.get("fill") for node in circles] == ["#16a34a", "#2563eb", "#2563eb", "#16a34a"]
-            assert [edge.get("stroke") for edge in paths] == ["#16a34a", "#2563eb"]
+            assert [edge.get("stroke") for edge in paths] == ["#159a46", "#2563eb"]   # 🌗 the line's readable shade on white
             assert all(edge.get("stroke-dasharray") for edge in paths)
         else:
             continue
@@ -557,6 +553,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
+    page.emulate_media(color_scheme="light" if theme == "terminal" else "dark")   # 🌗 the page's theme decides, not the device's
     page.goto("/tools/#better-than-word")
     section = page.locator("#spring-launch-evidence")
     expect(section).to_be_visible()
@@ -569,19 +566,17 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
                        ("Numerical flight", "Range [m]", "Height [m]"))
     for figure, labels in zip(figures.all(), expected_labels):
         figure.scroll_into_view_if_needed()
-        image = figure.locator("img")
-        page.wait_for_function("img => img.complete && img.naturalWidth > 0",
-                               arg=image.element_handle())
+        image = figure.locator("svg")
         geometry = figure.evaluate("""e => {
-            const img = e.querySelector('img'), outer = e.getBoundingClientRect();
+            const svg = e.querySelector('svg'), outer = e.getBoundingClientRect();
             e.scrollLeft = 0;
             const clipLeft = outer.left + e.clientLeft, clipRight = clipLeft + e.clientWidth;
-            const left = img.getBoundingClientRect().left;
+            const left = svg.getBoundingClientRect().left;
             const extent = e.scrollWidth - e.clientWidth;
             e.scrollLeft = extent;
-            const moved = e.scrollLeft, right = img.getBoundingClientRect().right;
+            const moved = e.scrollLeft, right = svg.getBoundingClientRect().right;
             e.scrollLeft = 0;
-            return {outer:outer.toJSON(), native:img.naturalWidth, shown:img.getBoundingClientRect().width,
+            return {outer:outer.toJSON(), native:svg.viewBox.baseVal.width, shown:svg.getBoundingClientRect().width,
                     extent, moved, left, right, clipLeft, clipRight, overflow:getComputedStyle(e).overflowX};
         }""")
         outer = geometry["outer"]
@@ -597,39 +592,30 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
             assert geometry["right"] == pytest.approx(geometry["clipRight"], abs=2), geometry
         else:
             assert geometry["right"] <= geometry["clipRight"] + 1, geometry
-        # The embedded image has native dimensions at both widths.
-        # Inspect its exact intrinsic SVG, using BTK's SVG text and layout
-        # observers rather than rebuilding the drawing or guessing text sizes.
-        # 🌗 The one image holds the light drawing and, as its last <image class="dw-dark">, the same figure in the dark
-        # palette's ink (DRAgoWing dark_ink): each theme's own drawing is read against that theme's page.
-        # 🪟 DRAgoWing figures are transparent: the labels are read against the page colour the image sits on
-        # (the nearest painted ancestor), composed under the intrinsic SVG as its CSS backdrop.
-        backdrop = figure.evaluate("""e => {
+        # The figure keeps its native dimensions at both widths. Read that SVG alone, using BTK's SVG text and layout
+        # observers rather than rebuilding the drawing or guessing text sizes: on the page colour it stands on (the nearest
+        # painted ancestor; a DRAgoWing figure is transparent), with the words' ink and the scheme it takes from the page.
+        inherited = figure.evaluate("""e => {
+            const style = getComputedStyle(e);
             for (let n = e; n; n = n.parentElement) {
                 const c = getComputedStyle(n).backgroundColor;
-                if (c && !/^rgba\\(.*,\\s*0\\)$/.test(c) && c !== 'transparent') return c;
+                if (c && !/^rgba\\(.*,\\s*0\\)$/.test(c) && c !== 'transparent')
+                    return {background: c, color: style.color, scheme: style.colorScheme};
             }
-            return 'rgb(255, 255, 255)';
+            return {background: 'rgb(255, 255, 255)', color: style.color, scheme: style.colorScheme};
         }""")
+        assert inherited["scheme"] == ("dark" if theme == "terminal" else "light"), inherited
+        assert image.locator("text").first.evaluate("e => getComputedStyle(e).fill") == inherited["color"]
         svg_page = page.context.new_page()
         try:
-            svg_page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
-            svg_page.goto(image.get_attribute("src"))
-            shown = svg_page.locator("svg > *").evaluate_all(
-                "es => es.filter(e => e.localName !== 'style' && getComputedStyle(e).display !== 'none').map(e => e.localName)")
-            if theme == "terminal":   # only the dark drawing shows: read it as its own SVG
-                assert shown == ["image"], shown
-                svg_page.goto(svg_page.locator("svg > image.dw-dark").get_attribute("href"))
-            else:
-                assert "image" not in shown and "text" in shown, shown
-            assert svg_page.locator("svg > rect:first-child").get_attribute("fill") == "rgba(0,0,0,0)"
-            svg_page.evaluate("c => { document.documentElement.style.backgroundColor = c; }", backdrop)
+            svg_page.set_content('<body style="margin:0;background:{background};color:{color};color-scheme:{scheme}">'.format_map(inherited)
+                                 + image.evaluate("e => e.outerHTML"))
             selectors = svg_page.locator("svg > text").evaluate_all(
                 "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
                 list(labels))
             assert len(selectors) == len(labels), selectors
             receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
-                                       background_selector="svg",
+                                       background_selector="body",
                                        background_kind="css_ancestor",
                                        minimum_css_px=12, minimum_contrast=4.5)
             assert {item["label"] for item in receipt["items"]} == set(labels), receipt
@@ -1434,7 +1420,7 @@ math:
     expect(preview).to_have_count(3)
     expect(preview.first.locator("pre code")).to_have_text("---")
     expect(preview.nth(1)).to_be_empty()
-    expect(preview.last.locator(".dragowing-figure img")).to_be_visible()
+    expect(preview.last.locator(".dragowing-figure svg")).to_be_visible()
     expect(source).to_have_value(manuscript)
     edited = manuscript + "\n---\n\n## 追記\n"
     source.fill(edited)
@@ -1484,9 +1470,7 @@ math:
         expect(sections.nth(0).locator("math mfrac")).to_be_visible()
         expect(sections.nth(0).locator("pre code")).to_have_text("---")
         expect(sections.nth(1)).to_be_empty()
-        chart = sections.nth(2).locator(".dragowing-figure img")
-        expect(chart).to_be_visible()
-        assert chart.evaluate("img => img.naturalWidth") > 0
+        expect(sections.nth(2).locator(".dragowing-figure svg")).to_be_visible()
         assert exported.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         sections.nth(2).get_by_role("link", name="最初のページへ").click()
         assert exported.evaluate("location.hash") == "#page-1"
@@ -3103,9 +3087,9 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         expect(rows.locator("td:first-child")).to_have_text(["1", "2", "10"])
 
     expect_edited_circuit_tables(live)  # edited manuscript, not the build's cache
-    chart = live.locator(".dragowing-figure img")
+    chart = live.locator(".dragowing-figure svg")
     expect(chart).to_have_count(1)
-    assert chart.evaluate("img => img.complete && img.naturalWidth > 0")
+    expect(chart).to_be_visible()
     expect(live.locator("th", has_text="総量の誤差")).to_be_visible()
     expect(live.locator("th", has_text="最終観測値・残留電荷 (µC)")).to_be_visible()
     expect(live.locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
@@ -3144,9 +3128,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         exported.goto(target.as_uri())
         sections = exported.locator("section.markdown-page")
         expect(sections).to_have_count(2)
-        figure = sections.nth(0).locator(".dragowing-figure img")
-        expect(figure).to_be_visible()
-        assert figure.evaluate("img => img.naturalWidth") > 0
+        expect(sections.nth(0).locator(".dragowing-figure svg")).to_be_visible()
         expect_edited_circuit_tables(sections.nth(0))
         expect(sections.nth(0).locator("th", has_text="最終観測値・残留電荷 (µC)")).to_be_visible()
         expect(sections.nth(0).locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
@@ -3198,7 +3180,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     # Require the same rendered components when editing and reopening that sample.
     article = page.locator("#rich-markdown-document")
     counts = {selector: article.locator(selector).count() for selector in (
-        ".ascii-artist-checklist", ".dragowing-figure img", ".ascii-artist-grid",
+        ".ascii-artist-checklist", ".dragowing-figure svg", ".ascii-artist-grid",
         ".ascii-artist-card-diagram", ".ui-card", "math")}
     assert all(counts.values()), counts
     counts["math"] += 1
