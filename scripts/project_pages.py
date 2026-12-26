@@ -52,11 +52,11 @@ if str(ROOT) not in sys.path:
 from scripts.cli_support import load_module, toon   # 📜 toon: Ironmate's TOON reader and writer
 
 
-@functools.cache
 def _rich() -> ModuleType:
-    """📝 tools/rich_markdown.py, loaded once (the molecule words, each card's ``make`` there, and ``around_app``, which puts
-    each tool's manuscript around its app)."""
-    return load_module('rich_markdown', 'tools/rich_markdown.py')
+    """📝 tools/rich_markdown.py, the scripts' one instance (cli_support): the molecule words, each card's ``make`` there, and
+    ``around_app``, which puts each tool's manuscript around its app."""
+    from scripts.cli_support import rich_markdown
+    return rich_markdown
 
 
 ASSET_BASE = 'tools/vendor/pswb/'
@@ -2414,7 +2414,13 @@ def _named(name: str):
     path, _, function = name.rpartition(':')
     if not path:
         return globals()[function]
-    return getattr(_rich() if path == 'tools/rich_markdown.py' else load_module(Path(path).stem, path), function)
+    return getattr(_rich() if path == 'tools/rich_markdown.py' else _maker_module(path), function)
+
+
+@functools.cache
+def _maker_module(path: str) -> ModuleType:
+    """A card maker's module, loaded once per build (🔀 sort_wave_lab's three cards share one; 🎧 listen_lab makes its clips once)."""
+    return load_module(Path(path).stem, path)
 
 
 def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dict[str, bytes]:
