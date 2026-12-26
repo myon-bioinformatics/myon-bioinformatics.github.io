@@ -62,6 +62,83 @@ class _Read(HTMLParser):
             self.style += len(data.encode('utf-8'))
 
 
+class _Stretch(HTMLParser):
+    """📏 How long one document or fragment is, counted from its markup: headings, paragraphs, table rows, ``details`` and the
+    visible text. Script, style and textarea are not the page a reader scrolls. An ``iframe`` ``srcdoc`` is counted as the
+    document inside the frame."""
+
+    _SKIP = {'script', 'style', 'textarea'}
+
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=True)
+        self.h1 = self.h2 = self.h3 = self.p = self.li = self.tr = self.details = self.table = self.iframe = 0
+        self.text, self._skip, self._srcdocs = 0, 0, []
+        self.feed(page)
+        self.close()
+        for inner in self._srcdocs:
+            nested = _Stretch(inner)
+            for name in ('h1', 'h2', 'h3', 'p', 'li', 'tr', 'details', 'table', 'iframe', 'text'):
+                setattr(self, name, getattr(self, name) + getattr(nested, name))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._SKIP:
+            self._skip += 1
+        elif tag == 'iframe':
+            self.iframe += 1
+            srcdoc = dict(attrs).get('srcdoc')
+            if srcdoc:
+                self._srcdocs.append(srcdoc)
+        elif tag in ('h1', 'h2', 'h3', 'p', 'li', 'tr', 'details', 'table'):
+            setattr(self, tag, getattr(self, tag) + 1)
+
+    def handle_endtag(self, tag):
+        if tag in self._SKIP:
+            self._skip = max(self._skip - 1, 0)
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.text += len(''.join(data.split()))
+
+
+# 📏 a view is 縦長 when any of these counts is reached. The numbers are the line, not a pixel height: the build does not open
+# a browser. Chosen so a one-screen tool stays under them and a gathered handbook, a note pile or a long table does not.
+TALL = (
+    ('headings', '見出し（h2・h3）が 12 以上', lambda row: row['h2'] + row['h3'] >= 12),
+    ('paragraphs', '段落が 40 以上', lambda row: row['p'] >= 40),
+    ('rows', '表の行が 40 以上', lambda row: row['tr'] >= 40),
+    ('details', 'details が 20 以上', lambda row: row['details'] >= 20),
+    ('text', '本文が 4,000 字以上', lambda row: row['text'] >= 4000),
+)
+
+
+def stretch(page: str) -> dict:
+    """📏 ``page`` (a whole document or a fragment) as length counts, plus its bytes and gzip size."""
+    read, data = _Stretch(page), page.encode('utf-8')
+    return {'h1': read.h1, 'h2': read.h2, 'h3': read.h3, 'p': read.p, 'li': read.li, 'tr': read.tr, 'details': read.details,
+            'table': read.table, 'iframe': read.iframe, 'text': read.text, 'bytes': len(data),
+            'gzip': len(gzip.compress(data, mtime=0))}
+
+
+def tall(row: dict) -> list[str]:
+    """📏 The 縦長 lines ``row`` has reached, in ``TALL`` order."""
+    return [label for _, label, test in TALL if test(row)]
+
+
+def reflect(row: dict) -> str:
+    """🪞 What one subpage should own up to, from the counts alone."""
+    notes = []
+    if row.get('partial'):
+        notes.append('測った結果を入れる前の画面')
+    if row.get('unbuilt'):
+        notes.append('このビルドでは作っていない')
+    if row.get('deferred'):
+        notes.append('開くまで別ファイルを取る')
+    if row.get('iframe') and not (row['h2'] or row['h3'] or row['text']):
+        notes.append('枠の中の別文書で、中の見出しと本文はこの HTML から数えられない')
+    notes += [f'{label}' for label in tall(row)]
+    return '・'.join(notes) if notes else '測った範囲では、重さも縦の長さも線を越えていない'
+
+
 # 🔎 what a page can be checked for from its own HTML: (id, label, test of what was read and its bytes). Self-inspection,
 # not a search engine's score.
 PAGE_CHECKS = (
@@ -96,6 +173,7 @@ def measure(files) -> dict:
         pages.append({
             'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)), 'script': read.script, 'style': read.style,
             'title': read.title.strip(), 'h1': read.h1, 'images': read.images, 'inert': read.inert,
+            **{key: stretch(data.decode('utf-8'))[key] for key in ('h2', 'h3', 'p', 'tr', 'details', 'text')},
             'checks': [{'id': name, 'label': label, 'ok': bool(test(read, data))} for name, label, test in PAGE_CHECKS]})
     site = [{'id': name, 'label': label, 'ok': path in files} for name, label, path in SITE_CHECKS]
     marks = [check['ok'] for page in pages for check in page['checks']] + [check['ok'] for check in site]
@@ -164,14 +242,46 @@ def _known(observed: dict | None) -> list[str]:
     return out
 
 
+def _views(views: list[dict]) -> list[str]:
+    """🪞 Each subpage's length and what it should own up to, then the ones that are 縦長."""
+    line = '、'.join(label for _, label, _ in TALL)
+    out = ['## 🪞 サブページ', '',
+           '道具の画面ごとに、公開 HTML から数えた長さと、測った範囲で次に直す候補です。'
+           '画素の高さはブラウザで測っていません。見出し・段落・表の行・details・本文の字数を、縦の長さの代わりに数えます。', '',
+           '| 画面 | そのまま | 見出し | 段落 | 表の行 | details | 本文 |',
+           '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    out += [f'| {_cell(row.get("title") or row["id"])} | {_size(row["bytes"])} | {row["h2"] + row["h3"]} | {row["p"]} | '
+            f'{row["tr"]} | {row["details"]} | {row["text"]:,} |' for row in views]
+    out += ['', 'それぞれの画面で反省すること:']
+    out += [f'- {_cell(row.get("title") or row["id"])}: {_cell(reflect(row))}。' for row in views]
+    long = sorted((row for row in views if tall(row)),
+                  key=lambda row: (-(row['h2'] + row['h3'] + row['p'] + row['tr'] + row['details']), row['id']))
+    out += ['', '## 📐 縦の長さ', '',
+            f'次のどれかを越えた画面です。{line}。越えていない画面は、上の反省に線を越えていないと書きます。', '']
+    if long:
+        out += [f'- {_cell(row.get("title") or row["id"])}: 見出し {row["h2"] + row["h3"]}、段落 {row["p"]}、'
+                f'表の行 {row["tr"]}、details {row["details"]}、本文 {row["text"]:,} 字。'
+                f'{_cell("・".join(tall(row)))}。' for row in long]
+        longest = long[0]
+        out += ['', f'いちばん縦に長い画面は {_cell(longest.get("title") or longest["id"])} です'
+                f'（見出し {longest["h2"] + longest["h3"]}、段落 {longest["p"]}、表の行 {longest["tr"]}、'
+                f'details {longest["details"]}、本文 {longest["text"]:,} 字）。']
+    else:
+        out += ['線を越えた画面は、このビルドではありません。']
+    out.append('')
+    return out
+
+
 def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: dict, *, top: int = 8, context=(), used=None,
-               observed=None) -> str:
-    """📝 The write-up: 🔎 checks, ⚖️ weight, 📏 what TOON saves, 🚧 what TOON does not reach yet, 🩹 known issues and 📉 metrics.
+               observed=None, views=None) -> str:
+    """📝 The write-up: 🔎 checks, ⚖️ weight, 🪞 each subpage and 📏 how long it is, 📏 what TOON saves, 🚧 what TOON does not
+    reach yet, 🩹 known issues and 📉 metrics.
     ``unsupported`` names the kinds that could not be drawn on their own and nobody said why; ``context`` is (kind, reason)
     pairs for the kinds that are drawn only with what is around them, the reason in the caller's words; ``tools`` counts the
     site's tools (``all``) and those that are a manuscript alone (``manuscript``); ``used`` (kind → count) says how often each
     kind is written outside the samples, so a kind that saves little shows where it is really used; ``observed`` is the
-    published GitHub observation (``api/honesty.json``), drawn as it is."""
+    published GitHub observation (``api/honesty.json``), drawn as it is; ``views`` are the caller's named subpages, each
+    already measured with ``stretch`` (and ``deferred`` / ``partial`` when the caller knows that)."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
     out = [f'## 🔎 点検 {passed}/{checked}', '',
@@ -196,6 +306,8 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += ['', '```toon', 'bar:', f'  labels[{len(kinds)}]: ' + ','.join(name for name, _ in kinds),
             f'  values[{len(kinds)}]: ' + ','.join(f'{count / 1_000_000:.2f}' for _, count in kinds),
             '  title: ファイルの種類ごとの合計', '  y_title: MB', '  value_suffix: " MB"', '```', '']
+    if views:
+        out += _views(views)
     source, drawn = sum(row['source'] for row in gains), sum(row['drawn'] for row in gains)
     out += ['## 📏 TOON で短く書けた分', '',
             f'手引きの見本 {sum(row["count"] for row in gains)} 個を 1 つずつ描くと、原稿 {source:,} 字が HTML {drawn:,} 字に'

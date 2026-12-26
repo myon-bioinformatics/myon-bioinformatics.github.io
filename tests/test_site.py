@@ -2038,7 +2038,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     measured of this very build: the checks, the weight (the screen's own, stamped 📦 after), what TOON saves and does not reach."""
     panel = shell_panel('honesty')
     assert PAGES.HONESTY_SLOT not in panel and 'ビルドのたびに測った結果が入ります' in SITE_READ('docs/site.md#honesty')
-    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ', '🩹 既知の不具合', '📉 客観指標'):
+    for heading in ('⚖️ 重さ', '🪞 サブページ', '📐 縦の長さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ',
+                    '🩹 既知の不具合', '📉 客観指標'):
         assert panel.count(f'{heading}</h2>') == 1, heading
     honesty_json = json.loads((ROOT / 'api/honesty.json').read_text(encoding='utf-8'))
     assert honesty_json['owner'] == 'myon-bioinformatics' and honesty_json['totals']['openIssues'] >= 0
@@ -2057,6 +2058,30 @@ def test_the_honesty_page_says_what_this_build_measured():
     failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
     assert not failing and all(check['ok'] for check in report['site']) and report['passed'] == report['checked']
     assert [page['path'] for page in report['pages']] == pages             # 🪶 a deferred view's file is weighed, not checked as a page
+    # 🪞 each tool view is written up: length counts, what to own up to, and the ones that crossed the 縦長 line
+    views = panel[panel.index('🪞 サブページ</h2>'):panel.index('📐 縦の長さ</h2>')]
+    long = panel[panel.index('📐 縦の長さ</h2>'):panel.index('📏 TOON で短く書けた分</h2>')]
+    titles = {tool['id']: tool['title'] for tool in PAGES._front_module().portal_tools()}
+    for name, title in titles.items():
+        if PAGES.view_markup(SITE, name) is None:
+            continue
+        assert html.escape(title) in views, name
+    for name in ('better-than-word', 'simulation', 'worlds'):
+        counted = honesty.stretch(PAGES.view_markup(SITE, name))
+        assert honesty.tall(counted), name
+        assert html.escape(titles[name]) in long, name
+    honesty_now = honesty.stretch(panel)
+    if honesty.tall(honesty_now):
+        assert html.escape(titles['honesty']) in long
+    assert '測った結果を入れる前の画面' not in views
+    assert '画素の高さはブラウザで測っていません' in views
+    assert 'いちばん縦に長い画面は' in long
+    home = PAGES.view_markup(SITE, 'home')
+    if home is None:
+        found = re.search(r'<section id="home"[^>]*\bdata-ui-view\b[^>]*>(.*?)</section>',
+                          (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), re.S)
+        home = found[1] if found else ''
+    assert '🧰 Tools' in views and home
     # ✍️ a kind that saves little says where it is really written: 💡 hints on every tool page, the others in the samples only
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)

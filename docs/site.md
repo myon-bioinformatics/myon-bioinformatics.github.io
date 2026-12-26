@@ -243,7 +243,7 @@ tools[19]{id,in,title,text,text_en,from}:
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
-  honesty,"",🪞 セルフ正直工房,点検・重さ・既知の不具合・負債・客観指標を、ビルドと公開JSONから出す。,"Checks, weight, known issues, debt and metrics from published JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
+  honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[18]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -6558,7 +6558,7 @@ hints[4]{target,title,text}:
 
 # 🪞 セルフ正直工房
 
-このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。既知の不具合・できなかったこと・客観指標も、長文ではなく下の表と公開 JSON です。
+このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく表です。既知の不具合・できなかったこと・客観指標も、下の表と公開 JSON です。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
 
@@ -6581,6 +6581,8 @@ hints[4]{target,title,text}:
 | --- | --- |
 | 🔎 点検 | 公開する HTML から機械的に確かめた項目。満たした数／全項目数（検索エンジンの採点ではない） |
 | ⚖️ 重さ | ページごとの大きさ（そのまま・gzip・埋め込みスクリプトとスタイル）と、ファイルの種類ごとの合計 |
+| 🪞 サブページ | 道具の画面ごとの長さの表と、それぞれの画面で反省すること |
+| 📐 縦の長さ | 見出し・段落・表の行・details・本文が線を越えた画面と、その数。画素の高さは測っていない |
 | 📏 TOON で短く書けた分 | 手引きの見本を 1 つずつ描いたときの、原稿の字数と出力の字数の比 |
 | 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、周りがあって初めて描ける見本の種類とその理由、理由なく単体で描けなかった種類 |
 | 🧱 制約と負債 | この表。都合の悪い制約・移管中・固定コピーを、1 つの表で持つ |
@@ -6590,9 +6592,10 @@ hints[4]{target,title,text}:
 ## 💡 ヒント
 
 ```toon
-hints[2]{target,title,text}:
+hints[3]{target,title,text}:
   "#honesty h1",🪞 数字は手で書かない,ビルドのたびに測り直した結果です。直すのは数字ではなく、測られる側です。
   "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
+  "#honesty h2",📐 線を越えた画面,画素ではなく、見出し・段落・表の行・details・本文の数です。線を越えた画面が次に短くする候補です。
 ```
 
 ---
