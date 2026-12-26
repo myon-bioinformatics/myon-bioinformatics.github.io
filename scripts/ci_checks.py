@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import filecmp
 import json
@@ -60,7 +61,17 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     _run(["git", "commit", "-m", "chore: refresh repos API"], cwd=ROOT)
     token = os.environ["GITHUB_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
-    _run(["git", "push", f"https://x-access-token:{token}@github.com/{repo}.git", "HEAD:main"], cwd=ROOT)
+    url = f"https://github.com/{repo}.git"
+    # Git receives the scoped authorization header only in its process environment:
+    # never put a token (including its encoded form) in argv or persistent Git config.
+    env = os.environ.copy()
+    env.pop("GITHUB_TOKEN", None)
+    index = int(env.get("GIT_CONFIG_COUNT", "0"))
+    env[f"GIT_CONFIG_KEY_{index}"] = f"http.{url}.extraheader"
+    env[f"GIT_CONFIG_VALUE_{index}"] = "Authorization: Basic " + base64.b64encode(
+        f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+    env["GIT_CONFIG_COUNT"] = str(index + 1)
+    _run(["git", "push", url, "HEAD:main"], cwd=ROOT, env=env)
     target_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     _append_file("GITHUB_OUTPUT", f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
     return 0
@@ -162,7 +173,7 @@ def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
 
 def _dirs_equal(a: Path, b: Path) -> bool:
     cmp = filecmp.dircmp(a, b)
-    if cmp.left_only or cmp.right_only or cmp.common_funny:
+    if cmp.left_only or cmp.right_only or cmp.common_funny or cmp.funny_files:
         return False
     # filecmp defaults to shallow metadata comparison and caches matching stats.
     if any((a / name).read_bytes() != (b / name).read_bytes() for name in cmp.common_files):
