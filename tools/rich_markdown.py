@@ -2645,17 +2645,33 @@ def app_data(text, tool):
 
 
 def app_layout(text, tool, *groups):
-    """Placement data from an app's existing TOON fence, not another renderer or runtime."""
+    """Placement data from an app's existing TOON fence, not another renderer or runtime. ``layout[n]: a,b`` alone is the workspace."""
     layout = app_data(text, tool).get("layout")
+    layout = {"workspace": layout} if isinstance(layout, list) else layout
     if not isinstance(layout, dict) or set(layout) != set(groups):
         raise ValueError(f"🧰 app: {tool} layout must name {', '.join(groups)}")
     return layout
 
 
+def app_designs(ui, text, tool, scope=None):
+    """🎨 An app's ``design[n]{id,label,labels,<length>…}`` rows as PySaiyanWeBoo's whole preset: the first row is the default, a length's
+    column is its ``--ui-`` variable, and the regions follow ``layout`` (its workspace, 📽️ its deck) unless a row's ``regions`` orders them."""
+    data = app_data(text, tool)
+    rows, layout = data.get("design"), data.get("layout")
+    if isinstance(layout, dict):
+        layout = layout.get("workspace", layout.get("deck"))
+    if not isinstance(layout, list) or not isinstance(rows, list) or not rows or not all(isinstance(row, dict) and "id" in row for row in rows):
+        raise ValueError(f"🎨 app: {tool} carries layout and design[n]{{id,label,labels,…}}")
+    own = ("id", "label", "labels", "regions")
+    return {"schema": ui.DESIGN_PRESETS_SCHEMA, "scope": scope or tool, "default": rows[0]["id"], "presets": [
+        {**{key: row.get(key) for key in own[:3]}, "regions": str(row.get("regions") or "").split() or list(layout),
+         "vars": {"--ui-" + key: value for key, value in row.items() if key not in own}} for row in rows]}
+
+
 def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
     """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
     vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
-    spec = app_data(manuscript, tool)["design"]
+    spec = app_designs(ui, manuscript, tool)
     design = ui.validate_design_presets(spec, **vocabulary)
     if design["scope"] != tool or next(p for p in design["presets"] if p["id"] == design["default"])["regions"] != layout:
         raise ValueError(f"{tool} default design must preserve the authored layout")
@@ -2702,23 +2718,27 @@ def abbr_marked(text, abbr):
     return text
 
 
+def said(data, key, tool):
+    """🗣️ A map of names to what is said (``words:``, ``abbr:``, 📍 ``tokyo:``) in an app's TOON, each a text with something in it."""
+    rows = data.get(key)
+    if not isinstance(rows, dict) or not rows or not all(isinstance(text, str) and text for text in rows.values()):
+        raise ValueError(f"🧰 app: {tool} carries {key}: a line of name: text for each")
+    return rows
+
+
 def app_words(text, tool):
-    """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words[n]{name,text}`` (a name once) with, when
-    there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for); its other keys are the app's (``app_data``).
-    A word left out raises where it is used."""
+    """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words:`` (``name: text``) with, when there,
+    ``en:`` (the same names in English, handed on as ``<name>_en``) and ``abbr:`` (a term the page marks up with what it stands
+    for); its other keys are the app's (``app_data``). A word left out raises where it is used."""
     title = re.match(r"# (.+)\n", text)
-    said = {}
-    for key, rows in app_data(text, tool).items():
-        if key not in ("words", "abbr"):    # 🧰 the app's own data (🪄 its sims and params, 📍 tokyo): app_data reads it
-            continue
-        if (not isinstance(rows, list)
-                or not all(isinstance(row, dict) and set(row) == {"name", "text"} and isinstance(row["text"], str) and row["text"]
-                           for row in rows) or len({str(row["name"]) for row in rows}) != len(rows)):
-            raise ValueError(f"🧰 app: {tool} carries words[n]{{name,text}} (and abbr[n]{{name,text}}), a name once")
-        said[key] = {str(row["name"]): row["text"] for row in rows}
-    if not title or "words" not in said:
-        raise ValueError(f"🧰 a # title and words in the app: {tool} fence")
-    return title[1].strip(), said["words"], said.get("abbr", {})
+    data = app_data(text, tool)
+    if not title:
+        raise ValueError(f"🧰 a # title above the app: {tool} fence")
+    words = said(data, "words", tool)
+    english = said(data, "en", tool) if "en" in data else {}
+    if set(english) - set(words) or any(name + "_en" in words for name in english):
+        raise ValueError(f"🧰 app: {tool} says in en: only what words: names")
+    return title[1].strip(), {**words, **{name + "_en": text for name, text in english.items()}}, said(data, "abbr", tool) if "abbr" in data else {}
 
 
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")

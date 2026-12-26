@@ -839,8 +839,7 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
         if source != "docs/site.md#pdf-studio":
             return text
         # All design descriptions must follow the newly authored fixed DOM order.
-        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form").replace(
-            "regions[2]: form,preview", "regions[2]: preview,form")
+        return text.replace("workspace[2]: form,preview", "workspace[2]: preview,form")
     monkeypatch.setattr(rich, "read", reversed_pdf)
     reordered = rich.pdf_panel(ui)
     assert original.index('id="pdf-studio-field-form"') < original.index('id="pdf-studio-preview"')
@@ -862,7 +861,7 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
     ):
         text = SITE_READ(f"docs/site.md#{tool}")
         layout = rich.app_layout(text, tool, "workspace")
-        spec = rich.app_data(text, tool)["design"]
+        spec = rich.app_designs(ui, text, tool)
         design = rich.app_design(ui, text, tool, layout["workspace"], movable=(), variables=variables)
         assert layout["workspace"] == regions and design["data"]["movable"] == []
         assert all(row["regions"] == regions for row in design["data"]["presets"])
@@ -898,7 +897,7 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         manuscript = SITE_READ(f"docs/site.md#{tool}")
         layout = rich.app_layout(manuscript, tool, "page", "workspace")
         vocabulary = {"regions": (region, "preview"), "movable": (), "variables": ("--ui-document-gap","--ui-document-preview")}
-        spec = rich.app_data(manuscript, tool)["design"]
+        spec = rich.app_designs(ui, manuscript, tool)
         design = rich.app_design(ui, manuscript, tool, layout["workspace"], movable=(), variables=vocabulary["variables"])
         assert [p["id"] for p in design["data"]["presets"]] == ["standard","review","cards"]
         assert all(p["regions"] == [region,"preview"] for p in design["data"]["presets"])
@@ -1311,8 +1310,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     from scripts import model_studio as model
 
     rich = PAGES._rich()
-    data = rich.app_data(SITE_READ(model.SOURCE), "model-studio")
-    spec = data["design"]
+    spec = rich.app_designs(ui, SITE_READ(model.SOURCE), "model-studio")
     vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
     design = ui.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
@@ -1569,7 +1567,7 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
         assert rich.app_named(SITE_READ(f'docs/site.md#{tool}')) == ([tool] if tool in apps else []), tool
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
-    assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'}
+    assert set(words['words']) >= {'title', 'pins', 'share_text'}
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
     assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place
@@ -6380,8 +6378,8 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     from scripts import pocket_lab as lab
 
     rich = lab._rich()
-    data = rich["app_data"](SITE_READ(lab.SOURCE), lab.TOOL)
-    design = ui.validate_design_presets(data["design"], **lab.DESIGN_VOCABULARY)
+    spec = rich["app_designs"](ui, SITE_READ(lab.SOURCE), lab.TOOL)
+    design = ui.validate_design_presets(spec, **lab.DESIGN_VOCABULARY)
     designs = design["presets"]
     assert design["default"] == 'iconic'
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
@@ -6408,21 +6406,21 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert 'data-ui-design-iconic="🌊 物理・工学" data-ui-design-words="物理・工学" aria-label="🌊 物理・工学"' in panel
     assert 'data-ui-design-words="長い名前の実験"' in ui.design_label_attrs('長い名前の実験')
     for changed in ('missing-region', 'duplicate-region', 'unknown-labels', 'css-injection', 'foreign-var', 'bad-default'):
-        broken = copy.deepcopy(data)
+        broken = copy.deepcopy(spec)
         if changed == 'missing-region':
-            broken['design']['presets'][0]['regions'].pop()
+            broken['presets'][0]['regions'].pop()
         elif changed == 'duplicate-region':
-            broken['design']['presets'][0]['regions'] = ['conditions', 'conditions']
+            broken['presets'][0]['regions'] = ['conditions', 'conditions']
         elif changed == 'unknown-labels':
-            broken['design']['presets'][0]['labels'] = 'html'
+            broken['presets'][0]['labels'] = 'html'
         elif changed == 'css-injection':
-            broken['design']['presets'][0]['vars']['--ui-pocket-space'] = '8px;display:none'
+            broken['presets'][0]['vars']['--ui-pocket-space'] = '8px;display:none'
         elif changed == 'foreign-var':
-            broken['design']['presets'][0]['vars']['--ui-max'] = '100px'
+            broken['presets'][0]['vars']['--ui-max'] = '100px'
         else:
-            broken['design']['default'] = 'not-a-design'
+            broken['default'] = 'not-a-design'
         with pytest.raises(ValueError):
-            ui.validate_design_presets(broken["design"], **lab.DESIGN_VOCABULARY)
+            ui.validate_design_presets(broken, **lab.DESIGN_VOCABULARY)
 
 
 def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():
@@ -6453,13 +6451,13 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
         broken = copy.deepcopy(data)
         rows = broken['categories']
         if mutation == 'missing':
-            rows[0]['members'].pop()
+            rows[0]['members'] = rows[0]['members'].rsplit(' ', 1)[0]
         elif mutation == 'duplicate':
-            rows[1]['members'].append(rows[0]['members'][0])
+            rows[1]['members'] += ' ' + rows[0]['members'].split()[0]
         elif mutation == 'unknown':
-            rows[0]['members'][0] = 'no-such-experiment'
+            rows[0]['members'] += ' no-such-experiment'
         elif mutation == 'empty':
-            rows[0]['members'] = []
+            rows[0]['members'] = ''
         else:
             rows[1]['id'] = rows[0]['id']
         with pytest.raises(ValueError, match='🪄'):
@@ -6813,12 +6811,12 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     assert b'data-ui-theme="modern"' in configured and b'data-ui-theme="green"' not in configured
     assert b'margin-inline-start:16px' in (active / "style.css").read_bytes()
     assert (active / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
-    invalid_rail = source.replace("--ui-workbench-rail: 400px", "--ui-workbench-rail: 401px")
+    invalid_rail = source.replace("16px,16px,400px", "16px,16px,401px")
     assert invalid_rail != source
     with pytest.raises(ValueError, match="workbench design"):
         studio.publish(office.parent, tmp_path / "invalid-rail", manuscript=invalid_rail)
     assert not (tmp_path / "invalid-rail").exists()
-    source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
+    source = re.sub(r"\ndesign\[[^\n]*\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
     assert studio.slide_app(source) == (authored, None)
     output = tmp_path / "default"
     studio.publish(office.parent, output, manuscript=source)

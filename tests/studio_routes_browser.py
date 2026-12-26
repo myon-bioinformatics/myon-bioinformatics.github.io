@@ -489,7 +489,7 @@ def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tm
 
     root = Path(__file__).resolve().parents[1]
     source = SITE_READ("docs/site.md#slide-studio")
-    source = re.sub(r"\ndesign:\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
+    source = re.sub(r"\ndesign\[[^\n]*\n(?:[ ]+[^\n]*\n)+(?=```)", "\n", source, count=1)
     assert publisher.slide_app(source)[1] is None
     changed = source.replace("page[2]: canvas,deck", "page[2]: deck,canvas").replace(
         "deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")

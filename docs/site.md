@@ -312,32 +312,10 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
-design:
-  schema: pswb-design-presets/1
-  scope: better-than-word
-  default: standard
-  presets[3]:
-    - id: standard
-      label: 標準（原稿・アイコン）
-      labels: iconic
-      regions[2]: editor,preview
-      vars:
-        --ui-document-gap: 16px
-        --ui-document-preview: 2fr
-    - id: review
-      label: 仕上がり優先（広いプレビュー・文字）
-      labels: words
-      regions[2]: editor,preview
-      vars:
-        --ui-document-gap: 24px
-        --ui-document-preview: 3fr
-    - id: cards
-      label: カード操作（入力・設定をまとめる）
-      labels: words
-      regions[2]: editor,preview
-      vars:
-        --ui-document-gap: 16px
-        --ui-document-preview: 1.5fr
+design[3]{id,label,labels,document-gap,document-preview}:
+  standard,標準（原稿・アイコン）,iconic,16px,2fr
+  review,仕上がり優先（広いプレビュー・文字）,words,24px,3fr
+  cards,カード操作（入力・設定をまとめる）,words,16px,1.5fr
 ```
 
 ## ❓ 使い方
@@ -4508,7 +4486,7 @@ checklist:
       items[3]{label,state,note}:
         1. カードを足す,done,docs/site.md の 🧰 Tools の tools に1行（id・名前・説明・作りに使ったリポジトリ）。names にほかの言語の名前の1行。
         2. 原稿を書く,done,docs/site.md の最後に --- の行と「# 」とカードの名前の行を足し、あとは文章と toon フェンス。
-        3. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。道具の言葉は同じフェンスの app: の下に TOON で書ける（📍 地図は words と tokyo）。
+        3. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。道具の言葉と画面デザインも同じフェンスの app: の下に書く（下の例）。
 ```
 
 動く道具の原稿は、こう書きます（📍 地図の例）。
@@ -4520,10 +4498,29 @@ checklist:
 
 ```toon
 app: maps
+layout[1]: coordinates
+design[2]{id,label,labels,map-space}:
+  standard,標準（コンパクト）,iconic,16px
+  reading,読みやすさ優先,words,24px
+words:
+  title: 地点
+  copied: コピーしました。
+en:
+  copied: Copied.
 ```
 
 ここに書いた文章は道具の下に出ます。
 ````
+
+どの工房も、この書き方だけです。書かないところは決まった値になります。
+
+| 行 | 書くこと | 書かないとき |
+| --- | --- | --- |
+| `layout` | 画面の領域を、出す順に | |
+| `design` | 画面デザインを1行に1つ。`labels` は `iconic`（アイコン）か `words`（文字）。その後ろの列は寸法で、`map-space` は `--ui-map-space` になる | 最初の行が標準。領域は `layout` の順（変える行だけ `regions` の列に、空白で区切って並べる） |
+| `words` | 道具が言う言葉を `名前: 文` で | 使う言葉がないとビルドが止まる |
+| `en` | `words` と同じ名前で、英語の文 | 日本語だけ |
+| `abbr` | 略語と、その意味 | |
 
 使い方とヒントは、原稿の中の `## ❓` と `## 💡` の節に書きます。ページの中には出ず、サイドの ❓ と 💡 から開きます（そのページを見ているあいだだけ出ます）。💡 は `toon` フェンスに、指したい場所（CSS のセレクター）・題・説明を1行ずつ。
 
@@ -4600,78 +4597,63 @@ hints[4]{target,title,text}:
 
 ```toon
 app: maps
-layout:
-  workspace[1]: coordinates
-design:
-  schema: pswb-design-presets/1
-  scope: maps
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（コンパクト）
-      labels: iconic
-      regions[1]: coordinates
-      vars:
-        --ui-map-space: 0.75rem
-    - id: reading
-      label: 読みやすさ優先（縦並び・広めの間隔）
-      labels: words
-      regions[1]: coordinates
-      vars:
-        --ui-map-space: 1.25rem
-words[52]{name,text}:
-  title,地点
-  lead,地図を開く・地点を共有する操作はサイドの ⋯ にあります。
-  place,代表地点
-  free,自分で入力
-  lat,緯度
-  lon,経度
-  name,地点名（任意）
-  url,地図URLから読み取る（任意。短縮URLは展開しません）
-  use,URLから座標を入力
-  valid,有効な座標です。
-  bad_point,緯度は−90〜90、経度は−180〜180の数値を入力してください。
-  bad_url,URLから座標を読み取れませんでした。
-  tolerance,範囲
-  r0,指定なし（地点のみ）
-  r25,GPS
-  r100,建物
-  r350,駅
-  r1000,公園
-  r3000,地区
-  custom,自由指定
-  custom_radius,半径（m、自由指定のとき）
-  zoom,タイルのズーム（0〜22）
-  open_google,Google Mapsを開く
-  open_apple,Apple Mapsを開く
-  pin,ピン留め
-  repin,ピンを更新
-  unpin,解除
-  pins,ピン留めした地点
-  no_pins,ピンはまだありません。
-  pin_note,このブラウザに保存。地点リンクを渡せば、相手も同じ座標を開けます。
-  saved,このブラウザに保存しました。
-  unsaved,ブラウザに保存できません。この画面を閉じるまでのピン留めです。
-  unreadable,保存済みピンを読めませんでした。この画面ではピン留めできます。
-  full,ピンは100件までです。不要なピンを解除してください。
-  pinned,ピン留めしました。
-  copy_google,Google URLをコピー
-  copy_apple,Apple URLをコピー
-  copy_link,地点リンクをコピー
-  share,地点を共有
-  share_text,共有テキスト
-  copied,コピーしました。
-  uncopied,コピーできませんでした。選択したテキストをコピーしてください。
-  shared,共有しました。
-  nearby,範囲内の代表地点
-  within,"{n}件（中心からの直線距離）"
-  point_only,地点のみ
-  radius,"半径: {n} m"
-  link,地点リンク
-  details,範囲データ・すべての形式
-  json,範囲データ（JSON）
-  g_area,Google Maps（範囲）
-  a_area,Apple Maps（範囲）
+layout[1]: coordinates
+design[2]{id,label,labels,map-space}:
+  standard,標準（コンパクト）,iconic,0.75rem
+  reading,読みやすさ優先（縦並び・広めの間隔）,words,1.25rem
+words:
+  title: 地点
+  lead: 地図を開く・地点を共有する操作はサイドの ⋯ にあります。
+  place: 代表地点
+  free: 自分で入力
+  lat: 緯度
+  lon: 経度
+  name: 地点名（任意）
+  url: 地図URLから読み取る（任意。短縮URLは展開しません）
+  use: URLから座標を入力
+  valid: 有効な座標です。
+  bad_point: 緯度は−90〜90、経度は−180〜180の数値を入力してください。
+  bad_url: URLから座標を読み取れませんでした。
+  tolerance: 範囲
+  r0: 指定なし（地点のみ）
+  r25: GPS
+  r100: 建物
+  r350: 駅
+  r1000: 公園
+  r3000: 地区
+  custom: 自由指定
+  custom_radius: 半径（m、自由指定のとき）
+  zoom: タイルのズーム（0〜22）
+  open_google: Google Mapsを開く
+  open_apple: Apple Mapsを開く
+  pin: ピン留め
+  repin: ピンを更新
+  unpin: 解除
+  pins: ピン留めした地点
+  no_pins: ピンはまだありません。
+  pin_note: このブラウザに保存。地点リンクを渡せば、相手も同じ座標を開けます。
+  saved: このブラウザに保存しました。
+  unsaved: ブラウザに保存できません。この画面を閉じるまでのピン留めです。
+  unreadable: 保存済みピンを読めませんでした。この画面ではピン留めできます。
+  full: ピンは100件までです。不要なピンを解除してください。
+  pinned: ピン留めしました。
+  copy_google: Google URLをコピー
+  copy_apple: Apple URLをコピー
+  copy_link: 地点リンクをコピー
+  share: 地点を共有
+  share_text: 共有テキスト
+  copied: コピーしました。
+  uncopied: コピーできませんでした。選択したテキストをコピーしてください。
+  shared: 共有しました。
+  nearby: 範囲内の代表地点
+  within: {n}件（中心からの直線距離）
+  point_only: 地点のみ
+  radius: "半径: {n} m"
+  link: 地点リンク
+  details: 範囲データ・すべての形式
+  json: 範囲データ（JSON）
+  g_area: Google Maps（範囲）
+  a_area: Apple Maps（範囲）
 places[8]{id,label,lat,lon}:
   sapporo-station,札幌駅,43.068661,141.350755
   tokyo-station,東京駅,35.681236,139.767125
@@ -4681,9 +4663,9 @@ places[8]{id,label,lat,lon}:
   kyoto-station,京都駅,34.985849,135.758767
   osaka-station,大阪駅,34.702485,135.495951
   hakata-station,博多駅,33.589728,130.420727
-tokyo[2]{name,text}:
-  link,この地点の地図URL・座標ピン留め
-  noscript,座標の入力・ピン留めにはJavaScriptが必要です。
+tokyo:
+  link: この地点の地図URL・座標ピン留め
+  noscript: 座標の入力・ピン留めにはJavaScriptが必要です。
 ```
 
 代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。範囲 URL は地図に見せる広さの指定で、地図の上に円や四角を描くものではありません。🗼 パラレル東京の各地点からも、その場所の座標でこの地図を開けます。
@@ -4741,25 +4723,10 @@ hints[3]{target,title,text}:
 
 ```toon
 app: worlds
-layout:
-  workspace[1]: world
-design:
-  schema: pswb-design-presets/1
-  scope: worlds
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（コンパクト・アイコン）
-      labels: iconic
-      regions[1]: world
-      vars:
-        --ui-world-design-gap: 0.35rem
-    - id: reading
-      label: 案内優先（文字・広めの間隔）
-      labels: words
-      regions[1]: world
-      vars:
-        --ui-world-design-gap: 0.75rem
+layout[1]: world
+design[2]{id,label,labels,world-design-gap}:
+  standard,標準（コンパクト・アイコン）,iconic,0.35rem
+  reading,案内優先（文字・広めの間隔）,words,0.75rem
 ```
 
 ## ❓ 使い方
@@ -4821,32 +4788,10 @@ app: pdf-studio
 layout:
   page[3]: library,workspace,original
   workspace[2]: form,preview
-design:
-  schema: pswb-design-presets/1
-  scope: pdf-studio
-  default: standard
-  presets[3]:
-    - id: standard
-      label: 標準（記入・アイコン）
-      labels: iconic
-      regions[2]: form,preview
-      vars:
-        --ui-document-gap: 0px
-        --ui-document-preview: 2fr
-    - id: review
-      label: 横並び（PC・文字ラベル）
-      labels: words
-      regions[2]: form,preview
-      vars:
-        --ui-document-gap: 24px
-        --ui-document-preview: 2fr
-    - id: cards
-      label: カード操作（入力・設定をまとめる）
-      labels: words
-      regions[2]: form,preview
-      vars:
-        --ui-document-gap: 16px
-        --ui-document-preview: 1.5fr
+design[3]{id,label,labels,document-gap,document-preview}:
+  standard,標準（記入・アイコン）,iconic,0px,2fr
+  review,横並び（PC・文字ラベル）,words,24px,2fr
+  cards,カード操作（入力・設定をまとめる）,words,16px,1.5fr
 ```
 
 ## ❓ 使い方
@@ -4934,35 +4879,10 @@ layout:
   page[2]: canvas,deck
   deck[7]: library,editor,pager,status,toolbar,paste,pixel
   toolbar[7]: create,adjust,update,order,pages,file,detail
-design:
-  schema: pswb-design-presets/1
-  scope: workbench
-  default: standard
-  presets[3]:
-    - id: standard
-      label: 標準（文字）
-      labels: words
-      regions[7]: library,editor,pager,status,toolbar,paste,pixel
-      vars:
-        --ui-workbench-gap: 16px
-        --ui-workbench-padding: 16px
-        --ui-workbench-rail: 0px
-    - id: compact
-      label: 操作優先（文字・コンパクト）
-      labels: words
-      regions[7]: status,library,editor,pager,toolbar,paste,pixel
-      vars:
-        --ui-workbench-gap: 8px
-        --ui-workbench-padding: 8px
-        --ui-workbench-rail: 0px
-    - id: cards
-      label: カード操作卓（編集・レイヤー）
-      labels: words
-      regions[7]: library,editor,pager,status,toolbar,paste,pixel
-      vars:
-        --ui-workbench-gap: 16px
-        --ui-workbench-padding: 16px
-        --ui-workbench-rail: 400px
+design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail}:
+  standard,標準（文字）,words,"",16px,16px,0px
+  compact,操作優先（文字・コンパクト）,words,status library editor pager toolbar paste pixel,8px,8px,0px
+  cards,カード操作卓（編集・レイヤー）,words,"",16px,16px,400px
 ```
 
 ## ❓ 使い方
@@ -5023,31 +4943,16 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
-layout:
-  workspace[2]: cells,preview
-design:
-  schema: pswb-design-presets/1
-  scope: simplex-cells
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン・横並び）
-      labels: iconic
-      regions[2]: cells,preview
-      vars:
-        --ui-table-gap: 16px
-    - id: wide
-      label: 表優先（文字・全幅）
-      labels: words
-      regions[2]: cells,preview
-      vars:
-        --ui-table-gap: 8px
-words[5]{name,text}:
-  description,セルの数値・数式から表を作成しヒートマップをプレビュー。
-  cells,🧮 セル（数値・= で始まる式を直接書ける）
-  data,データ入力と配色
-  preview,ヒートマップ・統計
-  formula_note,式は入力欄にそのまま残ります。
+layout[2]: cells,preview
+design[2]{id,label,labels,table-gap}:
+  standard,標準（アイコン・横並び）,iconic,16px
+  wide,表優先（文字・全幅）,words,8px
+words:
+  description: セルの数値・数式から表を作成しヒートマップをプレビュー。
+  cells: 🧮 セル（数値・= で始まる式を直接書ける）
+  data: データ入力と配色
+  preview: ヒートマップ・統計
+  formula_note: 式は入力欄にそのまま残ります。
 ```
 
 ## ❓ 使い方
@@ -5115,42 +5020,25 @@ hints[4]{target,title,text}:
 
 ```toon
 app: unit-studio
-layout:
-  workspace[2]: answer,units
-design:
-  schema: pswb-design-presets/1
-  scope: unit-studio
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン・コンパクト）
-      labels: iconic
-      regions[2]: answer,units
-      vars:
-        --ui-unit-gap: 8px
-        --ui-unit-answer-size: 16px
-    - id: reading
-      label: 読みやすさ優先（大きな答え・広めの間隔）
-      labels: words
-      regions[2]: answer,units
-      vars:
-        --ui-unit-gap: 16px
-        --ui-unit-answer-size: 24px
-words[14]{name,text}:
-  expression,式か名前
-  placeholder,3 kW * 2 h -> kWh
-  run,計算
-  steps,🪜 途中式
-  answer,答え
-  examples,見本
-  units,🔎 使われている単位
-  units_note,SciSeqInfSuites・FluidFullSpeedSimulation・Aoi の引数名と戻り値の名前（length_m、speed_mps）から数えた数。並びは SI 基本単位が先。単位を押すと式の欄に入ります。
-  unit,単位
-  dimension,🧭 SI 基本単位
-  unknown,（表にない）
-  booting,⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
-  failed,⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
-  noscript,この計算には JavaScript が必要です。
+layout[2]: answer,units
+design[2]{id,label,labels,unit-gap,unit-answer-size}:
+  standard,標準（アイコン・コンパクト）,iconic,8px,16px
+  reading,読みやすさ優先（大きな答え・広めの間隔）,words,16px,24px
+words:
+  expression: 式か名前
+  placeholder: 3 kW * 2 h -> kWh
+  run: 計算
+  steps: 🪜 途中式
+  answer: 答え
+  examples: 見本
+  units: 🔎 使われている単位
+  units_note: SciSeqInfSuites・FluidFullSpeedSimulation・Aoi の引数名と戻り値の名前（length_m、speed_mps）から数えた数。並びは SI 基本単位が先。単位を押すと式の欄に入ります。
+  unit: 単位
+  dimension: 🧭 SI 基本単位
+  unknown: （表にない）
+  booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
+  failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
+  noscript: この計算には JavaScript が必要です。
 examples[10]: 3 kW * 2 h -> kWh,10 J / 3 s -> W,"R_gas -> L*atm/(mol*K)",R_gas * T_0 / 1 atm -> L/mol,180 deg -> rad,sqrt(2 m^2),6 kWh -> W,1 kWh = 3.6e6 J,heat_capacity_j_per_kg_k,760 mmHg -> Pa
 ```
 
@@ -5189,52 +5077,30 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
-design:
-  schema: pswb-design-presets/1
-  scope: model-studio
-  default: standard
-  presets[3]:
-    - id: standard
-      label: 標準（プレビュー・アイコン）
-      labels: iconic
-      regions[2]: preview,source
-      vars:
-        --ui-model-gap: 0.75rem
-        --ui-model-source: 1fr
-    - id: editing
-      label: 編集優先（文字・広めの間隔）
-      labels: words
-      regions[2]: preview,source
-      vars:
-        --ui-model-gap: 1rem
-        --ui-model-source: 1.5fr
-    - id: inspection
-      label: 観察優先（広いプレビュー・操作カード）
-      labels: words
-      regions[2]: preview,source
-      vars:
-        --ui-model-gap: 0.75rem
-        --ui-model-source: 0.65fr
-words[19]{name,text}:
-  design,画面デザイン
-  preview,立体プレビュー
-  source,メッシュ TOON / JSON
-  apply,▶️ プレビュー更新
-  sample,🔺 四角錐
-  replace_sample,編集中のメッシュを選んだ見本に置き換えますか？
-  open,📂 メッシュ TOON / JSON
-  save,💾 メッシュ TOON
-  ready,描画中…
-  rendered,頂点と三角形を描画しました。
-  changed,編集内容をプレビュー更新で反映します。
-  invalid,有限の頂点座標と有効な三角形の添字を指定してください。
-  unavailable,3D描画中に失敗しました。再度プレビュー更新をお試しください。
-  webgl_unavailable,このブラウザーでは WebGL が使えません。別のブラウザーや端末でお試しください。
-  plotly_unavailable,描画ライブラリを読み込めませんでした。通信を確認して再度プレビュー更新をお試しください。
-  editable,TOON・JSON の編集・保存は引き続きできます。
-  too_large,256 KiB 以下の TOON または JSON を開いてください。
-  toon_unavailable,TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
-  noscript,3Dプレビューには JavaScript が必要です。
+design[3]{id,label,labels,model-gap,model-source}:
+  standard,標準（プレビュー・アイコン）,iconic,0.75rem,1fr
+  editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
+  inspection,観察優先（広いプレビュー・操作カード）,words,0.75rem,0.65fr
+words:
+  design: 画面デザイン
+  preview: 立体プレビュー
+  source: メッシュ TOON / JSON
+  apply: ▶️ プレビュー更新
+  sample: 🔺 四角錐
+  replace_sample: 編集中のメッシュを選んだ見本に置き換えますか？
+  open: 📂 メッシュ TOON / JSON
+  save: 💾 メッシュ TOON
+  ready: 描画中…
+  rendered: 頂点と三角形を描画しました。
+  changed: 編集内容をプレビュー更新で反映します。
+  invalid: 有限の頂点座標と有効な三角形の添字を指定してください。
+  unavailable: 3D描画中に失敗しました。再度プレビュー更新をお試しください。
+  webgl_unavailable: このブラウザーでは WebGL が使えません。別のブラウザーや端末でお試しください。
+  plotly_unavailable: 描画ライブラリを読み込めませんでした。通信を確認して再度プレビュー更新をお試しください。
+  editable: TOON・JSON の編集・保存は引き続きできます。
+  too_large: 256 KiB 以下の TOON または JSON を開いてください。
+  toon_unavailable: TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
+  noscript: 3Dプレビューには JavaScript が必要です。
 ```
 
 ## ❓ 使い方
@@ -5293,40 +5159,11 @@ Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・�
 
 ```toon
 app: chat
-layout:
-  workspace[5]: log,chips,commands,composer,status
-design:
-  schema: pswb-design-presets/1
-  scope: chat
-  default: standard
-  presets[3]:
-    - id: standard
-      label: 標準（アイコン）
-      labels: iconic
-      regions[5]: log,chips,commands,composer,status
-      vars:
-        --ui-chat-gap: 8px
-        --ui-chat-log-extra: 0px
-        --ui-chat-card-min: 192px
-        --ui-chat-card-gap: 0px
-    - id: reading
-      label: 読書（文字ラベル）
-      labels: words
-      regions[5]: log,chips,commands,composer,status
-      vars:
-        --ui-chat-gap: 4px
-        --ui-chat-log-extra: 48px
-        --ui-chat-card-min: 192px
-        --ui-chat-card-gap: 0px
-    - id: investigation
-      label: 調査（根拠・判定カード）
-      labels: words
-      regions[5]: log,chips,commands,composer,status
-      vars:
-        --ui-chat-gap: 8px
-        --ui-chat-log-extra: 48px
-        --ui-chat-card-min: 192px
-        --ui-chat-card-gap: 8px
+layout[5]: log,chips,commands,composer,status
+design[3]{id,label,labels,chat-gap,chat-log-extra,chat-card-min,chat-card-gap}:
+  standard,標準（アイコン）,iconic,8px,0px,192px,0px
+  reading,読書（文字ラベル）,words,4px,48px,192px,0px
+  investigation,調査（根拠・判定カード）,words,8px,48px,192px,8px
 ```
 
 コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。 調査デザインは、実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードとして並べます。存在しない情報は見せません。会話と読書デザインに戻しても同じ回答・出典の開閉状態・未送信の入力を保持します。
@@ -5391,178 +5228,144 @@ hints[3]{target,title,text}:
 
 ```toon
 app: motion
-layout:
-  workspace[2]: preview,tracks
-design:
-  schema: pswb-design-presets/1
-  scope: motion
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン・均等幅）
-      labels: iconic
-      regions[2]: preview,tracks
-      vars:
-        --ui-motion-gap: 0.75rem
-        --ui-motion-tracks: 1fr
-    - id: editing
-      label: 編集優先（文字・広いトラック）
-      labels: words
-      regions[2]: preview,tracks
-      vars:
-        --ui-motion-gap: 16px
-        --ui-motion-tracks: 1.5fr
-words[150]{name,text}:
-  replace_sample,編集中の原稿を選んだ見本に置き換えますか？
-  audio_exporting,💾 音声のみの WebM を書き出し中…
-  audio_exporting_en,Exporting audio-only WebM…
-  audio_saved,💾 audio-kobo.webm を書き出しました。
-  audio_saved_en,Saved audio-kobo.webm.
-  mp4_export,MP4を書き出す（映像のみ）
-  mp4_export_en,Export MP4 (video only)
-  mp4_exporting,💾 MP4を書き出し中…
-  mp4_exporting_en,Exporting MP4…
-  mp4_saved,💾 video-kobo.mp4を書き出しました。
-  mp4_saved_en,Saved video-kobo.mp4.
-  mp4_unavailable,このブラウザ・設定ではMP4に書き出せません。WebMを使ってください。
-  mp4_unavailable_en,MP4 is not available for this browser or timeline. Use WebM.
-  add_annotation,＋ 注釈
-  add_annotation_en,＋ Annotation
-  annotation,注釈
-  annotation_en,Annotation
-  annotation_text,文字・絵文字
-  annotation_text_en,Text or emoji
-  annotation_box,枠
-  annotation_box_en,Box
-  annotation_arrow,指差し（矢印）
-  annotation_arrow_en,Pointer arrow
-  annotation_x,左から（%）
-  annotation_x_en,From left (%)
-  annotation_y,上から（%）
-  annotation_y_en,From top (%)
-  annotation_size,幅（%）
-  annotation_size_en,Width (%)
-  annotation_turn,角度（°）
-  annotation_turn_en,Angle (°)
-  annotation_at,開始（秒）
-  annotation_at_en,Start (s)
-  annotation_for,表示時間（秒）
-  annotation_for_en,Duration (s)
-  annotation_gif,注釈つきGIF
-  annotation_gif_en,Annotated GIF
-  annotation_gif_done,注釈つきGIFを保存しました。
-  annotation_gif_done_en,Saved annotated GIF.
-  annotation_gif_limit,注釈つきGIFは短いタイムラインにしてください。
-  annotation_gif_limit_en,Shorten the timeline before exporting an annotated GIF.
-  annotation_gif_animated,アニメーションGIF素材には下のGIF工房を使ってください。
-  annotation_gif_animated_en,Use the GIF maker below for animated GIF sources.
-  script,📝 原稿
-  preview_idle,原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
-  script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
-  draw,🎨 コマにする
-  drawing_scenes,⏳ 🐍 描画中…
-  drawn,✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
-  undrawable,"⚠️ 描けませんでした: "
-  gif_maker,🎞 GIF
-  drawing,対話図
-  story,▶ Story
-  back,タイムラインに戻る
-  story_help,図とStoryを切り替えられます。Storyの指定がない場合は読み上げ欄の文章と時間を字幕に使います。WebMにはStoryの音声が入ります。工房の効果音と読み上げ音声は含みません。
-  story_error,図またはStoryを開けませんでした。入力とブラウザの対応状況を確認してください。
-  story_ready,Storyを表示中です。WebMでこのStoryを書き出します。
-  diagram_ready,対話図を表示中です。Storyに切り替えると動画を書き出せます。
-  story_busy,処理中です。停止してから開いてください。
-  preview,プレビューと再生
-  play,▶ 再生
-  stop,■ 停止
-  export,💾 WebM
-  export_io,WebM を書き出す
-  export_tip,タイムラインまたは表示中の Story を WebM にします
-  save_plan,🧾 計画
-  save_plan_io,計画 TOON を書き出す
-  save_plan_tip,中間の計画だけを TOON 原本で残します
-  open_plan,📂 計画・図
-  open_plan_io,計画（TOON・JSON）または Archify の図（JSON）を読み込む
-  ready,📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
-  stage,プレビュー
-  layers,🔍 中間データ
-  layer_done,📄 仕上がり（プレビュー）
-  layer_plan,🧱 計画 JSON
-  layer_tracks,🎚 トラック要約
-  tracks,トラック
-  studio_track_choose,トラック
-  studio_track_choose_en,Track
-  studio_appearance_color,色
-  studio_appearance_color_en,Color
-  studio_appearance_font,フォント
-  studio_appearance_font_en,Font
-  studio_appearance_size,サイズ（px）
-  studio_appearance_size_en,Size (px)
-  studio_appearance_bold,太字
-  studio_appearance_bold_en,Bold
-  studio_appearance_italic,斜体
-  studio_appearance_italic_en,Italic
-  studio_appearance_reset,見た目を元に戻す
-  studio_appearance_reset_en,Reset appearance
-  studio_track_appearance,トラックの見た目
-  studio_track_appearance_en,Track appearance
-  studio_appearance_all,🌐 全体
-  studio_appearance_all_en,🌐 All tracks
-  add_tracks,⋯ トラックを追加
-  add_tracks_en,⋯ Add tracks
-  add_display,＋ 表示
-  add_display_en,＋ Display
-  add_speech,＋ 読み上げ
-  add_speech_en,＋ Narration
-  display_track,表示
-  display_track_en,Display
-  voice,声
-  voice_en,Voice
-  voice_default,端末の既定
-  voice_default_en,Device default
-  voice_unavailable,この端末にない声（既定で再生）
-  voice_unavailable_en,Voice unavailable here (uses default)
-  voice_remote,ブラウザの外部サービス
-  voice_remote_en,Browser remote service
-  remove_track,トラックを削除
-  remove_track_en,Remove track
-  export_note,🔇 読み上げ音声は 💾 WebM に入りません。
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
-  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
-  sound,🔊 サウンド
-  speech,🗣️ 読み上げ
-  speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
-  speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
-  sfx,💿 効果音
-  sfx_note,下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
-  sfx_open,📂 効果音
-  sfx_io,効果音を追加
-  sfx_list,効果音クリップ
-  visual,🎞 映像
-  gif,🎞 GIF・画像
-  gif_note,下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
-  gif_open,📂 画像・GIF
-  gif_io,GIF・画像を追加
-  hold,既定の長さ
-  clips,映像クリップ
-  noscript,▶ と 💾 には JavaScript が必要です。
-  captions,表示
-  timeline,動画タイムライン
-  no_timeline,"タイムラインを表示できません: "
-  empty,読み上げか GIF／画像を入れてください。
-  exporting,💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）
-  playing,▶ 再生中
-  no_webm,WebM を書けませんでした（このブラウザでは録画できません）。
-  saved_webm,💾 video-kobo.webm を書き出しました。
-  ended,再生が終わりました。
-  cannot_play,"再生できません: "
-  hold_of,{name} の表示時間（ms）
-  start_of,{name} の開始（秒）
-  stopped,停止しました。
-  saved_plan,🧾 video-plan.toon を書き出しました。
-  saved_plan_json,🧾 TOON を書けなかったので video-plan.json を書き出しました。
-  restored,計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
-  unreadable_plan,計画（TOON・JSON）を読めませんでした。
+layout[2]: preview,tracks
+design[2]{id,label,labels,motion-gap,motion-tracks}:
+  standard,標準（アイコン・均等幅）,iconic,0.75rem,1fr
+  editing,編集優先（文字・広いトラック）,words,16px,1.5fr
+words:
+  replace_sample: 編集中の原稿を選んだ見本に置き換えますか？
+  audio_exporting: 💾 音声のみの WebM を書き出し中…
+  audio_saved: 💾 audio-kobo.webm を書き出しました。
+  mp4_export: MP4を書き出す（映像のみ）
+  mp4_exporting: 💾 MP4を書き出し中…
+  mp4_saved: 💾 video-kobo.mp4を書き出しました。
+  mp4_unavailable: このブラウザ・設定ではMP4に書き出せません。WebMを使ってください。
+  add_annotation: ＋ 注釈
+  annotation: 注釈
+  annotation_text: 文字・絵文字
+  annotation_box: 枠
+  annotation_arrow: 指差し（矢印）
+  annotation_x: 左から（%）
+  annotation_y: 上から（%）
+  annotation_size: 幅（%）
+  annotation_turn: 角度（°）
+  annotation_at: 開始（秒）
+  annotation_for: 表示時間（秒）
+  annotation_gif: 注釈つきGIF
+  annotation_gif_done: 注釈つきGIFを保存しました。
+  annotation_gif_limit: 注釈つきGIFは短いタイムラインにしてください。
+  annotation_gif_animated: アニメーションGIF素材には下のGIF工房を使ってください。
+  script: 📝 原稿
+  preview_idle: 原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
+  script_note: Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
+  draw: 🎨 コマにする
+  drawing_scenes: ⏳ 🐍 描画中…
+  drawn: ✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
+  undrawable: "⚠️ 描けませんでした: "
+  gif_maker: 🎞 GIF
+  drawing: 対話図
+  story: ▶ Story
+  back: タイムラインに戻る
+  story_help: 図とStoryを切り替えられます。Storyの指定がない場合は読み上げ欄の文章と時間を字幕に使います。WebMにはStoryの音声が入ります。工房の効果音と読み上げ音声は含みません。
+  story_error: 図またはStoryを開けませんでした。入力とブラウザの対応状況を確認してください。
+  story_ready: Storyを表示中です。WebMでこのStoryを書き出します。
+  diagram_ready: 対話図を表示中です。Storyに切り替えると動画を書き出せます。
+  story_busy: 処理中です。停止してから開いてください。
+  preview: プレビューと再生
+  play: ▶ 再生
+  stop: ■ 停止
+  export: 💾 WebM
+  export_io: WebM を書き出す
+  export_tip: タイムラインまたは表示中の Story を WebM にします
+  save_plan: 🧾 計画
+  save_plan_io: 計画 TOON を書き出す
+  save_plan_tip: 中間の計画だけを TOON 原本で残します
+  open_plan: 📂 計画・図
+  open_plan_io: 計画（TOON・JSON）または Archify の図（JSON）を読み込む
+  ready: 📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
+  stage: プレビュー
+  layers: 🔍 中間データ
+  layer_done: 📄 仕上がり（プレビュー）
+  layer_plan: 🧱 計画 JSON
+  layer_tracks: 🎚 トラック要約
+  tracks: トラック
+  add_tracks: ⋯ トラックを追加
+  add_display: ＋ 表示
+  add_speech: ＋ 読み上げ
+  display_track: 表示
+  voice: 声
+  voice_default: 端末の既定
+  voice_unavailable: この端末にない声（既定で再生）
+  voice_remote: ブラウザの外部サービス
+  remove_track: トラックを削除
+  export_note: 🔇 読み上げ音声は 💾 WebM に入りません。
+  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
+  sound: 🔊 サウンド
+  speech: 🗣️ 読み上げ
+  speech_note: 1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
+  speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
+  sfx: 💿 効果音
+  sfx_note: 下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_open: 📂 効果音
+  sfx_io: 効果音を追加
+  sfx_list: 効果音クリップ
+  visual: 🎞 映像
+  gif: 🎞 GIF・画像
+  gif_note: 下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_open: 📂 画像・GIF
+  gif_io: GIF・画像を追加
+  hold: 既定の長さ
+  clips: 映像クリップ
+  noscript: ▶ と 💾 には JavaScript が必要です。
+  captions: 表示
+  timeline: 動画タイムライン
+  no_timeline: "タイムラインを表示できません: "
+  empty: 読み上げか GIF／画像を入れてください。
+  exporting: 💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）
+  playing: ▶ 再生中
+  no_webm: WebM を書けませんでした（このブラウザでは録画できません）。
+  saved_webm: 💾 video-kobo.webm を書き出しました。
+  ended: 再生が終わりました。
+  cannot_play: "再生できません: "
+  hold_of: {name} の表示時間（ms）
+  start_of: {name} の開始（秒）
+  stopped: 停止しました。
+  saved_plan: 🧾 video-plan.toon を書き出しました。
+  saved_plan_json: 🧾 TOON を書けなかったので video-plan.json を書き出しました。
+  restored: 計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
+  unreadable_plan: 計画（TOON・JSON）を読めませんでした。
+en:
+  audio_exporting: Exporting audio-only WebM…
+  audio_saved: Saved audio-kobo.webm.
+  mp4_export: Export MP4 (video only)
+  mp4_exporting: Exporting MP4…
+  mp4_saved: Saved video-kobo.mp4.
+  mp4_unavailable: MP4 is not available for this browser or timeline. Use WebM.
+  add_annotation: ＋ Annotation
+  annotation: Annotation
+  annotation_text: Text or emoji
+  annotation_box: Box
+  annotation_arrow: Pointer arrow
+  annotation_x: From left (%)
+  annotation_y: From top (%)
+  annotation_size: Width (%)
+  annotation_turn: Angle (°)
+  annotation_at: Start (s)
+  annotation_for: Duration (s)
+  annotation_gif: Annotated GIF
+  annotation_gif_done: Saved annotated GIF.
+  annotation_gif_limit: Shorten the timeline before exporting an annotated GIF.
+  annotation_gif_animated: Use the GIF maker below for animated GIF sources.
+  add_tracks: ⋯ Add tracks
+  add_display: ＋ Display
+  add_speech: ＋ Narration
+  display_track: Display
+  voice: Voice
+  voice_default: Device default
+  voice_unavailable: Voice unavailable here (uses default)
+  voice_remote: Browser remote service
+  remove_track: Remove track
+  extra_tracks_note: Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
 ```
 
 ## ❓ 使い方
@@ -5671,69 +5474,34 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ```toon
 app: simulation
-words[14]{name,text}:
-  lead,分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
-  categories,分野を選択
-  experiments,実験・解説
-  conditions,⚙️ 実験条件・パラメータ
-  observation,📊 観測結果
-  design,画面デザイン
-  run,▶️ 計算
-  running,計算中…
-  done,✅ 計算しました。つまみで時刻を送れます。
-  unavailable,⚠️ この端末では計算または描画を始められません。
-  time,⏱️ 時刻
-  gif,💾 GIF
-  play,🔊 鳴らす
-  noscript,動くシミュレーションには JavaScript が必要です。
-design:
-  schema: pswb-design-presets/1
-  scope: simulation
-  default: iconic
-  presets[3]:
-    - id: iconic
-      label: A · 標準アイコン・条件先
-      labels: iconic
-      regions[2]: conditions,observation
-      vars:
-        "--ui-pocket-space": 8px
-        "--ui-pocket-card": 10rem
-    - id: textual
-      label: B · テキスト・観測先
-      labels: words
-      regions[2]: observation,conditions
-      vars:
-        "--ui-pocket-space": 14px
-        "--ui-pocket-card": 14rem
-    - id: compact
-      label: C · 操作卓（数値・並列表示）
-      labels: words
-      regions[2]: conditions,observation
-      vars:
-        "--ui-pocket-space": 8px
-        "--ui-pocket-card": 10rem
-categories[7]:
-  - id: physics
-    label: 🌊 物理・工学
-    members[11]: heat,orbit,beat,circuit-1,circuit-2,stacked-spring,semicircular-rail,inverted-pendulum,pendulum-wall,heat-pump,ac-transmission
-  - id: chemistry
-    label: 🧪 化学
-    members[1]: daniell-cell
-  - id: health
-    label: 🧬 生命・医療
-    members[2]: circuit-0,nephron-filtration
-  - id: earth
-    label: 🌍 地球・環境
-    members[3]: forest,circuit-3,fluidized-filter
-  - id: systems
-    label: 🧠 情報・流れ
-    members[2]: bottleneck-queue,first-order-relaxation
-  - id: probability
-    label: 🎲 確率・統計
-    members[1]: brown
-  - id: study
-    label: 📚 資格・学習
-    members[6]: circuit-4,pharmacist-exam-formulas,nursing-exam-formulas,care-worker-exam-formulas,nursery-teacher-exam-formulas,civil-service-exam-formulas
+layout[2]: conditions,observation
+design[3]{id,label,labels,regions,pocket-space,pocket-card}:
+  iconic,A · 標準アイコン・条件先,iconic,"",8px,10rem
+  textual,B · テキスト・観測先,words,observation conditions,14px,14rem
+  compact,C · 操作卓（数値・並列表示）,words,"",8px,10rem
+words:
+  lead: 分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。
+  categories: 分野を選択
+  experiments: 実験・解説
+  conditions: ⚙️ 実験条件・パラメータ
+  observation: 📊 観測結果
+  design: 画面デザイン
+  run: ▶️ 計算
+  running: 計算中…
+  done: ✅ 計算しました。つまみで時刻を送れます。
+  unavailable: ⚠️ この端末では計算または描画を始められません。
+  time: ⏱️ 時刻
+  gif: 💾 GIF
+  play: 🔊 鳴らす
+  noscript: 動くシミュレーションには JavaScript が必要です。
+categories[7]{id,label,members}:
+  physics,🌊 物理・工学,heat orbit beat circuit-1 circuit-2 stacked-spring semicircular-rail inverted-pendulum pendulum-wall heat-pump ac-transmission
+  chemistry,🧪 化学,daniell-cell
+  health,🧬 生命・医療,circuit-0 nephron-filtration
+  earth,🌍 地球・環境,forest circuit-3 fluidized-filter
+  systems,🧠 情報・流れ,bottleneck-queue first-order-relaxation
+  probability,🎲 確率・統計,brown
+  study,📚 資格・学習,circuit-4 pharmacist-exam-formulas nursing-exam-formulas care-worker-exam-formulas nursery-teacher-exam-formulas civil-service-exam-formulas
 sims[5]{id,engine,title,text}:
   heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
   orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
@@ -6024,248 +5792,230 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen-compose
-layout:
-  workspace[2]: composer,listening
-design:
-  schema: pswb-design-presets/1
-  scope: listen-compose
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン）
-      labels: iconic
-      regions[2]: composer,listening
-      vars:
-        --ui-music-track-min: 18rem
-        --ui-music-clip-min: 18rem
-        --ui-music-gap: 1rem
-    - id: editing
-      label: 編集優先（広いトラック・文字ラベル）
-      labels: words
-      regions[2]: composer,listening
-      vars:
-        --ui-music-track-min: 24rem
-        --ui-music-clip-min: 20rem
-        --ui-music-gap: 24px
-words[209]{name,text}:
-  sine,〰️ 正弦波（440 Hz）
-  chord,🎹 A メジャーコード
-  noise,🌫️ ノイズ（シード固定）
-  padded,🔇 前後が無音の 440 Hz
-  none,無加工
-  lowpass,LPF
-  highpass,HPF
-  bandpass,BPF
-  x_title,周波数（Hz）
-  y_title,振幅（dB）
-  dominant,主周波数
-  silence,無音区間
-  no_silence,なし
-  span,"{start}–{end} フレーム（{from}–{to} s）"
-  and,、
-  play,▶ 再生
-  stop,⏹ 停止
-  spectrum,"{id} のスペクトル（Hz と dB）"
-  open,🎧 試聴する
-  intro,"{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。"
-  noscript,▶ の再生には JavaScript が必要です。
-  missing,—（null）
-  song_title,Tone.js で作曲する
-  song_key,キー
-  song_bpm,BPM
-  song_major,長調（五度圏の順）
-  song_minor,短調（平行調）
-  song_order,曲順
-  song_orders,Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
-  song_example,"例：{text}"
-  song_tracks,トラック
-  song_add_track,トラックを追加
-  song_add_track_en,Add track
-  song_remove_track,このトラックを削除
-  song_remove_track_en,Remove this track
-  song_remove_of,"{name} を削除"
-  song_remove_of_en,"Remove {name}"
-  song_track_limit,トラックは最大 16 までです。
-  song_track_limit_en,At most 16 tracks are allowed.
-  song_track_added,トラックを追加しました。
-  song_track_added_en,Added a track.
-  song_track_default,"トラック {n}"
-  song_track_default_en,"Track {n}"
-  song_name_of,"{name} の名前"
-  song_name_of_en,"Name of {name}"
-  studio_track_choose,トラック
-  studio_track_choose_en,Track
-  studio_appearance_color,色
-  studio_appearance_color_en,Color
-  studio_appearance_font,フォント
-  studio_appearance_font_en,Font
-  studio_appearance_size,サイズ（px）
-  studio_appearance_size_en,Size (px)
-  studio_appearance_bold,太字
-  studio_appearance_bold_en,Bold
-  studio_appearance_italic,斜体
-  studio_appearance_italic_en,Italic
-  studio_appearance_reset,見た目を元に戻す
-  studio_appearance_reset_en,Reset appearance
-  studio_track_appearance,トラックの見た目
-  studio_track_appearance_en,Track appearance
-  studio_appearance_all,🌐 全体
-  studio_appearance_all_en,🌐 All tracks
-  song_export_toon,TOON を書き出す
-  song_export_toon_en,Export TOON
-  song_import_toon,TOON を読み込む
-  song_import_toon_en,Import TOON
-  song_saved_toon,💾 song.toon
-  song_saved_toon_en,💾 song.toon
-  song_opened_toon,"📂 {name}（{count} トラック・TOON）"
-  song_opened_toon_en,"📂 {name} ({count} tracks, TOON)"
-  song_voice_of,"{name} の音色"
-  song_transpose,トランスポーズ（半音）
-  song_transpose_of,"{name} のトランスポーズ（半音）"
-  song_chords_title,コードを1音ずつ鳴らす
-  song_chords_of,"{name} をコードとして鳴らす"
-  song_loop_title,曲の長さまで繰り返す
-  song_loop_of,"{name} を曲の長さまで繰り返す"
-  song_solo_title,このトラックだけソロで再生する
-  song_solo_of,"{name} をソロで再生する"
-  song_mute_title,このトラックをミュートする
-  song_mute_of,"{name} をミュートする"
-  song_text_of,"{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）"
-  song_keypad,🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
-  song_backspace,⌫ 最後の音を消す
-  song_octave,オクターブ
-  song_unit,音の長さ
-  song_whole,全音符
-  song_half,二分音符
-  song_quarter,四分音符
-  song_eighth,八分音符
-  song_sixteenth,十六分音符
-  song_stamp_title,押した音をトラックに足す
-  song_stamp,✍️ 入力
-  song_pc_title,PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
-  song_pc,⌨️ PC鍵盤
-  song_bind_title,任意のPCキーを鍵盤に割り当てる
-  song_bind,🎛 キー割当
-  song_syntax_title,トラック記法の説明を開く
-  song_syntax,❓ 記法
-  song_credit,"🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
-  song_syntax_heading,✍️ トラック記法
-  song_syntax_notes,音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
-  song_syntax_more,長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
-  song_pc_degrees,🎵 度数（1＝キーの音）
-  song_pc_up,⤴️ 1・2 の1オクターブ上
-  song_pc_rest,⏸ 休符 null
-  song_pc_flat,♭ 半音下げ
-  song_pc_fifths,⭕ キーを五度圏の隣へ
-  song_pc_octave,🎚 オクターブ
-  song_play,▶ 再生
-  song_stop,■ 停止
-  song_repeat,曲を繰り返し再生する
-  song_export,MusicXML を書き出す
-  song_export_en,Export MusicXML
-  song_import,MusicXML を読み込む
-  song_import_en,Import MusicXML
-  song_apply,選択中トラックのトランスポーズを譜面テキストへ反映
-  song_lyrics,歌詞メモ
-  song_lyrics_en,Lyrics notes
-  song_lyrics_hint,歌詞をメモ（任意・再生には使いません）
-  song_lyrics_hint_en,Optional lyrics notes (not used in playback)
-  song_lyrics_note,曲データに保存されます。再生時に歌う機能ではありません。
-  song_lyrics_note_en,Saved with the score. These notes are not sung during playback.
-  song_cochlea,👂 聴覚器（蝸牛 ERB モデル）
-  song_cochlea_about,"外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。"
-  song_mic,🎙 マイクで聴く
-  song_cochlea_python,🐍 Python 蝸牛モデルで解析
-  song_cochlea_map,蝸牛 ERB 発火マップ
-  song_cochlea_hint,鍵盤を押すかマイクを開くと基底膜の発火を表示します。
-  song_sampler,🎛 サンプラー＆XYパッド（エフェクター・音階演奏）
-  song_record,⏺ 録音して鍵盤化（2秒）
-  song_sample_title,録音した音を鍵盤で鳴らす
-  song_sample_use,🎹 録音音で弾く
-  song_sample_hint,録音すると、その音程を基準に鍵盤で音階演奏できます。
-  song_mode,モード
-  song_xy_scale,"🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
-  song_xy_effect,"🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
-  song_xy_pad,XY エフェクター・音階パッド
-  song_xy_hint,パッドに触れて動かすと演奏・フィルタ操作ができます。
-  song_soundtest,🔊 サウンド＆マイクテスト
-  song_left,◀ 左 (L)
-  song_right,▶ 右 (R)
-  song_sweep,〰️ スイープ (100–3800 Hz)
-  song_mic_level,🎙 マイクレベル確認
-  song_soundtest_hint,L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
-  song_effects,💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
-  song_ended,試聴が終わりました。
-  song_timeline,試聴タイムライン
-  song_no_timeline,"タイムラインを表示できません: "
-  song_playing,"{count}音を再生します。"
-  song_timeout,音源の起動がタイムアウトしました。
-  song_cannot_play,"試聴できません: "
-  song_no_python,"⚠️ 🐍 Python を読み込めません: "
-  song_empty,トラックに音を入れてください（例 C4 E4 G4）。
-  song_check_input,入力を確認してください。
-  song_stopped,停止しました。
-  song_peak,"👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
-  song_silent,👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
-  song_no_mic,⚠️ このブラウザではマイク入力を使えません。
-  song_mic_stop,⏹ マイクを止める
-  song_mic_failed,"⚠️ マイクを開けません: "
-  song_cochlea_busy,⏳ 🐍 蝸牛モデルを計算中…
-  song_cochlea_peak,"🐍 A{octave} ({hz} Hz) → 最大発火 ch{channel} ({center} Hz, Q={q}, 発火 {share}%)"
-  song_cannot_analyse,"解析できません: "
-  song_no_sampler,⚠️ このブラウザでは録音サンプラーを使えません。
-  song_recorded,"🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。"
-  song_cannot_convert,"⚠️ 録音を変換できません: "
-  song_record_stop,⏹ 録音停止
-  song_recording,⏺ 録音中（最大2秒）…
-  song_cannot_record,"⚠️ 録音できません: "
-  song_sweeping,〰️ 100 → 3800 Hz スイープ再生中
-  song_left_playing,◀ 左 (L) 440 Hz 再生中
-  song_right_playing,▶ 右 (R) 440 Hz 再生中
-  song_mic_test_stopped,マイクテストを停止しました。
-  song_level_stop,⏹ レベル確認を止める
-  song_bind_start,割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。
-  song_bind_end,キー割当モードを終了しました。
-  song_bind_ask,"🎹 {note} に割り当てる PC キーを押してください（Esc で中止）。"
-  song_bind_cancel,キー割当を中止しました。
-  song_bound,"✅ {code} → {note} を割り当てました。"
-  song_key_now,"⭕ キー {key}"
-  song_octave_now,"🎚 オクターブ {octave}"
-  song_no_transpose,トランスポーズが 0 です。
-  song_transposing,⏳ 🐍 譜面を移調中…
-  song_transposed,"{track}: {sign}{semitones} 半音を譜面へ反映しました。"
-  song_cannot_transpose,"移調できません: "
-  song_cannot_save,"保存できません: "
-  song_opened,"📂 {name}（{shown} / {count} トラック）"
-  song_cannot_open,"開けません: "
-  song_all_muted,ミュートを解除してください。
-  song_channel,チャネル
-  song_pad_family,種類
-  song_pad,仮想パッド
-  song_pad_all,すべて
-  song_pad_wave,波形
-  song_pad_instrument,楽器
-  song_pad_drum,ドラム
-  song_pad_sfx,効果音
-  song_pad_preview,パッドを鳴らす
-  song_pad_assign,選択チャネルに割り当て
-  song_pad_hint,1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
-  song_pad_ready,"{count} 個の仮想パッド"
-  song_pad_assigned,"{channel} に {pad} を割り当てました。"
-  song_pad_empty,仮想パッドは音源の一覧を読んでから選べます。
-  song_pad_register,このパッドに登録
-  song_pad_registered,"{pad} に録音を登録しました。"
-  song_pad_need_sample,先にサンプラーで録音してください。
-  song_pad_sample,録音
-abbr[8]{name,text}:
-  Hz,Hertz（1秒あたりの振動数）
-  bit,bit（量子化ビット数）
-  LPF,Low-Pass Filter（低域通過フィルタ）
-  HPF,High-Pass Filter（高域通過フィルタ）
-  BPF,Band-Pass Filter（帯域通過フィルタ）
-  BPM,beats per minute（1分あたりの拍数）
-  ERB,Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
-  dBFS,decibels relative to full scale（フルスケール基準のデシベル）
+layout[2]: composer,listening
+design[2]{id,label,labels,music-track-min,music-clip-min,music-gap}:
+  standard,標準（アイコン）,iconic,18rem,18rem,1rem
+  editing,編集優先（広いトラック・文字ラベル）,words,24rem,20rem,24px
+words:
+  sine: 〰️ 正弦波（440 Hz）
+  chord: 🎹 A メジャーコード
+  noise: 🌫️ ノイズ（シード固定）
+  padded: 🔇 前後が無音の 440 Hz
+  none: 無加工
+  lowpass: LPF
+  highpass: HPF
+  bandpass: BPF
+  x_title: 周波数（Hz）
+  y_title: 振幅（dB）
+  dominant: 主周波数
+  silence: 無音区間
+  no_silence: なし
+  span: {start}–{end} フレーム（{from}–{to} s）
+  and: 、
+  play: ▶ 再生
+  stop: ⏹ 停止
+  spectrum: {id} のスペクトル（Hz と dB）
+  open: 🎧 試聴する
+  intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
+  noscript: ▶ の再生には JavaScript が必要です。
+  missing: —（null）
+  song_title: Tone.js で作曲する
+  song_key: キー
+  song_bpm: BPM
+  song_major: 長調（五度圏の順）
+  song_minor: 短調（平行調）
+  song_order: 曲順
+  song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
+  song_example: 例：{text}
+  song_tracks: トラック
+  song_add_track: トラックを追加
+  song_remove_track: このトラックを削除
+  song_remove_of: {name} を削除
+  song_track_limit: トラックは最大 16 までです。
+  song_track_added: トラックを追加しました。
+  song_track_default: トラック {n}
+  song_name_of: {name} の名前
+  studio_track_choose: トラック
+  studio_appearance_color: 色
+  studio_appearance_font: フォント
+  studio_appearance_size: サイズ（px）
+  studio_appearance_bold: 太字
+  studio_appearance_italic: 斜体
+  studio_appearance_reset: 見た目を元に戻す
+  studio_track_appearance: トラックの見た目
+  studio_appearance_all: 🌐 全体
+  song_export_toon: TOON を書き出す
+  song_import_toon: TOON を読み込む
+  song_saved_toon: 💾 song.toon
+  song_opened_toon: 📂 {name}（{count} トラック・TOON）
+  song_voice_of: {name} の音色
+  song_transpose: トランスポーズ（半音）
+  song_transpose_of: {name} のトランスポーズ（半音）
+  song_chords_title: コードを1音ずつ鳴らす
+  song_chords_of: {name} をコードとして鳴らす
+  song_loop_title: 曲の長さまで繰り返す
+  song_loop_of: {name} を曲の長さまで繰り返す
+  song_solo_title: このトラックだけソロで再生する
+  song_solo_of: {name} をソロで再生する
+  song_mute_title: このトラックをミュートする
+  song_mute_of: {name} をミュートする
+  song_text_of: {name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）
+  song_keypad: 🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
+  song_backspace: ⌫ 最後の音を消す
+  song_octave: オクターブ
+  song_unit: 音の長さ
+  song_whole: 全音符
+  song_half: 二分音符
+  song_quarter: 四分音符
+  song_eighth: 八分音符
+  song_sixteenth: 十六分音符
+  song_stamp_title: 押した音をトラックに足す
+  song_stamp: ✍️ 入力
+  song_pc_title: PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
+  song_pc: ⌨️ PC鍵盤
+  song_bind_title: 任意のPCキーを鍵盤に割り当てる
+  song_bind: 🎛 キー割当
+  song_syntax_title: トラック記法の説明を開く
+  song_syntax: ❓ 記法
+  song_credit: "🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
+  song_syntax_heading: ✍️ トラック記法
+  song_syntax_notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
+  song_syntax_more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
+  song_pc_degrees: 🎵 度数（1＝キーの音）
+  song_pc_up: ⤴️ 1・2 の1オクターブ上
+  song_pc_rest: ⏸ 休符 null
+  song_pc_flat: ♭ 半音下げ
+  song_pc_fifths: ⭕ キーを五度圏の隣へ
+  song_pc_octave: 🎚 オクターブ
+  song_play: ▶ 再生
+  song_stop: ■ 停止
+  song_repeat: 曲を繰り返し再生する
+  song_export: MusicXML を書き出す
+  song_import: MusicXML を読み込む
+  song_apply: 選択中トラックのトランスポーズを譜面テキストへ反映
+  song_lyrics: 歌詞メモ
+  song_lyrics_hint: 歌詞をメモ（任意・再生には使いません）
+  song_lyrics_note: 曲データに保存されます。再生時に歌う機能ではありません。
+  song_cochlea: 👂 聴覚器（蝸牛 ERB モデル）
+  song_cochlea_about: "外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。"
+  song_mic: 🎙 マイクで聴く
+  song_cochlea_python: 🐍 Python 蝸牛モデルで解析
+  song_cochlea_map: 蝸牛 ERB 発火マップ
+  song_cochlea_hint: 鍵盤を押すかマイクを開くと基底膜の発火を表示します。
+  song_sampler: 🎛 サンプラー＆XYパッド（エフェクター・音階演奏）
+  song_record: ⏺ 録音して鍵盤化（2秒）
+  song_sample_title: 録音した音を鍵盤で鳴らす
+  song_sample_use: 🎹 録音音で弾く
+  song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。
+  song_mode: モード
+  song_xy_scale: "🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
+  song_xy_effect: "🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
+  song_xy_pad: XY エフェクター・音階パッド
+  song_xy_hint: パッドに触れて動かすと演奏・フィルタ操作ができます。
+  song_soundtest: 🔊 サウンド＆マイクテスト
+  song_left: ◀ 左 (L)
+  song_right: ▶ 右 (R)
+  song_sweep: 〰️ スイープ (100–3800 Hz)
+  song_mic_level: 🎙 マイクレベル確認
+  song_soundtest_hint: L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
+  song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
+  song_ended: 試聴が終わりました。
+  song_timeline: 試聴タイムライン
+  song_no_timeline: "タイムラインを表示できません: "
+  song_playing: {count}音を再生します。
+  song_timeout: 音源の起動がタイムアウトしました。
+  song_cannot_play: "試聴できません: "
+  song_no_python: "⚠️ 🐍 Python を読み込めません: "
+  song_empty: トラックに音を入れてください（例 C4 E4 G4）。
+  song_check_input: 入力を確認してください。
+  song_stopped: 停止しました。
+  song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
+  song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
+  song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
+  song_mic_stop: ⏹ マイクを止める
+  song_mic_failed: "⚠️ マイクを開けません: "
+  song_cochlea_busy: ⏳ 🐍 蝸牛モデルを計算中…
+  song_cochlea_peak: 🐍 A{octave} ({hz} Hz) → 最大発火 ch{channel} ({center} Hz, Q={q}, 発火 {share}%)
+  song_cannot_analyse: "解析できません: "
+  song_no_sampler: ⚠️ このブラウザでは録音サンプラーを使えません。
+  song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
+  song_cannot_convert: "⚠️ 録音を変換できません: "
+  song_record_stop: ⏹ 録音停止
+  song_recording: ⏺ 録音中（最大2秒）…
+  song_cannot_record: "⚠️ 録音できません: "
+  song_sweeping: 〰️ 100 → 3800 Hz スイープ再生中
+  song_left_playing: ◀ 左 (L) 440 Hz 再生中
+  song_right_playing: ▶ 右 (R) 440 Hz 再生中
+  song_mic_test_stopped: マイクテストを停止しました。
+  song_level_stop: ⏹ レベル確認を止める
+  song_bind_start: 割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。
+  song_bind_end: キー割当モードを終了しました。
+  song_bind_ask: 🎹 {note} に割り当てる PC キーを押してください（Esc で中止）。
+  song_bind_cancel: キー割当を中止しました。
+  song_bound: ✅ {code} → {note} を割り当てました。
+  song_key_now: ⭕ キー {key}
+  song_octave_now: 🎚 オクターブ {octave}
+  song_no_transpose: トランスポーズが 0 です。
+  song_transposing: ⏳ 🐍 譜面を移調中…
+  song_transposed: "{track}: {sign}{semitones} 半音を譜面へ反映しました。"
+  song_cannot_transpose: "移調できません: "
+  song_cannot_save: "保存できません: "
+  song_opened: 📂 {name}（{shown} / {count} トラック）
+  song_cannot_open: "開けません: "
+  song_all_muted: ミュートを解除してください。
+  song_channel: チャネル
+  song_pad_family: 種類
+  song_pad: 仮想パッド
+  song_pad_all: すべて
+  song_pad_wave: 波形
+  song_pad_instrument: 楽器
+  song_pad_drum: ドラム
+  song_pad_sfx: 効果音
+  song_pad_preview: パッドを鳴らす
+  song_pad_assign: 選択チャネルに割り当て
+  song_pad_hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
+  song_pad_ready: {count} 個の仮想パッド
+  song_pad_assigned: {channel} に {pad} を割り当てました。
+  song_pad_empty: 仮想パッドは音源の一覧を読んでから選べます。
+  song_pad_register: このパッドに登録
+  song_pad_registered: {pad} に録音を登録しました。
+  song_pad_need_sample: 先にサンプラーで録音してください。
+  song_pad_sample: 録音
+en:
+  song_add_track: Add track
+  song_remove_track: Remove this track
+  song_remove_of: Remove {name}
+  song_track_limit: At most 16 tracks are allowed.
+  song_track_added: Added a track.
+  song_track_default: Track {n}
+  song_name_of: Name of {name}
+  studio_track_choose: Track
+  studio_appearance_color: Color
+  studio_appearance_font: Font
+  studio_appearance_size: Size (px)
+  studio_appearance_bold: Bold
+  studio_appearance_italic: Italic
+  studio_appearance_reset: Reset appearance
+  studio_track_appearance: Track appearance
+  studio_appearance_all: 🌐 All tracks
+  song_export_toon: Export TOON
+  song_import_toon: Import TOON
+  song_saved_toon: 💾 song.toon
+  song_opened_toon: 📂 {name} ({count} tracks, TOON)
+  song_export: Export MusicXML
+  song_import: Import MusicXML
+  song_lyrics: Lyrics notes
+  song_lyrics_hint: Optional lyrics notes (not used in playback)
+  song_lyrics_note: Saved with the score. These notes are not sung during playback.
+abbr:
+  Hz: Hertz（1秒あたりの振動数）
+  bit: bit（量子化ビット数）
+  LPF: Low-Pass Filter（低域通過フィルタ）
+  HPF: High-Pass Filter（高域通過フィルタ）
+  BPF: Band-Pass Filter（帯域通過フィルタ）
+  BPM: beats per minute（1分あたりの拍数）
+  ERB: Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
+  dBFS: decibels relative to full scale（フルスケール基準のデシベル）
 sfx[5]:
   - id: clink
     title: 🔔 clink
@@ -6366,126 +6116,112 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
-layout:
-  workspace[2]: viewer,summary
-design:
-  schema: pswb-design-presets/1
-  scope: molecule
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン・横並び）
-      labels: iconic
-      regions[2]: viewer,summary
-      vars:
-        --ui-molecule-gap: 16px
-    - id: study
-      label: 観察（文字・全幅）
-      labels: words
-      regions[2]: viewer,summary
-      vars:
-        --ui-molecule-gap: 8px
-words[93]{name,text}:
-  geometry-contact,📏 すべて
-  hydrogen-bond-candidate,🔗 水素結合
-  salt-bridge-candidate,⚡ 塩橋
-  disulfide-candidate,🟡 S–S
-  phosphate-contact-candidate,⚡ リン酸基
-  ionic-contact-candidate,⚡ イオン性
-  metal-coordination-candidate,🧲 金属配位
-  metal-contact,🧲 金属
-  rna-wc-edge-candidate,🧬 WC型接触
-  rna-wobble-edge-candidate,🧬 G–U型接触
-  water-contact,💧 水
-  hetero-contact,🧪 HETATM
-  interface-contact,🤝 鎖間
-  open,📂 開く
-  structure,⚛️ 分子構造
-  fetch,⬇️ RCSB
-  style,表示
-  ballstick,🍡 球棒
-  stick,🦯 棒
-  sphere,⚪ 球
-  line,〰️ 線
-  color,色
-  element,⚛️ 元素
-  chain,🧬 鎖
-  spin,回転
-  measure,📏 計測
-  links,候補線（推定相互作用）の表示切替
-  status,📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
-  view,分子の 3D 表示
-  preview_idle,PDB ID を入力するか 📂 で分子構造を開いてください。
-  preview_failed,3Dプレビューは未表示です。上の状態をご確認ください。
-  viewer_load_failed,3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
-  summary,原本・構成情報
-  composition,構成元素
-  composition_title,⚛️ 構成元素
-  composition_note,表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。
-  sources,公式原本の出典
-  sources_title,📖 原本と公式情報
-  no_source,原本未選択
-  rcsb,RCSB公式情報
-  deposited,登録された接続注釈（全文）
-  deposited_note,注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。
-  deposited_list,原本の接続注釈全件
-  sources_note,RCSBの公式記録と、SSISが座標から計算した候補は別情報です。ローカルファイルの公式登録や結合種は推定しません。
-  measuring,📏 計測（SSIS · DRAgoWing）
-  relationships,原子間の関係（候補）
-  relationships_note,SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。
-  kinds,接触の分類
-  candidates,種類別の推定候補
-  candidates_note,各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
-  others,その他の接触
-  noscript,3D 表示には JavaScript が必要です。
-  unavailable,3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
-  unavailable_en,3D rendering could not start because WebGL is unavailable. Try another browser or device.
-  viewer_failed,3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
-  viewer_failed_en,3D rendering could not start. Reload the browser and try again.
-  atoms_share,"{count} 原子 · {share}%"
-  element_total,"表示モデル · {count} 原子（Jmol 元素色）"
-  official,"RCSB PDB ID {id} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）"
-  local,"端末から読み込んだ原本: {name} · PDB公式登録由来とは未確認"
-  rcsb_structure,RCSB PDB 構造と公式注釈
-  rcsb_mmcif,RCSB 原本mmCIF
-  conn_type,"型 {type}"
-  conn_distance,"登録距離 {distance} Å"
-  conn_line,"原文行 {line}"
-  conn_end,"{chain}鎖 {residue}{residue_id} / {name}"
-  conn_registered,"{kind}（登録）"
-  conn_evidence,📖 証跡
-  conn_dictionary,_struct_conn 定義（wwPDB）
-  conn_covale,🔗 共有結合
-  conn_metalc,🧲 金属配位
-  counted,"{title} · {count} 件"
-  atom,"モデル {model} / {chain}鎖 {residue}{residue_id} / {element} {name}{altloc} #{id} · ({xyz}) Å"
-  relation,"{ends} ｜ {distance} Å ｜ {kinds}（未確定）"
-  other_candidate,📏 その他の接触候補
-  shown,"{title}（表示中 {count} 件）"
-  contacts,"{count} 接触"
-  nearest,"（最短 {count}）"
-  atoms,"⚛️ {count} 原子"
-  no_atoms,原子がありません
-  loaded,"⚛️ {name} · {atoms} 原子 · 🧬 {chains} 鎖"
-  measure_ready,📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）
-  measure_formats,📏 SSIS の計測は PDB / mmCIF
-  unsupported,"未対応の形式: {name}"
-  pdb_id_rule,PDB ID は 4 文字（例 1CRN）
-  preparing,⏳ 🐍 Python（Pyodide）と SSIS を準備中…
-  sha_mismatch,原本SHA-256が一致しません
-  source_elements,"SSIS 原本 · {count} 原子（全モデル・代替位置を含む）: {elements}"
-  element_share,"{symbol} {count}（{share}%）"
-  pick_hint,🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）
-  measured,"📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 幾何だけの候補（結合の証明ではない）"
-  lines_all,"{count} 本"
-  lines_some,"{count}／{listed} 本（最短から）"
-abbr[6]{name,text}:
-  PDB,Protein Data Bank
-  mmCIF,macromolecular Crystallographic Information File
-  SDF,Structure-Data File
-  MOL2,Tripos Mol2
-  XYZ,Cartesian coordinate format
-  RCSB,Research Collaboratory for Structural Bioinformatics
+layout[2]: viewer,summary
+design[2]{id,label,labels,molecule-gap}:
+  standard,標準（アイコン・横並び）,iconic,16px
+  study,観察（文字・全幅）,words,8px
+words:
+  geometry-contact: 📏 すべて
+  hydrogen-bond-candidate: 🔗 水素結合
+  salt-bridge-candidate: ⚡ 塩橋
+  disulfide-candidate: 🟡 S–S
+  phosphate-contact-candidate: ⚡ リン酸基
+  ionic-contact-candidate: ⚡ イオン性
+  metal-coordination-candidate: 🧲 金属配位
+  metal-contact: 🧲 金属
+  rna-wc-edge-candidate: 🧬 WC型接触
+  rna-wobble-edge-candidate: 🧬 G–U型接触
+  water-contact: 💧 水
+  hetero-contact: 🧪 HETATM
+  interface-contact: 🤝 鎖間
+  open: 📂 開く
+  structure: ⚛️ 分子構造
+  fetch: ⬇️ RCSB
+  style: 表示
+  ballstick: 🍡 球棒
+  stick: 🦯 棒
+  sphere: ⚪ 球
+  line: 〰️ 線
+  color: 色
+  element: ⚛️ 元素
+  chain: 🧬 鎖
+  spin: 回転
+  measure: 📏 計測
+  links: 候補線（推定相互作用）の表示切替
+  status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
+  view: 分子の 3D 表示
+  preview_idle: PDB ID を入力するか 📂 で分子構造を開いてください。
+  preview_failed: 3Dプレビューは未表示です。上の状態をご確認ください。
+  viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
+  summary: 原本・構成情報
+  composition: 構成元素
+  composition_title: ⚛️ 構成元素
+  composition_note: 表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。
+  sources: 公式原本の出典
+  sources_title: 📖 原本と公式情報
+  no_source: 原本未選択
+  rcsb: RCSB公式情報
+  deposited: 登録された接続注釈（全文）
+  deposited_note: 注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。
+  deposited_list: 原本の接続注釈全件
+  sources_note: RCSBの公式記録と、SSISが座標から計算した候補は別情報です。ローカルファイルの公式登録や結合種は推定しません。
+  measuring: 📏 計測（SSIS · DRAgoWing）
+  relationships: 原子間の関係（候補）
+  relationships_note: SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。
+  kinds: 接触の分類
+  candidates: 種類別の推定候補
+  candidates_note: 各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
+  others: その他の接触
+  noscript: 3D 表示には JavaScript が必要です。
+  unavailable: 3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
+  viewer_failed: 3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
+  atoms_share: {count} 原子 · {share}%
+  element_total: 表示モデル · {count} 原子（Jmol 元素色）
+  official: RCSB PDB ID {id} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）
+  local: "端末から読み込んだ原本: {name} · PDB公式登録由来とは未確認"
+  rcsb_structure: RCSB PDB 構造と公式注釈
+  rcsb_mmcif: RCSB 原本mmCIF
+  conn_type: 型 {type}
+  conn_distance: 登録距離 {distance} Å
+  conn_line: 原文行 {line}
+  conn_end: {chain}鎖 {residue}{residue_id} / {name}
+  conn_registered: {kind}（登録）
+  conn_evidence: 📖 証跡
+  conn_dictionary: _struct_conn 定義（wwPDB）
+  conn_covale: 🔗 共有結合
+  conn_metalc: 🧲 金属配位
+  counted: {title} · {count} 件
+  atom: モデル {model} / {chain}鎖 {residue}{residue_id} / {element} {name}{altloc} #{id} · ({xyz}) Å
+  relation: {ends} ｜ {distance} Å ｜ {kinds}（未確定）
+  other_candidate: 📏 その他の接触候補
+  shown: {title}（表示中 {count} 件）
+  contacts: {count} 接触
+  nearest: （最短 {count}）
+  atoms: ⚛️ {count} 原子
+  no_atoms: 原子がありません
+  loaded: ⚛️ {name} · {atoms} 原子 · 🧬 {chains} 鎖
+  measure_ready: 📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）
+  measure_formats: 📏 SSIS の計測は PDB / mmCIF
+  unsupported: "未対応の形式: {name}"
+  pdb_id_rule: PDB ID は 4 文字（例 1CRN）
+  preparing: ⏳ 🐍 Python（Pyodide）と SSIS を準備中…
+  sha_mismatch: 原本SHA-256が一致しません
+  source_elements: "SSIS 原本 · {count} 原子（全モデル・代替位置を含む）: {elements}"
+  element_share: {symbol} {count}（{share}%）
+  pick_hint: 🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）
+  measured: 📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 幾何だけの候補（結合の証明ではない）
+  lines_all: {count} 本
+  lines_some: {count}／{listed} 本（最短から）
+en:
+  unavailable: 3D rendering could not start because WebGL is unavailable. Try another browser or device.
+  viewer_failed: 3D rendering could not start. Reload the browser and try again.
+abbr:
+  PDB: Protein Data Bank
+  mmCIF: macromolecular Crystallographic Information File
+  SDF: Structure-Data File
+  MOL2: Tripos Mol2
+  XYZ: Cartesian coordinate format
+  RCSB: Research Collaboratory for Structural Bioinformatics
 ```
 
 ## ❓ 使い方
@@ -6547,41 +6283,24 @@ hints[3]{target,title,text}:
 
 ```toon
 app: pyramid-sort-wave
-words[13]{name,text}:
-  noscript,このデモには JavaScript が必要です。
-  play,▶️ 再生
-  next,⏭️ 次へ
-  wave,🌊 波を流す
-  speed,⏩ 速さ
-  algorithm,🔀 アルゴリズム
-  controls,🎛️ 操作
-  ops,🔢 {n} 回
-  status,🔺 ピラミッド · {n} 本 · シャッフルから
-  sorted,🌊 並んだ · 白い波が流れる
-  sweep,🌊 完了の波
-  done,✅ 完了
-  capped,⏹️ {n} 回で打ち切り（{name} は終わらない）
-design:
-  schema: pswb-design-presets/1
-  scope: pyramid-sort-wave
-  default: standard
-  presets[2]:
-    - id: standard
-      label: A · 標準
-      labels: iconic
-      regions[3]: head,controls,stage
-      vars:
-        "--ui-game-control-gap": 8px
-        "--ui-game-control-padding": 8px
-        "--ui-game-status-size": 12px
-    - id: compact
-      label: B · 文字操作・コンパクト
-      labels: words
-      regions[3]: head,controls,stage
-      vars:
-        "--ui-game-control-gap": 4px
-        "--ui-game-control-padding": 6px
-        "--ui-game-status-size": 14px
+layout[3]: head,controls,stage
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,8px,8px,12px
+  compact,B · 文字操作・コンパクト,words,4px,6px,14px
+words:
+  noscript: このデモには JavaScript が必要です。
+  play: ▶️ 再生
+  next: ⏭️ 次へ
+  wave: 🌊 波を流す
+  speed: ⏩ 速さ
+  algorithm: 🔀 アルゴリズム
+  controls: 🎛️ 操作
+  ops: 🔢 {n} 回
+  status: 🔺 ピラミッド · {n} 本 · シャッフルから
+  sorted: 🌊 並んだ · 白い波が流れる
+  sweep: 🌊 完了の波
+  done: ✅ 完了
+  capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
 ```
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
@@ -6614,33 +6333,16 @@ hints[2]{target,title,text}:
 
 ```toon
 app: tetris-board
-words[5]{name,text}:
-  noscript,この再生には JavaScript が必要です。
-  play,⏯️ 再生・停止
-  restart,↩️ 最初から
-  speed,⏩ 速さ
-  controls,🎛️ 操作
-design:
-  schema: pswb-design-presets/1
-  scope: tetris-board
-  default: standard
-  presets[2]:
-    - id: standard
-      label: A · 標準
-      labels: iconic
-      regions[3]: head,stage,controls
-      vars:
-        "--ui-game-control-gap": 8px
-        "--ui-game-control-padding": 8px
-        "--ui-game-status-size": 16px
-    - id: compact
-      label: B · 文字操作・操作優先
-      labels: words
-      regions[3]: head,controls,stage
-      vars:
-        "--ui-game-control-gap": 4px
-        "--ui-game-control-padding": 6px
-        "--ui-game-status-size": 18px
+layout[3]: head,stage,controls
+design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",8px,8px,16px
+  compact,B · 文字操作・操作優先,words,head controls stage,4px,6px,18px
+words:
+  noscript: この再生には JavaScript が必要です。
+  play: ⏯️ 再生・停止
+  restart: ↩️ 最初から
+  speed: ⏩ 速さ
+  controls: 🎛️ 操作
 ```
 
 幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
@@ -6670,36 +6372,19 @@ hints[2]{target,title,text}:
 
 ```toon
 app: etch-sketch
-words[8]{name,text}:
-  noscript,このデモには JavaScript が必要です。
-  shake,🫨 振る
-  sensor,📳 センサー
-  sensor_hint,📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
-  dial_x,↔️
-  dial_y,↕️
-  horizontal,↔️ 横のダイヤル
-  vertical,↕️ 縦のダイヤル
-design:
-  schema: pswb-design-presets/1
-  scope: etch-sketch
-  default: standard
-  presets[2]:
-    - id: standard
-      label: A · 標準
-      labels: iconic
-      regions[3]: head,stage,controls
-      vars:
-        "--ui-game-control-gap": 0.75rem
-        "--ui-game-control-padding": 0.45rem
-        "--ui-game-status-size": 0.75rem
-    - id: compact
-      label: B · 文字操作・コンパクト
-      labels: words
-      regions[3]: head,stage,controls
-      vars:
-        "--ui-game-control-gap": 0.35rem
-        "--ui-game-control-padding": 0.3rem
-        "--ui-game-status-size": 0.9rem
+layout[3]: head,stage,controls
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+words:
+  noscript: このデモには JavaScript が必要です。
+  shake: 🫨 振る
+  sensor: 📳 センサー
+  sensor_hint: 📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
+  dial_x: ↔️
+  dial_y: ↕️
+  horizontal: ↔️ 横のダイヤル
+  vertical: ↕️ 縦のダイヤル
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
@@ -6733,66 +6418,49 @@ hints[3]{target,title,text}:
 
 ```toon
 app: judgment
-layout:
-  workspace[4]: question,evidence,materials,result
-design:
-  schema: pswb-design-presets/1
-  scope: judgment
-  default: standard
-  presets[2]:
-    - id: standard
-      label: 標準（アイコン）
-      labels: iconic
-      regions[4]: question,evidence,materials,result
-      vars:
-        --ui-search-gap: 12px
-        --ui-search-cards: 16px
-    - id: compact
-      label: コンパクト（文字ラベル）
-      labels: words
-      regions[4]: question,evidence,materials,result
-      vars:
-        --ui-search-gap: 8px
-        --ui-search-cards: 12px
-words[38]{name,text}:
-  paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
-  text,テキスト
-  placeholder,質問または判断したい文章
-  place,テキストを置く
-  shot,📸 画面を撮る
-  crop,✂️ 切り取る
-  show,選んだ画像
-  list,置いたもの
-  pdf,📄 PDF を開く
-  copy,コピー
-  copied,📋 コピーしました。
-  toon,📜 TOON にする
-  accuracy,⚖️ 資料の行を判定
-  keep,残す
-  strike,取り消し
-  drop,消す
-  waiting,テキスト・HTML・画像・PDF を待っています。
-  loading,モデルを読んでいます。
-  preparing,PDF の文字レイヤーとページ画像を用意しています。
-  failed,読めませんでした。置いたものはそのままです。
-  ready,置きました。判断するときだけモデルを読みます。
-  memory,メモリ未観測または4 GiB未満のため画像と PDF の読み取りは開始しません。置いたものはそのままです。
-  judged,行を判定しました。
-  unjudged,行は出しました。判定は未完了です。
-  concepts,概念候補を抽出
-  concept_input,検索概念（1行1件・4件まで）
-  concept_candidates,質問から抽出した候補（最大32件・検索欄にない候補は端末内だけ）
-  evidence,🔎 根拠を探す（MCP）
-  evidence_note,選んだ検索概念だけを Wikipedia と Wikidata に送ります。資料本文と質問全文は自動送信しません。
-  facets,確認する観点：対象の範囲・類似概念・比較対象・平均や最大などの指標・成立条件・原因と反例。不足する概念は検索欄に追加できます。
-  evidence_wait,根拠候補を取得しています。
-  evidence_done,根拠候補を取得しました。事実の判定はまだです。
-  evidence_failed,取得できない候補があります。取得済みの根拠は残します。
-  evidence_empty,該当する根拠候補がありません。概念を選び直してください。
-  evidence_limit,検索概念は1〜4件、各80文字以内で指定してください。
-  evidence_lead,記事の冒頭
-  evidence_match,指定概念と語句が一致した箇所
-  evidence_concept,概念候補
+layout[4]: question,evidence,materials,result
+design[2]{id,label,labels,search-gap,search-cards}:
+  standard,標準（アイコン）,iconic,12px,16px
+  compact,コンパクト（文字ラベル）,words,8px,12px
+words:
+  paste: 📎 テキスト・HTML・画像・PDF を選ぶ・落とす
+  text: テキスト
+  placeholder: 質問または判断したい文章
+  place: テキストを置く
+  shot: 📸 画面を撮る
+  crop: ✂️ 切り取る
+  show: 選んだ画像
+  list: 置いたもの
+  pdf: 📄 PDF を開く
+  copy: コピー
+  copied: 📋 コピーしました。
+  toon: 📜 TOON にする
+  accuracy: ⚖️ 資料の行を判定
+  keep: 残す
+  strike: 取り消し
+  drop: 消す
+  waiting: テキスト・HTML・画像・PDF を待っています。
+  loading: モデルを読んでいます。
+  preparing: PDF の文字レイヤーとページ画像を用意しています。
+  failed: 読めませんでした。置いたものはそのままです。
+  ready: 置きました。判断するときだけモデルを読みます。
+  memory: メモリ未観測または4 GiB未満のため画像と PDF の読み取りは開始しません。置いたものはそのままです。
+  judged: 行を判定しました。
+  unjudged: 行は出しました。判定は未完了です。
+  concepts: 概念候補を抽出
+  concept_input: 検索概念（1行1件・4件まで）
+  concept_candidates: 質問から抽出した候補（最大32件・検索欄にない候補は端末内だけ）
+  evidence: 🔎 根拠を探す（MCP）
+  evidence_note: 選んだ検索概念だけを Wikipedia と Wikidata に送ります。資料本文と質問全文は自動送信しません。
+  facets: 確認する観点：対象の範囲・類似概念・比較対象・平均や最大などの指標・成立条件・原因と反例。不足する概念は検索欄に追加できます。
+  evidence_wait: 根拠候補を取得しています。
+  evidence_done: 根拠候補を取得しました。事実の判定はまだです。
+  evidence_failed: 取得できない候補があります。取得済みの根拠は残します。
+  evidence_empty: 該当する根拠候補がありません。概念を選び直してください。
+  evidence_limit: 検索概念は1〜4件、各80文字以内で指定してください。
+  evidence_lead: 記事の冒頭
+  evidence_match: 指定概念と語句が一致した箇所
+  evidence_concept: 概念候補
 vlm:
   runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
   weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"

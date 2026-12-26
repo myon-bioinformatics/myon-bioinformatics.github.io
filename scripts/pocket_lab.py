@@ -515,10 +515,10 @@ def category_rows(data, options):
         if (not isinstance(row, dict) or set(row) != {"id", "label", "members"}
                 or not slug(row["id"]) or row["id"] in seen
                 or not isinstance(row["label"], str) or not row["label"].strip()
-                or not isinstance(row["members"], list) or not row["members"]):
+                or not isinstance(row["members"], str) or not row["members"].split()):
             raise ValueError(f"🪄 invalid category: {row!r}")
         choices = []
-        for key in row["members"]:
+        for key in row["members"].split():
             if not slug(key) or key not in labels or key in members:
                 raise ValueError(f"🪄 unknown or duplicate experiment in categories: {key!r}")
             members.add(key)
@@ -546,7 +546,7 @@ def project_graded_categories(written, graded):
     options = case_options(graded_sims, rich, graded)
     keep = dict(options)
     current = rich["app_data"](graded, TOOL)
-    projected = [dict(row, members=[key for key in row["members"] if key in keep]) for row in data["categories"]]
+    projected = [dict(row, members=" ".join(key for key in row["members"].split() if key in keep)) for row in data["categories"]]
     projected = [row for row in projected if row["members"]]
     if projected == current["categories"]:
         category_rows(current, options)
@@ -622,7 +622,8 @@ def pocket_panel(ui):
     options = case_options(sims, rich, text)
     data = rich["app_data"](text, TOOL)
     groups = category_rows(data, options)
-    design = ui.validate_design_presets(data["design"], **DESIGN_VOCABULARY)
+    designs = rich["app_designs"](ui, text, TOOL)
+    design = ui.validate_design_presets(designs, **DESIGN_VOCABULARY)
     design_options = tuple((row["id"], row["label"]) for row in design["presets"])
     design_picker = ('<p data-ui-design-local>' + ui.draft_select(design_options, key="portfolio-simulation-design",
                        id="simulation-design-choice", label=words["design"], selected=design["default"]) + '</p>')
@@ -638,5 +639,5 @@ def pocket_panel(ui):
     chrome = ui.chrome_rows_script({"settings": [{"label": words["design"], "key": "simulation-design",
                                                   "options": [{"value": key, "label": label} for key, label in design_options]}]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
-                              css=ui.bundled_css() + CSS + ui.design_presets_css(data["design"], **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
+                              css=ui.bundled_css() + CSS + ui.design_presets_css(designs, **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
     return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})

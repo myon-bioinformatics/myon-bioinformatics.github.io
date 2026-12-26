@@ -27,17 +27,11 @@ def _https(url):
 
 
 def manuscript(text):
-    """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: search``."""
-    title = re.match(r'# (.+)\n', text)
+    """⚖️ Title, words, image-reader contract, PDF reader and judge lines from ``app: judgment``."""
+    title, words, _ = _rich['app_words'](text, 'judgment')
     data = _rich['app_data'](text, 'judgment')
-    rows = data.get('words')
-    if not isinstance(rows, list) or not all(
-            isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str) and row['text']
-            for row in rows) or len({row['name'] for row in rows}) != len(rows):
-        raise ValueError(f'{MANUSCRIPT}: app: search carries words[n]{{name,text}}, a name once')
-    words = {row['name']: row['text'] for row in rows}
     vlm, pdf, judge = data.get('vlm'), data.get('pdf'), data.get('judge')
-    if (not title or set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge', 'layout', 'design'}
+    if (set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge', 'layout', 'design'}
             or not isinstance(vlm, dict) or set(vlm) != {'runtime', 'weights', 'mmproj', 'quant', 'prompt', 'pdf_prompt'}
             or vlm.get('quant') != 'Q8_0' or not all(isinstance(vlm[key], str) and vlm[key] for key in vlm)
             or not all(_https(vlm[key]) for key in ('runtime', 'weights', 'mmproj'))
@@ -47,8 +41,8 @@ def manuscript(text):
             or not pdf['runtime'].endswith('.mjs') or not pdf['worker'].endswith('.mjs')
             or not isinstance(judge, dict) or set(judge) != {'keep', 'drop'}
             or not all(isinstance(judge[key], str) and judge[key] for key in judge)):
-        raise ValueError(f'{MANUSCRIPT}: a # title, and words, vlm (Q8_0), pdf and judge in app: search')
-    return title[1].strip(), words, vlm, pdf, judge
+        raise ValueError(f'{MANUSCRIPT}: words, vlm (Q8_0), pdf and judge in app: judgment')
+    return title, words, vlm, pdf, judge
 
 
 TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich['read'](MANUSCRIPT))
