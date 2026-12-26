@@ -162,3 +162,31 @@ def test_route_between_ready_inline_views_holds_nothing(pages, site):
             assert visible_views(page) == ['molecule']
         finally:
             browser.close()
+
+
+def test_library_menu_follows_a_held_view_when_it_is_opened_again(pages, site):
+    """📚 a joined view that was held (pdf-studio while simulation loaded) comes back with its picker folded away, not
+    hidden for good: 📚 lists its rows again instead of "この画面にライブラリはありません"."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    from btk import serve_static
+
+    if not (site / 'tools/views/pdf-studio.html').is_file():
+        pytest.skip('PDF studio is not built in this stage')
+    with serve_static(site) as origin, sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel='chromium')
+        try:
+            page = browser.new_page(viewport={'width': 1280, 'height': 937})
+            open_view(page, origin, pages, 'home')
+            library = page.locator('#tools-chrome .ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text='📚'))
+            for view, source in (('pdf-studio', 'pdf-studio-case'), ('simulation', 'simulation-case'), ('pdf-studio', 'pdf-studio-case')):
+                page.evaluate("id => { location.hash = id }", view)
+                page.wait_for_function("id => uiViews.current === id && !document.documentElement.dataset.uiViewLoading", arg=view)
+                page.wait_for_timeout(500)
+                assert held_view(page) is None
+                assert visible_views(page) == [view]
+                sync_api.expect(library.locator(f'[data-library-source="{source}"]')).to_have_count(1)
+                assert not library.evaluate('e => e.inert')
+                assert library.locator('> summary').get_attribute('aria-disabled') is None
+                assert page.locator(f'#{view} .library-picker').evaluate('e => e.hidden')   # folded into 📚, as before
+        finally:
+            browser.close()

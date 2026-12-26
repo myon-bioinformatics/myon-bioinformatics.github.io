@@ -2652,7 +2652,13 @@ const release = () => {
   if (next && next.hidden && next.id === shown) next.hidden = false;   // not a view the route left before it was ready
   delete view.dataset.routeHold;
   view.removeAttribute('aria-busy');
-  if (view.id !== shown) { view.hidden = view.inert = true; styles(view, true); }
+  if (view.id !== shown) {
+    view.hidden = view.inert = true;
+    styles(view, true);
+    // 📚 the hold folded the held view's picker again; a view left unfolds it, or it would come back hidden when views.js
+    // puts the joined view back, and 📚 would skip it ("この画面にライブラリはありません")
+    for (const picker of folded) if (view.contains(picker)) picker.hidden = false;
+  }
 };
 addEventListener('hashchange', () => {
   folded = [...document.querySelectorAll('[data-ui-view] .library-picker[hidden]')];
