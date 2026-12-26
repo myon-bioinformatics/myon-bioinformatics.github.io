@@ -78,10 +78,10 @@
 "食塩"*"g" = "食品量"*~~"g"~~*"食塩濃度"*"g"/(100*~~"g"~~)
 ```
 
-1日の水分の目安は、体重 kg に 1 kg あたりの mL を掛けます。kg は打ち消します。
+1日の水分の目安は、体重 kg に 1 kg あたりの mL を掛けます。kg は打ち消します。係数は年齢で変わり、成人は 35、高齢者は [30](https://www.hosp.mie-u.ac.jp/wp-content/themes/mieuhosp/assets/doc/section/eiyou/nst03.pdf) や [25](https://www.nagahama.jrc.or.jp/data/pages/00/00/00/83/44/b32a737d2413e53226d670e2354acae7-1688708210.pdf) とする資料があります。
 
 ```toon
-"必要水分"*"mL" = "体重"*~~"kg"~~*35*"mL/kg"
+"必要水分"*"mL" = "体重"*~~"kg"~~*"係数"*"mL/kg"
 ```
 
 ## 水分と観察

@@ -194,6 +194,77 @@ def test_simulation_engines_hold_the_physics_aoi_calculates() -> None:
     assert rows["heat", "alpha"]["max"] == _aoi("1/(2*2)")                               # 🌡️ explicit 2-D diffusion: D·dt/dx² ≤ 1/4
 
 
+def test_the_theory_charts_are_their_formulas_at_every_written_point() -> None:
+    """📈 The handbook's five theory charts against the formula each names (Aoi has no sin or exp: ``math`` says them)."""
+    from math import expm1, pi, sin
+    h, c, k = 6.62607015e-34, 299792458, 1.380649e-23                                    # 📏 SI 2019, exact
+    airy = lambda r: lambda x: 1 / (1 + 4 * r / (1 - r) ** 2 * sin(pi * x) ** 2)
+    planck = lambda t: lambda um: 2 * pi * h * c ** 2 / (um * 1e-6) ** 5 / expm1(h * c / (um * 1e-6 * k * t)) * 1e-12
+    grating = lambda n: lambda angle: (sin(n * 4 * pi * sin(angle)) / (n * sin(4 * pi * sin(angle)))) ** 2 if angle else 1
+    formulas = {"R=0.1": airy(.1), "R=0.2": airy(.2), "R=0.9": airy(.9), "3000 K": planck(3000), "5778 K": planck(5778),
+                "8本": grating(8), "16本": grating(16),                                    # d/λ = 2 µm / 0.5 µm = 4
+                "片側閉鎖 k=2": lambda x: abs(sin(3 * pi * x / 2)), "両側開口 k=2": lambda x: abs(sin(2 * pi * x)),
+                "電力比": lambda w: 1 / (1 + ((w * .05 - 1 / (w * 20e-6)) / 10) ** 2)} | dict.fromkeys(("半値", "半電力"), lambda x: .5)
+    section = SITE_READ("docs/site.md#handbook").split("\n### 分光・共振を観測位置で読む\n", 1)[1].split("\n### ", 1)[0]
+    lines = [line for chart in rich_markdown.toon_values(section, "multi-series") for line in chart["series"]]
+    assert {line["name"] for line in lines} == set(formulas)
+    for line in lines:
+        assert line["y"] == pytest.approx([formulas[line["name"]](x) for x in line["x"]], rel=1e-8, abs=1e-9), line["name"]
+
+
+def test_the_circuits_stay_as_near_the_exact_solution_as_the_manuscript_says() -> None:
+    """🪄 Each circuit of valves against dV/dt = A·V solved exactly (exp(A·dt) by its series): one tank and its outlet agree;
+    three tanks are off by the step, at most by the 約N% the manuscript names, and by that much somewhere."""
+    def exact(circuit, openings):
+        names = [tank["name"] for tank in circuit["tanks"]]
+        size = range(len(names))
+        rate = [[0.0] * len(names) for _ in size]
+        for link, opening in zip(circuit["links"], openings, strict=True):
+            source, target = names.index(link["src"]), names.index(link["dst"])
+            rate[source][source] -= opening / link["tau"]
+            rate[target][source] += opening / link["tau"]
+        now = [float(tank["volume"]) for tank in circuit["tanks"]]
+        while True:
+            yield dict(zip(names, now))
+            term, total = now, now
+            for power in range(1, 30):
+                term = [circuit["dt"] / power * sum(rate[i][j] * term[j] for j in size) for i in size]
+                total = [a + b for a, b in zip(total, term)]
+            now = total
+
+    text = SITE_READ("docs/site.md#simulation")
+    said, = re.findall(r"最も大きい「([^」]+)」のステップ(\d+)で約(\d+)%", text)
+    off = {}
+    for source in (re.sub(r"````.*?````", "", text, flags=re.S), (ROOT / "docs/first-order-relaxation.md").read_text(encoding="utf-8")):
+        for block in rich_markdown.toon_values(source, "ffss"):
+            for case, run in zip(block["cases"], rich_markdown._ffss_engine().simulate_cases({key: value for key, value in block.items() if key != "checkpoints"})["cases"], strict=True):
+                for step, got, want in zip(run["step"], run["y"], exact(block["circuit"], case["openings"])):
+                    if want := want[block["observe"]]:
+                        off[len(block["circuit"]["tanks"]), case["label"], str(step)] = abs(got / want - 1)
+    assert max(error for (tanks, *_), error in off.items() if tanks == 2) < 1e-9
+    worst = max(off, key=off.get)
+    assert worst[1:] == said[:2] and round(100 * off[worst]) == int(said[2]), (worst, off[worst])
+
+
+def test_the_log_and_exponential_rows_agree_with_the_laws_they_come_from() -> None:
+    """🧮 The exam rows Aoi can only check for units: pH from mass action, and what is left after the note's own half-life, at A×10^-N."""
+    import random
+    from math import exp, log10
+
+    text = (ROOT / "docs/pharmacist-exam-formulas.md").read_text(encoding="utf-8").replace("~~", "")
+    rows = dict(re.findall(r"^(.+?) = (.+)\n```$", text, re.M))
+    value = lambda row, **given: eval(re.sub(r'"[^"]*"', "1", row.replace('"log"', "log10").replace("^(", "**(")),   # a unit left in quotes is 1
+                                      {"log10": log10, "e": exp(1), **given})
+    acid, = re.findall(r'^"pH" = "pK"_a \+ (.+"HA".+)$', text, re.M)
+    blood, = re.findall(r'^"pH" = (6\.1 .+)$', text, re.M)
+    for _ in range(20):
+        ka, ha, salt, ke = (random.uniform(1, 10) * 10 ** -random.randint(0, 6) for _ in range(4))
+        assert value(acid.replace('"A"^-', "A").replace('"HA"', "HA"), A=salt, HA=ha) - log10(ka) == pytest.approx(-log10(ka * ha / salt))
+        half = value(rows['t_(1/2)*"h"'], k_e=ke)
+        assert value(rows['C*"mg/L"'], C_0=1, k_e=ke, t=half) == pytest.approx(.5, rel=2e-4)          # 0.693 for ln 2
+    assert value(blood.replace('"HCO"_3^-', "24").replace('"PCO"_2', "40")) == pytest.approx(7.40, abs=.005)   # 24 mmol/L, 40 mmHg
+
+
 def test_time_is_moved_by_scrolling_not_by_buttons_on_the_page_and_in_the_terminal() -> None:
     """🎚️ The nephron note's time: one scroll strip per line chart and per stepped window, no radios; the
     terminal reads the chart as one exact table, a row per time."""
