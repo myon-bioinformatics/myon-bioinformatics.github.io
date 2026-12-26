@@ -2635,7 +2635,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 # 🔥 the offer speaks the English page's language too, its buttons beside 😀＋ on one row (#761)
                 offer = page.locator('.ui-chrome .ui-chat-msg').first
                 sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(
-                    CHAT.WORDS['script_warm_en'] + CHAT.WORDS['script_warm_privacy_en'] + CHAT.WORDS['script_warm_next_en'])
+                    CHAT.WORDS['script_warm_en'])   # 💬 #844: the privacy and next-time notes stay in 🧰 機能・オプション
+                sync_api.expect(page.locator('.ui-chrome [data-chat-model-privacy]')).to_have_text(CHAT.WORDS['script_warm_privacy_en'])
                 sync_api.expect(offer.locator('[data-chat-warm] button')).to_have_text(['🔥 Warm up', 'Later'])
                 assert offer.evaluate("m => new Set([...m.querySelectorAll('[data-chat-warm] button, [data-chat-react]')]"
                                       ".map(e => Math.round(e.getBoundingClientRect().top))).size") == 1

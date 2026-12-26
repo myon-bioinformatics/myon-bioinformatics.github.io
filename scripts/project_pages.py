@@ -1548,8 +1548,19 @@ async function askLite(text,question,reply){
    try { if (trialModel && (!released || closed())) {liteWarmReady = false; await trialModel.unload();} } finally { liteWorking = false; }
  }
 }
+// 💬 #844: /ask before any warm-up still fetches the model, so say why ⏳ lasts and point at 🔥 温める.
+let modelPrepared = false;
+const coldAskNoted = () => modelPrepared || readWarm() === "ready";
+function noteColdAsk(reply){
+  if (coldAskNoted() || talk.querySelector("[data-chat-cold-ask]")) return;
+  const offerShown = !!talk.querySelector("[data-chat-warm]");
+  const note = chat.bubble("bot", {text: say("script_ask_cold") + (offerShown ? "" : " " + say("script_ask_cold_later"))});
+  note.dataset.chatColdAsk = "";
+  reply.node.before(note);
+}
 async function ask(text,reply){
  if (judgeWarming) {reply.text(words.script_lite_wait);return;}
+ noteColdAsk(reply);
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
  if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
@@ -1637,7 +1648,8 @@ for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventLi
 const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), dual = uncertain || (generateAnswer.plan().gb ?? 0) >= 3;
 const offer = both(uncertain ? "script_warm_both_unknown" : dual ? "script_warm" : "script_warm_judge_only"), slow = both("script_warm_frugal");
 const privacy = both("script_warm_privacy"), next = both("script_warm_next");
-const offerText = {ja:offer.ja+privacy.ja+next.ja+(frugal?slow.ja:""), en:offer.en+privacy.en+next.en+(frugal?slow.en:"")};
+// 💬 #844: the first bubble stays short; the privacy and next-time notes live in 🧰 機能・オプション.
+const offerText = {ja:offer.ja+(frugal?slow.ja:""), en:offer.en+(frugal?slow.en:"")};
 const warmKey = "portfolio-warm-v1:"+JSON.stringify([uncertain?"lite":dual?"full":"judge",cfg.runtime.wllama,uncertain?liteUrl:normalRuntime.model,new URL(cfg.nli,location.href).pathname]);
 const readWarm = () => {try{return localStorage.getItem(warmKey)}catch{return null}};
 const saveWarm = state => {try{if(state)localStorage.setItem(warmKey,state);else localStorage.removeItem(warmKey)}catch{}};
@@ -1686,7 +1698,7 @@ async function runWarm(){
         if (!live()) {await warmingModel.unload();return;}
         if (trial) liteWarmReady = true;
         status({model:"",python:said.python+" · 🔥 ⚖️ 🤖",gauge:undefined});
-        succeeded = true;
+        succeeded = true; modelPrepared = true;
       } else {status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});succeeded = true;}
     } catch (error) {
       if (warmingModel) {liteWarmReady = false; try {await warmingModel.unload();} catch {}}
@@ -2035,6 +2047,17 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
              '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'
+             # 💬 #844: in the chat sheet only the message log scrolls, so the chips, the input and 📤 stay in view
+             # however tall the 🔥 offer or the conversation is. The 画面デザイン row stays one compact line.
+             '#tools-chat-sheet .ui-sheet-body{min-height:0;overflow:hidden}'
+             '#tools-chat-sheet #chat-design-workspace{display:flex;flex-direction:column;flex:1 1 auto;align-self:stretch;min-height:0;max-height:100%;overflow:hidden}'
+             '#tools-chat-sheet #chat-design-workspace>[data-ui-design-local]{flex:none;display:flex;align-items:center;gap:8px;min-width:0}'
+             '#tools-chat-sheet #chat-design-workspace>[data-ui-design-local]>label{flex:none;margin:0}'
+             '#tools-chat-sheet #chat-design-choice{flex:1 1 auto;min-width:0;min-height:36px;padding-block:2px}'
+             '#tools-chat-sheet #chat-design-workspace>#tools-chat{flex:1 1 auto;min-height:0;overflow:hidden}'
+             '#tools-chat-sheet #tools-chat>[data-ui-design-region]:not([data-ui-design-region=log]){flex:none}'
+             '#tools-chat-sheet #tools-chat>details[data-ui-design-region=commands][open]{flex:0 1 auto;min-height:0;overflow:auto}'
+             '#tools-chat-sheet [data-ui-design-scope="chat"] #tools-chat-log{flex:1 1 0;height:auto;min-height:min(7rem,30%);max-height:calc(48vh + var(--ui-chat-log-extra,0px))}'
              # Ordinary conversation and reading keep the same content flow; investigation projects the
              # very same semantic nodes as cards. No reparenting or automatic disclosure changes.
              '[data-ui-design-scope="chat"] :is([data-chat-result],[data-chat-part]){display:contents}'
