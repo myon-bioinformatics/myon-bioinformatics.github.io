@@ -829,6 +829,29 @@ montage:
             color: "#16a34a"
 ```
 
+1枚のカードに重ねるときは、同じ項目の下に部品の名前を続けて書きます（3つまで、書いた順）。`tag` は省けます。
+
+```toon
+montage:
+  title: 同じ数字を2通りに
+  columns: 2
+  items[2]:
+    - tag: 割合
+      pie:
+        labels[2]: 済み,残り
+        values[2]: 7,3
+      "icon-array":
+        title: 7 / 10
+        icon: ●
+        total: 10
+        lit: 7
+    - needle:
+        value: 70
+        lo: 0
+        hi: 100
+        unit: "%"
+```
+
 ### 区間ごとの変化を比べる
 
 同じ座標配置で系譜の関係を比較する模式図です。緑の破線は区間2で異なる関係を示します。注釈は表示専用であり、節点や辺を追加しません。
@@ -3692,24 +3715,47 @@ diagram-diff:
 
 ### 📈 グラフ（DRAgoWing）
 
+どのグラフにも共通の項目が3つあります。`annotations` は図に重ねる注記で、`x`・`y` は図の中の位置（0〜1）です。`axes` は軸の決まり（`label`・`unit`・`type`、数の軸なら `min`・`max`・`step`、逆向きは `reverse: true`）で、`x_title`・`y_title` の代わりに書きます。`ink` は文字と目盛の色です。
+
 #### `bar`：棒グラフ
+
+`name` は系列の名前、`annotations` は棒の上に重ねる注記です。
 
 ```toon
 bar:
   labels[3]: 4月,5月,6月
   values[3]: 12,18,9
   title: 月別の記事数
+  name: 記事
+  x_title: 月
   y_title: 本
   value_suffix: 本
+  annotations[1]{x,y,text}:
+    0.5,0.96,5月が最多
+```
+
+`orientation: h` で横向きになります。`value_prefix`・`value_suffix` は数字の前後に付ける文字、`value_format` は数字の書式（`",.0f"` は3桁区切り・小数なし）です。軸の数字は元の値のままです。
+
+```toon
+bar:
+  labels[3]: 交通費,宿泊費,会場費
+  values[3]: 12800,24500.5,60000
+  title: 出張の費用
+  orientation: h
+  value_prefix: "¥"
+  value_format: ",.0f"
 ```
 
 #### `clock`：アナログ時計（時刻を明示して描く）
+
+`ink` に `#RRGGBB` を書くと、文字と目盛がその色になります（どのグラフにも書けます）。
 
 ```toon
 clock:
   local_time: "2026-12-18T09:30:00+09:00"
   timezone: Asia/Tokyo
   title: 開始時刻
+  ink: "#194566"
 ```
 
 #### `graph`：関係図・遷移図（矢印の太さ）
@@ -3727,10 +3773,91 @@ graph:
   directed: true
   edge_labels[4]: 90%,10%,100%,50%
   edge_widths[4]: 7.2,0.8,8,4
+  node_colors[3]: "#3c66ae","#3c66ae","#e17055"
+  legend[2]{color,label}:
+    "#3c66ae",続く状態
+    "#e17055",戻る状態
+  legend_orientation: h
   title: 遷移の確率
 ```
 
+数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
+
+```toon
+graph:
+  nodes[3]: 下書き,確認,公開
+  edges[3]:
+    - [2]: 下書き,確認
+    - [2]: 確認,下書き
+    - [2]: 確認,公開
+  positions:
+    下書き[2]: 0,0
+    確認[2]: 2,2
+    公開[2]: 4,0
+  directed: true
+  edge_labels[3]: 出す,直す,通す
+  edge_widths[3]: 6,2,6
+  edge_colors[3]: "#3c66ae","#e17055","#00b894"
+  edge_opacity: 0.6
+  edge_outline: "#1f2937"
+  text_halo: strong
+  node_size: 24
+  width: 480
+  height: 320
+  font_size: 14
+  title: 縁どりと文字のふち
+```
+
+`values` は節ごとの量で、色になります。`spine` に本線の節を順に書くと縦1列に並び、`labels: spine` で本線の名前だけを出します（ほかの名前はホバーに残ります）。
+
+```toon
+graph:
+  nodes[5]: 受付,設計,実装,試験,メモ
+  edges[4]:
+    - [2]: 受付,設計
+    - [2]: 設計,実装
+    - [2]: 実装,試験
+    - [2]: 設計,メモ
+  values[5]: 2,5,8,3,1
+  spine[4]: 受付,設計,実装,試験
+  labels: spine
+  title: 本線だけ名前を出す（色は作業量）
+```
+
+`layout: brain` は節を左右の半球の形に置きます。`shell` は飾りの点の数（または座標の並び）で、節にも辺にもなりません。
+
+```toon
+graph:
+  nodes[4]: 記憶,言葉,計算,音楽
+  edges[3]:
+    - [2]: 記憶,言葉
+    - [2]: 記憶,計算
+    - [2]: 言葉,音楽
+  layout: brain
+  shell: 96
+  title: 概念の地図
+```
+
+`dims: 3` で立体になります。立体は Plotly を載せたページだけで描けるので、原稿だけ載せます。
+
+````markdown
+```toon
+graph:
+  nodes[4]: A,B,C,D
+  edges[4]:
+    - [2]: A,B
+    - [2]: B,C
+    - [2]: C,D
+    - [2]: D,A
+  dims: 3
+  node_size: 8
+  title: 4点の輪（立体）
+```
+````
+
 #### `matrix`：ヒートマップ
+
+`color_range` は色の下端と上端（省くと値の範囲）、`colorbar_title` は色の目盛の題です。
 
 ```toon
 matrix:
@@ -3740,33 +3867,113 @@ matrix:
   z[2]:
     - [3]: 8,5,3
     - [3]: 2,7,9
+  x_title: 時間帯
+  y_title: 曜日
+  color_range[2]: 0,10
   colorbar_title: 人数
+  annotations[1]{x,y,text}:
+    0.83,0.75,最多
+```
+
+`matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）で、`reverse: true` は向きを逆にします。
+
+```toon
+matrix:
+  title: 席ごとの温度
+  x[3]: 1,2,3
+  y[2]: 1,2
+  z[3]:
+    - [2]: 21,22
+    - [2]: 23,24
+    - [2]: 22,26
+  matrix_order: xy
+  axes:
+    x:
+      label: 列
+      type: discrete
+    y:
+      label: 段
+      type: discrete
+      reverse: true
+  colorbar_title: ℃
+```
+
+#### `multi-series`：折れ線（複数系列）
+
+系列ごとに `mode`（`lines`・`markers`・`lines+markers`）、`color`、`dash`（`dash`・`dot` など）、`point_labels`（点の名前。空の文字は出さない）を書けます。`shapes` は帯などの図形、`axes` は軸の範囲と刻みです。
+
+```toon
+"multi-series":
+  title: 気温の予報と実測
+  series[2]:
+    - name: 予報
+      mode: lines
+      color: "#64748b"
+      dash: dash
+      x[4]: 1,2,3,4
+      y[4]: 12,14,13,15
+    - name: 実測
+      mode: lines+markers
+      color: "#c0392b"
+      x[4]: 1,2,3,4
+      y[4]: 11,15,13,16
+      point_labels[4]: "","最高","",""
+  shapes[1]{type,xref,x0,x1,yref,y0,y1,fillcolor,opacity}:
+    rect,x,2.5,3.5,y domain,0,1,"#2563eb",0.12
+  axes:
+    x:
+      label: 日
+      type: discrete
+      min: 1
+      max: 4
+      step: 1
+    y:
+      label: 気温
+      unit: ℃
+      type: continuous
+      min: 10
+      max: 18
+      step: 2
+  annotations[1]{x,y,text}:
+    0.62,0.96,青い帯は雨の日
 ```
 
 #### `needle`：針メーター
 
+`ticks` は目盛の位置（省くと5等分）、`value_format`・`tick_format` は数字と目盛の書式です。
+
 ```toon
 needle:
-  value: 72
+  value: 72.5
   lo: 0
   hi: 100
   title: 進み具合
   unit: "%"
+  ticks[5]: 0,25,50,75,100
+  value_format: ".1f"
+  tick_format: d
 ```
 
 #### `pie`：円グラフ・ドーナツ
 
-`hole` を 0 より大きくするとドーナツになります。背景は透明です。
+`hole` を 0 より大きくするとドーナツになります。背景は透明です。`colors` は項目ごとの色、`textinfo` は扇に書く文字（`label+percent`・`percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort: true` は大きい順に並べ直します。ドーナツの真ん中には `annotations` で文字を置けます。
 
 ```toon
 pie:
   labels[3]: 開発,レビュー,会議
   values[3]: 5,3,2
   hole: 0.4
+  colors[3]: "#3c66ae","#00b894","#fdcb6e"
+  textinfo: label+value
+  sort: true
+  annotations[1]{x,y,text}:
+    0.5,0.5,10時間
   title: 時間の割合
 ```
 
 #### `series`：折れ線（1系列）
+
+`x_guides`・`y_guides` は目安の線（下・中央・上の3つ。中央は破線）、`point_labels` は点の名前です。
 
 ```toon
 series:
@@ -3775,18 +3982,58 @@ series:
   name: 滞留台数
   x_title: 経過時間 (s)
   y_title: 台
+  mode: lines+markers
+  y_guides[3]: 6,12,18
+  x_guides[3]: 1,2,3
+  point_labels[5]: "","","半分","","満車"
+  annotations[1]{x,y,text}:
+    0.2,0.95,1秒に6台ずつ増える
   title: 待ち行列の伸び
+```
+
+`mode: markers` で点だけになります。`axes` を書くときは `x_title`・`y_title` を書きません。
+
+```toon
+series:
+  x[4]: 月,火,水,木
+  y[4]: 3,5,4,6
+  name: 来客
+  mode: markers
+  axes:
+    x:
+      label: 曜日
+      type: category
+    y:
+      label: 来客
+      unit: 人
+      type: discrete
+      min: 0
+      max: 8
+      step: 2
+  title: 曜日ごとの来客
 ```
 
 #### `spatial`：基準点と図形の空間図
 
+`anchors` は名前つきの点、`elements` は図形（`line`・`polyline`・`polygon`・`bezier`・`circle`・`ellipse`）です。図形ごとに `name`・`color`・`dash`・`width`、塗るなら `fill`・`fillcolor`・`opacity` を書けます。`show_anchors: false` で基準点を消し、`anchor_labels: false` で名前だけ消します。
+
 ```toon
 spatial:
   title: 部屋の配置
+  x_title: 東西 (m)
+  y_title: 南北 (m)
+  show_anchors: true
+  anchor_labels: true
+  legend_orientation: h
+  margin:
+    l: 64
+    r: 16
+    t: 48
+    b: 64
   anchors:
     入口[2]: 0,0
     窓[2]: 4,3
-  elements[2]:
+  elements[4]:
     - type: polygon
       points[4]:
         - 入口
@@ -3794,29 +4041,107 @@ spatial:
         - 窓
         - [2]: 0,3
       name: 部屋
+      color: "#64748b"
+      fillcolor: "#e2e8f0"
+      opacity: 0.5
     - type: circle
       center[2]: 2,1.5
       rx: 0.5
       name: テーブル
+    - type: line
+      points[2]: 入口,窓
+      name: 動線
+      dash: dash
+      width: 1
+    - type: bezier
+      points[3]:
+        - 入口
+        - [2]: 3,0.5
+        - 窓
+      name: 回り道
+      color: "#c0392b"
 ```
 
+`dims: 3` で立体になり、`z_title` と `aspect`（箱の辺の比）が書けます。`timeline` は時刻ごとの折れ線（`polyline`）の形で、スライダーで切り替わります。立体なので原稿だけ載せます。
+
+````markdown
+```toon
+spatial:
+  dims: 3
+  title: 投げた球の軌道
+  x_title: 距離 (m)
+  y_title: 横 (m)
+  z_title: 高さ (m)
+  aspect:
+    x: 2
+    y: 1
+    z: 1
+  anchors:
+    投手[3]: 0,0,1.8
+    捕手[3]: 18,0,0.5
+  elements[1]:
+    - type: polyline
+      name: 球
+      points[2]:
+        - 投手
+        - [3]: 6,0,1.9
+  timeline[2]:
+    - label: 0.1秒
+      paths:
+        球[2]:
+          - 投手
+          - [3]: 6,0,1.9
+    - label: 0.4秒
+      paths:
+        球[3]:
+          - 投手
+          - [3]: 6,0,1.9
+          - 捕手
+```
+````
+
 #### `stacked-bar`：積み上げ棒グラフ
+
+系列ごとに `color` を書けます。
 
 ```toon
 stacked-bar:
   labels[2]: 4月,5月
   title: 作業時間の内訳
   x_title: 時間
+  value_suffix: h
   series[2]:
     - name: 開発
       values[2]: 30,25
+      color: "#3c66ae"
     - name: レビュー
       values[2]: 10,15
+      color: "#00b894"
+```
+
+`barmode: group` で横に並べ、`orientation: v` で縦向きにします（`relative` は正と負を 0 から別々に積みます）。
+
+```toon
+stacked-bar:
+  labels[2]: 4月,5月
+  title: 収入と支出
+  orientation: v
+  barmode: group
+  y_title: 万円
+  value_prefix: 約
+  value_format: ".1f"
+  series[2]:
+    - name: 収入
+      values[2]: 32,35.5
+    - name: 支出
+      values[2]: 28.5,30
+  annotations[1]{x,y,text}:
+    0.5,1,5月は差が広がった
 ```
 
 #### `gif-series`：系列が線を引いていく GIF
 
-📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印を付けます。
+📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`width`・`height` は画像の大きさ（px）、`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印（`series`・`point` は 0 から数えた番号、`style` は `ring`・`box`）を付けます。
 
 ````markdown
 ```toon
@@ -3828,13 +4153,19 @@ gif-series:
   title: 投げたボールの軌道
   x_title: 距離
   y_title: 高さ
+  width: 320
+  height: 184
   frames: 12
+  delay_cs: 10
+  smear: true
+  highlights[1]{series,point,style,label}:
+    0,2,ring,一番高い所
 ```
 ````
 
 #### `gif-chain`：関節つきの鎖が動く GIF
 
-`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。
+`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。`color` は鎖の色です。
 
 ````markdown
 ```toon
@@ -3853,6 +4184,38 @@ gif-chain:
       - [2]: 1,1
       - [2]: 2,0
   title: 3つの節が曲がる
+  x_title: 横
+  y_title: 縦
+  width: 320
+  height: 184
+  delay_cs: 12
+  smear: true
+  color: "#f97316"
+```
+````
+
+軸に単位を付けるときは `x_title`・`y_title` の代わりに `axes` を書きます（`type` は `continuous` だけ）。
+
+````markdown
+```toon
+gif-chain:
+  frames[2]:
+    - [2]:
+      - [2]: 0,0
+      - [2]: 1,0
+    - [2]:
+      - [2]: 0,0
+      - [2]: 0,1
+  title: 腕を上げる
+  axes:
+    x:
+      label: 横
+      unit: m
+      type: continuous
+    y:
+      label: 縦
+      unit: m
+      type: continuous
 ```
 ````
 
@@ -3879,6 +4242,11 @@ grid-height:
 ```toon
 sankey:
   title: 燃料 100 の行き先（%）
+  colors:
+    燃料: "#636e72"
+    煙突: "#d63031"
+    海: "#3c66ae"
+  value_format: ".0f"
   flows[5]{source,target,value}:
     燃料,ボイラ,100
     ボイラ,蒸気,88
@@ -3889,12 +4257,13 @@ sankey:
 
 #### `waterfall`：合計から次の合計までの段（ウォーターフォール）
 
-`values` を順に足し引きして、棒を前の合計の高さから描きます。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
+`values` を順に足し引きして、棒を前の合計の高さから描きます。`value_format` は棒の上の数字の書式です。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
 
 ```toon
 waterfall:
   title: 売上から営業利益まで
   y_title: 億円
+  value_format: ",.1f"
   labels[4]: 売上,原価,販管費,営業利益
   values[4]: 100,-62,-23,0
   measures[4]: absolute,relative,relative,total
@@ -3980,6 +4349,7 @@ rank-trajectory:
 ```toon
 team-heatmap:
   column: wins_vs_pythag
+  team_order[2]: t,d
   rows[4]{league,team,team_name,season,upper_half,wins_vs_pythag}:
     C,d,中日,2023,false,-1.5
     C,d,中日,2024,false,0.5
@@ -4019,6 +4389,7 @@ region-grid:
 ```toon
 region-breakdown:
   by: team_name
+  keep[1]: 巨人
   overlap:
     units[6]:
       - unit: d-2023
@@ -4084,13 +4455,14 @@ region-breakdown:
 
 #### `xyz`：表の行の XYZ 座標（立体）
 
-`points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
+`points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。下の見本は `columns` で東・北・高さの列を選んでいます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
 
 ````markdown
 ```toon
 xyz:
   label: name
-  points[3]{x,y,z,name}:
+  columns[3]: east,north,up
+  points[3]{east,north,up,name}:
     0,0,0,原点
     1,2,3,A
     2,1,0,B
@@ -4099,32 +4471,39 @@ xyz:
 
 #### `structure`：分子の構造（SSIS の構造グラフ、立体）
 
-`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。これも立体なので原稿だけです。
+`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。`backbone_paths` は主鎖の線で、1本は `chain`・`kind`（`protein`・`dna`・`rna`）・`atom_ids`（タンパク質は `CA`、核酸は `C4'` の原子を順に）です。これも立体なので原稿だけです。
 
 ````markdown
 ```toon
 structure:
-  group_by: element
+  group_by: chain
+  backbone_paths[1]:
+    - chain: A
+      kind: protein
+      atom_ids[2]: a0,a1
   graph:
     schema: structure-graph/1
     unit: angstrom
     model: "1"
     contact_count: 1
-    nodes[2]{id,type,chain,residue,residue_id,element,name,altloc,x,y,z}:
-      a0,Atom,A,CYS,"3",S,SG,"",1,2,3
-      a1,Atom,A,CYS,"40",S,SG,"",1,2,5
+    nodes[3]{id,type,chain,residue,residue_id,element,name,altloc,x,y,z}:
+      a0,Atom,A,CYS,"3",C,CA,"",1,2,3
+      a1,Atom,A,GLY,"4",C,CA,"",1,2,6.8
+      a2,Atom,A,CYS,"3",S,SG,"",2.5,2,3
     edges[1]:
       - source: a0
-        target: a1
+        target: a2
         relation: nearAtom
-        distance_angstrom: 2
-        labels[1]: disulfide-candidate
+        distance_angstrom: 1.5
+        labels[1]: side-chain
 ```
 ````
 
 ### 🧱 そのほかの部品
 
 #### `caption`：画像や枠に重ねるテロップ
+
+`runs` は色（`tone`）や大きさ（`size`）を変えた文字の並び、`surface` は文字の下地、`position` は上下の位置です。
 
 ```toon
 caption:
@@ -4136,6 +4515,33 @@ caption:
   surface: band
   position: bottom
 ```
+
+飾らない1行なら `text` に書きます。`ratio` は縦横比（`16:9`・`9:16`）、`align` は左右の寄せ、`outline` は文字の縁どり（`none`・`thin`・`thick`）です。
+
+```toon
+caption:
+  text: 山頂に着きました
+  ratio: "16:9"
+  position: top
+  align: start
+  surface: translucent
+  outline: thick
+```
+
+`image` は後ろに敷く画像です（Markdown の画像の書き方か、パスだけ）。画像の場所は載せるページで変わるので、原稿だけ載せます。
+
+````markdown
+```toon
+caption:
+  text: 山頂に着きました
+  image: "![山頂の写真](summit.png)"
+  ratio: "9:16"
+  position: center
+  align: end
+  surface: outline
+  outline: none
+```
+````
 
 #### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
 
@@ -4149,24 +4555,76 @@ document-block:
   text: "**今月の要点**：記事を 12 本公開しました。"
   appearance:
     color: "#194566"
+    font: Meiryo
     size: 18
     bold: true
+    italic: false
 ```
 ````
 
 #### `hypothesis`：仮説・変数・軸をまとめた検証計画
 
+`substance`（調べる物）、`conditions`（そろえる条件）、`criterion`（判定の基準）は省けます。`arguments` は決めておく値で、`value` を書けます。`axes` の `x`・`y` には `variables` の `id` を書きます。
+
 ```toon
 hypothesis:
   title: 水やりと成長
+  substance: 水
   phenomenon: 水が多いほど早く育つ
+  conditions: 日当たりと土は同じにする
   criterion: 2週間で高さの差が1cm以上
   variables[2]{id,label,unit}:
     water,水やり量,mL
     height,高さ,cm
+  arguments[2]{id,label,unit,value}:
+    days,日数,日,14
+    pots,鉢の数,個,6
   axes:
     x: water
     y: height
+```
+
+#### `math`：式を木で書く
+
+1行で書きにくい式は、節を入れ子にして書きます。`row` は並び、`frac` は分数、`sqrt` は根号、`subsup`・`underover` は上下に2つ付ける形、`op` は演算子です。裸の文字は変数、数は数字になります。
+
+```toon
+math:
+  row[5]:
+    - subsup[3]: x,i,2
+    - op: +
+    - sqrt:
+        frac[2]: a,b
+    - op: =
+    - underover[3]:
+        - op: ∑
+        - row[3]:
+            - k
+            - op: =
+            - 1
+        - n
+```
+
+残りの節です。`sub`・`sup` は添字、`root` は n 乗根、`under`・`over` は下・上に重ねる形、`strike` は打ち消し線（約した単位など）、`text` は立体の文字、`matrix` は行列です。
+
+```toon
+math:
+  row[9]:
+    - sub[2]: v,0
+    - sup[2]: t,2
+    - root[2]: x,3
+    - under[2]:
+        - text: lim
+        - n
+    - over[2]:
+        - x
+        - op: →
+    - strike: m
+    - text: " のとき "
+    - op: =
+    - matrix[2]:
+        - [2]: 1,0
+        - [2]: 0,1
 ```
 
 #### `preview`：複数の画面を切り替えて見せるプレビュー
@@ -4177,6 +4635,39 @@ hypothesis:
 ```toon
 preview:
   revision: demo-1
+  frames[2]:
+    - label: 前
+      screen:
+        icon-array:
+          title: 3/10
+          icon: ●
+          total: 10
+          lit: 3
+    - label: 後
+      screen:
+        icon-array:
+          title: 7/10
+          icon: ●
+          total: 10
+          lit: 7
+```
+````
+
+`layout: handheld` は携帯ゲーム機ふうの枠です。`seed` は最初に見せる画面を決める数、`direction`（十字ボタン）・`slider`（つまみ）・`choices`（選ぶ欄）・`spell`（状態を文字で保存する欄）は `false` で消せます。`buttons` は4つまでで、`action` は `previous`・`next`・`reset`・`seed` です。
+
+````markdown
+```toon
+preview:
+  revision: demo-2
+  layout: handheld
+  seed: 1
+  direction: true
+  slider: false
+  choices: true
+  spell: false
+  buttons[2]{action,label}:
+    previous,◀ 前へ
+    next,次へ ▶
   frames[2]:
     - label: 前
       screen:
@@ -4207,6 +4698,17 @@ frame:
   markdown: "**お知らせ**：枠線と影で囲みました。"
 ```
 
+`line` は `solid`・`dashed`・`dotted`・`double` から選びます。
+
+```toon
+frame:
+  border: 2
+  line: dashed
+  radius: 8
+  shadow: lifted
+  markdown: "**お知らせ**：破線の枠と、浮いて見える影です。"
+```
+
 影は `soft`（うすい）・`lifted`（浮いて見える）・`hard`（ずらしたくっきりした影）の3つです。図やグラフもそのまま囲めます。
 
 ```toon
@@ -4223,12 +4725,17 @@ frame:
     title: 月別の記事数
 ```
 
-枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。
+枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。`repeat` は辺の模様の並べ方（`round`・`repeat`・`stretch`・`space`）、`fill: true` は中央にも模様を敷きます。
 
 ```toon
 frame:
   image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
   slice: 1
+  repeat: stretch
+  fill: true
+  radius: 8
+  shadow: soft
+  padding: 16
   markdown: "**お知らせ**：枠の中は普通の Markdown です。"
 ```
 
@@ -4713,6 +5220,113 @@ blocks[1]:
           b,図を描く
 ```
 
+ほかの型も同じ書き方です。`gantt` は期間の帯、`calendar` は月の予定、`timeline` は出来事の列、`inbox` は承認待ち、`dashboard` は数字のタイル、`history` は変更の履歴です。
+
+```toon
+blocks[6]:
+  - type: tool-screen
+    pattern: gantt
+    start: "2026-12-01"
+    end: "2026-12-31"
+    ticks[3]: 12/1,12/15,12/31
+    rows[2]{id,title,start,end,status}:
+      g1,原稿,"2026-12-01","2026-12-12",doing
+      g2,図,"2026-12-08","2026-12-20",todo
+  - type: tool-screen
+    pattern: calendar
+    year: 2026
+    month: 12
+    events[2]{day,title,id}:
+      12,原稿の締切,c1
+      20,図の締切,c2
+  - type: tool-screen
+    pattern: timeline
+    entries[2]{id,when,title}:
+      t1,12/14,修正を受けた
+      t2,12/11,初稿を出した
+  - type: tool-screen
+    pattern: inbox
+    items[1]{id,title,meta,by}:
+      i1,"外注費 80,000",図の作成,鈴木
+  - type: tool-screen
+    pattern: dashboard
+    stats[2]:
+      - [2]: 進行中,2
+      - [2]: 締切間近,1
+  - type: tool-screen
+    pattern: history
+    entries[1]{id,when,who,field,old,new}:
+      h1,12/14 10:02,田中,締切,12/16,12/19
+```
+
+`master-detail`・`inline-table`・`wizard`・`facets`・`bulk` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`wizard` の `html` は手順の中身です。`facets` は `target` に絞り込む一覧の `id` を書きます。
+
+````markdown
+```toon
+blocks[5]:
+  - type: tool-screen
+    pattern: master-detail
+    id: handbook-master
+    items[2]:
+      - id: m1
+        title: 原稿
+        summary: 進行中
+        facts[2]:
+          - [2]: 担当,田中
+          - [2]: 締切,12/12
+      - id: m2
+        title: 図
+        summary: 未着手
+        facts[1]:
+          - [2]: 担当,鈴木
+  - type: tool-screen
+    pattern: inline-table
+    id: handbook-inline
+    headers[2]: 案件,担当
+    rows[1]:
+      - [2]:
+        - 原稿
+        - draft: owner
+          label: 担当
+          value: 田中
+  - type: tool-screen
+    pattern: wizard
+    id: handbook-wizard
+    steps[2]{title,html}:
+      案件,"<p>案件名と締切を入れます。</p>"
+      確認,"<p>内容を確かめて登録します。</p>"
+  - type: tool-screen
+    pattern: facets
+    id: handbook-facets
+    target: handbook-list
+    key: status
+    label: 状態
+    options[2]: doing,todo
+  - type: tool-screen
+    pattern: bulk
+    id: handbook-bulk
+    headers[2]: 案件,担当
+    rows[2]:
+      - id: b1
+        cells[2]: 原稿,田中
+      - id: b2
+        cells[2]: 図,鈴木
+```
+````
+
+`image` は画像を1枚置きます。`src` はサイト内のパスか HTTPS の URL、`alt` は画像の説明で、`width`・`height`（px）は省けます。画像の場所は載せるページで変わるので、原稿だけ載せます。
+
+````markdown
+```toon
+blocks[1]:
+  - type: image
+    src: assets/summit.png
+    alt: 山頂の写真
+    width: 320
+    height: 180
+```
+````
+
 `tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`section` は大きな見出し（h2）の付いた区画で、ページの見出しと並んでしまうので、これも原稿だけです。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
 
 ````markdown
@@ -4763,23 +5377,119 @@ onto:
     orange,contains,vitc
 ```
 
-`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。
+`focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。`caption` は図の下の説明です。
 
 ```toon
 onto:
-  title: りんごのまわりだけ
+  title: りんごから出る関係だけ
+  caption: is_a だけを、矢印の向きに2歩までたどる
   focus: apple
-  depth: 1
-  nodes[4]{id,type,name}:
+  depth: 2
+  direction: out
+  relations[1]: is_a
+  nodes[5]{id,type,name}:
     apple,Food,りんご
     orange,Food,みかん
     fruit,Class,果物
+    plant,Class,植物
     vitc,Nutrient,ビタミンC
-  edges[4]{source,relation,target}:
+  edges[5]{source,relation,target}:
     apple,is_a,fruit
     orange,is_a,fruit
+    fruit,is_a,plant
     apple,contains,vitc
     orange,contains,vitc
+```
+
+#### `scene`：レイヤーを重ねて1枚の絵を描く
+
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling` です。
+
+```toon
+scene:
+  width: 480
+  height: 240
+  background: "#F8FAFC"
+  layers[7]:
+    - id: roof
+      kind: triangle
+      x: 24
+      y: 24
+      w: 120
+      h: 64
+      fill: "#C0392B"
+      stroke: "#7B241C"
+      strokeWidth: 2
+    - id: wall
+      kind: rect
+      x: 40
+      y: 88
+      w: 88
+      h: 72
+      fill: "#FDEBD0"
+      stroke: "#7B241C"
+      strokeWidth: 2
+      opacity: 0.9
+    - id: time
+      kind: clock
+      x: 184
+      y: 24
+      w: 96
+      h: 96
+      hour: 9
+      minute: 30
+      fill: "#FFFFFF"
+      stroke: "#194566"
+      strokeWidth: 3
+    - id: way
+      kind: arrow
+      x: 152
+      y: 160
+      w: 136
+      h: 40
+      fill: "#EFBE4C"
+      stroke: "#D59C22"
+      strokeWidth: 4
+      headSize: 32
+      headPlacement: middle
+      headStyle: beginner
+      rotation: -8
+    - id: note
+      kind: text
+      x: 24
+      y: 176
+      w: 120
+      h: 56
+      text: 9時半に出発。長い文は枠の幅で折り返します。
+      fontSize: 14
+      fill: "#194566"
+      wrap: true
+      bold: true
+      font: mono
+    - id: heat
+      kind: heatmap
+      x: 304
+      y: 16
+      w: 160
+      h: 128
+      z[2]:
+        - [3]: 1,4,7
+        - [3]: 2,5,9
+      low: 0
+      high: 10
+      xlabels[3]: 朝,昼,夜
+      ylabels[2]: 平日,休日
+      levels: 5
+    - id: tile
+      kind: image
+      x: 352
+      y: 160
+      w: 64
+      h: 64
+      src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
+      cell: 1
+      levels: 4
+      sampling: pixelated
 ```
 
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
