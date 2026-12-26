@@ -489,7 +489,7 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
 
     cases = {
         "pdf-studio": 2, "slide-studio": 1, "simplex-cells": 1, "model-studio": 1,
-        "maps": 1, "worlds": 1, "chat": 1, "motion": 1, "listen-compose": 1,
+        "maps": 1, "worlds": 1, "chat": 0, "motion": 0, "listen-compose": 1,
         "molecule": 1, "judgment": 2,
     }
     for tool, count in cases.items():
@@ -511,6 +511,26 @@ def test_workshop_manual_mocks_are_readable_inert_explanations():
             assert not re.search(r'<[^>]+\sstyle=', sheet)
             assert "<style>" not in sheet
             assert aa.figure_css("ui-mock") in manual["css"]
+
+
+def test_chat_and_motion_manuals_use_real_parts_and_real_targets():
+    """The former sketches are PSWB parts: the order of steps, the rows, and links to controls the app really has."""
+    import pysaiyanweboo as ui
+    from scripts import motion_lab
+
+    controls = set(re.findall(r'\bid="([^"]+)"', motion_lab.motion_document(ui)))
+    for tool, steps, rows, links in (("chat", ["機能・オプション", "例を選ぶ", "入力欄へ", "送る"], 8, 0),
+                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 9, 7)):
+        _body, (manual, _hint) = rich_markdown.help_parts(ui, rich_markdown.read(f"docs/site.md#{tool}"), tool)
+        sheet = manual["html"]
+        stepper = re.search(r'<ol class="ui-stepper".*?</ol>', sheet, re.S)[0]
+        labels = re.findall(r"<li[^>]*>(.*?)</li>", stepper, re.S)
+        assert len(labels) == len(steps) and all(word in label for word, label in zip(steps, labels)), tool
+        assert len(re.findall(r'class="ui-list-row"', sheet)) == rows, tool
+        targets = re.findall(r'<a class="ui-list-row" href="#([^"]+)"', sheet)
+        assert len(targets) == links and set(targets) <= controls, (tool, set(targets) - controls)
+        assert "rich-fence-error" not in sheet and "language-toon" not in sheet, tool
+
 
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     source = rich_markdown.read(rich_markdown.SOURCE)
