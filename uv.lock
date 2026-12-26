@@ -227,7 +227,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#e214b35c387486a455d3a05da00a1531349a6267" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#9b32ec570f529d27bd99bd4b551948104514e7c2" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
@@ -651,7 +651,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#191b7a6b69784e468cf0a2ba5c6d4f2dde3aa2cd" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#cee6ce73aa5d2a16e630874891b02ed7fcff1a08" }
 
 [[package]]
 name = "pytest"

@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: e345631a825e746925379465a3d49fc4bea14497
+          ref: 9824a6703ac9e4f6306b2cf49e3c2f078c1f6424
           path: .test-deps/MAKIMONO
           persist-credentials: false
       # The original #127 public corpus is a fixed acceptance fixture, not a second checked-in ledger.
@@ -142,7 +142,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: ce77dfdfe1f41daf20afa867ce75cafa2808e160 # 📌 one DRAgoWing pin with pages.yml
+          ref: e4a327871b6022f6ab00e77dabaa815571e0e61b # 📌 one DRAgoWing pin with pages.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -206,7 +206,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: e345631a825e746925379465a3d49fc4bea14497
+          ref: 9824a6703ac9e4f6306b2cf49e3c2f078c1f6424
           path: .test-deps/MAKIMONO
           persist-credentials: false
       # 🖥️ The runner's CPU model, cores and threads per core: the same lane takes up to 1.7 times longer on some runners.
@@ -233,7 +233,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: ce77dfdfe1f41daf20afa867ce75cafa2808e160 # 📌 one DRAgoWing pin with pages.yml
+          ref: e4a327871b6022f6ab00e77dabaa815571e0e61b # 📌 one DRAgoWing pin with pages.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance
