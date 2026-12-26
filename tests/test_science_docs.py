@@ -79,6 +79,13 @@ def _headline(text):
     return {name: value for name, value, *_ in tiles}, {bar["label"]: bar["value"] for bar in bars}
 
 
+def _switched(text):
+    """🔘 A note's one ``switch`` and the rows of its list while on and while off."""
+    block, = (block for body in rich_markdown.TOON_FENCE.findall(text) if "type: switch" in body
+              for block in rich_markdown._toon().parse_toon(body)["blocks"])
+    return block, block["blocks"][0]["items"], block["off"][0]["items"]
+
+
 def _aoi(expression, **given):
     """📐 Aoi's own answer (the pinned ``vendor/unitcalc.py``), in the unit after ``->``: a wrong unit is refused there."""
     from fractions import Fraction
@@ -117,11 +124,16 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
         "nephron-filtration": ({"残りは": "180 L*(1-99/100) -> L"}, None, None),
         "first-order-relaxation": ({"1/e ≈ ": f"100/{e}", "倍で、約 ": f"100 µC/{e} -> µC", "約 36.8・": f"100 µC*{e}^(-1/2) -> µC",
                                     "・60.7・": f"100 µC*{e}^(-1/4) -> µC"}, None, None),
-        "ac-transmission": ({f"| {v} V（{k}倍） | {before}": expression.replace("{v}", str(v))
-                             for v, k, amps, lost in ((100, 1, 10, 200), (1000, 10, 1, 2))
-                             for before, expression in (("", "1000 W/({v} V) -> A"), (f"{amps} A | ", f"{loss} -> W"),
-                                                        (f"{amps} A | {lost} W | ", f"{power}-{loss} -> W"))}, None, None),
     }
+    # ⚡ the switch's two voltages: the current, the loss and what arrives
+    ac = (ROOT / "docs/ac-transmission.md").read_text(encoding="utf-8")
+    switch, *states = _switched(ac)
+    assert switch["note"] == f"P = {power}・R = 2 Ω"
+    for rows, volts in zip(states, ("1000", "100"), strict=True):
+        voltage, *results = (row["value"].split(" ") for row in rows)
+        assert voltage == [volts, "V"]
+        for (number, unit), expression in zip(results, ("1000 W/({v} V)", loss, f"{power}-{loss}"), strict=True):
+            assert _as_shown(number, _aoi(f"{expression} -> {unit}".replace("{v}", volts))), (volts, number, unit)
     for note, (printed, curve, count) in notes.items():
         text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
         cells = {name: value.replace(" 台", "") for name, value in re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", text, re.M)}
@@ -243,6 +255,80 @@ def test_the_publish_checklist_repeats_the_board_in_order() -> None:
         {"text": next(line["text"] for line in card["lines"] if line["tone"] == "warn").strip("*"), "note": f"{number}. {card['title']}"}
         for number, card in enumerate(cards, 1)]
     assert rich_markdown.render_fragment(text, build_time={}).count('<input type="checkbox">') == 12
+
+
+def test_the_pattern_sheet_filters_its_twelve_cards_by_cost_and_risk() -> None:
+    """🧭 The chooser has the board's twelve patterns in its order; what a row says of cost and risk is what its chips find."""
+    text = (ROOT / "docs/agent-pattern-sheet.md").read_text(encoding="utf-8")
+    board, chooser, _pager = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
+    cards, (block,) = board["card-board"]["cards"], chooser["blocks"]
+    assert block["type"] == "filter" and block["one"] is True and len(cards) == 12
+    assert [row["text"] for row in block["items"]] == [f"{card['title']}（{card['badge']}）" for card in cards]
+    for row in block["items"]:
+        said, when = row["note"].split("。", 1)
+        assert row["tags"].split("|") == said.split("・") and re.fullmatch(r"コスト[低中高]\|リスク[低中]", row["tags"]), row
+        assert re.fullmatch(r"\S.* ⚠️ \S.*", when), row
+    assert {tag for row in block["items"] for tag in row["tags"].split("|")} == set(block["tags"])
+    html = rich_markdown.render_fragment(text, build_time={})
+    assert html.count('class="ui-filter"') == 1 and html.count('type="radio"') == 1 + len(block["tags"])     # すべて, then each tag
+    assert "出典はなく、測った値でもありません" in text
+
+
+SERIES = (   # 📖 each series in its fixed order, and where its links lead
+    ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
+     ["stacked-spring", "semicircular-rail", "inverted-pendulum", "pendulum-wall", "heat-pump", "ac-transmission",
+      "thin-lens-imaging", "bernoulli-streamline", "daniell-cell", "arrhenius-ramp", "nephron-filtration", "fluidized-filter",
+      "bottleneck-queue", "first-order-relaxation"]),
+    ("https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/{}.md",
+     [f"{name}-exam-formulas" for name in ("pharmacist", "nursing", "care-worker", "nursery-teacher", "civil-service")]),
+    ("https://myon-bioinformatics.github.io/tools/#better-than-word?edit={}",
+     ["ai-agent-design-patterns", "agent-terms-glossary", "agent-pattern-sheet"]),
+)
+
+
+@pytest.mark.parametrize("address, series", SERIES)
+def test_each_note_of_a_series_ends_in_a_pager_to_its_neighbours(address, series) -> None:
+    """📖 One pager, at the foot: 前へ and 次へ are the neighbours in the series under the names the catalogue gives them, so a walk
+    from the first note reaches each of the others once; a 🪄 series runs in the order of the workshop's own list."""
+    names = {Path(path).stem: label for path, label in (*rich_markdown.preset_entries(), *rich_markdown.simulation_entries())}
+    for at, note in enumerate(series):
+        text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
+        pagers = [block for body in rich_markdown.TOON_FENCE.findall(text) if "type: pager" in body
+                  for block in rich_markdown._toon().parse_toon(body)["blocks"]]
+        expected = {"type": "pager"}
+        for way, neighbour in (("prev", at - 1), ("next", at + 1)):
+            if 0 <= neighbour < len(series):
+                expected |= {way: names[series[neighbour]], f"{way}_href": address.format(series[neighbour])}
+        assert pagers == [expected] and text.rstrip().endswith("```"), note
+        nav, = re.findall(r'<nav class="ui-series".*?</nav>', rich_markdown.render_fragment(text, build_time={}), re.S)
+        assert re.findall(r'href="([^"]+)"', nav) == [expected[key] for key in ("prev_href", "next_href") if key in expected], note
+    if series[0] in {Path(path).stem for path, _ in rich_markdown.simulation_entries()}:
+        listed = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
+        assert [case for case in listed if case in series] == series
+        # 🎢 a file of the repository, in neither catalogue: it leads into the series, and no note of it leads out of 🪄
+        text = (ROOT / "docs/moving-pendulum.md").read_text(encoding="utf-8")
+        body, = [body for body in rich_markdown.TOON_FENCE.findall(text) if "type: pager" in body]
+        assert rich_markdown._toon().parse_toon(body)["blocks"] == [
+            {"type": "pager", "prev": names["pendulum-wall"], "prev_href": address.format("pendulum-wall"),
+             "next": names["heat-pump"], "next_href": address.format("heat-pump")}]
+
+
+def test_the_two_condition_notes_switch_between_their_conditions() -> None:
+    """🔘 One switch each: its label is the condition, and both states name the same quantities in the same order."""
+    states = {"ac-transmission": (False, ["1000 V", "1 A", "2 W", "998 W"], ["100 V", "10 A", "200 W", "800 W"]),
+              "inverted-pendulum": (True, ["0", "0", ""], ["0", "< 0", ""])}
+    for note, (on, when_on, when_off) in states.items():
+        text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
+        block, on_rows, off_rows = _switched(text)
+        assert block.get("on", False) is on, note
+        assert [row.get("value", "") for row in on_rows] == when_on and [row.get("value", "") for row in off_rows] == when_off, note
+        named = [[row["text"] for row in rows if row.get("value")] for rows in (on_rows, off_rows)]
+        assert named[0] == named[1], note
+        html = rich_markdown.render_fragment(text, build_time={})
+        assert html.count('role="switch"') == 1 and html.count("data-ui-state=") == 2, note
+        shown = rich_markdown.render_terminal(text, color=False, width=80)
+        assert all(value in shown for value in when_on + when_off), note
+    assert "加速度面積の正負が相殺し同時停止" in on_rows[2]["text"] and "棒は立つが台車が左へ動き続ける" in off_rows[2]["text"]
 
 
 def test_git_merge_strategies_note_is_a_gallery_with_static_diagrams() -> None:
@@ -373,7 +459,8 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
     ):
         text = (ROOT / "docs" / name).read_text(encoding="utf-8")
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
-        assert text.count("\n```toon\n") == 47
+        assert text.count("\n```toon\n") == 47 + 1                                   # 47 formulas, and the pager at the foot
+        assert len(re.findall(r"^```toon\n(?!blocks)[^\n]+\n```$", text, re.M)) == 47
         assert "<math" in html and "line-through" in html
         if name != "civil-service-exam-formulas.md":
             assert "臨床的な妥当性は未検証" in html
@@ -625,25 +712,30 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     for shape in shapes:
         for line in shape.get("lines", []):
             assert all(x*x + y*y < 1 for x, y in zip(line[::2], line[1::2], strict=True))
-    chooser = next(spec["ui-mock"] for spec in specs if "ui-mock" in spec)
-    galleries = [part for part in chooser["parts"] if part["kind"] == "gallery"]
-    assert [len(gallery["items"]) for gallery in galleries] == [6, 5, 6]
-    assert {item["title"] for gallery in galleries[:2] for item in gallery["items"]} == {
-        "丸", "雲", "花", "四角", "三角", "ひし形", "ハート", "しずく", "もこもこ", "球体", "輪つき球"}
-    palette = next(spec["grid"] for spec in specs if "grid" in spec)
-    assert [item["label"] for item in palette["items"]] == [item["title"] for item in galleries[2]["items"]]
+    # 🧱 the chooser is real parts: one tab of outlines, one of colours, each card the face itself
+    chooser, = next(spec["blocks"] for spec in specs if "blocks" in spec)
+    assert chooser["type"] == "tabs" and [tab["label"] for tab in chooser["tabs"]] == ["輪郭", "配色"]
+    outlines, palette = [tab["blocks"][0]["items"] for tab in chooser["tabs"]]
+    assert {item["title"] for item in outlines} == {"丸", "雲", "花", "四角", "三角", "ひし形", "ハート", "しずく", "もこもこ"}
+    faces = [face for item in outlines + palette for face in item["blocks"]]
+    assert len(faces) == 15 and {face["shape"] for face in faces[:9]} == {
+        "round", "cloud", "flower", "square", "triangle", "diamond", "heart", "drop", "blob"}
+    assert [item["title"] for item in palette] == ["青", "紫", "緑", "橙", "黄", "銀"]
+    assert [face["colors"]["head"] for face in faces[9:]] == ["#93c5fd", "#c4b5fd", "#86efac", "#fdba74", "#fde68a", "#cbd5e1"]
+    # one thing varies at a time: the outline at one colour, then the colour at one outline, the same eyes and mouth throughout
+    assert {face["colors"]["head"] for face in faces[:9]} == {"#93c5fd"} and {face["shape"] for face in faces[9:]} == {"round"}
+    assert {(face["type"], face["style"], face["eyes"], face["mouth"], face["cheeks"]) for face in faces} == {("face", "solid", "dots", "none", "none")}
     scene = next(spec["scene"] for spec in specs if "scene" in spec)
     body = [layer for layer in scene["layers"] if layer["id"] in ("plain-body", "ringed-body")]
-    assert all(layer["kind"] == "ellipse" and layer["w"] == layer["h"] == 56 and layer["fill"] == palette["items"][0]["color"] for layer in body)
+    assert all(layer["kind"] == "ellipse" and layer["w"] == layer["h"] == 56 and layer["fill"] == faces[0]["colors"]["head"] for layer in body)
     ring = next(layer for layer in scene["layers"] if layer["id"] == "ring")
     assert ring["kind"] == "ellipse" and ring["strokeWidth"] > 0 and ring["w"] > body[1]["w"]
-    faces = next(spec["blocks"] for spec in specs if "blocks" in spec)
-    assert all(face["type"] == "face" and face["colors"]["head"] == palette["items"][0]["color"] for face in faces)
 
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html
     figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 8 and html.count('class="aa-guide"') == 2
+    assert len(figures) == 7 and html.count('class="aa-guide"') == 2
+    assert html.count('class="ui-gallery-card"') == html.count('<svg class="ui-face"') == 15 and html.count('type="radio"') == 2 + 3 + 4
     for figure in figures:
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
@@ -656,10 +748,8 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("中央アバター型", "左寄せチップ型", "かな入力中", "未送信の下書き",
                   "待機・球", "思考・前景の紐", "検索・前景の虫眼鏡", "完了・前景の印",
-                  "初期値に戻す", "輪つき球"):
+                  "もこもこ", "配色", "輪つき球"):
         assert label in terminal and label in html
-    # 📂 the candidates after the first sit in a fold, which the terminal indents
-    assert "BPG\nOYS" in "\n".join(line.strip() for line in terminal.splitlines()) and "アバターの配色候補" in html
 
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
@@ -667,7 +757,7 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
     section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]
     html = rich_markdown.render_fragment(section, build_time={})
     figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 5 and html.count('class="aa-guide"') == 2
+    assert len(figures) == 4 and html.count('class="aa-guide"') == 2
     for figure in figures:
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
@@ -679,7 +769,11 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
         assert all(label in figure for label in ("資料を確認中", "参照資料を整理して", "…", "■ 停止"))
     assert "ABC" in figures[2] and "タスク" not in figures[2]
     assert "タスク" in figures[3] and "ABC" not in figures[3]
-    assert "上のコメントへの返信" in figures[4] and "03:10" in figures[4]
+    # 🎬 the video and its comments are real parts in one phone frame: a tab each, the reply in its own bubble after its parent
+    screen = re.search(r'<section class="ui-screen"[^>]*data-ui-frame="phone".*', html, re.S)[0]
+    assert screen.count('class="ui-bubbles"') == 1 and screen.count('type="radio"') == 2 and 'max="300" value="195"' in screen
+    parent, reply = re.findall(r"<li[ >].*?</li>", screen[screen.index('class="ui-bubbles"'):], re.S)
+    assert "03:10" in parent and "data-ui-mine" not in parent and "上のコメントへの返信" in reply and "data-ui-mine" in reply
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
         assert label in terminal and label in html
@@ -687,9 +781,10 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
 
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
     source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
+    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("#### `text-art`", 1)[0]
     specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
-    before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
+    before, after = [frame["diagram"] for part in specs if "frames" in part for frame in part["frames"]["frames"]]
+    queue, = [part["diagram"] for part in specs if "diagram" in part]
     outputs = {"scan", "region", "angles"}
     assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs
     assert {edge["target"] for edge in after["edges"] if edge["source"] == "luma"} == outputs
@@ -706,13 +801,21 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert "language-toon" not in html and "rich-fence-error" not in html
     assert html.count('class="ascii-artist-card-diagram"') == 3
     assert html.count('class="rich-studio-image"') == 1
-    figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 6
-    for figure in figures:
-        assert 'role="img"' in figure and 'aria-label=' in figure
-        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|video|audio)\b', figure)
+    # 🧱 no drawn control is left: the queue's numbers are real gauges and tiles, the category chooser a real filter
+    assert "aa-mock" not in html
+    chooser, *panel = [block for spec in specs for block in spec.get("blocks", ())]
+    assert [(block["type"], block.get("value"), block.get("maximum")) for block in panel] == [
+        ("progress", 6, 10), ("progress", 4, 10), ("stats", None, None), ("badges", None, None)]
+    tiles = {name: value for name, value, _ in panel[2]["items"]}
+    assert tiles == {"滞留": f"{amounts['queue']}台", "通過率": "約67%", "台数保存": f"{amounts['in']}台"}
+    assert chooser["type"] == "filter" and chooser["one"] is True and html.count('type="radio"') == 2 + len(chooser["tags"]) + 1
+    documents = {rich_markdown.page_key(path): label for path, label in rich_markdown.preset_entries()}
+    assert len(chooser["items"]) == 8
+    for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
+        view, _, key = row["href"].partition("?edit=")
+        assert view == "#better-than-word" and row["text"] in documents[key], row
     terminal = rich_markdown.render_terminal(section, color=False, width=80)
-    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "位相 50%", "28台", "約67%", "上のレイヤー", "成果物メニュー案"):
+    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "流入 6台/秒", "28台", "約67%", "🔬 科学"):
         assert label in terminal and label in html
 
 
@@ -784,16 +887,34 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html and "aa-mock" not in html
     for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-breadcrumb", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
-                 "ui-rule", "ui-screen", "ui-stepper", "ui-tabs"):
+                 "ui-rule", "ui-screen", "ui-stepper", "ui-tabs", "ui-switch", "ui-filter", "ui-navbar", "ui-menu", "ui-series", "ui-search"):
         assert re.search(rf'class="{mark}[" ]', html), mark
-    assert html.count('type="checkbox"') == 3 and html.count('class="ui-gallery-card"') == 6 and html.count(' popover ') == 1
-    assert set(re.findall(r'data-ui-look="([^"]+)"', html)) == {"segments", "buttons", "clear", "strong", "shadow", "clear strong shadow"}
+    # 3 ☑️ rows, 3 filter chips and the switch; 4 look cards and 6 workshops; the dialog and the menu
+    assert html.count('type="checkbox"') == 3 + 3 + 1 and html.count('role="switch"') == 1
+    assert html.count('class="ui-gallery-card"') == 4 + 6 and len(re.findall(r" popover[ >]", html)) == 2
+    assert set(re.findall(r'data-ui-look="([^"]+)"', html)) == {
+        "segments", "select", "wide", "buttons", "clear", "strong", "shadow", "clear strong shadow"}
+    assert '<form class="ui-search" role="search" method="get" action="https://github.com/search" target="_blank" rel="noopener' in html
     shelf, = [body for body in rich_markdown.TOON_FENCE.findall(rich_markdown.read("docs/site.md")) if body.startswith("tools[")]
     tools = rich_markdown._toon().parse_toon(shelf)["tools"]
     linked = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', html)}
-    assert linked and linked <= {tool["id"] for tool in tools}
+    # 🧭 a link goes to a tool's page or to a heading of the handbook, by the id the published page gives it
+    whole = rich_markdown.render_fragment(source, build_time={}, heading_ids=True)
+    headings = set(re.findall(r'<h[1-6] id="([^"]+)">', whole))
+    pages = {tool["id"] for tool in tools}
+    assert linked & pages and linked & headings and linked <= pages | headings
+    everywhere = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', whole)}
+    assert everywhere <= pages | headings, everywhere - pages - headings
+    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky">.*?</nav>', whole, re.S)
+    assert len(re.findall(r'href="#', bar)) == 9 and whole.index(bar) < whole.index("<h2 ")
+    # 🔎 the finder names every figure the catalogue shows but the two GIF ones, each row leading to that figure's own heading
+    finder = whole[whole.index("図の種類</"):whole.index("Markdown の記法</h3>")]
+    named = re.findall(r'<li[^>]*><a class="ui-list-row" href="#([^"]+)">.*?<span>([a-z-]+)</span>', finder)
+    shown = {re.sub("<[^>]+>", "", text).partition("：")[0]: ident for ident, text in re.findall(r'<h4 id="([^"]+)">(.*?)</h4>', whole) if "：" in text}
+    assert dict((kind, ident) for ident, kind in named) == {kind: ident for kind, ident in shown.items() if kind not in ("gif-series", "gif-chain")}
     terminal = rich_markdown.render_terminal(section, color=False)
-    assert "```" not in terminal and all(word in terminal for word in ("原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>"))
+    assert "```" not in terminal and all(word in terminal for word in (
+        "原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>", "🔘 🖥️ 端末での見え方", "▶ 🧱 部品", "https://github.com/search?type=repositories&q="))
 
 
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:

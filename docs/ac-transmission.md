@@ -52,7 +52,32 @@ graph:
 math: P_loss = (P/V)^2 R ; V_2/V_1 = N_2/N_1
 ```
 
-| 送電電圧 (P=1000W, R=2Ω) | 電流 I | 送電損失 I²R | 届く電力 |
-| --- | --- | --- | --- |
-| 100 V（1倍） | 10 A | 200 W | 800 W |
-| 1000 V（10倍） | 1 A | 2 W | 998 W |
+```toon
+blocks[1]:
+  - type: switch
+    label: 送電電圧を 10 倍に上げる
+    note: P = 1000 W・R = 2 Ω
+    blocks[1]:
+      - type: list
+        items[4]{icon,text,value}:
+          ⚡,送電電圧,1000 V
+          🔌,電流 I,1 A
+          🔥,送電損失 I²R,2 W
+          🏠,届く電力,998 W
+    off[1]:
+      - type: list
+        items[4]{icon,text,value}:
+          ⚡,送電電圧,100 V
+          🔌,電流 I,10 A
+          🔥,送電損失 I²R,200 W
+          🏠,届く電力,800 W
+```
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: ❄️ エアコンのヒートポンプ
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
+    next: 🔎 薄レンズの実像・虚像と倍率
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/thin-lens-imaging.md"
+```

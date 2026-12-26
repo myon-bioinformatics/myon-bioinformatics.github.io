@@ -13,15 +13,6 @@ card-board:
     stop,停止・却下,danger,■
     cond,条件・分岐,warning,◇
     human,人間,info,👤
-  footer: コスト・リスク・気をつける点は、このページで付けた主観の目安です（出典なし）。
-  table:
-    title: 早見表（目安）
-    columns[4]{key,label,scale}:
-      when,使う場面,text
-      cost,コスト（目安）,ordinal
-      risk,リスク（目安）,ordinal
-      watch,気をつける点（目安）,text
-    scale[3]: 低,中,高
   cards[12]:
     - id: single
       title: 単一実行
@@ -29,11 +20,6 @@ card-board:
       lines[2]{text,tone}:
         1体が最初から最後まで担当,plain
         小さい修正はこれが最速,warn
-      facts:
-        when: 小さな修正・1ファイルで済む作業
-        cost: 低
-        risk: 低
-        watch: 見落としが1体ぶんしか防げない
       diagram:
         layout: strip
         nodes[2]{id,label,tone,icon}:
@@ -50,11 +36,6 @@ card-board:
       lines[2]{text,tone}:
         3体へ同時に切って実行,plain
         独立した調査をまとめて時短,warn
-      facts:
-        when: 互いに依存しない調査・テスト
-        cost: 中
-        risk: 中
-        watch: 集約の段で結果の食い違いを直す必要がある
       diagram:
         layout: strip
         nodes[5]{id,label,tone,icon}:
@@ -80,11 +61,6 @@ card-board:
       lines[2]{text,tone}:
         調査→実装→検証を順に送る,plain
         前の結果が次の入力になる,warn
-      facts:
-        when: 前の段の結果が次の段に必要な作業
-        cost: 中
-        risk: 中
-        watch: 前の段の誤りがそのまま後ろへ伝わる
       diagram:
         layout: strip
         nodes[3]{id,label,tone,icon}:
@@ -104,11 +80,6 @@ card-board:
       lines[2]{text,tone}:
         軽い判定で空振りを防ぐ,plain
         重い処理の無駄な起動を減らす,warn
-      facts:
-        when: 重い処理が空振りに終わりやすいとき
-        cost: 低
-        risk: 中
-        watch: 判定を誤ると必要な処理まで止まる
       diagram:
         layout: strip
         nodes[4]{id,label,tone,icon,shape}:
@@ -130,11 +101,6 @@ card-board:
       lines[2]{text,tone}:
         結果を見せず2体が別々に監視,plain
         同じ見落としを重ねない,warn
-      facts:
-        when: 見落としが許されない確認・レビュー
-        cost: 高
-        risk: 低
-        watch: 2体ぶんの費用がかかり、結果が割れたら判断役が要る
       diagram:
         layout: strip
         nodes[4]{id,label,tone,icon,shape,note}:
@@ -154,11 +120,6 @@ card-board:
       lines[2]{text,tone}:
         別フォルダで同時に実装,plain
         同じファイルを取り合わない,warn
-      facts:
-        when: 別々のファイルを同時に実装したいとき
-        cost: 中
-        risk: 中
-        watch: 最後に統合するとき衝突することがある
       diagram:
         layout: strip
         nodes[2]{id,label,tone,shape,value}:
@@ -172,11 +133,6 @@ card-board:
       lines[2]{text,tone}:
         同じ失敗が2回で自動停止,plain
         堂々巡りで枠を使い切らない,warn
-      facts:
-        when: 失敗しても再試行で直ることがある作業
-        cost: 低
-        risk: 中
-        watch: 上限が低すぎると、直せたはずの作業を止める
       diagram:
         layout: strip
         nodes[3]{id,label,tone,icon}:
@@ -197,11 +153,6 @@ card-board:
       lines[2]{text,tone}:
         違反はフックで即拒否,plain
         注意書きより確実に止まる,warn
-      facts:
-        when: 破ってはいけない規則があるとき
-        cost: 低
-        risk: 低
-        watch: フックに書かなかった違反は止まらない
       diagram:
         layout: strip
         nodes[4]{id,label,tone,icon,shape}:
@@ -223,11 +174,6 @@ card-board:
       lines[2]{text,tone}:
         膨らんだ文脈を要点へ圧縮,plain
         古い文脈は思い出せなくなる,warn
-      facts:
-        when: 会話や作業履歴が長くなったとき
-        cost: 中
-        risk: 中
-        watch: 要点から落ちた情報は戻らない
       diagram:
         layout: strip
         nodes[4]{id,label,tone,shape,value}:
@@ -250,11 +196,6 @@ card-board:
       lines[2]{text,tone}:
         公開・課金の前だけ人が確認,plain
         ほかは止めずに自動で進む,warn
-      facts:
-        when: 公開・課金・削除など取り消しにくい操作
-        cost: 低
-        risk: 低
-        watch: 承認が多すぎると確認が形だけになる
       diagram:
         layout: strip
         nodes[3]{id,label,tone,icon}:
@@ -275,11 +216,6 @@ card-board:
       lines[2]{text,tone}:
         計算はコード、判断だけLLM,plain
         数字で嘘をつかせない,warn
-      facts:
-        when: 数値の計算や検証と、文章の判断が混ざる作業
-        cost: 低
-        risk: 低
-        watch: コードとLLMの境目を決めないと責任が曖昧になる
       diagram:
         layout: strip
         nodes[4]{id,label,tone,icon}:
@@ -302,11 +238,6 @@ card-board:
       lines[2]{text,tone}:
         指摘をルールに書いて次へ,plain
         同じ指摘を二度受けない,warn
-      facts:
-        when: 同じ指摘が何度も繰り返されるとき
-        cost: 低
-        risk: 中
-        watch: 誤ったルールも積み上がるので見直しが要る
       diagram:
         layout: strip
         nodes[3]{id,label,tone,icon}:
@@ -321,6 +252,31 @@ card-board:
           r,n,,false
           n,u,,false
           u,r,次の実行へ,true
+```
+
+## 早見表（目安）
+
+コストとリスクの札で、合う型だけに絞れます。⚠️ は気をつける点です。
+
+```toon
+blocks[1]:
+  - type: filter
+    label: 使う場面から選ぶ
+    one: true
+    tags[5]: コスト低,コスト中,コスト高,リスク低,リスク中
+    items[12]{text,note,tags}:
+      単一実行（Single）,コスト低・リスク低。小さな修正・1ファイルで済む作業 ⚠️ 見落としが1体ぶんしか防げない,コスト低|リスク低
+      並列実行（Parallel）,コスト中・リスク中。互いに依存しない調査・テスト ⚠️ 集約の段で結果の食い違いを直す必要がある,コスト中|リスク中
+      直列実行（Pipeline）,コスト中・リスク中。前の段の結果が次の段に必要な作業 ⚠️ 前の段の誤りがそのまま後ろへ伝わる,コスト中|リスク中
+      事前判定（Precheck）,コスト低・リスク中。重い処理が空振りに終わりやすいとき ⚠️ 判定を誤ると必要な処理まで止まる,コスト低|リスク中
+      盲検2本（Blind Review）,コスト高・リスク低。見落としが許されない確認・レビュー ⚠️ 2体ぶんの費用がかかり、結果が割れたら判断役が要る,コスト高|リスク低
+      分割作業（Worktree）,コスト中・リスク中。別々のファイルを同時に実装したいとき ⚠️ 最後に統合するとき衝突することがある,コスト中|リスク中
+      上限停止（Bounded Loop）,コスト低・リスク中。失敗しても再試行で直ることがある作業 ⚠️ 上限が低すぎると、直せたはずの作業を止める,コスト低|リスク中
+      フック遮断（Hook Guard）,コスト低・リスク低。破ってはいけない規則があるとき ⚠️ フックに書かなかった違反は止まらない,コスト低|リスク低
+      文脈圧縮（Compact）,コスト中・リスク中。会話や作業履歴が長くなったとき ⚠️ 要点から落ちた情報は戻らない,コスト中|リスク中
+      承認ゲート（Human Gate）,コスト低・リスク低。公開・課金・削除など取り消しにくい操作 ⚠️ 承認が多すぎると確認が形だけになる,コスト低|リスク低
+      決定論分離（Code vs LLM）,コスト低・リスク低。数値の計算や検証と、文章の判断が混ざる作業 ⚠️ コードとLLMの境目を決めないと責任が曖昧になる,コスト低|リスク低
+      記録還流（Feedback Loop）,コスト低・リスク中。同じ指摘が何度も繰り返されるとき ⚠️ 誤ったルールも積み上がるので見直しが要る,コスト低|リスク中
 ```
 
 > **注記:** 早見表の「コスト（目安）」「リスク（目安）」と「気をつける点」は、このページで付けた主観の目安です。元のシートにも他の資料にも出典はなく、測った値でもありません。
@@ -345,3 +301,10 @@ card-board:
 - 元の投稿の図と動画そのものは見ていません。型の名前と並びは、依頼のときに受け取った説明に基づいています。
 - 早見表のコスト・リスク・気をつける点は、上の注記のとおり出典のない目安です。
 - 図は動きのない静止画です。元のシートにあった動きは、矢印と「↺ 戻り」「↷ 迂回」の印で表しています。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 📖 エージェント開発の用語集
+    prev_href: "https://myon-bioinformatics.github.io/tools/#better-than-word?edit=agent-terms-glossary"
+```

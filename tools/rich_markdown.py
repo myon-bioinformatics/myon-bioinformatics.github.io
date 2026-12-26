@@ -313,7 +313,9 @@ const failure = error => '⚠️ ' + String(error?.message ?? error).trim().spli
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
-  event.preventDefault(); const id = link.getAttribute('href').slice(1);
+  const id = link.getAttribute('href').slice(1);
+  if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) return;   // 🧰 another page of this screen: its route opens it
+  event.preventDefault();
   // The first element with the id in the page is the link's target only when it is inside the document itself.
   const target = id && document.getElementById(id);
   if (target && article.contains(target)) jump(target);
@@ -391,9 +393,16 @@ const framed = () => framing ??= (async () => {
     + 'overflow:hidden!important}body{display:flow-root!important}';
   live.id = article.id; page.head.append(bare); page.body.append(live);
   for (const sheet of document.querySelectorAll('link[rel~="stylesheet"],style')) bare.before(page.importNode(sheet, true));
-  page.addEventListener('click', event => { const link = event.target.closest?.('a[href]'); if (!link) return;
+  page.addEventListener('click', event => {
+    // 🔍 The frame sends no form (sandbox, form-action): a search's button (Enter presses it too) opens the address the form would, as a link does.
+    const form = event.target.closest?.('form.ui-search button')?.form, to = form?.getAttribute('action');
+    if (to?.startsWith('https://')) { event.preventDefault();
+      if (form.reportValidity()) window.open(to + '?' + new URLSearchParams(new FormData(form)), '_blank', 'noopener');
+      return; }
+    const link = event.target.closest?.('a[href]'); if (!link) return;
     event.preventDefault(); const href = link.getAttribute('href');
     if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
+      if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) { location.hash = href; return; }   // 🧰 another page of this screen
       if (target && page.body.firstElementChild.contains(target)) jump(target); }   // within this document only
     else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
   const sized = new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; });
@@ -1255,8 +1264,20 @@ def preview(text, languages=(), paged=False):
     }
     if not paged:
         return document_html(text, renderers)
-    return paged_fragment(text, lambda page: md.markdown_to_html(
-        page, raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS))
+    return _search_links(paged_fragment(text, lambda page: md.markdown_to_html(
+        page, raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS)))
+
+
+def _search_links(markup):
+    """🔍 A saved or printed page sends no form (its policy says form-action 'none'): each PSWB search there is a link to
+    the search the form was filled with, or to the site when it was filled with nothing."""
+    from urllib.parse import urlencode
+
+    def link(form):
+        fields = [tuple(map(html.unescape, pair)) for pair in re.findall(r' name="([^"]*)"(?: value="([^"]*)")?', form[0])]
+        to = html.unescape(form[1]) + ("?" + urlencode(fields) if fields[0][1] else "")
+        return f'<p><a href="{html.escape(to)}" target="_blank" rel="noopener noreferrer">🔍 {form[2]}</a></p>'
+    return re.sub(r'<form class="ui-search"[^>]*? action="([^"]*)"[^>]*><label><span>(.*?)</span>.*?</form>', link, markup, flags=re.S)
 
 
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).

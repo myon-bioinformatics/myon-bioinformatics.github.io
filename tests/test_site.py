@@ -259,7 +259,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
     # every rule of every figure's <style> is still in the view's.
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
-    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold)-[0-9a-f]{8})-better-than-word\b', r'\1',
+    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
                                re.sub(r'<style>.*?</style>', '', text, flags=re.S))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
@@ -653,6 +653,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
+    bar, = [body for body in bodies if body.startswith('blocks[')]   # 🧭 the page's own nav, a page block: drawn where the host takes them
+    assert 'class="ui-navbar"' in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw, blocks=True)['toon'](bar)
+    bodies.remove(bar)
     assert len(bodies) == 32
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
@@ -949,6 +952,24 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
 
 
+def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch):
+    """🔍 The saved file's policy says form-action 'none': a form there would be dead, so 💾 HTML and 印刷 carry its address as a link."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    fence = ('blocks[1]:\n  - type: search\n    label: 部品 & 道具\n    action: https://github.com/search\n%s'
+             '    hidden[1]{name,value}:\n      type,repositories\n')
+    for value, address in (('    value: "user:a b&c"\n', 'https://github.com/search?q=user%3Aa+b%26c&amp;type=repositories'),
+                           ('', 'https://github.com/search')):
+        source = f'前\n\n```toon\n{fence % value}```\n\n後\n'
+        form = rich.render_fragment(source, build_time={})
+        assert form.count('<form class="ui-search"') == 1
+        monkeypatch.setattr(rich, '_drawn', lambda: {'toon\n' + (fence % value).rstrip('\n'): re.search(r'<form.*?</form>', form, re.S)[0]})
+        assert '<form class="ui-search"' in rich.preview(source)             # the room's own frame keeps it: its button opens the address
+        saved = rich.preview(source, paged=True)
+        assert not re.search(r'<(?:form|input|button)\b', saved) and '前' in saved and '後' in saved
+        assert f'<a href="{address}" target="_blank" rel="noopener noreferrer">🔍 部品 &amp; 道具</a>' in saved
+
+
 def test_document_library_fields_are_unique_and_match_exact_cells():
     rich = _front()._rich_markdown()
     source = rich.read(rich.DOCUMENT_LIBRARY)
@@ -1143,7 +1164,9 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         expected.append((path, source, shown))
     whole_site = {path for path, _, _ in expected if re.search(r'^\s*pages: site\s*$', SITE_READ(path), re.M)}
     assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
-    assert config['preset_fragments'] == {path: shown for path, _, shown in expected
+    # 🆔 PSWB's views put the view's name after a filter's id, so two views' radios stay apart: only that differs from the bare drawing
+    named = lambda shown: re.sub(r'\bui-filter-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
+    assert config['preset_fragments'] == {path: named(shown) for path, _, shown in expected
                                           if path != rich.SOURCE and path not in whole_site}
     # A newly typed matrix must use SakAnalytics in both projections,
     # not a cached preset or a copied validation implementation.
@@ -2131,10 +2154,14 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
-    # the first row and the membership are held, not the order.
+    # the first row and the membership are held, not the order. `blocks` is among them since its samples are tables of short rows
+    # (📗's finder, 絵と本物): its last column is every page block written outside the handbook, counted here from the files.
+    written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
+    written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
+    blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
     assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
     assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '8'), ('scene', '0'), ('hypothesis', '0'),
-                                       ('flow', '0'), ('region-breakdown', '0')]), rows
+                                       ('region-breakdown', '0'), ('blocks', str(blocks))]), rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel

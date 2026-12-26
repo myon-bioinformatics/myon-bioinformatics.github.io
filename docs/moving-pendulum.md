@@ -105,3 +105,12 @@ math:
 | 加速直後（$\theta=0, \dot{\theta}=0$） | $\alpha = \arctan(a/g)$ | $\ddot{\theta} = a/l$ | $Ma$ |
 | 折り返し点（$\theta=2\alpha, \dot{\theta}=0$） | 振幅 $\alpha$ | $T = 4\sqrt{l/g_{\text{eff}}} K(\sin(\alpha/2))$ | $Ma + mg\sin(2\alpha)$ |
 | 臨界軌道（$E = m g_{\text{eff}} l$） | 頂点 $\alpha + \pi$ へ漸近 | $\theta(t) = \alpha + 2\arcsin(\tanh(\omega_{\text{eff}} t))$ | ラグランジアン式から連続算出 |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 📐 振子と壁の接触
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md"
+    next: ❄️ エアコンのヒートポンプ
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/heat-pump.md"
+```

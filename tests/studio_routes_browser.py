@@ -979,7 +979,9 @@ def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(
         page.goto(origin + "/tools/#better-than-word")
         page.locator("#rich-markdown-document figure.dragowing-figure svg").first.wait_for(state="attached", timeout=60000)
         page.locator(".ui-chrome[data-js]").first.wait_for(state="attached", timeout=60000)
-        for theme, side in (("", 1), ("github-like", 0), ("terminal", 1)):
+        for theme, device, side in (("", "light", 1), ("github-like", "dark", 0), ("modern", "light", 1),
+                                    ("terminal", "light", 0), ("terminal", "dark", 1)):
+            page.emulate_media(color_scheme=device)
             page.locator("[data-ui-theme-switch]").first.evaluate(
                 "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
             seen = page.evaluate("""side => {

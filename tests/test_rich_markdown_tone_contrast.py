@@ -18,7 +18,7 @@ AA = 4.5
 MARGIN = 5.0  # what each declared color keeps on the theme palettes themselves: the room for a tinted ground (an alert) and for the next palette
 TONES = ("neutral", "accent", "info", "success", "warning", "danger")
 THEMES = (*ui.THEMES, *ui.CANDIDATE_THEMES, ui.AUTO_THEME)  # every theme the pinned PySaiyanWeBoo offers the editing page's theme switch
-SCHEMES = ("light", "dark")  # the browser's preference: only `auto` follows it, and a page with no theme of its own does
+SCHEMES = ("light", "dark")  # the browser's preference: `auto` and `terminal` follow it, and a page with no theme of its own does
 
 
 
@@ -140,7 +140,7 @@ def _rgb(color):
 
 def _dark(theme, scheme):
     """Whether a theme's grounds are dark: its own palette says, and `auto` is dark exactly where the browser prefers dark."""
-    return scheme == "dark" if theme == ui.AUTO_THEME else ui._luminance(_palettes()[theme]["--ui-bg"]) < 0.18
+    return scheme == "dark" if theme in (ui.AUTO_THEME, "terminal") else ui._luminance(_palettes()[theme]["--ui-bg"]) < 0.18
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -198,6 +198,13 @@ def test_the_declared_tone_pairs_read_at_aa_on_each_themes_own_grounds():
         for tone, colors in RICH.SPAN_TONES.items():
             for ground in (tokens["--ui-bg"], tokens["--ui-panel"]):
                 assert ui.contrast_ratio(colors[dark], ground) >= MARGIN, (theme, tone, colors[dark], ground)
+    # The fixed-palette table above has the default terminal ground; the provider also
+    # exposes both adaptive palettes. Check the declared light and dark colors separately.
+    for theme in (ui.AUTO_THEME, "terminal"):
+        for scheme, tokens in ui.auto_theme_tokens(theme).items():
+            for tone, colors in RICH.SPAN_TONES.items():
+                for ground in (tokens["--ui-bg"], tokens["--ui-panel"]):
+                    assert ui.contrast_ratio(colors[scheme == "dark"], ground) >= MARGIN, (theme, scheme, tone, ground)
 
 
 def test_the_theme_colors_follow_the_provider_stylesheet_and_leave_other_documents_alone():

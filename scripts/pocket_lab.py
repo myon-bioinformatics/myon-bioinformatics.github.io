@@ -402,6 +402,14 @@ for (const button of categoryButtons) button.addEventListener("click", () => {
   if (!group || !group.hidden) return;
   chooseExperiment(group.querySelector("[data-pick-experiment]").dataset.pickExperiment);
 });
+// 🔗 A note's link to another note of this library opens it here; read as a file, the same link leads to the note's file.
+document.querySelector("[data-simulation-library]")?.addEventListener("click", event => {
+  const key = /\/blob\/main\/docs\/([a-z-]+)\.md$/.exec(event.target.closest("a")?.href)?.[1];
+  if (event.ctrlKey || event.metaKey || event.shiftKey || !experimentButtons.some(button => button.dataset.pickExperiment === key)) return;
+  event.preventDefault();
+  chooseExperiment(key);
+  document.querySelector(`[data-library-case="${key}"]`).scrollIntoView();
+});
 picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
 syncNavigation();
 // One authored design, bound by PSWB over the already-mounted live workshop controls.

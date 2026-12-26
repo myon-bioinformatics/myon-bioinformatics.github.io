@@ -586,6 +586,7 @@ class ListenPanelTests(unittest.TestCase):
         self.assertNotIn("uiThemeChosen", script)                               # 🌗 the page's own dark default counts too
         self.assertIn("scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '" + lab.DARK_MEDIA + "'", script)
         self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
+        self.assertIn("matchMedia('" + lab.DARK_MEDIA + "').addEventListener('change', followTheme)", script)
         self.assertLess(script.index("followTheme();"), script.index("const clips"))
 
     def test_panel_reads_its_numbers_from_clips_json(self):

@@ -302,3 +302,12 @@ mL を L に直します。mL は打ち消します。
 | `"kg"` | キログラム |
 | `"m"` | メートル。SI の基本単位 |
 | `"s"` | 秒 |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🤲 介護福祉士試験の式
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/care-worker-exam-formulas.md"
+    next: 🏛️ 公務員試験の式
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/civil-service-exam-formulas.md"
+```

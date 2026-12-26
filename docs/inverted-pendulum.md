@@ -51,8 +51,30 @@ graph:
 
 ## FFSS 離散積分・面積則の確認（`fluidlib/inverted_pendulum.py`）
 
-| 条件 | 終端角度 θ | 終端台車速度 v | 意味 |
-| --- | --- | --- | --- |
-| `θ1 = θ0 / 2` | `0` | `0` | 加速度面積の正負が相殺し同時停止 |
-| `θ1 = θ0` | `0` | `< 0` | 棒は立つが台車が左へ動き続ける |
+```toon
+blocks[1]:
+  - type: switch
+    label: θ₁ を θ₀ / 2 にする（オフは θ₁ = θ₀）
+    on: true
+    blocks[1]:
+      - type: list
+        items[3]{icon,text,value}:
+          📐,終端角度 θ,"0"
+          🛒,終端台車速度 v,"0"
+          ✅,加速度面積の正負が相殺し同時停止,""
+    off[1]:
+      - type: list
+        items[3]{icon,text,value}:
+          📐,終端角度 θ,"0"
+          🛒,終端台車速度 v,< 0
+          ⚠️,棒は立つが台車が左へ動き続ける,""
+```
 
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🎢 半円レールの水平投射・飛距離比
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/semicircular-rail.md"
+    next: 📐 振子と壁の接触
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/pendulum-wall.md"
+```
