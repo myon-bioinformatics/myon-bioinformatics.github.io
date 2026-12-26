@@ -258,7 +258,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert initial.items() <= drawn.items()
     # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
     # every rule of every figure's <style> is still in the view's.
-    bare = lambda text: re.sub(r'<style>.*?</style>', '', text, flags=re.S)
+    # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
+    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold)-[0-9a-f]{8})-better-than-word\b', r'\1',
+                               re.sub(r'<style>.*?</style>', '', text, flags=re.S))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
     screen = re.sub(r'<template\b.*?</template>', '', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), flags=re.S)
@@ -6903,7 +6905,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     source = SITE_READ("docs/site.md#slide-studio")
     parse_layout = studio.slide_layout
     authored, design = studio.slide_app(source)
-    shell, presets = json.loads(shell_raw), studio.preset_catalog(ui)
+    shell, presets = json.loads(shell_raw), studio.preset_catalog()
     assert workbench.workbench_pages(shell, presets, layout=authored) == workbench.workbench_pages(shell, presets)
     # The same source design reaches HTML and CSS/JS, while a legacy layout is still byte-identical.
     active = tmp_path / "active"
@@ -6977,16 +6979,16 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
 
 def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
     """📐 The slide editor's 🎲 presets take PySaiyanWeBoo's PIXEL_GRID_SIZES; a shape is drawn only where its bounds allow."""
-    import pysaiyanweboo as ui
+    from pswlib import pixel_grid
     spec = importlib.util.spec_from_file_location('slide_studio_presets', ROOT / 'scripts/publish_slide_studio.py')
     studio = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(studio)
-    _, catalog = studio.preset_catalog(ui)
-    assert catalog['sizes'] == ui.PIXEL_GRID_SIZES
-    for mask in ui.PIXEL_GRID_MASKS:
-        low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
+    _, catalog = studio.preset_catalog()
+    assert catalog['sizes'] == pixel_grid.PIXEL_GRID_SIZES
+    for mask in pixel_grid.PIXEL_GRID_MASKS:
+        low, high = pixel_grid.PIXEL_GRID_MASK_BOUNDS[mask]
         drawn = {int(key.rsplit('/', 1)[1]) for key in catalog['grids'] if key.startswith(mask + '/')}
-        assert drawn == {size for size in ui.PIXEL_GRID_SIZES if low <= size <= high}, mask
+        assert drawn == {size for size in pixel_grid.PIXEL_GRID_SIZES if low <= size <= high}, mask
 
 
 def test_python_rooms_load_what_they_share_from_one_bundle_each():

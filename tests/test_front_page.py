@@ -231,7 +231,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
-    expect(relations).to_have_count(6)   # five relations, then one more in the handbook's 🧰 catalogue
+    expect(relations).to_have_count(8)   # five relations, then the two that ask a question and one more in the handbook's 🧰 catalogue
     for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
         expect(item).to_have_attribute("data-set-relation", relation)
         expect(item.locator("svg text")).to_have_text(["A", "B"])
@@ -248,7 +248,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 12 + summoned  # MathML fences, the TOON fraction, three formula lines, three in a sentence, optional TeX
+    assert article.locator("math").count() == 14 + summoned  # MathML fences, the TOON fraction, the two `math` trees, three formula lines, three in a sentence, optional TeX
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
@@ -689,35 +689,29 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
 
 
 @pytest.mark.parametrize("width", [320, 1280])
-def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
+def test_paged_html_manual_steps_are_ticked_off_without_chat(page, width):
+    """☑ The three steps of saving a paged HTML are a real checklist in the manual: each box ticks and the count follows."""
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     page.locator('.ui-chrome [data-menu="help"] > summary').click()
-    guide = page.locator("#better-than-word-manual .aa-guide")
-    steps = guide.get_by_role("radio")
-    panels = guide.locator(":scope > section")
-    expect(steps).to_have_count(3)
-    expect(panels.nth(0)).to_be_visible()
-    expect(panels.nth(1)).to_be_hidden()
-    steps.nth(1).click()
-    expect(panels.nth(1)).to_contain_text("HTML（---で改ページ）")
-    expect(panels.nth(0)).to_be_hidden()
-    boxes = panels.nth(1).locator(":scope > div").evaluate_all(
-        "els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
-    figure, note = boxes
-    if width == 320:
-        assert note[1] >= figure[3]
-    else:
-        assert note[0] >= figure[2]
+    steps = page.locator("#better-than-word-manual .ui-checklist")
+    boxes = steps.get_by_role("checkbox")
+    expect(boxes).to_have_count(3)
+    for index, words in enumerate(("---", "HTML（---で改ページ）", "markdown-pages.html")):
+        expect(boxes.nth(index)).to_be_visible()
+        expect(boxes.nth(index)).not_to_be_checked()
+        expect(steps.locator("li").nth(index)).to_contain_text(words)
+    steps.locator("li").nth(1).get_by_text("保存形式を選ぶ").click()
+    expect(boxes.nth(1)).to_be_checked()
+    boxes.nth(2).press("Space")
+    expect(boxes.nth(2)).to_be_checked()
+    expect(boxes.nth(0)).not_to_be_checked()
+    assert steps.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    steps.nth(1).press("ArrowRight")
-    expect(steps.nth(2)).to_be_checked()
-    expect(panels.nth(2)).to_contain_text("markdown-pages.html")
-    expect(panels.nth(1)).to_be_hidden()
     page.emulate_media(media="print")
-    for panel in panels.all():
-        expect(panel).to_be_visible()
+    for index in range(3):
+        expect(steps.locator("li").nth(index)).to_be_visible()
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -5120,7 +5114,7 @@ def test_reduced_motion_stops_card_movement(page, site):
 def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🫧 is the sensory face's drawing (頭・頬・目・口), 🎨 recolors 目, the 🧰
     page opens with it, 🧽🧽 puts every part back and nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
-    import pysaiyanweboo as ui
+    from pswlib import round_face
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/")
     eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
@@ -5130,7 +5124,7 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
-    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in ui.round_face_parts()]
+    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
     cam.hold(400)
     row.locator("select").select_option("eyes")
     row.locator("input[type=color]").fill("#ff0000")

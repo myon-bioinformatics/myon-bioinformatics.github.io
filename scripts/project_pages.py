@@ -105,10 +105,11 @@ def _world() -> ModuleType:
 
 def worlds_panel(ui) -> dict[str, bytes | str]:
     """🪐 The world's panel (``world_page``) and the files it loads beside it: its engine's CSS and JS, 🐉 the London dragon."""
+    from pswlib import pixel_grid
     grid = _world().dragon_grid()   # 🐉 the TOON original; the 原画 download stays the pixel grid's JSON, as Ironmate/PySaiyanWeBoo read it
     return {'tools/#worlds': world_page(ui), WORLD_CSS_ASSET: '@layer components{' + _world().world_base_css() + '}',
             WORLD_JS_ASSET: _world().WORLD_JS, DRAGON_GRID_ASSET: json.dumps(grid, ensure_ascii=False, separators=(',', ':')) + '\n',
-            DRAGON_PNG_ASSET: ui.pixel_grid_png(grid)}
+            DRAGON_PNG_ASSET: pixel_grid.pixel_grid_png(grid)}
 
 
 def world_page(ui) -> str:
