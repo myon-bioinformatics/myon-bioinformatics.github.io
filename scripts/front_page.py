@@ -325,11 +325,6 @@ def views_html(profile: dict) -> str:
                    for notation in dict.fromkeys(MODES.values()))
 
 
-def _inline_json(value) -> str:
-    """JSON that is safe inside a <script> element."""
-    return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
-
-
 def _rich_markdown():
     """tools/rich_markdown.py, the one instance per process the scripts share (cli_support, #622)."""
     from scripts.cli_support import rich_markdown
@@ -540,9 +535,9 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     labels = project_card_labels(data, projects)
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
-    data = f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
+    data = f'<script type="application/json" id="page-data">{ui.script_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
-    data += f'<script type="application/json" id="projects-data">{_inline_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
+    data += f'<script type="application/json" id="projects-data">{ui.script_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
     github = ('      <p class="more">More on <a href="https://github.com/myon-bioinformatics" target="_blank" '
               'rel="noopener noreferrer">GitHub</a></p>\n')
     sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views_html(profile), entry),
