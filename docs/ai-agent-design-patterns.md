@@ -99,16 +99,7 @@ graph:
 
 ## 確認していないこと
 
-HarnessMM の説明は、このパターンについての説明を要約したものです。公開された出典は確認できておらず、実装も確認していません。論文は次の欄から探せます。
-
-```toon
-blocks[1]:
-  - type: search
-    label: 🎓 Google Scholar で探す
-    action: "https://scholar.google.com/scholar"
-    name: q
-    value: HarnessMM
-```
+HarnessMM の説明は、このパターンについての説明を要約したものです。公開された出典は確認できておらず、実装も確認していません。論文があるかは [Google Scholar の検索](https://scholar.google.com/scholar?q=HarnessMM) で確かめられます。
 
 ```toon
 blocks[1]:

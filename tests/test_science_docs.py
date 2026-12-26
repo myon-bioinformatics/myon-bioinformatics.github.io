@@ -248,19 +248,13 @@ def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> Non
 def test_the_publish_checklist_repeats_the_board_in_order() -> None:
     """☑️ Each tick box is one card's own bold conclusion, with that card's number and title as its note."""
     text = (ROOT / "docs/pre-publish-landmines.md").read_text(encoding="utf-8")
-    ticks, board, lookup = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
+    ticks, board = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
     cards = board["card-board"]["cards"]
     assert ticks["blocks"][0]["type"] == "checklist" and len(cards) == 12
     assert ticks["blocks"][0]["items"] == [
         {"text": next(line["text"] for line in card["lines"] if line["tone"] == "warn").strip("*"), "note": f"{number}. {card['title']}"}
         for number, card in enumerate(cards, 1)]
-    shown = rich_markdown.render_fragment(text, build_time={})
-    assert shown.count('<input type="checkbox">') == 12
-    # 🔍 card 11 says to check a package on the official site: the form does that, as a plain GET in a new tab
-    form, = re.findall(r"<form .*?</form>", shown, re.S)
-    assert [block["type"] for block in lookup["blocks"]] == ["search"] and text.index("## 11 の確かめ方") < text.index("type: search")
-    assert cards[10]["badge"] == "npm" and 'action="https://www.npmjs.com/search"' in form and 'name="q"' in form
-    assert 'method="get"' in form and 'target="_blank"' in form and "noopener" in form
+    assert rich_markdown.render_fragment(text, build_time={}).count('<input type="checkbox">') == 12
 
 
 def test_the_pattern_sheet_filters_its_twelve_cards_by_cost_and_risk() -> None:
