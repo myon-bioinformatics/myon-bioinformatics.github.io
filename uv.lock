@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#c616ae1db6cd6773a746107781ef879e3e9942f6" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#60c9f5e7f704859c93705f557ac943e104d20200" }
 
 [[package]]
 name = "browserbase"
@@ -227,13 +227,12 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#e2210c4348e799e3240180f27a33c3507f1cd26e" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#e214b35c387486a455d3a05da00a1531349a6267" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
-default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -652,7 +651,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#a2d6ce86d403c540650d95c7141ccb3e805eb54a" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#191b7a6b69784e468cf0a2ba5c6d4f2dde3aa2cd" }
 
 [[package]]
 name = "pytest"
