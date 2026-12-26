@@ -2605,7 +2605,7 @@ ui-mock:
       value: 50
 ```
 
-シミュレーションのカテゴリ→実験→条件と観測の粒度を示す。実際の工房では原稿の `categories` の所属から既存の実験と解説を開ける。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
+シミュレーションのカテゴリ→実験→条件と観測の粒度を示す。実際の工房では原稿の `library` の分野から既存の実験と解説を開ける。以下のカテゴリは構想例であり、全実験の実装を意味しない。計算は適切な提供元へ委譲する。
 
 ```toon
 ui-mock:
@@ -5858,7 +5858,7 @@ ffss:
 
 ## 📒 解説ノートの回路
 
-解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、分野の実験カードか「ライブラリから選択」で開きます。両者は同じ選択を示します。ノートを追加する場合は `categories` の対応する分野にも ID を追加します。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
+解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、分野の実験カードか「ライブラリから選択」で開きます。両者は同じ選択を示します。ノートを追加する場合は `library` に1行（ID・分野・ひとこと）を足します。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
 gather:
