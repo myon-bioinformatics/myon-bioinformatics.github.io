@@ -856,7 +856,7 @@ def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("search", "未判定")):
+    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("judgment", "未判定")):
         page.goto(f"/tools/#{tool}")
         page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
         choose(page, COLOURS, theme)
@@ -913,12 +913,12 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
     if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps",
-                "worlds", "chat", "motion", "listen-compose", "molecule", "search"}:
+                "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
         page.locator('.ui-chrome [data-menu="help"] > summary').click()
         manual = view.locator(f"#{tool}-manual")
         expect(manual).to_be_visible()
         mocks = manual.locator(".aa-mock")
-        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "search"} else 1)
+        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "judgment"} else 1)
         expect(mocks.first).to_be_visible()
         expect(mocks.locator("button,input,select,textarea,form,a")).to_have_count(0)
         page.keyboard.press("Escape")
@@ -1576,7 +1576,7 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     expect(fields.locator('[name="applicantName"]')).to_have_value("")
 
     # The ordinary input history still works, across navigation and a reload.
-    page.goto("/tools/#search")
+    page.goto("/tools/#judgment")
     normal = page.locator("#search-text")
     normal.fill("PUBLIC-HISTORY-CONTROL")
     normal.press("Tab")
@@ -1607,8 +1607,8 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 @pytest.mark.parametrize("theme", ("github-like", "modern"))
 def test_search_shows_four_concepts_and_controls_above_the_door(page, width, theme):
     page.set_viewport_size({"width": width, "height": 937})
-    page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'search' && document.getElementById('search').hasAttribute('data-ui-view-ran')")
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment' && document.getElementById('judgment').hasAttribute('data-ui-view-ran')")
     choose(page, COLOURS, theme)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     if menu.evaluate("el=>el.open"):
@@ -1656,8 +1656,8 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
       }, true);
     """)
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'search'")
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment'")
     draft, concepts = page.locator("#search-text"), page.locator("#search-concepts")
     candidate_view = page.locator("#search-concept-candidates")
     for question, expected, local_only in (
@@ -1727,7 +1727,7 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     for theme in ("github-like", "modern"):
         choose(page, COLOURS, theme)
         for preset, gap in (("compact", "8px"), ("standard", "12px")):
-            choose(page, '[data-chrome-choice="search-design"]', preset)
+            choose(page, '[data-chrome-choice="judgment-design"]', preset)
             expect(root).to_have_attribute("data-ui-design", preset)
             assert root.locator("[data-ui-design-workspace]").evaluate("el => getComputedStyle(el).gap") == gap
             assert page.evaluate("""() => window.searchDesignNodes.every((node,i) => node === document.getElementById(
@@ -1750,8 +1750,8 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     bell.locator("summary").click()
     expect(overview).to_contain_text("⏹️ 多角的判断工房：根拠検索 · 0 / 2")
     bell.locator("summary").click()
-    page.evaluate("location.hash = '#search'")
-    page.wait_for_function("uiViews.current === 'search'")
+    page.evaluate("location.hash = '#judgment'")
+    page.wait_for_function("uiViews.current === 'judgment'")
     page.wait_for_function("""() => {
         const raw = document.querySelector('#search-toon').textContent;
         return raw && JSON.parse(raw).research === null;
@@ -1815,8 +1815,8 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     page.set_viewport_size({"width": width, "height": 848})
     requests = []
     page.on("request", lambda request: requests.append(request.url))
-    page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'search'")
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment'")
     cards, toon = page.locator("#search-list > li"), page.locator("#search-toon")
     record = lambda: json.loads(toon.text_content())
     page.locator("#search-text").fill("置いた本文")
@@ -1908,8 +1908,8 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
               }});
             """))
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'search'")
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment'")
     cards = page.locator("#search-list > li")
     for size in ((17, 13), (13, 17)):
         page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
@@ -2023,8 +2023,8 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
           export const createNliJudge = () => ({close() {}, async score() { window.judgeCalls++; return {keep: 0.9, drop: 0.1}; }});
         """))
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'search'")
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment'")
     page.locator("#search-file").set_input_files({"name": "pages.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
     expect(page.locator("#search-list > li")).to_have_count(1)
     page.locator("#search-accuracy").click()
@@ -2117,6 +2117,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
     expect(fill).to_have_attribute("placeholder", "値を入力")
+    # 📏 #808 #810: a URN on two lines moves no box: the boxes of one row share one top
+    spread = fill.locator("xpath=ancestor::form").evaluate("""form=>{const rows=new Map();
+      for(const box of form.querySelectorAll(':scope>label>input')){const row=Math.round(box.closest('label').getBoundingClientRect().top);
+        rows.set(row,[...(rows.get(row)||[]),box.getBoundingClientRect().top])}
+      return [...rows.values()].filter(tops=>tops.length>1).map(tops=>Math.max(...tops)-Math.min(...tops))}""")
+    assert max(spread, default=0) <= 1, spread
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_count(2)
     fill.fill("PDF-VALUE-NAME")
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
@@ -4532,12 +4538,9 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
-    expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.inert")
     spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
-    # A mobile board may wrap its route-specific title to a second row.
-    # Measure both fixed slots within their sidebar, not the board's height.
-    # The original absolute BTK resize/navigation and occlusion test is unchanged.
+    # 📚 remains visibly unavailable, not an unexplained gap. The inert
+    # indicator must not move adjacent operations as the library becomes usable.
     relative_slots = """el => {
       const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
       const relative = node => {
@@ -4548,6 +4551,17 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         node => node.querySelector("summary").textContent === "📚");
       return {spots: relative(el), library: relative(library.querySelector("summary"))};
     }"""
+    summary = menu.locator('summary')
+
+    def unavailable():
+        expect(menu).to_be_visible()
+        expect(summary).to_have_attribute('aria-disabled', 'true')
+        assert menu.evaluate("el=>el.inert && !el.open")
+        expect(menu.locator('[data-library-source]')).to_have_count(0)
+        assert 0 < summary.evaluate("el=>Number(getComputedStyle(el).opacity)") < 1
+        assert summary.get_attribute('title') in ('この画面にライブラリはありません', 'No library on this page')
+
+    unavailable()
     box = spots.evaluate(relative_slots)
     assert box["spots"][2:] == box["library"][2:]
     assert all(size >= 40 for size in box["library"][2:])
@@ -4561,11 +4575,12 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
         assert not menu.evaluate("el=>el.inert")
+        assert summary.get_attribute('aria-disabled') is None
+        assert summary.evaluate("el=>getComputedStyle(el).opacity") == '1'
         assert spots.evaluate(relative_slots) == box
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
-    expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.inert")
+    unavailable()
     assert spots.evaluate(relative_slots) == box
     expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
@@ -4767,7 +4782,14 @@ def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
     expect(page.locator(CONSOLES)).to_have_count(COUNT)
     style = page.evaluate("() => { const body = getComputedStyle(document.body); return { font: body.fontFamily, background: body.backgroundColor }; }")
-    assert "monospace" in style["font"].lower()
+    assert style["font"].lower().startswith("meiryo")                  # 🔤 one site-wide text face (PSWB UI_FONT): the terminal look is colour, not a font
+    for mode in ("xml-like", "json", "markdown", "github-like"):
+        select_mode(page, mode)
+        assert page.evaluate("getComputedStyle(document.body).fontFamily").lower().startswith("meiryo")
+    for mode in ("xml-like", "json"):                                    # ⌨️ only the source lines of a notation stay monospace
+        select_mode(page, mode)
+        assert "monospace" in page.evaluate("getComputedStyle(document.querySelector('.notation-root')).fontFamily").lower()
+    select_mode(page, "modern")
     select_mode(page, "github-like")
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") != style["background"]
     expect(page.locator("#profile-render-root")).to_have_attribute("data-renderer", "web")
@@ -5232,3 +5254,4 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     )
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
     expect(frame.locator("article")).to_contain_text("graphml")
+

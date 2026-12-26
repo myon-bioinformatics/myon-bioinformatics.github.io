@@ -410,6 +410,9 @@ const menu = [...(chrome?.querySelectorAll(':scope > .ui-world-side > details[da
   .find(node => node.querySelector('summary')?.textContent === '📚');
 if (menu) {
   const panel = menu.querySelector('.ui-world-panel');
+  const summary = menu.querySelector('summary');
+  const availableLabels = summary.dataset.labels;
+  const unavailableLabels = JSON.stringify({ja: 'この画面にライブラリはありません', en: 'No library on this page'});
   const binding = new Map();
   const sync = () => {
     for (const [pick, choice] of binding) {
@@ -444,11 +447,18 @@ if (menu) {
         menu.open = false;
       });
     }
-    // Keep the chrome's fixed slot even where a view has no library. Removing
-    // the flex item moves the adjacent locations by an entire button + gap.
+    // Keep the dock's fixed geometry: the unavailable library is a visibly
+    // muted, inert indicator, not an empty slot or an operable menu (#819).
     menu.inert = !binding.size;
-    menu.toggleAttribute("data-library-unavailable", menu.inert);
-    if (menu.inert) menu.open = false;
+    menu.toggleAttribute('data-library-unavailable', menu.inert);
+    summary.dataset.labels = menu.inert ? unavailableLabels : availableLabels;
+    const labels = JSON.parse(summary.dataset.labels);
+    summary.title = labels[document.documentElement.lang] || labels.en;
+    summary.setAttribute('aria-label', summary.title);
+    if (menu.inert) {
+      summary.setAttribute('aria-disabled', 'true');
+      menu.open = false;
+    } else summary.removeAttribute('aria-disabled');
     sync();
   };
   menu.querySelector('summary').addEventListener('click', sync);
@@ -464,7 +474,7 @@ if (menu) {
 LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
     '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
-    '#tools-chrome .ui-world-side [data-library-unavailable]{visibility:hidden;pointer-events:none}'
+    '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
 )
 
@@ -1821,6 +1831,7 @@ def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
     step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time. Each command names its
     book in the manuscript (``book``, one of ``page_books``, in the manuscript's order); a book no command names holds the typos."""
+    import markdown as md
     chat = _chat()
     words = chat.WORDS
     groups = [(label, [name for name, command in chat.COMMANDS.items() if command.book == label])
@@ -1832,7 +1843,8 @@ def chat_books() -> list[dict]:
         examples = [(name, example) for name in names for example in chat.COMMANDS[name].examples] or [('typo', t) for t in chat.TYPOS]
         steps = []
         for i, (name, example) in enumerate(examples):
-            expect = recorded.get(name) or chat.respond(example, index={})
+            # 📝 the reply as it reads once rendered (no raw #, ** or backticks): the board shows text, not Markdown (#809)
+            expect = md.markdown_to_plain_text(recorded.get(name) or chat.respond(example, index={})).strip()
             steps.append({'id': f'{name}-{i}', 'title': f'{chat.COMMANDS[name].icon if name in chat.COMMANDS else "⌨️"} {example.splitlines()[0][:60]}',
                           'command': example, 'expect': expect if len(expect) <= 1000 else expect[:999] + '…'})
         books.append({'label': label, 'runbook': {'key': f'portfolio/chat/{names[0] if names else "typo"}', 'steps': steps}})
@@ -2276,6 +2288,18 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = (page[:target.end()] + design['chooser'] + f'<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>{workspace}</div>\n'
             + page[target.end():])
     escape = lambda value: html.escape(value, quote=True)
+    # 🎨 one colour picker: ⚙️'s このページの色 already sets pswb-theme, so the provider's own テーマ beside the h1 goes (#808)
+    theme = re.search(r'\s*<label class="ui-layout-switch">テーマ <select data-ui-theme-switch>.*?</select></label>', page, re.S)
+    # 🧮 opened on the provider's own 数式の例 (its 📚 library), not on a 2×3 of 欠測 that shows nothing yet (#808)
+    library = re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page, re.S)
+    empty = re.search(r'const DEFAULT_SOURCE = "(\[\[[^"<]*\]\])";', page)
+    if not theme or not library or not empty or page.count(f'spellcheck="false">{empty[1]}</textarea>') != 1:
+        raise ValueError('DRAgoWing header or library changed: cannot assemble simplex-cells')
+    page = page[:theme.start()] + page[theme.end():]
+    first = json.loads(library[1])['formulas']
+    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {json.dumps(first, ensure_ascii=False).replace("<", "\\u003c")};', 1)
+    page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
+    page = page.replace('<option value="formulas">', '<option value="formulas" selected>', 1)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
     page = page.replace('セルの数値・数式から表を作成しヒートマップをプレビュー。',
@@ -2297,6 +2321,8 @@ def simplex_cells_document(page: str, source: str) -> str:
                         '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
                         '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
                         '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
+                        # 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it (#810)
+                        '#paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}'
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
     # may be detached. The shared provider owns the one design preference.

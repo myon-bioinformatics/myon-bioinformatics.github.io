@@ -601,6 +601,12 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         rows = page.locator('.ui-chrome [data-chrome-hosted] [data-chrome-action="labels"]')
         expect(rows).to_have_count(0)
         own = studio.evaluate("document.body.dataset.uiTheme")
+        palette = "()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color]"
+        # 🎨 #808 #809: before ⚙️ picks a colour, the frame already wears the screen's palette (no light page under a dark screen)
+        assert own == page.evaluate("document.body.dataset.uiTheme") and studio.evaluate(palette) == page.evaluate(palette)
+        if width == 1280:   # 🖼 #809: the slide keeps a gutter from the frame's left edge, and nothing scrolls sideways
+            assert studio.locator("#slides-stage").evaluate("el => el.getBoundingClientRect().left") >= 16
+            assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         choice = studio.locator("#workbench-design")
         expect(choice).to_be_visible()
         choice.select_option("compact")
@@ -608,7 +614,6 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         choice.select_option("standard")
         expect(studio.locator("body")).to_have_attribute("data-ui-labels", "emoji")
         page.click('.ui-chrome [data-menu="settings"] > summary')
-        palette = "()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.body).color]"
         for theme in ("purple", "github-like", "modern"):
             page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
             expect(studio.locator("body")).to_have_attribute("data-ui-theme", theme)
@@ -1335,6 +1340,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         page.locator("#model-apply").click()
         expect(status).to_have_text("頂点と三角形を描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
+        expect(page.locator('label[for="model-source"] > #model-format')).to_have_count(1)   # 🏷 #810: the format sits by the box it names
         assert len(toon_sources) == 1
         assert page.locator("#model-view").evaluate(
             "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
@@ -1648,12 +1654,20 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             expect(canvas).to_be_visible()
             expect(root).to_have_attribute("data-ui-design", "standard")
             expect(root.locator(f"#{app}-design-choice")).to_be_hidden()
+            assert root.locator("h1, h2, strong").evaluate_all("es => es.map(e => e.textContent)").count(
+                root.locator("h1").first.inner_text()) == 1                       # 🔢 one title per view (#807)
+            if app == "tetris-board" and width >= 800:                           # 🧱 all of it above the 🚪 footer (#810)
+                assert demo.evaluate("el => el.getBoundingClientRect().bottom") <= page.locator(
+                    "footer.ui-door-foot").evaluate("el => el.getBoundingClientRect().top")
+            if app == "etch-sketch":                                             # 🎨 🫨 📳 in PSWB's red, not a greyed-out look
+                assert demo.locator(".es-btn").evaluate_all("es => es.map(e => getComputedStyle(e).backgroundColor)") == [
+                    "rgb(127, 29, 29)"] * 2
             if app == "pyramid-sort-wave":
                 control = demo.locator("[data-psw-speed]")
                 control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
                 algorithm = demo.locator("[data-psw-algo]")
                 algorithm.select_option(index=algorithm.locator("option").count() - 1)
-                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("Capped cleanly"), timeout=30000)
+                expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("回で打ち切り"), timeout=30000)
                 state = demo.locator("[data-psw-ops]")
                 expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
                 assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops

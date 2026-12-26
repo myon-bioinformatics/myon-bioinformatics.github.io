@@ -70,7 +70,7 @@ WIRING = {
  'pyramid-sort-wave': {'make': 'scripts/sort_wave_lab.py:pyramid_panel'},
  'tetris-board': {'make': 'scripts/sort_wave_lab.py:tetris_panel'},
  'etch-sketch': {'make': 'scripts/sort_wave_lab.py:etch_panel'},
- 'search': {'make': 'scripts/search_tool.py:search_panel'}}
+ 'judgment': {'make': 'scripts/search_tool.py:search_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
 
 
@@ -843,7 +843,6 @@ h2{margin:0 0 .75rem}
 body[data-view-mode="modern"] {
   background: var(--terminal-bg);
   color: var(--terminal-fg);
-  font-family: var(--ui-font-mono, monospace);
 }
 body[data-view-mode="modern"] .site-header {
   border-color: var(--terminal-border);
@@ -921,15 +920,8 @@ body[data-view-mode="modern"] .timeline-item::before {
 }
 body[data-view-mode="modern"] a { color: inherit; }
 
-/* ── XML-like mode ───────────────────────────────────────────────────────── */
-body[data-view-mode="xml-like"] {
-  font-family: var(--ui-font-mono, monospace);
-}
-
 /* ── JSON mode ───────────────────────────────────────────────────────────── */
-body[data-view-mode="json"] {
-  font-family: var(--ui-font-mono, monospace);
-}
+/* Text stays in the body's Meiryo under every mode; only the XML/JSON source lines below are monospace. */
 body[data-view-mode="json"] .container {
   border-left: 3px solid var(--border);
   padding-left: 1rem;
@@ -1022,8 +1014,7 @@ body[data-view-mode="modern"] .section-sub { color: var(--terminal-muted); }
 }
 
 .xml-renderer,
-.json-renderer,
-.markdown-renderer {
+.json-renderer {
   font-family: var(--ui-font-mono, monospace);
 }
 
