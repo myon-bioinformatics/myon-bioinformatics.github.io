@@ -46,11 +46,24 @@ math: NH_3 → NO_2^- → NO_3^-
 | エアレーション流量 | 12 L/min |
 | フン・給餌負荷 | 10 g/日 |
 
-| 代表値 | 値 |
-| --- | --- |
-| 蓄積ゴミ | 0.0 g |
-| 目詰まり率 | 0% |
-| 硝化効率 | 74% |
-| 水質状態 | 良好 |
+```toon
+blocks[3]:
+  - type: stats
+    items[4]:
+      - [2]: 蓄積ゴミ,0.0 g
+      - [2]: 目詰まり率,0%
+      - [2]: 硝化効率,74%
+      - [2]: 水質状態,良好
+  - type: progress
+    id: filter-clogging
+    label: 目詰まり率
+    value: 0
+    maximum: 100
+  - type: progress
+    id: filter-nitrification
+    label: 硝化効率
+    value: 74
+    maximum: 100
+```
 
 エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。

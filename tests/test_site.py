@@ -2133,8 +2133,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     assert rows == [('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)),
-                    ('caption', '0'), ('scene', '0'), ('hypothesis', '0'), ('text-art', '0'),
-                    ('slides', '0'), ('bits', '0'), ('flow', '0')], rows
+                    ('caption', '0'), ('scene', '0'), ('text-art', '0'), ('hypothesis', '0'),
+                    ('flow', '0'), ('bits', '0'), ('slides', '0')], rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
@@ -2298,7 +2298,13 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert 1 <= half <= 12 and items[:half] == items[half:], name         # the board says its items (up to 12) twice (the loop)
         about = [item for item in items[:half] if item not in cards]          # 📝 what this page is: its description, a sentence per item
         assert 1 <= len(about) <= 3 and items[:half] == about + cards[:12 - len(about)], name
-        assert '<ul class="ui-world-rows ui-world-spots"></ul>' in page and 'data-fav' not in page, name   # ☰ this page's own: the script lists it
+        # ☰ The provider owns the hidden favorites menu and its empty-state marker.
+        # No favorite row is pre-populated: look for the exact attribute rather
+        # than rejecting the unrelated official data-fav-empty placeholder.
+        assert '<ul class="ui-world-rows ui-world-spots"></ul>' in page, name
+        assert '<ul class="ui-world-rows ui-world-favs"></ul>' in page, name
+        assert re.search(r'<p\b[^>]*\sdata-fav-empty(?:\s|>)', page), name
+        assert not re.search(r'\sdata-fav(?=[\s=>])', page), name
         assert page.count('data-scroll="top"') == page.count('data-scroll="bottom"') == 1, name            # ⋯ 🔝 🔚
         rows = [(place['href'], place['id']) for place in PAGES.tools_places(prefix)]                      # 🚪 every tool
         assert len(rows) == len({fav for _, fav in rows}) >= len(cards), name

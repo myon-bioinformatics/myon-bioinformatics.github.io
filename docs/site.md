@@ -1577,6 +1577,7 @@ algorithm:
     1,a[mid] = x なら mid を返す,""
     1,a[mid] < x なら lo ← mid + 1、そうでなければ hi ← mid − 1,""
     0,-1 を返す,""
+  caption: 1回比べるたびに、探す範囲が半分になる
 ```
 
 #### `axis`：1本の数直線に区間と目印を並べる
@@ -1586,7 +1587,13 @@ axis:
   title: 室温の目安
   min: 10
   max: 35
-  ticks: 6
+  ticks: 5
+  tick_labels[6]: 10℃,15℃,20℃,25℃,30℃,35℃
+  regions[1]{from,to,label,style,tone}:
+    20,26,快適な帯,dashed,success
+  legend[2]{label,tone}:
+    快適,success
+    暑い,danger
   rows[2]:
     - label: 快適
       segments[1]{from,to,tone}:
@@ -1598,16 +1605,71 @@ axis:
         28,35,danger
 ```
 
+`direction: rtl` で右から左へ進む軸になり、`align` は題と説明の寄せ方です。区間は `style`（実線・破線）、`arrow`（矢印の向き）、`closed_start`・`closed_end`（端を含むか）、`endpoints`（端の印を出すか）で描き分け、目印の `symbol` は `dot`・`ring`・`cross`・`diamond` から選びます。
+
+```toon
+axis:
+  title: 締め切りまでの残り日数
+  min: 0
+  max: 10
+  ticks: 5
+  direction: rtl
+  align: left
+  rows[1]:
+    - label: 作業
+      segments[2]{from,to,style,arrow,tone,closed_start,closed_end,endpoints}:
+        6,10,solid,none,info,true,false,true
+        0,6,dashed,start,warning,true,true,false
+      markers[3]{value,label,symbol,tone}:
+        10,開始,ring,neutral
+        6,いま,diamond,info
+        0,締め切り,cross,danger
+```
+
 #### `bento`：タイルを並べたダッシュボード風の枠
 
 ```toon
 bento:
   title: 今週のふりかえり
+  layout: grid
   columns: 4
-  cards[3]{id,label,tone,col_span,row_span}:
-    done,✅ 完了 12件,success,2,1
-    wip,🔄 進行中 3件,info,1,1
-    risk,⚠️ 遅れ 1件,warning,1,1
+  cards[3]:
+    - id: done
+      label: ✅ 完了 12件
+      tone: success
+      col_span: 2
+      row_span: 1
+    - id: wip
+      label: 🔄 進行中
+      tone: info
+      body:
+        checklist:
+          sections[1]:
+            - heading: 残り
+              items[2]{label,state}:
+                図の差し替え,doing
+                リンクの確認,todo
+    - id: risk
+      label: ⚠️ 遅れ 1件
+      tone: warning
+```
+
+タイルの `body` には `checklist`・`ui-mock`・`bits`・帯の `diagram` を1つ入れられます。`layout: hub` にすると、`center` の図（`terminal`・`tree`・`ui-mock`・帯の `diagram` のどれか）を真ん中に置き、番号つきのカードがそのまわりを囲みます。
+
+```toon
+bento:
+  title: 公開までの道のり
+  layout: hub
+  center:
+    tree:
+      nodes[2]{label,note}:
+        docs/site.md,原稿
+        api/,公開データ
+  cards[4]{id,label,number,tag,tone,done,href}:
+    write,原稿を書く,"1",書く,info,true,""
+    draw,図を描く,"2",描く,accent,true,""
+    check,テストを通す,"3",確かめる,warning,false,""
+    publish,公開する,"4",出す,success,false,https://myon-bioinformatics.github.io/
 ```
 
 #### `bits`：ビット列・バイト列の区切り図
@@ -1630,6 +1692,7 @@ bits:
   spans[2]{from,to,label,tone}:
     1,4,上位ニブル,info
     5,8,下位ニブル,success
+  caption: 16進の1桁が4ビットにあたる
 ```
 
 #### `card-board`：カードを並べた一覧ボード（凡例・バッジつき）
@@ -1652,8 +1715,64 @@ card-board:
       title: ライセンス
       badge: 要対応
       badge_tone: danger
-      lines[1]{text,tone}:
+      lines[2]{text,tone}:
         LICENSE ファイルが未作成,warn
+        MIT か Apache-2.0 から選ぶ,tip
+  caption: 色と印の意味は上の凡例のとおり
+  footer: 要対応が残るあいだは公開しない
+```
+
+`layout: rows` は1件を1行に並べる形です。`table` に比べる軸を書くと、各カードの `facts` が表になります（`scale: ordinal` の列は `scale` に並べた段階から選ぶ）。`groups` は見出しでまとめ、`href` は題をリンクにし、カードの中には帯の `diagram` か `ui-mock` を1つ入れられます。
+
+```toon
+card-board:
+  title: 図の置き方の候補
+  layout: rows
+  numbered: true
+  tags[2]: 案,比較
+  table:
+    title: 比べる軸
+    row_label: 案
+    scale[3]: 低,中,高
+    columns[2]{key,label,scale}:
+      effort,手間,ordinal
+      fit,向く場面,text
+  groups[2]:
+    - label: 流れを見せる
+      ids[1]: strip
+    - label: 画面を見せる
+      ids[1]: mock
+  cards[2]:
+    - id: strip
+      title: 帯の図
+      href: https://github.com/myon-bioinformatics/ascii_artist
+      lines[1]{text,tone}:
+        手順を左から右へ並べる,tip
+      facts:
+        effort: 低
+        fit: 手順の説明
+      diagram:
+        layout: strip
+        nodes[2]{id,label}:
+          a,書く
+          b,出す
+        rows[2]:
+          - [1]: a
+          - [1]: b
+        edges[1]{source,target}:
+          a,b
+    - id: mock
+      title: 画面の絵
+      lines[1]{text,tone}:
+        部品を並べて見せる,plain
+      facts:
+        effort: 中
+        fit: 画面の説明
+      ui-mock:
+        chrome: plain
+        parts[1]:
+          - kind: lines
+            count: 2
 ```
 
 #### `chat-scene`：チャット画面風の会話
@@ -1661,12 +1780,47 @@ card-board:
 ```toon
 chat-scene:
   title: 道案内
-  cast[1]{id,name,icon}:
+  caption: stage を書くと、speaker のほかの人が目立たなくなる
+  stage: dim_others
+  speaker: guide
+  cast[2]{id,name,icon}:
     guide,案内係,🧭
-  messages[3]{who,text}:
-    you,名古屋駅から栄まではどう行けばいい？
-    guide,地下鉄東山線で2駅、約5分です。
-    you,ありがとう！
+    staff,駅員,🚉
+  messages[4]{who,text,side}:
+    you,名古屋駅から栄まではどう行けばいい？,""
+    guide,地下鉄東山線で2駅、約5分です。,""
+    staff,改札は中央コンコースの先です。,right
+    you,ありがとう！,""
+```
+
+`stage` は `dim_others`（薄くする）・`darken_others`（暗くする）・`gray_others`（灰色にする）から選びます。書かなければ全員が同じ濃さです。
+
+#### `checklist`：状態つきの確認リスト（進み具合・リンクつき）
+
+`state` は `done`・`doing`・`todo`・`blocked`・`info` の5つです。`progress: true` で進み具合を出し、`align` で寄せ方（`left`・`center`・`right`）を変え、項目の `url` はリンクになります。
+
+```toon
+checklist:
+  title: 公開前の確認
+  caption: 止まっている項目には理由を書く
+  align: center
+  progress: true
+  sections[2]:
+    - heading: 原稿
+      items[3]:
+        - label: 本文を書く
+          state: done
+        - label: 図を入れる
+          state: doing
+          note: 残り2枚
+        - label: 書き方を確かめる
+          state: info
+          note: 手引きを見る
+          url: https://myon-bioinformatics.github.io/
+    - heading: 公開
+      items[2]{label,state,note}:
+        レビュー,blocked,担当の返事待ち
+        公開する,todo,""
 ```
 
 #### `compare`：2つを左右に並べて比べる
@@ -1677,6 +1831,151 @@ compare:
   sides[2]{label,tone,verdict,body{text}}:
     Before,danger,読みにくい,ボタン配置で時刻を切り替える
     After,success,すっきり,x軸の範囲をドラッグで動かす
+  caption: 操作の数が少ないほうを選ぶ
+```
+
+`body` には文章（`text`）のかわりに、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` の図を1つ入れられます。
+
+```toon
+compare:
+  title: 利用者の割合
+  sides[2]:
+    - label: 導入前
+      tone: neutral
+      body:
+        icon-array:
+          icon: 👤
+          total: 10
+          lit: 3
+    - label: 導入後
+      tone: info
+      verdict: 4人増えた
+      body:
+        icon-array:
+          icon: 👤
+          total: 10
+          lit: 7
+```
+
+#### `diagram`：ノードを線でつなぐ図（文字・カード・帯）
+
+`layout` を書かないか `layered` にすると、文字と罫線だけの図になります。
+
+```toon
+diagram:
+  title: 原稿が届くまで
+  layout: layered
+  nodes[3]{id,label}:
+    md,原稿
+    html,HTML
+    term,ターミナル
+  edges[2]{source,target}:
+    md,html
+    md,term
+```
+
+`layout: adjacency` は「どこからどこへ」の一覧、`charset: ascii` は罫線を半角の記号だけにします（既定は `unicode`）。
+
+```toon
+diagram:
+  title: 原稿が届くまで（一覧）
+  layout: adjacency
+  charset: ascii
+  nodes[3]{id,label}:
+    md,原稿
+    html,HTML
+    term,ターミナル
+  edges[2]{source,target}:
+    md,html
+    md,term
+```
+
+`layout: cards` はカードの図です。`step` は手順の番号、`icon` は絵文字、ノードの `rows` は中に入れるノード（入れ子）で、`density: tiles` にすると中身が小さなタイルになります。`connections` は `lines`（線で結ぶ）か `local`（カードに行き先を書く）、`appearance` は `cards`・`tinted`・`compact` です。線には `label`・`style`（`solid`・`dashed`）・`tone` を付けられます。
+
+```toon
+diagram:
+  title: 記事ができるまで（番号つき）
+  layout: cards
+  connections: local
+  appearance: compact
+  nodes[5]:
+    - id: write
+      label: 書く
+      icon: ✍️
+      step: 1
+    - id: parts
+      label: 部品をそろえる
+      step: 2
+      density: tiles
+      rows[1]:
+        - [2]: fig,table
+    - id: fig
+      label: 図
+      tone: accent
+    - id: table
+      label: 表
+    - id: publish
+      label: 公開する
+      step: 3
+      tone: success
+  rows[3]:
+    - [1]: write
+    - [1]: parts
+    - [1]: publish
+  edges[2]{source,target,label,style,tone}:
+    write,parts,下書き,solid,info
+    parts,publish,確認済み,solid,accent
+  caption: 入れ子にした図と表は、親のカードの中に並ぶ
+```
+
+`layout: strip` は左から右へ進む帯です。`rows` が段で、線は次の段へ進みます。戻る線には `return`（`limit` は繰り返す上限）、段を飛ばす線には `skip` を書きます。`shape` は `decision`（分かれ道）・`barrier`（関門）・`meter`（`value` と `threshold`、`display` の文字つきの目盛り）・`chip`（小さな札）で、`items` は中の短い項目、`active` はいまいる所、`chosen` は選ばれた所です。`boxes` は同じ段のノードを枠で囲みます。表の空のセル（`""`）は、書かなかったのと同じです。
+
+```toon
+diagram:
+  title: レビューの関門
+  layout: strip
+  nodes[5]:
+    - id: draft
+      label: 下書き
+      icon: 📝
+      shape: chip
+      items[2]: 本文,図
+    - id: lint
+      label: 自動チェック
+      shape: barrier
+      active: true
+    - id: score
+      label: 読みやすさ
+      shape: meter
+      value: 72
+      threshold: 60
+      display: 72点
+      tone: success
+    - id: ok
+      label: 通す？
+      shape: decision
+    - id: out
+      label: 公開
+      tone: success
+      chosen: true
+  rows[4]:
+    - [1]: draft
+    - [2]: lint,score
+    - [1]: ok
+    - [1]: out
+  boxes[1]:
+    - label: 機械が見る
+      tone: info
+      members[2]: lint,score
+  edges[7]{source,target,label,style,tone,return,limit,skip}:
+    draft,lint,"","","","","",""
+    draft,score,"","","","","",""
+    lint,ok,"","","","","",""
+    score,ok,"","","","","",""
+    ok,out,はい,solid,success,"","",""
+    ok,draft,いいえ,dashed,warning,true,3,""
+    draft,ok,軽い修正,dashed,"","","",true
+  caption: 点数は見本で、図の側では計算しない
 ```
 
 #### `flow`：入力から手順へ流れるカード
@@ -1684,6 +1983,8 @@ compare:
 ```toon
 flow:
   title: 記事を公開するまで
+  connector: both
+  align: start
   sources_label: 素材
   sources[2]{title,note}:
     原稿,Markdown＋TOON
@@ -1694,11 +1995,14 @@ flow:
     公開,GitHub Pages
 ```
 
+`connector` は手順のあいだの矢印で、`down`（下向きだけ）か `both`（行き来する）です。`align` は文字の寄せ方で、`center` か `start` です。
+
 #### `frames`：前後・段階をコマ送りで見せる
 
 ```toon
 frames:
   title: 作業の前と後
+  caption: 1コマに図を1つ入れる
   frames[2]:
     - label: 着手前
       checklist:
@@ -1716,18 +2020,90 @@ frames:
               図を入れる,done
 ```
 
+コマに入れられる図は `checklist`・`ui-mock` のほかに `diagram`・`grid`・`icon-array`・`sequence`・`terminal`・`bento` です。`tabs: true` でコマをタブで切り替え、`numbered: false` で番号を消します。`note` はコマの説明、`reply` はコマに添える返事、`duration_ms` はコマの長さ（ミリ秒。題の横に出る。書くなら全部のコマに書く）です。
+
+```toon
+frames:
+  title: コマに入れられる図
+  tabs: true
+  numbered: false
+  frames[6]:
+    - label: diagram
+      note: 線でつなぐ
+      duration_ms: 1200
+      diagram:
+        nodes[2]{id,label}:
+          a,書く
+          b,出す
+        edges[1]{source,target}:
+          a,b
+    - label: grid
+      duration_ms: 1200
+      grid:
+        matrix[1]:
+          - [4]: 0,1,1,0
+    - label: icon-array
+      duration_ms: 1200
+      icon-array:
+        icon: ●
+        total: 5
+        lit: 2
+    - label: sequence
+      duration_ms: 1200
+      reply: 開きました
+      sequence:
+        actors[2]{id,label}:
+          a,読む人
+          b,ページ
+        messages[1]{from,to,label}:
+          a,b,開く
+    - label: terminal
+      duration_ms: 1200
+      terminal:
+        command: ls docs
+        status[1]{key,value}:
+          files,"3"
+    - label: bento
+      duration_ms: 1200
+      bento:
+        columns: 2
+        cards[2]{id,label}:
+          a,左
+          b,右
+```
+
 #### `grid`：値ごとに色と文字を割り当てるマス目
 
 ```toon
 grid:
   title: 座席表（#=予約済み）
+  caption: 色と記号は items で決める
+  row_labels[3]: A列,B列,C列
+  column_labels[4]: "1","2","3","4"
   matrix[3]:
     - [4]: 0,1,1,0
     - [4]: 0,0,1,0
     - [4]: 1,0,0,0
-  items[2]{value,char,color}:
-    0,.,"#eeeeee"
-    1,"#","#27865e"
+  items[2]{value,char,color,label,note,glyph}:
+    0,.,"#eeeeee",空き,予約できる,□
+    1,"#","#27865e",予約済み,"",■
+```
+
+`items` のかわりに `colors` でマスごとの色を直接書くこともできます。`show_values: true` で数字を出し、`cell_style` は `square`（すき間のない正方形）か `blocks`（すき間のある角丸のブロック）です。
+
+```toon
+grid:
+  title: 朝と昼の気温（数字つき）
+  cell_style: square
+  show_values: true
+  row_labels[2]: 朝,昼
+  column_labels[3]: 月,火,水
+  matrix[2]:
+    - [3]: 12,14,9
+    - [3]: 19,23,15
+  colors[2]:
+    - [3]: "#dbeafe","#dbeafe","#bfdbfe"
+    - [3]: "#fed7aa","#fdba74","#fed7aa"
 ```
 
 #### `icon-array`：アイコンを並べて割合を見せる
@@ -1739,6 +2115,22 @@ icon-array:
   total: 10
   lit: 3
   label: 利用者
+  caption: 色のついた 👤 が利用者
+```
+
+#### `panel`：図を並べて1つにまとめる
+
+`figures` に図を1〜8個（1件は部品名1つをキーにする）並べます。`columns` は横に並べる数、`formula` は図の下に出す1行の式です。
+
+```toon
+panel:
+  title: 集合の関係を並べる
+  columns: 2
+  formula: A ∩ B ≠ ∅　／　B ⊆ A
+  caption: 面積は件数を表さない
+  figures[2]{"set-relation"{title,a,b,relation}}:
+    交わる,果物,赤いもの,intersects
+    すべて含む,果物,りんご,contains_all
 ```
 
 #### `prompt`：指示文（手順と守ること）をそのまま見せる
@@ -1749,6 +2141,7 @@ prompt:
   target: プルリクエスト
   steps[3]: 差分を読む,テストを実行する,気になる点を箇条書きで返す
   guard: マージはしない
+  caption: そのまま貼って渡せる形にする
 ```
 
 #### `sequence`：登場人物どうしのやりとり（シーケンス図）
@@ -1764,6 +2157,7 @@ sequence:
     user,web,メールアドレスを入力,false
     web,api,確認コードを依頼,false
     api,web,コードを送信済み,true
+  caption: 確認コードが届くまでのやりとり
 ```
 
 #### `set-relation`：2つの集合の関係（包含・交差など）
@@ -1777,12 +2171,63 @@ set-relation:
   caption: りんごは両方に入る
 ```
 
+#### `terminal`：端末の画面（コマンド・記録・状態）
+
+`command` は打ったコマンド、`body` は画面の中の図（`tree`・`checklist`・`sequence`・帯の `diagram` のどれか1つ）、`log` は時刻つきの記録、`status` は下に並ぶ値、`legend` は印の説明、`tabs` は上のタブ（開いているもの1つに `active`）です。`body` のかわりに `frames` を書くと、手で送る画面になります（上の「時間の動きをコマ送りで読む」の見本）。
+
+```toon
+terminal:
+  title: サイトを組み立てる
+  tabs[2]{label,active}:
+    build,true
+    test,false
+  command: python scripts/project_pages.py --stage out
+  body:
+    tree:
+      nodes[2]{label,note}:
+        index.html,入口
+        api/,公開データ
+  log[3]{time,actor,text,tone}:
+    "10:00",build,原稿を読む,info
+    "10:01",build,図を描く,accent
+    "10:02",check,リンク切れ 1件,warning
+  status[2]{key,value,tone}:
+    pages,"3",success
+    errors,"1",danger
+  legend[2]{key,label,tone,mark}:
+    ok,できた,success,✓
+    ng,要確認,warning,!
+  caption: 時刻や件数は見本
+```
+
+#### `tree`：入れ子のリスト（札・色・アイコンつき）
+
+`layout` は `list`（字下げのリスト。書かなければこれ）か `branches`（枝分かれの地図。上の「中心から枝分かれする地図」の見本）です。`tag` は名前の横の小さな札で、`tone` はその札の色です。
+
+```toon
+tree:
+  title: 原稿のフォルダ
+  layout: list
+  caption: 札の色で種類を分ける
+  nodes[2]:
+    - label: docs
+      icon: 📁
+      children[2]{label,tag,tone,note}:
+        site.md,原稿,info,サイト全体
+        ssot.md,方針,warning,編集の決まり
+    - label: api
+      icon: 📁
+      children[1]{label,tag,tone,note}:
+        repos.json,公開,success,リポジトリの一覧
+```
+
 #### `ui-mock`：画面の簡単なモック
 
 ```toon
 ui-mock:
   title: 検索画面の案
   chrome: window
+  theme: light
   window_title: 🔍 さがす
   parts[3]:
     - kind: input
@@ -1794,6 +2239,26 @@ ui-mock:
         クリア,neutral
     - kind: lines
       count: 3
+```
+
+`theme` は `light` か `dark` です。`chrome: note` は付箋で、題の帯も `theme` もありません。`checklist` はチェックの付いた項目、`card` は題と本文のカードで、`tone` で色を変えられます。
+
+```toon
+ui-mock:
+  title: 付箋のメモ
+  chrome: note
+  parts[3]:
+    - kind: text
+      text: 今日やること
+      look: heading
+    - kind: checklist
+      items[2]{text,checked}:
+        原稿を直す,true
+        図を足す,false
+    - kind: card
+      title: 締め切り
+      text: 金曜の17時
+      tone: warning
 ```
 
 よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試すための下書きで、全体が1枚の絵です（押せません）。押せる本物は、下の `blocks` の「絵と本物」の表にあります。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
@@ -2895,9 +3360,7 @@ ui-mock:
     - kind: canvas
       text: 模式的な波形
       tone: accent
-      lines[2]:
-        - "╭─╮    ╭──╮"
-        - "╯ ╰────╯  ╰─"
+      lines[2]: ╭─╮    ╭──╮,╯ ╰────╯  ╰─
     - kind: fab
       icon: ＋
       label: 記録を追加
@@ -2965,7 +3428,12 @@ ui-mock:
 ```toon
 text-art:
   art: banner
-  text: TOON
+  title: 大きな文字
+  text: TOON♪
+  char: "@"
+  spacing: 2
+  fallback: "?"
+  caption: 描けない文字（♪）は fallback の文字になる
 ```
 
 `box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
@@ -2977,9 +3445,14 @@ text-art:
   text: "Markdown + TOON\n書いたとおりに描く"
   style: rounded
   box_title: メモ
+  align: center
+  padding: 2
+  width: 32
+  shadow: true
+  caption: width は外枠の幅、padding は左右の余白、shadow は影
 ```
 
-`table` は罫線の表です。数字も文字として書きます。
+`table` は罫線の表です。数字も文字として書きます。`align` は列ごとの寄せ方（`left`・`right`・`center`）、`padding` はセルの左右の余白です。
 
 ```toon
 text-art:
@@ -2989,6 +3462,10 @@ text-art:
     - [2]: 4月,"12"
     - [2]: 5月,"18"
   style: single
+  align[2]: left,right
+  padding: 2
+  title: 罫線の表
+  caption: 本数は右に寄せる
 ```
 
 図形は `square`（`size`）・`triangle`（`height`）・`diamond`（`half_height`）の3つで、`char` で描く文字を変えられます。
@@ -2996,15 +3473,39 @@ text-art:
 ```toon
 text-art:
   art: diamond
+  title: ひし形
   half_height: 3
+  char: +
+  caption: half_height は上半分の段の数
 ```
 
-`json-tree` は JSON の文字列を木にします。
+```toon
+text-art:
+  art: square
+  title: 正方形
+  size: 3
+  char: "#"
+  caption: size は1辺の文字の数
+```
+
+```toon
+text-art:
+  art: triangle
+  title: 三角形
+  height: 4
+  char: "*"
+  caption: height は段の数
+```
+
+`json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
 text-art:
   art: json-tree
   source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+  charset: ascii
+  title: JSON の木
+  caption: 値の型と並びの番号も出る
 ```
 
 `branch` は1つから分かれて、また1つに集まる道です。`target` を省くと分かれるだけになります。
@@ -3015,6 +3516,9 @@ text-art:
   root: 原稿
   branches[2]: HTML,ターミナル
   target: 読む人
+  charset: unicode
+  title: 分かれ道
+  caption: charset は json-tree と同じ
 ```
 
 #### `diagram-diff`：2つの図の変更点（足した・消した・変えた）
@@ -3999,7 +4503,7 @@ blocks[1]:
             title: 保存できる形
             note: Markdown・Word・HTML などに保存できます。
       - label: 🧭 進む
-        blocks[5]:
+        blocks[6]:
           - type: breadcrumb
             items[2]{label,href}:
               📝 Better than Word,"#better-than-word"
@@ -4007,6 +4511,13 @@ blocks[1]:
           - type: stepper
             steps[3]: 入力,確認,完了
             current: 2
+          - type: stepper
+            label: 原稿から動画へ
+            current: 4
+            steps[3]{label,note}:
+              原稿,Markdown＋TOON で書く
+              コマにする,見出しと図がコマになる
+              書き出す,GIF か WebM
           - type: notice
             tone: warn
             title: 確認
@@ -6484,7 +6995,7 @@ hints[5]{target,title,text}:
 
 # 🪞 セルフ正直工房
 
-このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく表です。既知の不具合・できなかったこと・客観指標も、下の表と公開 JSON です。
+このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく行の一覧と表です。既知の不具合・できなかったこと・客観指標も、下の数値のタイルと公開 JSON です。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
 

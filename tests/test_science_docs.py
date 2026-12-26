@@ -54,8 +54,28 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
             assert re.search(r"^```toon\nmath:", text, re.M), name
         assert "<math" in html, name
         assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table
-        if expect_table:
-            assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2, name
+        if expect_table and "$" in text:                                  # ∑ results with formulas stay a table: its cells draw $...$, a tile's name does not
+            assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2 and not _headline(text)[0], name
+        elif expect_table:                                                # 🧮 conditions: a table; results: stat tiles, written once
+            assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" not in text and html.count("<table") >= 1, name
+            stats, bars = _headline(text)
+            assert len(stats) == 4 and html.count('class="ui-card ui-stat"') == 4 and "language-toon" not in html, name
+            assert html.count("<progress ") == len(bars) and all(stats[label] == f"{value}%" for label, value in bars.items()), name
+            shown = rich_markdown.render_terminal(text, color=False, width=80)
+            assert all(label in shown and value in shown for label, value in stats.items()), name
+
+
+def _headline(text):
+    """🔢 A note's headline results, read from its one ``blocks`` fence with the TOON codec: the ``stats`` tiles (name → value as
+    written) and the ``progress`` bars (label → value out of 100). A bar repeats a tile's percentage, so the two are held equal."""
+    fences = [rich_markdown._toon().parse_toon(body)["blocks"] for body in rich_markdown.TOON_FENCE.findall(text) if body.startswith("blocks[")]
+    if not fences:
+        return {}, {}
+    blocks, = fences
+    (tiles,) = (block["items"] for block in blocks if block["type"] == "stats")
+    bars = [block for block in blocks if block["type"] == "progress"]
+    assert all(type(bar["value"]) is int and bar["maximum"] == 100 for bar in bars)
+    return {name: value for name, value, *_ in tiles}, {bar["label"]: bar["value"] for bar in bars}
 
 
 def _aoi(expression, **given):
@@ -72,7 +92,8 @@ def _as_shown(shown, value):
 
 
 def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> None:
-    """🧮 The notes' printed values and plotted points against Aoi's unit calculation. ``{name}`` is the note's own 条件 cell,
+    """🧮 The notes' printed values and plotted points against Aoi's unit calculation. A key that names a ``stats`` tile is read
+    from that tile (``_headline``), any other is the text before the number. ``{name}`` is the note's own 条件 cell,
     ``{x}`` a plotted point's x, ``{e}`` Napier's number (Aoi has no exponential, so e^(-t/τ) is a rational power of it)."""
     e = "2.718281828459045"
     half = "pi*sqrt(({質量 m (各)})/({ばね定数 k}))"                                       # half a period
@@ -89,9 +110,9 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
             "| 上端飛距離 $x_T$ | ": "sqrt(({初速 v₀})^2-4*({重力加速度 g})*({半径 R}))*sqrt(6*({半径 R})/({重力加速度 g})) -> m",
             "| 飛距離比 $x_T / x_B$ | ": ratio % "{初速 v₀}", "√3 ≈ ": "sqrt(3)",
             "√5gR ≈ ": "sqrt(5*({重力加速度 g})*({半径 R})) -> m/s"}, ratio % "{x} m/s", None),
-        "bottleneck-queue": ({"| 滞留台数 | ": "({流入車両}-{ボトルネック通過上限})*14 s",
-                              "| 通過率 | ": "100*({ボトルネック通過上限})/({流入車両})"}, "({流入車両}-{ボトルネック通過上限})*({x} s)", None),
-        "fluidized-filter": ({"| 硝化効率 | ": "100*7.36/10"}, "7.36*{x}", None),
+        "bottleneck-queue": ({"滞留台数": "({流入車両}-{ボトルネック通過上限})*14 s",
+                              "通過率": "100*({ボトルネック通過上限})/({流入車両})"}, "({流入車両}-{ボトルネック通過上限})*({x} s)", None),
+        "fluidized-filter": ({"硝化効率": "100*7.36/10"}, "7.36*{x}", None),
         "nephron-filtration": ({"残りは": "180 L*(1-99/100) -> L"}, None, None),
         "first-order-relaxation": ({"1/e ≈ ": f"100/{e}", "倍で、約 ": f"100 µC/{e} -> µC", "約 36.8・": f"100 µC*{e}^(-1/2) -> µC",
                                     "・60.7・": f"100 µC*{e}^(-1/4) -> µC"}, None, None),
@@ -103,8 +124,10 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
     for note, (printed, curve, count) in notes.items():
         text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
         cells = {name: value.replace(" 台", "") for name, value in re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", text, re.M)}
+        stats, _ = _headline(text)
         for before, expression in printed.items():
-            shown = re.search(re.escape(before) + r"(\d+(?:\.\d+)?)", text)
+            shown = (re.match(r"(\d+(?:\.\d+)?)", stats[before]) if before in stats
+                     else re.search(re.escape(before) + r"(\d+(?:\.\d+)?)", text))
             assert shown and _as_shown(shown[1], _aoi(expression, **cells)), (note, before)
         if curve:
             chart, = rich_markdown.toon_values(text, "series")
@@ -890,6 +913,7 @@ def test_formulas_inside_sentences_and_cells_are_drawn_and_read_in_the_terminal(
         page = rich_markdown.render_fragment((ROOT / "docs" / name).read_text(encoding="utf-8"), build_time={}, raw_html=True)
         cells = re.sub(r"<math\b.*?</math>", "", "".join(re.findall(r"<td>.*?</td>", page, flags=re.S)), flags=re.S)
         assert not re.search(r"[A-Za-z]_[A-Za-z]", cells), name
+
 
 
 def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():

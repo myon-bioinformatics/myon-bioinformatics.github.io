@@ -456,8 +456,13 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
         if path in tables:
-            # The notes' conditions are fixed Markdown tables, not sliders.
-            assert article.locator("table").count() >= 2, path
+            # The notes' conditions are fixed Markdown tables, not sliders. Results are stat tiles (a blocks fence), except in
+            # the two notes whose results carry formulas: a table cell draws $...$, a tile's name does not.
+            tiled = path in ("docs/bottleneck-queue.md", "docs/fluidized-filter.md")
+            assert article.locator("table").count() >= (1 if tiled else 2), path
+            expect(article.locator(".ui-stats .ui-stat")).to_have_count(4 if tiled else 0)
+            if tiled:
+                expect(article.locator(".ui-stats .ui-stat").first).to_be_visible()
             expect(article.locator("table").first).to_be_visible()
             if path == "docs/fluidized-filter.md":
                 evidence = ROOT / "test-results/rich-markdown"
