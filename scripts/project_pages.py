@@ -410,6 +410,9 @@ const menu = [...(chrome?.querySelectorAll(':scope > .ui-world-side > details[da
   .find(node => node.querySelector('summary')?.textContent === '📚');
 if (menu) {
   const panel = menu.querySelector('.ui-world-panel');
+  const summary = menu.querySelector('summary');
+  const availableLabels = summary.dataset.labels;
+  const unavailableLabels = JSON.stringify({ja: 'この画面にライブラリはありません', en: 'No library on this page'});
   const binding = new Map();
   const sync = () => {
     for (const [pick, choice] of binding) {
@@ -444,10 +447,18 @@ if (menu) {
         menu.open = false;
       });
     }
-    // A view without a library leaves no empty slot: the standard hidden
-    // attribute collapses the dock item (PSWB gives side items no display rule).
-    menu.hidden = !binding.size;
-    if (menu.hidden) menu.open = false;
+    // Keep the dock's fixed geometry: the unavailable library is a visibly
+    // muted, inert indicator, not an empty slot or an operable menu (#819).
+    menu.inert = !binding.size;
+    menu.toggleAttribute('data-library-unavailable', menu.inert);
+    summary.dataset.labels = menu.inert ? unavailableLabels : availableLabels;
+    const labels = JSON.parse(summary.dataset.labels);
+    summary.title = labels[document.documentElement.lang] || labels.en;
+    summary.setAttribute('aria-label', summary.title);
+    if (menu.inert) {
+      summary.setAttribute('aria-disabled', 'true');
+      menu.open = false;
+    } else summary.removeAttribute('aria-disabled');
     sync();
   };
   menu.querySelector('summary').addEventListener('click', sync);
@@ -463,6 +474,7 @@ if (menu) {
 LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
     '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
+    '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
 )
 

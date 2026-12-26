@@ -4539,31 +4539,32 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
     spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
-    # 📚 collapses where a view has no library (#819): the standard hidden attribute takes it out of the dock, so the
-    # next location moves into its place and no empty slot is left. Measured within the sidebar (a mobile board may
-    # wrap its title to a second row); visible neighbours sit exactly one flex gap apart, along the row or the column.
-    dock = """el => {
+    # 📚 remains visibly unavailable, not an unexplained gap. The inert
+    # indicator must not move adjacent operations as the library becomes usable.
+    relative_slots = """el => {
       const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
       const relative = node => {
         const r = node.getBoundingClientRect();
         return [r.x-origin.x, r.y-origin.y, r.width, r.height];
       };
-      const shown = [...side.children].filter(node => node.getClientRects().length);
-      return {gap: parseFloat(getComputedStyle(side).gap), spots: relative(el),
-              icons: shown.map(node => node.querySelector(":scope > summary").textContent),
-              boxes: shown.map(node => relative(node.querySelector(":scope > summary")))};
+      const library = [...side.querySelectorAll("details[data-menu=tool]")].find(
+        node => node.querySelector("summary").textContent === "📚");
+      return {spots: relative(el), library: relative(library.querySelector("summary"))};
     }"""
+    summary = menu.locator('summary')
 
-    def packed(layout):
-        for (x0, y0, w0, h0), (x1, y1, _, _) in zip(layout["boxes"], layout["boxes"][1:]):
-            assert ((y1 == y0 and x1 - (x0 + w0) == layout["gap"]) or (x1 == x0 and y1 - (y0 + h0) == layout["gap"])
-                    or (x1 != x0 and y1 >= y0 + h0)), layout       # 🧲 beside, below, or wrapped to the next row: never a hole
-        return layout
+    def unavailable():
+        expect(menu).to_be_visible()
+        expect(summary).to_have_attribute('aria-disabled', 'true')
+        assert menu.evaluate("el=>el.inert && !el.open")
+        expect(menu.locator('[data-library-source]')).to_have_count(0)
+        assert 0 < summary.evaluate("el=>Number(getComputedStyle(el).opacity)") < 1
+        assert summary.get_attribute('title') in ('この画面にライブラリはありません', 'No library on this page')
 
-    expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.hidden")
-    bare = packed(spots.evaluate(dock))
-    assert "📚" not in bare["icons"]
+    unavailable()
+    box = spots.evaluate(relative_slots)
+    assert box["spots"][2:] == box["library"][2:]
+    assert all(size >= 40 for size in box["library"][2:])
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
                                  ("simulation", "simulation-case", "circuit-0"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
@@ -4573,17 +4574,14 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         choose_library(page, source, choice)
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
-        assert not menu.evaluate("el=>el.hidden")
-        full = packed(spots.evaluate(dock))
-        assert full["icons"] == [*bare["icons"][:2], "📚", *bare["icons"][2:]]
-        library = full["boxes"][2]
-        assert full["spots"] == bare["spots"] and library[2:] == bare["spots"][2:]   # 📚 is one more slot of the same size
-        assert all(size >= 40 for size in library[2:])
+        assert not menu.evaluate("el=>el.inert")
+        assert summary.get_attribute('aria-disabled') is None
+        assert summary.evaluate("el=>getComputedStyle(el).opacity") == '1'
+        assert spots.evaluate(relative_slots) == box
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
-    expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.hidden")
-    assert packed(spots.evaluate(dock)) == bare
+    unavailable()
+    assert spots.evaluate(relative_slots) == box
     expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
 
