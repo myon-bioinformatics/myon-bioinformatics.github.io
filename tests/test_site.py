@@ -71,6 +71,21 @@ def test_every_button_this_site_writes_says_its_type():
     assert not found, found
 
 
+def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
+    """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
+    for name in ('index.html', PAGES.SHELL_PAGE):
+        page = (SITE / name).read_text(encoding='utf-8')
+        assert 'padding-bottom:calc(57px + 1.5rem)' in page and 'scroll-padding-bottom:calc(57px + 1.5rem)' in page, name
+        title = re.search(r'<(h2|p) class="ui-sheet-title" id="tools-chat-sheet-title"[^>]*>', page)
+        assert title and title[1] == 'p' and 'role="heading"' in title[0] and 'aria-level="2"' in title[0], name
+        heads = re.findall(r'<h[12]\b[^>]*>', page)
+        assert heads and 'tools-chat-sheet-title' not in heads[0], name
+        main = page.index('<main')
+        assert page.index('id="tools-chat-sheet"') < main, name   # 💬 PSWB still binds the sheet inside the chrome menu
+    shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    assert 'canonicalToolRoute' in shell and '{"#search":"#judgment"}' in shell
+
+
 def test_every_view_of_the_screen_has_one_h1():
     """🔢 #620: a view this site makes is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
     sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead. A view
