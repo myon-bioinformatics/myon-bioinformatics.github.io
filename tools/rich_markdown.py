@@ -235,6 +235,8 @@ def notation_css(fragment, markdown, typed=False):
     css = ""
     if ALERT_MARK in fragment:
         css += markdown.alert_stylesheet() + ALERT_THEME_CSS
+    if 'class="markdown-cards"' in fragment:   # ▦ :::cards — a row of cards to swap sideways
+        css += markdown.cards_stylesheet()
     if FOOTNOTE_MARK in fragment:
         footnotes = markdown.default_stylesheet()
         # 🦶 from the footnote rules on, however the upstream sheet spaces ``.footnotes {``; a sheet without them adds none
