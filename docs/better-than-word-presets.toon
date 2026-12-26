@@ -10,7 +10,7 @@ presets[10]{path,label}:
   docs/pre-publish-landmines.md,💣 AI開発の公開前チェック 12
   docs/chat-scene-staging.md,💬 会話シーンの演出名
 
-simulations[18]{path,label}:
+simulations[19]{path,label}:
   docs/stacked-spring.md,🌀 重ねた 2 物体の分離と再衝突
   docs/semicircular-rail.md,🎢 半円レールの水平投射・飛距離比
   docs/inverted-pendulum.md,📏 倒立振子の安定化
@@ -29,6 +29,7 @@ simulations[18]{path,label}:
   docs/ac-transmission.md,⚡ 高電圧送電と電力損失
   docs/thin-lens-imaging.md,🔎 薄レンズの実像・虚像と倍率
   docs/arrhenius-ramp.md,🧪 温度変化と一次反応の速度
+  docs/bernoulli-streamline.md,💧 同じ高さの流線と静圧
 
 documentFields:
   licenseType: 免許状の区分

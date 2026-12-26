@@ -872,17 +872,21 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
 
     library = rich_markdown.simulation_library_html()
     cases = {key: source for key, _, source in rich_markdown.simulation_cases()}
-    for key, count in (("thin-lens-imaging", 6), ("arrhenius-ramp", 4)):
+    for key, equations, count in (("thin-lens-imaging", 2, 6), ("arrhenius-ramp", 2, 4),
+                                 ("bernoulli-streamline", 1, 3)):
         assert f'data-library-case="{key}" hidden' in library
         source = cases[key]
         cards = rich_markdown.render_fragment(source, build_time={})
-        assert cards.count('data-equation-review="verified"') == 2
+        assert cards.count('data-equation-review="verified"') == equations
         assert cards.count('data-example="true"') == count
         assert 'data-equation-review="rejected"' not in cards
         assert cards.count('<details class="equation-example" data-example="true">') == count
         terminal = rich_markdown.render_terminal(source, color=False)
         assert "一般証明ではない" in terminal
-        records = rich_markdown.toon_values(source, "checked-equation")
+        records = [rich_markdown._toon_codec().decode(body)["checked-equation"]
+                   for body in rich_markdown.TOON_FENCE.findall(source)
+                   if body.startswith('"checked-equation":')]
+        assert len(records) == equations
         for record in records:
             invalid = deepcopy(record)
             # Change only a claimed result, while retaining dimensions and premise.
@@ -894,10 +898,25 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
             assert 'data-equation-review="rejected"' in invalid_html
             assert "<math" not in invalid_html
 
+    # A wrong but dimensionally valid kinetic coefficient or a density at
+    # the excluded boundary must not be presented as a verified equation.
+    bernoulli, = [rich_markdown._toon_codec().decode(body)["checked-equation"]
+                  for body in rich_markdown.TOON_FENCE.findall(cases["bernoulli-streamline"])
+                  if body.startswith('"checked-equation":')]
+    coefficient = deepcopy(bernoulli)
+    coefficient["equation"] = coefficient["equation"].replace("/2", "")
+    density = deepcopy(bernoulli)
+    density["examples"][-1]["values"]["r"] = "0"
+    for bad in (coefficient, density):
+        rejected = rich_markdown.render_fragment(
+            rich_markdown.toon_fence("checked-equation", bad), build_time={})
+        assert 'data-equation-review="rejected"' in rejected and "<math" not in rejected
+
     studio = unit_studio.unit_panel(ui)["tools/#unit-studio"]
     for label, expr, result in (
         ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m", "3/20"),
         ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K", "298"),
+        ("流線の静圧差", "(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa", "1500"),
     ):
         from html import escape
         assert label in studio and f'data-unit-studio-fill="{escape(expr, quote=True)}"' in studio
