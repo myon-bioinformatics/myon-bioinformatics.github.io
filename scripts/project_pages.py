@@ -2663,6 +2663,69 @@ TOOL_WORLD_RAIL_CSS = """
 """
 
 
+# 🎞️ /tools/ route changes that cannot show the next view at once (#841): a 🪶 deferred view (template[data-src]) is
+# fetched first, and a framed view (📽️ slide-studio) paints only once its frame has loaded. PSWB views.js hides the view
+# that was shown before either is ready, so the dark page and "⏳ 読み込み中" showed meanwhile. Here the view that was shown
+# stays, dimmed and inert (aria-busy), until the next view is ready (ui-chrome-view), and the 📚 menu of the view left closes
+# at once. It runs from <head>: its hashchange listener comes before views.js routes, and notes which .library-picker the
+# chrome had folded before the route unfolds them. views.js takes a hidden joined view out of the document in a microtask;
+# the MutationObserver callback runs before that microtask, while the view still holds its nodes.
+ROUTE_HOLD_CSS = '[data-ui-view][data-route-hold]{opacity:.6}'
+ROUTE_HOLD_JS = r"""
+{
+const views = () => [...document.querySelectorAll('[data-ui-view]')];
+const styles = (view, off) => { for (const s of view.querySelectorAll('style,link[rel~=stylesheet]')) s.disabled = off; };
+let shown = null, hold = null, target = null, folded = [];
+const release = () => {
+  if (!hold) return;
+  const view = hold, next = target;
+  hold = target = null;
+  if (next && next.hidden && next.id === shown) next.hidden = false;   // not a view the route left before it was ready
+  delete view.dataset.routeHold;
+  view.removeAttribute('aria-busy');
+  if (view.id !== shown) {
+    view.hidden = view.inert = true;
+    styles(view, true);
+    // 📚 the hold folded the held view's picker again; a view left unfolds it, or it would come back hidden when views.js
+    // puts the joined view back, and 📚 would skip it ("この画面にライブラリはありません")
+    for (const picker of folded) if (view.contains(picker)) picker.hidden = false;
+  }
+};
+addEventListener('hashchange', () => {
+  folded = [...document.querySelectorAll('[data-ui-view] .library-picker[hidden]')];
+  for (const menu of document.querySelectorAll('[data-ui-chrome] details[data-menu="tool"][open]')) menu.open = false;
+});
+new MutationObserver(() => {
+  if (hold) {
+    if (target.hidden === false && target.querySelector(':scope>[data-ui-view-wait]')) target.hidden = true;
+    return;
+  }
+  const prev = shown && document.getElementById(shown);
+  if (!prev || !prev.hidden || !prev.childNodes.length || prev.querySelector(':scope>template')) return;
+  const loading = document.documentElement.dataset.uiViewLoading;
+  let next = loading ? document.getElementById(loading) : views().find(view => !view.hidden);
+  if (!next || next === prev) return;
+  if (!loading && !next.querySelector('iframe.ui-view-frame:not([data-ready])')) return;
+  hold = prev;
+  target = next;
+  prev.hidden = false;
+  prev.inert = true;
+  styles(prev, false);
+  for (const picker of folded) if (prev.contains(picker)) picker.hidden = true;
+  prev.dataset.routeHold = '';
+  prev.setAttribute('aria-busy', 'true');
+  next.hidden = true;
+}).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['hidden']});
+document.addEventListener('ui-chrome-view', event => {
+  const name = event.detail?.name;
+  if (hold && name === target.id) { shown = name; release(); } else if (!hold) shown = name;
+  else if (name !== hold.id) { shown = name; release(); }
+});
+addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews?.current || null; });
+}
+"""
+
+
 DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 a view heavier than this is fetched when it is first opened, not carried by the screen
 
 
@@ -2759,6 +2822,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                             + json.dumps(aliases, separators=(',', ':')) + '[location.hash];'
                             'if(next)history.replaceState(history.state,"",next)}canonicalToolRoute();'
                             'addEventListener("hashchange",canonicalToolRoute,true)</script></head>', 1)
+    # 🎞️ in <head>, so its hashchange listener runs before PSWB views.js binds the route (#841)
+    page = page.replace('</head>', '<style>' + ROUTE_HOLD_CSS + '</style><script>' + ROUTE_HOLD_JS.strip() + '</script></head>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
     for part in helps:
         page = ui.add_part(page, {'css': part['css'], 'js': part['js']})
