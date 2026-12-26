@@ -908,6 +908,9 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     for kind in ("help", "hint"):
         expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_visible()
     expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)
+    if tool in {"unit-studio", "simulation", "pyramid-sort-wave"}:      # ⚙️ the same 画面デザイン row as the other tools (#808)
+        expect(page.locator(f'.ui-chrome [data-menu="settings"] [data-chrome-choice="{tool}-design"]')).to_have_attribute(
+            "aria-label", "画面デザイン")
     view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if page.locator(f"#{tool} iframe.ui-view-frame").count() else page
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
@@ -1788,6 +1791,24 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).not_to_contain_text("別の質問")
 
 
+def test_judgment_is_canonical_and_old_search_remains_retired(page):
+    """⚖️ The old #search route stays retired; direct and in-page canonical navigation still agree with the selector."""
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'home' && location.hash === '#search'")
+    expect(page.locator("#home")).to_be_visible()
+    assert page.locator("#door-select").input_value() == "../index.html#tools"
+    page.goto("/tools/#judgment")
+    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    expect(page.locator("#judgment")).to_be_visible()
+    page.evaluate("location.hash = '#motion'")
+    page.wait_for_function("uiViews.current === 'motion'")
+    page.evaluate("location.hash = '#judgment'")
+    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    expect(page.locator("#judgment")).to_be_visible()
+    expect(page.locator("#motion")).to_be_hidden()
+    assert page.locator("#door-select").input_value() == "../tools/#judgment"
+    assert page.title() == page.locator("#judgment").get_attribute("data-title")
+
 @pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
@@ -2112,8 +2133,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-text-choice")).to_be_disabled()
     toc = page.locator("#pdf-studio-page-toc button")
     expect(toc).to_have_count(2)
+    toc.nth(1).evaluate("el=>el.scrollIntoView({block:'center'})")   # clear of the fixed 🚪 footer: the click itself scrolls nothing
+    held = page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")
     toc.nth(1).click()
     assert frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top < innerHeight")
+    # 📄 #808: the page button moves the preview's own frame, not the screen around it
+    assert (page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")) == held
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
     expect(fill).to_have_attribute("placeholder", "値を入力")

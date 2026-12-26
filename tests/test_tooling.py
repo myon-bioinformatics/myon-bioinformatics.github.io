@@ -441,6 +441,14 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
     assert 'data-unit-studio-fill="3 kW * 2 h -&gt; kWh" data-unit-studio-run>' in page
     assert '["./python/room.json", "./unit-studio/python.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
+    # ⚙️ 画面デザイン through the shared design presets (the same ⚙️ row as every tool, #808), and a loading line that says what it waits for (#810)
+    rows = ui.chrome_rows_of(page)['settings']
+    assert [(row['label'], row['key'], [o['value'] for o in row['options']]) for row in rows] == [
+        ('画面デザイン', 'unit-studio-design', ['standard', 'reading'])]
+    assert 'data-ui-design-scope="unit-studio" data-ui-design="standard"' in page and 'bindDesignPresets' in page
+    assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'units']
+    booting = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])['words']['booting']
+    assert booting.startswith('⏳ 🐍 ') and 'Pyodide' in booting and len(booting) > len('⏳ 🐍 ') + 8
     sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
     assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'} and set(json.loads(made[studio.SOURCES])) == {'unitcalc.py'}
     assert sources['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')

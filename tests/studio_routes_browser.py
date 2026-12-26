@@ -278,6 +278,18 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         expect(page.locator('[data-library-source="pixel-library"]')).to_have_count(1)
         expect(page.locator('[data-library-source="workbench-design"]')).to_have_count(0)
         choice.select_option("standard")
+        if width > 960:                                  # 📚 #808: the dock's library opens over the slide, not over ↩️ ↪️ beside it
+            library = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator("summary", has_text="📚"))
+            library.locator("> summary").click()
+            panel = library.locator("> .ui-world-panel")
+            expect(panel).to_be_visible()
+            shown = panel.bounding_box()
+            for act in ("undo-2", "undo", "redo", "redo-2"):
+                button = studio.locator(f'[data-act="{act}"]').bounding_box()
+                assert (shown["x"] + shown["width"] <= button["x"] or button["x"] + button["width"] <= shown["x"]
+                        or shown["y"] + shown["height"] <= button["y"] or button["y"] + button["height"] <= shown["y"]), (act, shown, button)
+            library.locator("> summary").click()
+            expect(panel).to_be_hidden()
         # Capture the actual synthetic file change before the native toolbar clears its input.
         # Only metadata is recorded; never log the fixture bytes or the rendered image.
         studio.evaluate("""() => {
@@ -1659,6 +1671,9 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             if app == "tetris-board" and width >= 800:                           # 🧱 all of it above the 🚪 footer (#810)
                 assert demo.evaluate("el => el.getBoundingClientRect().bottom") <= page.locator(
                     "footer.ui-door-foot").evaluate("el => el.getBoundingClientRect().top")
+            if app == "pyramid-sort-wave" and width >= 800:                      # 🎛️ the controls show without scrolling (#810)
+                assert demo.locator(".psw-controls").evaluate("el => el.getBoundingClientRect().bottom") <= page.locator(
+                    "footer.ui-door-foot").evaluate("el => el.getBoundingClientRect().top")
             if app == "etch-sketch":                                             # 🎨 🫨 📳 in PSWB's red, not a greyed-out look
                 assert demo.locator(".es-btn").evaluate_all("es => es.map(e => getComputedStyle(e).backgroundColor)") == [
                     "rgb(127, 29, 29)"] * 2
@@ -1697,7 +1712,8 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 choice.select_option(preset)
                 expect(root).to_have_attribute("data-ui-design", preset)
                 expect(root.locator(f"#{app}-design-choice")).to_have_value(preset)
-                order = ["head", "controls", "stage"] if preset == "compact" and app != "etch-sketch" else ["head", "stage", "controls"]
+                order = (["head", "controls", "stage"] if app == "pyramid-sort-wave" or preset == "compact" and app != "etch-sketch"
+                         else ["head", "stage", "controls"])
                 assert workspace.locator(":scope > [data-ui-design-region]").evaluate_all(
                     "es=>es.map(e=>e.dataset.uiDesignRegion)") == order
                 assert canvas.evaluate("el=>el===window.demoDesignCanvas && el.toDataURL()===window.demoDesignPixels")
@@ -1776,6 +1792,31 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
         target = gif_recorder.gif_targets(folder, [f"etch-sketch-{width}"], run_details=["timestamp"])
         target[f"etch-sketch-{width}"].write_bytes(gif_recorder.encode_gif(cam.shots, width=min(width, 600)))
         assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_chromium, request, width):
+    """⚛️ #808: ⬇️ RCSB 1CRN fills 📄 原本 with the RCSB PDB ID and its official links as soon as the file arrives, also where 3D
+    cannot start (no WebGL here), instead of staying 原本未選択. RCSB is answered by a route: the test reaches no network."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    cif = b"data_1CRN\n#\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\nATOM 1 N\n"
+    with staged_chromium.new_context(viewport={"width": width, "height": 937}) as context:
+        page = context.new_page()
+        errors, fetched = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        page.route("https://files.rcsb.org/**", lambda route: (fetched.append(route.request.url),
+                                                               route.fulfill(status=200, content_type="text/plain", body=cif)))
+        page.goto(f"{origin}/tools/#molecule")
+        source = page.locator("#molecule-official-source")
+        expect(source).to_contain_text("原本未選択")
+        page.locator("#molecule-id").fill("1crn")
+        page.locator("#molecule-fetch").click()
+        expect(source).to_contain_text("RCSB PDB ID 1CRN")
+        expect(page.locator("#molecule-official-links a")).to_have_count(2)
+        expect(page.locator("#molecule-status")).to_contain_text("⚠️")              # 🧊 3D still says it could not start
+        assert fetched == ["https://files.rcsb.org/download/1CRN.cif"] and not errors, (fetched, errors)
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")

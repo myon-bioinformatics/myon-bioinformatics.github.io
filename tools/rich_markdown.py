@@ -1888,7 +1888,9 @@ preview.addEventListener('load', () => {
       const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
       button.textContent=(index+1)+"頁"+(heading?" "+heading:"");
       button.dataset.pdfPage=section.id;
-      button.addEventListener("click",()=>preview.contentDocument?.getElementById(button.dataset.pdfPage)?.scrollIntoView({block:"start"}));
+      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808)
+      button.addEventListener("click",()=>{const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
+        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});});
       li.append(button);return li;
     }));
   }
