@@ -12,18 +12,10 @@ checked-equation:
   condition: 近軸光線と薄レンズ。物体距離は正、焦点距離・像距離は非零で有限。焦点上および逆像距離の絶対値が正規計算器の閾値未満となる条件では有限像を返さない。
   source: "https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/thin_lens_reference.py"
   equation: 1/f=1/a+1/b
-  symbols[3]:
-    - symbol: f
-      label: 焦点距離（収束は正・発散は負）
-      unit: m
-    - symbol: a
-      label: 実物体距離
-      unit: m
-      minimum: "0"
-      exclusive: true
-    - symbol: b
-      label: 像距離（実像は正・虚像は負）
-      unit: m
+  symbols[3]{symbol,label,unit,minimum,exclusive}:
+    f,焦点距離（収束は正・発散は負）,m,null,false
+    a,実物体距離,m,"0",true
+    b,像距離（実像は正・虚像は負）,m,null,false
   examples[3]{label,premise,values{f,a,b}}:
     収束・実像,Aoi PR4I4の検算条件。,"0.1","0.3","0.15"
     収束・虚像,物体が収束レンズの焦点より内側にあると仮定。,"0.2","0.1","-0.2"
@@ -36,18 +28,10 @@ checked-equation:
   condition: 有限の像距離を用いる。物体距離は正。倍率の負は倒立、正は正立を表す。
   source: "https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/thin_lens_reference.py"
   equation: M=-b/a
-  symbols[3]:
-    - symbol: M
-      label: 横倍率
-      unit: "1"
-    - symbol: b
-      label: 像距離
-      unit: m
-    - symbol: a
-      label: 実物体距離
-      unit: m
-      minimum: "0"
-      exclusive: true
+  symbols[3]{symbol,label,unit,minimum,exclusive}:
+    M,横倍率,"1",null,false
+    b,像距離,m,null,false
+    a,実物体距離,m,"0",true
   examples[3]{label,premise,values{M,b,a}}:
     収束・実像,上の実像条件で倒立する。,"-0.5","0.15","0.3"
     収束・虚像,上の収束虚像条件で正立する。,"2","-0.2","0.1"
