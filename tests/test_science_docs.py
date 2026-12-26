@@ -658,7 +658,8 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
                   "待機・球", "思考・前景の紐", "検索・前景の虫眼鏡", "完了・前景の印",
                   "初期値に戻す", "輪つき球"):
         assert label in terminal and label in html
-    assert "BPG\nOYS" in terminal and "アバターの配色候補" in html
+    # 📂 the candidates after the first sit in a fold, which the terminal indents
+    assert "BPG\nOYS" in "\n".join(line.strip() for line in terminal.splitlines()) and "アバターの配色候補" in html
 
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
