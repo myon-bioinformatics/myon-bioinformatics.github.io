@@ -4539,17 +4539,20 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
     spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
-    # 📚 collapses where a view has no library (#819): the standard hidden attribute takes it out of the dock, so the
-    # next location moves into its place and no empty slot is left. Measured within the sidebar (a mobile board may
-    # wrap its title to a second row); visible neighbours sit exactly one flex gap apart, along the row or the column.
+    # 📚 leaves no hole between the dock's icons where a view has no library (#819), and 🗒️ keeps its place across
+    # views: the fixed right dock (1280) drops the slot and keeps its upper icons still; the header row (320) leads
+    # with 📚, so an unused 📚 is the row's leading edge. Measured within the sidebar (a mobile board may wrap its
+    # title to a second row); shown neighbours sit exactly one flex gap apart, along the row or down the column.
     dock = """el => {
       const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
       const relative = node => {
         const r = node.getBoundingClientRect();
         return [r.x-origin.x, r.y-origin.y, r.width, r.height];
       };
-      const shown = [...side.children].filter(node => node.getClientRects().length);
-      return {gap: parseFloat(getComputedStyle(side).gap), spots: relative(el),
+      const shown = [...side.children].filter(node => node.checkVisibility({visibilityProperty: true}))
+        .sort((a, b) => getComputedStyle(a).order - getComputedStyle(b).order);
+      const fixed = getComputedStyle(side).position === "fixed", spot = el.getBoundingClientRect();
+      return {gap: parseFloat(getComputedStyle(side).gap), spots: relative(el), fixed, at: fixed ? [spot.x, spot.y] : null,
               icons: shown.map(node => node.querySelector(":scope > summary").textContent),
               boxes: shown.map(node => relative(node.querySelector(":scope > summary")))};
     }"""
@@ -4563,7 +4566,7 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     expect(menu).to_be_hidden()
     assert menu.evaluate("el=>el.hidden")
     bare = packed(spots.evaluate(dock))
-    assert "📚" not in bare["icons"]
+    assert "📚" not in bare["icons"] and bare["icons"][0] == "🗒️" and bare["fixed"] == (width > 960)
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
                                  ("simulation", "simulation-case", "circuit-0"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
@@ -4575,10 +4578,11 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         expect(menu.locator("[data-library-source]")).to_have_count(1)
         assert not menu.evaluate("el=>el.hidden")
         full = packed(spots.evaluate(dock))
-        assert full["icons"] == [*bare["icons"][:2], "📚", *bare["icons"][2:]]
-        library = full["boxes"][2]
-        assert full["spots"] == bare["spots"] and library[2:] == bare["spots"][2:]   # 📚 is one more slot of the same size
-        assert all(size >= 40 for size in library[2:])
+        slot = 2 if bare["fixed"] else 0                     # 🖥️ after 🗒️ 💬 in the right dock · 📱 leading the header row
+        assert full["icons"] == [*bare["icons"][:slot], "📚", *bare["icons"][slot:]]
+        library = full["boxes"][slot]
+        assert full["spots"] == bare["spots"] and full["at"] == bare["at"]   # 🗒️ stays put on the page
+        assert library[2:] == bare["spots"][2:] and all(size >= 40 for size in library[2:])   # 📚 is one more slot of the same size
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
     expect(menu).to_be_hidden()
@@ -5256,4 +5260,5 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     )
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
     expect(frame.locator("article")).to_contain_text("graphml")
+
 

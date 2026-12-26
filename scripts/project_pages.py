@@ -444,8 +444,8 @@ if (menu) {
         menu.open = false;
       });
     }
-    // A view without a library leaves no empty slot: the standard hidden
-    // attribute collapses the dock item (PSWB gives side items no display rule).
+    // A view without a library hides 📚 with the standard hidden attribute;
+    // LIBRARY_CHROME_CSS says how each dock layout closes up around it.
     menu.hidden = !binding.size;
     if (menu.hidden) menu.open = false;
     sync();
@@ -460,9 +460,17 @@ if (menu) {
   adopt(view?.querySelector('iframe.ui-view-frame')?.contentDocument || view);
 }
 """
+# 📚 without a library leaves no hole between the dock's icons, and 🗒️ 💬 … stay where they were across views:
+# 🖥️ the fixed right dock (PSWB: wider than 960px, centred) drops the slot and shifts up by half a slot (48px + gap 8px)
+# so the icons above keep their place; 📱 in the header row (right-aligned, wrapping) 📚 leads the row, so its unused
+# space is the row's leading edge, never a gap between icons.
 LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
     '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
+    '@media not all and (max-width:960px){#tools-chrome .ui-world-side:has(>details[data-menu="tool"][hidden])'
+    '{transform:translateY(calc(-50% - (48px + 8px) / 2))}}'
+    '@media (max-width:960px){#tools-chrome .ui-world-side>details[data-menu="tool"]{order:-1}'
+    '#tools-chrome .ui-world-side>details[data-menu="tool"][hidden]{display:block;visibility:hidden}}'
     '.library-picker[hidden]{display:none!important}'
 )
 
