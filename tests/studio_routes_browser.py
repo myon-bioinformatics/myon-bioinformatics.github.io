@@ -353,7 +353,7 @@ def test_workbench_design_switch_preserves_live_deck_and_native_io(browser, stud
         studio.evaluate("""() => { window.designNodes = ["slides-stage", "slides-grid", "slides-edit", "grid"].map(id => document.getElementById(id)); }""")
         for preset, labels, gap, first in (
             ("compact", "words", "8px", "status"), ("cards", "words", "16px", "library"),
-            ("standard", "emoji", "16px", "library"),
+            ("standard", "words", "16px", "library"),
         ):
             choice.select_option(preset)
             expect(studio.locator("body")).to_have_attribute("data-ui-design", preset)
@@ -624,7 +624,9 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         choice.select_option("compact")
         expect(studio.locator("body")).to_have_attribute("data-ui-labels", "words")
         choice.select_option("standard")
-        expect(studio.locator("body")).to_have_attribute("data-ui-labels", "emoji")
+        expect(studio.locator("body")).to_have_attribute("data-ui-labels", "words")
+        assert studio.locator('[data-act="text"]').get_attribute("data-ui-word") == "文字"
+        assert "文字" in studio.locator('[data-act="text"]').evaluate("el => getComputedStyle(el, '::after').content")
         page.click('.ui-chrome [data-menu="settings"] > summary')
         for theme in ("purple", "github-like", "modern"):
             page.select_option(".ui-chrome [data-ui-theme-switch]", theme)

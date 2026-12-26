@@ -254,6 +254,12 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
+    # 🧮 #809: the italic identifier stays a drawn glyph, not a missing-font box.
+    glyph = toon_math.locator("mi").evaluate("""e => {
+      const box = e.getBoundingClientRect();
+      return {w: box.width, h: box.height, font: getComputedStyle(e).fontFamily, text: e.textContent};
+    }""")
+    assert glyph["text"] == "x" and glyph["w"] >= 6 and glyph["h"] >= 6, glyph
     for fence in ("latex", "python"):
         assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
     if summoned:
