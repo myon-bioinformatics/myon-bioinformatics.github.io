@@ -541,6 +541,39 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         expect(studio.locator("#mask")).to_have_value("diamond")
         assert studio.locator("#grid").evaluate("el => el.toDataURL()") != triangle
         studio.locator("#generate").click()  # the existing manual control remains usable
+        # Native JSON save/reopen preserves procedural_mask, but the reopened
+        # work must be protected when the host's shared library chooses a shape.
+        grid = studio.evaluate("IronmateWorkbench.grid")
+        data = _download(page, studio.locator("#grid-json"))
+        assert json.loads(data) == grid
+        assert grid["resampling"] == "procedural_mask"
+        studio.locator("#grid-file").set_input_files({
+            "name": "ironmate-grid.json", "mimeType": "application/json", "buffer": data,
+        })
+        expect(studio.locator("#pixel-status")).to_have_text("グリッドJSONを読み込みました。")
+        assert studio.evaluate("IronmateWorkbench.grid") == grid
+        decisions, dialogs = [False, True], []
+
+        def answer(dialog):
+            dialogs.append(dialog.type)
+            if decisions and decisions.pop(0):
+                dialog.accept()
+            else:
+                dialog.dismiss()
+
+        page.on("dialog", answer)
+        choose_library(page, "pixel-library", "triangle")
+        assert dialogs == ["confirm"]
+        assert studio.evaluate("IronmateWorkbench.grid") == grid
+        expect(picker).to_have_value("diamond")
+        choose_library(page, "pixel-library", "triangle")
+        studio.wait_for_function("() => IronmateWorkbench.grid.mask === 'triangle'")
+        assert dialogs == ["confirm", "confirm"] and not decisions
+        studio.locator("#undo-grid").click()
+        studio.wait_for_function("() => IronmateWorkbench.grid.mask === 'diamond'")
+        assert studio.evaluate("IronmateWorkbench.grid") == grid
+        assert studio.evaluate("IronmateWorkbench.edited")
+        page.remove_listener("dialog", answer)
         before = studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
         studio.locator("#place-grid").click()
         studio.wait_for_function(
