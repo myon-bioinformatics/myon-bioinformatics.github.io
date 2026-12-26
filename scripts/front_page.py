@@ -218,13 +218,13 @@ def _a(text) -> str:
 
 
 def _link(url: str, text: str | None = None) -> str:
-    from pswlib import html as h
+    from ironlib import html_structure as h
     return h.tag('a', url if text is None else text,
                  attrs={'href': url, 'target': '_blank', 'rel': 'noopener noreferrer'})
 
 
 def _xml(indent: int, *parts: str, empty: bool = False) -> str:
-    from pswlib import html as h
+    from ironlib import html_structure as h
     return h.tag('div', h.trusted_html(''.join(parts)),
                  attrs={'class': 'xml-line', 'style': f'--indent: {indent}', 'data-empty': empty})
 
@@ -319,7 +319,7 @@ def project_card_labels(written: dict, projects: list[dict]) -> dict[str, str]:
 
 def views_html(profile: dict) -> str:
     """The profile in every notation, as inert ``<template>`` elements the page script mounts (``tpl-profile-<notation>``)."""
-    from pswlib import html as h
+    from ironlib import html_structure as h
     return ''.join(h.tag('template', h.trusted_html(profile_html(profile, notation)),
                          attrs={'id': f'tpl-profile-{notation}', 'data-class': NOTATION_CLASS[notation]}) + '\n'
                    for notation in dict.fromkeys(MODES.values()))
@@ -682,7 +682,7 @@ def project_filters(projects):
 
 def repository_details(projects, demos):
     """Keep the original repository facts and GIF destinations in disclosures, not a second card shelf."""
-    from pswlib import html as h
+    from ironlib import html_structure as h
     by_name = {p['name']: p for p in projects}
     # Repository descriptions and evidence captions are verbatim source records,
     # not interface labels. Identify their original language as for documents_html.

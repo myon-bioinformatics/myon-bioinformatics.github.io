@@ -226,7 +226,8 @@ def python_sources(root: Path) -> dict[str, str]:
     from importlib.resources import files
     sources = {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
                **{f"pswlib/{name}": files("pswlib").joinpath(name).read_text(encoding="utf-8")
-                  for name in ("__init__.py", "html.py", "element_appearance.py")},   # 🎨 PSWB's appearance, for song_toon
+                  for name in ("__init__.py", "element_appearance.py")},   # 🎨 PSWB's appearance, for song_toon
+               "ironlib/html_structure.py": files("ironlib").joinpath("html_structure.py").read_text(encoding="utf-8"),
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
                   for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
