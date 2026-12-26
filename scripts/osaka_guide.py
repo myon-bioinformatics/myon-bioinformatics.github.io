@@ -176,9 +176,10 @@ def markdown(graph):
                 value = nodes["claim/"+cid]["value"]
                 prefix = {None: "確認してください　", False: "前提未達　", True: "実行可能　"}[value]
                 parts.append(prefix + status(cid))
-            for cid in links.get((uid.removeprefix("task/"), "completed_when"), []):
-                parts.append("完了条件　"+status(cid))
-            lines.append(f'- **{n["name"]}**　'+"　".join(parts))
+            goals = links.get((uid.removeprefix("task/"), "completed_when"), [])
+            parts += ["完了条件　"+status(cid) for cid in goals]
+            box = f'[{"x" if all(nodes["claim/"+cid]["value"] for cid in goals) else " "}] ' if goals else ""   # ☑ a task list: ticked by --observations
+            lines.append(f'- {box}**{n["name"]}**　'+"　".join(parts))
     if graph["diagnostics"]:
         lines.extend(["", heading("診断", 2).rstrip(), "", *("- "+m for m in graph["diagnostics"])])
     return "\n".join(lines)+"\n"

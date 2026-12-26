@@ -1,5 +1,6 @@
 """Generate the all-world guide and its graph with the Portfolio pages dependencies."""
 import argparse
+from html import escape
 from pathlib import Path
 
 import world
@@ -150,14 +151,15 @@ def render(graph):
         return children.get((n["id"], relation), [])
 
     lines = [heading(ns["guide"]["name"]).rstrip(), "",
-             "ワールド画面の 📍 から各入口へ。🛗 でフロアを切り替えます。", ""]
+             "ワールド画面の 📍 から各入口へ。🛗 でフロアを切り替えます。▶ を押すとフロアの中身が開きます。", ""]
     for n in related(ns["guide"], "explains"):
         if n["type"] != "Guide":
             continue
         lines.extend([heading(n["name"], 2).rstrip(), ""])
         for area in related(n, "contains"):
-            lines.extend([heading(area["name"], 3).rstrip(), ""])
-            for task in related(area, "offers"):
+            offers, more = related(area, "offers"), related(area, "see_also")   # 🪗 a floor is folded, native in GitHub's Markdown too
+            lines.extend(["<details>", f'<summary>{escape(area["name"])}（{len(offers) + len(more)}）</summary>', ""])
+            for task in offers:
                 text = task["name"]
                 if "tx" in task:
                     text += f'（{task["tx"]}, {task["ty"]} マス）'
@@ -173,9 +175,8 @@ def render(graph):
                 for guard in related(task, "guarded_by"):
                     text += "　前提 "+guard["name"]
                 lines.append("- "+text)
-            for more in related(area, "see_also"):
-                lines.append(f'- [{more["name"]}]({more["markdown"]})')
-            lines.append("")
+            lines.extend(f'- [{guide["name"]}]({guide["markdown"]})' for guide in more)
+            lines.extend(["", "</details>", ""])
         for task in related(n, "offers"):
             guards = related(task, "guarded_by")
             condition = related(task, "completed_when")
