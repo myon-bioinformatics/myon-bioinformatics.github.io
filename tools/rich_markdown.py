@@ -2279,7 +2279,7 @@ def pdf_panel(ui):
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
-                         id="pdf-studio-case")
+                         id="pdf-studio-case", library=app_data(manuscript, "pdf-studio").get("library"))
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
         + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
@@ -2434,8 +2434,9 @@ def panel(ui):
     note_paths = {page_key(path): path for path, _ in entries}
     if len(note_paths) != len(entries):
         raise ValueError("📚 document keys must be unique")
+    library = app_data(read(f"{SITE}#{TOOL}"), TOOL).get("library")   # 🔰 its first row (📗 the handbook) is what opens
     picker = library_picker(ui, [(page_key(path), label) for path, label in entries], id="rich-markdown-case",
-                            selected=page_key(SOURCE))
+                            selected=page_key(SOURCE), library=library)
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
@@ -3075,12 +3076,39 @@ def _without_note_title(markup):
     return re.sub(r"<h1(\b[^>]*)>", r"<h2\1>", markup).replace("</h1>", "</h2>")
 
 
-def library_picker(ui, options, *, id, selected=None):
+def library_picker(ui, options, *, id, selected=None, library=None):
     """📚 A subpage's samples, picked at its top: PySaiyanWeBoo's labeled native pull-down (``ui.select``) under one label,
     the same in 📝 Better than Word, 📄 PDF工房, 🪄 シミュレーション工房 and ⚛️ 分子ビューア (``LIBRARY_PICKER_CSS``).
     Choices that are elements of the page (``data-library-of`` its id, ``data-library-case`` the value) are switched by
-    ``LIBRARY_PICKER_JS``, one shown at a time; a page that opens a choice its own way listens to the pull-down's change."""
-    return '<p class="library-picker">' + ui.select(tuple(options), id=id, label="📚 ライブラリから選択", selected=selected) + "</p>"
+    ``LIBRARY_PICKER_JS``, one shown at a time; a page that opens a choice its own way listens to the pull-down's change.
+    ``library`` is the app fence's ``library[n]{case,note}`` (``library_marked``): its first row is the one opened."""
+    picker = '<p class="library-picker">' + ui.select(tuple(options), id=id, label="📚 ライブラリから選択", selected=selected) + "</p>"
+    return library_marked(picker, library, id=id) if library is not None else picker
+
+
+def library_marked(markup, library, *, id):
+    """🔰 An app fence's ``library[n]{case,note}`` on the ``<select id>`` in ``markup``, as HTML's own option attributes: the
+    first row's case is the default (``selected``, what the page opens) and each note is its option's ``title`` (the 📚 list
+    shows it under the name). A note for a sample the page does not have waits unused, and a page whose samples the rows
+    do not name keeps its own default (tests/test_site.py checks every studio's samples are noted)."""
+    if not isinstance(library, list) or not library or not all(isinstance(row, dict) and {"case", "note"} <= set(row) for row in library):
+        raise ValueError(f"📚 {id}: library[n]{{case,note}} rows, the first one opened")
+    notes = {str(row["case"]): str(row["note"]).strip() for row in library}
+    found = re.search(rf'<select\b[^>]*\bid="{re.escape(id)}"[^>]*>(.*?)</select>', markup, re.S)
+    if not found or len(notes) != len(library) or not all(notes.values()):
+        raise ValueError(f"📚 {id}: one select and one note per case")
+    values = [html.unescape(value) for value in re.findall(r'<option value="([^"]*)"', found[1])]
+    default = str(library[0]["case"])
+    if default not in values:
+        return markup
+
+    def option(match):
+        value = html.unescape(match[1])
+        note = f' title="{html.escape(notes[value], quote=True)}"' if value in notes else ""
+        return f'<option value="{match[1]}"{" selected" if value == default else ""}{note}>'
+
+    options = re.sub(r'<option value="([^"]*)"(?: selected)?(?: title="[^"]*")?>', option, found[1])
+    return markup[:found.start(1)] + options + markup[found.end(1):]
 
 
 LIBRARY_PICKER_CSS = (".library-picker select{max-width:100%}"   # 📄 PDF工房's look: the label and the pull-down side by side

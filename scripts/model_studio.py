@@ -226,7 +226,7 @@ def model_panel(ui):
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
     values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
-                                              id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
+                                              id="model-case", library=rich.app_data(manuscript, "model-studio").get("library"))   # 📚 as 📄 PDF工房's, at the top of the page
     preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>

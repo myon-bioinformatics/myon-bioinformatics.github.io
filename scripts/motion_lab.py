@@ -1263,7 +1263,11 @@ def motion_document(ui) -> str:
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
     gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
-    picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
+    library = _RM.app_data(manuscript, "motion").get("library")   # 🔰 the first row is the example the 📝 原稿 opens with
+    if library and str(library[0]["case"]) != "0":
+        raise ValueError("🎬 the opened example is the first, the one drawn at build")
+    picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case",
+                                library=library) if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
