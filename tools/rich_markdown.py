@@ -1965,7 +1965,7 @@ def pdf_geometry_case(data):
     w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
     toon = _toon().dump_toon(data)
     title = data["label"] + f'・全{len(pages)}頁の枠線'
-    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。"
+    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。この様式は東京都版の複製で、他県では書式が異なります。"
     if text_rows:
         note += " 第1頁の横書き印刷文字は原本の文字レイヤー由来（代替フォントあり）。回転文字・第2頁の文字は未収録です。"
     else:
@@ -2050,6 +2050,7 @@ const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySele
 const geometryCase = () => config.geometries.find(item => item.id === picker.value);
 const selected = () => geometryCase() || config;
 const textPanel = panel.querySelector('#pdf-studio-text'), textVisible = panel.querySelector('#pdf-studio-text-visible');
+const viewFrames = panel.querySelector('#pdf-studio-view-frames');
 const textChoice = panel.querySelector('#pdf-studio-text-choice'), textValue = panel.querySelector('#pdf-studio-text-value');
 const mode = panel.querySelector("#pdf-studio-mode"), unlock = panel.querySelector("#pdf-studio-text-unlock");
 const valuePanels = [...panel.querySelectorAll("[data-pdf-value-case]")];
@@ -2131,13 +2132,13 @@ const update = () => {
   preview.srcdoc = projection(false);
 };
 textChoice.addEventListener("change",()=>{++editRevision;readText();});
-textVisible.addEventListener("change",()=>{++editRevision;update();});
+for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;update();});
 unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
   form.addEventListener("submit",event=>event.preventDefault());
-  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);});
-  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);},0);});
+  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
+  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);status.textContent="";},0);});
 }
 textValue.addEventListener("input",()=>{
   const row=currentText(),item=geometryCase();
@@ -2280,6 +2281,7 @@ def pdf_panel(ui):
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case", library=app_data(manuscript, "pdf-studio").get("library"))
+        + '<p class="ui-studio-lead">この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。</p>'
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
         + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
@@ -2289,7 +2291,10 @@ def pdf_panel(ui):
     form = (
         document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
-        + ui.switch_html("枠＋様式（項目名付き）", id="pdf-studio-text-visible", checked=True) + '</div>'
+        + '<div role="radiogroup" aria-label="表示">'
+        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
+        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
+        + '</div></div>'
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
@@ -2342,6 +2347,8 @@ def pdf_panel(ui):
                               ".ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
                               ".ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
+                              "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
+                              "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
@@ -3011,7 +3018,9 @@ def help_parts(ui, text, key):
             if shared_mock_css:
                 fragment = fragment.replace(embedded, "")
             sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
-            sheet["css"] += studio_css(fragment) + shared_mock_css
+            from pswlib import render_market as market
+            # 🎨 the manual is a rendered fragment like the page around it: its alerts, footnotes, badges and captioned figures bring their styles (#867)
+            sheet["css"] += market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + studio_css(fragment) + shared_mock_css
             parts.append(sheet)
         else:
             fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)

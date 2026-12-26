@@ -160,7 +160,8 @@ SITE_CHECKS = (('robots', 'robots.txt がある', 'robots.txt'), ('sitemap', 'si
 
 def measure(files) -> dict:
     """⚖️ ``files`` (published path → bytes) as numbers: each HTML page's weight and checks, bytes by kind of file, site checks.
-    An .html file with no ``<html>`` is a piece some page fetches: it counts in the weight by kind and is not checked as a page."""
+    An .html file with no ``<html>`` is a piece some page fetches, and ``404.html`` is the error page: both count in the weight by kind
+    and are not checked as pages."""
     pages, kinds = [], Counter()
     for path in sorted(files):
         data = files[path]
@@ -168,7 +169,7 @@ def measure(files) -> dict:
         if not path.endswith('.html'):
             continue
         read = _Read(data.decode('utf-8'))
-        if not read.whole:                                     # 🧩 a piece a page fetches (no <html> of its own): weight, not a page
+        if not read.whole or path == '404.html':               # 🧩 a piece a page fetches (no <html> of its own), 🧭 the error page nobody is sent to: weight, not a page
             continue
         pages.append({
             'path': path, 'bytes': len(data), 'gzip': len(gzip.compress(data, mtime=0)), 'script': read.script, 'style': read.style,
