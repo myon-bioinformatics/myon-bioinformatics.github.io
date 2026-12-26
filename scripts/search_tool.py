@@ -11,14 +11,6 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#judgment'
 from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich Markdown, one per process (#622)
-_WORDS = (
-    'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
-    'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
-    'concepts', 'concept_input', 'concept_candidates', 'concept_selected', 'concept_idle',
-    'material_read', 'material_pending', 'material_failed',
-    'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
-    'evidence_failed', 'evidence_empty', 'evidence_limit', 'evidence_lead', 'evidence_match', 'evidence_concept',
-)
 
 
 def _https(url):
@@ -31,7 +23,7 @@ def manuscript(text):
     title, words, _ = _rich.app_words(text, 'judgment')
     data = _rich.app_data(text, 'judgment')
     vlm, pdf, judge = data.get('vlm'), data.get('pdf'), data.get('judge')
-    if (set(words) != set(_WORDS) or set(data) != {'words', 'vlm', 'pdf', 'judge', 'layout', 'design'}
+    if (set(data) != {'words', 'vlm', 'pdf', 'judge', 'layout', 'design'}
             or not isinstance(vlm, dict) or set(vlm) != {'runtime', 'weights', 'mmproj', 'quant', 'prompt', 'pdf_prompt'}
             or vlm.get('quant') != 'Q8_0' or not all(isinstance(vlm[key], str) and vlm[key] for key in vlm)
             or not all(_https(vlm[key]) for key in ('runtime', 'weights', 'mmproj'))

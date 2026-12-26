@@ -1583,6 +1583,9 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert set(words['words']) >= {'title', 'pins', 'share_text'}
+    judgment = PAGES.load_module('search_tool', 'scripts/search_tool.py')   # ⚖️ its script says only what its manuscript words
+    assert set(re.findall(r'cfg\.words\.(\w+)', judgment.SEARCH_JS)) | {'keep', 'strike', 'drop'} <= set(judgment.WORDS)
+    assert rich.app_words('# t\n\n```toon\napp: x\nwords:\n  a: b\n```\n', 'x')[1] == {'noscript': 'この工房には JavaScript が必要です。', 'a': 'b'}
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
     assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place

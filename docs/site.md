@@ -4734,9 +4734,7 @@ places[8]{id,label,lat,lon}:
   kyoto-station,京都駅,34.985849,135.758767
   osaka-station,大阪駅,34.702485,135.495951
   hakata-station,博多駅,33.589728,130.420727
-tokyo:
-  link: この地点の地図URL・座標ピン留め
-  noscript: 座標の入力・ピン留めにはJavaScriptが必要です。
+tokyo: この地点の地図URL・座標ピン留め
 ```
 
 代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。範囲 URL は地図に見せる広さの指定で、地図の上に円や四角を描くものではありません。🗼 パラレル東京の各地点からも、その場所の座標でこの地図を開けます。
@@ -5038,7 +5036,6 @@ design[2]{id,label,labels,table-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   wide,表優先（文字・全幅）,words,8px
 words:
-  description: セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells: 🧮 セル（数値・= で始まる式を直接書ける）
   data: データ入力と配色
   preview: ヒートマップ・統計
@@ -5128,7 +5125,6 @@ words:
   unknown: （表にない）
   booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
-  noscript: この計算には JavaScript が必要です。
 examples[10]{label,premise,expression,expect}:
   電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
   平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
@@ -5185,7 +5181,6 @@ design[3]{id,label,labels,model-gap,model-source}:
   editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,0.75rem,0.65fr
 words:
-  design: 画面デザイン
   preview: 立体プレビュー
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新
@@ -5203,7 +5198,6 @@ words:
   editable: TOON・JSON の編集・保存は引き続きできます。
   too_large: 256 KiB 以下の TOON または JSON を開いてください。
   toon_unavailable: TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
-  noscript: 3Dプレビューには JavaScript が必要です。
 ```
 
 ## ❓ 使い方
@@ -5423,7 +5417,6 @@ words:
   gif_io: GIF・画像を追加
   hold: 既定の長さ
   clips: 映像クリップ
-  noscript: ▶ と 💾 には JavaScript が必要です。
   captions: 表示
   timeline: 動画タイムライン
   no_timeline: "タイムラインを表示できません: "
@@ -5662,7 +5655,6 @@ words:
   time: ⏱️ 時刻
   gif: 💾 GIF
   play: 🔊 鳴らす
-  noscript: 動くシミュレーションには JavaScript が必要です。
   quiz: 📝 クイズ
   quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
   quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
@@ -6017,7 +6009,6 @@ words:
   spectrum: {id} のスペクトル（Hz と dB）
   open: 🎧 試聴する
   intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
-  noscript: ▶ の再生には JavaScript が必要です。
   missing: —（null）
   song_title: Tone.js で作曲する
   song_key: キー
@@ -6326,20 +6317,21 @@ library[5]{case,note}:
 design[2]{id,label,labels,molecule-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   study,観察（文字・全幅）,words,8px
+kinds[13]{id,label,color}:
+  geometry-contact,📏 すべて,
+  hydrogen-bond-candidate,🔗 水素結合,#2da44e
+  salt-bridge-candidate,⚡ 塩橋,#db6d28
+  disulfide-candidate,🟡 S–S,#bf8700
+  phosphate-contact-candidate,⚡ リン酸基,#0e7490
+  ionic-contact-candidate,⚡ イオン性,#c2410c
+  metal-coordination-candidate,🧲 金属配位,#6d28d9
+  metal-contact,🧲 金属,#8250df
+  rna-wc-edge-candidate,🧬 WC型接触,#2563eb
+  rna-wobble-edge-candidate,🧬 G–U型接触,#be185d
+  water-contact,💧 水,
+  hetero-contact,🧪 HETATM,
+  interface-contact,🤝 鎖間,
 words:
-  geometry-contact: 📏 すべて
-  hydrogen-bond-candidate: 🔗 水素結合
-  salt-bridge-candidate: ⚡ 塩橋
-  disulfide-candidate: 🟡 S–S
-  phosphate-contact-candidate: ⚡ リン酸基
-  ionic-contact-candidate: ⚡ イオン性
-  metal-coordination-candidate: 🧲 金属配位
-  metal-contact: 🧲 金属
-  rna-wc-edge-candidate: 🧬 WC型接触
-  rna-wobble-edge-candidate: 🧬 G–U型接触
-  water-contact: 💧 水
-  hetero-contact: 🧪 HETATM
-  interface-contact: 🤝 鎖間
   open: 📂 開く
   structure: ⚛️ 分子構造
   fetch: ⬇️ RCSB
@@ -6357,7 +6349,6 @@ words:
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
   preview_idle: PDB ID を入力するか 📂 で分子構造を開いてください。
-  preview_failed: 3Dプレビューは未表示です。上の状態をご確認ください。
   viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary: 原本・構成情報
   composition: 構成元素
@@ -6378,7 +6369,6 @@ words:
   candidates: 種類別の推定候補
   candidates_note: 各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
   others: その他の接触
-  noscript: 3D 表示には JavaScript が必要です。
   unavailable: 3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
   viewer_failed: 3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
   atoms_share: {count} 原子 · {share}%
@@ -6494,7 +6484,6 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
   standard,A · 標準,iconic,8px,8px,12px
   compact,B · 文字操作・コンパクト,words,4px,6px,14px
 words:
-  noscript: このデモには JavaScript が必要です。
   play: ▶️ 再生
   next: ⏭️ 次へ
   wave: 🌊 波を流す
@@ -6544,7 +6533,6 @@ design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-sta
   standard,A · 標準,iconic,"",8px,8px,16px
   compact,B · 文字操作・操作優先,words,head controls stage,4px,6px,18px
 words:
-  noscript: この再生には JavaScript が必要です。
   play: ⏯️ 再生・停止
   restart: ↩️ 最初から
   speed: ⏩ 速さ
@@ -6583,7 +6571,6 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
   standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
   compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
 words:
-  noscript: このデモには JavaScript が必要です。
   shake: 🫨 振る
   sensor: 📳 センサー
   sensor_hint: 📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）

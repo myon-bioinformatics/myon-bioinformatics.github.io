@@ -220,7 +220,7 @@ def model_panel(ui):
     title, words, _ = rich.app_words(manuscript, "model-studio")
     layout = rich.app_layout(manuscript, "model-studio", "page", "workspace")
     design = rich.app_design(ui, manuscript, "model-studio", layout["workspace"],
-                                movable=(), variables=("--ui-model-gap","--ui-model-source"), label=words["design"], key="model-design")
+                                movable=(), variables=("--ui-model-gap","--ui-model-source"), key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values["apply_attrs"] = ui.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
