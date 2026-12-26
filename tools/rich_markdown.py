@@ -2272,8 +2272,8 @@ def pdf_panel(ui):
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
     geometries = pdf_form_cases()
     geometry = geometries[0]
-    config = json.dumps({"fields": fields, "paged": paged, "source": source,
-                         "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
+    config = ui.script_json({"fields": fields, "paged": paged, "source": source,
+                             "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS})
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -2440,16 +2440,16 @@ def panel(ui):
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
-    config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
-                         "sources": room_addresses(), "saves": list(saves),
-                         "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
-                         "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
-                         "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
-                                     if path != SOURCE}, "source": SOURCE,
-                         "note_paths": note_paths,
-                         "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
-                         "preset_fragments": {path: markup for path, markup in fragments.items()
-                                              if path != SOURCE and path not in whole_site}}, ensure_ascii=False).replace("<", "\\u003c")
+    config = ui.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                             "sources": room_addresses(), "saves": list(saves),
+                             "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
+                             "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
+                             "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
+                                         if path != SOURCE}, "source": SOURCE,
+                             "note_paths": note_paths,
+                             "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
+                             "preset_fragments": {path: markup for path, markup in fragments.items()
+                                                  if path != SOURCE and path not in whole_site}})
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
@@ -2914,8 +2914,9 @@ def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画�
 
 def document_design_js(design, panel_id):
     """Only the provider binding is added; the existing document/print controller stays unchanged."""
-    args = [panel_id, design["data"], design["key"]]
-    encoded = json.dumps(args, ensure_ascii=False).replace("<", "\\u003c")
+    import pysaiyanweboo as ui
+
+    encoded = ui.script_json([panel_id, design["data"], design["key"]])
     return (r"""
 ;((panelId, spec, key) => {
   const root = document.getElementById(panelId);

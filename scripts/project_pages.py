@@ -1960,7 +1960,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
               'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': entry.examples}
                            for name, entry in _chat().COMMANDS.items()},
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
-    data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
+    data = ui.script_json(config)
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
             '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}}')
@@ -2376,7 +2376,7 @@ def simplex_cells_document(page: str, source: str) -> str:
         raise ValueError('DRAgoWing header or library changed: cannot assemble simplex-cells')
     page = page[:theme.start()] + page[theme.end():]
     first = json.loads(library[1])['formulas']
-    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {json.dumps(first, ensure_ascii=False).replace("<", "\\u003c")};', 1)
+    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {ui.script_json(first)};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
     # 🔰 the app fence's library rows: 数式の例 first (what the textarea now holds), each sample with its note
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
@@ -2722,8 +2722,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     # 💾 What answers the rows listens from the start (it looks for the header only when a row is pressed), on every screen: 📜 the
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
-    config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]},
-                        ensure_ascii=False).replace('<', '\\u003c')
+    config = ui.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
     page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
     page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place

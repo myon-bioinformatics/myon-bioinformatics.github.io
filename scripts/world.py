@@ -30,7 +30,7 @@ from urllib.parse import quote, urlsplit
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, bundled_css,
                            chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, js_source, module_script,
                            object_part_color_controls_html, object_part_colors_parts_json, parse_coordinate, play_random,
-                           render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
+                           render_document, script_json, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
 # file finds it however the caller loaded it (by path, as a script, or as scripts.world).
@@ -2726,9 +2726,9 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
     detective_attr = f' data-detective="{detective["floor"]}"' if detective else ""
     if rpg and rpg["quizzes"] and not any(n.get("quiz") for n in rpg["npcs"].values()):
         rpg = {**rpg, "quizzes": []}                                       # no one asks them: none to solve, none to save
-    rpg_json = ('<script type="application/json" class="ui-rpg-data">' + json.dumps(rpg, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if rpg else ""
-    rescue_json = ('<script type="application/json" class="ui-rescue-data">' + json.dumps(rescue, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if rescue else ""
-    detective_json = ('<script type="application/json" class="ui-detective-data">' + json.dumps(detective, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if detective else ""
+    rpg_json = ('<script type="application/json" class="ui-rpg-data">' + script_json(rpg, separators=(",", ":")) + '</script>') if rpg else ""
+    rescue_json = ('<script type="application/json" class="ui-rescue-data">' + script_json(rescue, separators=(",", ":")) + '</script>') if rescue else ""
+    detective_json = ('<script type="application/json" class="ui-detective-data">' + script_json(detective, separators=(",", ":")) + '</script>') if detective else ""
     head = (f'<section class="ui-world ui-world-map" id="{wid}-map" data-ui-world="map" data-zoom-max="{world["zoom_max"]}" data-names="{world["names"]}"'
             f'{move_attr}{rpg_attr}{rescue_attr}{detective_attr}{education_attr}{scale}'
             f'{" data-grid" if any(f.get("tile") for f in floors) else ""}{" data-shell" if shell else ""} aria-label="{escape(world["title"], quote=True)}">')
