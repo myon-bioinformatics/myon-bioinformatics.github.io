@@ -53,6 +53,19 @@ def map_spec(places=None):
             'places': places, 'words': WORDS}
 
 
+def coordinates_markup(ui, spec=None):
+    """📍 PSWB's coordinates HTML, with the starting place marked selected so the closed pull-down matches the point (#832)."""
+    spec = map_spec() if spec is None else spec
+    markup = ui.coordinates_html(spec)
+    start = next((row for row in spec['places']
+                  if ui.fixed(row['lat'], 6) == ui.fixed(spec['point']['lat'], 6)
+                  and ui.fixed(row['lon'], 6) == ui.fixed(spec['point']['lon'], 6)), None)
+    if not start:
+        return markup
+    option = f'<option value="{html.escape(start["id"], quote=True)}">'
+    return markup.replace(option, option[:-1] + ' selected>', 1)
+
+
 DESIGN_VOCABULARY = {"movable": (), "variables": ("--ui-map-space",)}
 DESIGN_CSS = """
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-workspace{
@@ -67,13 +80,16 @@ def map_document(ui):
     layout = _rich["app_layout"](source, "maps", "workspace")
     design = _rich["app_design"](ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
     workspace = '<div data-ui-design-workspace>' + _rich["region_html"](layout["workspace"], {
-        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + ui.coordinates_html(map_spec()) + '</div>',
+        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + coordinates_markup(ui) + '</div>',
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + workspace
             + f'<noscript><p>{html.escape(TOKYO["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
-    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();' +
+    # After bind, copy the live value onto option.selected so the closed pull-down cannot keep showing 自分で入力 (#832).
+    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();'
+                            '{const place=document.querySelector("#map [data-place]");'
+                            'if(place){const id=place.value;for(const option of place.options)option.selected=option.value===id;}}' +
                             _rich["document_design_js"](design, "map-design-panel"))
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + design["css"] + DESIGN_CSS)

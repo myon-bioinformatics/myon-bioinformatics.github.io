@@ -562,7 +562,7 @@ const ensureRoom = async () => {
 };
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
-const say = text => { status.textContent = text; };
+const say = text => { status.textContent = text; status.classList.toggle("ui-muted", !String(text).startsWith("⚠️")); };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
   const color = {colorscheme: $("color").value === "chain" ? "chain" : "Jmol"};
@@ -839,8 +839,9 @@ async function show(text, format, name, pdbId = null) {
   }
 }
 const guarded = task => task().catch(error => {
-  say("⚠️ " + (error && error.message || error));
-  if (!viewer) { view.dataset.state = "unavailable"; view.textContent = words.preview_failed; }
+  const message = "⚠️ " + (error && error.message || error);
+  say(message);
+  if (!viewer) { view.dataset.state = "unavailable"; view.textContent = message; view.setAttribute("aria-label", message); }
 });
 $("file").addEventListener("change", () => guarded(async () => {
   const file = $("file").files[0];
@@ -937,6 +938,8 @@ $("png").addEventListener("click", () => {
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
                 '#molecule-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;overflow-wrap:anywhere}'
+                '#molecule-view[data-state=unavailable]{color:var(--ui-fg);border-style:dashed;font-weight:600}'
+                '#molecule-status:not(.ui-muted){color:var(--ui-fg);font-weight:600}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '.molecule-bar :is(.ui-button,input[type=text],select){min-height:48px;box-sizing:border-box}'

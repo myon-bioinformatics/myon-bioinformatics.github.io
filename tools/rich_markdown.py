@@ -71,9 +71,9 @@ PREVIEW_DOCUMENT = (
 )
 
 FIELD_CSS = """
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere}
+:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
 /* 📏 every field spans the same three rows (name, its URN, the box): a URN on two lines moves no box beside it, nor 入力をクリア (#808 #810) */
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
 :is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
@@ -1888,9 +1888,12 @@ preview.addEventListener('load', () => {
       const heading=section.querySelector("h1,h2,h3")?.textContent?.trim();
       button.textContent=(index+1)+"頁"+(heading?" "+heading:"");
       button.dataset.pdfPage=section.id;
-      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808)
-      button.addEventListener("click",()=>{const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
-        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});});
+      // 📄 scroll the preview's own frame to the page; the screen around it stays where it is (#808 #832)
+      button.addEventListener("click",event=>{event.preventDefault();
+        const hostX=window.scrollX, hostY=window.scrollY;
+        const doc=preview.contentDocument,page=doc?.getElementById(button.dataset.pdfPage);
+        if(page)doc.defaultView.scrollTo({top:page.getBoundingClientRect().top+doc.defaultView.scrollY});
+        window.scrollTo(hostX, hostY);});
       li.append(button);return li;
     }));
   }
@@ -2047,7 +2050,7 @@ def pdf_panel(ui):
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
-                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px}"
+                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 

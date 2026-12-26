@@ -1563,6 +1563,10 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'}
+    maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
+    assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: closed pull-down matches 東京駅
+    assert place.group(0).count(' selected') == 1
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):

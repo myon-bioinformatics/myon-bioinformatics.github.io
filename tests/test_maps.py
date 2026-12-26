@@ -50,6 +50,10 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(page).to_have_title('📍 地図URL・座標ピン留め')
         expect(page.get_by_role('heading', level=1)).to_have_text('📍 地図URL・座標ピン留め')
         expect(page.locator(MAP + '[data-place] option')).to_have_count(9)       # 自分で入力 and the manuscript's 8 places, no Parallel Tokyo
+        native_place = page.locator(MAP + '[data-place]')
+        expect(native_place).to_have_value('tokyo-station')
+        assert native_place.evaluate('el=>el.selectedOptions[0].textContent') == '東京駅'   # 📍 #832: closed label matches the point
+        expect(native_place.locator('option[value="tokyo-station"]')).to_have_attribute('selected', '')
         expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('東京駅')
         expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('35.681236')
         radio(page, 350).check()
