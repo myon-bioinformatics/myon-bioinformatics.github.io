@@ -6509,7 +6509,7 @@ words:
   annotation_gif_limit: 注釈つきGIFは短いタイムラインにしてください。
   annotation_gif_animated: アニメーションGIF素材には下のGIF工房を使ってください。
   script: 📝 原稿
-  preview_idle: 原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
+  preview_idle: 原稿をコマにするか画像を追加すると、ここに映像が表示されます。字幕だけでも確認できます。効果音のみの場合は映像を表示しません。
   script_note: Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）と ui-mock、frames の各コマがコマになります。
   draw: 🎨 コマにする
   drawing_scenes: ⏳ 🐍 描画中…

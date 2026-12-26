@@ -64,7 +64,7 @@ CSS = """
 [data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px}
 [data-annotation-fields] label{display:grid}
 #video-idle{display:none;margin:0;padding:16px;text-align:center;overflow-wrap:anywhere;color:var(--ui-muted)}
-#video-stage:has(>img[hidden]):has(>canvas[hidden]):has(>#video-caption[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
 #video-lab fieldset{min-inline-size:0;margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
@@ -90,7 +90,7 @@ CSS = """
 #video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-annotations svg)){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]){background:var(--ui-panel)}
-#video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none;color:var(--ui-fg);text-shadow:none}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none;color:var(--ui-fg);text-shadow:none;overflow-wrap:anywhere}
 @media(min-width:800px){[data-video-preview]{position:sticky;top:8px;max-block-size:calc(100vh - 16px);overflow:auto}}
 """
 
