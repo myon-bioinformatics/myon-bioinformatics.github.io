@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "72542e631b014e41546a98511306f0d03b4dd7c3",
+      "commit": "92e76c7882f021bc30d2e34eacd19b2daf35717d",
       "source": "cli_args.py",
       "destination": "vendor/dragowing/vendor/cli_args/cli_args.py",
-      "blob_sha": "d479b5619e153cacf389407c0834ed4b9f524620",
-      "sha256": "78ff02e98da43f9a980cca124cd2ea6ad2d4dd65e6701ae29182d265e3dc10f7"
+      "blob_sha": "f4709bd74940c04a8b73fa17fc5d449eb4b9d44e",
+      "sha256": "6ef3a110bfd688a2f8b167598e54732844f4c151830ddcc7cb98c27c3e2241be"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
@@ -274,11 +274,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "ed8bbaafc1617c7ef4669f5d30ddf52df5c57da0",
+      "commit": "adc476ae112b38d20594184f9a9b8b2888019e22",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironlib/json_structure.py",
-      "blob_sha": "1e52e3857da537623f4b675a3762c0d1730f32af",
-      "sha256": "949fe85f6498fdae2330f4fe469f54b312d9c1d6aa4122f1389a287553d535ba"
+      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
+      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
@@ -508,11 +508,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "ed8bbaafc1617c7ef4669f5d30ddf52df5c57da0",
+      "commit": "adc476ae112b38d20594184f9a9b8b2888019e22",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/dragowing/vendor/ironmate/ironlib/json_structure.py",
-      "blob_sha": "1e52e3857da537623f4b675a3762c0d1730f32af",
-      "sha256": "949fe85f6498fdae2330f4fe469f54b312d9c1d6aa4122f1389a287553d535ba"
+      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
+      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",

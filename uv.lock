@@ -63,7 +63,7 @@ wheels = [
 [[package]]
 name = "cli-args-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#7845fadf830d19aa42c81e9ac896467abae58186" }
+source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#92e76c7882f021bc30d2e34eacd19b2daf35717d" }
 
 [[package]]
 name = "colorama"
@@ -389,7 +389,7 @@ source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModule
 [[package]]
 name = "ontautology"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#b83107de0fb15c3b118804ed5d930f91bcd846f9" }
+source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#fabf6bf9f9715160a1eb996082581d3b3edf1d01" }
 
 [[package]]
 name = "opentelemetry-api"
