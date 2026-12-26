@@ -611,6 +611,7 @@ def test_the_overworld_example_swaps_objects_and_ships_only_the_kinds_it_uses():
     assert "center/contain no-repeat" in css and css.count("0 0/var(--tile) var(--tile)") >= 5       # the castle once, the rest once per tile
     html = W.world_html(spec)
     assert html.count('class="ui-floor"') == 7 and 'data-real style="width:384px;height:384px' in html and world["floors"][-1]["real"] is True and "ui-world-goto" in html and "🧭" in html and 'data-t="home"' in html
+    assert '<strong>TOOLS</strong>' in html                                         # 📟 the board's name is the screen's, as on every 🧰 page (#808)
     assert W.world_document(spec) == W.world_document(W.example_data("overworld"))
     assert W.example_data("overworld") == json.loads(json.dumps(W.EXAMPLES["overworld"]))
 

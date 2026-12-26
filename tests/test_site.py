@@ -1371,6 +1371,8 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
                     '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
         assert english not in panel, english
     assert "`⏹️ ${trace.step_cap} 回で打ち切り（${trace.name} は終わらない）`" in panel
+    # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
+    assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
@@ -2528,6 +2530,11 @@ def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
                 page.goto(f'{origin}/{PAGES.SHELL_PAGE}#chat')
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.wait_for_function(f"() => {opened}")                                              # 📇 #chat opens it by itself
+                # 📇 #809: /table's expected reply keeps its lines and lines its columns up (monospace), as the bot's text does
+                expect_box = page.locator('.ui-step[id^="steps-portfolio-chat-"]').filter(
+                    has=page.locator("pre", has_text="/table ")).locator("> .ui-facts > dd").first
+                style = expect_box.evaluate("el => [getComputedStyle(el).whiteSpace, getComputedStyle(el).fontFamily, el.textContent]")
+                assert style[0] == 'pre-wrap' and 'monospace' in style[1] and '╭' in style[2] and '`' not in style[2], style
                 page.evaluate("location.hash = '#motion'")
                 page.wait_for_function(f"() => uiViews.current === 'motion' && !{opened}")              # 🎬 the next tool is not covered
                 page.click('.ui-chrome [data-menu=chat] > summary')                                     # ✋ opened by a hand

@@ -908,6 +908,9 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     for kind in ("help", "hint"):
         expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_visible()
     expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)
+    if tool in {"unit-studio", "simulation", "pyramid-sort-wave"}:      # ⚙️ the same 画面デザイン row as the other tools (#808)
+        expect(page.locator(f'.ui-chrome [data-menu="settings"] [data-chrome-choice="{tool}-design"]')).to_have_attribute(
+            "aria-label", "画面デザイン")
     view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if page.locator(f"#{tool} iframe.ui-view-frame").count() else page
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
@@ -1788,6 +1791,20 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).not_to_contain_text("別の質問")
 
 
+def test_old_search_links_land_on_the_judgment_workshop(page):
+    """⚖️ #826 renamed #search to #judgment: an old /tools/#search link, opened or reached by a hash change, lands on the
+    workshop (the shell's route alias) instead of leaving the previous view on screen."""
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    page.evaluate("location.hash = '#motion'")
+    page.wait_for_function("uiViews.current === 'motion'")
+    page.evaluate("location.hash = '#search'")
+    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    expect(page.locator("#judgment")).to_be_visible()
+    expect(page.locator("#motion")).to_be_hidden()
+    assert page.title() == page.locator("#judgment").get_attribute("data-title")
+
+
 @pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
@@ -2112,8 +2129,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(page.locator("#pdf-studio-text-choice")).to_be_disabled()
     toc = page.locator("#pdf-studio-page-toc button")
     expect(toc).to_have_count(2)
+    toc.nth(1).scroll_into_view_if_needed()
+    held = page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")
     toc.nth(1).click()
     assert frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top < innerHeight")
+    # 📄 #808: the page button moves the preview's own frame, not the screen around it
+    assert (page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")) == held
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
     expect(fill).to_have_attribute("placeholder", "値を入力")

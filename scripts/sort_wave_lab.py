@@ -36,13 +36,14 @@ def _labels(ui, words, buttons):
              f"{ui.design_label_attrs(words[name])}>{html.escape(words[name], quote=False)}</button>") for name, english in buttons]
 
 
-def _panel(ui, app, make):
-    """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words."""
+def _panel(ui, app, make, regions=("head", "stage", "controls")):
+    """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words;
+    ``regions``: the demo's head, stage and controls in the order ``make`` leaves them (the default design keeps it)."""
     rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
     manuscript = rich["read"](f"docs/site.md#{app}")
     title, words, _ = rich["app_words"](manuscript, app)
     panel_id = app + "-panel"
-    design = rich["app_design"](ui, manuscript, app, ["head", "stage", "controls"],
+    design = rich["app_design"](ui, manuscript, app, list(regions),
                                 movable=() if app == "etch-sketch" else ("controls",),
                                 variables=("--ui-game-control-gap", "--ui-game-control-padding", "--ui-game-status-size"))
     body = (
@@ -76,7 +77,7 @@ def pyramid_panel(ui):
         # 🔤 Japanese, emoji-first (#808): the static controls, then the replay's status lines in its script
         bars = traces[0]["bar_count"]
         say = lambda name, **slots: html.escape(words[name].format(**slots), quote=True)
-        return _say(demo, (
+        demo = _say(demo, (
             *_labels(ui, words, (("play", "▶️ Play / Restart"), ("next", "⏭️ Next"), ("wave", "🌊 Wave Sweep"))),
             ('<label class="psw-speed">Speed ', f'<label class="psw-speed">{say("speed")} '),
             ('aria-label="Algorithm"', f'aria-label="{say("algorithm")}"'),
@@ -92,9 +93,18 @@ def pyramid_panel(ui):
             ('statusLabel.textContent = "Completion wave sweep";', f"statusLabel.textContent = `{_js(words['sweep'])}`;"),
             ('opsLabel.textContent = "0 operations";', f"opsLabel.textContent = `{_js(words['ops'], n='0')}`;"),
             ("`Shape: Pyramid · ${N} bars · shuffled start`", f"`{_js(words['status'], n='N')}`"),
+            # 🎛️ the controls sit under the algorithm's name, above the tall pyramid, so they show at 1280×937 too (#810)
+            ("</style>", "#pyramid-sort-wave-demo .psw-controls{margin-block:0 16px}</style>"),
         ))
+        start = demo.index('<section class="psw-controls"')
+        end = demo.index("</section>", start) + len("</section>")
+        controls, demo = demo[start:end], demo[:start] + demo[end:]
+        stage = '<div class="psw-stage"'
+        if demo.count(stage) != 1:
+            raise ValueError("PySaiyanWeBoo's pyramid_sort_wave_html changed its stage")
+        return demo.replace(stage, controls + stage, 1)
 
-    return _panel(ui, "pyramid-sort-wave", make)
+    return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 
 
 def tetris_panel(ui):

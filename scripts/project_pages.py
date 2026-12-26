@@ -476,6 +476,9 @@ LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
     '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
+    # 📽️ The slide studio keeps its tool column (undo/redo among it) beside the dock: its 📚 opens over the slide instead (#808).
+    '@media not all and (max-width:960px){body:has(#slide-studio:not([hidden])) #tools-chrome .ui-world-side '
+    '.ui-world-menu:has([data-library-source])>.ui-world-panel{right:384px}}'
 )
 
 
@@ -754,6 +757,7 @@ const pick = mark => {                    // pressing the chosen bar again lets 
 };
 async function show(text, format, name, pdbId = null) {
   say("⏳ " + name);
+  recordSource(name, pdbId);   // 📄 the 原本 is what was read or fetched, even when 3D cannot draw it (#808)
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
     const gl = document.createElement("canvas").getContext("webgl");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -788,7 +792,6 @@ async function show(text, format, name, pdbId = null) {
   composition(atoms, getColorFromStyle);
   say(word("loaded", {name, atoms: atoms.length, chains: new Set(atoms.map(a => a.chain)).size}));
   shown = {text, format, name, pdbId};
-  recordSource(name, pdbId);
   $("deposited").hidden = true;
   $("deposited").open = false;
   $("deposited-count").textContent = words.deposited;
@@ -1950,6 +1953,9 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
                               f"import({json.dumps('./' + at(ASSET_BASE + 'js/records.js'))})", 1)
     script = binding + "\n" + script
     wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
+             # 📇 an expected reply is the bot's text: its lines kept and its columns (a /table, a /box) lined up in monospace (#809)
+             '.ui-step[id^="steps-portfolio-chat-"]>.ui-facts>dd:first-of-type{white-space:pre-wrap;overflow-x:auto;'
+             'font-family:var(--ui-font-mono,monospace)}'
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
              '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'
@@ -2618,8 +2624,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             '<meta name="twitter:card" content="summary">'
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Define redirects only for explicitly retained routes; there are none today.
-    route_aliases: dict[str, str] = {}
+    # Define redirects only for explicitly retained routes: ⚖️ links to the judgment workshop's old #search (#826) land on #judgment.
+    route_aliases = {'#search': '#judgment'}
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='

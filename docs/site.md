@@ -5131,8 +5131,31 @@ hints[4]{target,title,text}:
 
 単位つきの式を、丸めずに計算します。次元が合わない足し算や換算は止まり、有限の桁で表せない分は δ として残します。計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。
 
+⚙️ 画面デザインで標準と、答えを大きく・間隔を広くする読みやすさ優先を切り替えられます。式・答え・単位の一覧は共通です。
+
 ```toon
 app: unit-studio
+layout:
+  workspace[2]: answer,units
+design:
+  schema: pswb-design-presets/1
+  scope: unit-studio
+  default: standard
+  presets[2]:
+    - id: standard
+      label: 標準（アイコン・コンパクト）
+      labels: iconic
+      regions[2]: answer,units
+      vars:
+        --ui-unit-gap: 8px
+        --ui-unit-answer-size: 16px
+    - id: reading
+      label: 読みやすさ優先（大きな答え・広めの間隔）
+      labels: words
+      regions[2]: answer,units
+      vars:
+        --ui-unit-gap: 16px
+        --ui-unit-answer-size: 24px
 words[14]{name,text}:
   expression,式か名前
   placeholder,3 kW * 2 h -> kWh
@@ -5145,7 +5168,7 @@ words[14]{name,text}:
   unit,単位
   dimension,🧭 SI 基本単位
   unknown,（表にない）
-  booting,⏳ 🐍
+  booting,⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed,⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
   noscript,この計算には JavaScript が必要です。
 examples[10]: 3 kW * 2 h -> kWh,10 J / 3 s -> W,"R_gas -> L*atm/(mol*K)",R_gas * T_0 / 1 atm -> L/mol,180 deg -> rad,sqrt(2 m^2),6 kWh -> W,1 kWh = 3.6e6 J,heat_capacity_j_per_kg_k,760 mmHg -> Pa
@@ -5674,7 +5697,7 @@ words[14]{name,text}:
   experiments,実験・解説
   conditions,⚙️ 実験条件・パラメータ
   observation,📊 観測結果
-  design,🎛️ 工房デザイン
+  design,画面デザイン
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -5768,7 +5791,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-⚙️ の「工房デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
+⚙️ の「画面デザイン」で、標準アイコン・条件先、テキスト・観測先、操作卓（数値・並列表示）を切り替えられます。操作卓は画面が広いとき条件と観測結果を横に並べ、狭いときは縦に並べます。数値欄は等幅の格子です。選ぶデザインは1件だけで、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。
 
 ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
@@ -6566,13 +6589,13 @@ design:
     - id: standard
       label: A · 標準
       labels: iconic
-      regions[3]: head,stage,controls
+      regions[3]: head,controls,stage
       vars:
         "--ui-game-control-gap": 8px
         "--ui-game-control-padding": 8px
         "--ui-game-status-size": 12px
     - id: compact
-      label: B · 文字操作・操作優先
+      label: B · 文字操作・コンパクト
       labels: words
       regions[3]: head,controls,stage
       vars:
