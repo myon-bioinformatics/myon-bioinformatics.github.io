@@ -648,7 +648,8 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
-    assert len(bodies) == 30
+    assert len(bodies) == 31
+    assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -665,6 +666,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
                   else 'class="rich-studio-image"' if name == 'scene'
+                  else 'data-equation-review="verified"' if name == 'checked-equation'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
