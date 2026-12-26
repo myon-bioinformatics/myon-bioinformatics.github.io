@@ -3010,7 +3010,9 @@ def help_parts(ui, text, key):
             if shared_mock_css:
                 fragment = fragment.replace(embedded, "")
             sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
-            sheet["css"] += studio_css(fragment) + shared_mock_css
+            from pswlib import render_market as market
+            # 🎨 the manual is a rendered fragment like the page around it: its alerts, footnotes, badges and captioned figures bring their styles (#867)
+            sheet["css"] += market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + studio_css(fragment) + shared_mock_css
             parts.append(sheet)
         else:
             fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)

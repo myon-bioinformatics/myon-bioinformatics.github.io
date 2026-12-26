@@ -6696,6 +6696,9 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
+    # 🎨 #867: a manual is a rendered fragment, so its alert and footnote bring their styles as the page's own do
+    styled = rich.help_parts(ui, '# t\n\n## ❓ 使い方\n\n> [!NOTE]\n> 確認します。\n\n脚注[^a]。\n\n[^a]: 注です。\n', 'x')[1][0]
+    assert 'markdown-alert' in styled['html'] and '.markdown-alert' in styled['css'] and '.footnotes' in styled['css']
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')
