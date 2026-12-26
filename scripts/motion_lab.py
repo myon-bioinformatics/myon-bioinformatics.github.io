@@ -90,7 +90,7 @@ CSS = """
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
 /* 📱 a phone lists voices with long names: the pull-down shrinks to its track, the page does not widen */
-#video-lab .ui-studio-row :is(label,select){min-width:0;max-width:100%}
+#video-lab :is(label,select){min-width:0;max-width:100%}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
