@@ -135,8 +135,6 @@ def etch_panel(ui):
             (f"<strong>{html.escape(title, quote=True)}</strong>", ""),
             ('<button type="button" class="es-btn es-motion"',
              f'<button type="button" class="es-btn es-motion" title="{html.escape(words["sensor_hint"], quote=True)}"'),
-            # 🎨 a stray "}" after the dial's ::after rule drops PSWB's own .es-btn look, leaving 🫨 📳 grey as if off (#810)
-            ("transform:rotate(var(--angle,0rad))}}", "transform:rotate(var(--angle,0rad))}"),
             ("</style>", "#etch-sketch-demo .es-head{justify-content:flex-end}</style>"),
         ))
 
