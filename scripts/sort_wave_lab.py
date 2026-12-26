@@ -115,18 +115,12 @@ def tetris_panel(ui):
     def make(title, words):
         # 🧱 FFSS records the frames; the Canvas only draws them and loops.
         trace = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
-        demo = tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace, design=True)
-        say = lambda name: html.escape(words[name], quote=True)
-        return _say(demo, (
-            # 🔢 the view's h1 is the title already: the board repeats no second one (#807)
-            (f'<h1 class="tb-title" data-tb-title>{html.escape(title, quote=True)}</h1>', ""),
-            *_labels(ui, words, (("play", "▶️ Play / Pause"), ("restart", "↩️ Restart"))),
-            ('<label class="tb-speed">Speed ', f'<label class="tb-speed">{say("speed")} '),
-            ('aria-label="Controls"', f'aria-label="{say("controls")}"'),
-            # 🧱 the whole board and its controls fit above the fixed 🚪 footer (#810): the canvas keeps its 1:2 cells
-            ("</style>", "#tetris-board-demo .tb-head:empty{display:none}#tetris-board-demo canvas{width:auto;max-width:100%;"
-                         "max-height:max(256px,100dvh - 464px);margin-inline:auto}</style>"),
-        ))
+        # 🧱 The provider owns heading, controls, labels and replay; the host only fits the canvas above its fixed footer.
+        return (tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace, design=True,
+                                  show_title=False, words={name: words[name] for name in
+                                         ("play", "restart", "speed", "controls")})
+                + '<style>#tetris-board-demo canvas{width:auto;max-width:100%;'
+                  'max-height:max(256px,100dvh - 464px);margin-inline:auto}</style>')
 
     return _panel(ui, "tetris-board", make)
 

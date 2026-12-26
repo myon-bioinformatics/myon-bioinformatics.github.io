@@ -1394,6 +1394,11 @@ def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     assert "max-height:max(256px,100dvh - 464px)" in panel  # 🧱 the board and its controls above the 🚪 footer (#810)
     trace = json.loads(re.search(r'<script type="application/json" data-tb-trace>(.*?)</script>', panel, re.S)[1])
     saved = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
+    from pswlib.tetris_board import tetris_board_html
+    canonical = tetris_board_html(title=title, element_id="tetris-board-demo", trace=saved, design=True,
+                                  show_title=False, words={name: words[name] for name in
+                                         ("play", "restart", "speed", "controls")})
+    assert canonical in panel  # all hosted labels and the heading come from the provider, unmodified
     assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
     assert saved["schema"] == "tetris-board/v1" and saved["lines_cleared"] >= 1 and saved["conservation_ok"]
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation"):
