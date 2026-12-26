@@ -7,8 +7,6 @@ words and examples are the manuscript's (``docs/site.md#unit-studio``). No unit,
 """
 import html
 import json
-import runpy
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,12 +60,6 @@ CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0;font:inherit;padding:8px}"
        ".unit-studio-table th:first-child,.unit-studio-table td:first-child,.unit-studio-table td:nth-child(2){text-align:left}")
 
 
-def _load(name, path):
-    if str(ROOT / "vendor") not in sys.path:
-        sys.path.insert(0, str(ROOT / "vendor"))
-    return runpy.run_path(str(ROOT / path))[name]
-
-
 def units_in_use(root: Path = ROOT) -> dict:
     """🔎 Aoi's record of the units in use, read with Ironmate's TOON reader (both vendored)."""
     from scripts.cli_support import toon
@@ -115,8 +107,8 @@ def unit_panel(ui) -> dict[str, str]:
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
-    rooms = _load("room_bundles", "tools/rich_markdown.py")(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
-    config = json.dumps({"pyodide": _load("RUNTIME", "scripts/chat.py")["pyodide"],
+    rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
+    config = json.dumps({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed")}}, ensure_ascii=False).replace("</", "<\\/")
     page = ui.render_document(
