@@ -19,7 +19,7 @@ from pathlib import Path
 # file finds it however the caller loaded it (by path, as a script, or as scripts.publish_composition).
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.cli_support import load_module as _load_module
+from scripts.cli_support import load_module as _load_module, rich_markdown as _rm
 
 
 def _beside(name):
@@ -32,7 +32,6 @@ PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folde
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
 # 📝 What the composer says is the manuscript's: docs/site.md#listen-compose, its app: listen-compose fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
-_rm = _load_module("portfolio_song_rich_markdown", "tools/rich_markdown.py")
 _, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen-compose"), "listen-compose")
 # 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
 SFX = _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose").get("sfx", [])

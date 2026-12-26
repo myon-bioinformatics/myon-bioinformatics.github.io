@@ -91,100 +91,73 @@ class Command(NamedTuple):
 
 def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, dict, dict]:
     """💬 The commands, typo examples, MCP tools, file kinds and fixed words from their manuscript
-    (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (name, icon, args, does, book, an optional
-    chip and examples per command: a ``Command``), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
-    tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
-    fixed wording, {name}s filled in by ``_say``); a name or alias written twice, a command
-    without an example, an example that is not its ``/name`` or a book that ``page_books`` does not name is refused here. A tool becomes (description, properties, required) for the
-    page's MCP server; the kinds' names are the six kinds_of can return, and the words are every
-    wording the replies and /ask's system message use (the tests hold the two to each other)."""
+    (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (by name: icon, does, book, examples, and args and
+    chip where a command has them: a ``Command``), ``typos``, ``tools`` (by name: does and a table of its arguments), ``kinds``
+    (a table; aliases separated by spaces), ``words`` (the text of each fixed wording by name, {name}s filled in by ``_say``) and
+    ``en`` (their English: the word ``<name>_en``, after its ``<name>``). A name written twice is TOON's own error; an alias written
+    twice, an example that is not its ``/name`` or a book that ``page_books`` does not name is refused here. A tool becomes
+    (description, properties, required) for the page's MCP server; the kinds' names are the six kinds_of can return, and the words
+    are every wording the replies and /ask's system message use (the tests hold the two to each other)."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = toon.parse_toon(blocks[0])
-    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds', 'words'}:
-        raise ValueError('💬 the block is commands, typos, tools, kinds and words')
-    commands = {}
-    if not isinstance(data['commands'], list) or not data['commands']:
-        raise ValueError('💬 commands is a list with a row per command')
-    for row in data['commands']:
-        if (not isinstance(row, dict) or set(row) - {'chip'} != {'name', 'icon', 'args', 'does', 'book', 'examples'}
-                or not all(isinstance(row[key], str) for key in ('name', 'icon', 'args', 'does', 'book'))
-                or not row['name'] or not row['icon'] or not row['does'] or row.get('chip', True) is not True
-                or not isinstance(row['examples'], list) or not row['examples']
-                or not all(isinstance(example, str) and re.match(rf"/{re.escape(row['name'])}(?:\s|$)", example)
-                           for example in row['examples'])):
-            raise ValueError('💬 a command is name, icon, args, does, book, chip (true or none) and its /name examples')
-        if row['name'] in commands:
-            raise ValueError(f"💬 /{row['name']} is written twice")
-        commands[row['name']] = Command(row['icon'], row['args'], row['does'], tuple(row['examples']), row['book'], 'chip' in row)
-    typos = data['typos']
-    if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
+    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds', 'words', 'en'}:
+        raise ValueError('💬 the block is commands, typos, tools, kinds, words and en')
+
+    def texts(value) -> bool:
+        """A list or map of texts, none empty."""
+        values = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+        return bool(values) and all(isinstance(item, str) and item for item in values)
+
+    words, en = data['words'], data['en']
+    if not texts(words) or not texts(en) or any(name.endswith('_en') for name in words) \
+            or not all(name in words or name.replace('script_', 'page_', 1) in words for name in en):   # 💤 script_asleep's Japanese is page_asleep
+        raise ValueError('💬 words and en are name: text, and en is the English of a word in words')
+    order, at = list(words), 0
+    for name in en:   # 🌐 after its Japanese, or (script_asleep) after the English before it
+        at = order.index(name) + 1 if name in words else at + 1
+        order.insert(at, f'{name}_en')
+    words = {name: words[name] if name in words else en[name.removesuffix('_en')] for name in order}
+    if not all(isinstance(data[key], dict) and data[key] for key in ('commands', 'tools')):
+        raise ValueError('💬 commands and tools are maps by name')
+    commands, books = {}, words.get('page_books', '').split('、')
+    for name, row in data['commands'].items():
+        if (not isinstance(row, dict) or set(row) - {'args', 'chip'} != {'icon', 'does', 'book', 'examples'} or row.get('chip', True) is not True
+                or not texts({key: value for key, value in row.items() if key not in ('chip', 'examples')}) or not texts(row['examples'])
+                or not all(re.match(rf"/{re.escape(name)}(?:\s|$)", example) for example in row['examples']) or row['book'] not in books):
+            raise ValueError(f'💬 /{name} is icon, args (or none), does, a book of page_books, chip (true or none) and its /{name} examples')
+        commands[name] = Command(row['icon'], row.get('args', ''), row['does'], tuple(row['examples']), row['book'], 'chip' in row)
+    if not isinstance(data['typos'], list) or not texts(data['typos']):
         raise ValueError('💬 typos is a list of typo examples')
-    kinds, aliases = {}, {}
-    if not isinstance(data['kinds'], list) or not data['kinds']:
-        raise ValueError('💬 kinds is a list with a row per kind')
-    for row in data['kinds']:
-        if (not isinstance(row, dict) or set(row) not in ({'name', 'icon'}, {'name', 'icon', 'aliases'})
-                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'icon'))
-                or ('aliases' in row and (not isinstance(row['aliases'], list) or not row['aliases']
-                    or not all(isinstance(alias, str) and alias for alias in row['aliases'])))):
-            raise ValueError('💬 a kind is name, icon and its aliases')
-        if row['name'] in kinds:
-            raise ValueError(f"💬 the kind {row['name']} is written twice")
-        kinds[row['name']] = row['icon']
-        for alias in row.get('aliases', []):
-            if alias in aliases:
-                raise ValueError(f'💬 the alias {alias} is written twice')
-            aliases[alias] = row['name']
-    if set(kinds) != {'onto', 'jsonl', 'lock', 'config', 'test', 'data'} or set(aliases) & set(kinds):
-        raise ValueError('💬 the kinds are onto, jsonl, lock, config, test and data, and no alias is a kind')
+    rows = data['kinds'] if isinstance(data['kinds'], list) else []
+    if not all(isinstance(row, dict) and set(row) == {'name', 'icon', 'aliases'} and texts([row['name'], row['icon']])
+               and isinstance(row['aliases'], str) for row in rows):
+        raise ValueError('💬 a kind is name, icon and its aliases')
+    kinds = {row['name']: row['icon'] for row in rows}
+    pairs = [(alias, row['name']) for row in rows for alias in row['aliases'].split()]
+    aliases = dict(pairs)
+    if (sorted(row['name'] for row in rows) != sorted(('onto', 'jsonl', 'lock', 'config', 'test', 'data'))
+            or len(aliases) != len(pairs) or set(aliases) & set(kinds)):
+        raise ValueError('💬 the kinds are onto, jsonl, lock, config, test and data, once each, and an alias is of one kind and no kind itself')
     tools = {}
-    if not isinstance(data['tools'], list) or not data['tools']:
-        raise ValueError('💬 tools is a list with a row per tool')
-    for row in data['tools']:
-        if (not isinstance(row, dict) or set(row) != {'name', 'does', 'args'}
-                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'does'))
-                or not isinstance(row['args'], list) or not row['args']):
-            raise ValueError('💬 a tool is name, does and its args')
-        if row['name'] in tools:
-            raise ValueError(f"💬 the tool {row['name']} is written twice")
-        props, required = {}, []
-        for arg in row['args']:
-            if (not isinstance(arg, dict) or set(arg) != {'name', 'type', 'does', 'need'}
-                    or not all(isinstance(arg[key], str) and arg[key] for key in arg)
-                    or arg['type'] not in ('string', 'array') or arg['need'] not in ('必須', '任意')):
-                raise ValueError('💬 a tool argument is name, type (string or array), does and need (必須 or 任意)')
-            if arg['name'] in props:
-                raise ValueError(f"💬 {row['name']}'s {arg['name']} is written twice")
-            prop = {'type': arg['type']}
-            if arg['type'] == 'array':
-                prop['items'] = {'type': 'string'}
-            if arg['name'] == 'kind':
-                prop['enum'] = list(kinds)
-            prop['description'] = arg['does']
-            props[arg['name']] = prop
-            if arg['need'] == '必須':
-                required.append(arg['name'])
-        tools[row['name']] = (row['does'], props, required)
-    words = {}
-    if not isinstance(data['words'], list) or not data['words']:
-        raise ValueError('💬 words is a list with a row per fixed wording')
-    for row in data['words']:
-        if (not isinstance(row, dict) or set(row) != {'name', 'text'}
-                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'text'))):
-            raise ValueError('💬 a word is name and text')
-        if row['name'] in words:
-            raise ValueError(f"💬 the word {row['name']} is written twice")
-        words[row['name']] = row['text']
-    if not {command.book for command in commands.values()} <= set(words.get('page_books', '').split('、')):
-        raise ValueError('💬 a command\'s book is one of page_books')
-    return commands, tuple(typos), tools, kinds, aliases, words
+    for name, row in data['tools'].items():
+        if (not isinstance(row, dict) or set(row) != {'does', 'args'} or not texts([row['does']])
+                or not isinstance(row['args'], list) or not row['args']
+                or not all(isinstance(arg, dict) and set(arg) == {'name', 'type', 'need', 'does'} and texts(arg)
+                           and arg['type'] in ('string', 'array') and arg['need'] in ('必須', '任意') for arg in row['args'])):
+            raise ValueError(f'💬 the tool {name} is does and args: name, type (string or array), need (必須 or 任意) and does')
+        props = {arg['name']: {'type': arg['type'], **({'items': {'type': 'string'}} if arg['type'] == 'array' else {}),
+                               **({'enum': list(kinds)} if arg['name'] == 'kind' else {}), 'description': arg['does']} for arg in row['args']}
+        if len(props) != len(row['args']):
+            raise ValueError(f"💬 the tool {name} has an argument written twice")
+        tools[name] = (row['does'], props, [arg['name'] for arg in row['args'] if arg['need'] == '必須'])
+    return commands, tuple(data['typos']), tools, kinds, aliases, words
 
 
 def manuscript_page(text: str) -> str:
     """💬 The commands' page of docs/site.md: the page (after a ``---`` line, under its ``# `` title) that holds ``commands``."""
-    pages = [page for page in re.split(r'^---[ \t]*\n\s*(?=# )', text, flags=re.M) if '```toon\ncommands[' in page]
+    pages = [page for page in re.split(r'^---[ \t]*\n\s*(?=# )', text, flags=re.M) if '```toon\ncommands:' in page]
     if len(pages) != 1:
         raise ValueError('💬 one page of the manuscript holds the commands')
     return pages[0].strip('\n') + '\n'

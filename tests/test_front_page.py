@@ -888,7 +888,7 @@ def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width
     assert not errors, errors
 
 
-@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),[A-Za-z]", SITE_READ("docs/site.md").partition("pages[")[2].partition("```")[0], re.M)])
+@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),(?!.*,\"\"$)", SITE_READ("docs/site.md").partition("\ntools[")[2].partition("\nnames[")[0], re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the
     page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's place is on the page (its frame's, for a framed one)."""
@@ -4223,7 +4223,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     receipt = directory / "media/tools/receipt.json"
     made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
     cards = {card["id"]: card for card in front.portal_tools()}
-    tools = [row["tool"] for row in front.manuscript(ROOT)["pages"]]
+    tools = [row["id"] for row in front.manuscript(ROOT)["tools"] if row["from"]]
     said, frames, verdicts = [], [], []
     with serve_static(directory) as origin:
         context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
