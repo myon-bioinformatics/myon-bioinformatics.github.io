@@ -1,7 +1,6 @@
-"""The AI agent design patterns note: a definition list, references to the canonical nephron note, static diagrams only."""
+"""The AI agent design patterns note: a gallery of names, references to the canonical nephron note, static diagrams only."""
+import re
 from pathlib import Path
-
-import markdown as md
 
 from tools import rich_markdown
 
@@ -11,19 +10,20 @@ NEPHRON = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
 FIGURES = [rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(NOTE)]
 
 
-def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:
-    shown = md.markdown_to_html(NOTE, raw_html=True, definition_lists=True)
-    assert shown.count("<dl>") == 1 and shown.count("<dt>") == shown.count("<dd>") == 4
-    for term in ("prompt chain", "evaluation loop", "human confirmation", "HarnessMM"):
-        assert f"<dt><strong>{term}</strong></dt>" in shown
-    assert "<dl>" not in md.markdown_to_html(NOTE, raw_html=True)
+def test_the_four_patterns_are_a_term_to_effect_gallery_and_the_chain_is_a_stepper() -> None:
+    shown = rich_markdown.render_fragment(NOTE, build_time={})
+    assert shown.count('<section class="ui-gallery"') == 1 and "rich-fence-error" not in shown
+    cards = re.findall(r'<div class="ui-gallery-card">.*?<b>(.*?)</b><small>[^<]+</small></div>', shown)
+    assert cards == ["prompt chain", "evaluation loop", "human confirmation", "HarnessMM"]
+    steps, = re.findall(r'<ol class="ui-stepper" aria-label="3 段のチェーン">(.*?)</ol>', shown)
+    assert re.findall(r"<li[^>]*>(.*?)</li>", steps) == ["下書きを作る", "要約する", "日本語に整える"]
 
 
 def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
     assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
     assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon\nffss:\n" in NEPHRON
     assert "todo / doing / done" in NOTE
-    assert len(FIGURES) == 1  # only the independent HarnessMM diagram
+    assert [list(figure) for figure in FIGURES] == [["blocks"], ["blocks"], ["graph"]]  # only the independent HarnessMM diagram
     assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))
 
 

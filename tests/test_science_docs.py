@@ -209,16 +209,28 @@ def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> Non
         assert [float(label.rsplit(" ", 1)[1]) for label in labels] == list(row[1:])
 
 
-def test_git_merge_strategies_note_is_a_definition_list_with_static_diagrams() -> None:
+def test_the_publish_checklist_repeats_the_board_in_order() -> None:
+    """☑️ Each tick box is one card's own bold conclusion, with that card's number and title as its note."""
+    text = (ROOT / "docs/pre-publish-landmines.md").read_text(encoding="utf-8")
+    ticks, board = (rich_markdown._toon().parse_toon(body) for body in rich_markdown.TOON_FENCE.findall(text))
+    cards = board["card-board"]["cards"]
+    assert ticks["blocks"][0]["type"] == "checklist" and len(cards) == 12
+    assert ticks["blocks"][0]["items"] == [
+        {"text": next(line["text"] for line in card["lines"] if line["tone"] == "warn").strip("*"), "note": f"{number}. {card['title']}"}
+        for number, card in enumerate(cards, 1)]
+    assert rich_markdown.render_fragment(text, build_time={}).count('<input type="checkbox">') == 12
+
+
+def test_git_merge_strategies_note_is_a_gallery_with_static_diagrams() -> None:
     text = (ROOT / "docs/git-merge-strategies.md").read_text(encoding="utf-8")
-    plain = md.markdown_to_html(text, raw_html=True)
-    shown = md.markdown_to_html(text, raw_html=True, definition_lists=True)
-    assert "<dl>" not in plain and plain != shown
-    # One <dt> for every "**term**" line that is followed by a ": effect" line, in one <dl>.
-    terms = [line for index, line in enumerate(text.splitlines()[:-1])
-             if line.startswith("**") and text.splitlines()[index + 1].startswith(": ")]
-    assert len(terms) == shown.count("<dt>") == 8 and shown.count("<dl>") == 1
-    assert all(f"<dt><strong>{line.strip('*')}</strong></dt>" in shown for line in terms)
+    block, = rich_markdown._toon().parse_toon(rich_markdown.TOON_FENCE.findall(text)[0])["blocks"]
+    shown = md.markdown_to_html(text, raw_html=True)
+    # One card for every term, each with its effect, in one sideways row.
+    drawn = rich_markdown.render_fragment(text, build_time={})
+    assert drawn.count('<section class="ui-gallery"') == 1 and "rich-fence-error" not in drawn
+    terms = re.findall(r'<div class="ui-gallery-card">.*?<b>(.*?)</b><small>[^<]+</small></div>', drawn)
+    assert terms == [row["title"] for row in block["items"]] == [
+        "merge commit", "squash", "rebase", "reset", "worktree", "first-parent", "pin", "match-head-commit"]
     # Diagrams are static: plain code blocks (no Mermaid, script or animation), one per strategy plus the pin rule.
     assert shown.count('<pre><code class="language-text">') == 6
     assert "language-mermaid" not in shown and "<script" not in shown and "animation" not in shown
