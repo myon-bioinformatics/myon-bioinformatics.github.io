@@ -724,6 +724,7 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
     choose(page, COLOURS, theme)
     article = page.locator("#rich-markdown-document")
     expect(article).to_be_visible()
+    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 the handbook folds its later samples
     guide = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="会話を表示／ステータスバー"]'))
     expect(guide).to_have_count(1)
     figures = guide.locator(".aa-mock")
@@ -823,6 +824,7 @@ def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width
     page.wait_for_function("uiViews.current === 'better-than-word'")
     choose(page, COLOURS, theme)
     article = page.locator("#rich-markdown-document")
+    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 the handbook folds its later samples
     for title, phrase in (
         ("変更前・投影別に輝度計算する模式図", "多角度投影"),
         ("変更後・共通輝度を投影へ渡す模式図", "共通輝度波形"),
