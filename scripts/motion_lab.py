@@ -89,8 +89,10 @@ CSS = """
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
-/* 📱 a phone lists voices with long names: the pull-down shrinks to its track, the page does not widen */
-#video-lab :is(label,select){min-width:0;max-width:100%}
+/* 📱 a phone lists voices with long names: the pull-down takes the track width, the page does not widen.
+   An inline label grows with the select, so a percentage max-width never shrinks it. */
+#video-speech-options,#video-lab fieldset[data-video-track]>label{display:block;max-width:100%;min-width:0}
+#video-speech-options select,#video-lab fieldset[data-video-track]>label>select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
