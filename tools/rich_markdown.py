@@ -169,6 +169,7 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   ".manuscript-panel .ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
+                  ".tool-manuscript-fold>summary{cursor:pointer}"
                   "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}")
 
 # Shared styles remain with their drawing providers; this is only page layout.
@@ -2027,8 +2028,9 @@ def document_field_form(fields, *, scope, state, geometry=False):
     field_controls = "".join(
         f'<label>{html.escape(row["label"])}'
         + ("（必須）" if row["required"] else "") +
-        f'<small>{row["name"]} · {row["ontology"]}</small>'
-        f'<input class="ui-input" name="{row["name"]}"'
+        # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
+        ('' if scope.startswith('pdf-studio') else f'<small>{row["name"]} · {row["ontology"]}</small>')
+        + f'<input class="ui-input" name="{row["name"]}"'
         f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
@@ -2281,7 +2283,6 @@ def pdf_panel(ui):
     library = (
         library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
                          id="pdf-studio-case", library=app_data(manuscript, "pdf-studio").get("library"))
-        + '<p class="ui-studio-lead">この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。</p>'
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
         + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
@@ -3177,7 +3178,10 @@ def around_app(ui, page, source, tool):
             if picker:
                 fragment = simulation_library_html(source) + fragment
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
-                                              f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
+                                              f'data-at="{where}">{edit_link(source) if where == "top" else ""}'
+                                              + (f'<details class="tool-manuscript-fold"><summary>説明と規定</summary><article>{fragment}</article></details>'
+                                                 if tool == 'pdf-studio' and where == 'top' else f'<article>{fragment}</article>')
+                                              + '</section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
                                              + studio_css(fragment)},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
