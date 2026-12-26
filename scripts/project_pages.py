@@ -2695,7 +2695,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
-    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
+    # ⚙ A closed <details> hides its panel, but the shared sheet's display:flex on .ui-world-tools .ui-world-panel
+    # overrides that, so the hosted 画面デザイン select stayed on screen inside a panel squeezed to its padding (#836).
+    css = screen['css'] + ('\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS
     address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
     page = ui.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).

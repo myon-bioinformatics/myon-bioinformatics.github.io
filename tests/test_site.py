@@ -3497,6 +3497,16 @@ def test_tools_shell_has_one_normalized_return_link():
     assert '<a class="ui-world-home" href="../index.html#tools"' in page
 
 
+def test_tools_screen_hides_the_panel_of_a_closed_chrome_menu():
+    """⚙ #836: the shared sheet lays .ui-world-tools .ui-world-panel out with display:flex, which also shows the panel of a
+    closed <details>. The hosted 画面デザイン select then sat in a panel squeezed to its padding, clipped, until the menu opened."""
+    page = PAGES.whole_screen(SITE)
+    hide = '#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}'
+    flex = '.ui-world-tools .ui-world-panel{display:flex'
+    assert hide in page
+    assert flex in page   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
+
+
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
 # The catalog rules and the four notations are Python; the browser only switches and filters.
 
@@ -5376,8 +5386,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
             assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
-            send = page.get_by_role('button', name='send', exact=True)
+            send = page.get_by_role('button', name='送信', exact=True)
             chat_input = page.locator('[data-chat-input]')
+            assert chat_input.get_attribute('aria-label') == '💬 メッセージ'
             for width in (320, 1280):
                 page.set_viewport_size({'width': width, 'height': 800})
                 assert send.inner_text() == '📤'
