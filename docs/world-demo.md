@@ -59,26 +59,11 @@ floor:
     hall,480,320,Hall,info,The central hall connects every area.
     cafe,800,160,Cafe,food,Drinks and light meals.
     shop,800,480,Shop,food,Snacks and souvenirs.
-  actors[4]:
-    - id: farmer
-      emoji: 🧑‍🌾
-      label: Farmer
-      body: Walks at a steady pace and stops to look around. Tap to ask.
-    - id: cat
-      emoji: 🐈
-      label: Cat
-      body: Wanders; no destination.
-      speed: 64
-    - id: duck
-      emoji: 🦆
-      label: Duck
-      body: Slow and sure.
-      speed: 32
-    - id: robot
-      emoji: 🤖
-      label: Robot
-      body: Moves in straight lines at constant speed.
-      speed: 56
+  actors[4]{id,emoji,label,body,speed}:
+    farmer,🧑‍🌾,Farmer,Walks at a steady pace and stops to look around. Tap to ask.,""
+    cat,🐈,Cat,Wanders; no destination.,64
+    duck,🦆,Duck,Slow and sure.,32
+    robot,🤖,Robot,Moves in straight lines at constant speed.,56
   player:
     emoji: 🧙
     x: 120

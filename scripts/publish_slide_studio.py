@@ -7,19 +7,20 @@ import re
 FRAME_CSS = '\n@media not all and (max-width:960px){:where([data-page~="slides"]:not([data-ui-design="cards"])) .slides>.ui-stage{margin-inline-start:16px;max-width:calc(100vw - 392px)}}\n'
 
 
-def preset_catalog(ui):
+def preset_catalog():
+    from pswlib import pixel_grid
     # 📐 PSWB's sizes; a shape is drawn only where PIXEL_GRID_MASK_BOUNDS allows (the page says so for the rest)
-    sizes = ui.PIXEL_GRID_SIZES
+    sizes = pixel_grid.PIXEL_GRID_SIZES
     ids, grids = {}, {}
-    for mask in ui.PIXEL_GRID_MASKS:
-        low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
-        for effect in ui.PIXEL_GRID_EFFECTS:
+    for mask in pixel_grid.PIXEL_GRID_MASKS:
+        low, high = pixel_grid.PIXEL_GRID_MASK_BOUNDS[mask]
+        for effect in pixel_grid.PIXEL_GRID_EFFECTS:
             for size in (size for size in sizes if low <= size <= high):
-                pixels = ui.pixel_grid_render(mask, "C01", effect, size)["pixels"]
+                pixels = pixel_grid.pixel_grid_render(mask, "C01", effect, size)["pixels"]
                 rows = ["".join(map(str, row)) for row in pixels]
                 grids[f"{mask}/{effect}/{size}"] = [ids.setdefault(row, len(ids)) for row in rows]
-    return list(ids), dict(masks=ui.PIXEL_GRID_MASKS, sizes=sizes, effects=ui.PIXEL_GRID_EFFECTS,
-                           palettes=ui.PIXEL_GRID_PALETTES, labels=ui.PIXEL_GRID_PALETTE_LABELS,
+    return list(ids), dict(masks=pixel_grid.PIXEL_GRID_MASKS, sizes=sizes, effects=pixel_grid.PIXEL_GRID_EFFECTS,
+                           palettes=pixel_grid.PIXEL_GRID_PALETTES, labels=pixel_grid.PIXEL_GRID_PALETTE_LABELS,
                            grids=grids)
 
 
@@ -45,7 +46,7 @@ def publish(office, output, *, manuscript=None):
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
     model = (office / "ironlib/studio_model.cjs").read_bytes()
     layout, design = slide_app(manuscript)
-    page = workbench.workbench_pages(shell, preset_catalog(ui), layout=layout, design_presets=design)["index.html"].decode()
+    page = workbench.workbench_pages(shell, preset_catalog(), layout=layout, design_presets=design)["index.html"].decode()
     # The embedded editor has no standalone app, icon or manifest; Portfolio owns those.
     page = re.sub(r'^ +<link [^\n]*href="brand/[^"]+"[^\n]*\n', '', page, flags=re.M)
     page = page.replace('<meta name="apple-mobile-web-app-title" content="Ironmate" />', '')

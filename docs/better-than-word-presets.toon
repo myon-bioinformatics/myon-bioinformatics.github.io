@@ -9,7 +9,6 @@ presets[10]{path,label}:
   docs/agent-pattern-sheet.md,🧭 エージェント運用パターン12・早見表
   docs/pre-publish-landmines.md,💣 AI開発の公開前チェック 12
   docs/chat-scene-staging.md,💬 会話シーンの演出名
-
 simulations[19]{path,label}:
   docs/stacked-spring.md,🌀 重ねた 2 物体の分離と再衝突
   docs/semicircular-rail.md,🎢 半円レールの水平投射・飛距離比
@@ -30,7 +29,6 @@ simulations[19]{path,label}:
   docs/thin-lens-imaging.md,🔎 薄レンズの実像・虚像と倍率
   docs/arrhenius-ramp.md,🧪 温度変化と一次反応の速度
   docs/bernoulli-streamline.md,💧 同じ高さの流線と静圧
-
 documentFields:
   licenseType: 免許状の区分
   subject: 教科・領域
@@ -49,13 +47,11 @@ documentFields:
   catalogReceipt: 台帳の受付確認
   catalogRecorder: 台帳の記録担当
   catalogNote: 台帳の備考
-
 requiredFields[2]: licenseType,applicantName
-
 pdfForms:
   geometry:
     label: 教員免許様式（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404"
     source_sha256: f445f8123158b1045a057ceef4cc4a21278b1cf1c84676871bb4ffc1aec8a48b
     size[2]: 59532,84204
     pages[2]:
@@ -392,7 +388,7 @@ pdfForms:
       address,13500,38597,40000,996
   kantei:
     label: 鑑定申請書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/10kantei
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/10kantei"
     source_sha256: 6d35be575663165cabd6c2b28d9eaec57aea2ef69b4c9e6f4afd486a975727db
     size[2]: 59532,84192
     pages[2]:
@@ -678,7 +674,7 @@ pdfForms:
       address,16390,44600,22000,900,vertical
   toroku:
     label: 登録申請書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/32toroku
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/32toroku"
     source_sha256: 66f815b5c0932331fa6159796cc7c7a80546100222c72936a9744f5175c04b83
     size[2]: 59532,84192
     pages[2]:
@@ -1015,7 +1011,7 @@ pdfForms:
       address,16920,41000,29000,900,vertical
   saikofu:
     label: 再交付申請書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/33saikohu
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/33saikohu"
     source_sha256: 7a095e0cf88efd70965d74792d78ed056199de198d49c64fe3c5ce1b0912a77f
     size[2]: 59532,84192
     pages[2]:
@@ -1392,7 +1388,7 @@ pdfForms:
       address,19405,44300,24000,900,vertical
   jusho:
     label: 住所変更届出書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09_2jyusyo
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09_2jyusyo"
     source_sha256: b0a846aa773a62a9fa18914ed8e5de3dc691d90ddc246956911674af598a7986
     size[2]: 84192,59532
     pages[1]:
@@ -1474,7 +1470,7 @@ pdfForms:
       address,44500,41400,25000,1000
   naiyo:
     label: 内容変更事項届出書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/01naiyo
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/01naiyo"
     source_sha256: 51cca758aaca9d756b34f7daf6f5b0adf5dfa5bf8a07c930349b902764ee48f8
     size[2]: 60747,85910
     pages[1]:
@@ -1560,7 +1556,7 @@ pdfForms:
       address,24500,64400,28500,1200
   shoyusha:
     label: 所有者変更届出書（東京都）
-    href: https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09syoyusya
+    href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09syoyusya"
     source_sha256: 8a6bd566e974c365e640cda79ced08605302c7e184d34553436889b23da96e28
     size[2]: 84192,59532
     pages[2]:

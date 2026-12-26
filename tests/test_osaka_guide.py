@@ -1,4 +1,5 @@
 import copy
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +39,17 @@ def test_hat_unlock_evidence(observed, expected):
     assert any(e["source"] == claim["id"] and e["kind"] == "supported_by" for e in graph["edges"]) == bool(observed)
 
 
+def test_cases_and_badges_are_boxes_the_observations_tick():
+    def boxes(observed):
+        rows = re.findall(r"^- \[([ x])\] \*\*(.+?)\*\*", markdown(build(city(), observed)), re.M)
+        return {name: mark for mark, name in rows}
+
+    detective = city()["detective"]
+    names = {q.get("title") or q["label"] for q in [*detective["quests"], *detective["badges"]]}
+    assert boxes({}) == dict.fromkeys(names, " ")                   # not observed is not done
+    assert {name for name, mark in boxes({"clue": 3}).items() if mark == "x"} == {"初めての現場解決", "街角の謎解きラッシュ", "初動解決"}
+
+
 def test_unreachable_and_unknown_are_distinct():
     spec = city()
     badge = spec["detective"]["badges"][0]
@@ -66,6 +78,10 @@ def test_all_world_guide_covers_every_registered_floor_and_route():
     expected = {f'{scene}/{f["id"]}' for scene in scenes
                 for f in world_validate(example_data(scene))["floors"]}
     floors = [e for e in graph["edges"] if e["kind"] == "contains"]
+    text, names = render(graph), {n["id"]: n["name"] for n in graph["nodes"]}
+    folds = re.findall(r"^<details>\n<summary>(.+)（(\d+)）</summary>\n\n((?:- .+\n)+)\n</details>\n", text, re.M)   # 🪗 one a floor
+    assert [name for name, _, _ in folds] == [names[e["target"]] for e in floors] and text.count("details>") == 2 * len(folds)
+    assert all(int(count) == body.count("\n") for _, count, body in folds)
     assert {e["target"] for e in floors} == expected
     assert {e["source"] for e in floors} == {"#"+route for route in SPACES}
     spec = copy.deepcopy(example_data("overworld"))

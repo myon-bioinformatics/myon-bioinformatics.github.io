@@ -5,14 +5,13 @@
 ## なぜ昇圧と交流が選ばれるのか
 
 ```toon
-checklist:
-  title: 100V 直送から高圧交流送電まで
-  sections[1]:
-    - heading: 弱点を潰す 3 段階
-      items[3]{label,state,note}:
-        1. 100V のまま送電,todo,電流 I = P / 100V が大きく、P_loss = I^2 R で熱として逃げる。
-        2. 電圧を k 倍へ昇圧,doing,同じ電力でも電流が 1/k、送電損失が 1/k^2 に減る。
-        3. 変圧器で 100V へ降圧,done,交流の電磁誘導（N2/N1）により家庭側で安全な 100V に戻せる。
+blocks[1]:
+  - type: gallery
+    label: 弱点を潰す 3 段階
+    items[3]{art,title,note}:
+      1️⃣,100V のまま送電,電流 I = P / 100V が大きく、P_loss = I²R で熱として逃げる。
+      2️⃣,電圧を k 倍へ昇圧,同じ電力でも電流が 1/k、送電損失が 1/k² に減る。
+      3️⃣,変圧器で 100V へ降圧,交流の電磁誘導（N₂/N₁）により家庭側で安全な 100V に戻せる。
 ```
 
 ## 送電経路（DRAgoWing）
@@ -50,27 +49,7 @@ graph:
 ## ジュール熱と変圧器の式（SSIS `ac_transmission_reference`）
 
 ```toon
-math:
-  row[8]:
-    - sub[2]:
-        - P
-        - text: loss
-    - op: =
-    - sup[2]:
-        - row[3]:
-            - op: (
-            - frac[2]: P,V
-            - op: )
-        - 2
-    - R
-    - op: ;
-    - frac[2]:
-        - sub[2]: V,2
-        - sub[2]: V,1
-    - op: =
-    - frac[2]:
-        - sub[2]: N,2
-        - sub[2]: N,1
+math: P_loss = (P/V)^2 R ; V_2/V_1 = N_2/N_1
 ```
 
 | 送電電圧 (P=1000W, R=2Ω) | 電流 I | 送電損失 I²R | 届く電力 |
