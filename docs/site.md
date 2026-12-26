@@ -2366,6 +2366,25 @@ terminal:
   caption: 時刻や件数は見本
 ```
 
+:::details ほかの書き方・見本（1）
+🎨 `theme` で画面の地の色を選べます。書かなければ `auto` で、明るいページでは紙の色、暗いページでは黒い画面になります。`dark`（黒）・`light`（紙）・`green`（緑の蛍光）・`amber`（琥珀）・`blue`（紺）はページが明るくても暗くてもその色のままです。`tone` の色は地の色ごとに読みやすい組に替わり、印刷ではどれも明るい組になります。端末に文字で出すときは、読む人の端末の色が地になるので `theme` では変わりません。
+
+```toon
+terminal:
+  title: 夜勤の端末
+  theme: amber
+  command: queue watch
+  log[3]{time,actor,text,tone}:
+    "23:49",受付,窓口 1 が再開,success
+    "23:52",受付,3 人待ち,warning
+    "23:58",受付,窓口 2 が停止,danger
+  status[2]{key,value,tone}:
+    窓口,"1",success
+    待ち,"3",warning
+  caption: 時刻や人数は見本
+```
+:::
+
 #### `tree`：入れ子のリスト（札・色・アイコンつき）
 
 `layout` は `list`（字下げのリスト。書かなければこれ）か `branches`（枝分かれの地図。上の「中心から枝分かれする地図」の見本）です。`tag` は名前の横の小さな札で、`tone` はその札の色です。
@@ -5501,7 +5520,7 @@ slides[2]:
 | `tree` | `title`・`nodes` | `caption`、`layout`（`list`・`branches`） |
 | └ `nodes` の1件 | `label` | `tag`、`tone`、`note`、`icon`、`children`（深さ6・全体で128まで） |
 | `prompt` | `title`・`steps`（1〜12） | `target`、`guard`、`caption` |
-| `terminal` | `title` | `command`、`body`、`frames`（1〜64）、`log`（40まで）、`status`（8まで）、`legend`（8まで）、`caption`、`tabs` |
+| `terminal` | `title` | `theme`（`auto`・`dark`・`light`・`green`・`amber`・`blue`）、`command`、`body`、`frames`（1〜64）、`log`（40まで）、`status`（8まで）、`legend`（8まで）、`caption`、`tabs` |
 | └ `frames` の1件 | `label`・`lines`（200まで、1件は `text`、省ける `tone`・`strong`） | |
 | └ `log` の1件 | `time`・`actor`・`text` | `tone` |
 | └ `status` の1件 | `key`・`value` | `tone` |
@@ -5661,7 +5680,7 @@ panel:
 | --- | --- | --- |
 | `heading` | `text` | `level` |
 | `text` | `text` | `muted` |
-| `output` | `text` | |
+| `output` | `text` | `theme`（`auto`・`dark`・`light`・`green`・`amber`・`blue`。既定は `auto` で、ページの明るさに合わせる） |
 | `table` | `headers`・`rows` | `caption` |
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
