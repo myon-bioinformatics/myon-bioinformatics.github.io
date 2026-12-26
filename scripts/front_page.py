@@ -1097,9 +1097,10 @@ body[data-view-mode="modern"] .section-sub { color: var(--terminal-muted); }
   }
 }
 
-/* 🎨 A palette chosen in ⚙️ (PySaiyanWeBoo's, body[data-ui-theme=NAME]) drives this page's own colours too; Modern and GitHub-like are
-   this page's own looks (body[data-ui-theme=modern] above). */
-body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"], [data-ui-theme-chosen="github-like"]) {
+/* 🎨 A palette chosen in ⚙️ (PySaiyanWeBoo's, body[data-ui-theme=NAME]) drives this page's own colours too; Modern is this page's
+   own look (body[data-ui-theme=modern] above). GitHub-like chosen as a colour is a palette like the others: left out, its light
+   panels sat on the dark terminal page with text nobody could read (#834). */
+body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"]) {
   --fg: var(--ui-fg); --bg: var(--ui-bg); --muted: var(--ui-muted); --border: var(--ui-border);
   --terminal-bg: var(--ui-bg); --terminal-panel: var(--ui-panel); --terminal-fg: var(--ui-fg);
   --terminal-muted: var(--ui-muted); --terminal-border: var(--ui-accent); --terminal-accent: var(--ui-accent);

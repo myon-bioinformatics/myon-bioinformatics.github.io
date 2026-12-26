@@ -3651,6 +3651,10 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     mode_options = settings[settings.index('data-chrome-choice="mode"'):].split('</select>', 1)[0]
     assert re.findall(r'<option value="([a-z-]+)">', mode_options) == list(front.MODES)
     assert 'id="theme-select"' not in page and 'id="view-mode-select"' not in page
+    # 🎨 #834: every chosen colour but Modern, GitHub-like included, drives the page's own colours (its light panels on the dark
+    # terminal page left the card names at a contrast of 1.06)
+    assert 'body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"]) {' in page
+    assert '[data-ui-theme-chosen="github-like"])' not in page
     page = front.document()
     data = page[page.index('id="page-data">') + len('id="page-data">'):]
     assert '<' not in data[:data.index('</script>')]                                     # nothing can close the script element early
