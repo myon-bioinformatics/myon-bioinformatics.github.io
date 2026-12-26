@@ -812,15 +812,15 @@ h2{margin:0 0 .75rem}
 /* Career timeline */
 .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
 .timeline::before {
-  content: ''; position: absolute; left: 52px; top: 6px; bottom: 6px;
+  content: ''; position: absolute; left: 75px; top: 6px; bottom: 6px;   /* the middle of the 24px gap after the 64px year column */
   width: 2px; background: var(--border);
 }
 .timeline-item {
-  display: grid; grid-template-columns: 64px 1fr; gap: 12px;
+  display: grid; grid-template-columns: 64px 1fr; gap: 24px;   /* 🗓 the marker sits in this gap, not on the year's last digits (#852) */
   position: relative; margin-bottom: 1.25rem;
 }
 .timeline-item::before {
-  content: ''; position: absolute; left: 48px; top: 5px;
+  content: ''; position: absolute; left: 69px; top: 5px;
   width: 10px; height: 10px; border-radius: 50%;
   background: var(--fg); border: 2px solid var(--bg);
   box-shadow: 0 0 0 2px var(--border);
