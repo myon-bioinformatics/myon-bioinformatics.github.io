@@ -5267,7 +5267,7 @@ words:
   replace_sample: 編集中の原稿を選んだ見本に置き換えますか？
   audio_exporting: 💾 音声のみの WebM を書き出し中…
   audio_saved: 💾 audio-kobo.webm を書き出しました。
-  mp4_export: MP4を書き出す（映像のみ）
+  mp4_export: MP4を書き出す
   mp4_exporting: 💾 MP4を書き出し中…
   mp4_saved: 💾 video-kobo.mp4を書き出しました。
   mp4_unavailable: このブラウザ・設定ではMP4に書き出せません。WebMを使ってください。
@@ -5288,7 +5288,7 @@ words:
   annotation_gif_animated: アニメーションGIF素材には下のGIF工房を使ってください。
   script: 📝 原稿
   preview_idle: 原稿をコマにするか画像・字幕を追加するとここに表示します。音声のみの場合は映像を表示しません。
-  script_note: Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
+  script_note: Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）と ui-mock、frames の各コマがコマになります。
   draw: 🎨 コマにする
   drawing_scenes: ⏳ 🐍 描画中…
   drawn: ✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
@@ -5329,11 +5329,12 @@ words:
   voice_unavailable: この端末にない声（既定で再生）
   voice_remote: ブラウザの外部サービス
   remove_track: トラックを削除
-  export_note: 🔇 読み上げ音声は 💾 WebM に入りません。
-  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
+  export_note: 🔊 読み上げは音声として 💾 WebM に入ります。注釈は動画の追加トラックです。
+  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。読み上げは工房の声で音声になります。注釈はタイムラインの追加トラックです。
+  preparing_speech: 🗣️ 読み上げを音声にしています…
   sound: 🔊 サウンド
   speech: 🗣️ 読み上げ
-  speech_note: 1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
+  speech_note: 1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。再生と書き出しでは、その文を音声にします。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
   sfx_note: 下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
@@ -5352,7 +5353,7 @@ words:
   timeline: 動画タイムライン
   no_timeline: "タイムラインを表示できません: "
   empty: 読み上げか GIF／画像を入れてください。
-  exporting: 💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）
+  exporting: 💾 WebM を書き出し中…（字幕・注釈・読み上げ音声・効果音）
   playing: ▶ 再生中
   no_webm: WebM を書けませんでした（このブラウザでは録画できません）。
   saved_webm: 💾 video-kobo.webm を書き出しました。
@@ -5368,7 +5369,7 @@ words:
 en:
   audio_exporting: Exporting audio-only WebM…
   audio_saved: Saved audio-kobo.webm.
-  mp4_export: Export MP4 (video only)
+  mp4_export: Export MP4
   mp4_exporting: Exporting MP4…
   mp4_saved: Saved video-kobo.mp4.
   mp4_unavailable: MP4 is not available for this browser or timeline. Use WebM.
@@ -5396,21 +5397,22 @@ en:
   voice_unavailable: Voice unavailable here (uses default)
   voice_remote: Browser remote service
   remove_track: Remove track
-  extra_tracks_note: Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
+  extra_tracks_note: Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Narration is rendered as audio with the workshop voice. Annotations are extra timeline tracks.
+  preparing_speech: Rendering narration as audio…
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図がコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
+| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図と `ui-mock` と `frames` の各コマがコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
 | 🗣️ 読み上げ | 1行＝1フレーズ。`\|1200` で長さ（ms）を指定 |
 | 💿 効果音 | 音声を追加し、開始秒を指定 |
 | 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
-| ▶ ■ | タイムライン再生・停止（読み上げはブラウザの音声合成） |
+| ▶ ■ | タイムライン再生・停止（読み上げは音声。注釈は追加トラック） |
 | 🔍 | 計画 JSON など中間データを表示 |
 | 🎨 見た目 | 原稿の `video:` TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 `appearance` は全トラック共通。書かないところは既定（メイリオ）のまま |
-| 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
+| 💾 WebM | 同じタイムラインを WebM に書き出し（字幕、注釈トラック、読み上げ音声、効果音） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
 
@@ -5446,7 +5448,7 @@ en:
 hints[5]{target,title,text}:
   "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
   "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
-  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
+  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げ音声を進めます。
   "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
   "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
 ```
@@ -5488,6 +5490,67 @@ series:
   x[5]: 1,2,3,4,5
   y[5]: 1,2,4,8,16
   title: コマ
+```
+````
+
+### 📱 画面モックの3コマ
+
+````markdown
+# 会話|1800
+
+```toon
+frames:
+  title: 会話と動画の画面
+  frames[3]:
+    - label: 会話
+      ui-mock:
+        chrome: phone
+        theme: dark
+        window_title: Math physics simulation features
+        parts[4]:
+          - kind: appbar
+            title: Math physics simulation features
+            leading: ‹
+          - kind: text
+            text: Tools の一覧とデスクトップの動画
+          - kind: chip
+            text: 9h ago
+          - kind: input
+            text: Follow up...
+            trailing: 🎙
+      note: 画像と動画が会話に並ぶ。
+    - label: Tools の一覧
+      ui-mock:
+        chrome: phone
+        theme: dark
+        window_title: Tools
+        parts[2]:
+          - kind: appbar
+            title: Tools
+          - kind: canvas
+            text: 道具と中心性
+            lines[4]:
+              - "📝 文書生成工房"
+              - "16 · 0.864 · 17.5 · 30"
+              - "📄 PDF工房"
+              - "3 · 0.543 · 11 · 0"
+      note: 数字は次数、近接、調和、媒介。
+    - label: 動画
+      ui-mock:
+        chrome: plain
+        theme: dark
+        parts[3]:
+          - kind: image
+            text: デスクトップの Tools
+            art: 🖥
+          - kind: slider
+            text: 再生位置
+            value: 5
+          - kind: buttons
+            items[2]{label,tone}:
+              "1×",accent
+              "🔊",neutral
+      note: 動画の下に位置と速さがある。
 ```
 ````
 
@@ -6098,7 +6161,7 @@ song:
 | ⌨️ PC鍵盤 | 1〜7 で度数、8 9 で1オクターブ上、0 で休符、Shift で半音下げやキー・オクターブの切り替え |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
 | 💾 📂 | 曲を保存・読み込み（💾 は MusicXML、💾 TOON は曲の原本） |
-| 🎨 見た目 | 🌐 全体かトラックを選んで色・書体・大きさ（1 トラックに1組）。TOON には変えたところだけ残り、書かないところは 🌐 → 既定（メイリオ）を引き継ぐ |
+| 🎨 見た目 | 🌐 全体かトラックを選んで色・書体・大きさ（1 トラックに1組）。トラック名、譜面、試聴タイムラインがその見た目になる。TOON には変えたところだけ残り、書かないところは 🌐 → 既定（メイリオ）を引き継ぐ |
 | 📝 下書き | 曲は丸ごと1つの下書きとしてこのブラウザに残る。開いたときの曲は、このページの `song` に書く（💾 TOON と同じ形） |
 | 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
 | 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |

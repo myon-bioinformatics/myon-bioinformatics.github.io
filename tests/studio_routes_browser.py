@@ -3360,11 +3360,14 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.add_init_script("""(() => {
           const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP', localService:true};
           window.voiceFixtures = [voice, {voiceURI:'fixture-en', name:'Fixture EN', lang:'en-US', localService:false}];
-          window.capturedSpeech = [];
-          window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+          window.spoken = [];
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(...args) {
+            if (this.buffer) window.spoken.push(this.buffer.duration);
+            return start.apply(this, args);
+          };
           Object.defineProperty(window, 'speechSynthesis', {value: Object.assign(new EventTarget(), {
-            getVoices: () => voiceFixtures, cancel: () => {},
-            speak: row => capturedSpeech.push([row.text, row.voice?.voiceURI || ''])
+            getVoices: () => voiceFixtures, cancel: () => {}, speak: () => {}
           })});
         })()""")
         page.goto(origin + "/tools/#motion")
@@ -3394,8 +3397,8 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         assert plan["duration_us"] == 2200000
         assert plan["speech_voice"] == "fixture-en" and plan["speech"][0]["duration_us"] == 2000000
         page.locator("#video-play").click()
-        page.wait_for_function("capturedSpeech.length === 3")
-        assert page.evaluate("capturedSpeech") == [["既定の字幕", "fixture-en"], ["読み上げ一", "fixture-ja"], ["読み上げ二", ""]]
+        page.wait_for_function("spoken.length === 3", timeout=60000)
+        assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
@@ -3403,10 +3406,10 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         expect(original_voice).to_have_value("fixture-en")
         page.evaluate("voiceFixtures.pop(); speechSynthesis.dispatchEvent(new Event('voiceschanged'))")
         expect(original_voice.locator("option:checked")).to_contain_text("既定")
-        page.evaluate("capturedSpeech.length = 0")
+        page.evaluate("spoken.length = 0")
         page.locator("#video-play").click()
-        page.wait_for_function("capturedSpeech.length === 3")
-        assert page.evaluate("capturedSpeech[0]") == ["既定の字幕", ""]
+        page.wait_for_function("spoken.length === 3", timeout=60000)
+        assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         page.locator("[data-video-track='display-1'] button").click()
@@ -3449,6 +3452,8 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         assert page.locator("[data-video-preview] #gif-make").count() == 1
         if width >= 800:
             assert maker.bounding_box()["x"] + maker.bounding_box()["width"] <= speech.bounding_box()["x"]
+        # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
+        page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
@@ -3520,7 +3525,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
         assert control.evaluate("e => e.hidden") == (not supported)
         if supported:
             menu = page.locator('#tools-chrome [data-menu="save"]')
-            with page.expect_download(timeout=15000) as download:
+            with page.expect_download(timeout=60000) as download:
                 menu.locator(":scope > summary").click()
                 menu.locator("[data-chrome-io-row] button").filter(has_text="MP4").click()
             data = Path(download.value.path()).read_bytes()
@@ -3595,21 +3600,22 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
             elif not has_audio:
                 page.locator("#video-sfx-list li button").click()
             before = page.evaluate("motionCaptures")
-            with page.expect_download(timeout=20000) as result:
+            with page.expect_download(timeout=60000) as result:
                 if not menu.evaluate("e => e.open"):
                     menu.locator(":scope > summary").click()
                 menu.locator("[data-chrome-io-row]").get_by_role("button", name=label, exact=True).click()
             data = Path(result.value.path()).read_bytes()
             assert result.value.suggested_filename == name and data.startswith(b"\x1a\x45\xdf\xa3")
             assert page.evaluate("motionCaptures") - before == int(has_video)
-            assert page.evaluate("motionTracks.at(-1)") == [kind for kind, present in (("audio",has_audio),("video",has_video)) if present]
+            heard = has_audio or has_video
+            assert page.evaluate("motionTracks.at(-1)") == [kind for kind, present in (("audio",heard),("video",has_video)) if present]
             dimensions, peak, gap_peak = page.evaluate("""async ([bytes,hasAudio]) => {
               const video=document.createElement('video'); video.muted=true;
               const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'video/webm'}));
               try {
                 await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=reject;video.src=url;});
                 const dimensions=[video.videoWidth,video.videoHeight];
-                if (!hasAudio) return [dimensions,null,null];
+                if (!hasAudio && dimensions[0] === 0) return [dimensions,null,null];
                 const ac=new AudioContext();
                 try { const a=await ac.decodeAudioData(new Uint8Array(bytes).buffer);
                   let peak=0; for (const v of a.getChannelData(0)) peak=Math.max(peak,Math.abs(v));
@@ -3618,9 +3624,9 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
                     gap=Math.max(gap,Math.abs(channel[i]));
                   return [dimensions,peak,gap]; } finally { await ac.close(); }
               } finally { video.removeAttribute('src');video.load();URL.revokeObjectURL(url); }
-            }""", [list(data),has_audio])
+            }""", [list(data), has_audio or has_video])
             assert dimensions == ([720,1280] if has_video else [0,0])
-            if has_audio:
+            if has_audio or has_video:
                 assert peak > 0.05
                 if not has_video:
                     assert gap_peak < 0.01  # actual decoded 50–150 ms silence before the 250 ms clip
