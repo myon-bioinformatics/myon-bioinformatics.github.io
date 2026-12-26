@@ -2749,3 +2749,34 @@ def test_cities_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_cities_example_is_its_manuscript():
     assert W.example_data("cities") == W.manuscript_world("cities")
+
+def test_education_sheet_and_progress_escape_attribute_values():
+    from html.parser import HTMLParser
+    from scripts.world_education import education_sheet, education_progress
+
+    class Attributes(HTMLParser):
+        def __init__(self, value):
+            super().__init__(convert_charrefs=True)
+            self.elements = []
+            self.feed(value)
+
+        def handle_starttag(self, tag, attrs):
+            self.elements.append((tag, dict(attrs)))
+
+    wid = 'world"&'
+    node_id = 'lesson" data-injected="x'
+    floor_id = 'floor"&'
+    coord = '1" data-injected="x'
+    quiz = {"question": "Q", "choices": ["a", "b"], "answer": 0, "explain": "E"}
+    node = {"id": node_id, "label": "lesson", "quiz": quiz, "talk": {"lines": ["hello"]}, "x": coord, "y": 2}
+    expected = wid + "-spot-" + node_id
+    sheet = Attributes(education_sheet(wid, node))
+    assert next(attrs["data-world-quiz-id"] for _, attrs in sheet.elements if "data-world-quiz-id" in attrs) == expected
+    assert next(attrs["data-study-talk"] for _, attrs in sheet.elements if "data-study-talk" in attrs) == expected
+    world = {"id": wid, "education": {"title": "Learning", "floors": [floor_id]},
+             "floors": [{"id": floor_id, "spots": [node], "actors": []}]}
+    progress = Attributes(education_progress(world))
+    attrs = next(attrs for _, attrs in progress.elements if "data-study-id" in attrs)
+    assert attrs["data-study-id"] == expected and attrs["href"] == "#" + expected
+    assert attrs["data-floor"] == floor_id and attrs["data-x"] == coord and attrs["data-y"] == "2"
+    assert not any("data-injected" in attrs for _, attrs in sheet.elements + progress.elements)

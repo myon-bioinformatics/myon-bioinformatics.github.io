@@ -381,6 +381,130 @@ def test_repeat_generation_checks_actual_bytes(tmp_path, tamper):
     assert not _dirs_equal(left, right)
 
 
+def test_refresh_git_push_uses_only_ephemeral_scoped_credentials(monkeypatch, tmp_path):
+    import base64
+    from types import SimpleNamespace
+    from scripts import ci_checks
+
+    token = "synthetic-test-token"
+    repo = "myon-bioinformatics/myon-bioinformatics.github.io"
+    monkeypatch.setenv("GITHUB_TOKEN", token)
+    monkeypatch.setenv("GITHUB_REPOSITORY", repo)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.abbrev")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "8")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        if argv[1] == "status":
+            return SimpleNamespace(stdout=" M api/repos.json", returncode=0)
+        if argv[1] == "rev-parse":
+            return SimpleNamespace(stdout="a" * 40, returncode=0)
+        return SimpleNamespace(stdout="", returncode=1 if argv[1] == "diff" else 0)
+
+    monkeypatch.setattr(ci_checks, "_run", fake_run)
+    assert ci_checks._cmd_commit_repos_api(None) == 0
+    argv, kwargs = next((argv, kwargs) for argv, kwargs in calls if argv[1] == "push")
+    url = f"https://github.com/{repo}.git"
+    encoded = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    assert argv == ["git", "push", url, "HEAD:main"]
+    assert all(token not in str(argv) and encoded not in str(argv) for argv, _ in calls)
+    env = kwargs["env"]
+    assert env["GIT_CONFIG_COUNT"] == "2" and env["GIT_CONFIG_KEY_0"] == "core.abbrev"
+    assert env["GIT_CONFIG_VALUE_0"] == "8" and "GITHUB_TOKEN" not in env
+    # Read-only Git config query with a synthetic credential, never a real push.
+    if shutil.which("git"):
+        matched = subprocess.run(
+            ["git", "config", "--get-urlmatch", "http.extraheader", url],
+            env=env, cwd=tmp_path, capture_output=True, text=True, check=True,
+        )
+        assert matched.stdout.strip() == "Authorization: Basic " + encoded
+        other = subprocess.run(
+            ["git", "config", "--get-urlmatch", "http.extraheader", "https://github.com/example/other.git"],
+            env=env, cwd=tmp_path, capture_output=True, text=True, check=False,
+        )
+        assert encoded not in other.stdout
+    assert "api_changed=true" in (tmp_path / "output").read_text()
+
+
+def test_chat_model_cache_fetch_checks_pinned_fixture_before_write(monkeypatch, tmp_path):
+    import io
+    from types import SimpleNamespace
+    from scripts import ci_checks
+
+    data = b"synthetic fixture bytes"
+    monkeypatch.setattr(ci_checks, "STORIES_BYTES", len(data))
+    monkeypatch.setattr(ci_checks, "STORIES_SHA256", hashlib.sha256(data).hexdigest())
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    dest = tmp_path / "fixture.gguf"
+    dest.write_bytes(b"unchanged")
+
+    def response(bytes_):
+        def open_(url, timeout):
+            assert url == ci_checks.STORIES and timeout == 60
+            return io.BytesIO(bytes_)
+        return open_
+
+    for bad in (b"", b"X" * len(data), data + b"x"):
+        monkeypatch.setattr(ci_checks.urllib.request, "urlopen", response(bad))
+        with pytest.raises(ValueError, match="size or SHA-256 mismatch"):
+            ci_checks.cmd_chat_model(SimpleNamespace(fetch=dest))
+        assert dest.read_bytes() == b"unchanged"
+    monkeypatch.setattr(ci_checks.urllib.request, "urlopen", response(data))
+    assert ci_checks.cmd_chat_model(SimpleNamespace(fetch=dest)) == 0
+    assert dest.read_bytes() == data
+    assert f"url={ci_checks.STORIES}" in (tmp_path / "output").read_text()
+
+
+@pytest.mark.parametrize("startup", ["success", "error", "exited"])
+def test_pages_server_closes_parent_log_and_cleans_failed_start(monkeypatch, tmp_path, startup):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts import ci_checks
+
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    process = Mock()
+    process.poll.return_value = 1 if startup == "exited" else None
+    captured = []
+
+    def spawn(_argv, **kwargs):
+        captured.append(kwargs["stdout"])
+        assert not captured[0].closed
+        return process
+
+    def wait(url):
+        assert url == "http://127.0.0.1:8000/index.html"
+        assert captured[0].closed
+        if startup == "error":
+            raise OSError("synthetic start failure")
+
+    monkeypatch.setattr(ci_checks.subprocess, "Popen", spawn)
+    monkeypatch.setattr(ci_checks, "_wait_for_site", wait)
+    args = SimpleNamespace(port=8000, site=tmp_path)
+    if startup == "success":
+        assert ci_checks.cmd_pages_serve(args) == 0
+        process.terminate.assert_not_called()
+    else:
+        with pytest.raises((OSError, RuntimeError)):
+            ci_checks.cmd_pages_serve(args)
+        if startup == "error":
+            process.terminate.assert_called_once()
+            process.wait.assert_called_once_with(timeout=5)
+        else:
+            process.terminate.assert_not_called()
+
+
+def test_repeat_generation_rejects_unreadable_common_files(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from scripts import ci_checks
+
+    monkeypatch.setattr(ci_checks.filecmp, "dircmp", lambda *_: SimpleNamespace(
+        left_only=[], right_only=[], common_funny=[], funny_files=["unreadable"], common_files=[], common_dirs=[]))
+    assert not ci_checks._dirs_equal(tmp_path, tmp_path)
+
+
 def test_missing_or_non_git_install_is_rejected():
     with pytest.raises(ValueError, match='not installed'):
         assets.installed_commit('no-such-distribution-for-this-test')
@@ -743,6 +867,31 @@ def test_invalid_output_does_not_refresh(monkeypatch):
 # fetch-guard: GitHub API reads in scripts/repos_catalog.py always pass a timeout.
 
 api = cli_args.load_vendored("portfolio_repos_catalog", ROOT / "scripts/repos_catalog.py")
+
+
+@pytest.mark.parametrize("fence", ["````", "~~~"])
+def test_catalog_ignores_heading_inside_fenced_examples(fence):
+    opposite = "~~~" if fence.startswith("`") else "```"
+    text = f"{fence}python\n# internal heading\n{opposite}\n# still inside\n{fence}\n# Real title\n\nReal summary."
+    assert api.extract_heading_and_summary(text) == ("Real title", "Real summary.")
+    assert api.extract_heading_and_summary(f"{fence}\n# not a title\n{fence}") == (None, None)
+
+
+def test_catalog_atomic_output_preserves_old_bytes_on_failure(tmp_path, monkeypatch):
+    path = tmp_path / "api.json"
+    path.write_bytes(b"old\n")
+    with pytest.raises(TypeError):
+        api._write(path, {"invalid": object()})
+    assert path.read_bytes() == b"old\n" and list(tmp_path.iterdir()) == [path]
+    with monkeypatch.context() as patch:
+        def fail_replace(*_args):
+            raise OSError("synthetic failure")
+        patch.setattr(api.os, "replace", fail_replace)
+        with pytest.raises(OSError, match="synthetic failure"):
+            api._write(path, {"x": 1})
+    assert path.read_bytes() == b"old\n" and list(tmp_path.iterdir()) == [path]
+    api._write(path, {"x": 1})
+    assert path.read_bytes() == b'{\n  "x": 1\n}\n'
 
 
 def test_every_api_read_has_a_timeout(monkeypatch):

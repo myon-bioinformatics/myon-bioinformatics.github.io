@@ -298,7 +298,7 @@ jobs:
           ref: main
           path: .test-deps/ironmate-studio
           persist-credentials: false
-      # 🤖 /ask's 1.2 MB stand-in model (tests/test_site.py STORIES, one fixed revision) comes from the Actions cache, keyed by that
+      # 🤖 /ask's 1.2 MB stand-in model (scripts/ci_checks.py STORIES, one fixed revision) comes from the Actions cache, keyed by that
       # address: the chat check reads it through CHAT_MIRROR instead of fetching Hugging Face from a route, which timed out four
       # times in eight runs while the group's Chromium processes shared the runner. A miss downloads it here, before the group.
       - name: Name the /ask stand-in model

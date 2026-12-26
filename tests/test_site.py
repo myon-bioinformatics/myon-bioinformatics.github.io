@@ -5205,16 +5205,11 @@ def html_escape(text):
     return escape(text)
 
 
-STORIES = 'https://huggingface.co/ggml-org/models-moved/resolve/96f460f9c1e2ca43d0adc1c682b832525a2c0ea3/tinyllamas/stories260K.gguf'
-STORIES_BYTES = 1_185_376
-STORIES_SHA256 = '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d'
+from scripts.ci_checks import STORIES, STORIES_BYTES, STORIES_SHA256, verify_chat_story_fixture
 
 
 def _verify_chat_story_fixture(data: bytes) -> bytes:
-    import hashlib
-    if len(data) != STORIES_BYTES or hashlib.sha256(data).hexdigest() != STORIES_SHA256:
-        raise ValueError("stories260K.gguf test fixture size or SHA-256 mismatch")
-    return data
+    return verify_chat_story_fixture(data, expected_bytes=STORIES_BYTES, expected_sha256=STORIES_SHA256)
 
 
 def _stage_chat_story_fixture(tmp_path, mirror=None):
