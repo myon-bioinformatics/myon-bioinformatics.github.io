@@ -1583,6 +1583,9 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert set(words['words']) >= {'title', 'pins', 'share_text'}
+    judgment = PAGES.load_module('search_tool', 'scripts/search_tool.py')   # ⚖️ its script says only what its manuscript words
+    assert set(re.findall(r'cfg\.words\.(\w+)', judgment.SEARCH_JS)) | {'keep', 'strike', 'drop'} <= set(judgment.WORDS)
+    assert rich.app_words('# t\n\n```toon\napp: x\nwords:\n  a: b\n```\n', 'x')[1] == {'noscript': 'この工房には JavaScript が必要です。', 'a': 'b'}
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
     assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place
@@ -6446,7 +6449,8 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
 
     rich = lab._rich()
     spec = rich["app_designs"](ui, SITE_READ(lab.SOURCE), lab.TOOL)
-    design = ui.validate_design_presets(spec, **lab.DESIGN_VOCABULARY)
+    vocabulary = dict(regions=("conditions", "observation"), movable=("conditions",), variables=("--ui-pocket-space", "--ui-pocket-card"))
+    design = ui.validate_design_presets(spec, **vocabulary)
     designs = design["presets"]
     assert design["default"] == 'iconic'
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
@@ -6489,7 +6493,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
         else:
             broken['default'] = 'not-a-design'
         with pytest.raises(ValueError):
-            ui.validate_design_presets(broken, **lab.DESIGN_VOCABULARY)
+            ui.validate_design_presets(broken, **vocabulary)
 
 
 def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():
@@ -6516,19 +6520,19 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     assert panel.count(f'>{words["conditions"]}</h3>') == panel.count(f'>{words["observation"]}</h3>') == len(sims)
     # Forest still hands the exact original GIF output to the shared save menu.
     assert 'data-gif download="forest.gif" data-chrome-io=' in panel
-    for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'category-duplicate'):
+    for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'no-category'):
         broken = copy.deepcopy(data)
-        rows = broken['categories']
+        rows = broken['library']
         if mutation == 'missing':
-            rows[0]['members'] = rows[0]['members'].rsplit(' ', 1)[0]
+            rows.pop()
         elif mutation == 'duplicate':
-            rows[1]['members'] += ' ' + rows[0]['members'].split()[0]
+            rows.append(rows[0])
         elif mutation == 'unknown':
-            rows[0]['members'] += ' no-such-experiment'
+            rows[0]['case'] = 'no-such-experiment'
         elif mutation == 'empty':
-            rows[0]['members'] = ''
+            broken['categories']['nobody'] = '🫥 空'
         else:
-            rows[1]['id'] = rows[0]['id']
+            rows[0]['category'] = 'no-such-category'
         with pytest.raises(ValueError, match='🪄'):
             lab.category_rows(broken, options)
 
@@ -6548,7 +6552,7 @@ def test_pocket_graded_categories_project_only_explicit_derivatives():
         groups = lab.category_rows(current, options)
         assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
         assert all(cases for _, _, cases in groups)
-        assert {k:v for k,v in current.items() if k != "categories"} == {k:v for k,v in original.items() if k != "categories"}
+        assert {k:v for k,v in current.items() if k not in ("categories", "library")} == {k:v for k,v in original.items() if k not in ("categories", "library")}
         if level == "bare":
             assert len(options) < len(full)
             assert all(not key.startswith("circuit-") for key, _ in options)

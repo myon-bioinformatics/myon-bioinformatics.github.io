@@ -117,8 +117,7 @@ def tetris_panel(ui):
         trace = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
         # 🧱 The provider owns heading, controls, labels and replay; the host only fits the canvas above its fixed footer.
         return (tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace, design=True,
-                                  show_title=False, words={name: words[name] for name in
-                                         ("play", "restart", "speed", "controls")})
+                                  show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
                 + '<style>#tetris-board-demo canvas{width:auto;max-width:100%;'
                   'max-height:max(256px,100dvh - 464px);margin-inline:auto}</style>')
 
@@ -132,7 +131,6 @@ def etch_panel(ui):
     def make(title, words):
         # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
         return etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
-                                design=True, show_title=False, words={name: words[name] for name in
-                                       ("shake", "sensor", "dial_x", "dial_y", "horizontal", "vertical", "sensor_hint")})
+                                design=True, show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
 
     return _panel(ui, "etch-sketch", make)

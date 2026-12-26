@@ -9,17 +9,15 @@ from urllib.parse import urlencode
 def manuscript(text):
     """📍 The tool's title, words and places from its manuscript (docs/site.md#maps): its ``# `` line, and what its ``app: maps`` fence
     carries, ``words`` (PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
-    representative places to pick from; their order does not set the default point) and ``tokyo`` (``link`` on a sheet of Parallel Tokyo,
-    ``noscript`` without JavaScript)."""
+    representative places to pick from; their order does not set the default point) and ``tokyo`` (the link on a sheet of Parallel Tokyo)."""
     title, words, _ = _rich.app_words(text, 'maps')
     data = _rich.app_data(text, 'maps')
-    tokyo = _rich.said(data, 'tokyo', 'maps')
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or set(tokyo) != {'link', 'noscript'}:
-        raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (link, noscript) in app: maps')
-    return title, words, [dict(row, label=str(row['label'])) for row in places], tokyo
+    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or not isinstance(data['tokyo'], str):
+        raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (the link\'s text) in app: maps')
+    return title, words, [dict(row, label=str(row['label'])) for row in places], data['tokyo']
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,7 +80,7 @@ def map_document(ui):
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + workspace
-            + f'<noscript><p>{html.escape(TOKYO["noscript"])}</p></noscript></main>')
+            + f'<noscript><p>{html.escape(WORDS["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
     bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();' +
                             _rich.document_design_js(design, "map-design-panel"))
@@ -94,7 +92,7 @@ def tokyo_links(ui, world, points):
     # Keep PSWB's world behaviour and favorites; add a real-coordinate link to each existing sheet.
     for p in points:
         href = './?' + urlencode({'lat': ui.fixed(p['lat'], 6), 'lon': ui.fixed(p['lon'], 6), 'name': p['label']}) + '#maps'   # 🧰 the screen's map panel
-        link = f'<p><a class="ui-button map-point-link" href="{html.escape(href, quote=True)}">{html.escape(TOKYO["link"])}</a></p>'
+        link = f'<p><a class="ui-button map-point-link" href="{html.escape(href, quote=True)}">{html.escape(TOKYO)}</a></p>'
         pattern = r'(<article\b[^>]*\bid="cities-spot-' + re.escape(p['id']) + r'"[^>]*>.*?)(</article>)'
         world, count = re.subn(pattern, lambda m: m[1] + link + m[2], world, count=1, flags=re.S)
         if count != 1:

@@ -568,11 +568,7 @@ MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 's
 # ⚛️ What the viewer says is docs/site.md#molecule's (its ``app: molecule`` fence); here are only the contact kinds' order and
 # optional overlay colours, each kind's label being the manuscript word of its id. Neither measurement nor figure implementation.
 MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = _rich().app_words(_rich().read('docs/site.md#molecule'), 'molecule')
-MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
-    ('geometry-contact', None), ('hydrogen-bond-candidate', '#2da44e'), ('salt-bridge-candidate', '#db6d28'),
-    ('disulfide-candidate', '#bf8700'), ('phosphate-contact-candidate', '#0e7490'), ('ionic-contact-candidate', '#c2410c'),
-    ('metal-coordination-candidate', '#6d28d9'), ('metal-contact', '#8250df'), ('rna-wc-edge-candidate', '#2563eb'),
-    ('rna-wobble-edge-candidate', '#be185d'), ('water-contact', None), ('hetero-contact', None), ('interface-contact', None)))
+MOLECULE_LABELS = tuple((row['id'], row['label'], row['color'] or None) for row in _rich().app_data(_rich().read('docs/site.md#molecule'), 'molecule')['kinds'])
 
 MOLECULE_SCRIPT = """
 const home = document.getElementById("molecule-view").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
@@ -1021,11 +1017,11 @@ def molecule_panel(ui) -> dict[str, str]:
     words['design_root'], words['design_chooser'] = design['root'], design['chooser']
     for name in ('measure', 'composition_title', 'sources_title'):
         words[name + '_attrs'] = ui.design_label_attrs(MOLECULE_WORDS[name])
-    library = rich.app_data(manuscript, 'molecule').get('library')
-    words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((key, '🧬 ' + key) for key in ('1CRN', '1UBQ', '4HHB', '1A3N', '2PTC'))],
+    library = rich.app_data(manuscript, 'molecule')['library']
+    words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((row['case'], f"🧬 {row['case']}") for row in library)],
                                           id='molecule-case', library=library)
     # 🔰 the default PDB ID waits in the box: one ⬇️ fetches it from RCSB (no download before the press)
-    words['default_id'] = html.escape(str(library[0]['case']), quote=True) if library else ''
+    words['default_id'] = html.escape(str(library[0]['case']), quote=True)
     body = ('<main id="molecule-panel" class="ui-page"{design_root}><h1>{title}</h1>{picker}{design_chooser}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
             '<input type="text" id="molecule-id" value="{default_id}" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
@@ -2382,10 +2378,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
-    page = page.replace('セルの数値・数式から表を作成しヒートマップをプレビュー。',
-                        escape(words['description']), 1)
-    for before, name in (('🧮 セル（数値・= で始まる式を直接書ける）', 'cells'),
-                         ('データ入力', 'data'), ('プレビューと統計', 'preview'),
+    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
     # Only complete text-only presentation labels change. DRAW's controls,
