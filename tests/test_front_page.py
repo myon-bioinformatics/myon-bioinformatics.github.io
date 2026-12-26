@@ -3433,12 +3433,18 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
 
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     pages = load_module("project_pages_samples", "scripts/project_pages.py")
-    lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
+    lines = pages.record_samples(tmp_path, {"tools/chat": site[1] + "/tools/#chat",
+                                            "Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
                                             "tools/motion": site[1] + "/tools/#motion", "tools/maps": site[1] + "/tools/#maps",
                                             "tools/new": site[1] + "/tools/not-published-yet/",
                                             "tools/documents": site[1] + "/tools/#better-than-word"},
                                  browser=browser, captions={"tools/motion": "🎬 動画・GIF工房", "tools/new": "🆕 新しい道具"},
-                                 stand_ins={"tools/new": pages.sample_stand_in("🆕 新しい道具")})
+                                 stand_ins={name: pages.sample_stand_in(name) for name in ("tools/new", "tools/chat")})
+    # Chat opens its own dock immediately; a theme click can time out in the
+    # mobile view. A genuine recording (not a light stand-in) is required even
+    # when it is the first Tools card in a fresh context.
+    assert lines[0].startswith("🎥 tools/chat: "), lines[0]
+    lines = lines[1:]
     gif = (tmp_path / "media/pages/portfolio.gif").read_bytes()
     assert gif[:6] == b"GIF89a" and lines[0].startswith("🎥 Portfolio: 2 frames")
     assert lines[1] == "⏸ Gone: RuntimeError: HTTP 404"                                   # an error page is not a sample
@@ -3452,9 +3458,14 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     # Inspect the actual encoded first frame, not the desired CSS or a theme flag.
     # The old Modern-theme document preview measured about 36/255 on Pages.
     from PIL import Image, ImageStat
-    with Image.open(tmp_path / "media/pages/tools/documents.gif") as preview:
-        assert ImageStat.Stat(preview.convert("L")).mean[0] > 128
-    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/motion", "tools/maps", "tools/new", "tools/documents"}
+    for name in ("tools/chat", "tools/documents"):
+        with Image.open(tmp_path / f"media/pages/{name}.gif") as preview:
+            assert ImageStat.Stat(preview.convert("L")).mean[0] > 128, name
+    # The same-origin repository card comes after the chat: its original
+    # dark theme must still be recorded in a separate context.
+    with Image.open(tmp_path / "media/pages/portfolio.gif") as preview:
+        assert ImageStat.Stat(preview.convert("L")).mean[0] < 128
+    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/chat", "tools/motion", "tools/maps", "tools/new", "tools/documents"}
     # 🪐 a card of several pages: a frame per page, and 🙂 a world's first question is tapped away so the picture is the place
     places = {"tools/worlds": [site[1] + "/tools/#world", site[1] + "/tools/#tokyo", site[1] + "/tools/#paris"]}
     asked = pages.record_samples(tmp_path, places, browser=browser)

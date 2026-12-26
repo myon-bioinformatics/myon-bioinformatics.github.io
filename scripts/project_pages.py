@@ -1512,7 +1512,17 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
         # GitHub Pages projects can share the same origin. Keep the showcase's
         # theme preference separate from repository captures even if interleaved.
         if any(name.startswith('tools/') for name in pages):
-            tool_context = browser.new_context(**mobile)
+            # Seed PSWB's existing saved theme before navigation. A tool can
+            # open a dock or focus its editor immediately (notably chat), so
+            # clicking the settings disclosure changes the very view we record.
+            origins = sorted({f'{parts.scheme}://{parts.netloc}'
+                              for name, urls in pages.items() if name.startswith('tools/')
+                              for url in ([urls] if isinstance(urls, str) else urls)
+                              if (parts := urlsplit(url)).scheme in ('http', 'https') and parts.netloc})
+            tool_context = browser.new_context(**mobile, storage_state={
+                'cookies': [], 'origins': [
+                    {'origin': origin, 'localStorage': [{'name': 'pswb-theme', 'value': 'github-like'}]}
+                    for origin in origins]})
             tool_site = tool_context.new_page()
         else:
             tool_site = repo_site
@@ -1533,17 +1543,9 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
                 raise RuntimeError(f'HTTP {response.status if response else "no response"}')
             site.wait_for_timeout(800)
             if name.startswith('tools/'):
-                # Use the shared header's actual theme switch, not image recoloring.
-                # Only the disposable sample-writing context is affected.
-                settings = site.locator('.ui-chrome [data-menu="settings"]')
-                theme = settings.locator('[data-ui-theme-switch]')
-                if settings.count() == 1 and theme.count() == 1 and theme.locator('option[value="github-like"]').count() == 1:
-                    if not settings.evaluate('d => d.open'):
-                        settings.locator(':scope > summary').click()
-                    theme.select_option('github-like')
-                    settings.locator(':scope > summary').click()
-                    if site.locator('body').get_attribute('data-ui-theme') != 'github-like':
-                        raise RuntimeError('sample theme did not apply')
+                # The real header must have applied its saved theme. Do not
+                # count an early/default view or recolor screenshot pixels.
+                site.locator('body[data-ui-theme="github-like"]').wait_for(state='attached', timeout=5000)
             if name in (taps or {}) and (choice := site.locator(taps[name]).locator('visible=true')).count():
                 choice.first.tap()                         # 🙂 a world asks for an avatar first: the picture is the place, not the question
                 site.wait_for_timeout(500)
