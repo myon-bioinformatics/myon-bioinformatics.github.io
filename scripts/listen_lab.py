@@ -317,7 +317,7 @@ def clip_html(clip, rate, base):
     dark, light = (html.escape(base + spectrum_name(clip["id"], theme), quote=True) for theme in ("dark", "light"))
     return (f'<article class="listen-clip" data-clip="{key}"><h4>{label}</h4>'
             f'<audio preload="none" src="{html.escape(base + clip["wav"], quote=True)}"></audio>'
-            f'<button type="button" class="ui-button" data-play aria-pressed="false">{html.escape(WORDS["play"], quote=False)}</button>'
+            f'<button type="button" class="ui-button" data-play aria-pressed="false">{html.escape(WORDS["studio_play"], quote=False)}</button>'
             f'<dl>{facts}</dl>'
             f'<picture><source media="{DARK_MEDIA}" srcset="{dark}">'
             f'<img decoding="async" src="{light}" alt="{html.escape(WORDS["spectrum"].format_map({"id": clip["id"]}), quote=True)}" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
@@ -430,7 +430,7 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
         sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
     intro = f'<p>{abbr_html(WORDS["intro"].format_map({"rate": rate}))}</p>'
-    said = html.escape(json.dumps({"play": WORDS["play"], "stop": WORDS["stop"]}, ensure_ascii=False), quote=True)
+    said = html.escape(json.dumps({"play": WORDS["studio_play"], "stop": WORDS["studio_stop"]}, ensure_ascii=False), quote=True)
     text = lambda name: html.escape(WORDS[name], quote=False)
     body = (f'<main class="ui-page" id="listen-lab" data-words="{said}" data-music-design="{config}"{design["root"]}><h1>{html.escape(TITLE, quote=False)}</h1>'
             + design["chooser"] + '<div data-ui-design-workspace>'

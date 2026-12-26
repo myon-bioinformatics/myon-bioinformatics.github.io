@@ -33,19 +33,19 @@ OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave wi
 # 📝 What the composer says is the manuscript's: docs/site.md#listen-compose, its app: listen-compose fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
 _, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen-compose"), "listen-compose")
-# 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
-SFX = _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose").get("sfx", [])
-KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
+DATA = _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose")   # 📜 the same fence's tables
+# 💥 The sound effects the studio offers: an id, a title, a PySaiyanWeBoo sfx.js effect and its values (a blank cell is the effect's own).
+SFX = [{name: value for name, value in row.items() if value != ""} for row in DATA["sfx"]]
+KEYS = tuple((row["label"], row["names"]) for row in DATA["keys"])   # ⭕ the song's keys
 # ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
-PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degrees"), ("8 9", "song_pc_up"), ("0", "song_pc_rest"),
-                ("⇧ Shift + 1〜9", "song_pc_flat"), ("⇧ Shift + ← →", "song_pc_fifths"), ("⇧ Shift + ↑ ↓", "song_pc_octave")))
+PC_KEYS = tuple((row["keys"], row["does"]) for row in DATA["pc_keys"])
 # 🎚 The song the composer opens with is the manuscript's: the same fence's ``song`` (a song TOON original, as 💾 TOON writes one).
 @functools.cache
 def song() -> dict:
     """🎚 The song the composer opens with: the manuscript's ``song``, read when the composer is built (it checks each look with
     PySaiyanWeBoo's element appearance, which the ``-S`` publish check never imports)."""
-    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose")["song"]})
+    return _beside("song_toon").read_song({"song": DATA["song"]})
 
 
 def _track_fieldset(index, track):
@@ -105,8 +105,8 @@ def editor_html():
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["song_play"])}>{w("song_play")}</button>
-    <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["song_stop"])}>{w("song_stop")}</button>
+    <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["studio_play"])}>{w("studio_play")}</button>
+    <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["studio_stop"])}>{w("studio_stop")}</button>
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
     <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
@@ -114,7 +114,7 @@ def editor_html():
     <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
   </div>
-  <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
+  <div class="listen-grid" data-song-tracks role="group" aria-label="{w("studio_track_choose")}">
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}"{design_label_attrs("➕ " + WORDS["song_add_track"])}>➕ {w("song_add_track")}</button>
@@ -122,11 +122,7 @@ def editor_html():
   <div class="ui-studio-row" data-song-pads>
     <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
     <label>{w("song_pad_family")} <select class="ui-input" id="song-pad-family" aria-label="{w("song_pad_family")}">
-      <option value="all">{w("song_pad_all")}</option>
-      <option value="wave">{w("song_pad_wave")}</option>
-      <option value="instrument">{w("song_pad_instrument")}</option>
-      <option value="drum">{w("song_pad_drum")}</option>
-      <option value="sfx">{w("song_pad_sfx")}</option>
+      {"".join(f'<option value="{row["id"]}">{escape(row["label"])}</option>' for row in DATA["pads"])}
     </select></label>
     <label>{w("song_pad")} <select class="ui-input" id="song-pad" aria-label="{w("song_pad")}"></select></label>
     <button class="ui-button" type="button" id="song-pad-preview">{w("song_pad_preview")}</button>
@@ -148,8 +144,8 @@ def editor_html():
   <div class="ui-studio-row">
     <label>{w("song_octave")} <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + f"""</select></label>
     <label>{w("song_unit")} <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
-        f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {w(name)}</option>' for mark, value, name in (
-            ("🎶", 1, "song_whole"), ("🎵", 2, "song_half"), ("♩", 4, "song_quarter"), ("♪", 8, "song_eighth"), ("♬", 16, "song_sixteenth"))) + f"""</select></label>
+        f'<option value="{row["mark"]}" data-value="{row["value"]}"{" selected" if row["value"] == 8 else ""}>{row["mark"]} {escape(row["label"])}</option>'
+        for row in DATA["notes"]) + f"""</select></label>
     <label title="{w("song_stamp_title")}"><input type="checkbox" switch id="song-key-stamp" checked> {w("song_stamp")}</label>
     <label title="{w("song_pc_title")}"><input type="checkbox" switch id="song-pc-keys" checked> {w("song_pc")}</label>
     <small class="ui-muted" id="song-pc-hint"><kbd>1</kbd>〜<kbd>9</kbd> 🎵 <kbd>0</kbd> ⏸ <kbd>⇧</kbd> ♭⭕🎚</small>
@@ -619,7 +615,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
         timeline.clear();
         if (timelineStatus) {
-          timelineStatus.textContent = words.song_no_timeline + error.message;
+          timelineStatus.textContent = words.studio_no_timeline + error.message;
           timelineStatus.hidden = false;
         }
       }
@@ -949,7 +945,7 @@ if (editor) {
     document.dispatchEvent(new Event("studio-audio-stop"));
     setCurrentItem(songSections, null);
     resetNow();
-    $("song-status").textContent = words.song_stopped;
+    $("song-status").textContent = words.studio_stopped;
   };
   // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
   // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
@@ -1643,8 +1639,7 @@ if (editor) {
 }
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SOURCES", json.dumps(list(sources))).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
        ).replace("SONG_DEFAULT", json.dumps(song(), ensure_ascii=False)
-       ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
-                                           if name.startswith("song_") or name.startswith("studio_")}))
+       ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith(("song_", "studio_"))}))
 
 
 def attach_music_view(panels):
