@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T03:51:27Z",
+  "generatedAt": "2026-12-26T06:07:56Z",
   "owner": "myon-bioinformatics",
   "day14": "2026-12-12",
   "day30": "2026-11-26",
@@ -80,7 +80,7 @@
     {
       "name": "BlueProbe",
       "openIssues": 1,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -107,7 +107,7 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": "success",
+        "latest": null,
         "observed": true
       },
       "tests": true,
@@ -214,7 +214,7 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true
       },
@@ -250,7 +250,7 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true
       },
@@ -358,8 +358,8 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
-        "latest": "success",
+        "failed": 1,
+        "latest": null,
         "observed": true
       },
       "tests": true,
@@ -404,7 +404,7 @@
     {
       "name": "markdown",
       "openIssues": 0,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -439,8 +439,8 @@
     },
     {
       "name": "myon-bioinformatics",
-      "openIssues": 0,
-      "openPulls": 0,
+      "openIssues": 1,
+      "openPulls": 3,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -457,8 +457,8 @@
     },
     {
       "name": "myon-bioinformatics.github.io",
-      "openIssues": 16,
-      "openPulls": 4,
+      "openIssues": 21,
+      "openPulls": 1,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -601,8 +601,8 @@
     },
     {
       "name": "PySaiyanWeBoo",
-      "openIssues": 2,
-      "openPulls": 3,
+      "openIssues": 1,
+      "openPulls": 1,
       "labeled": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
@@ -611,7 +611,7 @@
       "ci": {
         "sampled": 20,
         "failed": 1,
-        "latest": "success",
+        "latest": null,
         "observed": true
       },
       "tests": true,
@@ -772,8 +772,8 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
-        "latest": "success",
+        "failed": 0,
+        "latest": null,
         "observed": true
       },
       "tests": true,
@@ -889,14 +889,14 @@
     }
   ],
   "totals": {
-    "openIssues": 22,
+    "openIssues": 27,
     "openPulls": 8,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
     "stalePulls30": 0,
     "labeled": 0,
-    "ciFailed": 5,
+    "ciFailed": 7,
     "ciSampled": 600,
     "missingTests": 0,
     "codeScanning": null
