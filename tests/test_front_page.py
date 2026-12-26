@@ -4538,25 +4538,32 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
-    expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.inert")
     spots = page.locator('.ui-chrome [data-menu="spots"] > summary')
-    # A mobile board may wrap its route-specific title to a second row.
-    # Measure both fixed slots within their sidebar, not the board's height.
-    # The original absolute BTK resize/navigation and occlusion test is unchanged.
-    relative_slots = """el => {
+    # 📚 collapses where a view has no library (#819): the standard hidden attribute takes it out of the dock, so the
+    # next location moves into its place and no empty slot is left. Measured within the sidebar (a mobile board may
+    # wrap its title to a second row); visible neighbours sit exactly one flex gap apart, along the row or the column.
+    dock = """el => {
       const side = el.closest(".ui-world-side"), origin = side.getBoundingClientRect();
       const relative = node => {
         const r = node.getBoundingClientRect();
         return [r.x-origin.x, r.y-origin.y, r.width, r.height];
       };
-      const library = [...side.querySelectorAll("details[data-menu=tool]")].find(
-        node => node.querySelector("summary").textContent === "📚");
-      return {spots: relative(el), library: relative(library.querySelector("summary"))};
+      const shown = [...side.children].filter(node => node.getClientRects().length);
+      return {gap: parseFloat(getComputedStyle(side).gap), spots: relative(el),
+              icons: shown.map(node => node.querySelector(":scope > summary").textContent),
+              boxes: shown.map(node => relative(node.querySelector(":scope > summary")))};
     }"""
-    box = spots.evaluate(relative_slots)
-    assert box["spots"][2:] == box["library"][2:]
-    assert all(size >= 40 for size in box["library"][2:])
+
+    def packed(layout):
+        for (x0, y0, w0, h0), (x1, y1, _, _) in zip(layout["boxes"], layout["boxes"][1:]):
+            assert ((y1 == y0 and x1 - (x0 + w0) == layout["gap"]) or (x1 == x0 and y1 - (y0 + h0) == layout["gap"])
+                    or (x1 != x0 and y1 >= y0 + h0)), layout       # 🧲 beside, below, or wrapped to the next row: never a hole
+        return layout
+
+    expect(menu).to_be_hidden()
+    assert menu.evaluate("el=>el.hidden")
+    bare = packed(spots.evaluate(dock))
+    assert "📚" not in bare["icons"]
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
                                  ("simulation", "simulation-case", "circuit-0"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
@@ -4566,13 +4573,17 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         choose_library(page, source, choice)
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
-        assert not menu.evaluate("el=>el.inert")
-        assert spots.evaluate(relative_slots) == box
+        assert not menu.evaluate("el=>el.hidden")
+        full = packed(spots.evaluate(dock))
+        assert full["icons"] == [*bare["icons"][:2], "📚", *bare["icons"][2:]]
+        library = full["boxes"][2]
+        assert full["spots"] == bare["spots"] and library[2:] == bare["spots"][2:]   # 📚 is one more slot of the same size
+        assert all(size >= 40 for size in library[2:])
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.evaluate("location.hash='home'")
     expect(menu).to_be_hidden()
-    assert menu.evaluate("el=>el.inert")
-    assert spots.evaluate(relative_slots) == box
+    assert menu.evaluate("el=>el.hidden")
+    assert packed(spots.evaluate(dock)) == bare
     expect(page.locator('.ui-world-tools [data-menu="clip"]')).to_be_visible()
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
 
@@ -4773,7 +4784,14 @@ def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
     expect(page.locator(CONSOLES)).to_have_count(COUNT)
     style = page.evaluate("() => { const body = getComputedStyle(document.body); return { font: body.fontFamily, background: body.backgroundColor }; }")
-    assert "monospace" in style["font"].lower()
+    assert style["font"].lower().startswith("meiryo")                  # 🔤 one site-wide text face (PSWB UI_FONT): the terminal look is colour, not a font
+    for mode in ("xml-like", "json", "markdown", "github-like"):
+        select_mode(page, mode)
+        assert page.evaluate("getComputedStyle(document.body).fontFamily").lower().startswith("meiryo")
+    for mode in ("xml-like", "json"):                                    # ⌨️ only the source lines of a notation stay monospace
+        select_mode(page, mode)
+        assert "monospace" in page.evaluate("getComputedStyle(document.querySelector('.notation-root')).fontFamily").lower()
+    select_mode(page, "modern")
     select_mode(page, "github-like")
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") != style["background"]
     expect(page.locator("#profile-render-root")).to_have_attribute("data-renderer", "web")
@@ -5238,3 +5256,4 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     )
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
     expect(frame.locator("article")).to_contain_text("graphml")
+

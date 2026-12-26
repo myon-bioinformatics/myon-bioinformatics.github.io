@@ -2576,13 +2576,13 @@ def test_chat_in_chromium_deferred_route_discards_previous_chrome_choices(previo
             sync_api.expect(page.locator("#better-than-word")).to_have_attribute("aria-busy", "true")
             assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
             assert not library.evaluate("e=>e.open")
-            assert library.evaluate("e=>e.inert")
+            assert library.evaluate("e=>e.hidden")
             sync_api.expect(library.locator("[data-library-source]")).to_have_count(0)
             assert len(held) == 1
             held[0].continue_()
             page.wait_for_function("uiViews.current === 'better-than-word' && !document.documentElement.dataset.uiViewLoading")
             sync_api.expect(library.locator('[data-library-source="rich-markdown-case"]')).to_have_count(1)
-            assert not library.evaluate("e=>e.inert")
+            assert not library.evaluate("e=>e.hidden")
             assert chat.evaluate("e=>e.open") == (previous == "manual-chat")
         finally:
             browser.close()
