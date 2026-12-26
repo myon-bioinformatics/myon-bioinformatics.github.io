@@ -312,6 +312,17 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
+library[10]{case,note}:
+  handbook,原稿の書き方が一通り分かり、どのページも直せる
+  document-library,帳票の事例に値を入れて書類に仕上げる
+  site-pages,サイト全ページの原稿を1つで見渡せる
+  chemistry-physics-formulas,式と成立条件を数式の表示で確かめる
+  git-merge-strategies,5つの合流の違いを図とコマンドで比べる
+  ai-agent-design-patterns,効果の名前で頼む型が分かり、指示が短くなる
+  agent-terms-glossary,頻出の12語を、頼むと何が起きるかで引ける
+  agent-pattern-sheet,運用の12の型をカード盤と早見表で一望できる
+  pre-publish-landmines,GitHub へ出す前に見直す12か所を確かめる
+  chat-scene-staging,会話の見せ方を名前1語で頼めるようになる
 design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（原稿・アイコン）,iconic,16px,2fr
   review,仕上がり優先（広いプレビュー・文字）,words,24px,3fr
@@ -4857,6 +4868,15 @@ app: pdf-studio
 layout:
   page[3]: library,workspace,original
   workspace[2]: form,preview
+library[8]{case,note}:
+  geometry,原本の枠線に項目名と記入値を重ねて印刷できる
+  kantei,鑑定申請書の2頁を枠線と様式で表示する
+  toroku,登録申請書の2頁を表示する（一部の図形は省略）
+  saikofu,再交付申請書の2頁を枠線と様式で表示する
+  jusho,住所変更届出書の1頁を表示・印刷する
+  naiyo,内容変更事項届出書の1頁を表示・印刷する
+  shoyusha,所有者変更届出書の2頁を表示する（一部の図形は省略）
+  library,事例集の変数に値を入れて帳票に仕上げる
 design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（記入・アイコン）,iconic,0px,2fr
   review,横並び（PC・文字ラベル）,words,24px,2fr
@@ -4949,6 +4969,12 @@ layout:
   page[2]: canvas,deck
   deck[7]: library,editor,pager,status,toolbar,paste,pixel
   toolbar[7]: create,adjust,update,order,pages,file,detail
+library[5]{case,note}:
+  triangle,👾 を開くと最初に描かれる、基本の形
+  diamond,ひし形で、斜めに並ぶドットを見る
+  cloud,雲の輪郭を描く（16マス以上の大きさ）
+  circle,丸の縁にできるドットの段差を見る
+  rock,ごつごつした岩の形を描く
 design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail}:
   standard,標準（文字）,words,"",16px,16px,0px
   compact,操作優先（文字・コンパクト）,words,status library editor pager toolbar paste pixel,8px,8px,0px
@@ -5014,6 +5040,10 @@ hints[4]{target,title,text}:
 ```toon
 app: simplex-cells
 layout[2]: cells,preview
+library[3]{case,note}:
+  formulas,数式がその場で計算され、ヒートマップに出る
+  empty,空の2×3から自分の表を作る
+  kuku,9×9の九九で、色の段階の変わり方を見る
 design[2]{id,label,labels,table-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   wide,表優先（文字・全幅）,words,8px
@@ -5157,6 +5187,9 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
+library[2]{case,note}:
+  json,四角錐の JSON で、形の表示と編集を試せる
+  toon,同じ四角錐を TOON の短い書き方で読む
 design[3]{id,label,labels,model-gap,model-source}:
   standard,標準（プレビュー・アイコン）,iconic,0.75rem,1fr
   editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
@@ -5309,6 +5342,9 @@ hints[3]{target,title,text}:
 ```toon
 app: motion
 layout[2]: preview,tracks
+library[2]{case,note}:
+  0,3場面で、読み上げ・グラフ・コマの流れが分かる
+  1,会話の画面モックを3コマで動かす
 design[2]{id,label,labels,motion-gap,motion-tracks}:
   standard,標準（アイコン・均等幅）,iconic,0.75rem,1fr
   editing,編集優先（文字・広いトラック）,words,16px,1.5fr
@@ -5681,6 +5717,34 @@ params[26]{sim,name,label,value,min,max,step}:
   beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
   beat,window,🪟 窓(秒),0.5,0.05,2,0.05
   beat,frames,🎞️ コマ数,40,10,120,10
+library[27]{case,note}:
+  heat,熱が広がって縁から逃げる様子を色で見る
+  orbit,三体の軌道の乱れとエネルギー保存を3Dで見る
+  brown,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
+  forest,燃え広がりと森の再生がくり返す波をセルで見る
+  beat,2つの音の差で音量がふくらむうなりを聞いて見る
+  circuit-0,飲み薬の吸収と排泄で、血中の量の山を見る
+  circuit-1,崩壊の系列で、途中の核種が増えて減るのを見る
+  circuit-2,壁と窓を通る熱で、寒い部屋の温まり方を見る
+  circuit-3,大気・表層の海・深海の炭素の行き来を見る
+  circuit-4,槽と弁の回路を TOON で書く手順が分かる
+  stacked-spring,重ねた2物体が自然長で離れる条件を確かめる
+  semicircular-rail,2通りの水平投射の飛距離の比を比べる
+  inverted-pendulum,台車の加速だけで棒を立てて止める条件を見る
+  pendulum-wall,糸と剛体棒で、壁に当たる振り子を比べる
+  fluidized-filter,流動性ろ材とロールろ材のろ過を比べる
+  bottleneck-queue,上限を超えた分が滞留し、総量が保存されるのを見る
+  heat-pump,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
+  nephron-filtration,ろ過・再吸収・排出と流路の遅れを追う
+  pharmacist-exam-formulas,薬剤師国家試験の頻出の式を数式で読む（学習用）
+  nursing-exam-formulas,看護師国家試験の頻出の式を数式で読む（学習用）
+  care-worker-exam-formulas,介護福祉士試験の頻出の式を数式で読む（学習用）
+  nursery-teacher-exam-formulas,保育士試験の頻出の式を数式で読む（学習用）
+  civil-service-exam-formulas,数的処理の頻出の式を数式で読む（学習用）
+  first-order-relaxation,時定数 τ で、放電などの減り方の速さを比べる
+  daniell-cell,素焼き板の役割をイオンの保存で追う
+  ac-transmission,電圧を上げると送電の損失が減る理由が分かる
+  pharmacist-exam-quiz,解いて理解を確かめ、関連する解説へ移れる
 ```
 
 ## 🫙 槽と🚰 弁の回路
@@ -6263,6 +6327,12 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 ```toon
 app: molecule
 layout[2]: viewer,summary
+library[5]{case,note}:
+  1CRN,46残基の小さなタンパク質で、まず形を見る
+  1UBQ,76残基のユビキチンの折りたたみを見る
+  4HHB,ヘモグロビンの4本の鎖とヘムを見る
+  1A3N,別の測定のヒトのヘモグロビンと見比べる
+  2PTC,トリプシンと阻害剤が結合した面を見る
 design[2]{id,label,labels,molecule-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   study,観察（文字・全幅）,words,8px
@@ -6596,6 +6666,11 @@ words:
   concepts: 概念候補を抽出
   concept_input: 検索概念（1行1件・4件まで）
   concept_candidates: 質問から抽出した候補（最大32件・検索欄にない候補は端末内だけ）
+  concept_selected: 選択
+  concept_idle: 未選択
+  material_read: 読み取り済み
+  material_pending: 未判定
+  material_failed: 失敗
   evidence: 🔎 根拠を探す（MCP）
   evidence_note: 選んだ検索概念だけを Wikipedia と Wikidata に送ります。資料本文と質問全文は自動送信しません。
   facets: 確認する観点：対象の範囲・類似概念・比較対象・平均や最大などの指標・成立条件・原因と反例。不足する概念は検索欄に追加できます。
@@ -6630,7 +6705,7 @@ judge:
 
 | 操作 | できること |
 | --- | --- |
-| 概念候補を抽出 | 質問から単語候補を出し、検索する概念を編集する |
+| 概念候補を抽出 | 質問から単語候補を出し、行を押して検索する概念を選ぶ。選んだ行だけが検索欄に入り、未選択の候補は送らない |
 | 🔎 根拠を探す（MCP） | 選んだ概念だけを送信し、記事と概念の出典を保存する |
 | テキストを置く | 欄の文字を1件として置く |
 | 📎 選ぶ・落とす | テキスト、HTML、画像、PDF を置く。貼り付けも同じ |
@@ -6693,9 +6768,10 @@ frames:
 ## 💡 ヒント
 
 ```toon
-hints[4]{target,title,text}:
+hints[5]{target,title,text}:
   "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバへ送りません。
   "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
+  "#search-concept-candidates",概念候補,抽出した候補の行を押すと選択と未選択が切り替わります。選んだ概念だけを検索します。
   "#search-evidence",根拠を探す,質問から抽出した概念を編集して Wikipedia と Wikidata の根拠候補を取得します。
   "#search-accuracy",⚖️ 資料の行を判定,任意です。押すまでモデルは読みません。PDF は文字レイヤーとページ画像を一緒に渡します。読んだ行は残す・取り消し・消すを選べます。
 ```

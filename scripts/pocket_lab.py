@@ -719,8 +719,11 @@ def pocket_panel(ui):
     design_options = tuple((row["id"], row["label"]) for row in design["presets"])
     design_picker = ('<p data-ui-design-local>' + ui.draft_select(design_options, key="portfolio-simulation-design",
                        id="simulation-design-choice", label=words["design"], selected=design["default"]) + '</p>')
-    selected = options[0][0]
-    picker = rich["library_picker"](ui, options, id="simulation-case", selected=selected)
+    library = data.get("library")   # 🔰 the app fence's first library row is the experiment the page opens on
+    selected = str(library[0]["case"]) if library else options[0][0]
+    if selected not in {sim["id"] for sim in sims}:
+        raise ValueError(f"🪄 the opened experiment {selected} is one of the cards")
+    picker = rich["library_picker"](ui, options, id="simulation-case", library=library)
     navigator = _navigator(ui, groups, words, selected)
     payload = quiz_payload(rich)
     part = quiz_parts(ui, rich, payload, {key for key, _ in options if key != payload["id"]})
@@ -734,7 +737,7 @@ def pocket_panel(ui):
             f'<p>{html.escape(words["quiz_notes"])}</p></section>')
     body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
             '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
-            + "".join(_card(ui, sim, words, shown=not index) for index, sim in enumerate(sims))
+            + "".join(_card(ui, sim, words, shown=sim["id"] == selected) for sim in sims)
             + f'</div>{quiz}<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design},
                                    consts={"engines": entry["JSExpr"](engines_source())})
