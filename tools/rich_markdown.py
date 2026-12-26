@@ -954,7 +954,7 @@ def preset_documents() -> dict[str, str]:
 
 def site_edits() -> dict[str, str]:
     """✏️ Each 🧰 page of docs/site.md as the editor opens it from that page's ✏️ (drawn when opened, not shipped drawn)."""
-    return {f"{SITE}#{row['tool']}": read(f"{SITE}#{row['tool']}") for row in _site_written()[1].get("pages", [])}
+    return {f"{SITE}#{row['id']}": read(f"{SITE}#{row['id']}") for row in _site_written()[1]}
 
 
 def edit_link(source):
@@ -2308,7 +2308,7 @@ def toon_block(text, refused):
 
 
 def _toon_tables(text):
-    """📜 What a page's ``toon`` tables hold together (``tools``, ``pages``, …), each read with Ironmate's parse_toon."""
+    """📜 What a page's ``toon`` tables hold together (``tools``, ``words``, …), each read with Ironmate's parse_toon."""
     data = {}
     for body in TOON_FENCE.findall(text):
         data |= _toon().parse_toon(body)
@@ -2495,24 +2495,22 @@ FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 
 def _site_written():
-    """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
+    """📄 docs/site.md's front page and its ``tools`` rows that are pages (made ``from`` some repository), in the shelf's order."""
     front = read(SITE)
-    return front, _toon_tables(front)
+    return front, [row for row in _toon_tables(front)["tools"] if row["from"]]
 
 
 def _manuscript_map():
     """🗺️ Which manuscript makes which part of the site, read from the manuscripts themselves: docs/site.md's front page
-    sections and its other pages (each 🧰 tool's, in ``pages``, and the rest), the worlds' manuscripts and the notes' catalogue."""
-    front, data = _site_written()
+    sections and its other pages (each 🧰 tool's, in ``tools``, and the rest), the worlds' manuscripts and the notes' catalogue."""
+    front, tools = _site_written()
     rows = [("🏠 トップ：" + heading.strip(), SITE, "文章と TOON の表")
             for heading in re.findall(r"^## (?![❓💡] )(.+)$", front, re.M)]
-    titles = {row["id"]: row["title"] for row in data.get("tools", [])}
-    rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", f"{SITE}#{row['tool']}",
-              "道具（app:）の上と下に文章" if row["tool"] in app_named(read(f"{SITE}#{row['tool']}"))
-              else "原稿だけのページ") for row in data.get("pages", [])]
-    tools = {f"# {titles.get(row['tool'], row['tool'])}" for row in data.get("pages", [])}
+    rows += [(f"🧰 道具：{row['title']}", f"{SITE}#{row['id']}",
+              "道具（app:）の上と下に文章" if row["id"] in app_named(read(f"{SITE}#{row['id']}")) else "原稿だけのページ") for row in tools]
+    titles = {f"# {row['title']}" for row in tools}
     rows += [("📄 ページ：" + page.partition("\n")[0][2:], f"{SITE}#{page.partition(chr(10))[0][2:]}", "TOON の原稿")
-             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in tools]
+             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in titles]
     for path in sorted((ROOT / "docs").glob("world-*.md")):
         title = re.match(r"# (.+)", path.read_text(encoding="utf-8"))
         if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
@@ -2526,10 +2524,10 @@ def _manuscript_map():
 
 def site_pages(notes):
     """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
-    page, then each 🧰 tool page in docs/site.md's ``pages`` order, each under its ``# `` title with the manuscript
+    page, then each 🧰 tool page in docs/site.md's ``tools`` order, each under its ``# `` title with the manuscript
     it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
-    pages = [f"{SITE}#{row['tool']}" for row in _site_written()[1].get("pages", [])]
+    pages = [f"{SITE}#{row['id']}" for row in _site_written()[1]]
 
     def drawn(match):
         if match[2].strip() != "toon":

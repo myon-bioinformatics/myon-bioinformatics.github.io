@@ -1558,15 +1558,15 @@ def test_readme_lists_every_card_as_the_cards_say():
 
 
 def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
-    """📗 Each 🧰 tool is written as a docs/*.md manuscript (its ``pages`` row): a working app sits where its one ``app: <id>``
+    """📗 Each 🧰 tool is written as a docs/*.md manuscript (its ``tools`` row): a working app sits where its one ``app: <id>``
     fence is, the prose above and below it on the page; a fence on the wrong page, or none, stops the build. 📗 書き方の手引き
     gathers which manuscript makes each page and every notation of the guide beside its result."""
     front, rich = _front(), _front()._rich_markdown()
     written = front.manuscript(ROOT)
     apps = {tool for tool, wired in front.WIRING.items() if 'make' in wired or 'build' in wired}
-    for row in written['pages']:                                     # 🧲 the app named once, on its own page only
-        named = rich.app_named(SITE_READ(f"docs/site.md#{row['tool']}"))
-        assert named == ([row['tool']] if row['tool'] in apps else []), row
+    pages = [row['id'] for row in written['tools'] if row['from']]
+    for tool in pages:                                               # 🧲 the app named once, on its own page only
+        assert rich.app_named(SITE_READ(f'docs/site.md#{tool}')) == ([tool] if tool in apps else []), tool
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'}
@@ -1593,8 +1593,8 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
             rich.app_data(bad, 'x')
     handbook = rich.preset_documents()['docs/site.md#handbook']
     assert not rich.GATHER.search(rich._outside_examples(handbook))   # 📗 the guide's table is gathered at build (a gather shown as written stays)
-    for row in written['pages']:
-        assert f"`docs/site.md#{row['tool']}`" in handbook, row
+    for tool in pages:
+        assert f'`docs/site.md#{tool}`' in handbook, tool
 
 
 def test_one_card_places_a_tool_everywhere(monkeypatch):
@@ -2062,7 +2062,7 @@ def test_the_honesty_page_says_what_this_build_measured():
     # ✍️ a kind that saves little says where it is really written: 💡 hints on every tool page, the others in the samples only
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
-    assert rows == [('hints', str(len(PAGES._front_module().manuscript(ROOT)['pages']) + 1)),
+    assert rows == [('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)),
                     ('caption', '0'), ('scene', '0'), ('hypothesis', '0'), ('text-art', '0'),
                     ('slides', '0'), ('bits', '0'), ('flow', '0')], rows
     tools = PAGES._front_module().portal_tools()
@@ -3666,11 +3666,10 @@ def test_manuscript_variants_publish_the_same_shape_or_are_refused(variant, tmp_
     assert 'Intro prose.' in intro and not any(mark in intro for mark in ('language-toon', 'projects[', 'projects: []'))
 
 def _shelf_variant(name: str) -> tuple[list, list] | None:
-    """🧰 One named variant of the manuscript's 🧰 Tools rows (``tools``, ``words``), from as written to broken; None: refused."""
+    """🧰 One named variant of the manuscript's 🧰 Tools rows (``tools``, ``names``), from as written to broken; None: refused."""
     import random
     written = _front().manuscript(ROOT)
-    tools, words = [dict(row) for row in written['tools']], [dict(row) for row in written['words']]
-    pages = [dict(row) for row in written['pages']]
+    tools, names = [dict(row) for row in written['tools']], [dict(row) for row in written['names']]
     if name.startswith('random-text-seed-'):                                            # 🎲 names and texts with TOON's delimiters
         pick = random.Random(int(name.rsplit('-', 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|\\日本語　🧬'
@@ -3678,51 +3677,49 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         for row in tools:
             row.update(title=f'🧪 {text(pick.randint(1, 24))}', text=text(pick.randint(1, 70)) if row['text'] else '',
                        text_en=text(pick.randint(1, 70)) if row['text_en'] else '')
-        for row in words:
+        for row in names:
             row.update({code: text(pick.randint(1, 30)) for code in _front().LANGUAGES})
-        return tools, words
+        return tools, names
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
-    extra = {'tool': 'motion', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
-    page = {'tool': 'notes', 'from': 'PySaiyanWeBoo'}
-    new = {**tools[-1], 'id': 'notes'}
+    extra = {code: f'word-{code}' for code in _front().LANGUAGES}
+    but = lambda tool, **change: [{**row, **change} if row['id'] == tool else row for row in tools]
     return {
-        'as-written': (tools, words),
-        'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], words),
-        'translation-added': (tools, [*words, extra]),
+        'as-written': (tools, names),
+        'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], names),
+        'translation-added': (tools, [*names, {'tool': 'better-than-word', **extra}]),
         'no-translations': (tools, []),
-        'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired'}], words),
-        'tool-missing': (tools[:-1], words),
-        'tool-twice': ([*tools, tools[-1]], words),
-        'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], words),
-        'word-for-no-tool': (tools, [*words, {**extra, 'tool': 'nowhere'}]),
-        'page-added': ([*tools, new], words, [*pages, page]),
-        'page-without-card': (tools, words, [*pages, page]),
-        'page-also-wired': (tools, words, [*pages, {**page, 'tool': 'motion'}]),
-        'page-not-markdown': ([*tools, new], words, [*pages, {**page, 'source': 'scripts/notes.py'}]),
-        'page-from-nowhere': ([*tools, new], words, [*pages, {**page, 'from': ' '}]),
+        'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired', 'from': ''}], names),
+        'tool-missing': (tools[:-2] + tools[-1:], names),
+        'tool-twice': ([*tools, tools[-1]], names),
+        'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], names),
+        'name-for-no-tool': (tools, [*names, {'tool': 'nowhere', **extra}]),
+        'name-twice': (tools, [*names, {'tool': 'motion', **extra}]),
+        'page-without-manuscript': ([*tools, {**tools[-1], 'id': 'notes'}], names),
+        'page-with-another-column': ([{**row, 'source': 'scripts/notes.py'} for row in tools], names),
+        'app-from-nowhere': (but('motion', **{'from': ' '}), names),
+        'holder-from-a-repository': (but('documents', **{'from': 'PySaiyanWeBoo'}), names),
     }[name]
 
 
 SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations',
                   *(f'random-text-seed-{n}' for n in range(6)))
-SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'word-for-no-tool',
-                 'page-without-card', 'page-also-wired', 'page-not-markdown', 'page-from-nowhere')
+SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'name-for-no-tool', 'name-twice',
+                 'page-without-manuscript', 'page-with-another-column', 'app-from-nowhere', 'holder-from-a-repository')
 
 
 @pytest.mark.parametrize('variant', SHELF_VARIANTS + SHELF_REFUSED)
 def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant, tmp_path):
     """🎚️ A gradation of 🧰 Tools rows in the manuscript: each valid one is the shelf in its written order, names, texts and
-    translations (what builds each tool comes from WIRING, or a `pages` row: a manuscript alone); each broken one stops the build."""
+    translations (what builds each tool comes from WIRING, or its manuscript alone); each broken one stops the build."""
     front = _front()
-    tools, words, *pages = _shelf_variant(variant)
-    pages = pages[0] if pages else front.manuscript(ROOT)['pages']
+    tools, names = _shelf_variant(variant)
     rich = front._rich_markdown()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/site.md').write_text(
         "## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n" + rich.toon_fence('profile', profile) + "\n"
-        + f"## 🧰 Tools\n\n```toon\n{rich._toon().dump_toon({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}```\n",
+        + f"## 🧰 Tools\n\n```toon\n{rich._toon().dump_toon({'projects': [], 'tools': tools, 'names': names})}```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -3732,12 +3729,14 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     placed = [(tool['id'], card['id'] if tool is not card else '') for card in shelf for tool in (card, *card.get('with', ()))]
     assert placed == [(row['id'], row['in']) for row in tools]                     # 🧭 the written order and holders
     by_id = {tool['id']: tool for card in shelf for tool in (card, *card.get('with', ()))}
+    wired = front.wiring({'tools': tools})
     for row in tools:
         tool = by_id[row['id']]
         assert tool['title'] == row['title'] and tool['text'].startswith(row['text'])
         assert {key: value for key, value in tool.items() if key not in {'title', 'text', 'text_en', 'words', 'with', 'id'}} \
-            == {key: value for key, value in front.wiring({'pages': pages})[row['id']].items() if key != 'words'}
-        assert all(tool['words'][word['ja']] == [word[code] for code in front.LANGUAGES] for word in words if word['tool'] == row['id'])
+            == {key: value for key, value in wired[row['id']].items() if key != 'words'}
+        name = row['title'].partition(' ')[2]
+        assert tool['words'][name] == next(([one[code] for code in front.LANGUAGES] for one in names if one['tool'] == row['id']), [name] * 10)
     if variant == 'as-written':
         assert [front._card(card) for card in shelf] == front.PORTAL
 
@@ -5540,9 +5539,7 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
 
 def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
     published = {path: PAGES.progress_tool(path) for path in ("index.html", PAGES.SHELL_PAGE)}
-    rows = [{"tool": "judgment", "state": "todo"}, {"tool": "maps", "state": "doing"},
-            {"tool": "listen-compose", "state": "done"}]
-    monkeypatch.setattr(PAGES, "progress_rows", lambda: rows)
+    monkeypatch.setattr(PAGES, "progress_states", lambda: {"judgment": "todo", "maps": "doing", "listen-compose": "done"})
     root = PAGES.progress_tool("index.html")
     shell = PAGES.progress_tool(PAGES.SHELL_PAGE)
     assert root["slot"] == shell["slot"] == "head"
@@ -5559,7 +5556,7 @@ def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
             assert f'href="{link["href"]}"' in header and link["label"] in header
         if not published[path].get("links"):
             assert published[path]["body"] in header
-    monkeypatch.setattr(PAGES, "progress_rows", lambda: [])
+    monkeypatch.setattr(PAGES, "progress_states", dict)
     assert PAGES.progress_tool("index.html") == {"label": "通知", "label_en": "Notifications", "slot": "head", "body": "通知はありません"}
 
 
@@ -6514,11 +6511,11 @@ def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
 
 def test_site_pages_is_every_page_of_the_site_a_page_each():
     """🗂️ ``gather: {pages: site}`` is the whole site as one 改ページ manuscript: 🏠 the front page, then each 🧰 page in
-    docs/site.md's ``pages`` order, a page each (``---``), every fence drawn or named in a line, nothing left to gather."""
+    docs/site.md's ``tools`` order, a page each (``---``), every fence drawn or named in a line, nothing left to gather."""
     rich = _front()._rich_markdown()
     documents = rich.preset_documents()
     text = documents['docs/site-pages.md']
-    pages = [f"docs/site.md#{row['tool']}" for row in _front().manuscript(ROOT)['pages']]
+    pages = [f"docs/site.md#{row['id']}" for row in _front().manuscript(ROOT)['tools'] if row['from']]
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
     assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
     assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(rich._outside_examples(text))   # 📗 a gather shown as written stays
@@ -6628,8 +6625,8 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')
-    # every 🧰 page (docs/site.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
-    sources = [(row['tool'], f"docs/site.md#{row['tool']}") for row in _front().manuscript(ROOT)['pages']]
+    # every 🧰 page (docs/site.md ``tools``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
+    sources = [(row['id'], f"docs/site.md#{row['id']}") for row in _front().manuscript(ROOT)['tools'] if row['from']]
     assert len(sources) == len(PAGES._front_module().portal_tools())
     # 📏 and each says enough: ❓ rows (table rows and list items) and 💡 hints per page, 🏠 the top's too, at least the floor
     fill = {}
@@ -6666,23 +6663,23 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
     front, rich = _front(), _front()._rich_markdown()
     assert rich.GRADATION == ('bare', 'prose', 'manual', 'as-written', 'everything')
     rank = rich.GRADATION.index(level)
-    for row in front.manuscript(ROOT)['pages']:
-        source = f"docs/site.md#{row['tool']}"
+    for row in (row for row in front.manuscript(ROOT)['tools'] if row['from']):
+        source = f"docs/site.md#{row['id']}"
         written = SITE_READ(source)
         text = rich.gradation(written, level)
         sizes = [len(rich.gradation(written, step)) for step in rich.GRADATION]
         assert sizes == sorted(sizes) and rich.gradation(written, 'as-written') == written, row
         assert rich.app_named(text) == rich.app_named(written), row                     # 🧰 the app, at every level
-        path = tmp_path / f"{row['tool']}.md"
+        path = tmp_path / f"{row['id']}.md"
         path.write_text(text, encoding='utf-8')
-        key = row['tool'] if rich.app_named(written) else path.stem
+        key = row['id'] if rich.app_named(written) else path.stem
         if rich.app_named(written):
-            page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), str(path), row['tool'])
+            page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), str(path), row['id'])
         else:
             page = rich.manuscript_panel(ui, str(path))
         assert (f'id="{key}-manual"' in page) == (rank >= 2) and (f'id="{key}-hint"' in page) == (rank >= 3), (level, row)
         # 📚 a section the pull-down at the top of the page opens (🎬 its examples) is not shown again below it
-        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.picked_out(rich.gradation(written, 'prose'), row['tool']), re.M)
+        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.picked_out(rich.gradation(written, 'prose'), row['id']), re.M)
         shown = [html.escape(heading.strip(), quote=False) in page for heading in prose]
         assert all(shown) if rank >= 1 else not any(shown), (level, row)
         if level == 'bare' and rich.app_named(written):
