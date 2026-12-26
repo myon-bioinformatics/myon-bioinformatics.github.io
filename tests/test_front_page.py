@@ -2916,7 +2916,7 @@ def _assert_figure_strip(page, strip, count):
     page.wait_for_function("([s, x]) => s.scrollLeft > x", arg=[strip.element_handle(), start], timeout=5000)
     items.last.scroll_into_view_if_needed()
     expect(items.last).to_be_in_viewport(ratio=0.5)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0")
+    assert page.evaluate("(d => d.scrollWidth <= d.clientWidth + 1 && scrollX === 0)(document.documentElement)")
 
 
 @pytest.mark.parametrize("width, height", ((1280, 937), (390, 844)))

@@ -159,7 +159,9 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
                   # ↔️ figures in a row (figure_strip) keep a readable width and move sideways in their own box, never the page:
-                  # the next one peeks in at the edge, and the strip shows where the keyboard is
+                  # the next one peeks in at the edge, and the strip shows where the keyboard is. It is the containing block of
+                  # what a figure places absolutely (a card diagram's lines), so that is clipped and scrolled with it too
+                  ".manuscript-panel .ui-shelf-row{position:relative}"
                   ".manuscript-panel .ui-shelf-row>li{display:block;justify-items:normal;width:min(100% - 32px,720px);min-width:0}"
                   ".manuscript-panel .ui-shelf-row>li>figure{margin-block:0}"
                   ".manuscript-panel .ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}"
