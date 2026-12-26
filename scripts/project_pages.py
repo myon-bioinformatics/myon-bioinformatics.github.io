@@ -1451,7 +1451,7 @@ def sample_stand_in(title: str) -> str:
     """🖼 What a 🧰 Tools card's picture shows when its page could not be recorded: the page's name and ⏳, in the site's look,
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
     import pysaiyanweboo as ui
-    return ui.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'modern', 'blocks': [
+    return ui.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'github-like', 'blocks': [
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': _site()['not_recorded'], 'muted': True}]})
 
 
@@ -1465,8 +1465,10 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
     to tap first on a page that opens with a choice (a selector; the first one shown), so the picture is the page behind it.
     ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started.
-    Independent cards use at most two browser workers by default, each owning its Playwright instance and encoder.
-    Summaries retain input order; an injected browser and colliding output names stay serial.
+    Tools card previews select the existing light GitHub-like theme in the isolated recording context; the live page's
+    default and other repositories' samples are unchanged. Independent cards use at most two browser workers by default,
+    each owning its Playwright instance and encoder. Summaries retain input order; an injected browser and colliding
+    output names stay serial.
     """
     if type(workers) is not int or not 1 <= workers <= 4:
         raise ValueError("sample workers must be between 1 and 4")
@@ -1502,10 +1504,18 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     folder = Path(output) / SAMPLES
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
-    site_context, encoder_context = browser.new_context(viewport={'width': viewport[0], 'height': viewport[1]}, is_mobile=True,
-                                                        has_touch=True), browser.new_context()
+    mobile = dict(viewport={'width': viewport[0], 'height': viewport[1]}, is_mobile=True, has_touch=True)
+    site_context, encoder_context = browser.new_context(**mobile), browser.new_context()
+    tool_context = None
     try:
-        site, encoder = site_context.new_page(), encoder_context.new_page()
+        repo_site, encoder = site_context.new_page(), encoder_context.new_page()
+        # GitHub Pages projects can share the same origin. Keep the showcase's
+        # theme preference separate from repository captures even if interleaved.
+        if any(name.startswith('tools/') for name in pages):
+            tool_context = browser.new_context(**mobile)
+            tool_site = tool_context.new_page()
+        else:
+            tool_site = repo_site
         encoder.set_content(ui.gif_recorder_document())
         def save(name: str, frames: list[bytes]) -> int:
             encoder.evaluate('o => { window.rec = new UiGif.Recorder(o); }', {'width': size[0], 'height': size[1], 'caption': 24})
@@ -1522,12 +1532,25 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             if response is None or response.status >= 400:
                 raise RuntimeError(f'HTTP {response.status if response else "no response"}')
             site.wait_for_timeout(800)
+            if name.startswith('tools/'):
+                # Use the shared header's actual theme switch, not image recoloring.
+                # Only the disposable sample-writing context is affected.
+                settings = site.locator('.ui-chrome [data-menu="settings"]')
+                theme = settings.locator('[data-ui-theme-switch]')
+                if settings.count() == 1 and theme.count() == 1 and theme.locator('option[value="github-like"]').count() == 1:
+                    if not settings.evaluate('d => d.open'):
+                        settings.locator(':scope > summary').click()
+                    theme.select_option('github-like')
+                    settings.locator(':scope > summary').click()
+                    if site.locator('body').get_attribute('data-ui-theme') != 'github-like':
+                        raise RuntimeError('sample theme did not apply')
             if name in (taps or {}) and (choice := site.locator(taps[name]).locator('visible=true')).count():
                 choice.first.tap()                         # 🙂 a world asks for an avatar first: the picture is the place, not the question
                 site.wait_for_timeout(500)
             return site.screenshot()
 
         for name, urls in pages.items():
+            site = tool_site if name.startswith('tools/') else repo_site
             try:
                 frames = [top(name, url) for url in ([urls] if isinstance(urls, str) else urls)]
                 if len(frames) == 1:
@@ -1545,6 +1568,8 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
                     except Exception:                      # no picture then: the card keeps its links in words
                         pass
     finally:
+        if tool_context is not None:
+            tool_context.close()
         site_context.close()
         encoder_context.close()
     return lines

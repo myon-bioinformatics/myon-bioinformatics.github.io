@@ -3435,7 +3435,8 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     pages = load_module("project_pages_samples", "scripts/project_pages.py")
     lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
                                             "tools/motion": site[1] + "/tools/#motion", "tools/maps": site[1] + "/tools/#maps",
-                                            "tools/new": site[1] + "/tools/not-published-yet/"},
+                                            "tools/new": site[1] + "/tools/not-published-yet/",
+                                            "tools/documents": site[1] + "/tools/#better-than-word"},
                                  browser=browser, captions={"tools/motion": "🎬 動画・GIF工房", "tools/new": "🆕 新しい道具"},
                                  stand_ins={"tools/new": pages.sample_stand_in("🆕 新しい道具")})
     gif = (tmp_path / "media/pages/portfolio.gif").read_bytes()
@@ -3447,7 +3448,13 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     assert (tmp_path / "media/pages/tools/maps.gif").read_bytes() != (tmp_path / "media/pages/tools/motion.gif").read_bytes()
     assert re.fullmatch(r"⏸ tools/new: RuntimeError: HTTP 404 · 🖼 \d+ KiB", lines[4])     # 🖼 a Tools card is never left without a picture
     assert (tmp_path / "media/pages/tools/new.gif").read_bytes()[:6] == b"GIF89a" and not (tmp_path / "media/pages/gone.gif").exists()
-    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/motion", "tools/maps", "tools/new"}
+    assert lines[5].startswith("🎥 tools/documents: "), lines[5]
+    # Inspect the actual encoded first frame, not the desired CSS or a theme flag.
+    # The old Modern-theme document preview measured about 36/255 on Pages.
+    from PIL import Image, ImageStat
+    with Image.open(tmp_path / "media/pages/tools/documents.gif") as preview:
+        assert ImageStat.Stat(preview.convert("L")).mean[0] > 128
+    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/motion", "tools/maps", "tools/new", "tools/documents"}
     # 🪐 a card of several pages: a frame per page, and 🙂 a world's first question is tapped away so the picture is the place
     places = {"tools/worlds": [site[1] + "/tools/#world", site[1] + "/tools/#tokyo", site[1] + "/tools/#paris"]}
     asked = pages.record_samples(tmp_path, places, browser=browser)
