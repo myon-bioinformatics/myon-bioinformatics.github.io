@@ -178,7 +178,7 @@ CHAT_TOOLS = _TOOLS
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
-LAB_COMMIT = 'e345631a825e746925379465a3d49fc4bea14497'
+LAB_COMMIT = '9824a6703ac9e4f6306b2cf49e3c2f078c1f6424'
 LAB = tuple(f'makimonolib/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py', 'vendor_support.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'record.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock_common.py',

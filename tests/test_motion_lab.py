@@ -10,9 +10,11 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import urllib.parse
 import wave
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from scripts.cli_support import load_module as _load
 
@@ -357,6 +359,12 @@ frames:
         self.assertTrue(scenes[0]["frames"][0].startswith("data:image/gif;base64,R0lGOD"))
         self.assertTrue(scenes[1]["frames"][0].startswith("data:image/svg+xml,%3Csvg "))
         self.assertEqual(scenes[2]["frames"], [])
+        # 🖼️ a frame leaves its page, so it carries its namespace and the light scheme; a GIF never takes the next figure's SVG
+        still = urllib.parse.unquote(scenes[1]["frames"][0])
+        self.assertIn('<svg xmlns="http://www.w3.org/2000/svg" style="color-scheme:only light;color:#111;', still)
+        ElementTree.fromstring(still.partition(",")[2])
+        both = rich.motion(text.replace("\n\n---\n\n# 📊 止まる", ""), draw=draw)[0]["frames"]
+        self.assertEqual([frame.partition(";")[0].partition(",")[0] for frame in both], ["data:image/gif", "data:image/svg+xml"])
 
 
 if __name__ == "__main__":

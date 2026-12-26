@@ -143,7 +143,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert f'language-{fence}' not in article, fence
     assert 'markdown="1"' not in article
     assert 'class="ui-grid rich-markdown-math-grid"' in article
-    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
+    assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
     assert article.count("<math ") == 14 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, three formula lines, and three in a sentence
@@ -299,17 +299,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
     assert [(s['x0'], s['x1']) for s in wave['shapes']] == [(0.5, 2.5), (4.5, 5.5)]
-    read = PAGES._rich()._dragowing().svg_from_data_uri                       # 🖼️ DRAgoWing reads back the address it wrote
-    svg = ET.fromstring(read(re.search(r'src="(data:image/svg\+xml,[^"]+)"', drawn[wave_key])[1]))
+    svg = ET.fromstring(re.search(r'<svg\b.*?</svg>', drawn[wave_key], re.S)[0].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1))
     ns = '{http://www.w3.org/2000/svg}'
-    # 🌗 one image: the light drawing as it always was, then the same marks in the dark palette's ink as one <image>
-    shade, = [node for node in svg if node.get('class') == 'dw-dark']
-    dark = ET.fromstring(read(shade.get('href')))
-    import pysaiyanweboo as ui
-    assert ui.auto_theme_tokens()['dark']['--ui-fg'] == '#d1f7c4'            # rich_markdown's dark_ink is that palette's text
-    assert {t.get('fill') for t in dark.iter(ns + 'text')} == {'#d1f7c4'}
-    assert len([p for p in dark.iter(ns + 'path') if p.get('stroke') == '#b91c1c']) == 2
+    # 🌗 one drawing for every theme: words and axes take the page's text colour, a line that dark paper hides is lighter there
+    assert {t.get('fill') for t in svg.iter(ns + 'text')} == {'currentColor'}
+    assert {line.get('stroke') for line in svg.iter(ns + 'line') if line.get('stroke-opacity')} == {'currentColor'}
     red_paths = [p for p in svg.iter(ns + 'path') if p.get('stroke') == '#b91c1c']
+    assert all(p.get('style').startswith('stroke:light-dark(#b91c1c,#') for p in red_paths)
     assert len(red_paths) == 2
     for path in red_paths:
         points = [tuple(map(float, p.split())) for p in re.split(r'[ML]', path.attrib['d']) if p.strip()]
@@ -5818,7 +5814,7 @@ def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypa
     ]))
     rendered = front.document(ROOT)
     assert 'class="dragowing-figure"' in rendered
-    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in rendered
+    assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in rendered
     # The top page is not sandboxed like the editor, so only Markdown and the existing fence owners can emit markup.
     (tmp_path / 'docs/rich.md').write_text('<div data-raw-marker="front">plain</div>', encoding='utf-8')
     assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')

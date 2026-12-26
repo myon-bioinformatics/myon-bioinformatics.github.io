@@ -1356,7 +1356,7 @@ mfrac
 
 ## 🧰 書ける部品の一覧（総動員）
 
-いま原稿に書けるものを、ひと通り並べました。部品ごとに、まず説明と見本を1つ見せ、ほかの書き方は「ほかの書き方・見本」を開くと出ます。項目の全部は末尾の「📖 項目の一覧」にあります。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
+いま原稿に書けるものを、ひと通り並べました。部品ごとに、まず説明と見本を1つ見せ、ほかの書き方は「ほかの書き方・見本」を開くか、カードを横に送ると出ます。項目の全部は末尾の「📖 項目の一覧」にあります。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
 
 ```toon
 blocks[1]:
@@ -1641,6 +1641,24 @@ Figure: 利用者の割合
 
 :::details くわしく
 開くと見える本文です。
+:::
+
+#### カードを横に送る
+
+`:::cards 見出し` から `:::` までが、横に送って入れ替えるカードの並びになります。カードの区切りは `---` の行です。長い見本が続いてもページが縦に伸びず、ターミナルには `── 1 / 2 ──` の見出しつきで順に出ます（入れ子にはできません）。
+
+````markdown
+:::cards 見本
+1枚目です。
+---
+2枚目です。
+:::
+````
+
+:::cards 見本
+1枚目です。
+---
+2枚目です。
 :::
 
 #### チェックリスト
@@ -2002,7 +2020,7 @@ diagram:
     md,term
 ```
 
-:::details ほかの書き方・見本（3）
+:::cards ほかの書き方・見本（3）
 `layout: adjacency` は「どこからどこへ」の一覧、`charset: ascii` は罫線を半角の記号だけにします（既定は `unicode`）。
 
 ```toon
@@ -2018,7 +2036,7 @@ diagram:
     md,html
     md,term
 ```
-
+---
 `layout: cards` はカードの図です。`step` は手順の番号、`icon` は絵文字、ノードの `rows` は中に入れるノード（入れ子）で、`density: tiles` にすると中身が小さなタイルになります。`connections` は `lines`（線で結ぶ）か `local`（カードに行き先を書く）、`appearance` は `cards`・`tinted`・`compact` です。線には `label`・`style`（`solid`・`dashed`）・`tone` を付けられます。
 
 ```toon
@@ -2056,7 +2074,7 @@ diagram:
     parts,publish,確認済み,solid,accent
   caption: 入れ子にした図と表は、親のカードの中に並ぶ
 ```
-
+---
 `layout: strip` は左から右へ進む帯です。`rows` が段で、線は次の段へ進みます。戻る線には `return`（`limit` は繰り返す上限）、段を飛ばす線には `skip` を書きます。`shape` は `decision`（分かれ道）・`barrier`（関門）・`meter`（`value` と `threshold`、`display` の文字つきの目盛り）・`chip`（小さな札）で、`items` は中の短い項目、`active` はいまいる所、`chosen` は選ばれた所です。`boxes` は同じ段のノードを枠で囲みます。表の空のセル（`""`）は、書かなかったのと同じです。
 
 ```toon
@@ -2391,7 +2409,7 @@ ui-mock:
       count: 3
 ```
 
-:::details ほかの書き方・見本（2）
+:::cards ほかの書き方・見本（2）
 枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
@@ -2578,7 +2596,7 @@ frames:
               ⚙
             selected: 2
 ```
-
+---
 `image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
@@ -2727,7 +2745,7 @@ frames:
       note: 入力中も同じ状態と下書きを残す。ナビと資料操作は表示しない。
 ```
 
-:::details ほかの書き方・見本（3）
+:::cards ほかの書き方・見本（3）
 アバターの状態は、球体の位置と大きさを固定し、その前の線だけを紐・虫眼鏡・確認印に変える構想です。既存の座標線画で球の輪郭を `dots`、前景線を `lines` として分けます。幾何の比較なので全コマは同色の線画で、塗りやつやの候補は後の図にあります。
 
 ```toon
@@ -2791,7 +2809,7 @@ frames:
             text: ✓ 確認完了
       note: 実際の完了通知があるときだけ表示する想定。
 ```
-
+---
 このコマ送りは手引きの見本です。実際の画面に接続する場合は、既存の処理状態・資料取得・成功・失敗・停止の通知を使い、アバターの前景線だけを切り替えます。モデルの推論速度や進捗率をこの絵から推定しません。
 
 輪郭と配色は、実物の `face` を切り替えて選べます。目と口は同じまま、輪郭だけ・色だけが変わります。選んだ顔を保存したり、画像を生成・アップロードしたりはしません。
@@ -2857,7 +2875,7 @@ blocks[1]:
                 blocks[1]{type,shape,style,eyes,mouth,cheeks,colors{head}}:
                   face,round,solid,dots,none,none,"#cbd5e1"
 ```
-
+---
 顔がない形は `scene` の楕円で描けます。こちらは同じ青の球体・輪つき球の静止見本です。目や口を重ねず、球の形状と輪はそれぞれ独立したレイヤーにしています。
 
 ```toon
@@ -3012,7 +3030,7 @@ frames:
       note: 添付の取り消しと送信は別操作。見本の図に実データは含まない。
 ```
 
-:::details ほかの書き方・見本（2）
+:::cards ほかの書き方・見本（2）
 長くかかる処理には、アバター付きアプリバーに実行中の状態を置き、会話中の「…」と停止操作を分けます。割合が不明なときは数字を推測しません。次の2コマでは同じ未完了の会話を保ち、かな入力中は下部ナビを出さず、閉じると下部ナビを表示します。実際のキーボードは端末が提供し、アバターは記号で表した略図です。
 
 ```toon
@@ -3103,7 +3121,7 @@ frames:
             selected: 1
       note: キーボードを閉じても同じ実行中の表示・停止を残す。下部ナビは図としてだけ描く。
 ```
-
+---
 動画とコメント欄は、絵でなく本物の部品で組めます。枠は `screen`、映像の代わりは再生位置の `progress`、返信のつながりは `bubbles` です。「動画」と「コメント」を押すと入れ替わります。動画や音声の再生、返信の投稿、時刻リンクは付きません。
 
 ```toon
@@ -3211,7 +3229,7 @@ blocks[1]:
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
 ```
 
-:::details ほかの書き方・見本（3）
+:::cards ほかの書き方・見本（3）
 水槽の液面は標準の `scene` レイヤーで描けます。水位は実測ではありません。
 
 ```toon
@@ -3320,7 +3338,7 @@ scene:
       fontSize: 13
       fill: "#172554"
 ```
-
+---
 時間のない実験には再生を置きません。観測結果には、保存則や解析解との差を添えます。
 
 ボトルネックの模式図です。初期滞留0台、14秒間に流入6台/秒・通過上限4台/秒を一定と仮定した単純な収支例で、実交通の観測値ではありません。図の下の数字は `blocks` です。
@@ -3341,7 +3359,7 @@ diagram:
     in,queue,6台/秒
     queue,out,4台/秒
 ```
-
+---
 ```toon
 blocks[4]:
   - type: progress
@@ -3380,7 +3398,7 @@ text-art:
   caption: 描けない文字（♪）は fallback の文字になる
 ```
 
-:::details ほかの書き方・見本（7）
+:::cards ほかの書き方・見本（7）
 `box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
 
 ```toon
@@ -3396,7 +3414,7 @@ text-art:
   shadow: true
   caption: width は外枠の幅、padding は左右の余白、shadow は影
 ```
-
+---
 `table` は罫線の表です。数字も文字として書きます。`align` は列ごとの寄せ方（`left`・`right`・`center`）、`padding` はセルの左右の余白です。
 
 ```toon
@@ -3412,7 +3430,7 @@ text-art:
   title: 罫線の表
   caption: 本数は右に寄せる
 ```
-
+---
 図形は `square`（`size`）・`triangle`（`height`）・`diamond`（`half_height`）の3つで、`char` で描く文字を変えられます。
 
 ```toon
@@ -3423,7 +3441,7 @@ text-art:
   char: +
   caption: half_height は上半分の段の数
 ```
-
+---
 ```toon
 text-art:
   art: square
@@ -3432,7 +3450,7 @@ text-art:
   char: "#"
   caption: size は1辺の文字の数
 ```
-
+---
 ```toon
 text-art:
   art: triangle
@@ -3441,7 +3459,7 @@ text-art:
   char: "*"
   caption: height は段の数
 ```
-
+---
 `json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
@@ -3452,7 +3470,7 @@ text-art:
   title: JSON の木
   caption: 値の型と並びの番号も出る
 ```
-
+---
 `branch` は1つから分かれて、また1つに集まる道です。`target` を省くと分かれるだけになります。
 
 ```toon
@@ -3566,7 +3584,7 @@ graph:
   title: 遷移の確率
 ```
 
-:::details ほかの書き方・見本（4）
+:::cards ほかの書き方・見本（4）
 数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
 
 ```toon
@@ -3593,7 +3611,7 @@ graph:
   font_size: 14
   title: 縁どりと文字のふち
 ```
-
+---
 `values` は節ごとの量で、色になります。`spine` に本線の節を順に書くと縦1列に並び、`labels: spine` で本線の名前だけを出します（ほかの名前はホバーに残ります）。
 
 ```toon
@@ -3609,7 +3627,7 @@ graph:
   labels: spine
   title: 本線だけ名前を出す（色は作業量）
 ```
-
+---
 `layout: brain` は節を左右の半球の形に置きます。`shell` は飾りの点の数（または座標の並び）で、節にも辺にもなりません。
 
 ```toon
@@ -3623,7 +3641,7 @@ graph:
   shell: 96
   title: 概念の地図
 ```
-
+---
 `dims: 3` で立体になります。立体は Plotly を載せたページだけで描けるので、原稿だけ載せます。
 
 ````markdown
@@ -4293,7 +4311,7 @@ caption:
   position: bottom
 ```
 
-:::details ほかの書き方・見本（2）
+:::cards ほかの書き方・見本（2）
 飾らない1行なら `text` に書きます。`ratio` は縦横比（`16:9`・`9:16`）、`align` は左右の寄せ、`outline` は文字の縁どり（`none`・`thin`・`thick`）です。
 
 ```toon
@@ -4305,7 +4323,7 @@ caption:
   surface: translucent
   outline: thick
 ```
-
+---
 `image` は後ろに敷く画像です（Markdown の画像の書き方か、パスだけ）。画像の場所は載せるページで変わるので、原稿だけ載せます。
 
 ````markdown
@@ -4457,7 +4475,7 @@ frame:
   markdown: "**お知らせ**：枠線と影で囲みました。"
 ```
 
-:::details ほかの書き方・見本（3）
+:::cards ほかの書き方・見本（3）
 `line` は `solid`・`dashed`・`dotted`・`double` から選びます。
 
 ```toon
@@ -4468,7 +4486,7 @@ frame:
   shadow: lifted
   markdown: "**お知らせ**：破線の枠と、浮いて見える影です。"
 ```
-
+---
 影は `soft`（うすい）・`lifted`（浮いて見える）・`hard`（ずらしたくっきりした影）の3つです。図やグラフもそのまま囲めます。
 
 ```toon
@@ -4484,7 +4502,7 @@ frame:
     values[3]: 12,18,9
     title: 月別の記事数
 ```
-
+---
 枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。`repeat` は辺の模様の並べ方（`round`・`repeat`・`stretch`・`space`）、`fill: true` は中央にも模様を敷きます。
 
 ```toon
@@ -5098,7 +5116,7 @@ blocks[1]:
                   progress,waffle,済み,7,10
 ```
 
-:::details ほかの書き方・見本（5）
+:::cards ほかの書き方・見本（5）
 `gallery` は何枚並べても縦に伸びず、横に送って見ます。絵は `art`（絵文字）か `src`（画像）です。
 
 ```toon
@@ -5113,7 +5131,7 @@ blocks[1]:
       📐,単位付き算出工房,単位の計算,"#unit-studio"
       🎵,音楽工房,作曲,"#listen-compose"
 ```
-
+---
 `media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
 
 ```toon
@@ -5133,7 +5151,7 @@ blocks[1]:
         clips[1]{id,label,start_us,duration_us}:
           bgm,BGM,0,6000000
 ```
-
+---
 `tool-screen` は、道具の画面の型を `pattern` で選びます（`kanban`・`gantt`・`calendar`・`timeline`・`master-detail`・`inline-table`・`inbox`・`wizard`・`dashboard`・`facets`・`bulk`・`history`）。置くのは形だけで、カードを動かすなどの操作は付きません。
 
 ```toon
@@ -5200,7 +5218,7 @@ blocks[1]:
             entries[1]{id,when,who,field,old,new}:
               h1,12/14 10:02,田中,締切,12/16,12/19
 ```
-
+---
 `master-detail`・`inline-table`・`wizard`・`facets`・`bulk` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`wizard` の `html` は手順の中身です。`facets` は `target` に絞り込む一覧の `id` を書きます。
 
 ````markdown
@@ -5255,7 +5273,7 @@ blocks[5]:
         cells[2]: 図,鈴木
 ```
 ````
-
+---
 `image` は画像を1枚置きます。`src` はサイト内のパスか HTTPS の URL、`alt` は画像の説明で、`width`・`height`（px）は省けます。画像の場所は載せるページで変わるので、原稿だけ載せます。
 
 ````markdown
@@ -5319,7 +5337,7 @@ onto:
 
 #### `scene`：レイヤーを重ねて1枚の絵を描く
 
-`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling` です。
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
 
 ```toon
 scene:
@@ -5625,7 +5643,7 @@ panel:
 | `scene` | `width`・`height`（64〜4096、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
 | └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360、既定 0）、`opacity`（0〜1、既定 1）、`mono` |
 | └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
-| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`） |
+| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64） |
 | └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
 | └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |

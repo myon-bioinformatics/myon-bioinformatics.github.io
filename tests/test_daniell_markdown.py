@@ -121,7 +121,10 @@ def _series(dw, records, field):
 
 
 def _images(bp, html):
-    return [node.attributes["src"] for node in bp.HtmlTree(html).css("figure.dragowing-figure img")]
+    """Each figure's inline drawing by the values it draws, which a browser's own serialization keeps."""
+    figures = re.findall(r'<figure class="dragowing-figure">(?:(?!</figure>).)*?(<svg\b.*?</svg>)', html, re.S)
+    assert len(figures) == len(bp.HtmlTree(html).css("figure.dragowing-figure svg"))
+    return [re.findall(r'\b(?:aria-label|d|points|cx|cy|x|y|fill|stroke)="([^"]*)"', figure) for figure in figures]
 
 
 def _observe(bp, html, expected):
@@ -227,8 +230,7 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
                 assert_in_view(heading, page)
                 figures = page.locator("figure.dragowing-figure")
                 sync.expect(figures).to_have_count(len(expected))
-                page.wait_for_function("""() => [...document.querySelectorAll(
-                    'figure.dragowing-figure img')].every(img => img.complete && img.naturalWidth > 0)""")
+                sync.expect(figures.locator("svg")).to_have_count(len(expected))
                 _observe(bp, page.content(), expected)
                 # Preserve the real layout even on failure; distinguish an
                 # intentionally scrolling figure from root-document overflow.

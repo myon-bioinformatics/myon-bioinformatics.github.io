@@ -19,7 +19,6 @@ import urllib.parse
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -236,6 +235,8 @@ def notation_css(fragment, markdown, typed=False):
     css = ""
     if ALERT_MARK in fragment:
         css += markdown.alert_stylesheet() + ALERT_THEME_CSS
+    if 'class="markdown-cards"' in fragment:   # ▦ :::cards — a row of cards to swap sideways
+        css += markdown.cards_stylesheet()
     if FOOTNOTE_MARK in fragment:
         footnotes = markdown.default_stylesheet()
         # 🦶 from the footnote rules on, however the upstream sheet spaces ``.footnotes {``; a sheet without them adds none
@@ -1212,13 +1213,8 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, **_studio_renderers(md, illustration)}
-    # 🌗 The site's themes can be dark: each still figure's one image also holds its drawing in the dark palette's text colour
-    # (PSWB's modern --ui-fg, the dark half of `auto`), which DRAgoWing shows only where the page's colour-scheme is dark.
-    # A light page draws exactly what it drew before.
-    inked = SimpleNamespace(FIGURE_KINDS=dragowing.FIGURE_KINDS, figure_fence_spec=dragowing.figure_fence_spec,
-                            figure_fence_html=functools.partial(dragowing.figure_fence_html, dark_ink="#d1f7c4"))
     composed.update(market.fence_renderers(
-        markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=inked, blocks=blocks,
+        markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds, moods=_emoji_for,
     ))
     return composed
@@ -1285,8 +1281,17 @@ def _search_links(markup):
 
 
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
-# 🖼️ a drawn picture's address: Base64 for the binary kinds and 🎨 the studio's SVG, readable text for DRAgoWing's SVG (``svg_data_uri``)
-DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+|svg\+xml,[^"]+))"')
+# 🖼️ a drawn picture: an image's address (Base64), or DRAgoWing's inline SVG, which becomes one.
+DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+)"'
+                         r'|<figure class="dragowing-figure">(?:(?!</figure>|<[iI]mg\b).)*?(<svg\b.*?</svg>)', re.S)
+
+
+def drawn_pictures(drawn):
+    """Every picture of a drawn page as a ``data:`` address, in order. Outside its page an inline SVG needs its namespace, and
+    a video frame is the light drawing on white paper whatever the site's or the device's theme is."""
+    return [image or _dragowing().svg_data_uri(
+                svg.replace('<svg style="', '<svg xmlns="http://www.w3.org/2000/svg" style="color-scheme:only light;color:#111;', 1).encode("utf-8"))
+            for image, svg in DRAWN_IMAGE.findall(drawn)]
 
 
 def motion(text, draw=None):
@@ -1303,7 +1308,7 @@ def motion(text, draw=None):
             caption, ms = page["title"], ""
         drawn = draw(page["body"]) if page["body"].strip() else ""
         scenes.append({"caption": caption.strip(), "ms": int(ms) if ms.strip() else None,
-                       "frames": DRAWN_IMAGE.findall(drawn), "mocks": motion_mocks(drawn)})
+                       "frames": drawn_pictures(drawn), "mocks": motion_mocks(drawn)})
     return scenes
 
 
