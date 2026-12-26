@@ -282,7 +282,7 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     if "chromium" in browsers:
         workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", *workers, "-k", selection])
     return 0

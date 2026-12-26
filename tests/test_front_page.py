@@ -3605,7 +3605,7 @@ def choose_library(page, source_id, value):
     expect(menu).to_be_visible()
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    menu.locator(f'[data-library-source="{source_id}"]').select_option(value)
+    menu.locator(f'[data-library-source="{source_id}"] input[value="{value}"]').click()   # 📚 one press on its row, no pull-down (a kept draft leaves it unchecked)
 
 
 def open_document(page, path):
@@ -4365,11 +4365,11 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
         window.testAudioTime = 0;
         document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {
             report: () => {}, tracks: [
-                {name: "旋律", notes: [
+                {id: "melody", name: "旋律", appearance: {font: "serif", size: 28}, notes: [
                     {note: "C4", start_us: 0, duration_us: 500000},
                     {note: null, start_us: 500000, duration_us: 250000},
                     {note: "D4", start_us: 750000, duration_us: 250000}]},
-                {name: "低音", notes: [{note: "C3", start_us: 0, duration_us: 1000000}]}
+                {id: "bass", name: "低音", appearance: {font: "serif", size: 28}, notes: [{note: "C3", start_us: 0, duration_us: 1000000}]}
             ]
         }}));
     }""")
@@ -4377,6 +4377,10 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
     expect(timeline).to_be_visible()
     active = timeline.locator('[aria-current="time"]')
     expect(active).to_have_text(["C4", "C3"])
+    # 🔤 an unset bold leaves the current clip free to take the stylesheet's 700
+    assert active.evaluate_all("els => els.map(e => [getComputedStyle(e).fontWeight, getComputedStyle(e).fontSize])") == [["700", "28px"], ["700", "28px"]]
+    idle = timeline.locator('.ui-media-track[data-track="melody"] .ui-media-clip:not([aria-current="time"])')
+    assert idle.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["400"]
     for elapsed, expected in [(600000, ["C3"]), (800000, ["D4", "C3"])]:
         page.evaluate("us => { window.testAudioTime = 0.05 + us / 1e6; }", elapsed)
         expect(timeline).to_have_attribute("data-position-us", str(elapsed))
@@ -4727,6 +4731,10 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         choose_library(page, source, choice)
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
+        # 📚 a list, not a second pull-down: every choice is a row, the one shown is checked
+        expect(menu.locator("select")).to_have_count(0)
+        expect(menu.locator("[data-library-source] input:checked")).to_have_value(choice)
+        assert menu.locator("[data-library-source] input[type=radio]").count() == page.locator(f"#{source} option:not([value=''])").count()
         assert not menu.evaluate("el=>el.inert")
         assert summary.get_attribute('aria-disabled') is None
         assert summary.evaluate("el=>getComputedStyle(el).opacity") == '1'

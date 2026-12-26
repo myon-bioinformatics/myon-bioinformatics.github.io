@@ -194,7 +194,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'python/look.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'python/unit.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -224,12 +224,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
     }
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert room['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
@@ -647,7 +648,8 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
-    assert len(bodies) == 30
+    assert len(bodies) == 31
+    assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -664,6 +666,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
                   else 'class="rich-studio-image"' if name == 'scene'
+                  else 'data-equation-review="verified"' if name == 'checked-equation'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -2341,11 +2344,11 @@ def test_door_to_door_in_chromium_with_a_gif():
                         assert page.locator('[data-ui-nav="handbook"]').count() == 0
                         menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
                         menu.locator("> summary").click()
-                        library = menu.locator('[data-library-source="rich-markdown-case"]')
-                        library.select_option("document-library")
+                        library = menu.locator('[data-library-source="rich-markdown-case"]')   # 📚 its rows, one press each
+                        library.locator('input[value="document-library"]').click()
                         page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
                         menu.locator("> summary").click()
-                        library.select_option("handbook")
+                        library.locator('input[value="handbook"]').click()
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
