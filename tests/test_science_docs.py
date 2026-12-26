@@ -758,7 +758,7 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     assert real <= set(ui.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html and "aa-mock" not in html
-    for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-crumbs", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
+    for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-breadcrumb", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
                  "ui-rule", "ui-screen", "ui-stepper", "ui-tabs"):
         assert re.search(rf'class="{mark}[" ]', html), mark
     assert html.count('type="checkbox"') == 3 and html.count('class="ui-gallery-card"') == 6 and html.count(' popover ') == 1

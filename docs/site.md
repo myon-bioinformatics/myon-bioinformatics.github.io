@@ -4001,9 +4001,9 @@ blocks[1]:
       - label: 🧭 進む
         blocks[5]:
           - type: breadcrumb
-            items[2]{text,href}:
+            items[2]{label,href}:
               📝 Better than Word,"#better-than-word"
-              📗 書き方の手引き,
+              📗 書き方の手引き,""
           - type: stepper
             steps[3]: 入力,確認,完了
             current: 2
@@ -4030,8 +4030,9 @@ blocks[1]:
           - type: divider
             text: 評価
           - type: rating
-            value: 4
-            text: 分かりやすさ
+            items[2]{label,value,note}:
+              分かりやすさ,4,""
+              手軽さ,3.5,0.5刻み
       - label: 🪟 囲む
         blocks[2]:
           - type: screen
@@ -4383,16 +4384,16 @@ panel:
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
 | `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
-| `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
-| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | `look` |
+| `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label` |
+| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の短い値）・`href`） | `look` |
 | `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |
 | `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`） | `label`（読み上げの名前）、`look` |
 | `accordion` | `items`（1〜100。1件は `text`、省ける `note`・`open`・`blocks`） | `one`（`true` で開くのは1つだけ）、`id`、`look` |
 | `dialog` | `title` | `label`（ボタンの文字。省くと `title`）、`note`、`blocks`、`id`、`look` |
 | `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look` |
-| `breadcrumb` | `items`（1〜8。文字か、`text` と省ける `href`。最後が今のページ） | |
+| `breadcrumb` | `items`（2〜8。文字か、`label` と省ける `href`。最後が今のページ） | `label`（読み上げ用の名前） |
 | `bubbles` | `items`（1〜100。1件は `text`、省ける `who`・`side`（`left`・`right`＝自分）・`reaction`） | |
-| `rating` | `value`（0〜5） | `text` |
+| `rating` | `items`（1〜10。1件は `label`・`value`（0.5刻み）、省ける `note`） | `maximum`（3〜10。省くと5） |
 | `divider` | | `text` |
 | `badges` | `items`（文字か、`text` と `status`） | |
 | `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
