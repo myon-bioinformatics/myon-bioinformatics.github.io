@@ -528,8 +528,11 @@ print("# Spring launch\\n\\n" + timing + "\\n" + trajectory)
     return markdown, fragment
 
 
-@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
-def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, spring_launch_fragment, width, theme):
+@pytest.mark.parametrize("width, theme, device_scheme, expected_scheme", [
+    (320, "modern", "light", "dark"), (1280, "github-like", "dark", "light"),
+    (320, "terminal", "light", "light"), (1280, "terminal", "dark", "dark"),
+])
+def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, spring_launch_fragment, width, theme, device_scheme, expected_scheme):
     """Render real spring data through the existing rich Markdown panel in Chromium."""
     import html
 
@@ -553,7 +556,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    page.emulate_media(color_scheme="light" if theme == "terminal" else "dark")   # 🌗 the page's theme decides, not the device's
+    page.emulate_media(color_scheme=device_scheme)   # fixed themes override the device; terminal follows it
     page.goto("/tools/#better-than-word")
     section = page.locator("#spring-launch-evidence")
     expect(section).to_be_visible()
@@ -604,7 +607,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
             }
             return {background: 'rgb(255, 255, 255)', color: style.color, scheme: style.colorScheme};
         }""")
-        assert inherited["scheme"] in (("dark",) if theme == "terminal" else ("light", "normal")), inherited   # normal: the page says nothing, so light
+        assert inherited["scheme"] in (("dark",) if expected_scheme == "dark" else ("light", "normal")), inherited
         assert image.locator("text").first.evaluate("e => getComputedStyle(e).fill") == inherited["color"]
         svg_page = page.context.new_page()
         try:
