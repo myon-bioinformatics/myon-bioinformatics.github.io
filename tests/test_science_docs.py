@@ -370,13 +370,12 @@ EMPIRICAL = {
 
 def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
     """📐 Each formula of the five exam notes, read from its fence and handed to Aoi's unitcalc (no copy of a formula, no second
-    calculator). Numbers only: both sides are equal. With names in it: under random A×10^-N values both sides have one dimension,
-    and reading the numbers alone gives what reading them with their units gives (a doubled 1/100 or a missing 3.6 fails).
-    unitcalc has no log and no power by a name or a long decimal (e^(-k_e*t)): what stands inside is checked to be a plain
-    number, then the log stands as one more name and the power as a square."""
+    calculator). Numbers only: exact equality. Named expressions: deterministic samples check dimensional and scale consistency,
+    not independent equality or correctness of coefficients. Unsupported log/power arguments are checked for dimensionlessness.
+    The separate bound-value checks below establish exact speed conversion and concentration round trips."""
     import random
 
-    uc, rng = rich_markdown._equation_unitcalc(), random.Random()
+    uc, rng = rich_markdown._equation_unitcalc(), random.Random(0)
     reg = uc.Reg()
     for counted in ("錠", "滴", "回", "人", "円", "単位", "月"):
         reg.add_dim(counted)
@@ -429,6 +428,59 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
             unbalanced |= empirical
     assert unbalanced == set(EMPIRICAL)                                      # an exception no note uses any more goes
     assert seen == {"numbers": 22, "names": 202, "chemistry": 11} and lacks == {"log": 5, "power": 6}, (seen, lacks)
+
+    # Exact named equality is checked with independent values, not the cross-product test above.
+    source = (ROOT / "docs/civil-service-exam-formulas.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\x60\x60\x60toon\n([^\n]+)\n\x60\x60\x60$", source, re.M)
+
+    def row(prefix):
+        matches = [line for line in rows if line.startswith(prefix)]
+        assert len(matches) == 1, (prefix, matches)
+        return matches[0].replace("~~", "")
+
+    def exact(line, values):
+        bound = {f'"{key}"': str(value) for key, value in values.items()}
+        left, right = line.split(" = ")
+        left, right = (written(side, bound, units=True) for side in (left, right))
+        assert set(bound) == {f'"{key}"' for key in values}, (line, bound)
+        return uc.run(f"{left} = {right}", reg)[1]["equal"]
+
+    speed = row('"時速"*')
+    left, right = speed.split(" = ")
+    for value in ("0", "1", "10", "25/9"):
+        expected = uc.run(f"({value}) m/s -> km/h", reg)[1]
+        assert expected["exact"]
+        values = {"時速": expected["mid"], "秒速": value}
+        assert exact(speed, values) is True
+        if value != "0":
+            assert exact(f"{left} = ({right})*2", values) is False
+            if "*3.6*" in speed:
+                assert exact(speed.replace("*3.6*", "*4.6*"), values) is False
+
+    forward = row('"濃度の百分率値" =')
+    inverse = row('"食塩"*"g" = "食塩水"')
+    total = row('"食塩水"*"g" = "食塩"')
+    for salt, mass, percent in ((5, 100, "5"), (3, 40, "15/2"), (0, 10, "0")):
+        values = {"食塩": salt, "食塩水": mass, "濃度の百分率値": percent}
+        assert exact(forward, values) is True
+        assert exact(inverse, values) is True
+        if salt:
+            assert exact(total, values) is True
+            assert exact(forward.replace("*100", "*100*100"), values) is False
+            assert exact(forward.replace("*100", ""), values) is False
+            assert exact(inverse.replace("/100", "/100/100"), values) is False
+            assert exact(inverse.replace("/100", ""), values) is False
+    for formula, values in (
+        (forward, {"食塩": 0, "食塩水": 0, "濃度の百分率値": 0}),
+        (total, {"食塩": 0, "食塩水": 10, "濃度の百分率値": 0}),
+    ):
+        with pytest.raises(uc.CalcError, match="0 で割る"):
+            exact(formula, values)
+    assert exact(row('"混ぜた濃度の百分率値" ='),
+                 {"混ぜた濃度の百分率値": "40/7", "食塩の和": 8, "全体の和": 140}) is True
+    assert exact(row('"前の食塩水"*'),
+                 {"前の食塩水": 100, "前の濃度の百分率値": 5,
+                  "あとの食塩水": 200, "あとの濃度の百分率値": "5/2"}) is True
 
 
 def test_workshop_manual_mocks_are_readable_inert_explanations():
