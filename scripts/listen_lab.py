@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import functools
 import html
-import importlib.util
 import json
 import math
 import sys
@@ -35,14 +34,12 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "vendor"))
 from ssislib import signal
 from ssislib.wave import sample_wave
-# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。static_svg はその隣の dragolib/static_svg.py から読む。
-_DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
-dw = importlib.util.module_from_spec(_DW_SPEC)
-_DW_SPEC.loader.exec_module(dw)
+if str(_ROOT) not in sys.path:   # 📦 scripts/cli_support.py's loader, also when this file runs as a script
+    sys.path.insert(0, str(_ROOT))
 # 📝 What the page says is the manuscript's (docs/site.md#listen-compose, its app: listen-compose fence), read with the site's rich Markdown.
-_RM_SPEC = importlib.util.spec_from_file_location("portfolio_listen_rich_markdown", _ROOT / "tools" / "rich_markdown.py")
-_rm = importlib.util.module_from_spec(_RM_SPEC)
-_RM_SPEC.loader.exec_module(_rm)
+from scripts.cli_support import load_module, rich_markdown as _rm   # noqa: E402
+# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。static_svg はその隣の dragolib/static_svg.py から読む。
+dw = load_module("portfolio_dragowing", "vendor/dragowing/dragowing.py")
 MANUSCRIPT = "docs/site.md#listen-compose"
 TITLE, WORDS, ABBR = _rm.app_words(_rm.read(MANUSCRIPT), "listen-compose")
 

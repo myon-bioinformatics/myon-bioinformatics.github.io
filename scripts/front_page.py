@@ -22,10 +22,10 @@ _site_url = _services['portfolio']['pages']['url']
 
 
 # 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. What a visitor reads is written
-# in the manuscript (docs/site.md, 🧰 Tools: ``tools`` and ``words``): each card's ``title`` (emoji, then Japanese; the tool's one
+# in the manuscript (docs/site.md, 🧰 Tools: ``tools`` and ``names``): each card's ``title`` (emoji, then Japanese; the tool's one
 # name: the card, 🚪, the screen's 🏠 list and its tab), ``text``/``text_en`` (70 characters at most; on the card and on the
 # screen's board while it is open), the shelf's order, ``in`` (a tool held by a card: its own #panel, the shared view group switches
-# them; ``_card``, ``portal_tools``) and ``words`` (the names in 🌐's other languages). ``WIRING`` keeps, by ``id``, how each is made:
+# them; ``_card``, ``portal_tools``) and ``names`` (the names in 🌐's other languages). ``WIRING`` keeps, by ``id``, how each is made:
 # ``links``: the first opens it (without ``links``, 開く → its #panel, ./tools/#id); any other leads to a relative, named by its own
 # emoji and words. ``build``: a tool another repository makes, as ``{'repository', 'run', 'page'}`` (run with python in its checkout;
 # ``{out}`` is where it writes its site, else its page is stdout; ``page``, the folder of that site the tool is); it is placed at
@@ -71,49 +71,49 @@ WIRING = {
  'tetris-board': {'make': 'scripts/sort_wave_lab.py:tetris_panel'},
  'etch-sketch': {'make': 'scripts/sort_wave_lab.py:etch_panel'},
  'judgment': {'make': 'scripts/search_tool.py:search_panel'}}
-LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
+LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``names`` or ``words`` row
 
 
 def wiring(written: dict, root: Path | None = None) -> dict[str, dict]:
-    """🧰 How each tool is made, by ``id``: ``WIRING`` joined with the manuscript's ``pages`` rows (``tool``, ``from``).
-    Every tool is a page of docs/site.md written in Markdown＋TOON (``source``: ``docs/site.md#<id>``, the page under the card's
-    ``# `` title) and built from the repositories in ``from`` (separated by spaces). A tool in ``WIRING`` keeps its working app (``make``/``build``), and
+    """🧰 How each tool is made, by ``id``: ``WIRING`` joined with the manuscript's ``tools`` rows. A row with ``from`` (the
+    repositories it is built from, spaces between them) is a page of docs/site.md written in Markdown＋TOON (``source``:
+    ``docs/site.md#<id>``, the page under the card's ``# `` title). A tool in ``WIRING`` keeps its working app (``make``/``build``), and
     its manuscript says where that app sits with one ``app: <id>`` fence, its prose around it; any other row is a page of its
     manuscript alone (``tools/rich_markdown.py:manuscript_panel``), so making or remaking it touches no Python."""
     base = Path(__file__).resolve().parents[1] if root is None else Path(root)
-    pages = written.get('pages', [])
-    named = [row.get('tool') for row in pages]
-    apps = {tool for tool, wired in WIRING.items() if 'make' in wired or 'build' in wired}
-    if len(set(named)) != len(named) or not apps <= set(named) or set(named) & (set(WIRING) - apps) or not all(
-            isinstance(row, dict) and set(row) == {'tool', 'from'} and isinstance(row['tool'], str)
-            and isinstance(row['from'], str) and row['from'].split() for row in pages):
-        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name every tool once and the repositories it is from')
-    for row in pages:
-        row = {**row, 'source': f"{MANUSCRIPT}#{row['tool']}"}
-        page = _markdown_source(base, row['source'])
-        apps_named = _rich_markdown().app_named(page)
-        if not re.match(r'# \S', page) or apps_named != ([row['tool']] if row['tool'] in apps else []):
-            raise ValueError(f"{row['source']}: opens with a # title and holds one app: {row['tool']} fence when the tool "
-                             f"is an app, none otherwise")
-    return WIRING | {row['tool']: {**WIRING.get(row['tool'], {'make': 'tools/rich_markdown.py:manuscript_panel'}),
-                                   'from': tuple(row['from'].split()), 'source': f"{MANUSCRIPT}#{row['tool']}"}
-            for row in pages}
+    rows, wired = written['tools'], dict(WIRING)
+    if not all(isinstance(row, dict) and set(row) == {'id', 'in', 'title', 'text', 'text_en', 'from'} and isinstance(row['from'], str)
+               for row in rows) or len({row['id'] for row in rows}) != len(rows) or not set(WIRING) <= {row['id'] for row in rows}:
+        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name every tool once: id, in, title, text, text_en, from')
+    for row in rows:
+        tool, made_from, how = row['id'], tuple(row['from'].split()), WIRING.get(row['id'])
+        app = bool(how) and ('make' in how or 'build' in how)
+        if bool(made_from) != (app or how is None):
+            raise ValueError(f'{MANUSCRIPT}: 🧰 {tool}: from is the repositories it is made from, empty for a card that only holds others')
+        if not made_from:
+            continue
+        source = f'{MANUSCRIPT}#{tool}'
+        page = _markdown_source(base, source)
+        if not re.match(r'# \S', page) or _rich_markdown().app_named(page) != ([tool] if app else []):
+            raise ValueError(f'{source}: opens with a # title and holds one app: {tool} fence when the tool is an app, none otherwise')
+        wired[tool] = {**(how or {'make': 'tools/rich_markdown.py:manuscript_panel'}), 'from': made_from, 'source': source}
+    return wired
 
 
 def _shelf(written: dict) -> list[dict]:
-    """🧰 The cards as the manuscript places them (``tools``, ``words``), each joined by ``id`` with how it is made (``wiring``)."""
-    rows, words, wired_by = written['tools'], written['words'], wiring(written)
-    ids = [row['id'] for row in rows]
-    if len(set(ids)) != len(ids) or set(ids) != set(wired_by) or {row['tool'] for row in words} - set(ids) - {''}:
-        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING or pages id once, and words name those tools (or none: the site\'s own)')
+    """🧰 The cards as the manuscript places them (``tools``), each joined by ``id`` with how it is made (``wiring``) and its title's
+    name (without the emoji) in 🌐's other languages (``names``; a tool with no row there keeps that name in all of them)."""
+    rows, wired_by = written['tools'], wiring(written)
+    names = {row['tool']: [row[code] for code in LANGUAGES] for row in written['names']}
+    if len(names) != len(written['names']) or not set(names) <= set(wired_by):
+        raise ValueError(f'{MANUSCRIPT}: 🧰 names name a tool of tools, once')
     cards, held = [], {}
     for row in rows:
-        wired = dict(wired_by[row['id']])
+        wired, name = dict(wired_by[row['id']]), row['title'].partition(' ')[2] or row['title']
         card = {'title': row['title'], 'id': row['id'],
                 'text': row['text'],
                 **({'text_en': row['text_en']} if row['text_en'] else {}),
-                'words': {word['ja']: [word[code] for code in LANGUAGES] for word in words if word['tool'] == row['id']}
-                         | wired.pop('words', {}), **wired}
+                'words': {name: names.get(row['id'], [name] * len(LANGUAGES))} | wired.pop('words', {}), **wired}
         if row['in']:
             if row['in'] not in held:
                 raise ValueError(f"{MANUSCRIPT}: 🧰 {row['id']} is in a card written above it")
@@ -331,14 +331,9 @@ def _inline_json(value) -> str:
 
 
 def _rich_markdown():
-    """tools/rich_markdown.py, loaded once per process through the scripts' one sibling loader (cli_support, #622)."""
-    import sys
-    from scripts.cli_support import load_module
-
-    module = sys.modules.get('front_page_rich_markdown')
-    if module is None:
-        module = sys.modules['front_page_rich_markdown'] = load_module('front_page_rich_markdown', 'tools/rich_markdown.py')
-    return module
+    """tools/rich_markdown.py, the one instance per process the scripts share (cli_support, #622)."""
+    from scripts.cli_support import rich_markdown
+    return rich_markdown
 
 
 def _markdown_source(root: Path, relative: str) -> str:

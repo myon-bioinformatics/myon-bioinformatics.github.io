@@ -39,11 +39,11 @@ def _labels(ui, words, buttons):
 def _panel(ui, app, make, regions=("head", "stage", "controls")):
     """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words;
     ``regions``: the demo's head, stage and controls in the order ``make`` leaves them (the default design keeps it)."""
-    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    manuscript = rich["read"](f"docs/site.md#{app}")
-    title, words, _ = rich["app_words"](manuscript, app)
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    manuscript = rich.read(f"docs/site.md#{app}")
+    title, words, _ = rich.app_words(manuscript, app)
     panel_id = app + "-panel"
-    design = rich["app_design"](ui, manuscript, app, list(regions),
+    design = rich.app_design(ui, manuscript, app, list(regions),
                                 movable=() if app == "etch-sketch" else ("controls",),
                                 variables=("--ui-game-control-gap", "--ui-game-control-padding", "--ui-game-status-size"))
     body = (
@@ -54,7 +54,7 @@ def _panel(ui, app, make, regions=("head", "stage", "controls")):
     )
     page = ui.render_document(title=title, trusted_html=body + ui.chrome_rows_script({"settings": design["settings"]}),
                               css=ui.bundled_css() + design["css"])
-    return ui.add_part(page, {"js": rich["document_design_js"](design, panel_id)})
+    return ui.add_part(page, {"js": rich.document_design_js(design, panel_id)})
 
 
 def pyramid_panel(ui):

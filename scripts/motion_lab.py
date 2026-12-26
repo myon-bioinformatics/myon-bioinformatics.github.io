@@ -23,6 +23,9 @@ MANUSCRIPT = "docs/site.md#motion"
 # 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
 _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
+# 🎨 A track's look says the same here and in 🎵: its ``studio_`` words are written once, on 🎵's page.
+WORDS |= {name: text for name, text in _RM["app_words"](_RM["read"]("docs/site.md#listen-compose"), "listen-compose")[1].items()
+          if name.startswith("studio_")}
 
 
 def examples(text):
