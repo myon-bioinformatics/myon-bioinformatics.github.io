@@ -4,10 +4,8 @@
 
 ## 座標変換と解法の分岐（条件より数学で機械化）
 
-```ascii-figure
-schema: ascii-artist-figure/1
-kind: checklist
-data:
+```toon
+checklist:
   title: 極座標 θ による機械的な解法パイプライン
   sections[1]:
     - heading: 4 つのフェーズ
@@ -20,9 +18,8 @@ data:
 
 ## 状態遷移の整理（DRAgoWing）
 
-```dragowing-figure
-kind: graph
-args:
+```toon
+graph:
   nodes[5]: cart,polar,small,elliptic,tanh
   edges[4]:
     - [2]: cart,polar

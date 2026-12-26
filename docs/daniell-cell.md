@@ -4,10 +4,8 @@
 
 ## 3 つの仕切り状態の比較
 
-```ascii-figure
-schema: ascii-artist-figure/1
-kind: checklist
-data:
+```toon
+checklist:
   title: 仕切りごとの挙動（SSIS / FFSS）
   sections[1]:
     - heading: 外部導線への電流とイオン移動
@@ -19,9 +17,8 @@ data:
 
 ## イオンと電子の流れ
 
-```dragowing-figure
-kind: graph
-args:
+```toon
+graph:
   nodes[5]: zn,anode,porous,cathode,cu
   edges[5]:
     - [2]: zn,cu
