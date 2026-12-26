@@ -5352,7 +5352,7 @@ onto:
 
 #### `scene`：レイヤーを重ねて1枚の絵を描く
 
-`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling` です。
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
 
 ```toon
 scene:
@@ -5654,7 +5654,7 @@ panel:
 | `scene` | `width`・`height`（64〜4096、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
 | └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360、既定 0）、`opacity`（0〜1、既定 1）、`mono` |
 | └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
-| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`） |
+| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64） |
 | └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
 | └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
