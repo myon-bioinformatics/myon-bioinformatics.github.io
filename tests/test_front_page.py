@@ -2195,7 +2195,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_count(2)
     fill.fill("PDF-VALUE-NAME")
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)
-    page.locator("#pdf-studio-text-visible").uncheck()
+    page.locator("#pdf-studio-view-frames").check()
     expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
     with page.expect_download() as event:
         save("geometry-toon")
@@ -2298,10 +2298,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     expect(fill).to_have_value("TYPED-DURING-LOAD")
     expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text("NEW-LABEL-DURING-LOAD")
     # Explicit re-open works, and does not force a frames-only preview back to form mode.
-    page.locator("#pdf-studio-text-visible").uncheck()
+    page.locator("#pdf-studio-view-frames").check()
     upload.set_input_files(reset_path)
     expect(badge).to_have_text("📂 文字の修正を読み込みました")
-    expect(page.locator("#pdf-studio-text-visible")).not_to_be_checked()
+    expect(page.locator("#pdf-studio-view-frames")).to_be_checked()
     expect(frame.locator("[data-pdf-text],[data-pdf-values]")).to_have_count(0)
     page.locator("#pdf-studio-text-visible").check()
     expect(fill).to_have_value("PDF-VALUE-NAME")
@@ -2348,7 +2348,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         printed.close()
     reset(second)
     fill.fill("")
-    page.locator("#pdf-studio-text-visible").uncheck()
+    page.locator("#pdf-studio-view-frames").check()
     expect(frame.locator("svg text")).to_have_count(0)
     from playwright.sync_api import Error
     evidence = ROOT / "test-results" / "pdf-studio"
@@ -2435,7 +2435,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         finally:
             exported.close()
         field.fill("")
-        page.locator("#pdf-studio-text-visible").uncheck()
+        page.locator("#pdf-studio-view-frames").check()
     choose_library(page, "pdf-studio-case", "geometry")
     expect(frame.locator(".markdown-page")).to_have_count(2)
     save("pdf-print")

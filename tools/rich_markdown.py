@@ -2050,6 +2050,7 @@ const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySele
 const geometryCase = () => config.geometries.find(item => item.id === picker.value);
 const selected = () => geometryCase() || config;
 const textPanel = panel.querySelector('#pdf-studio-text'), textVisible = panel.querySelector('#pdf-studio-text-visible');
+const viewFrames = panel.querySelector('#pdf-studio-view-frames');
 const textChoice = panel.querySelector('#pdf-studio-text-choice'), textValue = panel.querySelector('#pdf-studio-text-value');
 const mode = panel.querySelector("#pdf-studio-mode"), unlock = panel.querySelector("#pdf-studio-text-unlock");
 const valuePanels = [...panel.querySelectorAll("[data-pdf-value-case]")];
@@ -2131,13 +2132,13 @@ const update = () => {
   preview.srcdoc = projection(false);
 };
 textChoice.addEventListener("change",()=>{++editRevision;readText();});
-textVisible.addEventListener("change",()=>{++editRevision;update();});
+for (const choice of [viewFrames, textVisible]) choice.addEventListener("change",()=>{++editRevision;update();});
 unlock.addEventListener("change",()=>{++editRevision;update();});
 for (const node of valuePanels) {
   const form = node.querySelector("form");
   form.addEventListener("submit",event=>event.preventDefault());
-  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);});
-  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);},0);});
+  form.addEventListener("input",()=>{++editRevision;preview.srcdoc=projection(false);status.textContent="プレビューに反映しました。未入力の欄は印刷で空欄です。";});
+  form.addEventListener("reset",()=>{++editRevision;setTimeout(()=>{preview.srcdoc=projection(false);status.textContent="";},0);});
 }
 textValue.addEventListener("input",()=>{
   const row=currentText(),item=geometryCase();
@@ -2289,7 +2290,10 @@ def pdf_panel(ui):
     form = (
         document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
-        + ui.switch_html("枠＋様式（項目名付き）", id="pdf-studio-text-visible", checked=True) + '</div>'
+        + '<div role="radiogroup" aria-label="表示">'
+        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
+        + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
+        + '</div></div>'
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
@@ -2342,6 +2346,8 @@ def pdf_panel(ui):
                               ".ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
                               ".ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
+                              "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
+                              "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
     return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
