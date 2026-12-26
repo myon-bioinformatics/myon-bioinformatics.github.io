@@ -1618,6 +1618,86 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width,theme", [(390, "modern"), (1280, "github-like")])
+def test_switching_tools_audits_all_workshops(molecule_chromium, request, width, theme):
+    """#442: one pass over every current workshop, with BTK's active-view audit.
+
+    The provider's existing data-ui-view-ran and frame-ready markers are
+    readiness, not proof of visual correctness. Preserve the old three-tour
+    DOM-growth test. Candidate counts (e.g. literal code examples or intended
+    local scrolling) are evidence, not an invented universal failure rule.
+    """
+    from btklib.platform_adapter import contains_box, layout_checkpoint, view_audit_checkpoint
+
+    origin = os.environ["STUDIO_ORIGIN"]
+    folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results")
+    folder.mkdir(parents=True, exist_ok=True)
+    receipt = folder / f"workshop-runtime-audit-{width}-{theme}.json"
+    rows = []
+    with molecule_chromium.new_context(viewport={"width": width, "height": 848}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#home")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator("summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator("summary").click()
+        names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
+        assert len(names) == len(set(names)) == 18, names
+        for name in names:
+            row = {"view": name, "width": width, "theme": theme, "ok": False}
+            start_errors = len(errors)
+            rows.append(row)
+            try:
+                page.evaluate("name => {location.hash=name}", name)
+                page.wait_for_function(
+                    "name => uiViews.current === name && !document.getElementById(name).hidden",
+                    arg=name, timeout=30000)
+                view = page.locator(f"body > section[data-ui-view][id='{name}']")
+                expect(view).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+                frame = view.locator("iframe.ui-view-frame")
+                row["frames"] = frame.count()
+                if row["frames"]:
+                    expect(frame).to_have_count(1)
+                    expect(frame).to_have_attribute("data-ready", "1", timeout=30000)
+                    row["frame_ready"] = True
+                observation = view_audit_checkpoint(page, "body > section[data-ui-view]", name,
+                    ready_attribute="data-ui-view-ran", scroll_selectors=[".ui-math-scroll", "[data-ui-design-region]"])
+                row["observation"] = observation
+                assert observation["ok"] and observation["observed"], observation
+                assert not observation["horizontal_overflow"], observation
+                # Common design setting: real open panel and actual control bounds.
+                # A workshop without this option is explicitly not applicable.
+                selector = '#tools-chrome [data-menu="settings"] select[data-chrome-choice$="-design"]'
+                control = page.locator(selector)
+                row["design_control_count"] = control.count()
+                if row["design_control_count"]:
+                    expect(control).to_have_count(1)
+                    if not settings.evaluate("el=>el.open"):
+                        settings.locator("summary").click()
+                    expect(control).to_be_visible()
+                    control.scroll_into_view_if_needed()
+                    panel = settings.locator(".ui-world-panel")
+                    assert contains_box(panel.bounding_box(), control.bounding_box()), (name, panel.bounding_box(), control.bounding_box())
+                    row["design_layout"] = layout_checkpoint(page, [selector], duration_ms=48)
+                    assert row["design_layout"]["ok"], row["design_layout"]
+                    settings.locator("summary").click()
+                row["page_error_count"] = len(errors) - start_errors
+                assert row["page_error_count"] == 0
+                row["ok"] = True
+            except Exception as error:
+                row["error"] = f"{type(error).__name__}: {str(error).splitlines()[0][:300]}"
+            finally:
+                receipt.write_text(json.dumps({"schema": "portfolio-workshop-audit/1", "complete": len(rows) == len(names),
+                    "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+        request.config.pluginmanager.get_plugin("terminalreporter").write_line(
+            f"workshop audit {width}/{theme}: {sum(r['ok'] for r in rows)}/{len(names)}")
+        assert all(row["ok"] for row in rows), [(r["view"], r.get("error")) for r in rows if not r["ok"]]
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(staged_chromium):
     """♻️ #763: 📝 #better-than-word held ~3,674 elements (1.46 MiB) in the document while #maps showed, because its preview
     frame kept the view in (PSWB views.js keeps a view with a nested frame, which would reload). The frame says
