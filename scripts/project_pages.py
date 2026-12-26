@@ -3000,7 +3000,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     text = honesty.manuscript(honesty.measure(files), honesty.gain(drawn), sorted(unsupported),
                               {'all': len(cards), 'manuscript': alone}, context=[(kind, needs[kind]) for kind in needs if kind in context],
                               used=dict(used), observed=observed)
-    fragment = rich.render_fragment(text, build_time={})
+    fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
     css = market.fragment_css(fragment, ascii_artist=aa)
     page = page.replace(HONESTY_SLOT, fragment, 1)
     page = page if not css or css in page else page.replace('</head>', f'<style>{css}</style></head>', 1)

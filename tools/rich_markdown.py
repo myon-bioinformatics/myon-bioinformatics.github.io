@@ -160,6 +160,13 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   # 📐 no lone "す。" or one-character heading line (#627): the browser balances headings and evens out paragraphs
                   ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
+                  # ↔️ figures in a row (figure_strip) keep a readable width and move sideways in their own box, never the page:
+                  # the next one peeks in at the edge, and the strip shows where the keyboard is. It is the containing block of
+                  # what a figure places absolutely (a card diagram's lines), so that is clipped and scrolled with it too
+                  ".manuscript-panel .ui-shelf-row{position:relative}"
+                  ".manuscript-panel .ui-shelf-row>li{display:block;justify-items:normal;width:min(100% - 32px,720px);min-width:0}"
+                  ".manuscript-panel .ui-shelf-row>li>figure{margin-block:0}"
+                  ".manuscript-panel .ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
                   "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}")
@@ -1038,8 +1045,9 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         unit = html.escape(value["unit"])
         # The author's experiment heading already introduces the group. Keep its axis views
         # and state frames adjacent in document order, with no tab/selection state.
-        plots = "".join(f'<div class="ffss-axis"><p class="ffss-view-label"><strong>{html.escape(label)}</strong></p>'
-                        f"<p>縦軸　{unit}</p>{render(chart)}</div>" for label, chart in charts)
+        # ↔️ its axis views side by side in one strip (figure_strip), not one tall column
+        plots = figure_strip([(f'<p class="ffss-view-label"><strong>{html.escape(label)}</strong></p>'
+                               f"<p>縦軸　{unit}</p>{render(chart)}", "ffss-axis") for label, chart in charts])
         return (f'<div class="ffss-experiment">{plots}{render(table)}<div class="ffss-state">'
                 f'<p class="ffss-view-label"><strong>状態と移送</strong></p>{render(screens)}</div></div>')
 
@@ -1439,6 +1447,47 @@ def summoned():
 
     languages = json.loads(receipt.read_text(encoding="utf-8"))["languages"]
     return {"latex": tex, **{language: code(language) for language in languages}}
+
+
+def figure_strip(items):
+    """↔️ Figures that follow one another, as one strip that scrolls sideways in its own box (PySaiyanWeBoo's
+    ``ui-shelf-row``: flex, ``overflow-x:auto``, scroll-snap), so a tool page never grows into a tall column of charts
+    (#809). ``items`` are ``(html, class)``; one item stays as it is. The list is a labelled tab stop, so the keyboard
+    (←/→) and a screen reader ("N 枚") reach every figure in it."""
+    if len(items) < 2:
+        return "".join(f'<div class="{cls}">{item}</div>' if cls else item for item, cls in items)
+    rows = "".join(f'<li class="{cls}">{item}</li>' if cls else f"<li>{item}</li>" for item, cls in items)
+    return f'<ul class="ui-shelf-row" tabindex="0" aria-label="📊 図 {len(items)} 枚（↔️ 横に送れます）">{rows}</ul>'
+
+
+def figure_strips(fragment):
+    """↔️ Each run of two or more ``<figure>`` of the same kind (its first class) with nothing but space between them,
+    in a rendered manuscript of a tool page, put into one ``figure_strip``. Other blocks and lone figures stay put, and so
+    do ascii_artist's 🖥️ terminals and frame lists, which already step sideways inside themselves (a strip in a strip
+    would catch every swipe)."""
+    spans, depth = [], 0
+    for tag in re.finditer(r"<(/?)figure\b[^>]*>", fragment):
+        if not tag[1]:
+            depth += 1
+            if depth == 1:
+                kind = re.search(r'\sclass="([^"\s]*)', tag[0])
+                start = (tag.start(), kind[1] if kind else "")
+        elif depth:
+            depth -= 1
+            if not depth:
+                spans.append((*start, tag.end()))
+    runs = []
+    for begin, kind, end in spans:
+        if kind in ("aa-term", "aa-frames"):
+            runs.append([])
+        elif runs and runs[-1] and runs[-1][-1][1] == kind and not fragment[runs[-1][-1][2]:begin].strip():
+            runs[-1].append((begin, kind, end))
+        else:
+            runs.append([(begin, kind, end)])
+    for run in reversed([run for run in runs if len(run) > 1]):
+        strip = figure_strip([(fragment[begin:end], "") for begin, _, end in run])
+        fragment = fragment[:run[0][0]] + strip + fragment[run[-1][2]:]
+    return fragment
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
@@ -2817,7 +2866,7 @@ def simulation_library_html(source=None):
     (``library_picker`` in the app's panel, ``scripts/pocket_lab.py``)."""
     articles = []
     for key, _, body in simulation_cases(source):
-        drawn = render_fragment(body, build_time={}, ffss_all_axes=True)
+        drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
         drawn = drawn if key.startswith("circuit-") else _without_note_title(drawn)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
@@ -2842,7 +2891,7 @@ def around_app(ui, page, source, tool):
     for where, part in zip(("top", "bottom"), parts):
         if part.strip() or (where == "top" and "".join(parts).strip()):   # ✏️ a written page keeps its edit link above
             shown = picked_out(part, tool) if where == "bottom" else part
-            fragment = render_fragment(gathered_markdown(shown, notes), build_time={}, ffss_all_axes=True).strip()
+            fragment = figure_strips(render_fragment(gathered_markdown(shown, notes), build_time={}, ffss_all_axes=True).strip())
             picker = tool == "simulation" and where == "bottom"
             if picker:
                 fragment = simulation_library_html(source) + fragment
@@ -2868,7 +2917,7 @@ def manuscript_panel(ui, source):
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = catalog_notes()
-    fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
+    fragment = figure_strips(render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True))
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
