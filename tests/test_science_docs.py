@@ -353,6 +353,83 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
             assert "実際の職員配置や保育の判断には使わないでください" in html
 
 
+EXAM_NOTES = tuple(f"{name}-exam-formulas.md" for name in ("nursing", "pharmacist", "care-worker", "nursery-teacher", "civil-service"))
+# 📐 Formulas whose units do not balance by nature (a regression, or an index read without a unit), each by a piece only it has.
+EMPIRICAL = {
+    '/3600)': "Mosteller: cm·kg の平方根を m² と読む回帰式",
+    '/(72*"Scr"': "Cockcroft–Gault: 年齢・体重・血清値からの回帰式",
+    '"Scr"^(-1.094)': "日本人の推算 GFR: べき乗の回帰式",
+    '0.21 + 0.04*': "吸入酸素: 流量 1 L/min ごとに 4% を足す目安",
+    '1.6*"glucose"': "補正 Na: 血糖 100 mg/dL ごとに 1.6 mEq/L を足す目安",
+    '"BUN"*"mg/dL"/2.8': "浸透圧: 18 と 2.8 が mg/dL から mmol/L への換算を含む",
+    '"ショック指数"': "回/min と mmHg の比を単位なしで読む指数",
+    '"カウプ指数"': "g/cm² を 10 倍し単位なしで読む指数",
+    '"ローレル指数"': "kg/cm³ を 10⁷ 倍し単位なしで読む指数",
+}
+
+
+def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
+    """📐 Each formula of the five exam notes, read from its fence and handed to Aoi's unitcalc (no copy of a formula, no second
+    calculator). Numbers only: both sides are equal. With names in it: under random A×10^-N values both sides have one dimension,
+    and reading the numbers alone gives what reading them with their units gives (a doubled 1/100 or a missing 3.6 fails).
+    unitcalc has no log and no power by a name or a long decimal (e^(-k_e*t)): what stands inside is checked to be a plain
+    number, then the log stands as one more name and the power as a square."""
+    import random
+
+    uc, rng = rich_markdown._equation_unitcalc(), random.Random()
+    reg = uc.Reg()
+    for counted in ("錠", "滴", "回", "人", "円", "単位", "月"):
+        reg.add_dim(counted)
+    for unit, meaning in (("日", "1 d"), ("人時", "1 人 * 1 h"), ("Bq", "1 / (1 s)"), ("Osm", "1 mol")):
+        reg.define(unit, uc.evaluate(meaning, reg)[0], prefixable=unit == "Osm")
+    atom = r"(?:[mμk]?g|[md]?L|[ck]?m|h|min|s|日|月|m?mol|m?Eq|mOsm|mmHg|kcal|Bq|℃|%|仕事|人時|[錠滴回人円]|単位)"
+    unit = re.compile(rf"\(?[\d.]*{atom}\)?(?:²|⁻¹)?(?:[/·]\(?[\d.]*{atom}\)?²?)*\)?")
+    # a name with its index and charge: "HCO"_3^-, "Na"^+, V_d, t_(1/2)
+    name = re.compile(r'(?:"[^"]*"|(?<![A-Za-z])[A-Za-zελ](?![A-Za-z]))(?:_(?:"[^"]*"|\([^()]*\)|\w))?(?:\^[+-](?!\())?')
+
+    def written(text, values, *, units):
+        def one(match):
+            token = match[0].strip('"')
+            if match[0][0] == '"' and unit.fullmatch(token):
+                shown = re.sub(r"([\d.]+)([^\d./]+²?)", r"(\1*\2)", token).replace("℃", "K")   # a difference of temperatures
+                return f"(1*{re.sub('%|仕事', '1', shown)})" if units else "1"                # % and 仕事 only mark a number
+            return f"({values.setdefault(match[0], f'{rng.randint(1, 999)}e-{rng.randint(0, 6)}')})"
+        return name.sub(one, text)
+
+    seen, unbalanced, lacks = {"numbers": 0, "names": 0, "chemistry": 0}, set(), {"log": 0, "power": 0}
+    for note in EXAM_NOTES:
+        for line in re.findall(r"^```toon\n(.+)\n```$", (ROOT / "docs" / note).read_text(encoding="utf-8"), re.M):
+            formula = line.replace("~~", "")
+            if " = " not in formula:
+                seen["chemistry"] += 1                                       # H₂O, Na⁺: a formula of a substance, no equation
+                continue
+            values, empirical = {}, {piece for piece in EMPIRICAL if piece in formula}
+            while lacking := re.search(r'"log"\(|\^\(', formula):
+                start, opened = lacking.span()
+                end = next(i for i in range(opened + 1, len(formula) + 1) if formula[opened - 1:i].count("(") == formula[opened - 1:i].count(")"))
+                plain = uc.evaluate(written(formula[opened:end - 1], {}, units=True), reg)[0]
+                assert plain.d == uc.DIM0, (note, line)
+                kind = lacking[0].strip('"^(') or "power"
+                lacks[kind] += 1
+                formula = formula[:start] + (f'"log {lacks[kind]}"' if kind == "log" else "^2") + formula[end:]
+            left, right = formula.split(" = ")
+            for _ in range(3):
+                values.clear()
+                (left_u, right_u), (left_n, right_n) = ([written(side, values, units=units) for side in (left, right)] for units in (True, False))
+                if not values:
+                    assert uc.run(f"{left_u} = {right_u}", reg)[1]["equal"] is True, (note, line)
+                    break
+                try:
+                    balanced = uc.run(f"({right_u})*({left_n}) = ({left_u})*({right_n})", reg)[1]["equal"] is not False
+                except uc.CalcError as error:
+                    assert "🧭" in str(error) or "次元" in str(error), (note, line, str(error))   # units that differ, not a line unread
+                    balanced = False
+                assert balanced is not bool(empirical), (note, line)
+            seen["names" if values else "numbers"] += 1
+            unbalanced |= empirical
+    assert unbalanced == set(EMPIRICAL)                                      # an exception no note uses any more goes
+    assert seen == {"numbers": 22, "names": 202, "chemistry": 11} and lacks == {"log": 5, "power": 6}, (seen, lacks)
+
 
 def test_workshop_manual_mocks_are_readable_inert_explanations():
     """Use the existing help sheet and provider; a mock must not replace the live app."""
