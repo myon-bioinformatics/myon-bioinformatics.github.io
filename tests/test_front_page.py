@@ -5119,14 +5119,16 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     page.goto("/")
     eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
     drawn = page.evaluate(eyes)
-    assert drawn == "rgb(255, 255, 255)" and page.locator(".ui-chrome .ui-gaze svg .ui-face-head").count() == 1   # one drawing, no CSS face
+    assert drawn == "rgb(255, 255, 255)" and page.locator(".ui-chrome .ui-gaze svg > .ui-face-head").count() == 1   # one drawing, no CSS face
+    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_hidden()          # 🫧 the Solid head waits for its own choice
     cam = gif_recorder.GifCamera(page)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
-    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
+    part = row.locator("select:not([data-chrome-face-style])")
+    assert part.locator("option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
     cam.hold(400)
-    row.locator("select").select_option("eyes")
+    part.select_option("eyes")
     row.locator("input[type=color]").fill("#ff0000")
     cam.hold(600)
     assert page.evaluate(eyes) == "rgb(255, 0, 0)"
