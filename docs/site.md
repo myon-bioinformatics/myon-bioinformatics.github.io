@@ -4490,10 +4490,41 @@ panel:
 | `details` | `summary`・`blocks` | `open` |
 | `card`・`section` | `title` | `text`、`blocks` |
 | `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `id`、`title` |
+| `mode-panels` | `id`・`panels`（`simulation`・`explanation`・`quiz`を各1件、`mode` と `blocks`） | `labels`（各モードの表示名） |
+| `quiz` | `id`・`questions`（1〜200、各問の `question`・`explain`・`answer`） | `title`、各問の `kind`（`choice`・`multi`・`number`・`text`）、`choices`（2〜8）、`tolerance`・`unit`（数値のみ）、`hint` または `hints`（最大5）、`model` |
 | `progress` | `id`・`label` | `value`、`maximum`、`shape`、`indeterminate` |
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |
+
+クイズの選択番号は0から数えます。複数選択は重複のない番号列で、順序でなく集合を比較します。数値は有限値と非負の許容差、文字回答は1行の文字列または最大20件の別表記を完全一致で比較します。意味・数式の同値性や習得判定は提供元の責務です。以下は書き方の見本で、この手引きでは実行しません。
+
+````markdown
+```toon
+blocks[1]:
+  - type: mode-panels
+    id: practice
+    panels[3]:
+      - mode: simulation
+        blocks[1]:
+          - type: text
+            text: 計算の条件
+      - mode: explanation
+        blocks[1]:
+          - type: text
+            text: 式の読み方
+      - mode: quiz
+        blocks[1]:
+          - type: quiz
+            id: practice-question
+            questions[1]:
+              - kind: number
+                question: 2+2 は？
+                answer: 4
+                tolerance: 0
+                explain: 2を2回足すと4。
+```
+````
 
 #### 🧰 サイトの原稿だけで使うもの
 

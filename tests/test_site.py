@@ -2941,7 +2941,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️ 🤖")
                         assert page.evaluate("window.judgeWarms") == 1
                         assert lite_models == [CHAT.RUNTIME['lite']] and models == []
-                        assert page.evaluate("window.liteContexts") == [512]
+                        assert page.evaluate("window.liteContexts") == [1024]  # provider keeps the explicitly lite model's requested context
                         assert page.evaluate("window.liteOutputLimit") == 1
                         assert page.evaluate("window.judgeCloses??0") == page.evaluate("window.modelExits??0") == 0
                         box.fill(pair); box.press('Enter')
@@ -3024,7 +3024,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                     box.fill('/ask 短い質問'); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Lite answered", exact=True)).to_be_visible()
                     assert lite_models == [CHAT.RUNTIME['lite']] and models == []
-                    assert page.evaluate("window.liteContexts") == [512]
+                    assert page.evaluate("window.liteContexts") == [1024]  # provider keeps the explicitly lite model's requested context
                     assert page.evaluate("window.liteOutputLimit") == 64 and not page.evaluate("window.liteTools")
                     assert page.evaluate("window.modelExits") == 1
                     assert page.evaluate("window.judgeCloses") == 2
