@@ -2078,7 +2078,8 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert 'wllama' in SITE_READ('docs/site.md#honesty') and 'vendor.lock.json' in SITE_READ('docs/site.md#honesty')
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
-    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views')
+    pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html')
+                   if path.parent != SITE / 'tools/views' and path.name != '404.html')   # 🧭 the error page is weighed, not checked
     assert int(score[2]) == len(pages) * len(honesty.PAGE_CHECKS) + len(honesty.SITE_CHECKS) and 0 < int(score[1]) <= int(score[2])
     for path in pages:                                                     # every published page is weighed and checked
         assert f'<code>{path}</code>' in panel, path
@@ -2086,6 +2087,11 @@ def test_the_honesty_page_says_what_this_build_measured():
     site = PAGES._site_url().rstrip('/') + '/'
     assert (SITE / 'robots.txt').read_text(encoding='utf-8') == f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'
     assert re.findall(r'<loc>(.*?)</loc>', (SITE / 'sitemap.xml').read_text(encoding='utf-8')) == [site, site + 'tools/']
+    # 🌐 #869 / #868: the endpoints file AGENTS.md calls canonical is published, and a missing address gets a way back at any depth
+    assert json.loads((SITE / 'services.json').read_text(encoding='utf-8')) == json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))
+    lost = (SITE / '404.html').read_text(encoding='utf-8')
+    assert f'href="{site}"' in lost and f'href="{site}tools/"' in lost and lost.count('<h1>') == 1
+    assert not re.search(r'(?:href|src)="(?!https://)', lost)                                  # no address that depends on where it was served
     report = honesty.measure({path.relative_to(SITE).as_posix(): path.read_bytes() for path in SITE.rglob('*') if path.is_file()})
     failing = {(page['path'], check['id']) for page in report['pages'] for check in page['checks'] if not check['ok']}
     assert not failing and all(check['ok'] for check in report['site']) and report['passed'] == report['checked']
@@ -2246,7 +2252,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         published_html.extend((Path(directory) / name).relative_to(SITE).as_posix()
                               for name in subdirs + files if fnmatch(name, '*.html'))
     pieces = sorted(name for name in published_html if name.startswith('tools/views/'))   # 🪶 the heavy views, fetched when opened
-    assert sorted(set(published_html) - set(pieces)) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    assert sorted(set(published_html) - set(pieces)) == ['404.html', 'index.html', PAGES.SHELL_PAGE]   # 🧰 two pages and 🧭 the error page
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
