@@ -53,6 +53,24 @@ def map_spec(places=None):
             'places': places, 'words': WORDS}
 
 
+def coordinates_markup(ui, spec=None):
+    """📍 Temporary Portfolio adapter: mark the start place selected until PSWB ``coordinates_html`` does (#832).
+
+    ``bindCoordinates`` already sets ``place.value`` from the live point, so this wrapper only fills the missing HTML
+    attribute. When the locked PSWB SHA emits that attribute, drop this function and call ``ui.coordinates_html`` again.
+    """
+    spec = map_spec() if spec is None else spec
+    markup = ui.coordinates_html(spec)
+    start = next((row for row in spec['places']
+                  if ui.fixed(row['lat'], 6) == ui.fixed(spec['point']['lat'], 6)
+                  and ui.fixed(row['lon'], 6) == ui.fixed(spec['point']['lon'], 6)), None)   # first of several places at the same point
+    if not start:
+        return markup
+    option = f'<option value="{html.escape(start["id"], quote=True)}">'
+    selected = option[:-1] + ' selected>'
+    return markup if selected in markup else markup.replace(option, selected, 1)
+
+
 DESIGN_VOCABULARY = {"movable": (), "variables": ("--ui-map-space",)}
 DESIGN_CSS = """
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-workspace{
@@ -67,7 +85,7 @@ def map_document(ui):
     layout = _rich["app_layout"](source, "maps", "workspace")
     design = _rich["app_design"](ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
     workspace = '<div data-ui-design-workspace>' + _rich["region_html"](layout["workspace"], {
-        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + ui.coordinates_html(map_spec()) + '</div>',
+        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + coordinates_markup(ui) + '</div>',
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + workspace

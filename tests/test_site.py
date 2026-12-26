@@ -54,7 +54,7 @@ MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_f
 
 
 def test_stage_serves_published_static_files_verbatim():
-    for name in ('api/repos.json', 'profile.json', 'projects.json',
+    for name in ('api/repos.json', 'api/honesty.json', 'profile.json', 'projects.json',
                  'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
                  'tools/vendor/pswb/LICENSE', 'vendor/xprobe-LICENSE'):
@@ -223,8 +223,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
-        'pswlib/render_market.py', 'pswlib/xml_structure.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
@@ -233,8 +233,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('element_appearance.py', 'html.py', 'mathml.py', 'render_market.py', 'xml_structure.py'):   # 🌳 mathml reads one-tag-per-line through xml_structure
+    for name in ('element_appearance.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
+    for name in ('html_structure.py', 'mathml.py'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
+        assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
+    # 🌳 mathml reads one-tag-per-line through xml_structure: the one copy in the room is this site's own pin
+    assert room['ironlib/xml_structure.py'] == (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8')
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
@@ -1563,6 +1567,23 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'}
+    maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
+    assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place
+    assert place.group(0).count(' selected') == 1
+    import pysaiyanweboo as ui
+    maps_tool = PAGES.load_module('map_tool_selected', 'scripts/map_tool.py')
+    twin = [{'id': 'first-twin', 'label': '先', 'lat': 35.681236, 'lon': 139.767125},
+            {'id': 'second-twin', 'label': '後', 'lat': 35.681236, 'lon': 139.767125}]
+    marked = maps_tool.coordinates_markup(ui, maps_tool.map_spec(twin))
+    assert '<option value="first-twin" selected>' in marked and marked.count(' selected') == 1
+    unmatched = maps_tool.coordinates_markup(ui, {**maps_tool.map_spec(), 'point': {'lat': 0, 'lon': 0, 'label': 'なし'}})
+    assert ' selected' not in re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', unmatched).group(0)
+    class AlreadySelected:
+        fixed = staticmethod(ui.fixed)
+        def coordinates_html(self, spec):
+            return ui.coordinates_html(spec).replace('<option value="tokyo-station">', '<option value="tokyo-station" selected>', 1)
+    assert maps_tool.coordinates_markup(AlreadySelected()).count(' selected') == 1   # retireable once PSWB emits selected
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
@@ -2016,8 +2037,11 @@ def test_the_honesty_page_says_what_this_build_measured():
     measured of this very build: the checks, the weight (the screen's own, stamped 📦 after), what TOON saves and does not reach."""
     panel = shell_panel('honesty')
     assert PAGES.HONESTY_SLOT not in panel and 'ビルドのたびに測った結果が入ります' in SITE_READ('docs/site.md#honesty')
-    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ'):
+    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ', '🩹 既知の不具合', '📉 客観指標'):
         assert panel.count(f'{heading}</h2>') == 1, heading
+    honesty_json = json.loads((ROOT / 'api/honesty.json').read_text(encoding='utf-8'))
+    assert honesty_json['owner'] == 'myon-bioinformatics' and honesty_json['totals']['openIssues'] >= 0
+    assert 'wllama' in SITE_READ('docs/site.md#honesty') and 'vendor.lock.json' in SITE_READ('docs/site.md#honesty')
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
     pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views')
@@ -4346,9 +4370,13 @@ def test_chat_manuscript_says_what_the_code_does():
     assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
     assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
     assert 'plan.n_ctx < 2048' in script
-    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('guide', 'here'))
+    assert '/find' not in CHAT.WORDS['script_ask_unavailable']
     assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
     assert '1349' in CHAT.WORDS['script_ask_context']
+    assert '軽量モデルが指定されていない' in CHAT.WORDS['script_ask_no_lite']
+    assert 'words.script_ask_fallback' in script and 'words.script_ask_no_lite' in script
+    assert 'liteMissing(error) || (!liteUrl && unknownMemory())' not in script
     assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
     # ⚖️ #761: the judge is seen where /ask is — its size and when it runs in /help, beside the 🔥 offer, why it does not run with no
     # 🤖, and an --nli that Jev settled alone says the judge was not read
@@ -6507,6 +6535,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page
     # 📚 one pull-down at the page's top: each simulation, then the library; only the first simulation shows
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
@@ -6845,7 +6874,9 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     assert {'tools/chat/sources.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
     assert not (SITE / PAGES.SAVE_SOURCES).exists()                             # 💾 the shared bundles hold all of its room: no file of its own
     same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
-    assert same['pswlib/xml_structure.py'] == 'ironlib/xml_structure.py' and same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'
+    assert same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'
+    assert not [file for name, files in bundles.items() for file in files if file.startswith('pswlib/') and file.rsplit('/', 1)[-1] in (
+        'html.py', 'mathml.py', 'xml_structure.py', 'json_structure.py')]       # 🏷 Ironmate's modules ship once, under ironlib/
     assert not any(held for name in bundles if name.startswith('tools/python/') for held in bundles[name].values() if not isinstance(held, str))
     held = {}
     for name, files in bundles.items():

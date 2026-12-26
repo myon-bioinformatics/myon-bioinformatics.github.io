@@ -68,6 +68,19 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     counted = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, used={'hints': 18})
     assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 | 見本以外 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n' in counted
     assert '| `hints` | 1 | 100 | 150 | 1.5 | 18 |' in counted and '| `bar` | 1 | 10 | 1,000 | 100.0 | 0 |' in counted
+    assert '## 🩹 既知の不具合' in text and '公開の観測 JSON がまだありません' in text
+    observed = {'generatedAt': '2026-12-26T00:00:00Z',
+                'totals': {'openIssues': 2, 'labeled': 1, 'openPulls': 1, 'staleIssues14': 1, 'staleIssues30': 0,
+                           'stalePulls14': 0, 'stalePulls30': 0, 'ciFailed': 1, 'ciSampled': 4},
+                'repos': [{'name': 'Aoi', 'openIssues': 2, 'openPulls': 1, 'tests': False, 'codeScanning': 3,
+                           'labeled': [{'repo': 'Aoi', 'title': 'broken|pipe', 'url': 'https://example.test/1',
+                                        'labels': ['bug']}]}]}
+    drawn = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert '未解決の Issue は 2 件、うち `bug` / `limitation` は 1 件です。' in drawn
+    assert '| `Aoi` | 2 | 1 |' in drawn
+    assert '| `Aoi` | [broken\\|pipe](https://example.test/1) | bug |' in drawn
+    assert '| 直近 CI の失敗 | 1 / 4 |' in drawn and 'tests / test が見つからないリポジトリ: `Aoi`。' in drawn
+    assert '| 静的検査の警告（観測できた件数） | 3 |' in drawn
 
 
 

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Build api/repos.json from public GitHub repositories and their README summaries."""
+"""Build api/repos.json from public GitHub repositories and their README summaries.
+
+``--honesty`` writes api/honesty.json: open issues, ``bug`` / ``limitation`` labels, stale issues and
+pull requests, recent CI failures, whether a tests folder exists, and code-scanning counts when GitHub
+exposes them. The portfolio only draws that JSON."""
 
 import argparse, base64, json, os, re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 import gh_identity
 from cli_args import github_links
@@ -142,18 +147,127 @@ def build(owner):
     }
 
 
+def _search(query):
+    items, page = [], 1
+    while page <= 10:
+        payload = get_json(f"search/issues?q={quote(query)}&per_page=100&page={page}")
+        batch = payload.get("items") or []
+        items.extend(batch)
+        if len(batch) < 100:
+            return items
+        page += 1
+    return items
+
+
+def _optional(path):
+    try:
+        return get_json(path)
+    except gh_identity.Error as error:
+        if error.code in {"not_found_or_inaccessible", "forbidden", "gone", "permission_or_rate_limit"}:
+            return None
+        raise
+
+
+def _age_days(stamp, now):
+    if not stamp:
+        return 0
+    then = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return (now - then).days
+
+
+def build_honesty(owner, *, now=None):
+    """Open issues, labeled limitations, stale work, CI failures, tests folders and scanning counts."""
+    now = now or datetime.now(timezone.utc)
+    day14 = (now - timedelta(days=14)).strftime("%Y-%m-%d")
+    day30 = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+    repos = [repo for repo in fetch_all_repos(owner) if not repo.get("fork")]
+    issues = _search(f"user:{owner} is:issue is:open")
+    pulls = _search(f"user:{owner} is:pr is:open")
+    labeled_items = _search(f"user:{owner} is:issue is:open label:bug") + _search(
+        f"user:{owner} is:issue is:open label:limitation")
+    labeled, seen = [], set()
+    for item in labeled_items:
+        key = (item.get("repository_url"), item.get("number"))
+        if key in seen:
+            continue
+        seen.add(key)
+        labels = [label["name"] if isinstance(label, dict) else str(label) for label in item.get("labels") or []]
+        repo = (item.get("repository_url") or "").rsplit("/", 1)[-1]
+        labeled.append({"repo": repo, "number": item.get("number"), "title": item.get("title") or "",
+                        "url": item.get("html_url") or "", "labels": labels, "updatedAt": item.get("updated_at")})
+    by_repo = {repo["name"]: {"name": repo["name"], "openIssues": 0, "openPulls": 0, "labeled": [],
+                              "staleIssues14": 0, "staleIssues30": 0, "stalePulls14": 0, "stalePulls30": 0,
+                              "ci": {"sampled": 0, "failed": 0, "latest": None, "observed": False},
+                              "tests": None, "codeScanning": None} for repo in repos}
+    for item in issues:
+        name = (item.get("repository_url") or "").rsplit("/", 1)[-1]
+        row = by_repo.get(name)
+        if not row:
+            continue
+        row["openIssues"] += 1
+        age = _age_days(item.get("updated_at"), now)
+        row["staleIssues14"] += age >= 14
+        row["staleIssues30"] += age >= 30
+    for item in pulls:
+        name = (item.get("repository_url") or "").rsplit("/", 1)[-1]
+        row = by_repo.get(name)
+        if not row:
+            continue
+        row["openPulls"] += 1
+        age = _age_days(item.get("updated_at"), now)
+        row["stalePulls14"] += age >= 14
+        row["stalePulls30"] += age >= 30
+    for item in labeled:
+        if item["repo"] in by_repo:
+            by_repo[item["repo"]]["labeled"].append(item)
+    for repo in repos:
+        if repo.get("archived"):
+            continue
+        name, row = repo["name"], by_repo[repo["name"]]
+        runs = _optional(f"repos/{owner}/{name}/actions/runs?per_page=20")
+        if isinstance(runs, dict):
+            workflow = runs.get("workflow_runs") or []
+            row["ci"] = {"sampled": len(workflow),
+                         "failed": sum(run.get("conclusion") == "failure" for run in workflow),
+                         "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True}
+        tests = _optional(f"repos/{owner}/{name}/contents/tests")
+        if tests is None:
+            tests = _optional(f"repos/{owner}/{name}/contents/test")
+        row["tests"] = tests is not None
+        alerts = _optional(f"repos/{owner}/{name}/code-scanning/alerts?state=open&per_page=100")
+        row["codeScanning"] = len(alerts) if isinstance(alerts, list) else None
+    rows = [by_repo[repo["name"]] for repo in sorted(repos, key=lambda repo: repo["name"].lower())]
+    totals = {key: sum(row[key] for row in rows) for key in
+              ("openIssues", "openPulls", "staleIssues14", "staleIssues30", "stalePulls14", "stalePulls30")}
+    totals["labeled"] = sum(len(row["labeled"]) for row in rows)
+    totals["ciFailed"] = sum(row["ci"]["failed"] for row in rows)
+    totals["ciSampled"] = sum(row["ci"]["sampled"] for row in rows)
+    totals["missingTests"] = sum(row["tests"] is False for row in rows)
+    scanned = [row["codeScanning"] for row in rows if isinstance(row["codeScanning"], int)]
+    totals["codeScanning"] = sum(scanned) if scanned else None
+    return {"generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "owner": owner, "day14": day14, "day30": day30,
+            "count": len(rows), "repos": rows, "totals": totals, "labeled": labeled}
+
+
+def _write(path, payload):
+    output_dir = os.path.dirname(path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as output:
+        json.dump(payload, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner", default="myon-bioinformatics")
     parser.add_argument("--output", default="api/repos.json")
+    parser.add_argument("--honesty", default="", help="write the honesty observation JSON to this path")
     args = parser.parse_args(argv)
 
-    output_dir = os.path.dirname(args.output)
-    if output_dir:
-        os.makedirs(output_dir, exist_ok=True)
-    with open(args.output, "w", encoding="utf-8") as output:
-        json.dump(build(args.owner), output, ensure_ascii=False, indent=2)
-        output.write("\n")
+    _write(args.output, build(args.owner))
+    if args.honesty:
+        _write(args.honesty, build_honesty(args.owner))
 
 
 if __name__ == "__main__":
