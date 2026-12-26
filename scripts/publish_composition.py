@@ -359,6 +359,22 @@ import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, s
 import {keeper} from "../vendor/pswb/js/ui.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
+// 🔤 font shorthand would pin weight and hide the current clip's bold. Family, size, and slant stay on the track;
+// weight is written only when the track sets bold, so an unset clip can still follow aria-current.
+const paintTrackFont = (root, appearance) => {
+  if (!root || !appearance) return;
+  const sample = appearanceFontCss(appearance);
+  const family = sample.slice(sample.lastIndexOf("px ") + 3);
+  root.querySelectorAll("[data-track-name], [data-track-text], .ui-media-label, .ui-media-clip").forEach(node => {
+    node.style.fontFamily = family;
+    node.style.fontSize = appearance.size + "px";
+    if (appearance.italic === true) node.style.fontStyle = "italic";
+    else node.style.removeProperty("font-style");
+    if (appearance.bold === true || appearance.bold === false) node.style.fontWeight = appearance.bold ? "700" : "400";
+    else node.style.removeProperty("font-weight");
+  });
+};
+
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
 const words = SONG_WORDS, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);
@@ -597,8 +613,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
         for (const track of detail.tracks) {
           const lane = timelineHost.querySelector(`.ui-media-track[data-track="${CSS.escape(track.id)}"]`);
           if (!lane || !track.appearance) continue;
-          const font = appearanceFontCss(track.appearance, {weight: "400"});
-          lane.querySelectorAll(".ui-media-label, .ui-media-clip").forEach(node => { node.style.font = font; });
+          paintTrackFont(lane, track.appearance);
         }
       } catch (error) {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
@@ -698,10 +713,6 @@ if (editor) {
   const trackIndex = id => Math.max(0, trackBoxes().findIndex(box => box.dataset.trackId === id));
   const baseOf = id => defaultAppearance(id ? trackIndex(id) : 0, TRACK_COLORS);
   const readAppearance = id => resolveAppearance(trackAppearances.get(id), songAppearance, baseOf(id));
-  const paintTrackFont = (root, appearance) => {
-    const font = appearanceFontCss(appearance, {weight: "400"});
-    root.querySelectorAll("[data-track-name], [data-track-text], .ui-media-label, .ui-media-clip").forEach(node => { node.style.font = font; });
-  };
   const syncTrackChrome = box => {
     const appearance = readAppearance(box.dataset.trackId);
     applyTrackChrome(box, appearance);
