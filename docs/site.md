@@ -5372,8 +5372,6 @@ words:
   diagram_ready: 対話図を表示中です。Storyに切り替えると動画を書き出せます。
   story_busy: 処理中です。停止してから開いてください。
   preview: プレビューと再生
-  play: ▶ 再生
-  stop: ■ 停止
   export: 💾 WebM
   export_io: WebM を書き出す
   export_tip: タイムラインまたは表示中の Story を WebM にします
@@ -5388,11 +5386,9 @@ words:
   layer_done: 📄 仕上がり（プレビュー）
   layer_plan: 🧱 計画 JSON
   layer_tracks: 🎚 トラック要約
-  tracks: トラック
   add_tracks: ⋯ トラックを追加
   add_display: ＋ 表示
   add_speech: ＋ 読み上げ
-  display_track: 表示
   voice: 声
   voice_default: 端末の既定
   voice_unavailable: この端末にない声（既定で再生）
@@ -5419,7 +5415,6 @@ words:
   clips: 映像クリップ
   captions: 表示
   timeline: 動画タイムライン
-  no_timeline: "タイムラインを表示できません: "
   empty: 読み上げか GIF／画像を入れてください。
   exporting: 💾 WebM を書き出し中…（字幕・注釈・読み上げ音声・効果音）
   playing: ▶ 再生中
@@ -5429,44 +5424,10 @@ words:
   cannot_play: "再生できません: "
   hold_of: {name} の表示時間（ms）
   start_of: {name} の開始（秒）
-  stopped: 停止しました。
   saved_plan: 🧾 video-plan.toon を書き出しました。
   saved_plan_json: 🧾 TOON を書けなかったので video-plan.json を書き出しました。
   restored: 計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
   unreadable_plan: 計画（TOON・JSON）を読めませんでした。
-en:
-  audio_exporting: Exporting audio-only WebM…
-  audio_saved: Saved audio-kobo.webm.
-  mp4_export: Export MP4
-  mp4_exporting: Exporting MP4…
-  mp4_saved: Saved video-kobo.mp4.
-  mp4_unavailable: MP4 is not available for this browser or timeline. Use WebM.
-  add_annotation: ＋ Annotation
-  annotation: Annotation
-  annotation_text: Text or emoji
-  annotation_box: Box
-  annotation_arrow: Pointer arrow
-  annotation_x: From left (%)
-  annotation_y: From top (%)
-  annotation_size: Width (%)
-  annotation_turn: Angle (°)
-  annotation_at: Start (s)
-  annotation_for: Duration (s)
-  annotation_gif: Annotated GIF
-  annotation_gif_done: Saved annotated GIF.
-  annotation_gif_limit: Shorten the timeline before exporting an annotated GIF.
-  annotation_gif_animated: Use the GIF maker below for animated GIF sources.
-  add_tracks: ⋯ Add tracks
-  add_display: ＋ Display
-  add_speech: ＋ Narration
-  display_track: Display
-  voice: Voice
-  voice_default: Device default
-  voice_unavailable: Voice unavailable here (uses default)
-  voice_remote: Browser remote service
-  remove_track: Remove track
-  extra_tracks_note: Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Narration is rendered as audio with the workshop voice. Annotations are extra timeline tracks.
-  preparing_speech: Rendering narration as audio…
 ```
 
 ## ❓ 使い方
@@ -6004,8 +5965,6 @@ words:
   no_silence: なし
   span: {start}–{end} フレーム（{from}–{to} s）
   and: 、
-  play: ▶ 再生
-  stop: ⏹ 停止
   spectrum: {id} のスペクトル（Hz と dB）
   open: 🎧 試聴する
   intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
@@ -6013,12 +5972,9 @@ words:
   song_title: Tone.js で作曲する
   song_key: キー
   song_bpm: BPM
-  song_major: 長調（五度圏の順）
-  song_minor: 短調（平行調）
   song_order: 曲順
   song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
   song_example: 例：{text}
-  song_tracks: トラック
   song_add_track: トラックを追加
   song_remove_track: このトラックを削除
   song_remove_of: {name} を削除
@@ -6026,6 +5982,10 @@ words:
   song_track_added: トラックを追加しました。
   song_track_default: トラック {n}
   song_name_of: {name} の名前
+  studio_play: ▶ 再生
+  studio_stop: ■ 停止
+  studio_stopped: 停止しました。
+  studio_no_timeline: "タイムラインを表示できません: "
   studio_track_choose: トラック
   studio_appearance_color: 色
   studio_appearance_font: フォント
@@ -6055,11 +6015,6 @@ words:
   song_backspace: ⌫ 最後の音を消す
   song_octave: オクターブ
   song_unit: 音の長さ
-  song_whole: 全音符
-  song_half: 二分音符
-  song_quarter: 四分音符
-  song_eighth: 八分音符
-  song_sixteenth: 十六分音符
   song_stamp_title: 押した音をトラックに足す
   song_stamp: ✍️ 入力
   song_pc_title: PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
@@ -6072,14 +6027,6 @@ words:
   song_syntax_heading: ✍️ トラック記法
   song_syntax_notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
   song_syntax_more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
-  song_pc_degrees: 🎵 度数（1＝キーの音）
-  song_pc_up: ⤴️ 1・2 の1オクターブ上
-  song_pc_rest: ⏸ 休符 null
-  song_pc_flat: ♭ 半音下げ
-  song_pc_fifths: ⭕ キーを五度圏の隣へ
-  song_pc_octave: 🎚 オクターブ
-  song_play: ▶ 再生
-  song_stop: ■ 停止
   song_repeat: 曲を繰り返し再生する
   song_export: MusicXML を書き出す
   song_import: MusicXML を読み込む
@@ -6112,14 +6059,12 @@ words:
   song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
   song_ended: 試聴が終わりました。
   song_timeline: 試聴タイムライン
-  song_no_timeline: "タイムラインを表示できません: "
   song_playing: {count}音を再生します。
   song_timeout: 音源の起動がタイムアウトしました。
   song_cannot_play: "試聴できません: "
   song_no_python: "⚠️ 🐍 Python を読み込めません: "
   song_empty: トラックに音を入れてください（例 C4 E4 G4）。
   song_check_input: 入力を確認してください。
-  song_stopped: 停止しました。
   song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
   song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
   song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
@@ -6157,11 +6102,6 @@ words:
   song_channel: チャネル
   song_pad_family: 種類
   song_pad: 仮想パッド
-  song_pad_all: すべて
-  song_pad_wave: 波形
-  song_pad_instrument: 楽器
-  song_pad_drum: ドラム
-  song_pad_sfx: 効果音
   song_pad_preview: パッドを鳴らす
   song_pad_assign: 選択チャネルに割り当て
   song_pad_hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
@@ -6173,26 +6113,8 @@ words:
   song_pad_need_sample: 先にサンプラーで録音してください。
   song_pad_sample: 録音
 en:
-  song_add_track: Add track
-  song_remove_track: Remove this track
-  song_remove_of: Remove {name}
-  song_track_limit: At most 16 tracks are allowed.
-  song_track_added: Added a track.
-  song_track_default: Track {n}
-  song_name_of: Name of {name}
-  studio_track_choose: Track
-  studio_appearance_color: Color
-  studio_appearance_font: Font
-  studio_appearance_size: Size (px)
-  studio_appearance_bold: Bold
-  studio_appearance_italic: Italic
-  studio_appearance_reset: Reset appearance
-  studio_track_appearance: Track appearance
-  studio_appearance_all: 🌐 All tracks
   song_export_toon: Export TOON
   song_import_toon: Import TOON
-  song_saved_toon: 💾 song.toon
-  song_opened_toon: 📂 {name} ({count} tracks, TOON)
   song_export: Export MusicXML
   song_import: Import MusicXML
   song_lyrics: Lyrics notes
@@ -6207,34 +6129,34 @@ abbr:
   BPM: beats per minute（1分あたりの拍数）
   ERB: Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
   dBFS: decibels relative to full scale（フルスケール基準のデシベル）
-sfx[5]:
-  - id: clink
-    title: 🔔 clink
-    effect: clink
-  - id: glass
-    title: 🥂 glass
-    effect: glass
-  - id: zap
-    title: ⚡ zap
-    effect: tone
-    f: 1760
-    f2: 220
-    type: sawtooth
-    dur: 0.3
-  - id: whoosh
-    title: 🌬️ whoosh
-    effect: noise
-    f: 300
-    f2: 4000
-    q: 0.8
-    dur: 0.6
-    vol: 0.25
-    wet: 0.3
-  - id: blip
-    title: 🎯 blip
-    effect: tone
-    f: 1320
-    dur: 0.08
+keys[2]{label,names}:
+  長調（五度圏の順）,C G D A E B G♭ D♭ A♭ E♭ B♭ F
+  短調（平行調）,Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm
+notes[5]{mark,value,label}:
+  🎶,1,全音符
+  🎵,2,二分音符
+  ♩,4,四分音符
+  ♪,8,八分音符
+  ♬,16,十六分音符
+pc_keys[6]{keys,does}:
+  1〜7,🎵 度数（1＝キーの音）
+  8 9,⤴️ 1・2 の1オクターブ上
+  "0",⏸ 休符 null
+  ⇧ Shift + 1〜9,♭ 半音下げ
+  ⇧ Shift + ← →,⭕ キーを五度圏の隣へ
+  ⇧ Shift + ↑ ↓,🎚 オクターブ
+pads[5]{id,label}:
+  all,すべて
+  wave,波形
+  instrument,楽器
+  drum,ドラム
+  sfx,効果音
+sfx[5]{id,title,effect,f,f2,type,q,dur,vol,wet}:
+  clink,🔔 clink,clink,,,,,,,
+  glass,🥂 glass,glass,,,,,,,
+  zap,⚡ zap,tone,1760,220,sawtooth,,0.3,,
+  whoosh,🌬️ whoosh,noise,300,4000,,0.8,0.6,0.25,0.3
+  blip,🎯 blip,tone,1320,,,,0.08,,
 song:
   key: C
   bpm: 120

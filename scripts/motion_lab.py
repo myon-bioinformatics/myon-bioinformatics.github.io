@@ -22,7 +22,7 @@ MANUSCRIPT = "docs/site.md#motion"
 # 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
 from scripts.cli_support import rich_markdown as _RM   # 📝 the site's rich Markdown, one per process (#622)
 TITLE, WORDS, _ = _RM.app_words(_RM.read(MANUSCRIPT), "motion")
-# 🎨 A track's look says the same here and in 🎵: its ``studio_`` words are written once, on 🎵's page.
+# 🎨 What both studios say (▶ ■, a track's look) is written once, on 🎵's page: its ``studio_`` words.
 WORDS |= {name: text for name, text in _RM.app_words(_RM.read("docs/site.md#listen-compose"), "listen-compose")[1].items()
           if name.startswith("studio_")}
 
@@ -46,17 +46,6 @@ from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and e
 VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
 VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 frame
 
-SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
-                "mp4_exporting", "mp4_saved", "mp4_unavailable", "audio_exporting", "audio_saved",
-                "studio_track_choose", "studio_appearance_all", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
-                "studio_appearance_bold", "studio_appearance_italic", "studio_appearance_reset", "studio_track_appearance",
-                "add_display", "add_speech", "display_track",
-                "annotation", "annotation_text", "annotation_box", "annotation_arrow",
-                "annotation_x", "annotation_y", "annotation_size", "annotation_turn", "annotation_at", "annotation_for",
-                "annotation_gif_done", "annotation_gif_limit", "annotation_gif_animated", "voice", "voice_default", "voice_unavailable", "voice_remote", "remove_track",
-                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
-                "story_error", "story_ready", "diagram_ready", "story_busy",
-                "drawing_scenes", "drawn", "undrawable", "replace_sample", "preparing_speech")   # 🎬 the module's
 PANEL = "tools/#motion"
 PLAYER = "tools/motion/studio.mjs"
 
@@ -109,8 +98,8 @@ EDITOR_HTML = """
 <section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}" data-design="{design}">
   <h1>{title}</h1>{picker}
   <div class="ui-studio-row" id="video-transport">
-    <button class="ui-button" type="button" id="video-play"{play_attrs}>{play}</button>
-    <button class="ui-button" type="button" id="video-stop"{stop_attrs}>{stop}</button>
+    <button class="ui-button" type="button" id="video-play"{studio_play_attrs}>{studio_play}</button>
+    <button class="ui-button" type="button" id="video-stop"{studio_stop_attrs}>{studio_stop}</button>
     <button class="ui-button" type="button" id="video-export" data-ui-operation="動画・GIF工房：書き出し" data-ui-operation-en="Video and GIF workshop: export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
     <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
@@ -148,7 +137,7 @@ EDITOR_HTML = """
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
   {gif_maker}
     </section>
-    <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{tracks}">
+    <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{studio_track_choose}">
   <details class="ui-panel" open data-motion-script>
     <summary{script_attrs}>{script}</summary>
     <p class="ui-muted">{script_note}</p>
@@ -276,7 +265,7 @@ const extraTracks = new Map();
 let nextTrack = 0;
 const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
 const trackLabel = id => videoTrackLabels[id]?.() ??
-  `${extraKind(id) === "display" ? words.display_track : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
+  `${extraKind(id) === "display" ? words.captions : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
 const voices = () => window.speechSynthesis?.getVoices?.() ?? [];
 const trackOption = (host, title, {read,write,choices,defaultLabel,unavailableLabel}) => {
   const label = document.createElement("label");
@@ -624,7 +613,7 @@ const renderTimeline = plan => {
     caption.style.font = appearanceFontCss(speechAppearance, {weight: "600"});
   } catch (error) {
     timeline.clear();
-    say(words.no_timeline + error.message);
+    say(words.studio_no_timeline + error.message);
   }
 };
 
@@ -1090,18 +1079,18 @@ const showDiagram = async (source, story) => {
     panel.hidden = false;
     say(story ? words.story_ready : words.diagram_ready);
   } catch (error) {
-    say(job.signal.aborted ? words.stopped : words.story_error + " " + error.message);
+    say(job.signal.aborted ? words.studio_stopped : words.story_error + " " + error.message);
   } finally { state.job = null; controls(); }
 };
 $("video-diagram").onclick = () => showDiagram(state.source, false);
 $("video-story").onclick = () => showDiagram(state.source, true);
-$("video-return").onclick = () => { returnToTimeline(); say(words.stopped); };
+$("video-return").onclick = () => { returnToTimeline(); say(words.studio_stopped); };
 $("video-play").onclick = () => playPlan();
 $("video-stop").onclick = () => {
   if (state.job) state.job.abort();
   else if (state.source) returnToTimeline();
   else { stopPlayback(); refreshPreview(); }
-  say(words.stopped);
+  say(words.studio_stopped);
 };
 $("video-export-mp4").onclick = async () => {
   if (state.job || state.playing?.record) return;
@@ -1123,7 +1112,7 @@ $("video-export").onclick = async () => {
     keep("archify-story.webm", blob);
     exportStatus("done"); say(words.saved_webm);
   } catch (error) {
-    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.stopped : words.no_webm + " " + error.message);
+    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.studio_stopped : words.no_webm + " " + error.message);
   } finally { state.job = null; controls(); }
 };
 $("video-annotation-gif").onclick = async () => {
@@ -1158,7 +1147,7 @@ $("video-annotation-gif").onclick = async () => {
     keep("motion-annotations.gif",new Blob([encoder.encode().bytes],{type:"image/gif"}));
     exportStatus("done"); say(words.annotation_gif_done);
   } catch (error) {
-    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.stopped : words.cannot_play + error.message);
+    exportStatus(job.signal.aborted ? "cancelled" : "failed"); say(job.signal.aborted ? words.studio_stopped : words.cannot_play + error.message);
   } finally {
     state.job = null;
     $("video-annotation-gif").disabled = false;
@@ -1238,14 +1227,13 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
-    for name in ("play", "stop", "draw", "script"):
+    for name in ("studio_play", "studio_stop", "draw", "script"):
         text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
-    said = {name: WORDS[name] for name in SCRIPT_WORDS}
     scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
     room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
-    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), design=attribute(design["data"]), room=attribute(room),
+    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), design=attribute(design["data"]), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        examples=attribute([text for _, text in EXAMPLES]),
