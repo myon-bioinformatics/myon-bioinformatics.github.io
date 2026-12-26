@@ -6740,6 +6740,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     ]
     assert configured.count(b'<option value="cards"') == 1
     assert design["default"] == "standard"
+    assert next(row["labels"] for row in design["presets"] if row["id"] == "standard") == "words"   # 🖼 #809: the first toolbar shows words
     # The standard/compact design formulas are unchanged; the new rail adds layout only.
     from copy import deepcopy
     legacy = deepcopy(design)

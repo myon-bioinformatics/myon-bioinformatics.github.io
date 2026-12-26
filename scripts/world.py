@@ -2769,7 +2769,7 @@ _WORLD_CSS = (
     # (dots: a dot; the one the player stands by, the one under the pointer and the focused one show their names; off: dots only).
     + DIAL_CSS +
     ".ui-world-map{--ui-layer-ground:0;--ui-layer-name:1;--ui-layer-mark:2;--ui-layer-player:3;--ui-layer-sheet:4}"
-    ".ui-spot{position:absolute;z-index:var(--ui-layer-name);transform:translate(-50%,-50%) scale(calc(1 / var(--z,1)));white-space:nowrap;border:1px solid transparent;"
+    ".ui-spot{position:absolute;z-index:var(--ui-layer-name);transform:translate(-50%,calc(-50% + var(--name-shift,0px))) scale(calc(1 / var(--z,1)));white-space:nowrap;border:1px solid transparent;"
     "background:transparent;color:color-mix(in srgb,var(--ui-fg) 76%,transparent);padding:.15rem .45rem;border-radius:999px;text-decoration:none;font-size:.74rem;"
     "text-shadow:0 0 3px var(--ui-bg),0 0 3px var(--ui-bg),0 1px 2px var(--ui-bg)}"
     ".ui-spot:not([data-sign]):is(:hover,:focus-visible,[data-near],[data-selected]){background:var(--ui-bg);border-color:var(--ui-accent);color:var(--ui-fg);"
@@ -2786,9 +2786,9 @@ _WORLD_CSS = (
     ".ui-world:not([data-names=names]) .ui-spot:not([data-sign]):hover::before,.ui-world:not([data-names=names]) .ui-spot:not([data-sign]):focus-visible::before{content:var(--mark);margin-right:.3em}"
     ".ui-world[data-names]:not([data-names=names]) .ui-spot:not([data-sign]){border-radius:999px}"
     # data-named=left / right: the name hangs on that side and the mark stays on the point (the camera's zoom --z keeps both where they are).
-    ".ui-spot[data-named=left]{display:flex;flex-direction:row-reverse;transform-origin:right center;transform:translate(calc(-100% + .85rem / var(--z,1)),-50%) scale(calc(1 / var(--z,1)))}"
+    ".ui-spot[data-named=left]{display:flex;flex-direction:row-reverse;transform-origin:right center;transform:translate(calc(-100% + .85rem / var(--z,1)),calc(-50% + var(--name-shift,0px))) scale(calc(1 / var(--z,1)))}"
     ".ui-spot[data-named=left]::before{margin:0 0 0 .3em}"
-    ".ui-spot[data-named=right]{transform-origin:left center;transform:translate(calc(-.85rem / var(--z,1)),-50%) scale(calc(1 / var(--z,1)))}"
+    ".ui-spot[data-named=right]{transform-origin:left center;transform:translate(calc(-.85rem / var(--z,1)),calc(-50% + var(--name-shift,0px))) scale(calc(1 / var(--z,1)))}"
     ".ui-world[data-names=dots] .ui-spot[data-near],.ui-world:not([data-names=names]) .ui-spot:hover,.ui-world:not([data-names=names]) .ui-spot:focus-visible{z-index:var(--ui-layer-mark)}"
     ".ui-spot[data-sign][data-show]{padding:.05rem .4rem;font-size:.7rem}.ui-spot[data-sign][data-show]::before{content:var(--mark,\"●\");margin-right:.3em}"
     ".ui-spot[data-sign=led]{background:#111;color:#ffb000;border-color:#ffb000;font-family:var(--ui-font-mono,monospace);text-shadow:0 0 4px #ffb000}"
@@ -3199,8 +3199,12 @@ const size=()=>{const f=floor();return[Number(f.dataset.w),Number(f.dataset.h),v
 // Reserve sheet space below the map too: the bottom-edge clamp must not undo the lift.
 const sheetInset=()=>{const s=el.querySelector(".ui-sheet");return s&&el.querySelector(".ui-sheet-item[data-open]")?s.offsetHeight+16:0};
 const zoomDial=el.querySelector('.ui-world-zoom input[type="range"]');
+// 🏷️ names mode: labels that share a row slide down until each name can be read (#809).
+const spreadNames=()=>{const f=floor();if(!f)return;const spots=[...f.querySelectorAll('.ui-spot')];for(const s of spots)s.style.removeProperty('--name-shift');
+ if(el.dataset.names!=='names')return;const scale=z||1,items=spots.filter(s=>parseFloat(getComputedStyle(s).fontSize)>0).map(s=>{const r=s.getBoundingClientRect();return{s,l:r.left,r:r.right,t:r.top,b:r.bottom}}).filter(it=>it.r>it.l&&it.b>it.t).sort((a,b)=>a.t-b.t||a.l-b.l),placed=[];
+ for(const it of items){let dy=0;for(let n=0;n<12;n++){const t=it.t+dy,b=it.b+dy,hit=placed.find(p=>it.l<p.r-1&&it.r>p.l+1&&t<p.b-1&&b>p.t+1);if(!hit)break;dy+=hit.b-t+2}if(dy)it.s.style.setProperty('--name-shift',(dy/scale)+'px');placed.push({l:it.l,r:it.r,t:it.t+dy,b:it.b+dy})}};
 const apply=()=>{const[w,h,vw,vh]=size();if(!vw||!vh)return;z=clamp(z,fitZoom(w,h,vw,vh),zmax);[fx,fy]=clampFocus(fx,fy,z,w,h+sheetInset()/z,vw,vh);cam.style.setProperty("--fx",fx);cam.style.setProperty("--fy",fy);cam.style.setProperty("--z",z);
- if(zoomDial&&Math.abs(Number(zoomDial.value)-z)>.001){syncing=true;zoomDial.value=z.toFixed(2);zoomDial.dispatchEvent(new Event("input"));syncing=false}onFloor()};
+ if(zoomDial&&Math.abs(Number(zoomDial.value)-z)>.001){syncing=true;zoomDial.value=z.toFixed(2);zoomDial.dispatchEvent(new Event("input"));syncing=false}onFloor();spreadNames()};
 // 🔍 the zoom dial (dial.js) turns the camera; the camera turns the dial back (syncing keeps the two from chasing each other across the clamp).
 // 🫥 sets the opacity of the controls over the map (data-overlay).
 let syncing=false;bindDial(el);zoomDial?.addEventListener("input",()=>{if(syncing)return;z=Number(zoomDial.value);apply()});
@@ -3237,7 +3241,7 @@ const save=patch=>{if(unified&&Array.isArray(patch.fav)){
 let lang='ja';const sel=el.querySelector('[data-lang]'),
  say=root=>sayIn(root,lang),
  around=n=>!n.closest('[data-ui-world]')?.querySelector('[data-lang]'),   // the page around the scenes (the switcher, the way back, the site's foot) and a scene without a 🌐 of its own
- setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;if(sel)sel.value=to;say(el);sayIn(document.body,to,around);sayAround(to,around)};
+ setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;if(sel)sel.value=to;say(el);sayIn(document.body,to,around);sayAround(to,around);spreadNames()};
 sel?.addEventListener('change',()=>{setLang(sel.value);save({lang})});
 // 🎒 items collected from spots (kept in localStorage beside fav, lang, names, alpha).
 const spotRows=()=>[...el.querySelectorAll('.ui-world-spots a')],bagList=el.querySelector('.ui-world-bag'),bag=new Set(),takeBtns=()=>[...el.querySelectorAll('.ui-sheet-item .ui-world-take')],
@@ -3263,7 +3267,7 @@ bindFavs(el,say,kept,save);
 if(bagList){for(const b of takeBtns())if(Array.isArray(kept.bag)&&kept.bag.includes(b.dataset.itemId))bag.add(b.dataset.itemId);if(bag.size)showBag()}
 if(typeof kept.lang==='string'&&kept.lang!=='ja')setLang(kept.lang);
 // 🏷️ the name layer (names / dots / off) switches without a reload and is kept with the language.
-const namesPick=el.querySelector('[data-names-pick]'),setNames=to=>{if(!['names','dots','off'].includes(to))return;el.dataset.names=to;if(namesPick)namesPick.value=to};
+const namesPick=el.querySelector('[data-names-pick]'),setNames=to=>{if(!['names','dots','off'].includes(to))return;el.dataset.names=to;if(namesPick)namesPick.value=to;spreadNames()};
 if(typeof kept.names==='string')setNames(kept.names);
 if(typeof kept.alpha==='number')setAlpha(kept.alpha);
 namesPick?.addEventListener('change',()=>{setNames(namesPick.value);save({names:namesPick.value})});
