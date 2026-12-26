@@ -379,6 +379,8 @@ if (root && !root.dataset.bound) {
   };
   followTheme();
   new MutationObserver(followTheme).observe(document.body, { attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style'] });
+  // Adaptive themes also change their computed background without a DOM mutation.
+  matchMedia('""" + DARK_MEDIA + """').addEventListener('change', followTheme);
   const clips = [...root.querySelectorAll('[data-clip]')].map(clip => [clip.querySelector('audio'), clip.querySelector('[data-play]')]);
   for (const [audio, button] of clips) {
     const idle = () => { button.textContent = words.play; button.setAttribute('aria-pressed', 'false'); };
