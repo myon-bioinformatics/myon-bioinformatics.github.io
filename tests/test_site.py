@@ -6526,9 +6526,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     _, words, sims = lab.lab(text, rich)
     options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
-    assert len(groups) == 7 and len(options) == 29
+    assert len(groups) == 7 and len(options) == 30
     by_category = {key: dict(cases) for key, _, cases in groups}
     assert "thin-lens-imaging" in by_category["physics"]
+    assert "bernoulli-streamline" in by_category["physics"]
     assert "arrhenius-ramp" in by_category["chemistry"]
     assert options[-1] == ('pharmacist-exam-quiz', words['quiz'])
     assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)

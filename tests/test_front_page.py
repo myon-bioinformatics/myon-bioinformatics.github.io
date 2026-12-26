@@ -2689,8 +2689,8 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
     # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    expect(picker.locator("option")).to_have_count(29)
-    for key in ("thin-lens-imaging", "arrhenius-ramp"):
+    expect(picker.locator("option")).to_have_count(30)
+    for key in ("thin-lens-imaging", "arrhenius-ramp", "bernoulli-streamline"):
         expect(picker.locator(f'option[value="{key}"]')).to_have_count(1)
     expect(picker).to_have_value("heat")
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
