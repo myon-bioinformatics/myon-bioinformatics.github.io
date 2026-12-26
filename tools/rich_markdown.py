@@ -839,14 +839,14 @@ def room_files(bundles):
 
 
 def _manifest():
-    """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields and pdfForms."""
+    """🗂️ The preset manifest (``PRESET_MANIFEST``), read at build time: presets, simulations, documentFields, requiredFields and pdfForms."""
     return _toon().parse_toon((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
 
 
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _manifest()
-    extra = set(data) - {"presets", "simulations", "documentFields", "pdfForms"} if isinstance(data, dict) else {"?"}
+    extra = set(data) - {"presets", "simulations", "documentFields", "requiredFields", "pdfForms"} if isinstance(data, dict) else {"?"}
     if (not isinstance(data, dict) or "presets" not in data or extra
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
@@ -888,20 +888,14 @@ def simulation_entries():
 
 def document_fields():
     """Local ontology identifiers and variables for the authored casebook (not an official schema)."""
-    rows = _manifest()["documentFields"]
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("documentFields must be a nonempty table")
-    aliases = set()
-    for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"name", "label", "ontology", "required"}
-                or not isinstance(row["name"], str) or not re.fullmatch(r"[a-z][a-zA-Z0-9]*", row["name"])
-                or not isinstance(row["label"], str) or not row["label"].strip()
-                or row["ontology"] != f'urn:portfolio:document-field:{row["name"]}'
-                or type(row["required"]) is not bool
-                or row["name"] in aliases or row["ontology"] in aliases):
-            raise ValueError(f"invalid/duplicate document field: {row!r}")
-        aliases.update((row["name"], row["ontology"]))
-    return rows
+    data = _manifest()
+    labels, required = data["documentFields"], data["requiredFields"]
+    if (not isinstance(labels, dict) or not labels or not isinstance(required, list) or not set(required) <= set(labels)
+            or any(not re.fullmatch(r"[a-z][a-zA-Z0-9]*", name) or not isinstance(label, str) or not label.strip()
+                   for name, label in labels.items())):
+        raise ValueError("documentFields must map each name to its label, and requiredFields must list some of the names")
+    return [{"name": name, "label": label, "ontology": f"urn:portfolio:document-field:{name}", "required": name in required}
+            for name, label in labels.items()]
 
 
 def paged_fragment(text, render):
@@ -1727,16 +1721,34 @@ def pdf_geometry_case(data):
     }
 
 
+def pdf_form_documents():
+    """The authored ``pdfForms`` as the whole documents people save and open: IDs, page numbers and constants are filled in."""
+    forms = _manifest()["pdfForms"]
+    if not isinstance(forms, dict) or next(iter(forms), None) != "geometry":
+        raise ValueError("invalid PDF form list or order")
+    documents = []
+    for key, form in forms.items():
+        width, height = form.pop("size")
+        pages, fields = [], {}
+        for number, page in enumerate(form["pages"], 1):
+            font, omitted = page.pop("font", None), {name: page.pop(name, 0) for name in ("omitted_drawings", "omitted_images")}
+            geometry = {"unit": "0.01pt", "page": {"width": width, "height": height}, **page, "strokes": [
+                {**row, "width": row.get("width", 14), "dash": [int(size) for size in str(row.get("dash", "")).split()]}
+                for row in page.get("strokes", [])]}
+            if "texts" in page:
+                geometry["texts"] = [{"id": f"p{number}-t{index:03}", **row, "font": row.get("font", font), "source": "pdf-text"}
+                                     for index, row in enumerate(page["texts"], 1)]
+            pages.append({"number": number, **omitted, "geometry": geometry})
+        for row in form.get("fields", []):
+            fields.setdefault(row.pop("name"), []).append({"page": 1, **row})
+        documents.append({"id": key, **form, "pages": pages, "fields": [
+            {"name": name, "value": "", "placements": placements} for name, placements in fields.items()]})
+    return documents
+
+
 def pdf_form_cases():
     """The ordered original documents, not separate dropdown items per page."""
-    rows = _manifest()["pdfForms"]
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("invalid PDF form list")
-    cases = [pdf_geometry_case(row) for row in rows]
-    ids = [case["id"] for case in cases]
-    if ids[0] != "geometry" or len(ids) != len(set(ids)):
-        raise ValueError("invalid PDF form order or duplicate ID")
-    return cases
+    return [pdf_geometry_case(document) for document in pdf_form_documents()]
 
 
 def document_field_form(fields, *, scope, state, geometry=False):

@@ -975,7 +975,10 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
     assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
     ns = "{http://www.w3.org/2000/svg}"
     docs = [rich._toon().parse_toon(case["toon"]) for case in forms]
-    assert docs == rich._toon().parse_toon((ROOT / rich.PRESET_MANIFEST).read_text(encoding="utf-8"))["pdfForms"]
+    assert docs == rich.pdf_form_documents()   # 💾 the saved coordinates are the whole document, not the short authored form
+    assert list(docs[1]) == ["id", "label", "href", "source_sha256", "pages", "fields"]
+    assert docs[1]["pages"][0]["geometry"]["strokes"][0] == {"x1": 24875, "y1": 21140, "x2": 46756, "y2": 21140, "width": 14, "dash": []}
+    assert docs[0]["pages"][0]["geometry"]["strokes"][0]["dash"] == [144, 48]
     assert [len(doc["pages"]) for doc in docs] == [2, 2, 2, 2, 1, 1, 2]
     assert sum(len(doc["pages"]) for doc in docs) == 12
     # Original 1st-page coordinate dictionary remains unchanged.
