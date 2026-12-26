@@ -2173,8 +2173,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     held = page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")
     toc.nth(1).click()
     assert frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top < innerHeight")
-    # 📄 #808: the page button moves the preview's own frame, not the screen around it
+    # 📄 #808 #832: the page button moves the preview's own frame, not the screen around it
     assert (page.evaluate("[scrollX, scrollY]"), toc.nth(1).evaluate("el=>el.getBoundingClientRect().top")) == held
+    preview_box = page.locator("#pdf-studio-preview").bounding_box()
+    page2_top = frame.locator("#page-2").evaluate("el=>el.getBoundingClientRect().top")
+    iframe_y = page.evaluate("document.querySelector('#pdf-studio-preview').contentWindow.scrollY")
+    assert iframe_y > 0 or (preview_box and 0 <= page2_top < preview_box["height"])
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
     expect(fill).to_have_attribute("placeholder", "値を入力")
@@ -2184,6 +2188,13 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         rows.set(row,[...(rows.get(row)||[]),box.getBoundingClientRect().top])}
       return [...rows.values()].filter(tops=>tops.length>1).map(tops=>Math.max(...tops)-Math.min(...tops))}""")
     assert max(spread, default=0) <= 1, spread
+    # 📏 #832: a wrapped URN does not stretch the neighbouring one-line help
+    page.set_viewport_size({"width": 920, "height": 848})
+    helps = fill.locator("xpath=ancestor::form").evaluate("""form=>Object.fromEntries([...form.querySelectorAll(':scope>label')].map(label=>{
+      const small=label.querySelector('small'); return [label.querySelector('input').name, small.getBoundingClientRect().height];}))""")
+    assert helps["applicantName"] > helps["address"] + 8, helps
+    assert helps["address"] < 30, helps
+    page.set_viewport_size({"width": width, "height": 848})
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_count(2)
     fill.fill("PDF-VALUE-NAME")
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_text(["PDF-VALUE-NAME"]*2)

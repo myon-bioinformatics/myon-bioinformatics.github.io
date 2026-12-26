@@ -1818,6 +1818,13 @@ def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_
         expect(source).to_contain_text("RCSB PDB ID 1CRN")
         expect(page.locator("#molecule-official-links a")).to_have_count(2)
         expect(page.locator("#molecule-status")).to_contain_text("⚠️")              # 🧊 3D still says it could not start
+        view = page.locator("#molecule-view")
+        expect(view).to_have_attribute("data-state", "unavailable")
+        expect(view).to_contain_text("WebGL")                                      # 🧊 #832: the view itself names the failure
+        muted = page.evaluate("""() => { const probe = document.createElement('p'); probe.className = 'ui-muted';
+          document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }""")
+        assert page.locator("#molecule-status").evaluate("el=>getComputedStyle(el).color") != muted
+        assert view.evaluate("el=>getComputedStyle(el).color") != muted
         assert fetched == ["https://files.rcsb.org/download/1CRN.cif"] and not errors, (fetched, errors)
 
 
@@ -1850,8 +1857,12 @@ def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromiu
         expect(page.locator("#molecule-measure")).to_be_disabled()
         assert view.bounding_box()["height"] >= 280
         expect(view).to_have_attribute("data-state", "unavailable")
-        expect(view).to_contain_text("上の状態をご確認ください")
-        assert view.inner_text() != status.inner_text() and not modules
+        expect(view).to_contain_text(re.compile(r"3D 表示を開始できません|3D rendering could not start"))
+        assert "⚠️" in view.inner_text() and not modules
+        muted = page.evaluate("""() => { const probe = document.createElement('p'); probe.className = 'ui-muted';
+          document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }""")
+        assert status.evaluate("el=>getComputedStyle(el).color") != muted
+        assert view.evaluate("el=>getComputedStyle(el).color") != muted
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
