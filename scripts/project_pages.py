@@ -1929,7 +1929,7 @@ def chat_tool() -> dict:
     """💬 Shared PSWB chat: only quick help/current-screen chips; every command and option is in the picker."""
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
-        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
+        'placeholder': '質問か、/help でコマンド一覧', 'ready': False, 'status': words['page_asleep'],
         'chips': [(f'{c.icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                   for c in commands.values() if c.chip for example in c.examples]}}}
 
