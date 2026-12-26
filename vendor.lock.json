@@ -13,8 +13,8 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
-      "source": "makimonolib/adapters/html_snapshot.py",
+      "commit": "8e929d953126378b6400f991f6281a03b1c4b7d6",
+      "source": "makimonolib/html_snapshot.py",
       "destination": "tools/vendor/lab/html_snapshot.py",
       "blob_sha": "8ea89374903b4dfd4eda12a88ed40afc96253187",
       "sha256": "024067808c11363321fccd71c46fec766a6cfe99315716e744ecb935c8a18c42"

@@ -4809,7 +4809,7 @@ def test_workshop_evidence_uses_existing_mcp_with_partial_lookup(mcp_session):
 
 @needs_lab
 def test_chat_mcp_wraps_keyless_apis_into_markdown_and_records(mcp_session):
-    """🌐 The lab's keyless readers (adapters/keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
+    """🌐 The lab's keyless readers (keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
     🔗 oEmbed (the provider from oembed.com's registry by the shape of the URL), 🕸️ Wikidata (search, and an item with what it is an instance and a subclass of, labelled by a second
     request), 🧬 UniProt, 🐙 GitHub — each a Markdown table to read and its record as structuredContent; a bad argument stops
     before any request, and the lab's BROWSER_BLOCKED providers are not listed."""
