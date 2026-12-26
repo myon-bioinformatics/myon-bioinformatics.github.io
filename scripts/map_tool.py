@@ -11,21 +11,19 @@ def manuscript(text):
     carries, ``words`` (name, text: PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
     representative places to pick from; their order does not set the default point) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
-    title = re.match(r'# (.+)\n', text)
+    title, words, _ = _rich.app_words(text, 'maps')   # 📝 the # title and words[n]{name,text}, as every app's
     data = _rich.app_data(text, 'maps')
-    said = {}
-    for key in ('words', 'tokyo'):
-        rows = data.get(key)
-        if not isinstance(rows, list) or not all(isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str)
-                                                 and row['text'] for row in rows) or len({row['name'] for row in rows}) != len(rows):
-            raise ValueError(f'{MANUSCRIPT}: app: maps carries {key}[n]{{name,text}}, a name once')
-        said[key] = {row['name']: row['text'] for row in rows}
+    rows = data.get('tokyo')
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and set(row) == {'name', 'text'} and isinstance(row['text'], str)
+                                             and row['text'] for row in rows) or len({row['name'] for row in rows}) != len(rows):
+        raise ValueError(f'{MANUSCRIPT}: app: maps carries tokyo[n]{{name,text}}, a name once')
+    tokyo = {row['name']: row['text'] for row in rows}
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if not title or set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or set(said['tokyo']) != {'link', 'noscript'}:
-        raise ValueError(f'{MANUSCRIPT}: a # title, and words, places and tokyo (link, noscript) in app: maps')
-    return title[1].strip(), said['words'], [dict(row, label=str(row['label'])) for row in places], said['tokyo']
+    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or set(tokyo) != {'link', 'noscript'}:
+        raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (link, noscript) in app: maps')
+    return title, words, [dict(row, label=str(row['label'])) for row in places], tokyo
 
 
 ROOT = Path(__file__).resolve().parents[1]

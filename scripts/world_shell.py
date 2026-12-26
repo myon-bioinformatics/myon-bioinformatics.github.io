@@ -1,7 +1,6 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
 import re
-from pathlib import Path
 from html import escape
 
 from pysaiyanweboo import emoji_key

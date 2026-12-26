@@ -1,7 +1,6 @@
 """Assemble the Portfolio slide editor from PSWB and current Ironmate Office data."""
 import json
 import re
-from pathlib import Path
 
 
 # 🖼 Beside the controls (a wide screen), the slide keeps a 16px gutter from the 🧰 frame's left edge, and the controls keep their room (#809).
