@@ -4,24 +4,20 @@
 
 ## 3 つの仕切り状態の比較
 
-```ascii-figure
-schema: ascii-artist-figure/1
-kind: checklist
-data:
-  title: 仕切りごとの挙動（SSIS / FFSS）
-  sections[1]:
-    - heading: 外部導線への電流とイオン移動
-      items[3]{label,state,note}:
-        仕切りなし,todo,Cu2+ が Zn 板に直接触れて電子を奪うため、外部に電流を取り出せない。
-        イオンを通さない壁,doing,混合は防ぐが、左が正・右が負に帯電してすぐ電流が止まる。
-        素焼き板（多孔質）,done,Cu2+ の大量混合を抑えつつ SO4^2- / Zn2+ を通して電荷を中和し、電流が続く。
+```toon
+blocks[1]:
+  - type: gallery
+    label: 仕切りごとの外部導線への電流とイオン移動（SSIS / FFSS）
+    items[3]{art,title,note}:
+      ❌,仕切りなし,Cu²⁺ が Zn 板に直接触れて電子を奪うため、外部に電流を取り出せない。
+      ⚠️,イオンを通さない壁,混合は防ぐが、左が正・右が負に帯電してすぐ電流が止まる。
+      ✅,素焼き板（多孔質）,Cu²⁺ の大量混合を抑えつつ SO₄²⁻ / Zn²⁺ を通して電荷を中和し、電流が続く。
 ```
 
 ## イオンと電子の流れ
 
-```dragowing-figure
-kind: graph
-args:
+```toon
+graph:
   nodes[5]: zn,anode,porous,cathode,cu
   edges[5]:
     - [2]: zn,cu
@@ -148,35 +144,7 @@ python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y anod
 ## ネルンストの式（SSIS `daniell_cell_reference`）
 
 ```toon
-math:
-  row[7]:
-    - E
-    - op: =
-    - sup[2]:
-        - E
-        - op: ∘
-    - op: −
-    - frac[2]:
-        - row[2]: R,T
-        - row[2]: 2,F
-    - ln
-    - frac[2]:
-        - row[3]:
-            - op: "["
-            - sup[2]:
-                - text: Zn
-                - row[2]:
-                    - 2
-                    - op: +
-            - op: "]"
-        - row[3]:
-            - op: "["
-            - sup[2]:
-                - text: Cu
-                - row[2]:
-                    - 2
-                    - op: +
-            - op: "]"
+E = E^"∘" - (R T)/(2 F) ln "[Zn²⁺]"/"[Cu²⁺]"
 ```
 
 | 区分 | 担当リポジトリ | 役割 |

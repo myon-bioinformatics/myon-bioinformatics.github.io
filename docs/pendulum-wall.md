@@ -4,15 +4,8 @@
 
 ## 糸と棒で変わる跳ね返りの構造
 
-```toon
-checklist:
-  title: 衝突前後の運動と力積の分解
-  sections[1]:
-    - heading: 2 つのモデル
-      items[2]{label,state,note}:
-        1. 糸＋反発係数 e,done,鉛直速度 v0 sinθ は不変。水平速度 e v0 cosθ で頂点まで時間 v0 sinθ / g 進み、頂点が支点真下なら e = 1 / (2(cosθ - cosθ0)cosθ)。
-        2. 剛体棒＋完全弾性衝突 (e=1),done,棒に垂直なまま速さ v0 で逆向きになり、全力積 Δp = 2mv0 を壁（水平）と棒（角度θ）のベクトル和へ分解。
-```
+1. **糸＋反発係数 $e$** — 鉛直速度 $v_0 \sin\theta$ は不変。水平速度 $e v_0 \cos\theta$ で頂点まで時間 $(v_0 \sin\theta) / g$ 進み、頂点が支点真下なら $e = \frac{1}{2(\cos\theta - \cos\theta_0)\cos\theta}$。
+2. **剛体棒＋完全弾性衝突（$e = 1$）** — 棒に垂直なまま速さ $v_0$ で逆向きになり、全力積 $\Delta p = 2 m v_0$ を壁（水平）と棒（角度 $\theta$）のベクトル和へ分解。
 
 ## 衝突前後の経路（DRAgoWing）
 
@@ -46,44 +39,7 @@ graph:
 ## 反発係数と力積の解析式（SSIS `pendulum_wall_reference`）
 
 ```toon
-math:
-  row[15]:
-    - e
-    - op: =
-    - frac[2]:
-        - 1
-        - row[10]:
-            - 2
-            - op: (
-            - cos
-            - θ
-            - op: −
-            - cos
-            - sub[2]: θ,0
-            - op: )
-            - cos
-            - θ
-    - op: ","
-    - sub[2]:
-        - I
-        - text: wall
-    - op: =
-    - frac[2]:
-        - row[3]:
-            - 2
-            - m
-            - sub[2]: v,0
-        - row[2]: cos,θ
-    - op: ","
-    - sub[2]:
-        - I
-        - text: rod
-    - op: =
-    - 2
-    - m
-    - sub[2]: v,0
-    - tan
-    - θ
+math: e = 1/(2 (cos θ - cos θ_0) cos θ), I_wall = (2 m v_0)/(cos θ), I_rod = 2 m v_0 tan θ
 ```
 
 | 条件（θ₀ = 90°） | 糸の反発係数 e | 壁からの力積 I_wall（棒・e = 1） | 棒からの力積 I_rod（棒・e = 1） |
