@@ -1245,17 +1245,91 @@ def motion_document(ui) -> str:
 
 
 SPEECH_FILES = (
-    "openjtalk-wasm-wrapper.js", "openjtalk-wasm.wasm", "open_jtalk_dic_utf_8-1.11.tar.gz", "mei_normal.htsvoice",
+    "openjtalk-wasm.wasm", "open_jtalk_dic_utf_8-1.11.tar.gz", "mei_normal.htsvoice",
     "LICENSE.openjtalkjs", "LICENSE.hts_engine", "LICENSE.mei_normal.htsvoice", "COPYING.open_jtalk_dic", "NOTICE",
 )
+# 🗣️ Written out as tools/motion/speech.mjs when the site is staged. The repository keeps no .mjs of its own.
+SPEECH_MJS = r"""// 🗣️ Workshop narration as samples. Open JTalk (WASM) reads the published dictionary and the Mei voice.
+const BASE = new URL("../vendor/speech/", import.meta.url);
+const DIC = ["sys.dic", "matrix.bin", "char.bin", "unk.dic", "left-id.def", "right-id.def", "pos-id.def", "rewrite.def"];
+let ready;
+
+const gunzip = async buffer => {
+  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+};
+
+const untar = bytes => {
+  const files = new Map();
+  const decoder = new TextDecoder();
+  const field = (header, start, length) => decoder.decode(header.subarray(start, start + length)).replace(/\0.*$/, "");
+  for (let offset = 0; offset + 512 <= bytes.length; ) {
+    const header = bytes.subarray(offset, offset + 512);
+    if (header.every(byte => byte === 0)) break;
+    const name = field(header, 0, 100);
+    const prefix = field(header, 345, 155);
+    const path = prefix ? prefix + "/" + name : name;
+    const size = Number.parseInt(field(header, 124, 12).trim(), 8) || 0;
+    const type = header[156];
+    offset += 512;
+    if (type === 0 || type === 48) files.set(path.split("/").pop(), bytes.subarray(offset, offset + size));
+    offset += Math.ceil(size / 512) * 512;
+  }
+  return files;
+};
+
+const fetchBytes = async name => {
+  const response = await fetch(new URL(name, BASE));
+  if (!response.ok) throw new Error(name);
+  return new Uint8Array(await response.arrayBuffer());
+};
+
+const start = async () => {
+  const [{createOpenJTalkModule}, packed, voice] = await Promise.all([
+    import(new URL("openjtalk-wasm-wrapper.js", BASE)),
+    fetchBytes("open_jtalk_dic_utf_8-1.11.tar.gz"),
+    fetchBytes("mei_normal.htsvoice"),
+  ]);
+  const archive = untar(await gunzip(packed));
+  const files = {};
+  for (const name of DIC) {
+    const data = archive.get(name);
+    if (!data) throw new Error(name);
+    files[name] = data;
+  }
+  const engine = await createOpenJTalkModule({locateFile: file => new URL(file, BASE).href});
+  engine.configureMemory(files, voice);
+  const spoken = new Map();
+  return async text => {
+    if (!spoken.has(text)) {
+      const result = engine.synthesize(text, "{}");
+      if (!result?.pcm?.length || !result.sampleRate) throw new Error(text);
+      spoken.set(text, {pcm: Float32Array.from(result.pcm), sampleRate: result.sampleRate});
+    }
+    return spoken.get(text);
+  };
+};
+
+export const loadSpeech = () => ready ??= start();
+
+export const speechBuffer = (context, audio) => {
+  const buffer = context.createBuffer(1, audio.pcm.length, audio.sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < audio.pcm.length; index++) {
+    channel[index] = Math.max(-1, Math.min(1, audio.pcm[index] / 32768));
+  }
+  return buffer;
+};
+"""
 
 
 def motion_panel(ui) -> dict[str, str | bytes]:
     """🧰 Tools maker: the #motion panel, its studio module, and the narration voice it publishes."""
-    speech = ROOT / "tools/vendor/speech"
+    speech = ROOT / "vendor/speech"
     made: dict[str, str | bytes] = {
-        PANEL: motion_document(ui), PLAYER: studio_js(),
-        "tools/motion/speech.mjs": (ROOT / "tools/motion/speech.mjs").read_text(encoding="utf-8"),
+        PANEL: motion_document(ui), PLAYER: studio_js(), "tools/motion/speech.mjs": SPEECH_MJS,
+        # The pinned wrapper is written out as .js at stage; the checkout keeps it under another suffix.
+        "tools/vendor/speech/openjtalk-wasm-wrapper.js": (speech / "openjtalk-wasm-wrapper.source").read_bytes(),
     }
     for name in SPEECH_FILES:
         made["tools/vendor/speech/" + name] = (speech / name).read_bytes()

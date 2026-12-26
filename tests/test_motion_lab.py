@@ -177,6 +177,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
         self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs",
+                                           "tools/vendor/speech/openjtalk-wasm-wrapper.js",
                                            *("tools/vendor/speech/" + name for name in self.lab.SPEECH_FILES)})
         self.assertIn("configureMemory", self.parts["tools/vendor/speech/openjtalk-wasm-wrapper.js"].decode())
         self.assertTrue(self.parts["tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"].startswith(b"\x1f\x8b"))
