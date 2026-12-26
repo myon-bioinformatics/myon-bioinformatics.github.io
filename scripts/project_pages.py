@@ -421,17 +421,32 @@ if (menu) {
   const unavailableLabels = JSON.stringify({ja: 'この画面にライブラリはありません', en: 'No library on this page'});
   const binding = new Map();
   const rows = pick => [...pick.options].filter(option => option.value);   // a blank first option only says "nothing yet"
+  // 🔰 the option the page opens on (its HTML default, selected) and 💬 its title, what the sample shows or lets you do
+  const shown = option => [option.value, option.text, option.title, option.defaultSelected];
   const sync = () => {
     for (const [pick, choice] of binding) {
       const options = rows(pick);
-      if (choice.dataset.rows !== JSON.stringify(options.map(option => [option.value, option.text]))) {
-        choice.dataset.rows = JSON.stringify(options.map(option => [option.value, option.text]));
+      if (choice.dataset.rows !== JSON.stringify(options.map(shown))) {
+        choice.dataset.rows = JSON.stringify(options.map(shown));
         choice.replaceChildren(choice.querySelector('legend'), ...options.map(option => {
           const row = document.createElement('label'), input = document.createElement('input');
+          const name = document.createElement('span');
           input.type = 'radio';
           input.name = 'library-' + pick.id;
           input.value = option.value;
-          row.append(input, ' ' + option.text);
+          name.append(option.text);
+          if (option.defaultSelected) {
+            const mark = document.createElement('abbr');
+            mark.title = document.documentElement.lang === 'ja' ? '規定（最初に開く見本）' : 'Default (opened first)';
+            mark.textContent = ' 🔰';
+            name.append(mark);
+          }
+          if (option.title) {
+            const note = document.createElement('small');
+            note.textContent = option.title;
+            name.append(note);
+          }
+          row.append(input, name);
           return row;
         }));
       }
@@ -495,6 +510,9 @@ LIBRARY_CHROME_CSS = (
     'border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;overflow-wrap:anywhere}'
     '#tools-chrome .ui-world-side .library-list label:has(:checked){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}'
     '#tools-chrome .ui-world-side .library-list input{margin:0;flex:none}'
+    '#tools-chrome .ui-world-side .library-list span{min-width:0;padding-block:4px}'
+    '#tools-chrome .ui-world-side .library-list abbr{text-decoration:none}'
+    '#tools-chrome .ui-world-side .library-list small{display:block;opacity:.8}'   # 💬 under the name, one line of what it gives
     '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
     # 📽️ The slide studio keeps its tool column (undo/redo among it) beside the dock: its 📚 opens over the slide instead (#808).
@@ -1003,11 +1021,14 @@ def molecule_panel(ui) -> dict[str, str]:
     words['design_root'], words['design_chooser'] = design['root'], design['chooser']
     for name in ('measure', 'composition_title', 'sources_title'):
         words[name + '_attrs'] = ui.design_label_attrs(MOLECULE_WORDS[name])
+    library = rich.app_data(manuscript, 'molecule').get('library')
     words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((key, '🧬 ' + key) for key in ('1CRN', '1UBQ', '4HHB', '1A3N', '2PTC'))],
-                                          id='molecule-case')
+                                          id='molecule-case', library=library)
+    # 🔰 the default PDB ID waits in the box: one ⬇️ fetches it from RCSB (no download before the press)
+    words['default_id'] = html.escape(str(library[0]['case']), quote=True) if library else ''
     body = ('<main id="molecule-panel" class="ui-page"{design_root}><h1>{title}</h1>{picker}{design_chooser}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" id="molecule-id" value="{default_id}" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
                         '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
             '<select id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">{stick}</option><option value="sphere">{sphere}</option><option value="line">{line}</option></select>'
@@ -2357,7 +2378,8 @@ def simplex_cells_document(page: str, source: str) -> str:
     first = json.loads(library[1])['formulas']
     page = page.replace(empty[0], f'const DEFAULT_SOURCE = {json.dumps(first, ensure_ascii=False).replace("<", "\\u003c")};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
-    page = page.replace('<option value="formulas">', '<option value="formulas" selected>', 1)
+    # 🔰 the app fence's library rows: 数式の例 first (what the textarea now holds), each sample with its note
+    page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
     page = page.replace('セルの数値・数式から表を作成しヒートマップをプレビュー。',

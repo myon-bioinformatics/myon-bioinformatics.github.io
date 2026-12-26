@@ -602,7 +602,8 @@ def test_molecule_way_in_and_out_are_header_rows():
             'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
     # 📚 the IDs to try are the pull-down at the page's top that 📝 📄 🪄 share, not a datalist on the ID box
     assert page.index('<h1>') < page.index('<p class="library-picker"><label for="molecule-case">📚 ライブラリから選択</label>') < page.index('id="molecule-id"')
-    assert '<datalist' not in page and '<option value="1CRN">🧬 1CRN</option>' in page
+    assert '<datalist' not in page and '<option value="1CRN" selected title="46残基の小さなタンパク質で、まず形を見る">🧬 1CRN</option>' in page
+    assert 'id="molecule-id" value="1CRN"' in page   # 🔰 the default waits in the box; ⬇️ fetches it, nothing downloads before
     assert page.count('data-ui-design-scope="molecule"') >= 1
     assert page.count('id="molecule-design-choice"') == 1
     assert page.count('data-ui-design-region="viewer" data-ui-design-live') == 1

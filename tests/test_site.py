@@ -172,8 +172,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     notes = [(rich.page_key(path), label) for path, label in rich.preset_entries()]
     picker = re.search(r'<p class="library-picker"><label for="rich-markdown-case">📚 ライブラリから選択</label> <select class="ui-input" '
                        r'id="rich-markdown-case" name="rich-markdown-case">(.*?)</select></p>', panel)[1]
-    assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?>([^<]+)</option>', picker) == notes
-    assert '<option value="handbook" selected>' in picker and panel.index('class="library-picker"') < panel.index('id="rich-markdown-workspace"')
+    assert re.findall(r'<option value="([a-z0-9-]+)"(?: selected)?(?: title="[^"]*")?>([^<]+)</option>', picker) == notes
+    assert '<option value="handbook" selected title="' in picker and panel.index('class="library-picker"') < panel.index('id="rich-markdown-workspace"')
     assert '<option' not in open_slot
     assert not re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot)  # 📂 only opens files; 📚 has the presets
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
@@ -1370,7 +1370,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
-    assert re.findall(r'<option value="(json|toon)">', panel[picker:]) == ['json', 'toon']
+    assert re.findall(r'<option value="(json|toon)"[^>]*>', panel[picker:]) == ['json', 'toon']
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
@@ -1483,7 +1483,9 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     actual = PAGES.simplex_cells_document(fragment, source)
     # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
     assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
-    assert '<option value="formulas" selected>' in actual and '<option value="empty">' in actual
+    # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九 yet: its note waits unused)
+    assert '<option value="formulas" selected title="数式がその場で計算され、ヒートマップに出る">' in actual
+    assert '<option value="empty" title="空の2×3から自分の表を作る">' in actual
     assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
     assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
     assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
@@ -1883,7 +1885,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         assert f'<small class="ui-console-text">{markup}</small>' in page_html
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
-    assert '<option value="handbook" selected>📗 書き方の手引き</option>' in shell   # 📚 the pull-down at the top of 📝, opened on it
+    assert re.search(r'<option value="handbook" selected title="[^"]+">📗 書き方の手引き</option>', shell)   # 📚 the pull-down at the top of 📝, opened on it
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -2034,6 +2036,23 @@ def shell_frame(name: str) -> str:
 def shell_panel(name: str) -> str:
     """🧰 The markup of the one screen's ``#name`` panel (inert in its <template> until it is opened)."""
     return PAGES.view_markup(SITE, name)
+
+
+@pytest.mark.parametrize("tool, select", [("better-than-word", "rich-markdown-case"), ("pdf-studio", "pdf-studio-case"),
+                                          ("simulation", "simulation-case"), ("model-studio", "model-case"), ("motion", "motion-case"),
+                                          ("molecule", "molecule-case"), ("simplex-cells", "table-library")])
+def test_each_studio_shelf_opens_its_default_and_notes_every_sample(tool, select):
+    """🔰 📚 as a shop shelf: the app fence's ``library[n]{case,note}`` (the manuscript, not code) opens its first row, and every
+    sample on the page carries its one line of what it shows or lets you do, as the option's own title the 📚 list shows."""
+    if tool == "simplex-cells" and tool not in MADE:
+        pytest.skip("🧮 assembled from a DRAgoWing checkout this build did not have")
+    library = PAGES._rich().app_data(SITE_READ(f"docs/site.md#{tool}"), tool)["library"]
+    options = re.search(rf'<select\b[^>]*\bid="{select}"[^>]*>(.*?)</select>', shell_panel(tool), re.S)[1]
+    rows = re.findall(r'<option value="([^"]*)"( selected)?(?: title="([^"]*)")?>', options)
+    notes = {str(row["case"]): row["note"] for row in library}
+    assert [value for value, chosen, _ in rows if chosen] == [str(library[0]["case"])]
+    assert {value: html.unescape(note) for value, _, note in rows if value} == {value: notes[value] for value, _, _ in rows if value}
+    assert all(0 < len(note) <= 32 for note in notes.values()), notes   # 💬 a light word, one line on a phone
 
 
 def test_the_honesty_page_says_what_this_build_measured():
@@ -6859,6 +6878,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     studio.publish(office.parent, output, manuscript=source)
     normal = (output / "index.html").read_bytes()
     assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
+    assert '<option value="triangle" selected title="👾 を開くと最初に描かれる、基本の形">'.encode() in normal   # 🔰 the shape 👾 opens drawn
     changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert changed != source
     alternate = studio.slide_layout(changed)
