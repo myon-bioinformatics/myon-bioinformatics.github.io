@@ -2935,7 +2935,7 @@ def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
         'grid-height': '3D figures require an explicit Plotly host',
         'xyz': '3D figures require an explicit Plotly host',
         'structure': '3D figures require an explicit Plotly host',
-        'app': 'TOON renderer is not selected by the host',
+        'app': 'TOON fence requires exactly one renderer key',   # 🧰 the app's own TOON follows its id
         'gather': 'TOON renderer is not selected by the host',
     }
     return written and isinstance(error, ValueError) and messages.get(kind) == str(error)

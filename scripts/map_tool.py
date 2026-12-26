@@ -2,7 +2,6 @@
 manuscript (docs/site.md#maps), and the way from a sheet of Parallel Tokyo to the map."""
 import html
 import re
-import runpy
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -12,9 +11,9 @@ def manuscript(text):
     carries, ``words`` (PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
     representative places to pick from; their order does not set the default point) and ``tokyo`` (``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
-    title, words, _ = _rich['app_words'](text, 'maps')
-    data = _rich['app_data'](text, 'maps')
-    tokyo = _rich['said'](data, 'tokyo', 'maps')
+    title, words, _ = _rich.app_words(text, 'maps')
+    data = _rich.app_data(text, 'maps')
+    tokyo = _rich.said(data, 'tokyo', 'maps')
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
@@ -25,8 +24,8 @@ def manuscript(text):
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#maps'
-_rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))        # 📝 the site's rich Markdown, run once (#622)
-TITLE, WORDS, PLACES, TOKYO = manuscript(_rich['read'](MANUSCRIPT))
+from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich Markdown, one per process (#622)
+TITLE, WORDS, PLACES, TOKYO = manuscript(_rich.read(MANUSCRIPT))
 COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
@@ -75,10 +74,10 @@ DESIGN_CSS = """
 
 def map_document(ui):
     # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
-    source = _rich["read"](MANUSCRIPT)
-    layout = _rich["app_layout"](source, "maps", "workspace")
-    design = _rich["app_design"](ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
-    workspace = '<div data-ui-design-workspace>' + _rich["region_html"](layout["workspace"], {
+    source = _rich.read(MANUSCRIPT)
+    layout = _rich.app_layout(source, "maps", "workspace")
+    design = _rich.app_design(ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
+    workspace = '<div data-ui-design-workspace>' + _rich.region_html(layout["workspace"], {
         "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + coordinates_markup(ui) + '</div>',
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
@@ -86,7 +85,7 @@ def map_document(ui):
             + f'<noscript><p>{html.escape(TOKYO["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
     bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();' +
-                            _rich["document_design_js"](design, "map-design-panel"))
+                            _rich.document_design_js(design, "map-design-panel"))
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + design["css"] + DESIGN_CSS)
 

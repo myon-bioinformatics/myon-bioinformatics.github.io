@@ -7,8 +7,6 @@ words and examples are the manuscript's (``docs/site.md#unit-studio``). No unit,
 """
 import html
 import json
-import runpy
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,12 +60,6 @@ CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0;font:inherit;padding:8px}"
        ".unit-studio-table th:first-child,.unit-studio-table td:first-child,.unit-studio-table td:nth-child(2){text-align:left}")
 
 
-def _load(name, path):
-    if str(ROOT / "vendor") not in sys.path:
-        sys.path.insert(0, str(ROOT / "vendor"))
-    return runpy.run_path(str(ROOT / path))[name]
-
-
 def units_in_use(root: Path = ROOT) -> dict:
     """🔎 Aoi's record of the units in use, read with Ironmate's TOON reader (both vendored)."""
     from scripts.cli_support import toon
@@ -83,12 +75,12 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/unit-studio/python.json."""
-    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    text = rich["read"]("docs/site.md#unit-studio")
-    title, words, _ = rich["app_words"](text, "unit-studio")
-    examples = rich["app_data"](text, "unit-studio")["examples"]
-    layout = rich["app_layout"](text, "unit-studio", "workspace")
-    design = rich["app_design"](ui, text, "unit-studio", layout["workspace"], movable=(),
+    from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    text = rich.read("docs/site.md#unit-studio")
+    title, words, _ = rich.app_words(text, "unit-studio")
+    examples = rich.app_data(text, "unit-studio")["examples"]
+    layout = rich.app_layout(text, "unit-studio", "workspace")
+    design = rich.app_design(ui, text, "unit-studio", layout["workspace"], movable=(),
                                 variables=("--ui-unit-gap", "--ui-unit-answer-size"))
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
@@ -115,13 +107,13 @@ def unit_panel(ui) -> dict[str, str]:
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
             f'<noscript><p>{said["noscript"]}</p></noscript></main>')
-    rooms = _load("room_bundles", "tools/rich_markdown.py")(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
-    config = json.dumps({"pyodide": _load("RUNTIME", "scripts/chat.py")["pyodide"],
+    rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
+    config = json.dumps({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed")}}, ensure_ascii=False).replace("</", "<\\/")
     page = ui.render_document(
         title=title, css=ui.bundled_css() + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(SCRIPT))
-    page = ui.add_part(page, {"js": rich["document_design_js"](design, "unit-studio-panel")})   # ⚙️ the shared preference binder
+    page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}
