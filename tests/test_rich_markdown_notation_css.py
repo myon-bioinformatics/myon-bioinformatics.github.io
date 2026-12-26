@@ -8,7 +8,7 @@ import markdown as md
 import pysaiyanweboo as ui
 import pytest
 
-from scripts.front_page import _rich_markdown
+from scripts.cli_support import rich_markdown as RICH
 
 ROOT = Path(__file__).resolve().parents[1]
 ALERT = "> [!NOTE]\n> 注意の本文\n"
@@ -16,7 +16,6 @@ FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
 PAGE = "tools/#better-than-word"
 
 
-RICH = _rich_markdown()
 SPAN_CSS = md.span_stylesheet() + RICH.SPAN_THEME_CSS  # the provider's badge and tone styles, then the site's per-theme tone colors
 
 

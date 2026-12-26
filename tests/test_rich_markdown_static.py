@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.front_page import _rich_markdown
+from scripts.cli_support import rich_markdown as RICH
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,7 +15,6 @@ MOTION = re.compile(
 ANIMATED_SOURCE = re.compile(r'gif-(?:series|chain)|"gif"\s*:', re.IGNORECASE)
 
 
-RICH = _rich_markdown()
 ENTRIES = RICH.preset_entries()
 
 
