@@ -137,15 +137,8 @@ def etch_panel(ui):
 
     def make(title, words):
         # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
-        demo = etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320, design=True,
-                                words={name: words[name] for name in
-                                       ("shake", "sensor", "dial_x", "dial_y", "horizontal", "vertical")})
-        return _say(demo, (
-            # 🔢 the view's h1 is the title already: the red frame repeats no second one (#807)
-            (f"<strong>{html.escape(title, quote=True)}</strong>", ""),
-            ('<button type="button" class="es-btn es-motion"',
-             f'<button type="button" class="es-btn es-motion" title="{html.escape(words["sensor_hint"], quote=True)}"'),
-            ("</style>", "#etch-sketch-demo .es-head{justify-content:flex-end}</style>"),
-        ))
+        return etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
+                                design=True, show_title=False, words={name: words[name] for name in
+                                       ("shake", "sensor", "dial_x", "dial_y", "horizontal", "vertical", "sensor_hint")})
 
     return _panel(ui, "etch-sketch", make)

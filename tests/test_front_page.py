@@ -1791,19 +1791,23 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).not_to_contain_text("別の質問")
 
 
-def test_old_search_links_land_on_the_judgment_workshop(page):
-    """⚖️ #826 renamed #search to #judgment: an old /tools/#search link, opened or reached by a hash change, lands on the
-    workshop (the shell's route alias) instead of leaving the previous view on screen."""
+def test_judgment_is_canonical_and_old_search_remains_retired(page):
+    """⚖️ The old #search route stays retired; direct and in-page canonical navigation still agree with the selector."""
     page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'home' && location.hash === '#search'")
+    expect(page.locator("#home")).to_be_visible()
+    assert page.locator("#door-select").input_value() == "../index.html#tools"
+    page.goto("/tools/#judgment")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    expect(page.locator("#judgment")).to_be_visible()
     page.evaluate("location.hash = '#motion'")
     page.wait_for_function("uiViews.current === 'motion'")
-    page.evaluate("location.hash = '#search'")
+    page.evaluate("location.hash = '#judgment'")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
     expect(page.locator("#judgment")).to_be_visible()
     expect(page.locator("#motion")).to_be_hidden()
+    assert page.locator("#door-select").input_value() == "../tools/#judgment"
     assert page.title() == page.locator("#judgment").get_attribute("data-title")
-
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):

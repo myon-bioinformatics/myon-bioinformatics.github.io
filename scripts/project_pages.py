@@ -2624,8 +2624,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             '<meta name="twitter:card" content="summary">'
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Define redirects only for explicitly retained routes: ⚖️ links to the judgment workshop's old #search (#826) land on #judgment.
-    route_aliases = {'#search': '#judgment'}
+    # Define redirects only for explicitly retained routes; there are none today.
+    route_aliases: dict[str, str] = {}
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
