@@ -3896,6 +3896,19 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         expect(case.locator("p").first).to_contain_text("2000 W")
         case.locator("summary").click()
         expect(case.locator("p").first).not_to_be_visible()
+        for key, count in (("thin-lens-imaging", 6), ("arrhenius-ramp", 4)):
+            choose_library(page, "simulation-case", key)
+            scroll = page.locator(f'[data-library-case="{key}"]')
+            expect(scroll).to_be_visible()
+            expect(scroll.locator('[data-equation-review="verified"]')).to_have_count(2)
+            expect(scroll.locator('details[data-example="true"]')).to_have_count(count)
+            expect(scroll.locator('details[data-example="true"][open]')).to_have_count(0)
+            example = scroll.locator('details[data-example="true"]').first
+            expect(example.locator("p").first).not_to_be_visible()
+            example.locator("summary").click()
+            expect(example.locator("p").first).to_be_visible()
+            example.locator("summary").click()
+            expect(example.locator("p").first).not_to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.goto(origin + "/tools/#unit-studio")
         field = page.locator("#unit-studio-expr")
@@ -3906,6 +3919,13 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         examples.locator("summary").click()
         expect(examples.locator("button").first).to_be_visible()
         expect(examples.locator('[data-example-kind="rejected"]')).to_contain_text("時間の指定なし")
+        expect(examples.locator('[data-example-kind]')).to_have_count(12)
+        for label, expression in (
+            ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m"),
+            ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K"),
+        ):
+            row = examples.locator('[data-example-kind="exact"]').filter(has_text=label)
+            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", expression)
         examples.locator("summary").click()
         expect(examples.locator("button").first).not_to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
