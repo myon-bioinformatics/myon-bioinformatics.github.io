@@ -4650,7 +4650,6 @@ blocks[3]:
       - [2]: 担当,Myon
 ```
 
-:::details ほかの書き方・見本（16）
 `blocks` の `type` は、上の `heading`・`stats`・`kv` のほかに次のものがあります。`details`・`card`・`section` の中には、さらに `blocks` を置けます。
 
 ```toon
@@ -5303,7 +5302,6 @@ blocks[1]:
 ````
 
 `section` は `card` と同じ書き方で、大きな見出し（h2）の付いた区画になります。ページの見出しと並んでしまうので、ここでは描きません。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
-:::
 
 #### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
 
@@ -5465,7 +5463,6 @@ slides[2]:
 
 #### ✏️ ascii_artist の図
 
-:::details 項目の表を開く（104 行）
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | `flow` | `sources`・`steps` | `title`、`sources_label`、`connector`（`down`・`both`）、`align`（`center`・`start`） |
@@ -5600,11 +5597,9 @@ panel:
 | `diamond` | `half_height` | `char` |
 | `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`） |
 | `branch` | `root`・`branches` | `target`、`charset` |
-:::
 
 #### 📈 DRAgoWing のグラフ
 
-:::details 項目の表を開く（23 行）
 `annotations` はグラフに重ねる注記、`axes` は軸の設定、`value_format`・`tick_format` は数字の書式（`",.2f"` など）です。どの部品にも `ink`（`#RRGGBB`）を書くと、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。
 
 | 部品 | 必ず書く | 省ける（かっこは既定） |
@@ -5632,11 +5627,9 @@ panel:
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
 | `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
 | `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
-:::
 
 #### 🧱 そのほかの部品
 
-:::details 項目の表を開く（57 行）
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | キーなし（数式） | 式を1行 | |
@@ -5730,7 +5723,6 @@ blocks[1]:
                 explain: 2を2回足すと4。
 ```
 ````
-:::
 
 #### 🧰 サイトの原稿だけで使うもの
 
