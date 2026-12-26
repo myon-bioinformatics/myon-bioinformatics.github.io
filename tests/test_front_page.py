@@ -1100,6 +1100,9 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         reopened = fresh.new_page()
         reopened.goto("/tools/#simplex-cells")
         reopened.wait_for_function("uiViews.current === 'simplex-cells'")
+        # A current hash names the view before its imported module binds input
+        # events. Use the existing provider readiness marker before file input.
+        expect(reopened.locator("#simplex-cells")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
         reopened.locator("#simplex-cells #file").set_input_files({
             "name": saved.value.suggested_filename,
             "mimeType": "text/plain",
@@ -5125,6 +5128,11 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
     part = row.locator("select:not([data-chrome-face-style])")
     assert part.locator("option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
+    style = row.locator("[data-chrome-face-style]")
+    expect(style).to_have_value("flat")
+    style.select_option("solid")
+    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_visible()
+    expect(page.locator(".ui-chrome .ui-gaze .ui-face-eyes")).to_have_count(1)
     cam.hold(400)
     part.select_option("eyes")
     row.locator("input[type=color]").fill("#ff0000")
@@ -5137,6 +5145,13 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     cam.hold(600)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
+    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_visible()
+    style = menu.locator("[data-chrome-face-style]")
+    expect(style).to_have_value("solid")
+    style.select_option("flat")
+    expect(page.locator(".ui-chrome .ui-gaze .ui-gaze-solid")).to_be_hidden()
+    assert page.evaluate(eyes) == "rgb(255, 0, 0)"
+    assert page.evaluate('localStorage.getItem("pswb-face-style")') is None
     menu.locator('[data-chrome-face] [id$="-reset-parts"]').click()                   # 🧽🧽
     assert page.evaluate(eyes) == drawn
     assert page.evaluate('localStorage.getItem("pswb-face")') is None
