@@ -243,7 +243,7 @@ tools[19]{id,in,title,text,text_en}:
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
-  honesty,"",🪞 セルフ正直工房,このサイト自身を測る。公開する HTML の点検・重さ・TOON で短く書けた分・TOON がまだ届かないところを、ビルドのたびに。,"This site, measured on every build: page checks, weight, what TOON saves, and where TOON does not reach yet."
+  honesty,"",🪞 セルフ正直工房,点検・重さ・既知の不具合・負債・客観指標を、ビルドと公開JSONから出す。,"Checks, weight, known issues, debt and metrics from published JSON."
 words[23]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
@@ -6910,11 +6910,22 @@ hints[4]{target,title,text}:
 
 # 🪞 セルフ正直工房
 
-このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。
+このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。既知の不具合・できなかったこと・客観指標も、長文ではなく下の表と公開 JSON です。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
 
-測っているのは `scripts/honesty.py`（標準ライブラリだけ・このサイトの事情を知らない 1 ファイル）です。ほかのサイトでも役に立つと分かったら、そのまま切り出せます。
+測っているのは `scripts/honesty.py`（標準ライブラリだけ・このサイトの事情を知らない 1 ファイル）です。ほかのサイトでも役に立つと分かったら、そのまま切り出せます。GitHub の件数は `api/honesty.json` を描くだけです。
+
+## 🧱 制約と負債
+
+| 種類 | 項目 | 内容 | 先 |
+| --- | --- | --- | --- |
+| runtime | wllama | サーバーへ質問を送らず、端末の中の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。 | [#831](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831) |
+| debt | pysaiyanweboo.py | 画面部品の正本が 1 ファイルに集まっている。行数は観測時点の GitHub を正とし、この表では移管中とだけ書く。 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) |
+| debt | vendor.lock.json | 他リポジトリの固定コピー。正本の更新は lock の差し替えで入り、このサイトに写しを増やさない。 | [vendor.lock.json](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json) |
+| handover | markdown#271 | Markdown 側へ移す途中の作業。完了するまでこのサイトが呼び側のまま。 | [#271](https://github.com/myon-bioinformatics/markdown/issues/271) |
+| handover | Err-o-RoadRunner#262 | エラー案内の移管中。呼び側の経路は残し、正本が揃ってから写しを外す。 | [#262](https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262) |
+| handover | Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94 | 表・実行・循環の移管中タスク。ポートフォリオは統合画面だけを持つ。 | [#451](https://github.com/myon-bioinformatics/Ironmate/issues/451) |
 
 ## ❓ 使い方
 
@@ -6924,6 +6935,9 @@ hints[4]{target,title,text}:
 | ⚖️ 重さ | ページごとの大きさ（そのまま・gzip・埋め込みスクリプトとスタイル）と、ファイルの種類ごとの合計 |
 | 📏 TOON で短く書けた分 | 手引きの見本を 1 つずつ描いたときの、原稿の字数と出力の字数の比 |
 | 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、周りがあって初めて描ける見本の種類とその理由、理由なく単体で描けなかった種類 |
+| 🧱 制約と負債 | この表。都合の悪い制約・移管中・固定コピーを、1 つの表で持つ |
+| 🩹 既知の不具合 | `api/honesty.json` の未解決 Issue と `bug` / `limitation` |
+| 📉 客観指標 | 同じ JSON の CI 失敗、14 日 / 30 日滞留、テストフォルダの有無、静的検査の警告 |
 
 ## 💡 ヒント
 
@@ -7107,7 +7121,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[215]:
+words[216]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -7379,11 +7393,13 @@ words[215]:
   - name: "script_python_failed"
     text: "⚠️ Python: {error} · 送信で再試行"
   - name: "script_ask_unavailable"
-    text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
+    text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /guide・/here をどうぞ。"
   - name: "script_ask_fallback"
     text: " 🔎 横断キーワード検索は /find。ソースは https://github.com/myon-bioinformatics から開けます。"
   - name: "script_ask_context"
     text: "⚠️ 🧠 この端末のコンテキスト長では通常の /ask（約1349トークン）を載せられません。短い質問は /ask --lite、検索は /find をどうぞ。"
+  - name: "script_ask_no_lite"
+    text: "⚠️ 🧠 メモリ未観測で、軽量モデルが指定されていないため /ask を開始できません。"
   - name: "script_nli_unavailable"
     text: " ⚖️ メモリ未観測か不足のため判定モデル（約 107 MB）も読みません。"
   - name: "script_nli_try"

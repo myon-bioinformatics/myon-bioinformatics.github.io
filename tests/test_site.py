@@ -54,7 +54,7 @@ MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_f
 
 
 def test_stage_serves_published_static_files_verbatim():
-    for name in ('api/repos.json', 'profile.json', 'projects.json',
+    for name in ('api/repos.json', 'api/honesty.json', 'profile.json', 'projects.json',
                  'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
                  'tools/vendor/pswb/LICENSE', 'vendor/xprobe-LICENSE'):
@@ -2037,8 +2037,11 @@ def test_the_honesty_page_says_what_this_build_measured():
     measured of this very build: the checks, the weight (the screen's own, stamped 📦 after), what TOON saves and does not reach."""
     panel = shell_panel('honesty')
     assert PAGES.HONESTY_SLOT not in panel and 'ビルドのたびに測った結果が入ります' in SITE_READ('docs/site.md#honesty')
-    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ'):
+    for heading in ('⚖️ 重さ', '📏 TOON で短く書けた分', '🚧 TOON がまだ届いていないところ', '🩹 既知の不具合', '📉 客観指標'):
         assert panel.count(f'{heading}</h2>') == 1, heading
+    honesty_json = json.loads((ROOT / 'api/honesty.json').read_text(encoding='utf-8'))
+    assert honesty_json['owner'] == 'myon-bioinformatics' and honesty_json['totals']['openIssues'] >= 0
+    assert 'wllama' in SITE_READ('docs/site.md#honesty') and 'vendor.lock.json' in SITE_READ('docs/site.md#honesty')
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
     pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html') if path.parent != SITE / 'tools/views')
@@ -4367,9 +4370,13 @@ def test_chat_manuscript_says_what_the_code_does():
     assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
     assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
     assert 'plan.n_ctx < 2048' in script
-    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('guide', 'here'))
+    assert '/find' not in CHAT.WORDS['script_ask_unavailable']
     assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
     assert '1349' in CHAT.WORDS['script_ask_context']
+    assert '軽量モデルが指定されていない' in CHAT.WORDS['script_ask_no_lite']
+    assert 'words.script_ask_fallback' in script and 'words.script_ask_no_lite' in script
+    assert 'liteMissing(error) || (!liteUrl && unknownMemory())' not in script
     assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
     # ⚖️ #761: the judge is seen where /ask is — its size and when it runs in /help, beside the 🔥 offer, why it does not run with no
     # 🤖, and an --nli that Jev settled alone says the judge was not read
@@ -6526,6 +6533,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page
     # 📚 one pull-down at the page's top: each simulation, then the library; only the first simulation shows
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
