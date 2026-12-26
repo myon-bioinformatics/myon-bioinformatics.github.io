@@ -2689,7 +2689,12 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
     # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    expect(picker.locator("option")).to_have_count(30)
+    from collections import Counter
+    authored = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
+    assert len(authored) == len(set(authored))
+    expect(picker.locator("option")).to_have_count(len(authored))
+    actual = picker.locator("option").evaluate_all("options => options.map(option => option.value)")
+    assert Counter(actual) == Counter(authored)
     for key in ("thin-lens-imaging", "arrhenius-ramp", "bernoulli-streamline"):
         expect(picker.locator(f'option[value="{key}"]')).to_have_count(1)
     expect(picker).to_have_value("heat")

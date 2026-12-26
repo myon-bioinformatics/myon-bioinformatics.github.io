@@ -3921,7 +3921,15 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         examples.locator("summary").click()
         expect(examples.locator("button").first).to_be_visible()
         expect(examples.locator('[data-example-kind="rejected"]')).to_contain_text("時間の指定なし")
-        expect(examples.locator('[data-example-kind]')).to_have_count(13)
+        from scripts.cli_support import rich_markdown
+        authored = rich_markdown.app_data(SITE_READ("docs/site.md#unit-studio"), "unit-studio")["examples"]
+        rows = examples.locator('[data-example-kind]')
+        expect(rows).to_have_count(len(authored))
+        for index, item in enumerate(authored):
+            row = rows.nth(index)
+            expect(row).to_have_attribute("data-example-kind", item["expect"])
+            expect(row.locator("strong")).to_have_text(item["label"])
+            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", item["expression"])
         for label, expression in (
             ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m"),
             ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K"),

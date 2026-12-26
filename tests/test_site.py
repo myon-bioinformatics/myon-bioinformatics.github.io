@@ -6526,7 +6526,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     _, words, sims = lab.lab(text, rich)
     options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
-    assert len(groups) == 7 and len(options) == 30
+    from collections import Counter
+    authored = [row["case"] for row in data["library"]]
+    assert len(groups) == 7 and len(authored) == len(set(authored))
+    assert Counter(key for key, _ in options) == Counter(authored)
     by_category = {key: dict(cases) for key, _, cases in groups}
     assert "thin-lens-imaging" in by_category["physics"]
     assert "bernoulli-streamline" in by_category["physics"]
