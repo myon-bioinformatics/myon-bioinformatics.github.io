@@ -812,7 +812,7 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "cli_args.py", "markdown.py"),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "pswlib/html.py")}
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py")}
 
 
 def room_bundles(sources, own):
@@ -1198,7 +1198,7 @@ def opened_text(name, text):
 
 def exchange_tex(source):
     """Read the supplied TeX only after Ironmate validates the presentation."""
-    from pswlib.mathml import mathml_exchange
+    from ironlib.mathml import mathml_exchange
 
     return mathml_exchange(source)[1]
 
@@ -2073,7 +2073,9 @@ def _room_paths():
     drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
                     for path in drawing_paths if path.is_relative_to(drawing_root)}
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "interactive_preview.py", "render_market.py")},
+            # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
+            **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             # 📦 the bundle 💬 loads holds cli_args.py: DRAgoWing's own pin of the same bytes (vendor/cli_args/) is written from it
             "cli_args.py": importlib.util.find_spec("cli_args").origin,
