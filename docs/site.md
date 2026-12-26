@@ -4946,7 +4946,7 @@ hints[2]{target,title,text}:
 
 # 📽️ 画像・スライド工房
 
-画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びと画面デザインを指定します。画面デザインで標準と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
+画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びと画面デザインを指定します。画面デザインで標準（文字ラベル）と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
 
 ```toon
 app: slide-studio
@@ -4960,8 +4960,8 @@ design:
   default: standard
   presets[3]:
     - id: standard
-      label: 標準（アイコン）
-      labels: iconic
+      label: 標準（文字）
+      labels: words
       regions[7]: library,editor,pager,status,toolbar,paste,pixel
       vars:
         --ui-workbench-gap: 16px

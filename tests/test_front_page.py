@@ -254,6 +254,12 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
+    # 🧮 #809: the italic identifier stays a drawn glyph, not a missing-font box.
+    glyph = toon_math.locator("mi").evaluate("""e => {
+      const box = e.getBoundingClientRect();
+      return {w: box.width, h: box.height, font: getComputedStyle(e).fontFamily, text: e.textContent};
+    }""")
+    assert glyph["text"] == "x" and glyph["w"] >= 6 and glyph["h"] >= 6, glyph
     for fence in ("latex", "python"):
         assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
     if summoned:
@@ -1626,7 +1632,10 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
     # 💾 #808: the tool's own TOON ask starts the save room, which only writes its ⏳ 🐍; it never opens 💾 by itself
     expect(page.locator('.ui-chrome [data-menu="save"]')).not_to_have_attribute("open", "")
     assert concepts.evaluate("e=>e.scrollHeight<=e.clientHeight+1"), concepts.evaluate("e=>[e.scrollHeight,e.clientHeight]")
-    for selector in ("#search-toon-button", "#search-cut > summary"):
+    pad = page.locator("#judgment main").evaluate("e => parseFloat(getComputedStyle(e).paddingBottom)")
+    foot_h = page.locator(".ui-door-foot").evaluate("e => e.getBoundingClientRect().height")
+    assert pad + 0.5 >= foot_h, (pad, foot_h)   # 🚪 #830: main clears the sticky foot
+    for selector in ("#search-place", "#search-capture", "#search-accuracy", "#search-toon-button", "#search-cut > summary"):
         assert page.locator(selector).evaluate("""e=>{
           e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(), foot=document.querySelector('.ui-door-foot').getBoundingClientRect();
           return r.bottom<=foot.top+1 && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -1813,23 +1822,28 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     expect(overview).not_to_contain_text("別の質問")
 
 
-def test_judgment_is_canonical_and_old_search_remains_retired(page):
-    """⚖️ The old #search route stays retired; direct and in-page canonical navigation still agree with the selector."""
+def test_judgment_is_canonical_and_old_search_lands_on_the_workshop(page):
+    """⚖️ #830: /tools/#search is the old workshop hash; it lands on #judgment. Direct and in-page canonical navigation still agree with the selector."""
     page.goto("/tools/#search")
-    page.wait_for_function("uiViews.current === 'home' && location.hash === '#search'")
-    expect(page.locator("#home")).to_be_visible()
-    assert page.locator("#door-select").input_value() == "../index.html#tools"
+    page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
+    expect(page.locator("#judgment")).to_be_visible()
+    expect(page.locator("#home")).to_be_hidden()
+    assert page.locator("#door-select").input_value() == "../tools/#judgment"
     page.goto("/tools/#judgment")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
     expect(page.locator("#judgment")).to_be_visible()
     page.evaluate("location.hash = '#motion'")
     page.wait_for_function("uiViews.current === 'motion'")
-    page.evaluate("location.hash = '#judgment'")
+    page.evaluate("location.hash = '#search'")
     page.wait_for_function("uiViews.current === 'judgment' && location.hash === '#judgment'")
     expect(page.locator("#judgment")).to_be_visible()
     expect(page.locator("#motion")).to_be_hidden()
     assert page.locator("#door-select").input_value() == "../tools/#judgment"
     assert page.title() == page.locator("#judgment").get_attribute("data-title")
+    heads = page.evaluate("""() => [...document.querySelectorAll('h1,h2')].map(h => h.id || h.textContent.trim())""")
+    assert heads[0] != "tools-chat-sheet-title" and "横断チャット" not in heads[0]
+    assert page.locator("#tools-chat-sheet-title").evaluate("e => e.tagName") == "P"
+    expect(page.locator("#tools-chat-sheet-title")).to_have_attribute("role", "heading")
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
