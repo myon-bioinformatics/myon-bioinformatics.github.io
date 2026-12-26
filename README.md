@@ -109,7 +109,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 <!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書生成工房 |  | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 Better than Word](https://myon-bioinformatics.github.io/tools/#better-than-word) |
+| 📝 文書生成工房 |  | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 文書生成工房](https://myon-bioinformatics.github.io/tools/#better-than-word) |
 | 📄 PDF工房 | 枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
