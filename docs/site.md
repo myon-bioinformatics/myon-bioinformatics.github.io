@@ -5135,7 +5135,7 @@ words:
   unknown: （表にない）
   booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
-examples[10]{label,premise,expression,expect}:
+examples[12]{label,premise,expression,expect}:
   電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
   平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
   気体定数,SI定義値を別の単位へ換算する。表示だけを丸める。,"R_gas -> L*atm/(mol*K)",rounded
@@ -5146,6 +5146,8 @@ examples[10]{label,premise,expression,expect}:
   等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,equality
   変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,name
   圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg -> Pa,exact
+  薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する（Aoi PR4I4）。,1/(1/(0.1 m)-1/(0.3 m)) -> m,exact
+  一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s -> K,exact
 ```
 
 ## ❓ 使い方
@@ -5669,7 +5671,7 @@ params[26]{sim,name,label,value,min,max,step}:
   beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
   beat,window,🪟 窓(秒),0.5,0.05,2,0.05
   beat,frames,🎞️ コマ数,40,10,120,10
-library[27]{case,category,note}:
+library[29]{case,category,note}:
   heat,physics,熱が広がって縁から逃げる様子を色で見る
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
   beat,physics,2つの音の差で音量がふくらむうなりを聞いて見る
@@ -5681,7 +5683,9 @@ library[27]{case,category,note}:
   pendulum-wall,physics,糸と剛体棒で、壁に当たる振り子を比べる
   heat-pump,physics,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
   ac-transmission,physics,電圧を上げると送電の損失が減る理由が分かる
+  thin-lens-imaging,physics,物体距離と焦点距離から実像・虚像と倍率の符号を確かめる
   daniell-cell,chemistry,素焼き板の役割をイオンの保存で追う
+  arrhenius-ramp,chemistry,温度による速度定数の変化と一次反応の保存量を読む
   circuit-0,health,飲み薬の吸収と排泄で、血中の量の山を見る
   nephron-filtration,health,ろ過・再吸収・排出と流路の遅れを追う
   forest,earth,燃え広がりと森の再生がくり返す波をセルで見る
