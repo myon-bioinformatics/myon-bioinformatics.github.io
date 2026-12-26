@@ -52,11 +52,11 @@ if str(ROOT) not in sys.path:
 from scripts.cli_support import load_module, toon   # 📜 toon: Ironmate's TOON reader and writer
 
 
-@functools.cache
 def _rich() -> ModuleType:
-    """📝 tools/rich_markdown.py, loaded once (the molecule words, each card's ``make`` there, and ``around_app``, which puts
-    each tool's manuscript around its app)."""
-    return load_module('rich_markdown', 'tools/rich_markdown.py')
+    """📝 tools/rich_markdown.py, the scripts' one instance (cli_support): the molecule words, each card's ``make`` there, and
+    ``around_app``, which puts each tool's manuscript around its app."""
+    from scripts.cli_support import rich_markdown
+    return rich_markdown
 
 
 ASSET_BASE = 'tools/vendor/pswb/'
@@ -111,8 +111,7 @@ def worlds_panel(ui) -> dict[str, bytes | str]:
 
 
 def world_page(ui) -> str:
-    shell = load_module('world_shell', 'scripts/world_shell.py')
-    maps = load_module('map_tool', 'scripts/map_tool.py')
+    shell, maps = _sibling('scripts/world_shell.py'), _sibling('scripts/map_tool.py')
     css, js = ('./' + path.removeprefix('tools/') for path in WORLD_ASSETS)       # from tools/ (the screen); ./ : an import specifier needs it
     runtime = {key: _chat().RUNTIME[key] for key in ('wllama', 'model')}
     # Focus may warm the runtime, but only a submitted question may load the model.
@@ -269,7 +268,7 @@ def spell_keys() -> tuple[str, ...]:
     🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
     (``ui-world-rpg:<id>-map``): the one way an adventure travels. The checklists keep their own 📤 JSON."""
-    shell = load_module('world_shell', 'scripts/world_shell.py')
+    shell = _sibling('scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
@@ -405,8 +404,9 @@ def add_skip_link(page: str) -> str:
 
 
 # The site's placement of existing chrome controls: no new clipboard or preset
-# state. A sidebar choice delegates to its view's native select (whose change
-# handler owns draft confirmation, import, and rendering), including framed views.
+# state. 📚 lists its view's choices at once (one native radio each, no second
+# pull-down inside the panel): one press sets the view's own select and fires its
+# change, whose handler owns draft confirmation, import and rendering, framed views too.
 LIBRARY_CHROME_JS = r"""
 const chrome = document.querySelector('[data-ui-chrome]');
 const clip = chrome?.querySelector('[data-menu="clip"]');
@@ -420,12 +420,22 @@ if (menu) {
   const availableLabels = summary.dataset.labels;
   const unavailableLabels = JSON.stringify({ja: 'この画面にライブラリはありません', en: 'No library on this page'});
   const binding = new Map();
+  const rows = pick => [...pick.options].filter(option => option.value);   // a blank first option only says "nothing yet"
   const sync = () => {
     for (const [pick, choice] of binding) {
-      if (choice.innerHTML !== pick.innerHTML) {
-        choice.replaceChildren(...[...pick.children].map(node => document.importNode(node, true)));
+      const options = rows(pick);
+      if (choice.dataset.rows !== JSON.stringify(options.map(option => [option.value, option.text]))) {
+        choice.dataset.rows = JSON.stringify(options.map(option => [option.value, option.text]));
+        choice.replaceChildren(choice.querySelector('legend'), ...options.map(option => {
+          const row = document.createElement('label'), input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'library-' + pick.id;
+          input.value = option.value;
+          row.append(input, ' ' + option.text);
+          return row;
+        }));
       }
-      choice.selectedIndex = pick.selectedIndex;
+      for (const input of choice.querySelectorAll('input')) input.checked = input.value === pick.value;
       choice.disabled = pick.disabled;
     }
   };
@@ -436,20 +446,21 @@ if (menu) {
     for (const pick of root?.querySelectorAll('.library-picker select') || []) {
       const wrapper = pick.closest('.library-picker');
       if (wrapper.hidden || wrapper.parentElement.closest('[hidden]')) continue;
-      const label = document.createElement('label'), choice = document.createElement('select');
-      label.className = 'ui-world-lang';
-      label.textContent = '📚 ';
-      choice.setAttribute('aria-label', wrapper.querySelector('label')?.textContent.trim() || '📚 ライブラリから選択');
+      const choice = document.createElement('fieldset'), legend = document.createElement('legend');
+      legend.className = 'ui-visually-hidden';
+      legend.textContent = wrapper.querySelector('label')?.textContent.trim() || '📚 ライブラリから選択';
+      choice.append(legend);
+      choice.className = 'library-list';
       choice.dataset.librarySource = pick.id;
-      label.append(choice);
-      panel.append(label);
+      panel.append(choice);
       binding.set(pick, choice);
       wrapper.hidden = true;
-      choice.addEventListener('change', () => {
-        if (!pick.isConnected || pick.disabled) return;
-        pick.selectedIndex = choice.selectedIndex;
+      // A press (or an arrow key) opens the row, the shown one too: pressing it again reloads it, as picking it did.
+      choice.addEventListener('click', event => {
+        if (event.target.type !== 'radio' || !pick.isConnected || pick.disabled) return;
+        pick.value = event.target.value;
         pick.dispatchEvent(new pick.ownerDocument.defaultView.Event('change', {bubbles: true}));
-        sync();
+        sync();                                          // ✋ a draft the view kept (its confirm said no) keeps its own row checked
         menu.open = false;
       });
     }
@@ -478,8 +489,12 @@ if (menu) {
 }
 """
 LIBRARY_CHROME_CSS = (
-    '#tools-chrome .ui-world-side [data-menu="tool"] .ui-world-lang{max-width:100%}'
-    '#tools-chrome .ui-world-side [data-library-source]{max-width:100%;min-width:0;width:100%}'
+    # 📚 one row per choice; the checked one is marked (HTML radios, no pull-down)
+    '#tools-chrome .ui-world-side .library-list{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}'   # 📜 the panel scrolls a long list: one scrollbar
+    '#tools-chrome .ui-world-side .library-list label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
+    'border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;overflow-wrap:anywhere}'
+    '#tools-chrome .ui-world-side .library-list label:has(:checked){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}'
+    '#tools-chrome .ui-world-side .library-list input{margin:0;flex:none}'
     '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
     # 📽️ The slide studio keeps its tool column (undo/redo among it) beside the dock: its 📚 opens over the slide instead (#808).
@@ -523,7 +538,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 def maps_panel(ui) -> str:
     """📍 The map tool, with its manuscript's representative places (docs/site.md#maps)."""
-    return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
+    return _sibling('scripts/map_tool.py').map_document(ui)
 
 
 
@@ -2414,7 +2429,14 @@ def _named(name: str):
     path, _, function = name.rpartition(':')
     if not path:
         return globals()[function]
-    return getattr(_rich() if path == 'tools/rich_markdown.py' else load_module(Path(path).stem, path), function)
+    return getattr(_rich() if path == 'tools/rich_markdown.py' else _sibling(path), function)
+
+
+@functools.cache
+def _sibling(path: str) -> ModuleType:
+    """A repository script (a card's maker, 🪐 world_shell for the world page and spell keys, 📍 map_tool), loaded once per
+    build: 🔀 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
+    return load_module(Path(path).stem, path)
 
 
 def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dict[str, bytes]:
@@ -2791,7 +2813,7 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[
     """
     front = _front_module()
     tools = {tool['id'] for tool in front.portal_tools()}
-    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)
+    worlds = set(load_module('world_shell', 'scripts/world_shell.py').SPACES)   # 🧪 test_tooling stands a stub in for load_module here
     nodes = ['front', 'tools', *sorted(tools)]
 
     edges: set[tuple[str, str]] = set()

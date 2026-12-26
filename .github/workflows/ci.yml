@@ -142,7 +142,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: c04268786f95c50a9c8e866519ac553b1ea59b2b # 📌 one DRAgoWing pin with pages.yml
+          ref: ce77dfdfe1f41daf20afa867ce75cafa2808e160 # 📌 one DRAgoWing pin with pages.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -233,7 +233,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: c04268786f95c50a9c8e866519ac553b1ea59b2b # 📌 one DRAgoWing pin with pages.yml
+          ref: ce77dfdfe1f41daf20afa867ce75cafa2808e160 # 📌 one DRAgoWing pin with pages.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance
@@ -298,7 +298,7 @@ jobs:
           ref: main
           path: .test-deps/ironmate-studio
           persist-credentials: false
-      # 🤖 /ask's 1.2 MB stand-in model (tests/test_site.py STORIES, one fixed revision) comes from the Actions cache, keyed by that
+      # 🤖 /ask's 1.2 MB stand-in model (scripts/ci_checks.py STORIES, one fixed revision) comes from the Actions cache, keyed by that
       # address: the chat check reads it through CHAT_MIRROR instead of fetching Hugging Face from a route, which timed out four
       # times in eight runs while the group's Chromium processes shared the runner. A miss downloads it here, before the group.
       - name: Name the /ask stand-in model

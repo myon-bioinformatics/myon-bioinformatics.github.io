@@ -49,7 +49,7 @@ def read_song(payload) -> dict:
         raise ValueError("provide 1..16 tracks")
     tracks = []
     seen = set()
-    for index, row in enumerate(rows):
+    for row in rows:
         if not isinstance(row, dict):
             raise ValueError("each track must be a mapping")
         track_id = row.get("id")
@@ -92,7 +92,7 @@ def write_document(score: dict) -> str:
     """TOON text for a song dict (same shape as :func:`read_document` returns)."""
     if not isinstance(score, dict):
         raise ValueError("score must be a mapping")
-    body = _normalize(score)
+    body = _normalize(read_song(score))
     text = dump_toon({"song": body})
     read_document(text)
     return text
@@ -110,7 +110,7 @@ def _normalize(score: dict) -> dict:
             "id": track["id"],
             "name": track["name"],
             "voice": track["voice"],
-            "transpose": int(track.get("transpose", 0)),
+            "transpose": track["transpose"],
             "chords": "yes" if track.get("chords") else "no",
             "loop": "yes" if track.get("loop") else "no",
             "text": track.get("text", ""),

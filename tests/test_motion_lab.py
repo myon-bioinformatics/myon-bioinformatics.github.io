@@ -176,7 +176,11 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-layer"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})   # 🎨 the appearance module is PSWB's, served with it
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs",
+                                           "tools/vendor/speech/openjtalk-wasm-wrapper.js",
+                                           *("tools/vendor/speech/" + name for name in self.lab.SPEECH_FILES)})
+        self.assertIn("configureMemory", self.parts["tools/vendor/speech/openjtalk-wasm-wrapper.js"].decode())
+        self.assertTrue(self.parts["tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"].startswith(b"\x1f\x8b"))
 
     def test_labels_notes_and_8px_controls_sit_where_they_act(self):
         import html
@@ -211,8 +215,8 @@ class MotionLabTests(unittest.TestCase):
         import re
         import pysaiyanweboo as ui
 
-        manuscript = self.lab._RM["read"](self.lab.MANUSCRIPT)
-        spec = self.lab._RM["app_designs"](ui, manuscript, "motion")
+        manuscript = self.lab._RM.read(self.lab.MANUSCRIPT)
+        spec = self.lab._RM.app_designs(ui, manuscript, "motion")
         vocabulary = {"regions": ("preview", "tracks"), "movable": (), "variables": ("--ui-motion-gap","--ui-motion-tracks")}
         design = ui.validate_design_presets(spec, **vocabulary)
         self.assertEqual([p["id"] for p in design["presets"]], ["standard","editing"])
@@ -257,6 +261,8 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("mediaSpanTrack", self.player)
         self.assertIn("captureStream", self.player)
         self.assertIn("MediaRecorder", self.player)
+        self.assertIn('from "./speech.mjs"', self.player)
+        self.assertIn("loadSpeech", self.player)
         self.assertIn("speechSynthesis", self.player)
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)
@@ -281,6 +287,43 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual([scene["caption"] for scene in scenes], ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"])
         self.assertEqual([scene["ms"] for scene in scenes], [1500, 2500, 2500])
         self.assertEqual([len(scene["frames"]) for scene in scenes], [0, 1, 1])               # ⬛ words alone, then a DRAgoWing figure each
+        self.assertEqual([scene.get("mocks") for scene in scenes], [[], [], []])
+        rich = _load("portfolio_motion_mocks", "tools/rich_markdown.py")
+        mocked = rich.motion("""# 会話|1500
+
+```toon
+ui-mock:
+  title: 会話
+  chrome: phone
+  parts[1]:
+    - kind: text
+      text: Tools
+```
+""", draw=lambda body: rich.render_fragment(body, build_time={}))
+        self.assertEqual(mocked[0]["frames"], [])
+        self.assertEqual(len(mocked[0]["mocks"]), 1)
+        self.assertIn("aa-mock", mocked[0]["mocks"][0])
+        framed = rich.motion("""# 画面|1800
+
+```toon
+frames:
+  title: 画面
+  frames[2]:
+    - label: 会話
+      ui-mock:
+        parts[1]:
+          - kind: text
+            text: Tools
+    - label: 動画
+      ui-mock:
+        parts[1]:
+          - kind: text
+            text: 再生
+```
+""", draw=lambda body: rich.render_fragment(body, build_time={}))
+        self.assertEqual(len(framed[0]["mocks"]), 2)
+        self.assertIn("会話", framed[0]["mocks"][0])
+        self.assertIn("再生", framed[0]["mocks"][1])
         self.assertTrue(all(frame.startswith("data:image/svg+xml,%3Csvg ") for scene in scenes for frame in scene["frames"]))
         # 🐍 the room 📝 Better than Word ships: the bundles other rooms load too, then its own
         self.assertEqual(room["sources"], _load("portfolio_rich_markdown_rooms", "tools/rich_markdown.py").room_addresses())

@@ -39,7 +39,7 @@ def education_sheet(wid, node):
         spec = {"id": study_id, "title": "🧩 クイズ", "questions": [
             {key: quiz[key] for key in ("question", "choices", "answer", "explain", "hint") if key in quiz}
         ]}
-        parts.append(f'<div class="ui-world-quiz" data-world-quiz-id="{fragment}">'
+        parts.append(f'<div class="ui-world-quiz" data-world-quiz-id="{escape(fragment, quote=True)}">'
                      + study_html(spec) + '<p class="ui-world-quiz-mastery" role="status"></p></div>')
     if link := node.get("link"):
         parts.append(f'<p class="ui-study-link"><a href="{escape(link["href"], quote=True)}">{escape(link["label"])}</a></p>')
@@ -47,7 +47,8 @@ def education_sheet(wid, node):
         lines = "".join(f'<p>{escape(line)}</p>' for line in talk["lines"])
         speaker = escape(talk.get("speaker", node["label"]))
         parts.append(f'<details class="ui-talk-static"><summary>💬 <span class="ui-talk-static-who">{speaker}</span></summary>{lines}</details>')
-        parts.append(f'<button type="button" data-study-talk="{wid}-spot-{node["id"]}" hidden>💬 話を聞く</button>')
+        fragment = f'{wid}-spot-{node["id"]}'
+        parts.append(f'<button type="button" data-study-talk="{escape(fragment, quote=True)}" hidden>💬 話を聞く</button>')
     return "".join(parts)
 
 
@@ -60,8 +61,10 @@ def education_progress(world):
             if not node.get(kind):
                 continue
             label = node[kind].get("label", node["label"]) if kind == "item" else node["quiz"]["question"]
-            rows.append(f'<li><a href="#{fragment}" data-floor="{node["floor"]}" data-x="{node["x"]}" data-y="{node["y"]}" '
-                        f'data-study-id="{fragment}" data-study-kind="{kind}"><span class="ui-world-arrow" aria-hidden="true">🛗</span>'
+            mark = escape(fragment, quote=True)
+            floor, x, y = (escape(str(node[field]), quote=True) for field in ("floor", "x", "y"))
+            rows.append(f'<li><a href="#{mark}" data-floor="{floor}" data-x="{x}" data-y="{y}" '
+                        f'data-study-id="{mark}" data-study-kind="{kind}"><span class="ui-world-arrow" aria-hidden="true">🛗</span>'
                         f'<span data-study-done>⬜</span> {escape(label)}</a></li>')
     return (f'<div class="ui-world-progress"><h3>{escape(world["education"]["title"])}</h3>'
             '<p class="ui-world-rank"></p><p class="ui-world-xp"></p><p class="ui-world-stats"></p>'

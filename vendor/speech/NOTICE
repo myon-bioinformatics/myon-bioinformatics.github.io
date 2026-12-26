@@ -1,0 +1,23 @@
+Workshop narration audio
+
+openjtalk-wasm.wasm and openjtalk-wasm-wrapper.js are the browser build from
+@keanu-thakalath/openjtalkjs 0.1.0 (BSD-3-Clause, LICENSE.openjtalkjs).
+The wrapper adds configureMemory so the page can load dictionary bytes from
+the published archive. The WebAssembly binary is unchanged.
+
+The binary includes Open JTalk, its MeCab front end, and hts_engine API 1.09.
+Open JTalk and the dictionary notices are in COPYING.open_jtalk_dic.
+hts_engine API is in LICENSE.hts_engine.
+MeCab: Copyright (C) 2001-2011 Taku Kudo and Copyright (C) 2004-2006
+Nippon Telegraph and Telephone Corporation. Open JTalk redistributes that
+front end under the Open JTalk notice in the same COPYING file.
+
+Dictionary archive:
+https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz
+sha256 fe6ba0e43542cef98339abdffd903e062008ea170b04e7e2a35da805902f382a
+
+Mei voice mei_normal.htsvoice, Creative Commons Attribution 3.0,
+Nagoya Institute of Technology / MMDAgent Project.
+Source: r9y9/pyopenjtalk at 9029fbc9c4ba323f113343d893d72ed76a67d77c
+sha256 f3be49a6838904a6c218790b64e07c3e83c1886e995dca284b413caab19184de
+License text: LICENSE.mei_normal.htsvoice

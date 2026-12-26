@@ -37,3 +37,30 @@ def test_song_toon_refuses_what_it_cannot_keep():
     song["tracks"][0]["appearance"] = {"color": "#bad"}
     with pytest.raises(ValueError, match="color"):
         write_document(song)
+
+@pytest.mark.parametrize("value, expected", [
+    (False, False), (True, True), ("no", False), ("false", False), ("0", False),
+    ("yes", True), ("true", True), ("1", True), (None, False), ("", False),
+])
+def test_writer_uses_the_same_boolean_contract_as_reader(value, expected):
+    score = {"key": "C", "bpm": 120, "tracks": [{"id": "sample", "name": "sample",
+             "voice": "sine", "chords": value, "loop": value, "text": ""}]}
+    opened = read_document(write_document(score))
+    assert opened == read_song(score)
+    assert opened["tracks"][0]["chords"] is expected
+    assert opened["tracks"][0]["loop"] is expected
+
+
+@pytest.mark.parametrize("value", ["1", 1.0, True, 25, -25])
+def test_writer_rejects_transpose_values_reader_rejects(value):
+    score = {"key": "C", "bpm": 120, "tracks": [{"id": "sample", "name": "sample",
+             "voice": "sine", "transpose": value, "text": ""}]}
+    with pytest.raises(ValueError, match="transpose"):
+        write_document(score)
+
+
+def test_writer_rejects_unknown_boolean_instead_of_coercing():
+    score = {"key": "C", "bpm": 120, "tracks": [{"id": "sample", "name": "sample",
+             "voice": "sine", "chords": "unexpected", "text": ""}]}
+    with pytest.raises(ValueError, match="invalid boolean"):
+        write_document(score)

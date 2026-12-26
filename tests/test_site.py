@@ -195,7 +195,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'python/look.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'python/unit.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -224,19 +224,20 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py', 'ironlib/math-notation.toon',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
     }
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert room['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
     for name in ('element_appearance.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
-    for name in ('html_structure.py', 'mathml.py'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
+    for name in ('html_structure.py', 'mathml.py', 'math-notation.toon'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
         assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
     # 🌳 mathml reads one-tag-per-line through xml_structure: the one copy in the room is this site's own pin
     assert room['ironlib/xml_structure.py'] == (ROOT / 'vendor/ironlib/xml_structure.py').read_text(encoding='utf-8')
@@ -649,7 +650,8 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
-    assert len(bodies) == 30
+    assert len(bodies) == 31
+    assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -666,6 +668,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
                   else 'class="rich-studio-image"' if name == 'scene'
+                  else 'data-equation-review="verified"' if name == 'checked-equation'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -1172,6 +1175,14 @@ for path, source, expected in json.load(sys.stdin):
 shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60')
 assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
 import toon_format
+# Fresh typed reviewed equations must use the installed canonical notation
+# table, not a cached preset. Check the actual isolated editor projection.
+record = {"title":"検算", "condition":"厳密な無次元等式", "source":"https://www.bipm.org/en/publications/si-brochure", "symbols":[], "examples":[]}
+for expression, markup in (("2^-3=0.125", "<msup><mn>2</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup>"),
+                           ("2*(3+4)=14", "<mo>(</mo><mrow><mn>3</mn><mo>+</mo><mn>4</mn></mrow><mo>)</mo>")):
+    authored = '\x60\x60\x60toon\n' + toon_format.dumps({"checked-equation":dict(record, equation=expression)}) + '\n\x60\x60\x60'
+    fresh = preview(authored)
+    assert 'data-equation-review="verified"' in fresh and markup in fresh, expression
 assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
 matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
 def fence(value):
@@ -2343,11 +2354,11 @@ def test_door_to_door_in_chromium_with_a_gif():
                         assert page.locator('[data-ui-nav="handbook"]').count() == 0
                         menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
                         menu.locator("> summary").click()
-                        library = menu.locator('[data-library-source="rich-markdown-case"]')
-                        library.select_option("document-library")
+                        library = menu.locator('[data-library-source="rich-markdown-case"]')   # 📚 its rows, one press each
+                        library.locator('input[value="document-library"]').click()
                         page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
                         menu.locator("> summary").click()
-                        library.select_option("handbook")
+                        library.locator('input[value="handbook"]').click()
                         page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
@@ -5204,16 +5215,11 @@ def html_escape(text):
     return escape(text)
 
 
-STORIES = 'https://huggingface.co/ggml-org/models-moved/resolve/96f460f9c1e2ca43d0adc1c682b832525a2c0ea3/tinyllamas/stories260K.gguf'
-STORIES_BYTES = 1_185_376
-STORIES_SHA256 = '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d'
+from scripts.ci_checks import STORIES, STORIES_BYTES, STORIES_SHA256, verify_chat_story_fixture
 
 
 def _verify_chat_story_fixture(data: bytes) -> bytes:
-    import hashlib
-    if len(data) != STORIES_BYTES or hashlib.sha256(data).hexdigest() != STORIES_SHA256:
-        raise ValueError("stories260K.gguf test fixture size or SHA-256 mismatch")
-    return data
+    return verify_chat_story_fixture(data, expected_bytes=STORIES_BYTES, expected_sha256=STORIES_SHA256)
 
 
 def _stage_chat_story_fixture(tmp_path, mirror=None):

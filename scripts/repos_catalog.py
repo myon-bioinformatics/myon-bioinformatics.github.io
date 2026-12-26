@@ -5,7 +5,7 @@
 pull requests, recent CI failures, whether a tests folder exists, and code-scanning counts when GitHub
 exposes them. The portfolio only draws that JSON."""
 
-import argparse, base64, json, os, re
+import argparse, base64, json, os, re, stat, tempfile
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -16,6 +16,7 @@ TIMEOUT_SECONDS = 30
 SUMMARY_LIMIT = 300
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
 def get_json(path):
@@ -63,14 +64,29 @@ def _is_noise_line(line):
     return not without_html.strip()
 
 
+def _outside_fences(lines):
+    """Keep original line indices, skipping fenced examples in both title and summary."""
+    fence = None
+    for index, line in enumerate(lines):
+        match = FENCE_RE.match(line)
+        if fence is not None:
+            if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not match[2].strip():
+                fence = None
+            continue
+        if match:
+            fence = match[1]
+        else:
+            yield index, line
+
+
 def extract_heading_and_summary(readme_text):
     """Extract the first H1-H3 heading and the first meaningful following paragraph."""
     if not readme_text:
         return None, None
 
-    lines = readme_text.splitlines()
+    lines = list(_outside_fences(readme_text.splitlines()))
     heading = next(
-        ((match.group(2).strip(), index) for index, line in enumerate(lines)
+        ((match.group(2).strip(), index) for index, line in lines
          if (match := HEADING_RE.match(line))),
         None,
     )
@@ -79,14 +95,10 @@ def extract_heading_and_summary(readme_text):
 
     title, heading_index = heading
     paragraph = []
-    in_code_block = False
-    for line in lines[heading_index + 1:]:
+    for index, line in lines:
+        if index <= heading_index:
+            continue
         stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            in_code_block = not in_code_block
-            continue
-        if in_code_block:
-            continue
         if not stripped:
             if paragraph:
                 break
@@ -253,9 +265,22 @@ def _write(path, payload):
     output_dir = os.path.dirname(path)
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as output:
-        json.dump(payload, output, ensure_ascii=False, indent=2)
-        output.write("\n")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n",
+                                         dir=output_dir or ".", delete=False) as output:
+            temporary = output.name
+            json.dump(payload, output, ensure_ascii=False, indent=2)
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        mode = stat.S_IMODE(os.stat(path).st_mode) if os.path.exists(path) else 0o644
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            os.unlink(temporary)
 
 
 def main(argv=None):

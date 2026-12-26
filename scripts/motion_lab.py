@@ -15,16 +15,15 @@ from __future__ import annotations
 import html
 import json
 import re
-import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = "docs/site.md#motion"
 # 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
-_RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
+from scripts.cli_support import rich_markdown as _RM   # 📝 the site's rich Markdown, one per process (#622)
+TITLE, WORDS, _ = _RM.app_words(_RM.read(MANUSCRIPT), "motion")
 # 🎨 A track's look says the same here and in 🎵: its ``studio_`` words are written once, on 🎵's page.
-WORDS |= {name: text for name, text in _RM["app_words"](_RM["read"]("docs/site.md#listen-compose"), "listen-compose")[1].items()
+WORDS |= {name: text for name, text in _RM.app_words(_RM.read("docs/site.md#listen-compose"), "listen-compose")[1].items()
           if name.startswith("studio_")}
 
 
@@ -41,7 +40,7 @@ def examples(text):
     return found
 
 
-EXAMPLES = examples(_RM["read"](MANUSCRIPT))
+EXAMPLES = examples(_RM.read(MANUSCRIPT))
 EXAMPLE = EXAMPLES[0][1] if EXAMPLES else ""   # 📶 none when the page is cut
 from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and element-appearance.js
 VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
@@ -57,7 +56,7 @@ SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "
                 "annotation_gif_done", "annotation_gif_limit", "annotation_gif_animated", "voice", "voice_default", "voice_unavailable", "voice_remote", "remove_track",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
-                "drawing_scenes", "drawn", "undrawable", "replace_sample")   # 🎬 the module's
+                "drawing_scenes", "drawn", "undrawable", "replace_sample", "preparing_speech")   # 🎬 the module's
 PANEL = "tools/#motion"
 PLAYER = "tools/motion/studio.mjs"
 
@@ -79,7 +78,7 @@ CSS = """
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):has(>#video-caption[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
-#video-lab fieldset{margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
+#video-lab fieldset{min-inline-size:0;margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
 .ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:100%}
 #video-lab :is(.ui-studio-row,.ui-studio-track-appearance) :is(.ui-button,select,input:not([type=checkbox],[type=color],[type=file])){block-size:48px;padding-block:0;box-sizing:border-box}
@@ -89,6 +88,10 @@ CSS = """
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
+/* 📱 a phone lists voices with long names: the pull-down takes the track width, the page does not widen.
+   An inline label grows with the select, so a percentage max-width never shrinks it. */
+#video-speech-options,#video-lab fieldset[data-video-track]>label{display:block;max-width:100%;min-width:0}
+#video-speech-options select,#video-lab fieldset[data-video-track]>label>select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
@@ -206,6 +209,7 @@ def studio_js() -> str:
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {bindDesignPresets} from "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
+import {loadSpeech, speechBuffer} from "./speech.mjs";
 
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
@@ -590,13 +594,14 @@ const exportStatus = (status, progress = null) => {
 const stopPlayback = (position_us = null) => {
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
+  for (const source of state.playing?.sources || []) { try { source.stop(); } catch {} }
   const capture = state.playing;
   if (capture?.record) {
     if ($("video-export").dataset.uiOperationState === "doing") exportStatus("cancelled");
     if (capture.recorder.state !== "inactive") capture.recorder.stop();
     capture.stream.getTracks().forEach(track => track.stop());
     capture.audioCtx?.close().catch(() => {});
-  }
+  } else capture?.audioCtx?.close().catch(() => {});
   try { speechSynthesis.cancel(); } catch {}
   state.playing = null;
   timeline?.position(position_us);
@@ -629,8 +634,11 @@ const renderTimeline = plan => {
 const soundOnly = plan => plan.sfx.length > 0 && !plan.visuals.length && !plan.speech.length
   && !(plan.text_tracks ?? []).some(row => row.clips.length);
 const nativeMp4Type = "video/mp4;codecs=avc1.42001f";
+const nativeMp4AudioType = "video/mp4;codecs=avc1.42001f,opus";
+const hasNarration = plan => plan.speech.length > 0
+  || (plan.text_tracks ?? []).some(row => extraKind(row.id) === "narration" && row.clips.length);
 const mp4Offered = plan => !state.source && !plan.sfx.length && !!plan.duration_us
-  && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(nativeMp4Type));
+  && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(hasNarration(plan) ? nativeMp4AudioType : nativeMp4Type));
 const updateMp4Option = plan => {
   const control = $("video-export-mp4");
   control.hidden = !mp4Offered(plan);
@@ -661,9 +669,23 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const narration = [...plan.speech.map(clip => ({...clip,voice:plan.speech_voice})), ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
     .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
   const sounded = new Set();
-  let stream, recorder, chunks = [];
+  const sources = [];
+  let stream, recorder, chunks = [], audioCtx = null;
+  if (narration.length) {
+    say(words.preparing_speech);
+    try {
+      const speak = await loadSpeech();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      for (const clip of narration) clip._speech = speechBuffer(audioCtx, await speak(clip.text));
+    } catch (error) {
+      try { await audioCtx?.close(); } catch {}
+      return say(words.cannot_play + (error?.message || error));
+    }
+  }
   if (record) {
-    let audioCtx, dest;
+    let dest;
     try {
       if (!audioOnly) {
         canvas.hidden = false;
@@ -671,9 +693,9 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
         await paint(plan, 0, {toCanvas: true});
         stream = canvas.captureStream(30);
       }
-      if (plan.sfx.length) {
+      if (plan.sfx.length || narration.length) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioCtx();
+        if (!audioCtx) audioCtx = new AudioCtx();
         if (audioCtx.state === "suspended") await audioCtx.resume();
         dest = audioCtx.createMediaStreamDestination();
         for (const clip of plan.sfx) {
@@ -693,10 +715,11 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
           stream = dest.stream;
         } else for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
       }
-      const types = audioOnly ? ["audio/webm;codecs=opus", "audio/webm"] : plan.sfx.length
+      const heard = plan.sfx.length > 0 || narration.length > 0;
+      const types = audioOnly ? ["audio/webm;codecs=opus", "audio/webm"] : heard
         ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
         : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
-      const mime = mp4 ? nativeMp4Type : types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      const mime = mp4 ? (narration.length ? nativeMp4AudioType : nativeMp4Type) : types.find(type => MediaRecorder.isTypeSupported(type)) || "";
       if (audioOnly && !mime) throw new Error(words.no_webm);
       const options = audioOnly ? {} : {videoBitsPerSecond: 2_500_000};
       recorder = new MediaRecorder(stream, mime ? {...options, mimeType:mime} : options);
@@ -715,12 +738,12 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       throw error;
     }
     started = performance.now();
-    state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan, stream};
+    state.playing = {raf: 0, audios, sources, recorder, audioCtx, dest, done, record: true, plan, stream};
     exportStatus("doing", "0%");
     updateMp4Option(plan);
     say(mp4 ? words.mp4_exporting : audioOnly ? words.audio_exporting : words.exporting);
   } else {
-    state.playing = {raf: 0, audios, record: false, plan};
+    state.playing = {raf: 0, audios, sources, audioCtx, record: false, plan};
     say(words.playing);
   }
 
@@ -766,14 +789,12 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       for (const clip of narration) {
         if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
         spoken.add(clip.id);
-        if (!record && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
-          try {
-            const utter = new SpeechSynthesisUtterance(clip.text);
-            utter.lang = /[ぁ-んァ-ン一-龯]/.test(clip.text) ? "ja-JP" : "en-US";
-            const voice = clip.voice && voices().find(v => v.voiceURI === clip.voice);
-            if (voice) { utter.voice = voice; utter.lang = voice.lang; }
-            speechSynthesis.speak(utter);
-          } catch {}  // optional platform TTS must not stop the shared visual clock
+        if (clip._speech && state.playing.audioCtx) {
+          const source = state.playing.audioCtx.createBufferSource();
+          source.buffer = clip._speech;
+          source.connect(record && state.playing.dest ? state.playing.dest : state.playing.audioCtx.destination);
+          source.start();
+          sources.push(source);
         }
       }
       for (const clip of plan.sfx) {
@@ -951,6 +972,28 @@ const picture = (url, name) => {
     image.src = url;
   });
 };
+// 🖼 A ui-mock is HTML. The workshop paints that figure into a PNG frame; ascii_artist still owns the mock itself.
+const mockPicture = async (markup, name) => {
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:30rem;background:#111;color:#eee";
+  host.innerHTML = markup;
+  document.body.append(host);
+  try {
+    const figure = host.querySelector("figure");
+    const box = figure.getBoundingClientRect();
+    const width = Math.max(1, Math.ceil(box.width)), height = Math.max(1, Math.ceil(box.height));
+    const xml = new XMLSerializer().serializeToString(figure);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${xml}</div></foreignObject></svg>`;
+    const image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await image.decode();
+    const [canvas, pen] = sheet(width * 2, height * 2, "#111");
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await png(canvas, name);
+  } finally {
+    host.remove();
+  }
+};
 const drawScenes = async () => {
   $("motion-draw").disabled = true;
   if (libraryPicker) libraryPicker.disabled = true;
@@ -964,7 +1007,9 @@ const drawScenes = async () => {
     appearancePicker?.syncFields();
     for (const [index, scene] of scenes.entries()) {
       const name = scene.caption || "#" + (index + 1), ms = scene.ms || estimateSpeechMs(name);
-      const made = scene.frames.length ? await Promise.all(scene.frames.map(url => picture(url, name)))
+      const pictures = await Promise.all((scene.frames || []).map(url => picture(url, name)));
+      const mocks = await Promise.all((scene.mocks || []).map((markup, index) => mockPicture(markup, name + "-" + (index + 1))));
+      const made = pictures.length || mocks.length ? [...pictures, ...mocks]
         : [await png(sheet(640, 360, "#111")[0], name)];   // ⬛ a scene of words alone is its caption on black
       lines.push(`${name}|${ms}`);
       for (const file of made) { files.push(file); holds.push(Math.max(40, Math.round(ms / made.length))); }
@@ -1196,12 +1241,12 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     for name in ("play", "stop", "draw", "script"):
         text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
     said = {name: WORDS[name] for name in SCRIPT_WORDS}
-    scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
-    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM["room_addresses"]()}
+    scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
+    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), design=attribute(design["data"]), room=attribute(room),
-                                       scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
+                                       scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        examples=attribute([text for _, text in EXAMPLES]),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
@@ -1210,15 +1255,15 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
-    manuscript = _RM["read"](MANUSCRIPT)
-    layout = _RM["app_layout"](manuscript, "motion", "workspace")
+    manuscript = _RM.read(MANUSCRIPT)
+    layout = _RM.app_layout(manuscript, "motion", "workspace")
     if layout["workspace"] != ["preview", "tracks"]:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
-    design = _RM["app_design"](ui, manuscript, "motion", layout["workspace"], movable=(),
+    design = _RM.app_design(ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
     gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
-    picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
+    picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
@@ -1226,9 +1271,96 @@ def motion_document(ui) -> str:
         + ui.chrome_rows_script({"settings": design["settings"]})
         + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM["LIBRARY_PICKER_CSS"])
+    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
 
 
-def motion_panel(ui) -> dict[str, str]:
-    """🧰 Tools maker: the #motion panel and its studio module."""
-    return {PANEL: motion_document(ui), PLAYER: studio_js()}
+SPEECH_FILES = (
+    "openjtalk-wasm.wasm", "open_jtalk_dic_utf_8-1.11.tar.gz", "mei_normal.htsvoice",
+    "LICENSE.openjtalkjs", "LICENSE.hts_engine", "LICENSE.mei_normal.htsvoice", "COPYING.open_jtalk_dic", "NOTICE",
+)
+# 🗣️ Written out as tools/motion/speech.mjs when the site is staged. The repository keeps no .mjs of its own.
+SPEECH_MJS = r"""// 🗣️ Workshop narration as samples. Open JTalk (WASM) reads the published dictionary and the Mei voice.
+const BASE = new URL("../vendor/speech/", import.meta.url);
+const DIC = ["sys.dic", "matrix.bin", "char.bin", "unk.dic", "left-id.def", "right-id.def", "pos-id.def", "rewrite.def"];
+let ready;
+
+const gunzip = async buffer => {
+  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+};
+
+const untar = bytes => {
+  const files = new Map();
+  const decoder = new TextDecoder();
+  const field = (header, start, length) => decoder.decode(header.subarray(start, start + length)).replace(/\0.*$/, "");
+  for (let offset = 0; offset + 512 <= bytes.length; ) {
+    const header = bytes.subarray(offset, offset + 512);
+    if (header.every(byte => byte === 0)) break;
+    const name = field(header, 0, 100);
+    const prefix = field(header, 345, 155);
+    const path = prefix ? prefix + "/" + name : name;
+    const size = Number.parseInt(field(header, 124, 12).trim(), 8) || 0;
+    const type = header[156];
+    offset += 512;
+    if (type === 0 || type === 48) files.set(path.split("/").pop(), bytes.subarray(offset, offset + size));
+    offset += Math.ceil(size / 512) * 512;
+  }
+  return files;
+};
+
+const fetchBytes = async name => {
+  const response = await fetch(new URL(name, BASE));
+  if (!response.ok) throw new Error(name);
+  return new Uint8Array(await response.arrayBuffer());
+};
+
+const start = async () => {
+  const [{createOpenJTalkModule}, packed, voice] = await Promise.all([
+    import(new URL("openjtalk-wasm-wrapper.js", BASE)),
+    fetchBytes("open_jtalk_dic_utf_8-1.11.tar.gz"),
+    fetchBytes("mei_normal.htsvoice"),
+  ]);
+  const archive = untar(await gunzip(packed));
+  const files = {};
+  for (const name of DIC) {
+    const data = archive.get(name);
+    if (!data) throw new Error(name);
+    files[name] = data;
+  }
+  const engine = await createOpenJTalkModule({locateFile: file => new URL(file, BASE).href});
+  engine.configureMemory(files, voice);
+  const spoken = new Map();
+  return async text => {
+    if (!spoken.has(text)) {
+      const result = engine.synthesize(text, "{}");
+      if (!result?.pcm?.length || !result.sampleRate) throw new Error(text);
+      spoken.set(text, {pcm: Float32Array.from(result.pcm), sampleRate: result.sampleRate});
+    }
+    return spoken.get(text);
+  };
+};
+
+export const loadSpeech = () => ready ??= start();
+
+export const speechBuffer = (context, audio) => {
+  const buffer = context.createBuffer(1, audio.pcm.length, audio.sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < audio.pcm.length; index++) {
+    channel[index] = Math.max(-1, Math.min(1, audio.pcm[index] / 32768));
+  }
+  return buffer;
+};
+"""
+
+
+def motion_panel(ui) -> dict[str, str | bytes]:
+    """🧰 Tools maker: the #motion panel, its studio module, and the narration voice it publishes."""
+    speech = ROOT / "vendor/speech"
+    made: dict[str, str | bytes] = {
+        PANEL: motion_document(ui), PLAYER: studio_js(), "tools/motion/speech.mjs": SPEECH_MJS,
+        # The pinned wrapper is written out as .js at stage; the checkout keeps it under another suffix.
+        "tools/vendor/speech/openjtalk-wasm-wrapper.js": (speech / "openjtalk-wasm-wrapper.source").read_bytes(),
+    }
+    for name in SPEECH_FILES:
+        made["tools/vendor/speech/" + name] = (speech / name).read_bytes()
+    return made

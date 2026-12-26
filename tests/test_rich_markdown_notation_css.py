@@ -8,7 +8,7 @@ import markdown as md
 import pysaiyanweboo as ui
 import pytest
 
-from scripts.front_page import _rich_markdown
+from scripts.cli_support import rich_markdown as RICH
 
 ROOT = Path(__file__).resolve().parents[1]
 ALERT = "> [!NOTE]\n> 注意の本文\n"
@@ -16,7 +16,6 @@ FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
 PAGE = "tools/#better-than-word"
 
 
-RICH = _rich_markdown()
 SPAN_CSS = md.span_stylesheet() + RICH.SPAN_THEME_CSS  # the provider's badge and tone styles, then the site's per-theme tone colors
 
 
@@ -42,7 +41,8 @@ def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
             assert md.alert_stylesheet() in RICH.notation_css(shown, md)
             continue
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
-        assert RICH.notation_css(shown, md) == "", path
+        expected = RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""
+        assert RICH.notation_css(shown, md) == expected, path
 
 
 def test_nine_slice_uses_the_same_source_in_the_editor_build_export_and_terminal(monkeypatch):
@@ -155,12 +155,13 @@ def test_the_editing_page_always_carries_the_span_and_figure_styles_in_the_page_
     for css in (re.sub(r"<script\b.*?</script>", "", page, flags=re.S), config["paged_css"]):
         assert css.count(SPAN_CSS) == 1 and ".md-tone-warning" in css
         assert css.count(RICH.FIGURE_THEME_CSS) == 1
+        assert css.count(RICH.EQUATION_CSS) == 1
 
 
 def test_typed_styles_are_added_once_beside_the_alert_and_footnote_styles_that_wait_for_the_build():
-    assert RICH.notation_css("", md, typed=True) == SPAN_CSS + RICH.FIGURE_THEME_CSS
+    assert RICH.notation_css("", md, typed=True) == SPAN_CSS + RICH.FIGURE_THEME_CSS + RICH.EQUATION_CSS
     css = RICH.notation_css(_drawn(BADGE + "\n" + FIGURE + "\n" + ALERT), md, typed=True)
-    assert css.count(SPAN_CSS) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and ".markdown-alert-title {" in css
+    assert css.count(SPAN_CSS) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and css.count(RICH.EQUATION_CSS) == 1 and ".markdown-alert-title {" in css
     assert ".footnotes {" not in css  # alerts and footnotes keep arriving only with a drawing that has them
     assert RICH.notation_css("", md) == ""  # a published page's own CSS still waits for its syntax
 

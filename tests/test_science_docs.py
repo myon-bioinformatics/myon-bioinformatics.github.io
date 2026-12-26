@@ -46,7 +46,12 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
         text = (ROOT / "docs" / name).read_text(encoding="utf-8")
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert "dragowing-figure" in html, name
-        assert "```mathml" not in text and re.search(r"^```toon\nmath:", text, re.M), name
+        assert "```mathml" not in text, name
+        if name == "heat-pump.md":
+            assert html.count('data-equation-review="verified"') == 2 and html.count('data-example="true"') == 4
+            assert "5°C" not in html and "65°C" not in html
+        else:
+            assert re.search(r"^```toon\nmath:", text, re.M), name
         assert "<math" in html, name
         assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table
         if expect_table:
@@ -546,3 +551,86 @@ def test_formulas_inside_sentences_and_cells_are_drawn_and_read_in_the_terminal(
         page = rich_markdown.render_fragment((ROOT / "docs" / name).read_text(encoding="utf-8"), build_time={}, raw_html=True)
         cells = re.sub(r"<math\b.*?</math>", "", "".join(re.findall(r"<td>.*?</td>", page, flags=re.S)), flags=re.S)
         assert not re.search(r"[A-Za-z]_[A-Za-z]", cells), name
+
+
+def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
+    from html.parser import HTMLParser
+    from copy import deepcopy
+    from pathlib import Path
+
+    original = (ROOT / "docs/chemistry-physics-formulas.md").read_text(encoding="utf-8")
+    records = [rich_markdown._toon_codec().decode(body)["checked-equation"]
+               for body in re.findall(r"^```toon\n(.*?)^```$", original, re.M | re.S)]
+    assert len(records) == 21
+    for record in records:
+        tokens, symbols, cases = rich_markdown._equation_review(record)
+        assert tokens and cases
+        if symbols:
+            assert len(cases) >= 2
+    html = rich_markdown.render_fragment(original, build_time={})
+    assert html.count('data-equation-review="verified"') == 21
+    assert html.count('data-example="true"') == 31
+    assert 'data-equation-review="rejected"' not in html
+    assert 'line-through' in html
+
+    class Visible(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.closed = 0
+            self.text = []
+        def handle_starttag(self, tag, attributes):
+            if tag == "details":
+                attrs = dict(attributes)
+                assert attrs.get("data-example") == "true"
+                assert "open" not in attrs
+                self.closed += 1
+        def handle_endtag(self, tag):
+            if tag == "details":
+                self.closed -= 1
+        def handle_data(self, text):
+            if not self.closed:
+                self.text.append(text)
+    visible = Visible()
+    visible.feed(html)
+    shown = "".join(visible.text)
+    assert "273.15" in shown
+    assert "25 ℃" not in shown and "298.15" not in shown and "7200" not in shown
+    assert "室温を25 ℃と仮定する。" in html
+    assert '<mi class="eq-symbol eq-symbol-0">T</mi>' in html
+    assert '<span class="eq-symbol eq-symbol-0">T</span>' in html
+    assert '一般証明ではない' in html and 'data-equation-scope="substitution"' in html
+
+    temperature = next(r for r in records if r["title"] == "セルシウス温度から熱力学温度へ")
+    delta = next(r for r in records if r["title"] == "温度差の換算")
+    assert [x["values"] for x in temperature["examples"]] == [
+        {"T":"298.15","t":"25"}, {"T":"273.15","t":"0"}, {"T":"0","t":"-273.15"}]
+    assert delta["examples"][0]["values"] == {"D":"1","d":"1"}
+    assert "25 ℃" in rich_markdown.render_terminal(original, color=False)
+
+    def bad(change, template=temperature):
+        value = deepcopy(template)
+        change(value)
+        manuscript = rich_markdown.toon_fence("checked-equation", value)
+        output = rich_markdown.render_fragment(manuscript, build_time={})
+        assert 'data-equation-review="rejected"' in output
+        assert "<math" not in output and 'data-example="true"' not in output
+        assert "非表示" in rich_markdown.render_terminal(manuscript, color=False)
+    for change in (
+        lambda r:r.update(equation="T/K=t+273.14"),
+        lambda r:r.update(equation="T/K=t+273.15=298.15"),
+        lambda r:r["examples"][0]["values"].update(T="298.14"),
+        lambda r:r["examples"][0]["values"].update(T="-1",t="-274.15"),  # equality holds but below absolute zero
+        lambda r:r["examples"][0].update(premise=""),
+        lambda r:r["examples"][0]["values"].pop("t"),
+        lambda r:r["examples"].__setitem__(1,deepcopy(r["examples"][0])),
+        lambda r:r["symbols"][0].update(unit="s"),
+        lambda r:r.update(source="javascript:alert(1)"),
+        lambda r:r.update(equation="T/K=q+273.15"),
+        lambda r:r.update(equation="T/K=t+273.15", examples=[]),
+    ):
+        bad(change)
+    # Even an exact identity is refused if the presentation changes a
+    # digit or interprets e-notation as a variable.
+    fixed = next(r for r in records if not r["symbols"])
+    for expr in ("0.10000000000000000001=0.10000000000000000001", "1e-5=0.00001", "1*m=1*s", "1=2"):
+        bad(lambda r,e=expr:r.update(equation=e),fixed)

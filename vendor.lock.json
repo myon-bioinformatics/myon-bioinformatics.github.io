@@ -670,7 +670,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "15a77a7cebe82ff3a844de44f424bfdde725f640",
+      "commit": "9d0c8a329213ed4f976a0a84809453fd7664fec4",
       "source": "research/unitcalc/units-in-use.toon",
       "destination": "vendor/units-in-use.toon",
       "blob_sha": "6284c9b5af317950c748b331240085f4313ec0ee",

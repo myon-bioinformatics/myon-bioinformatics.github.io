@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import filecmp
+import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -60,7 +61,17 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     _run(["git", "commit", "-m", "chore: refresh repos API"], cwd=ROOT)
     token = os.environ["GITHUB_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
-    _run(["git", "push", f"https://x-access-token:{token}@github.com/{repo}.git", "HEAD:main"], cwd=ROOT)
+    url = f"https://github.com/{repo}.git"
+    # Git receives the scoped authorization header only in its process environment:
+    # never put a token (including its encoded form) in argv or persistent Git config.
+    env = os.environ.copy()
+    env.pop("GITHUB_TOKEN", None)
+    index = int(env.get("GIT_CONFIG_COUNT", "0"))
+    env[f"GIT_CONFIG_KEY_{index}"] = f"http.{url}.extraheader"
+    env[f"GIT_CONFIG_VALUE_{index}"] = "Authorization: Basic " + base64.b64encode(
+        f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+    env["GIT_CONFIG_COUNT"] = str(index + 1)
+    _run(["git", "push", url, "HEAD:main"], cwd=ROOT, env=env)
     target_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     _append_file("GITHUB_OUTPUT", f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
     return 0
@@ -162,7 +173,7 @@ def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
 
 def _dirs_equal(a: Path, b: Path) -> bool:
     cmp = filecmp.dircmp(a, b)
-    if cmp.left_only or cmp.right_only or cmp.common_funny:
+    if cmp.left_only or cmp.right_only or cmp.common_funny or cmp.funny_files:
         return False
     # filecmp defaults to shallow metadata comparison and caches matching stats.
     if any((a / name).read_bytes() != (b / name).read_bytes() for name in cmp.common_files):
@@ -227,12 +238,27 @@ def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_serve(args: argparse.Namespace) -> int:
-    log = Path("/tmp/github-io-pages-http.log").open("w", encoding="utf-8")
-    subprocess.Popen(
-        [sys.executable, "-m", "http.server", str(args.port), "--directory", str(args.site)],
-        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-    )
-    _wait_for_site(f"http://127.0.0.1:{args.port}/index.html")
+    """Serve across the following Actions steps; the runner owns successful job-end cleanup."""
+    path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "github-io-pages-http.log"
+    with path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "http.server", str(args.port), "--directory", str(args.site)],
+            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        )
+    try:
+        _wait_for_site(f"http://127.0.0.1:{args.port}/index.html")
+        if process.poll() is not None:
+            raise RuntimeError("Pages HTTP server exited during startup")
+    except BaseException:
+        # A failed startup must not leave our child running, or mistake another server for it.
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        raise
     return 0
 
 
@@ -256,23 +282,36 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     if "chromium" in browsers:
         workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", *workers, "-k", selection])
     return 0
 
 
+# One fixed test-model contract for the CI cache and the browser fixture.
+STORIES = 'https://huggingface.co/ggml-org/models-moved/resolve/96f460f9c1e2ca43d0adc1c682b832525a2c0ea3/tinyllamas/stories260K.gguf'
+STORIES_BYTES = 1_185_376
+STORIES_SHA256 = '270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d'
+
+
+def verify_chat_story_fixture(data: bytes, *, expected_bytes: int, expected_sha256: str) -> bytes:
+    if len(data) != expected_bytes or hashlib.sha256(data).hexdigest() != expected_sha256:
+        raise ValueError("stories260K.gguf test fixture size or SHA-256 mismatch")
+    return data
+
+
 def cmd_chat_model(args: argparse.Namespace) -> int:
-    """🤖 /ask's stand-in model in CI: its address (tests/test_site.py STORIES, one fixed revision) is this step's url output, the
-    Actions cache key; with --fetch PATH it is downloaded there (a cache miss), tried five times."""
-    url = re.search(r"^STORIES = '([^']+)'", (ROOT / "tests/test_site.py").read_text(encoding="utf-8"), re.M)[1]
+    """🤖 /ask's stand-in model in CI: the fixed address is the cache key; a cache miss is checked before writing."""
+    url = STORIES
     _append_file("GITHUB_OUTPUT", f"url={url}\n")
     if args.fetch:
         args.fetch.parent.mkdir(parents=True, exist_ok=True)
         for attempt in range(5):
             try:
                 with urllib.request.urlopen(url, timeout=60) as response:
-                    args.fetch.write_bytes(response.read())
+                    data = response.read(STORIES_BYTES + 1)
+                args.fetch.write_bytes(verify_chat_story_fixture(data, expected_bytes=STORIES_BYTES,
+                                                                expected_sha256=STORIES_SHA256))
                 break
             except OSError:
                 if attempt == 4:

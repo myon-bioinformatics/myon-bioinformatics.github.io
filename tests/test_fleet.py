@@ -459,25 +459,28 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-n", "2",
-                  "-k", "takes_the_clipboard and not chromium or (tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or line_chart_time or spectral_readouts or video_archify or pocket_lab or switching_tools)"
                         " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
         ]
 
 
 def test_chat_model_names_the_pinned_stand_in_and_fetches_it_on_a_miss(tmp_path, monkeypatch):
-    """🤖 The Actions cache key is tests/test_site.py's STORIES (one fixed revision); --fetch writes what it downloads, retrying."""
+    """🤖 The Actions cache key and browser fixture share the same fixed revision; --fetch checks bytes and retries acquisition."""
     import argparse
     from unittest.mock import MagicMock, patch
     from scripts import ci_checks
 
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    url = re.search(r"^STORIES = '([^']+)'", (ROOT / "tests/test_site.py").read_text(encoding="utf-8"), re.M)[1]
+    url = ci_checks.STORIES
     assert re.fullmatch(r"https://huggingface\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+\.gguf", url)
     assert ci_checks.cmd_chat_model(argparse.Namespace(fetch=None)) == 0
     assert output.read_text() == f"url={url}\n"
     answer = MagicMock()
     answer.__enter__.return_value.read.return_value = b"GGUF"
+    import hashlib
+    monkeypatch.setattr(ci_checks, "STORIES_BYTES", 4)
+    monkeypatch.setattr(ci_checks, "STORIES_SHA256", hashlib.sha256(b"GGUF").hexdigest())
     with patch("urllib.request.urlopen", side_effect=[OSError("reset"), answer]) as fetch, patch("time.sleep"):
         assert ci_checks.cmd_chat_model(argparse.Namespace(fetch=tmp_path / "mirror/model.gguf")) == 0
     assert fetch.call_count == 2 and fetch.call_args.args[0] == url
