@@ -2954,7 +2954,7 @@ def said(data, key, tool):
 def app_words(text, tool):
     """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words:`` (``name: text``) with, when there,
     ``en:`` (the same names in English, handed on as ``<name>_en``) and ``abbr:`` (a term the page marks up with what it stands
-    for); its other keys are the app's (``app_data``). A word left out raises where it is used."""
+    for); its other keys are the app's (``app_data``). A word left out raises where it is used, except ``noscript``, said here for every app."""
     title = re.match(r"# (.+)\n", text)
     data = app_data(text, tool)
     if not title:
@@ -2963,7 +2963,7 @@ def app_words(text, tool):
     english = said(data, "en", tool) if "en" in data else {}
     if set(english) - set(words) or any(name + "_en" in words for name in english):
         raise ValueError(f"🧰 app: {tool} says in en: only what words: names")
-    return title[1].strip(), {**words, **{name + "_en": text for name, text in english.items()}}, said(data, "abbr", tool) if "abbr" in data else {}
+    return title[1].strip(), {"noscript": "この工房には JavaScript が必要です。", **words, **{name + "_en": text for name, text in english.items()}}, said(data, "abbr", tool) if "abbr" in data else {}
 
 
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")

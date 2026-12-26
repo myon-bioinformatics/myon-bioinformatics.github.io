@@ -1,7 +1,7 @@
 """🪄 Simulations that run in the page, made from MAKIMONO's browser modules (Plotly, numpy-ts, gifenc, Tone).
 
 The manuscript (docs/site.md#simulation, its ``app: simulation`` fence) holds what each one is called, what it shows and the
-numbers it starts from (``sims`` and ``params``) and the actual experiment selection (``categories``); each engine below is pure (``compute`` the frames once, then ``figure`` /
+numbers it starts from (``sims`` and ``params``) and, once per experiment, its field and its line (``library``); each engine below is pure (``compute`` the frames once, then ``figure`` /
 ``pixels`` / ``sound`` for one frame), so Node runs it without a browser. The page loads only the modules a simulation uses.
 """
 import html
@@ -421,7 +421,7 @@ async function show(card, state) {
     if (disposed) return;
     // 📐 Every figure's base: its engine's name keeps the zoom across frames (uirevision), and the lab's margin unless it sets one (🪐 orbit's 3D scene).
     const figure = engine.figure(result, t, p);
-    figure.layout = {uirevision: card.dataset.engine, margin: {l: 48, r: 16, t: 16, b: 40}, ...figure.layout};
+    figure.layout = {uirevision: card.dataset.sim, margin: {l: 48, r: 16, t: 16, b: 40}, ...figure.layout};
     await plotly.renderFigure(view, figure, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
     // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it
     for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
@@ -448,7 +448,7 @@ async function gif(card, state, link) {
   link.hidden = false;
 }
 async function run(card) {
-  const engine = engines[card.dataset.engine], status = card.querySelector("[role=status]");
+  const engine = engines[card.dataset.sim], status = card.querySelector("[role=status]");
   const range = card.querySelector("[data-t]"), save = card.querySelector("[data-gif]");
   status.textContent = words.running;
   try {
@@ -503,50 +503,34 @@ def _rich():
 
 
 def lab(text=None, rich=None):
-    """🪄 The manuscript's simulations: its ``sims`` rows, each with its ``params`` rows, and the app's words."""
+    """🪄 The manuscript's simulations: its ``sims`` rows (the id is the engine), each with its ``library`` line and ``params`` rows, and the app's words."""
     rich = rich or _rich()
     text = rich["read"](SOURCE) if text is None else text
     title, words, _ = rich["app_words"](text, TOOL)
     data = rich["app_data"](text, TOOL)
-    sims = [{**sim, "params": [row for row in data.get("params", []) if row["sim"] == sim["id"]]}
-            for sim in data.get("sims", [])]
-    unknown = [sim["engine"] for sim in sims if sim["engine"] not in ENGINES]
+    sims = [{**sim, "text": next((row["note"] for row in data["library"] if row["case"] == sim["id"]), ""),
+             "params": [row for row in data.get("params", []) if row["sim"] == sim["id"]]} for sim in data.get("sims", [])]
+    unknown = [sim["id"] for sim in sims if sim["id"] not in ENGINES]
     if unknown or len({sim["id"] for sim in sims}) != len(sims):
         raise ValueError(f"🪄 app: {TOOL} names known engines, each sim once: {unknown}")
     return title, words, sims
 
 
 def category_rows(data, options):
-    """Resolve an authored partition of existing case IDs to their canonical option labels.
+    """The ``categories`` (id: label), each with its ``library`` rows' cases under their canonical option labels.
 
-    Cases are declared by the app's sims or the existing library, never by the category picker.
-    A stale, missing or repeated assignment fails at build time instead of hiding an experiment.
-    """
-    import re
-
-    labels = dict(options)
-    rows = data.get("categories")
-    if not isinstance(rows, list) or not rows or len(labels) != len(options):
-        raise ValueError("🪄 categories must partition the existing unique experiment IDs")
-    slug = lambda value: isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]*", value)
-    seen, members, resolved = set(), set(), []
-    for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"id", "label", "members"}
-                or not slug(row["id"]) or row["id"] in seen
-                or not isinstance(row["label"], str) or not row["label"].strip()
-                or not isinstance(row["members"], str) or not row["members"].split()):
-            raise ValueError(f"🪄 invalid category: {row!r}")
-        choices = []
-        for key in row["members"].split():
-            if not slug(key) or key not in labels or key in members:
-                raise ValueError(f"🪄 unknown or duplicate experiment in categories: {key!r}")
-            members.add(key)
-            choices.append((key, labels[key]))
-        seen.add(row["id"])
-        resolved.append((row["id"], row["label"], tuple(choices)))
-    if members != set(labels):
-        raise ValueError(f"🪄 missing experiments in categories: {sorted(set(labels) - members)}")
-    return tuple(resolved)
+    Cases are declared by the app's sims or the existing library, never here: a stale, missing or repeated case, or a field
+    no case names, fails at build time instead of hiding an experiment."""
+    labels, names, rows = dict(options), data.get("categories"), data.get("library")
+    if not isinstance(names, dict) or not isinstance(rows, list) or len(labels) != len(options):
+        raise ValueError("🪄 categories (id: label) and library rows must cover the existing unique experiment IDs")
+    cases = [row["case"] for row in rows]
+    if len(set(cases)) != len(cases) or set(cases) != set(labels):
+        raise ValueError(f"🪄 unknown, missing or duplicate experiments in library: {sorted(set(cases) ^ set(labels))}")
+    if {row["category"] for row in rows} != set(names) or not all(isinstance(text, str) and text for text in names.values()):
+        raise ValueError(f"🪄 unknown or empty category: {sorted(names)}")
+    return tuple((key, label, tuple((row["case"], labels[row["case"]]) for row in rows if row["category"] == key))
+                 for key, label in names.items())
 
 
 def quiz_payload(rich):
@@ -629,7 +613,7 @@ def case_options(sims, rich, text):
 
 
 def project_graded_categories(written, graded):
-    """Only stage_gradation calls this on a derived manuscript. Validate the original before projecting its categories."""
+    """Only stage_gradation calls this on a derived manuscript. Validate the original before projecting its library."""
     rich = _rich()
     data = rich["app_data"](written, TOOL)
     _, _, sims = lab(written, rich)
@@ -638,21 +622,16 @@ def project_graded_categories(written, graded):
     options = case_options(graded_sims, rich, graded)
     keep = dict(options)
     current = rich["app_data"](graded, TOOL)
-    projected = [dict(row, members=" ".join(key for key in row["members"].split() if key in keep)) for row in data["categories"]]
-    projected = [row for row in projected if row["members"]]
-    if projected == current["categories"]:
+    rows = [row for row in data["library"] if row["case"] in keep]
+    if rows == current["library"]:
         category_rows(current, options)
         return graded
-    current["categories"] = projected
+    fields = {row["category"] for row in rows}
+    current.update(library=rows, categories={key: label for key, label in data["categories"].items() if key in fields})
     category_rows(current, options)
     fence, = rich["_app_fences"](graded, TOOL)
     body = "```toon\napp: simulation\n" + rich["_toon"]().dump_toon(current).rstrip() + "\n```\n"
     return graded.replace(fence[0], body, 1)
-
-
-# The workshop owns only its closed vocabulary, not the preset validation, CSS or controller.
-DESIGN_VOCABULARY = dict(regions=("conditions", "observation"), movable=("conditions",),
-                         variables=("--ui-pocket-space", "--ui-pocket-card"))
 
 
 def _navigator(ui, categories, words, selected):
@@ -675,7 +654,7 @@ def _navigator(ui, categories, words, selected):
 
 def _card(ui, sim, words, shown=True):
     esc = lambda value: html.escape(str(value), quote=True)
-    uses = ENGINES[sim["engine"]]["uses"]
+    uses = ENGINES[sim["id"]]["uses"]
     inputs = "".join(f'<label><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span><input class="ui-input" type="number" data-param="{esc(row["name"])}" '
                      f'value="{esc(row["value"])}" min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}"></label>'
                      for row in sim["params"])
@@ -684,7 +663,7 @@ def _card(ui, sim, words, shown=True):
             f'<div class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></div>')
     extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
              if canvas else "") + (f'<button type="button" class="ui-button" data-play{ui.design_label_attrs(words["play"])}>{esc(words["play"])}</button>' if "tone" in uses else "")
-    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}" '
+    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" '
             f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
             f'<h2{ui.design_label_attrs(sim["title"])}>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
@@ -714,13 +693,11 @@ def pocket_panel(ui):
     options = case_options(sims, rich, text)
     data = rich["app_data"](text, TOOL)
     groups = category_rows(data, options)
-    designs = rich["app_designs"](ui, text, TOOL)
-    design = ui.validate_design_presets(designs, **DESIGN_VOCABULARY)
-    design_options = tuple((row["id"], row["label"]) for row in design["presets"])
-    design_picker = ('<p data-ui-design-local>' + ui.draft_select(design_options, key="portfolio-simulation-design",
-                       id="simulation-design-choice", label=words["design"], selected=design["default"]) + '</p>')
-    library = data.get("library")   # 🔰 the app fence's first library row is the experiment the page opens on
-    selected = str(library[0]["case"]) if library else options[0][0]
+    design = rich["app_design"](ui, text, TOOL, rich["app_layout"](text, TOOL, "workspace")["workspace"], movable=("conditions",),
+                                variables=("--ui-pocket-space", "--ui-pocket-card"))
+    chooser = design["chooser"].replace('data-ui-draft="', 'data-ui-draft="portfolio-', 1)   # 💾 the name visitors' saved choice is under
+    library = data["library"]   # 🔰 the app fence's first library row is the experiment the page opens on
+    selected = str(library[0]["case"])
     if selected not in {sim["id"] for sim in sims}:
         raise ValueError(f"🪄 the opened experiment {selected} is one of the cards")
     picker = rich["library_picker"](ui, options, id="simulation-case", library=library)
@@ -735,15 +712,14 @@ def pocket_panel(ui):
             f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
             f'<div data-quiz-mount>{part["html"]}</div>'
             f'<p>{html.escape(words["quiz_notes"])}</p></section>')
-    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
+    body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{chooser}</div>{navigator}'   # one h1 (#620); picker then the shared control row
             '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
             + "".join(_card(ui, sim, words, shown=sim["id"] == selected) for sim in sims)
             + f'</div>{quiz}<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
-    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design},
+    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design["data"]},
                                    consts={"engines": entry["JSExpr"](engines_source())})
-    chrome = ui.chrome_rows_script({"settings": [{"label": words["design"], "key": "simulation-design",
-                                                  "options": [{"value": key, "label": label} for key, label in design_options]}]})
+    chrome = ui.chrome_rows_script({"settings": design["settings"]})
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
-                              css=ui.bundled_css() + CSS + ui.design_presets_css(designs, **DESIGN_VOCABULARY) + rich["LIBRARY_PICKER_CSS"])
+                              css=ui.bundled_css() + CSS + design["css"] + rich["LIBRARY_PICKER_CSS"])
     page = ui.add_part(page, {"css": part["css"], "js": part["js"]})
     return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})

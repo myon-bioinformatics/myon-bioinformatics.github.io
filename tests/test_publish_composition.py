@@ -1,6 +1,7 @@
 """The music mount needs the listen panel alone; no other tool's page is read or changed."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -270,3 +271,40 @@ class CompositionWordsTests(unittest.TestCase):
             self.assertEqual(music._said("song_voice_of", name='Piano'), escape('Piano: ' + text, quote=True))
             self.assertEqual(music._said("song_syntax_notes", inline_code=True),
                              '<code translate="no">C4 &amp; &quot;note&quot;</code> &lt;tag&gt;')
+
+
+class AoiFormulaTests(unittest.TestCase):
+    """📐 The studio's Hz and seconds against Aoi's unitcalc (vendor/unitcalc.py: exact fractions with units), not a second calculator:
+    a pitch, a note value or a cochlea band the page uses that leaves its formula fails here."""
+
+    def same(self, value, expression):
+        from fractions import Fraction
+        from scripts.cli_support import rich_markdown
+        told = rich_markdown._equation_unitcalc().answer(expression)
+        self.assertTrue(told["ok"], told)
+        exact = Fraction(told["mid"])
+        self.assertLessEqual(abs(Fraction(value) - exact), abs(exact) / 10 ** 12 + Fraction(told["rad"]), expression)
+
+    def test_every_keypad_note_and_the_listening_chord_are_equal_tempered(self):
+        signal, listen = music._signal(), load_module("portfolio_listen_lab", "scripts/listen_lab.py")
+        for octave in range(1, 7):
+            for step, name in enumerate(music.OCTAVE):
+                self.same(signal.note_frequency(f"{name}{octave}"), f"440 Hz * 2^(({12 * (octave + 1) + step} - 69)/12) -> Hz")
+        for hz, step in zip(listen.CHORD_HZ, (0, 4, 7), strict=True):
+            self.same(hz, f"{listen.SINE_HZ} Hz * 2^({step}/12) -> Hz")
+
+    def test_a_note_mark_lasts_its_value_at_the_songs_tempo(self):
+        for row in music.DATA["notes"]:
+            length = music._signal().note_plan("C4" + row["mark"], bpm=music.song()["bpm"])[0]["duration_us"]
+            self.same(length, f"60 s / {music.song()['bpm']} * 4 / {row['value']} -> us")
+
+    def test_the_cochlea_bands_are_evenly_spaced_on_the_erb_scale(self):
+        """👂 Glasberg & Moore: equal ERB-rate steps make 1 + 0.00437 f a geometric row, which unitcalc's roots can say (it has no log)."""
+        count, low, high = map(int, re.search(r"(\d+) ERB 帯域: (\d+)–(\d+) Hz", music.WORDS["song_cochlea_about"]).groups())
+        js = music.audition_js("https://runtime.example/pyodide/")
+        self.assertIn(f"kwargs: {{rate, channels: {count}, low_hz: {low}, high_hz: {high}}}", js)          # 🐍 what the page asks SSIS for
+        for band in music._signal().cochlear_bands(rate=8000, channels=count, low_hz=low, high_hz=high):
+            part = f"{band['channel']}/{count - 1}"
+            ratio = f"((1 + 0.00437*{low})^(1 - {part}) * (1 + 0.00437*{high})^({part}))"
+            self.same(band["center_hz"], f"({ratio} - 1) / (0.00437/Hz) -> Hz")
+            self.same(band["bandwidth_hz"], f"24.7 Hz * {ratio} -> Hz")

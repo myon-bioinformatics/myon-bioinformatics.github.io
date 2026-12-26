@@ -58,6 +58,106 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
             assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2, name
 
 
+def _aoi(expression, **given):
+    """📐 Aoi's own answer (the pinned ``vendor/unitcalc.py``), in the unit after ``->``: a wrong unit is refused there."""
+    from fractions import Fraction
+    answer = rich_markdown._equation_unitcalc().answer(expression.format_map(given))
+    assert answer["ok"], (expression, answer)
+    return float(Fraction(answer["mid"]))
+
+
+def _as_shown(shown, value):
+    """Whether ``shown`` is ``value`` to the last digit written."""
+    return abs(float(shown) - value) <= .5 * 10 ** -len(str(shown).partition(".")[2]) + 1e-9
+
+
+def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> None:
+    """🧮 The notes' printed values and plotted points against Aoi's unit calculation. ``{name}`` is the note's own 条件 cell,
+    ``{x}`` a plotted point's x, ``{e}`` Napier's number (Aoi has no exponential, so e^(-t/τ) is a rational power of it)."""
+    e = "2.718281828459045"
+    half = "pi*sqrt(({質量 m (各)})/({ばね定数 k}))"                                       # half a period
+    ratio = "sqrt(3)*sqrt(1-4*({重力加速度 g})*({半径 R})/(%s)^2)"
+    power, loss = "1000 W", "(1000 W/({v} V))^2*2 Ω"
+    notes = {
+        "stacked-spring": ({
+            "| 単振動周期 T | ": f"2*{half} -> s", "| 分離初速 $v_sep$ | ": f"({{重力加速度 g}})*{half} -> m/s",
+            # pressed by d, the pair passes the natural length at v_sep: ½kd² = 2mgd + ½(2m)v_sep²
+            "| 必要縮み量 d | ": "2*({質量 m (各)})*({重力加速度 g})/({ばね定数 k})*(1+sqrt(1+pi^2/2)) -> m",
+        }, f"({{重力加速度 g}})*({half}*({{x}} s)-({{x}} s)^2/2) -> m", 5),                 # the first of the two flights
+        "semicircular-rail": ({
+            "| 下端飛距離 $x_B$ | ": "({初速 v₀})*sqrt(2*({半径 R})/({重力加速度 g})) -> m",
+            "| 上端飛距離 $x_T$ | ": "sqrt(({初速 v₀})^2-4*({重力加速度 g})*({半径 R}))*sqrt(6*({半径 R})/({重力加速度 g})) -> m",
+            "| 飛距離比 $x_T / x_B$ | ": ratio % "{初速 v₀}", "√3 ≈ ": "sqrt(3)",
+            "√5gR ≈ ": "sqrt(5*({重力加速度 g})*({半径 R})) -> m/s"}, ratio % "{x} m/s", None),
+        "bottleneck-queue": ({"| 滞留台数 | ": "({流入車両}-{ボトルネック通過上限})*14 s",
+                              "| 通過率 | ": "100*({ボトルネック通過上限})/({流入車両})"}, "({流入車両}-{ボトルネック通過上限})*({x} s)", None),
+        "fluidized-filter": ({"| 硝化効率 | ": "100*7.36/10"}, "7.36*{x}", None),
+        "nephron-filtration": ({"残りは": "180 L*(1-99/100) -> L"}, None, None),
+        "first-order-relaxation": ({"1/e ≈ ": f"100/{e}", "倍で、約 ": f"100 µC/{e} -> µC", "約 36.8・": f"100 µC*{e}^(-1/2) -> µC",
+                                    "・60.7・": f"100 µC*{e}^(-1/4) -> µC"}, None, None),
+        "ac-transmission": ({f"| {v} V（{k}倍） | {before}": expression.replace("{v}", str(v))
+                             for v, k, amps, lost in ((100, 1, 10, 200), (1000, 10, 1, 2))
+                             for before, expression in (("", "1000 W/({v} V) -> A"), (f"{amps} A | ", f"{loss} -> W"),
+                                                        (f"{amps} A | {lost} W | ", f"{power}-{loss} -> W"))}, None, None),
+    }
+    for note, (printed, curve, count) in notes.items():
+        text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
+        cells = {name: value.replace(" 台", "") for name, value in re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", text, re.M)}
+        for before, expression in printed.items():
+            shown = re.search(re.escape(before) + r"(\d+(?:\.\d+)?)", text)
+            assert shown and _as_shown(shown[1], _aoi(expression, **cells)), (note, before)
+        if curve:
+            chart, = rich_markdown.toon_values(text, "series")
+            for x, y in list(zip(chart["x"], chart["y"], strict=True))[:count]:
+                digits = max(len(str(value).partition(".")[2]) for value in chart["y"])
+                assert _as_shown(f"{y:.{digits}f}", _aoi(curve, x=x, **cells)), (note, x)
+    # 🕰️ the pendulum's table: cos θ is √3/2 at 30° and √2/2 at 45° (θ₀ = 90°), each cell a multiple of m v₀
+    text = (ROOT / "docs/pendulum-wall.md").read_text(encoding="utf-8")
+    for angle, cosine in (("30", "(sqrt(3)/2)"), ("45", "(sqrt(2)/2)")):
+        row, = re.findall(rf"^\| θ = {angle}° \| (.+) \|$", text, re.M)
+        written = [re.sub(r"√(\d)", r"*sqrt(\1)", cell.removesuffix(" m v₀")).replace("/*", "/") for cell in row.split(" | ")]
+        expected = [f"1/(2*{cosine}*{cosine})", f"2/{cosine}", f"2*sqrt(1-{cosine}^2)/{cosine}"]
+        assert [_aoi(cell) for cell in written] == pytest.approx([_aoi(expression) for expression in expected], abs=1e-12), angle
+    # 💧 mixing with τ = 3, and the same curve three later (all delayed) or half of each
+    chart, = (fence for fence in rich_markdown.TOON_FENCE.findall((ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8"))
+              if "multi-series" in fence)
+    mixed, halved, delayed = (series["y"] for series in rich_markdown._toon().parse_toon(chart)["multi-series"]["series"])
+    assert all(_as_shown(f"{y:.3f}", _aoi(f"100*(1-{e}^(-{t}/3))")) for t, y in enumerate(mixed))
+    assert delayed == [0, 0, 0, *mixed[:-3]] and halved == pytest.approx([(a + b) / 2 for a, b in zip(mixed, delayed)], abs=1e-3)
+    # 🔋 Nernst's RT/2F is a voltage (F = N_A·e), 📏 ℓθ″ and gθ - a are both accelerations
+    assert _aoi("R_gas*298.15 K/(2*N_A*1.602176634e-19 C) -> mV") == pytest.approx(12.8463, abs=1e-4)
+    _aoi("1 m*1 rad/s^2 - (9.8 m/s^2*1 rad - 1 m/s^2) -> m/s^2")
+
+
+def test_simulation_engines_hold_the_physics_aoi_calculates() -> None:
+    """🪄 The engines the page runs, in Node, at numbers drawn inside the manuscript's own limits: the beat rate |f1 - f2| and its
+    period, the 4Dt line, and the three stars' first energy, each as Aoi calculates it; the heat step stays in its stable range."""
+    import json
+    import random
+    import shutil
+    import subprocess
+
+    from scripts import pocket_lab as lab
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    rows = {(row["sim"], row["name"]): row for row in rich_markdown.app_data(SITE_READ(lab.SOURCE), lab.TOOL)["params"]}
+    draw = lambda sim: {name: random.choice([row["value"], round(random.uniform(row["min"], row["max"]), 3)])
+                        for (of, name), row in rows.items() if of == sim}
+    cases = {"beat": draw("beat"), "brown": draw("brown"),
+             "orbit": {**draw("orbit"), "speed": 1, "tilt": 0, "mass3": 1, "substeps": 1}}
+    script = ("const engines = " + lab.engines_source() + ";const p = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));"
+              "const beat = engines.beat.compute(p.beat), brown = engines.brown.compute(p.brown), orbit = engines.orbit.compute(p.orbit);"
+              "const last = brown.frames - 1;console.log(JSON.stringify({beat: beat.df, line: engines.brown.figure(brown, last).data[2].y[1],"
+              "T: brown.T, energy: orbit.E[0], drift: Math.max(...orbit.E.map(e => Math.abs(e / orbit.E[0] - 1)))}));")
+    done = subprocess.run(["node", "-e", script], input=json.dumps(cases), text=True, capture_output=True, check=True)
+    got, beat, brown = json.loads(done.stdout), cases["beat"], cases["brown"]
+    assert got["beat"] == pytest.approx(_aoi("sqrt(({f1} Hz-{f2} Hz)^2) -> Hz", **beat), abs=1e-9), beat
+    assert got["line"] == pytest.approx(_aoi("4*{D} m^2/s*({T} s) -> m^2", D=brown["D"], T=got["T"]), rel=1e-9), brown
+    # side 1, G = M_star = 1: each star circles at v = 1; the pulls are softened by 0.05
+    assert got["energy"] == pytest.approx(_aoi("3*1/2-3/sqrt(1+0.05^2)"), abs=1e-9) and got["drift"] < 1e-3
+    assert rows["heat", "alpha"]["max"] == _aoi("1/(2*2)")                               # 🌡️ explicit 2-D diffusion: D·dt/dx² ≤ 1/4
+
+
 def test_time_is_moved_by_scrolling_not_by_buttons_on_the_page_and_in_the_terminal() -> None:
     """🎚️ The nephron note's time: one scroll strip per line chart and per stepped window, no radios; the
     terminal reads the chart as one exact table, a row per time."""
@@ -252,6 +352,83 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
         if name == "nursery-teacher-exam-formulas.md":
             assert "実際の職員配置や保育の判断には使わないでください" in html
 
+
+EXAM_NOTES = tuple(f"{name}-exam-formulas.md" for name in ("nursing", "pharmacist", "care-worker", "nursery-teacher", "civil-service"))
+# 📐 Formulas whose units do not balance by nature (a regression, or an index read without a unit), each by a piece only it has.
+EMPIRICAL = {
+    '/3600)': "Mosteller: cm·kg の平方根を m² と読む回帰式",
+    '/(72*"Scr"': "Cockcroft–Gault: 年齢・体重・血清値からの回帰式",
+    '"Scr"^(-1.094)': "日本人の推算 GFR: べき乗の回帰式",
+    '0.21 + 0.04*': "吸入酸素: 流量 1 L/min ごとに 4% を足す目安",
+    '1.6*"glucose"': "補正 Na: 血糖 100 mg/dL ごとに 1.6 mEq/L を足す目安",
+    '"BUN"*"mg/dL"/2.8': "浸透圧: 18 と 2.8 が mg/dL から mmol/L への換算を含む",
+    '"ショック指数"': "回/min と mmHg の比を単位なしで読む指数",
+    '"カウプ指数"': "g/cm² を 10 倍し単位なしで読む指数",
+    '"ローレル指数"': "kg/cm³ を 10⁷ 倍し単位なしで読む指数",
+}
+
+
+def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
+    """📐 Each formula of the five exam notes, read from its fence and handed to Aoi's unitcalc (no copy of a formula, no second
+    calculator). Numbers only: both sides are equal. With names in it: under random A×10^-N values both sides have one dimension,
+    and reading the numbers alone gives what reading them with their units gives (a doubled 1/100 or a missing 3.6 fails).
+    unitcalc has no log and no power by a name or a long decimal (e^(-k_e*t)): what stands inside is checked to be a plain
+    number, then the log stands as one more name and the power as a square."""
+    import random
+
+    uc, rng = rich_markdown._equation_unitcalc(), random.Random()
+    reg = uc.Reg()
+    for counted in ("錠", "滴", "回", "人", "円", "単位", "月"):
+        reg.add_dim(counted)
+    for unit, meaning in (("日", "1 d"), ("人時", "1 人 * 1 h"), ("Bq", "1 / (1 s)"), ("Osm", "1 mol")):
+        reg.define(unit, uc.evaluate(meaning, reg)[0], prefixable=unit == "Osm")
+    atom = r"(?:[mμk]?g|[md]?L|[ck]?m|h|min|s|日|月|m?mol|m?Eq|mOsm|mmHg|kcal|Bq|℃|%|仕事|人時|[錠滴回人円]|単位)"
+    unit = re.compile(rf"\(?[\d.]*{atom}\)?(?:²|⁻¹)?(?:[/·]\(?[\d.]*{atom}\)?²?)*\)?")
+    # a name with its index and charge: "HCO"_3^-, "Na"^+, V_d, t_(1/2)
+    name = re.compile(r'(?:"[^"]*"|(?<![A-Za-z])[A-Za-zελ](?![A-Za-z]))(?:_(?:"[^"]*"|\([^()]*\)|\w))?(?:\^[+-](?!\())?')
+
+    def written(text, values, *, units):
+        def one(match):
+            token = match[0].strip('"')
+            if match[0][0] == '"' and unit.fullmatch(token):
+                shown = re.sub(r"([\d.]+)([^\d./]+²?)", r"(\1*\2)", token).replace("℃", "K")   # a difference of temperatures
+                return f"(1*{re.sub('%|仕事', '1', shown)})" if units else "1"                # % and 仕事 only mark a number
+            return f"({values.setdefault(match[0], f'{rng.randint(1, 999)}e-{rng.randint(0, 6)}')})"
+        return name.sub(one, text)
+
+    seen, unbalanced, lacks = {"numbers": 0, "names": 0, "chemistry": 0}, set(), {"log": 0, "power": 0}
+    for note in EXAM_NOTES:
+        for line in re.findall(r"^```toon\n(.+)\n```$", (ROOT / "docs" / note).read_text(encoding="utf-8"), re.M):
+            formula = line.replace("~~", "")
+            if " = " not in formula:
+                seen["chemistry"] += 1                                       # H₂O, Na⁺: a formula of a substance, no equation
+                continue
+            values, empirical = {}, {piece for piece in EMPIRICAL if piece in formula}
+            while lacking := re.search(r'"log"\(|\^\(', formula):
+                start, opened = lacking.span()
+                end = next(i for i in range(opened + 1, len(formula) + 1) if formula[opened - 1:i].count("(") == formula[opened - 1:i].count(")"))
+                plain = uc.evaluate(written(formula[opened:end - 1], {}, units=True), reg)[0]
+                assert plain.d == uc.DIM0, (note, line)
+                kind = lacking[0].strip('"^(') or "power"
+                lacks[kind] += 1
+                formula = formula[:start] + (f'"log {lacks[kind]}"' if kind == "log" else "^2") + formula[end:]
+            left, right = formula.split(" = ")
+            for _ in range(3):
+                values.clear()
+                (left_u, right_u), (left_n, right_n) = ([written(side, values, units=units) for side in (left, right)] for units in (True, False))
+                if not values:
+                    assert uc.run(f"{left_u} = {right_u}", reg)[1]["equal"] is True, (note, line)
+                    break
+                try:
+                    balanced = uc.run(f"({right_u})*({left_n}) = ({left_u})*({right_n})", reg)[1]["equal"] is not False
+                except uc.CalcError as error:
+                    assert "🧭" in str(error) or "次元" in str(error), (note, line, str(error))   # units that differ, not a line unread
+                    balanced = False
+                assert balanced is not bool(empirical), (note, line)
+            seen["names" if values else "numbers"] += 1
+            unbalanced |= empirical
+    assert unbalanced == set(EMPIRICAL)                                      # an exception no note uses any more goes
+    assert seen == {"numbers": 22, "names": 202, "chemistry": 11} and lacks == {"log": 5, "power": 6}, (seen, lacks)
 
 
 def test_workshop_manual_mocks_are_readable_inert_explanations():

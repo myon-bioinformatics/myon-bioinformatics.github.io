@@ -4734,9 +4734,7 @@ places[8]{id,label,lat,lon}:
   kyoto-station,京都駅,34.985849,135.758767
   osaka-station,大阪駅,34.702485,135.495951
   hakata-station,博多駅,33.589728,130.420727
-tokyo:
-  link: この地点の地図URL・座標ピン留め
-  noscript: 座標の入力・ピン留めにはJavaScriptが必要です。
+tokyo: この地点の地図URL・座標ピン留め
 ```
 
 代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。範囲 URL は地図に見せる広さの指定で、地図の上に円や四角を描くものではありません。🗼 パラレル東京の各地点からも、その場所の座標でこの地図を開けます。
@@ -5038,7 +5036,6 @@ design[2]{id,label,labels,table-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   wide,表優先（文字・全幅）,words,8px
 words:
-  description: セルの数値・数式から表を作成しヒートマップをプレビュー。
   cells: 🧮 セル（数値・= で始まる式を直接書ける）
   data: データ入力と配色
   preview: ヒートマップ・統計
@@ -5128,7 +5125,6 @@ words:
   unknown: （表にない）
   booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
-  noscript: この計算には JavaScript が必要です。
 examples[10]{label,premise,expression,expect}:
   電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
   平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
@@ -5185,7 +5181,6 @@ design[3]{id,label,labels,model-gap,model-source}:
   editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
   inspection,観察優先（広いプレビュー・操作カード）,words,0.75rem,0.65fr
 words:
-  design: 画面デザイン
   preview: 立体プレビュー
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新
@@ -5203,7 +5198,6 @@ words:
   editable: TOON・JSON の編集・保存は引き続きできます。
   too_large: 256 KiB 以下の TOON または JSON を開いてください。
   toon_unavailable: TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
-  noscript: 3Dプレビューには JavaScript が必要です。
 ```
 
 ## ❓ 使い方
@@ -5378,8 +5372,6 @@ words:
   diagram_ready: 対話図を表示中です。Storyに切り替えると動画を書き出せます。
   story_busy: 処理中です。停止してから開いてください。
   preview: プレビューと再生
-  play: ▶ 再生
-  stop: ■ 停止
   export: 💾 WebM
   export_io: WebM を書き出す
   export_tip: タイムラインまたは表示中の Story を WebM にします
@@ -5394,11 +5386,9 @@ words:
   layer_done: 📄 仕上がり（プレビュー）
   layer_plan: 🧱 計画 JSON
   layer_tracks: 🎚 トラック要約
-  tracks: トラック
   add_tracks: ⋯ トラックを追加
   add_display: ＋ 表示
   add_speech: ＋ 読み上げ
-  display_track: 表示
   voice: 声
   voice_default: 端末の既定
   voice_unavailable: この端末にない声（既定で再生）
@@ -5423,10 +5413,8 @@ words:
   gif_io: GIF・画像を追加
   hold: 既定の長さ
   clips: 映像クリップ
-  noscript: ▶ と 💾 には JavaScript が必要です。
   captions: 表示
   timeline: 動画タイムライン
-  no_timeline: "タイムラインを表示できません: "
   empty: 読み上げか GIF／画像を入れてください。
   exporting: 💾 WebM を書き出し中…（字幕・注釈・読み上げ音声・効果音）
   playing: ▶ 再生中
@@ -5436,44 +5424,10 @@ words:
   cannot_play: "再生できません: "
   hold_of: {name} の表示時間（ms）
   start_of: {name} の開始（秒）
-  stopped: 停止しました。
   saved_plan: 🧾 video-plan.toon を書き出しました。
   saved_plan_json: 🧾 TOON を書けなかったので video-plan.json を書き出しました。
   restored: 計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
   unreadable_plan: 計画（TOON・JSON）を読めませんでした。
-en:
-  audio_exporting: Exporting audio-only WebM…
-  audio_saved: Saved audio-kobo.webm.
-  mp4_export: Export MP4
-  mp4_exporting: Exporting MP4…
-  mp4_saved: Saved video-kobo.mp4.
-  mp4_unavailable: MP4 is not available for this browser or timeline. Use WebM.
-  add_annotation: ＋ Annotation
-  annotation: Annotation
-  annotation_text: Text or emoji
-  annotation_box: Box
-  annotation_arrow: Pointer arrow
-  annotation_x: From left (%)
-  annotation_y: From top (%)
-  annotation_size: Width (%)
-  annotation_turn: Angle (°)
-  annotation_at: Start (s)
-  annotation_for: Duration (s)
-  annotation_gif: Annotated GIF
-  annotation_gif_done: Saved annotated GIF.
-  annotation_gif_limit: Shorten the timeline before exporting an annotated GIF.
-  annotation_gif_animated: Use the GIF maker below for animated GIF sources.
-  add_tracks: ⋯ Add tracks
-  add_display: ＋ Display
-  add_speech: ＋ Narration
-  display_track: Display
-  voice: Voice
-  voice_default: Device default
-  voice_unavailable: Voice unavailable here (uses default)
-  voice_remote: Browser remote service
-  remove_track: Remove track
-  extra_tracks_note: Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Narration is rendered as audio with the workshop voice. Annotations are extra timeline tracks.
-  preparing_speech: Rendering narration as audio…
 ```
 
 ## ❓ 使い方
@@ -5654,7 +5608,6 @@ words:
   experiments: 実験・解説
   conditions: ⚙️ 実験条件・パラメータ
   observation: 📊 観測結果
-  design: 画面デザイン
   run: ▶️ 計算
   running: 計算中…
   done: ✅ 計算しました。
@@ -5662,24 +5615,23 @@ words:
   time: ⏱️ 時刻
   gif: 💾 GIF
   play: 🔊 鳴らす
-  noscript: 動くシミュレーションには JavaScript が必要です。
   quiz: 📝 クイズ
   quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
   quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
-categories[7]{id,label,members}:
-  physics,🌊 物理・工学,heat orbit beat circuit-1 circuit-2 stacked-spring semicircular-rail inverted-pendulum pendulum-wall heat-pump ac-transmission
-  chemistry,🧪 化学,daniell-cell
-  health,🧬 生命・医療,circuit-0 nephron-filtration
-  earth,🌍 地球・環境,forest circuit-3 fluidized-filter
-  systems,🧠 情報・流れ,bottleneck-queue first-order-relaxation
-  probability,🎲 確率・統計,brown
-  study,📚 資格・学習,circuit-4 pharmacist-exam-formulas nursing-exam-formulas care-worker-exam-formulas nursery-teacher-exam-formulas civil-service-exam-formulas pharmacist-exam-quiz
-sims[5]{id,engine,title,text}:
-  heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう。淡い青が0℃・赤が初期温度で、時間を送っても範囲は固定。低温域の色の変化も見える。
-  orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
-  brown,brown,🎲 ブラウン運動,原点から散らばる粒のMSDが4Dtの直線に乗るかを見よう
-  forest,forest,🌲🔥 森林火災セルオートマトン,中央の火が木を伝って燃え広がり、成長と落雷で森が燃えては茂る波を見る
-  beat,beat,🔊 うなり,2つの音の差の回数だけ毎秒ふくらんではしぼむ音量の波を見る
+categories:
+  physics: 🌊 物理・工学
+  chemistry: 🧪 化学
+  health: 🧬 生命・医療
+  earth: 🌍 地球・環境
+  systems: 🧠 情報・流れ
+  probability: 🎲 確率・統計
+  study: 📚 資格・学習
+sims[5]{id,title}:
+  heat,🌡️ 金属板の熱拡散
+  orbit,🪐 三体の軌道
+  brown,🎲 ブラウン運動
+  forest,🌲🔥 森林火災セルオートマトン
+  beat,🔊 うなり
 params[26]{sim,name,label,value,min,max,step}:
   heat,n,🔲 格子数,32,16,64,8
   heat,alpha,💧 拡散数,0.2,0.01,0.25,0.01
@@ -5707,34 +5659,34 @@ params[26]{sim,name,label,value,min,max,step}:
   beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
   beat,window,🪟 窓(秒),0.5,0.05,2,0.05
   beat,frames,🎞️ コマ数,40,10,120,10
-library[27]{case,note}:
-  heat,熱が広がって縁から逃げる様子を色で見る
-  orbit,三体の軌道の乱れとエネルギー保存を3Dで見る
-  brown,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
-  forest,燃え広がりと森の再生がくり返す波をセルで見る
-  beat,2つの音の差で音量がふくらむうなりを聞いて見る
-  circuit-0,飲み薬の吸収と排泄で、血中の量の山を見る
-  circuit-1,崩壊の系列で、途中の核種が増えて減るのを見る
-  circuit-2,壁と窓を通る熱で、寒い部屋の温まり方を見る
-  circuit-3,大気・表層の海・深海の炭素の行き来を見る
-  circuit-4,槽と弁の回路を TOON で書く手順が分かる
-  stacked-spring,重ねた2物体が自然長で離れる条件を確かめる
-  semicircular-rail,2通りの水平投射の飛距離の比を比べる
-  inverted-pendulum,台車の加速だけで棒を立てて止める条件を見る
-  pendulum-wall,糸と剛体棒で、壁に当たる振り子を比べる
-  fluidized-filter,流動性ろ材とロールろ材のろ過を比べる
-  bottleneck-queue,上限を超えた分が滞留し、総量が保存されるのを見る
-  heat-pump,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
-  nephron-filtration,ろ過・再吸収・排出と流路の遅れを追う
-  pharmacist-exam-formulas,薬剤師国家試験の頻出の式を数式で読む（学習用）
-  nursing-exam-formulas,看護師国家試験の頻出の式を数式で読む（学習用）
-  care-worker-exam-formulas,介護福祉士試験の頻出の式を数式で読む（学習用）
-  nursery-teacher-exam-formulas,保育士試験の頻出の式を数式で読む（学習用）
-  civil-service-exam-formulas,数的処理の頻出の式を数式で読む（学習用）
-  first-order-relaxation,時定数 τ で、放電などの減り方の速さを比べる
-  daniell-cell,素焼き板の役割をイオンの保存で追う
-  ac-transmission,電圧を上げると送電の損失が減る理由が分かる
-  pharmacist-exam-quiz,解いて理解を確かめ、関連する解説へ移れる
+library[27]{case,category,note}:
+  heat,physics,熱が広がって縁から逃げる様子を色で見る
+  orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
+  beat,physics,2つの音の差で音量がふくらむうなりを聞いて見る
+  circuit-1,physics,崩壊の系列で、途中の核種が増えて減るのを見る
+  circuit-2,physics,壁と窓を通る熱で、寒い部屋の温まり方を見る
+  stacked-spring,physics,重ねた2物体が自然長で離れる条件を確かめる
+  semicircular-rail,physics,2通りの水平投射の飛距離の比を比べる
+  inverted-pendulum,physics,台車の加速だけで棒を立てて止める条件を見る
+  pendulum-wall,physics,糸と剛体棒で、壁に当たる振り子を比べる
+  heat-pump,physics,冷媒の4段階で室内の熱を外へ運ぶ仕組みが分かる
+  ac-transmission,physics,電圧を上げると送電の損失が減る理由が分かる
+  daniell-cell,chemistry,素焼き板の役割をイオンの保存で追う
+  circuit-0,health,飲み薬の吸収と排泄で、血中の量の山を見る
+  nephron-filtration,health,ろ過・再吸収・排出と流路の遅れを追う
+  forest,earth,燃え広がりと森の再生がくり返す波をセルで見る
+  circuit-3,earth,大気・表層の海・深海の炭素の行き来を見る
+  fluidized-filter,earth,流動性ろ材とロールろ材のろ過を比べる
+  bottleneck-queue,systems,上限を超えた分が滞留し、総量が保存されるのを見る
+  first-order-relaxation,systems,時定数 τ で、放電などの減り方の速さを比べる
+  brown,probability,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
+  circuit-4,study,槽と弁の回路を TOON で書く手順が分かる
+  pharmacist-exam-formulas,study,薬剤師国家試験の頻出の式を数式で読む（学習用）
+  nursing-exam-formulas,study,看護師国家試験の頻出の式を数式で読む（学習用）
+  care-worker-exam-formulas,study,介護福祉士試験の頻出の式を数式で読む（学習用）
+  nursery-teacher-exam-formulas,study,保育士試験の頻出の式を数式で読む（学習用）
+  civil-service-exam-formulas,study,数的処理の頻出の式を数式で読む（学習用）
+  pharmacist-exam-quiz,study,解いて理解を確かめ、関連する解説へ移れる
 ```
 
 ## 🫙 槽と🚰 弁の回路
@@ -5921,6 +5873,7 @@ gather:
 | ⏳ τ | 一次の指数減衰で、平衡値からの差が約 37% に減るまでの時間。小さいほど緩和が速い |
 | モデル進行座標・計算ステップ | 横軸は連続進行座標または更新回数。刻み幅が 0.5 なら座標 1 は 2 ステップ目。縦軸の単位は回路ごとに表示 |
 | コマ送り | 状態と移送の変化を、進行点ごとの文字の絵で追う |
+| 🌡️ 熱の色 | 淡い青が 0 ℃、赤が初期温度。時間を送っても色の範囲は同じなので、低い温度の変化も見える |
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
 | 👆 グラフ下の数値 | 横に送ると、横軸の値が同じ点を条件どうしで比べられる。「—」はその値で観測がない条件 |
 | 🧾 比較表 | 同じ計算ステップの観測値を条件ごとに並べる。総量の誤差欄は出口や移送途中も含めた回路全体の帳尻 |
@@ -6012,22 +5965,16 @@ words:
   no_silence: なし
   span: {start}–{end} フレーム（{from}–{to} s）
   and: 、
-  play: ▶ 再生
-  stop: ⏹ 停止
   spectrum: {id} のスペクトル（Hz と dB）
   open: 🎧 試聴する
   intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
-  noscript: ▶ の再生には JavaScript が必要です。
   missing: —（null）
   song_title: Tone.js で作曲する
   song_key: キー
   song_bpm: BPM
-  song_major: 長調（五度圏の順）
-  song_minor: 短調（平行調）
   song_order: 曲順
   song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
   song_example: 例：{text}
-  song_tracks: トラック
   song_add_track: トラックを追加
   song_remove_track: このトラックを削除
   song_remove_of: {name} を削除
@@ -6035,6 +5982,10 @@ words:
   song_track_added: トラックを追加しました。
   song_track_default: トラック {n}
   song_name_of: {name} の名前
+  studio_play: ▶ 再生
+  studio_stop: ■ 停止
+  studio_stopped: 停止しました。
+  studio_no_timeline: "タイムラインを表示できません: "
   studio_track_choose: トラック
   studio_appearance_color: 色
   studio_appearance_font: フォント
@@ -6064,11 +6015,6 @@ words:
   song_backspace: ⌫ 最後の音を消す
   song_octave: オクターブ
   song_unit: 音の長さ
-  song_whole: 全音符
-  song_half: 二分音符
-  song_quarter: 四分音符
-  song_eighth: 八分音符
-  song_sixteenth: 十六分音符
   song_stamp_title: 押した音をトラックに足す
   song_stamp: ✍️ 入力
   song_pc_title: PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
@@ -6081,14 +6027,6 @@ words:
   song_syntax_heading: ✍️ トラック記法
   song_syntax_notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
   song_syntax_more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
-  song_pc_degrees: 🎵 度数（1＝キーの音）
-  song_pc_up: ⤴️ 1・2 の1オクターブ上
-  song_pc_rest: ⏸ 休符 null
-  song_pc_flat: ♭ 半音下げ
-  song_pc_fifths: ⭕ キーを五度圏の隣へ
-  song_pc_octave: 🎚 オクターブ
-  song_play: ▶ 再生
-  song_stop: ■ 停止
   song_repeat: 曲を繰り返し再生する
   song_export: MusicXML を書き出す
   song_import: MusicXML を読み込む
@@ -6121,14 +6059,12 @@ words:
   song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
   song_ended: 試聴が終わりました。
   song_timeline: 試聴タイムライン
-  song_no_timeline: "タイムラインを表示できません: "
   song_playing: {count}音を再生します。
   song_timeout: 音源の起動がタイムアウトしました。
   song_cannot_play: "試聴できません: "
   song_no_python: "⚠️ 🐍 Python を読み込めません: "
   song_empty: トラックに音を入れてください（例 C4 E4 G4）。
   song_check_input: 入力を確認してください。
-  song_stopped: 停止しました。
   song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
   song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
   song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
@@ -6166,11 +6102,6 @@ words:
   song_channel: チャネル
   song_pad_family: 種類
   song_pad: 仮想パッド
-  song_pad_all: すべて
-  song_pad_wave: 波形
-  song_pad_instrument: 楽器
-  song_pad_drum: ドラム
-  song_pad_sfx: 効果音
   song_pad_preview: パッドを鳴らす
   song_pad_assign: 選択チャネルに割り当て
   song_pad_hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
@@ -6182,26 +6113,8 @@ words:
   song_pad_need_sample: 先にサンプラーで録音してください。
   song_pad_sample: 録音
 en:
-  song_add_track: Add track
-  song_remove_track: Remove this track
-  song_remove_of: Remove {name}
-  song_track_limit: At most 16 tracks are allowed.
-  song_track_added: Added a track.
-  song_track_default: Track {n}
-  song_name_of: Name of {name}
-  studio_track_choose: Track
-  studio_appearance_color: Color
-  studio_appearance_font: Font
-  studio_appearance_size: Size (px)
-  studio_appearance_bold: Bold
-  studio_appearance_italic: Italic
-  studio_appearance_reset: Reset appearance
-  studio_track_appearance: Track appearance
-  studio_appearance_all: 🌐 All tracks
   song_export_toon: Export TOON
   song_import_toon: Import TOON
-  song_saved_toon: 💾 song.toon
-  song_opened_toon: 📂 {name} ({count} tracks, TOON)
   song_export: Export MusicXML
   song_import: Import MusicXML
   song_lyrics: Lyrics notes
@@ -6216,34 +6129,34 @@ abbr:
   BPM: beats per minute（1分あたりの拍数）
   ERB: Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
   dBFS: decibels relative to full scale（フルスケール基準のデシベル）
-sfx[5]:
-  - id: clink
-    title: 🔔 clink
-    effect: clink
-  - id: glass
-    title: 🥂 glass
-    effect: glass
-  - id: zap
-    title: ⚡ zap
-    effect: tone
-    f: 1760
-    f2: 220
-    type: sawtooth
-    dur: 0.3
-  - id: whoosh
-    title: 🌬️ whoosh
-    effect: noise
-    f: 300
-    f2: 4000
-    q: 0.8
-    dur: 0.6
-    vol: 0.25
-    wet: 0.3
-  - id: blip
-    title: 🎯 blip
-    effect: tone
-    f: 1320
-    dur: 0.08
+keys[2]{label,names}:
+  長調（五度圏の順）,C G D A E B G♭ D♭ A♭ E♭ B♭ F
+  短調（平行調）,Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm
+notes[5]{mark,value,label}:
+  🎶,1,全音符
+  🎵,2,二分音符
+  ♩,4,四分音符
+  ♪,8,八分音符
+  ♬,16,十六分音符
+pc_keys[6]{keys,does}:
+  1〜7,🎵 度数（1＝キーの音）
+  8 9,⤴️ 1・2 の1オクターブ上
+  "0",⏸ 休符 null
+  ⇧ Shift + 1〜9,♭ 半音下げ
+  ⇧ Shift + ← →,⭕ キーを五度圏の隣へ
+  ⇧ Shift + ↑ ↓,🎚 オクターブ
+pads[5]{id,label}:
+  all,すべて
+  wave,波形
+  instrument,楽器
+  drum,ドラム
+  sfx,効果音
+sfx[5]{id,title,effect,f,f2,type,q,dur,vol,wet}:
+  clink,🔔 clink,clink,,,,,,,
+  glass,🥂 glass,glass,,,,,,,
+  zap,⚡ zap,tone,1760,220,sawtooth,,0.3,,
+  whoosh,🌬️ whoosh,noise,300,4000,,0.8,0.6,0.25,0.3
+  blip,🎯 blip,tone,1320,,,,0.08,,
 song:
   key: C
   bpm: 120
@@ -6326,20 +6239,21 @@ library[5]{case,note}:
 design[2]{id,label,labels,molecule-gap}:
   standard,標準（アイコン・横並び）,iconic,16px
   study,観察（文字・全幅）,words,8px
+kinds[13]{id,label,color}:
+  geometry-contact,📏 すべて,
+  hydrogen-bond-candidate,🔗 水素結合,#2da44e
+  salt-bridge-candidate,⚡ 塩橋,#db6d28
+  disulfide-candidate,🟡 S–S,#bf8700
+  phosphate-contact-candidate,⚡ リン酸基,#0e7490
+  ionic-contact-candidate,⚡ イオン性,#c2410c
+  metal-coordination-candidate,🧲 金属配位,#6d28d9
+  metal-contact,🧲 金属,#8250df
+  rna-wc-edge-candidate,🧬 WC型接触,#2563eb
+  rna-wobble-edge-candidate,🧬 G–U型接触,#be185d
+  water-contact,💧 水,
+  hetero-contact,🧪 HETATM,
+  interface-contact,🤝 鎖間,
 words:
-  geometry-contact: 📏 すべて
-  hydrogen-bond-candidate: 🔗 水素結合
-  salt-bridge-candidate: ⚡ 塩橋
-  disulfide-candidate: 🟡 S–S
-  phosphate-contact-candidate: ⚡ リン酸基
-  ionic-contact-candidate: ⚡ イオン性
-  metal-coordination-candidate: 🧲 金属配位
-  metal-contact: 🧲 金属
-  rna-wc-edge-candidate: 🧬 WC型接触
-  rna-wobble-edge-candidate: 🧬 G–U型接触
-  water-contact: 💧 水
-  hetero-contact: 🧪 HETATM
-  interface-contact: 🤝 鎖間
   open: 📂 開く
   structure: ⚛️ 分子構造
   fetch: ⬇️ RCSB
@@ -6357,7 +6271,6 @@ words:
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
   preview_idle: PDB ID を入力するか 📂 で分子構造を開いてください。
-  preview_failed: 3Dプレビューは未表示です。上の状態をご確認ください。
   viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary: 原本・構成情報
   composition: 構成元素
@@ -6378,7 +6291,6 @@ words:
   candidates: 種類別の推定候補
   candidates_note: 各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
   others: その他の接触
-  noscript: 3D 表示には JavaScript が必要です。
   unavailable: 3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
   viewer_failed: 3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
   atoms_share: {count} 原子 · {share}%
@@ -6494,7 +6406,6 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
   standard,A · 標準,iconic,8px,8px,12px
   compact,B · 文字操作・コンパクト,words,4px,6px,14px
 words:
-  noscript: このデモには JavaScript が必要です。
   play: ▶️ 再生
   next: ⏭️ 次へ
   wave: 🌊 波を流す
@@ -6544,7 +6455,6 @@ design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-sta
   standard,A · 標準,iconic,"",8px,8px,16px
   compact,B · 文字操作・操作優先,words,head controls stage,4px,6px,18px
 words:
-  noscript: この再生には JavaScript が必要です。
   play: ⏯️ 再生・停止
   restart: ↩️ 最初から
   speed: ⏩ 速さ
@@ -6583,7 +6493,6 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
   standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
   compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
 words:
-  noscript: このデモには JavaScript が必要です。
   shake: 🫨 振る
   sensor: 📳 センサー
   sensor_hint: 📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
