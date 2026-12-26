@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -233,6 +233,7 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#20
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [

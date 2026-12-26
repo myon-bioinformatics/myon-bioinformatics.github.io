@@ -4347,8 +4347,12 @@ def test_chat_manuscript_says_what_the_code_does():
     assert {example.split()[1] for example in CHAT.COMMANDS["ask"].examples if example.split()[1].startswith("--")} == {"--nli", "--no-nli", "--lite"}
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
-    assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
+    assert 'plan.n_ctx < 2048' in script
     assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
+    assert '1349' in CHAT.WORDS['script_ask_context']
     assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
     # ⚖️ #761: the judge is seen where /ask is — its size and when it runs in /help, beside the 🔥 offer, why it does not run with no
     # 🤖, and an --nli that Jev settled alone says the judge was not read
@@ -4373,6 +4377,7 @@ def test_chat_manuscript_says_what_the_code_does():
         assert reported in CHAT.WORDS['script_warm_next' + lang]
 
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
+    assert '107 MB' in CHAT.WORDS['page_expect_ask'] and 'fp32' in CHAT.WORDS['page_expect_ask']
     assert 'cfg.report' not in script
 
 
@@ -4813,7 +4818,7 @@ def test_workshop_evidence_uses_existing_mcp_with_partial_lookup(mcp_session):
 
 @needs_lab
 def test_chat_mcp_wraps_keyless_apis_into_markdown_and_records(mcp_session):
-    """🌐 The lab's keyless readers (adapters/keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
+    """🌐 The lab's keyless readers (keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
     🔗 oEmbed (the provider from oembed.com's registry by the shape of the URL), 🕸️ Wikidata (search, and an item with what it is an instance and a subclass of, labelled by a second
     request), 🧬 UniProt, 🐙 GitHub — each a Markdown table to read and its record as structuredContent; a bad argument stops
     before any request, and the lab's BROWSER_BLOCKED providers are not listed."""

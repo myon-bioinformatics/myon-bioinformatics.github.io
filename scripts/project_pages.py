@@ -1465,7 +1465,7 @@ async function askLite(text,question,reply){
  const keepWarm = unknownMemory() && liteWarmReady;
  // Only an observed normal-fit device or an explicitly warmed unknown-memory pair may retain the NLI slot.
  const keepJudge = keepWarm || gb >= 3;
- if (!keepWarm && !globalThis.confirm(word("script_lite_consent", {judge:words[keepJudge?"script_lite_keep_judge":"script_lite_release_judge"]}))) {reply.text(words.script_lite_cancel);return;}
+ if (!keepWarm && !globalThis.confirm(word("script_lite_consent", {judge:words[keepJudge?"script_lite_keep_judge":"script_lite_release_judge"]}))) {reply.text(words.script_lite_cancel + words.script_ask_fallback);return;}
  liteWorking = true;
  if (!keepJudge) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
  const epoch = generation, closed = () => epoch !== generation || !room.ready;
@@ -1497,8 +1497,11 @@ async function ask(text,reply){
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
  // Unobserved memory is not measured shortage. The existing, consent-bound lightweight llama.cpp path serves ordinary short questions too.
- if (!generateAnswer.plan().model && unknownMemory()) return askLite(text,question,reply);
- if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
+ const plan = generateAnswer.plan();   // 🧠 check the load plan before judgeAsk: NLI (~107 MB) must not download when no answer model can load
+ if (!plan.model && unknownMemory()) return askLite(text,question,reply);
+ if(!plan.model){reply.text(words.script_ask_unavailable + words.script_ask_fallback + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
+ // Full /ask needs ~1349 tokens. A lean plan that kept the full weights at half context (1024) cannot hold that prompt.
+ if (plan.n_ctx < 2048) {reply.text(words.script_ask_context + words.script_ask_fallback);return;}
  if (liteWarmReady) await releaseLiteSlot();
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
