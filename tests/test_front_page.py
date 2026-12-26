@@ -2902,6 +2902,59 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
 
 
+def _assert_figure_strip(page, strip, count):
+    """↔️ One strip of ``count`` figures: a labelled tab stop that moves sideways in its own box, each figure kept at a
+    readable width with its image at its own size, while the document itself never scrolls sideways."""
+    strip.scroll_into_view_if_needed()
+    expect(strip).to_have_attribute("tabindex", "0")
+    expect(strip).to_have_accessible_name(re.compile(f"図 {count} 枚"))
+    items = strip.locator(":scope > li")
+    expect(items).to_have_count(count)
+    shape = strip.evaluate("""s => {
+        const boxes = [...s.children].map(li => li.getBoundingClientRect());
+        return {overflow: getComputedStyle(s).overflowX, width: s.clientWidth, extent: s.scrollWidth - s.clientWidth,
+                rows: new Set(boxes.map(b => Math.round(b.top))).size, widths: boxes.map(b => b.width),
+                images: [...s.querySelectorAll('img')].filter(i => i.getClientRects().length)
+                    .map(i => [i.naturalWidth, i.getBoundingClientRect().width])};
+    }""")
+    assert shape["overflow"] in ("auto", "scroll") and shape["rows"] == 1 and shape["extent"] > 1, shape
+    assert all(w >= min(shape["width"] - 40, 712) for w in shape["widths"]), shape     # 📐 never squashed
+    assert all(shown == pytest.approx(native, abs=1) for native, shown in shape["images"] if native), shape
+    strip.focus()
+    expect(strip).to_be_focused()
+    start = strip.evaluate("s => s.scrollLeft")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function("([s, x]) => s.scrollLeft > x", arg=[strip.element_handle(), start], timeout=5000)
+    items.last.scroll_into_view_if_needed()
+    expect(items.last).to_be_in_viewport(ratio=0.5)
+    assert page.evaluate("(d => d.scrollWidth <= d.clientWidth + 1 && scrollX === 0)(document.documentElement)")
+
+
+@pytest.mark.parametrize("width, height", ((1280, 937), (390, 844)))
+def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, width, height):
+    """↔️ (#809) Charts that come one after another on a tool page are one horizontal strip, not a tall column: each FFSS
+    experiment's axis views, the Daniell cell's figures and 🪞's checklists. A terminal that steps sideways by itself
+    stays out of a strip, and only the strip moves: the page never scrolls sideways at a desktop or a phone width."""
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto("/tools/#simulation")
+    pocket = page.locator("#simulation")
+    for case, counts in (("circuit-2", (3,)), ("daniell-cell", (3, 3))):
+        choose_library(page, "simulation-case", case)
+        shown = pocket.locator(f"[data-library-case='{case}']")
+        expect(shown).to_be_visible()
+        strips = shown.locator(".ui-shelf-row")
+        expect(strips).to_have_count(len(counts))
+        for at, count in enumerate(counts):
+            _assert_figure_strip(page, strips.nth(at), count)
+    expect(pocket.locator("[data-library-case='circuit-2'] .ffss-axis")).to_have_count(3)
+    expect(pocket.locator("[data-library-case='circuit-2'] .ffss-state .ui-shelf-row")).to_have_count(0)
+    page.goto("/tools/#honesty")
+    strip = page.locator("#honesty .ui-shelf-row")
+    expect(strip).to_have_count(1)
+    expect(strip.locator(":scope > li > figure.ascii-artist-checklist")).to_have_count(3)
+    _assert_figure_strip(page, strip, 3)
+
+
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
