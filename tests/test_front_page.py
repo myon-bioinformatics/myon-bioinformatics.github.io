@@ -1224,7 +1224,7 @@ def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width)
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
     """✍️ Typed text is drawn in the frame with no 目次 of its own: its headings carry ids (not the ones with no text to name
-    them), 🗒️ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
+    them), 🗒️ lists its h2–h4 and leads to them, a # link that names nothing does nothing, and what 💾 keeps is the Markdown typed."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -1284,6 +1284,35 @@ def _resolved(page, id, frame=None):
       const scope = frame ? document.querySelector(frame).contentDocument : document, element = scope.getElementById(id);
       return element && [element.localName, /^h[1-6]$/.test(element.localName)];
     }""", [id, frame])
+
+
+def test_the_handbook_search_and_page_links_act_in_the_page_and_in_the_frame(page):
+    """🔍 🧰 📗 is drawn in the page, and in the scriptless frame once another document has been opened: at both its search opens
+    the address its form names in a tab of its own, and a link to another page of this screen opens that page."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.context.route("https://github.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>search</title>"))
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    frame = page.frame_locator("#rich-markdown-live")
+    for framed, article in ((False, page.locator("#rich-markdown-document")), (True, frame.locator("#rich-markdown-document"))):
+        if framed:
+            open_document(page, "docs/heat-pump.md")
+            expect(article).to_contain_text("ヒートポンプ")
+            open_document(page, rich_markdown.SOURCE)
+        article.locator(".ui-tabs label").filter(has_text="🧭 進む").click()
+        search = article.locator("form.ui-search")
+        expect(search).to_be_visible()
+        box = search.locator("input[type=search]")
+        for words, press in (("a b&c", lambda: search.get_by_role("button").click()), ("鍵", lambda: box.press("Enter"))):
+            box.fill(words)
+            with page.context.expect_page() as opened:
+                press()
+            assert opened.value.url == "https://github.com/search?" + urllib.parse.urlencode({"q": words, "type": "repositories"})
+            opened.value.close()
+        article.get_by_role("link", name="📄 PDF工房").first.click()
+        page.wait_for_function("uiViews.current === 'pdf-studio'")
+        page.go_back()
+        page.wait_for_function("uiViews.current === 'better-than-word'")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -2785,6 +2814,30 @@ def test_link_chain_round_trip_in_render_market(page):
     assert all(v is True for v in judge(facts, conditions).values())
     assert judge(dict(facts, pose=facts["pose"][::-1]), conditions)["ordered"] is False
     assert judge(dict(facts, delays=delays[:-1]), conditions)["timing"] is False
+
+
+def test_a_simulation_notes_pager_opens_the_neighbour_in_place(page):
+    """🔗 前へ／次へ between notes: inside 🪄 the press switches the note where it stands, a modified press and a link out of the library leave as links."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.context.route("https://github.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>file</title>"))
+    page.goto("/tools/#simulation")
+    page.wait_for_function("uiViews.current === 'simulation'")
+    pocket = page.locator("#simulation")
+    picker, shown = pocket.locator("#simulation-case"), pocket.locator("[data-library-case]:visible")
+    choose_library(page, "simulation-case", "heat-pump")
+    expect(picker).to_have_value("heat-pump")
+    for way, key in (("next", "ac-transmission"), ("prev", "heat-pump"), ("prev", "moving-pendulum")):
+        shown.locator(f"nav.ui-series a[rel={way}]").click()
+        expect(picker).to_have_value(key)
+        expect(shown).to_have_count(1)
+        expect(shown).to_have_attribute("data-library-case", key)
+        expect(shown).to_be_in_viewport()
+        expect(pocket.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", key)
+        assert page.evaluate("location.hash") == "#simulation" and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with page.context.expect_page() as opened:
+        shown.locator("nav.ui-series a[rel=next]").click(modifiers=["Control"])
+    assert opened.value.url.endswith("/blob/main/docs/heat-pump.md")
+    expect(picker).to_have_value("moving-pendulum")
 
 
 @pytest.mark.parametrize("width", (320, 1280))

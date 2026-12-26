@@ -956,6 +956,24 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
 
 
+def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch):
+    """🔍 The saved file's policy says form-action 'none': a form there would be dead, so 💾 HTML and 印刷 carry its address as a link."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    fence = ('blocks[1]:\n  - type: search\n    label: 部品 & 道具\n    action: https://github.com/search\n%s'
+             '    hidden[1]{name,value}:\n      type,repositories\n')
+    for value, address in (('    value: "user:a b&c"\n', 'https://github.com/search?q=user%3Aa+b%26c&amp;type=repositories'),
+                           ('', 'https://github.com/search')):
+        source = f'前\n\n```toon\n{fence % value}```\n\n後\n'
+        form = rich.render_fragment(source, build_time={})
+        assert form.count('<form class="ui-search"') == 1
+        monkeypatch.setattr(rich, '_drawn', lambda: {'toon\n' + fence % value: re.search(r'<form.*?</form>', form, re.S)[0]})
+        assert '<form class="ui-search"' in rich.preview(source)             # the room's own frame keeps it: its button opens the address
+        saved = rich.preview(source, paged=True)
+        assert not re.search(r'<(?:form|input|button)\b', saved) and '前' in saved and '後' in saved
+        assert f'<a href="{address}" target="_blank" rel="noopener noreferrer">🔍 部品 &amp; 道具</a>' in saved
+
+
 def test_document_library_fields_are_unique_and_match_exact_cells():
     rich = _front()._rich_markdown()
     source = rich.read(rich.DOCUMENT_LIBRARY)
