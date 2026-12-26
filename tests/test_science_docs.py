@@ -625,25 +625,30 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     for shape in shapes:
         for line in shape.get("lines", []):
             assert all(x*x + y*y < 1 for x, y in zip(line[::2], line[1::2], strict=True))
-    chooser = next(spec["ui-mock"] for spec in specs if "ui-mock" in spec)
-    galleries = [part for part in chooser["parts"] if part["kind"] == "gallery"]
-    assert [len(gallery["items"]) for gallery in galleries] == [6, 5, 6]
-    assert {item["title"] for gallery in galleries[:2] for item in gallery["items"]} == {
-        "丸", "雲", "花", "四角", "三角", "ひし形", "ハート", "しずく", "もこもこ", "球体", "輪つき球"}
-    palette = next(spec["grid"] for spec in specs if "grid" in spec)
-    assert [item["label"] for item in palette["items"]] == [item["title"] for item in galleries[2]["items"]]
+    # 🧱 the chooser is real parts: one tab of outlines, one of colours, each card the face itself
+    chooser, = next(spec["blocks"] for spec in specs if "blocks" in spec)
+    assert chooser["type"] == "tabs" and [tab["label"] for tab in chooser["tabs"]] == ["輪郭", "配色"]
+    outlines, palette = [tab["blocks"][0]["items"] for tab in chooser["tabs"]]
+    assert {item["title"] for item in outlines} == {"丸", "雲", "花", "四角", "三角", "ひし形", "ハート", "しずく", "もこもこ"}
+    faces = [face for item in outlines + palette for face in item["blocks"]]
+    assert len(faces) == 15 and {face["shape"] for face in faces[:9]} == {
+        "round", "cloud", "flower", "square", "triangle", "diamond", "heart", "drop", "blob"}
+    assert [item["title"] for item in palette] == ["青", "紫", "緑", "橙", "黄", "銀"]
+    assert [face["colors"]["head"] for face in faces[9:]] == ["#93c5fd", "#c4b5fd", "#86efac", "#fdba74", "#fde68a", "#cbd5e1"]
+    # one thing varies at a time: the outline at one colour, then the colour at one outline, the same eyes and mouth throughout
+    assert {face["colors"]["head"] for face in faces[:9]} == {"#93c5fd"} and {face["shape"] for face in faces[9:]} == {"round"}
+    assert {(face["type"], face["style"], face["eyes"], face["mouth"], face["cheeks"]) for face in faces} == {("face", "solid", "dots", "none", "none")}
     scene = next(spec["scene"] for spec in specs if "scene" in spec)
     body = [layer for layer in scene["layers"] if layer["id"] in ("plain-body", "ringed-body")]
-    assert all(layer["kind"] == "ellipse" and layer["w"] == layer["h"] == 56 and layer["fill"] == palette["items"][0]["color"] for layer in body)
+    assert all(layer["kind"] == "ellipse" and layer["w"] == layer["h"] == 56 and layer["fill"] == faces[0]["colors"]["head"] for layer in body)
     ring = next(layer for layer in scene["layers"] if layer["id"] == "ring")
     assert ring["kind"] == "ellipse" and ring["strokeWidth"] > 0 and ring["w"] > body[1]["w"]
-    faces = next(spec["blocks"] for spec in specs if "blocks" in spec)
-    assert all(face["type"] == "face" and face["colors"]["head"] == palette["items"][0]["color"] for face in faces)
 
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html
     figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 8 and html.count('class="aa-guide"') == 2
+    assert len(figures) == 7 and html.count('class="aa-guide"') == 2
+    assert html.count('class="ui-gallery-card"') == html.count('<svg class="ui-face"') == 15 and html.count('type="radio"') == 2 + 3 + 4
     for figure in figures:
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
@@ -656,9 +661,8 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("中央アバター型", "左寄せチップ型", "かな入力中", "未送信の下書き",
                   "待機・球", "思考・前景の紐", "検索・前景の虫眼鏡", "完了・前景の印",
-                  "初期値に戻す", "輪つき球"):
+                  "もこもこ", "配色", "輪つき球"):
         assert label in terminal and label in html
-    assert "BPG\nOYS" in terminal and "アバターの配色候補" in html
 
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
@@ -666,7 +670,7 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
     section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]
     html = rich_markdown.render_fragment(section, build_time={})
     figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 5 and html.count('class="aa-guide"') == 2
+    assert len(figures) == 4 and html.count('class="aa-guide"') == 2
     for figure in figures:
         assert 'role="img"' in figure and 'aria-label=' in figure
         assert not re.search(r'<(?:button|input|select|textarea|form|script|a|img|video|audio)\b', figure)
@@ -678,7 +682,11 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
         assert all(label in figure for label in ("資料を確認中", "参照資料を整理して", "…", "■ 停止"))
     assert "ABC" in figures[2] and "タスク" not in figures[2]
     assert "タスク" in figures[3] and "ABC" not in figures[3]
-    assert "上のコメントへの返信" in figures[4] and "03:10" in figures[4]
+    # 🎬 the video and its comments are real parts in one phone frame: a tab each, the reply in its own bubble after its parent
+    screen = re.search(r'<section class="ui-screen"[^>]*data-ui-frame="phone".*', html, re.S)[0]
+    assert screen.count('class="ui-bubbles"') == 1 and screen.count('type="radio"') == 2 and 'max="300" value="195"' in screen
+    parent, reply = re.findall(r"<li[ >].*?</li>", screen[screen.index('class="ui-bubbles"'):], re.S)
+    assert "03:10" in parent and "data-ui-mine" not in parent and "上のコメントへの返信" in reply and "data-ui-mine" in reply
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
         assert label in terminal and label in html
@@ -686,9 +694,10 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
 
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
     source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("`chrome: browser`", 1)[0]
+    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("#### `text-art`", 1)[0]
     specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
-    before, after, queue = [part["diagram"] for part in specs if "diagram" in part]
+    before, after = [frame["diagram"] for part in specs if "frames" in part for frame in part["frames"]["frames"]]
+    queue, = [part["diagram"] for part in specs if "diagram" in part]
     outputs = {"scan", "region", "angles"}
     assert {edge["target"] for edge in before["edges"] if edge["source"] != "rgb"} == outputs
     assert {edge["target"] for edge in after["edges"] if edge["source"] == "luma"} == outputs
@@ -705,13 +714,21 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert "language-toon" not in html and "rich-fence-error" not in html
     assert html.count('class="ascii-artist-card-diagram"') == 3
     assert html.count('class="rich-studio-image"') == 1
-    figures = re.findall(r'<figure class="aa-mock [^>]*>.*?</figure>', html, re.S)
-    assert len(figures) == 6
-    for figure in figures:
-        assert 'role="img"' in figure and 'aria-label=' in figure
-        assert not re.search(r'<(?:button|input|select|textarea|form|script|a|video|audio)\b', figure)
+    # 🧱 no drawn control is left: the queue's numbers are real gauges and tiles, the category chooser a real filter
+    assert "aa-mock" not in html
+    chooser, *panel = [block for spec in specs for block in spec.get("blocks", ())]
+    assert [(block["type"], block.get("value"), block.get("maximum")) for block in panel] == [
+        ("progress", 6, 10), ("progress", 4, 10), ("stats", None, None), ("badges", None, None)]
+    tiles = {name: value for name, value, _ in panel[2]["items"]}
+    assert tiles == {"滞留": f"{amounts['queue']}台", "通過率": "約67%", "台数保存": f"{amounts['in']}台"}
+    assert chooser["type"] == "filter" and chooser["one"] is True and html.count('type="radio"') == 2 + len(chooser["tags"]) + 1
+    documents = {rich_markdown.page_key(path): label for path, label in rich_markdown.preset_entries()}
+    assert len(chooser["items"]) == 8
+    for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
+        view, _, key = row["href"].partition("?edit=")
+        assert view == "#better-than-word" and row["text"] in documents[key], row
     terminal = rich_markdown.render_terminal(section, color=False, width=80)
-    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "位相 50%", "28台", "約67%", "上のレイヤー", "成果物メニュー案"):
+    for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "流入 6台/秒", "28台", "約67%", "🔬 科学"):
         assert label in terminal and label in html
 
 
@@ -783,16 +800,34 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html and "aa-mock" not in html
     for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-breadcrumb", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
-                 "ui-rule", "ui-screen", "ui-stepper", "ui-tabs"):
+                 "ui-rule", "ui-screen", "ui-stepper", "ui-tabs", "ui-switch", "ui-filter", "ui-navbar", "ui-menu", "ui-series", "ui-search"):
         assert re.search(rf'class="{mark}[" ]', html), mark
-    assert html.count('type="checkbox"') == 3 and html.count('class="ui-gallery-card"') == 6 and html.count(' popover ') == 1
-    assert set(re.findall(r'data-ui-look="([^"]+)"', html)) == {"segments", "buttons", "clear", "strong", "shadow", "clear strong shadow"}
+    # 3 ☑️ rows, 3 filter chips and the switch; 4 look cards and 6 workshops; the dialog and the menu
+    assert html.count('type="checkbox"') == 3 + 3 + 1 and html.count('role="switch"') == 1
+    assert html.count('class="ui-gallery-card"') == 4 + 6 and len(re.findall(r" popover[ >]", html)) == 2
+    assert set(re.findall(r'data-ui-look="([^"]+)"', html)) == {
+        "segments", "select", "wide", "buttons", "clear", "strong", "shadow", "clear strong shadow"}
+    assert '<form class="ui-search" role="search" method="get" action="https://github.com/search" target="_blank" rel="noopener' in html
     shelf, = [body for body in rich_markdown.TOON_FENCE.findall(rich_markdown.read("docs/site.md")) if body.startswith("tools[")]
     tools = rich_markdown._toon().parse_toon(shelf)["tools"]
     linked = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', html)}
-    assert linked and linked <= {tool["id"] for tool in tools}
+    # 🧭 a link goes to a tool's page or to a heading of the handbook, by the id the published page gives it
+    whole = rich_markdown.render_fragment(source, build_time={}, heading_ids=True)
+    headings = set(re.findall(r'<h[1-6] id="([^"]+)">', whole))
+    pages = {tool["id"] for tool in tools}
+    assert linked & pages and linked & headings and linked <= pages | headings
+    everywhere = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', whole)}
+    assert everywhere <= pages | headings, everywhere - pages - headings
+    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky">.*?</nav>', whole, re.S)
+    assert len(re.findall(r'href="#', bar)) == 9 and whole.index(bar) < whole.index("<h2 ")
+    # 🔎 the finder names every figure the catalogue shows but the two GIF ones, each row leading to that figure's own heading
+    finder = whole[whole.index("図の種類</"):whole.index("Markdown の記法</h3>")]
+    named = re.findall(r'<li[^>]*><a class="ui-list-row" href="#([^"]+)">.*?<span>([a-z-]+)</span>', finder)
+    shown = {re.sub("<[^>]+>", "", text).partition("：")[0]: ident for ident, text in re.findall(r'<h4 id="([^"]+)">(.*?)</h4>', whole) if "：" in text}
+    assert dict((kind, ident) for ident, kind in named) == {kind: ident for kind, ident in shown.items() if kind not in ("gif-series", "gif-chain")}
     terminal = rich_markdown.render_terminal(section, color=False)
-    assert "```" not in terminal and all(word in terminal for word in ("原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>"))
+    assert "```" not in terminal and all(word in terminal for word in (
+        "原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>", "🔘 🖥️ 端末での見え方", "▶ 🧱 部品", "https://github.com/search?type=repositories&q="))
 
 
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:

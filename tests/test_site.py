@@ -259,7 +259,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
     # every rule of every figure's <style> is still in the view's.
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
-    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold)-[0-9a-f]{8})-better-than-word\b', r'\1',
+    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
                                re.sub(r'<style>.*?</style>', '', text, flags=re.S))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
@@ -657,6 +657,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
+    bar, = [body for body in bodies if body.startswith('blocks[')]   # 🧭 the page's own nav, a page block: drawn where the host takes them
+    assert 'class="ui-navbar"' in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw, blocks=True)['toon'](bar)
+    bodies.remove(bar)
     assert len(bodies) == 32
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
@@ -2135,10 +2138,14 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
-    # the first row and the membership are held, not the order.
+    # the first row and the membership are held, not the order. `blocks` is among them since its samples are tables of short rows
+    # (📗's finder, 絵と本物): its last column is every page block written outside the handbook, counted here from the files.
+    written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
+    written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
+    blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
     assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
     assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '8'), ('scene', '0'), ('hypothesis', '0'),
-                                       ('flow', '0'), ('bits', '0')]), rows
+                                       ('flow', '0'), ('blocks', str(blocks))]), rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel

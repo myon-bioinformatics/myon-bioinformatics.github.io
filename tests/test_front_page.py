@@ -753,14 +753,23 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
         expect(state).to_contain_text("参照資料を整理して")
         expect(state).to_contain_text("…")
         expect(state).to_contain_text("■ 停止")
-    memo = article.locator('figure[aria-label^="観測メモの画面／"]')
+    chromes = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="付箋／"]'))
+    expect(chromes.locator(".aa-mock")).to_have_count(8)
+    chromes.get_by_role("radio").nth(7).click()
+    memo = article.locator('figure[aria-label^="観測メモ／"]')
     expect(memo.locator(".aa-mock-card")).to_contain_text("合成例・未検証")
     expect(memo.locator(".aa-mock-canvas")).to_contain_text("模式的な波形")
     expect(memo.locator(".aa-mock-fab")).to_contain_text("記録を追加")
     expect(memo.locator(".aa-mock-nav > span")).to_have_count(3)
-    reply = article.locator('figure[aria-label^="動画と返信コメントの見本／"]')
-    expect(reply).to_contain_text("上のコメントへの返信")
-    for figure in (figures.nth(1), progress.nth(1), reply, memo):
+    # 🎬 the video and its comments are real parts: the tab shows one, then the other, the reply on its own side
+    video = article.locator(".ui-screen").filter(has_text="学習動画（架空）")
+    expect(video.locator("progress")).to_be_visible()
+    expect(video.locator(".ui-bubbles")).to_be_hidden()
+    video.locator(".ui-tabs label").filter(has_text="コメント").click()
+    expect(video.locator("progress")).to_be_hidden()
+    expect(video.locator(".ui-bubbles > [data-ui-mine]")).to_contain_text("上のコメントへの返信")
+    assert video.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+    for figure in (figures.nth(1), progress.nth(1), memo):
         expect(figure).to_be_visible()
         expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
         assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
@@ -802,53 +811,80 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
             if j != i:
                 expect(avatars.nth(j)).to_be_hidden()
     assert geometry == [geometry[0]] * 4
-    avatar_picker = article.locator('figure[aria-label^="アバター設定の構想／"]')
-    expect(avatar_picker).to_be_visible()
-    expect(avatar_picker.locator(".aa-mock-gallery > li")).to_have_count(17)
-    expect(avatar_picker).to_contain_text("初期値に戻す")
+    avatar_picker = article.locator(".ui-tabs").filter(has=page.locator('.ui-gallery[aria-label="輪郭の候補"]'))
+    outlines, palette = (avatar_picker.locator(f'.ui-gallery[aria-label="{name}の候補"]') for name in ("輪郭", "配色"))
+    expect(outlines).to_be_visible()
+    expect(outlines.locator("svg.ui-face")).to_have_count(9)
+    expect(palette).to_be_hidden()
+    avatar_picker.locator("label").filter(has_text="配色").click()
+    expect(outlines).to_be_hidden()
+    expect(palette).to_be_visible()
+    expect(palette.locator("svg.ui-face")).to_have_count(6)
+    assert avatar_picker.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
     spheres = article.locator('img.rich-studio-image[alt*="顔のない球体"][alt*="輪つき球"]')
     expect(spheres).to_have_count(1)
     spheres.scroll_into_view_if_needed()
     expect(spheres).to_be_visible()
-    for figure in (layouts.nth(2), avatars.nth(3), avatar_picker):
+    for figure in (layouts.nth(2), avatars.nth(3)):
         expect(figure.locator("button,input,select,textarea,form,a,video,audio,img")).to_have_count(0)
         assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width, theme):
+def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, width, theme):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word'")
     choose(page, COLOURS, theme)
     article = page.locator("#rich-markdown-document")
-    for title, phrase in (
-        ("変更前・投影別に輝度計算する模式図", "多角度投影"),
-        ("変更後・共通輝度を投影へ渡す模式図", "共通輝度波形"),
-        ("流入・滞留・流出のモデル", "28台"),
-    ):
-        figure = article.locator("figure.ascii-artist-card-diagram").filter(has_text=title)
-        expect(figure).to_have_count(1)
-        expect(figure).to_be_visible()
-        expect(figure).to_contain_text(phrase)
+    # 🎞️ before and after are two steps of one figure: a press shows the other
+    guide = article.locator(".aa-frames").filter(has_text="輝度計算を1つにまとめる前と後（模式図）")
+    expect(guide).to_have_count(1)
+    steps = guide.locator("figure.ascii-artist-card-diagram")
+    expect(steps).to_have_count(2)
+    for i, phrase in enumerate(("輝度計算 [c]", "共通輝度波形")):
+        guide.get_by_role("radio").nth(i).click()
+        expect(steps.nth(i)).to_be_visible()
+        expect(steps.nth(i)).to_contain_text(phrase)
+        expect(steps.nth(i)).to_contain_text("多角度投影")
+        expect(steps.nth(1 - i)).to_be_hidden()
+    queue = article.locator("figure.ascii-artist-card-diagram").filter(has_text="流入・滞留・流出のモデル")
+    expect(queue).to_have_count(1)
+    expect(queue).to_be_visible()
+    expect(queue).to_contain_text("28台")
     tanks = article.locator("img.rich-studio-image[alt*='供給槽'][alt*='回収槽']")
     expect(tanks).to_be_visible()
     expect(tanks).to_have_js_property("naturalWidth", 380)
-    for title, phrase in (
-        ("波形と入力パネルの見本", "位相 50%"),
-        ("シミュレーションのカテゴリ選択案", "波動・熱伝導"),
-        ("シミュレーション共通操作案", "保存則・解析解との差"),
-        ("流入と通過上限の観測パネル", "84 = 56 + 28"),
-        ("画像編集の選択と共通操作案", "上のレイヤー"),
-        ("共通ヘッダー・成果物メニュー案", "画像・Base64"),
-    ):
-        figure = article.locator(f'figure.aa-mock[aria-label^="{title}／"]')
-        expect(figure).to_have_count(1)
-        expect(figure).to_be_visible()
-        expect(figure).to_contain_text(phrase)
-        expect(figure.locator("button,input,select,textarea,form,a,video,audio")).to_have_count(0)
-        assert figure.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+    expect(article.locator(".ui-stats").filter(has_text="84 = 56 + 28")).to_be_visible()
+    # 🏷️ the chooser is a real filter: a field leaves its rows, and a row opens that document in the editor
+    chooser = article.locator(".ui-filter").filter(has_text="分野から文書を選ぶ")
+    expect(chooser.locator("li").filter(visible=True)).to_have_count(8)
+    chooser.locator("label").filter(has_text="🔧 開発").click()
+    expect(chooser.locator("li").filter(visible=True)).to_have_count(2)
+    assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
+    # 🧭 the bar stays at the top and leads to a heading that shows below it; 🔎 the finder closes on the figure chosen
+    bar = article.locator('.ui-navbar[data-ui-look="sticky"]')
+    clear = "([bar, name]) => { const top = document.getElementById(name).getBoundingClientRect().top; return top >= bar.getBoundingClientRect().bottom && top < innerHeight / 2; }"
+    links = bar.locator("a")
+    expect(links).to_have_count(9)
+    for link in links.all():
+        link.click()
+        assert page.evaluate(clear, [bar.element_handle(), link.get_attribute("href")[1:]]), link.get_attribute("href")
+        expect(bar).to_be_in_viewport()
+    article.get_by_role("button", name="🔎 見せたいことから探す").click()
+    finder = article.locator(".ui-dialog:popover-open")
+    finder.locator("label").filter(has_text="式と検証").click()
+    rows = finder.locator("li").filter(visible=True)
+    expect(rows).to_have_count(4)
+    rows.filter(has_text="hypothesis").locator("a").click()
+    expect(finder).to_have_count(0)
+    assert page.evaluate(clear, [bar.element_handle(), "hypothesis仮説変数軸をまとめた検証計画"])
+    chooser.locator("li").filter(visible=True).filter(has_text="Git の合流と巻き戻し").locator("a").click()
+    expect(page.locator("#rich-markdown-source")).to_have_value(re.compile("^# .*Git"))
+    assert page.evaluate("uiViews.current") == "better-than-word" and not errors
 
 
 @pytest.mark.parametrize("width", (320, 1280))
