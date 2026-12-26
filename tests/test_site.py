@@ -260,6 +260,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # every rule of every figure's <style> is still in the view's.
     bare = lambda text: re.sub(r'<style>.*?</style>', '', text, flags=re.S)
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
+    # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
+    screen = re.sub(r'<template\b.*?</template>', '', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), flags=re.S)
+    kept += ''.join(re.findall(r'<style>(.*?)</style>', screen, flags=re.S))
+    assert screen.count(rich.MANUSCRIPT_CSS) == 1 and rich.MANUSCRIPT_CSS not in panel
     for value in initial.values():
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
