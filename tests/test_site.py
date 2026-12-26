@@ -2132,9 +2132,11 @@ def test_the_honesty_page_says_what_this_build_measured():
     # ✍️ a kind that saves little says where it is really written: 💡 hints on every tool page, the others in the samples only
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
-    assert rows == [('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)),
-                    ('caption', '0'), ('math', '10'), ('scene', '0'), ('hypothesis', '0'), ('text-art', '0'),
-                    ('slides', '0'), ('bits', '0')], rows
+    # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
+    # the first row and the membership are held, not the order.
+    assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
+    assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '10'), ('scene', '0'), ('hypothesis', '0'),
+                                       ('flow', '0'), ('bits', '0')]), rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
