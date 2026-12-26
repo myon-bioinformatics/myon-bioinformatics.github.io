@@ -4946,7 +4946,7 @@ hints[2]{target,title,text}:
 
 # 📽️ 画像・スライド工房
 
-画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びと画面デザインを指定します。画面デザインで標準と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
+画像とスライドを 1 画面で編集します。このページの `app:` の TOON は既存のキャンバス・ライブラリ・操作領域の並びと画面デザインを指定します。画面デザインで標準（文字ラベル）と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。TOON 原本で保存し、TOON・シーン JSON を取り込み、PNG・SVG・PPTX に出力します。
 
 ```toon
 app: slide-studio
@@ -4960,8 +4960,8 @@ design:
   default: standard
   presets[3]:
     - id: standard
-      label: 標準（アイコン）
-      labels: iconic
+      label: 標準（文字）
+      labels: words
       regions[7]: library,editor,pager,status,toolbar,paste,pixel
       vars:
         --ui-workbench-gap: 16px
@@ -7110,7 +7110,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[213]:
+words[215]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -7383,6 +7383,10 @@ words[213]:
     text: "⚠️ Python: {error} · 送信で再試行"
   - name: "script_ask_unavailable"
     text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
+  - name: "script_ask_fallback"
+    text: " 🔎 横断キーワード検索は /find。ソースは https://github.com/myon-bioinformatics から開けます。"
+  - name: "script_ask_context"
+    text: "⚠️ 🧠 この端末のコンテキスト長では通常の /ask（約1349トークン）を載せられません。短い質問は /ask --lite、検索は /find をどうぞ。"
   - name: "script_nli_unavailable"
     text: " ⚖️ メモリ未観測か不足のため判定モデル（約 107 MB）も読みません。"
   - name: "script_nli_try"
@@ -7522,7 +7526,7 @@ words[213]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"

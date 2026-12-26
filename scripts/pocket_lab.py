@@ -24,7 +24,10 @@ CSS = """
 .pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
 canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
 .pocket-lab input[type=range]{width:100%;min-height:44px}
-.pocket-lab .pocket-lead{margin:0 0 12px}
+.pocket-lab .pocket-lead,.ui-studio-lead{margin:0 0 12px}
+.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.ui-studio-output{min-width:0}
+.ui-studio-details{margin:8px 0}
 .pocket-navigation{min-width:0;display:grid;gap:var(--ui-pocket-space);margin-bottom:16px}
 .pocket-navigation h2,.pocket-navigation h3,.pocket-lab h3{margin:0}
 .pocket-nav-row{display:flex;flex-wrap:wrap;gap:var(--ui-pocket-space)}
@@ -613,8 +616,8 @@ def _card(ui, sim, words, shown=True):
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
             f'<h3{ui.design_label_attrs(words["conditions"])}>{esc(words["conditions"])}</h3>'
             f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run{ui.design_label_attrs(words["run"])}>{esc(words["run"])}</button>{extra}</div>'
-            f'<p role="status" aria-live="polite">{esc(words["running"])}</p></div>'
-            f'<div class="pocket-observation" data-ui-design-region="observation"><h3{ui.design_label_attrs(words["observation"])}>{esc(words["observation"])}</h3>{view}'
+            f'<p class="ui-studio-status" role="status" aria-live="polite">{esc(words["running"])}</p></div>'
+            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation"><h3{ui.design_label_attrs(words["observation"])}>{esc(words["observation"])}</h3>{view}'
             f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output></div></div>'
             f'</section>')
 
@@ -650,7 +653,7 @@ def pocket_panel(ui):
             f'<p>{html.escape(words["quiz_lead"])}</p>'
             f'<div data-quiz-mount></div>'
             f'<p>{html.escape(words["quiz_notes"])}</p></section>')
-    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{design_picker}{picker}{navigator}'   # one h1 (#620)
+    body = (f'<main class="ui-page" data-ui-design-scope="{design["scope"]}" data-ui-design="{design["default"]}" data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{design_picker}</div>{navigator}'   # one h1 (#620); picker then the shared control row
             '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
             + "".join(_card(ui, sim, words, shown=not index) for index, sim in enumerate(sims))
             + f'</div>{quiz}<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')

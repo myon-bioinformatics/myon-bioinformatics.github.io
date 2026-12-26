@@ -506,5 +506,26 @@ def test_village_names_picker_and_relic_header_are_readable(site, browser, width
           const a=text.getBoundingClientRect(),b=count.getBoundingClientRect();
           return a.height>0 && b.height>0 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top) && a.right <= b.left+1;
         }""")
+        # 🏷️ #809: names mode keeps 村長・道具屋・はじまりの村・研究員 readable instead of stacking them on one row.
+        if not settings.evaluate("el=>el.open"):
+            settings.locator("> summary").click()
+        world.locator("[data-names-pick]").select_option("names")
+        expect(world).to_have_attribute("data-names", "names")
+        page.wait_for_timeout(50)
+        overlap = world.locator('.ui-floor[data-floor="meadow"] .ui-spot').evaluate_all("""spots => {
+          const wanted = ['道具屋の店主', '村長', 'はじまりの村', '研究員'];
+          const boxes = spots.filter(e => wanted.some(name => e.textContent.includes(name))).map(e => {
+            const r = e.getBoundingClientRect();
+            return {text: e.textContent.trim(), l: r.left, r: r.right, t: r.top, b: r.bottom};
+          });
+          const hits = [];
+          for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j];
+            const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l), oy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+            if (ox > 2 && oy > 2) hits.push([a.text, b.text, ox, oy]);
+          }
+          return {boxes, hits};
+        }""")
+        assert len(overlap["boxes"]) == 4 and not overlap["hits"], overlap
     finally:
         page.close()

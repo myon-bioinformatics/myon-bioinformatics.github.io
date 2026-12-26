@@ -71,6 +71,21 @@ def test_every_button_this_site_writes_says_its_type():
     assert not found, found
 
 
+def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
+    """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
+    for name in ('index.html', PAGES.SHELL_PAGE):
+        page = (SITE / name).read_text(encoding='utf-8')
+        assert 'padding-bottom:calc(57px + 1.5rem)' in page and 'scroll-padding-bottom:calc(57px + 1.5rem)' in page, name
+        title = re.search(r'<(h2|p) class="ui-sheet-title" id="tools-chat-sheet-title"[^>]*>', page)
+        assert title and title[1] == 'p' and 'role="heading"' in title[0] and 'aria-level="2"' in title[0], name
+        heads = re.findall(r'<h[12]\b[^>]*>', page)
+        assert heads and 'tools-chat-sheet-title' not in heads[0], name
+        main = page.index('<main')
+        assert page.index('id="tools-chat-sheet"') < main, name   # 💬 PSWB still binds the sheet inside the chrome menu
+    shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    assert 'canonicalToolRoute' in shell and '{"#search":"#judgment"}' in shell
+
+
 def test_every_view_of_the_screen_has_one_h1():
     """🔢 #620: a view this site makes is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
     sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead. A view
@@ -4328,8 +4343,12 @@ def test_chat_manuscript_says_what_the_code_does():
     assert {example.split()[1] for example in CHAT.COMMANDS["ask"].examples if example.split()[1].startswith("--")} == {"--nli", "--no-nli", "--lite"}
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
-    assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
+    assert 'plan.n_ctx < 2048' in script
     assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
+    assert '1349' in CHAT.WORDS['script_ask_context']
     assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
     # ⚖️ #761: the judge is seen where /ask is — its size and when it runs in /help, beside the 🔥 offer, why it does not run with no
     # 🤖, and an --nli that Jev settled alone says the judge was not read
@@ -4354,6 +4373,7 @@ def test_chat_manuscript_says_what_the_code_does():
         assert reported in CHAT.WORDS['script_warm_next' + lang]
 
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
+    assert '107 MB' in CHAT.WORDS['page_expect_ask'] and 'fp32' in CHAT.WORDS['page_expect_ask']
     assert 'cfg.report' not in script
 
 
@@ -4794,7 +4814,7 @@ def test_workshop_evidence_uses_existing_mcp_with_partial_lookup(mcp_session):
 
 @needs_lab
 def test_chat_mcp_wraps_keyless_apis_into_markdown_and_records(mcp_session):
-    """🌐 The lab's keyless readers (adapters/keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
+    """🌐 The lab's keyless readers (keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
     🔗 oEmbed (the provider from oembed.com's registry by the shape of the URL), 🕸️ Wikidata (search, and an item with what it is an instance and a subclass of, labelled by a second
     request), 🧬 UniProt, 🐙 GitHub — each a Markdown table to read and its record as structuredContent; a bad argument stops
     before any request, and the lab's BROWSER_BLOCKED providers are not listed."""
@@ -6744,6 +6764,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     ]
     assert configured.count(b'<option value="cards"') == 1
     assert design["default"] == "standard"
+    assert next(row["labels"] for row in design["presets"] if row["id"] == "standard") == "words"   # 🖼 #809: the first toolbar shows words
     # The standard/compact design formulas are unchanged; the new rail adds layout only.
     from copy import deepcopy
     legacy = deepcopy(design)

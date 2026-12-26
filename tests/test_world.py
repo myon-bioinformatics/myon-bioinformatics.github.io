@@ -693,6 +693,7 @@ def test_the_name_layer_is_names_dots_or_off_and_switches_in_the_header():
     css = W.world_css(spec)
     assert "--ui-layer-ground:0;--ui-layer-name:1;--ui-layer-mark:2;--ui-layer-player:3;--ui-layer-sheet:4" in css
     assert ".ui-world[data-names=dots] .ui-spot:not([data-sign]):not([data-near]):not(:hover):not(:focus-visible)" in css
+    assert "--name-shift" in css   # 🏷️ #809: names that share a row can slide apart
 
 
 def test_an_always_named_spot_keeps_its_name_in_the_name_layer_in_every_mode():
