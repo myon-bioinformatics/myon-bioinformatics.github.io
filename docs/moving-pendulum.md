@@ -4,25 +4,17 @@
 
 ## 座標変換と解法の分岐（条件より数学で機械化）
 
-```ascii-figure
-schema: ascii-artist-figure/1
-kind: checklist
-data:
-  title: 極座標 θ による機械的な解法パイプライン
-  sections[1]:
-    - heading: 4 つのフェーズ
-      items[4]{label,state,note}:
-        "1. 有効重力と平衡角 α = atan2(a, g)",done,張力 T を消去せずに極座標で U_eff = -ml√(g²+a²)cos(θ-α) を組めば見かけの重力が自動で出る。
-        2. 小振幅の時刻・逆算 (arccos / arcsin),done,ω_eff = √(g_eff / l) より T0 = 2π√(l / g_eff)、任意角への到達時刻も arccos で直接求まる。
-        3. 大振幅の厳密周期 (第1種楕円積分 K(k)),done,振幅 θ_max に対し k = sin(θ_max / 2) とおくと T = 4√(l / g_eff) K(k)。AGM で機械的に収束する。
-        "4. 臨界軌道 (セパラトリクス: tanh / sech)",done,頂点 θ = α + π に達する臨界解は θ(t) = α + 2 arcsin(tanh(ω_eff t)) で厳密に閉じる。
-```
+極座標 θ による解法は、機械的に進む 4 つのフェーズです。
+
+1. **有効重力と平衡角 α = atan2(a, g)** — 張力 $T$ を消去せずに極座標で $U_{\text{eff}} = -m l \sqrt{g^2 + a^2} \cos(\theta - \alpha)$ を組めば、見かけの重力が自動で出る。
+2. **小振幅の時刻・逆算（arccos / arcsin）** — $\omega_{\text{eff}} = \sqrt{g_{\text{eff}} / l}$ より $T_0 = 2\pi \sqrt{l / g_{\text{eff}}}$。任意角への到達時刻も arccos で直接求まる。
+3. **大振幅の厳密周期（第1種楕円積分 $K(k)$）** — 振幅 $\theta_{\text{max}}$ に対し $k = \sin(\theta_{\text{max}} / 2)$ とおくと $T = 4\sqrt{l / g_{\text{eff}}} K(k)$。AGM で機械的に収束する。
+4. **臨界軌道（セパラトリクス：tanh / sech）** — 頂点 $\theta = \alpha + \pi$ に達する臨界解は $\theta(t) = \alpha + 2\arcsin(\tanh(\omega_{\text{eff}} t))$ で厳密に閉じる。
 
 ## 状態遷移の整理（DRAgoWing）
 
-```dragowing-figure
-kind: graph
-args:
+```toon
+graph:
   nodes[5]: cart,polar,small,elliptic,tanh
   edges[4]:
     - [2]: cart,polar

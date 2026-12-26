@@ -1,10 +1,22 @@
 """🪞 scripts/honesty.py: a site measured from its files alone, and the manuscript that says what was found."""
 import re
 import gzip
+import html
 
-from scripts.cli_support import load_module
+from scripts.cli_support import load_module, toon
 
 honesty = load_module('honesty', 'scripts/honesty.py')
+
+
+def write(*args, **given):
+    """📜 The manuscript as the site asks for it: page parts written by Ironmate's TOON writer."""
+    return honesty.manuscript(*args, dump=toon.dump_toon, **given)
+
+
+def parts(text, kind):
+    """🧱 Every ``kind`` page part the manuscript holds, read back by the TOON reader in the order written."""
+    return [block for fence in re.findall(r'^```toon\n(blocks\[.*?)^```$', text, re.M | re.S)
+            for block in toon.parse_toon(fence)['blocks'] if block['type'] == kind]
 
 GOOD = ('<!doctype html><html lang="ja"><head><title>十文字以上のタイトルです</title>'
         '<meta name="description" content="' + '説' * 60 + '"><meta name="viewport" content="width=device-width">'
@@ -12,6 +24,7 @@ GOOD = ('<!doctype html><html lang="ja"><head><title>十文字以上のタイト
         '<meta property="og:description" content="d"><meta property="og:image" content="i.png">'
         '<script type="application/ld+json">{}</script><style>a{color:red}</style></head>'
         '<body><h1>見出し</h1><img src="a.png" alt="絵"><script>let a = 1;</script><script src="x.js"></script></body></html>')
+TRICKY = 'broken|pipe, "quoted": [x] {y} - #1 \\ `z`'     # what an issue title can hold
 BARE = ('<html><head><title>短い</title></head><body><h1>a</h1><h1>b</h1><img src="a.png">'
         '<script>const text = "<h1>x</h1><img src=x>";</script><template><h1>c</h1><img src="b.png"></template></body></html>')
 
@@ -59,7 +72,7 @@ def test_gain_ranks_kinds_by_how_much_one_character_became():
 def test_manuscript_says_the_numbers_as_markdown_and_toon():
     report = honesty.measure({'index.html': GOOD.encode(), 'tools/index.html': BARE.encode()})
     gains = honesty.gain([('bar', 'x' * 10, 'y' * 1000), ('hints', 'x' * 100, 'y' * 150)])
-    text = honesty.manuscript(report, gains, ['app', 'xyz'], {'all': 17, 'manuscript': 1})
+    text = write(report, gains, ['app', 'xyz'], {'all': 17, 'manuscript': 1})
     assert text.startswith(f'## 🔎 点検 {report["passed"]}/{report["checked"]}\n')
     assert f'needle:\n  value: {report["passed"]}\n  lo: 0\n  hi: {report["checked"]}\n' in text
     ticks = [int(tick) for tick in re.search(r'  ticks\[\d+\]: ([\d,]+)\n', text)[1].split(',')]   # 🔢 #840: whole numbers, from 0 to the count
@@ -68,42 +81,82 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text                 # the two inert ones
     assert '  labels[2]: bar,hints\n  values[2]: 100,2\n' in text
     assert '道具 17 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 16 個は' in text
+    assert parts(text, 'progress') == [{'type': 'progress', 'id': 'honesty-manuscript-tools', 'label': '原稿だけで出来ている道具',
+                                        'value': 1, 'maximum': 17}]
+    assert not parts(write(report, gains, [], {'all': 0, 'manuscript': 0}), 'progress')    # 📊 no bar without a maximum
+    weight, saved = parts(text, 'stats')                                                # 🔢 the numbers are tiles, not a sentence
+    assert weight['items'] == [['公開するファイルの合計', honesty._size(report['bytes'])],
+                               ['いちばん重いページ', honesty._size(len(GOOD.encode())), 'index.html']]
+    assert saved['items'] == [['手引きの見本', 2, '個'], ['原稿', '110', '字'], ['HTML', '1,150', '字'], ['倍率', '約 10', '倍']]
+    assert not parts(text, 'list')
     assert '単体では描けなかった種類: `app`・`xyz`。' in text
-    assert '手引きの見本は、どれも単体で描けました。' in honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1})
+    assert '手引きの見本は、どれも単体で描けました。' in write(report, gains, [], {'all': 1, 'manuscript': 1})
     assert '周りがあって' not in text                                                    # no reason given, none said
-    told = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, context=[('xyz', '立体'), ('app', '印'), ('mesh', '立体')])
+    told = write(report, gains, [], {'all': 1, 'manuscript': 1}, context=[('xyz', '立体'), ('app', '印'), ('mesh', '立体')])
     assert ('- 手引きの見本のうち、周りがあって初めて描ける種類（単体では描けないのが仕様）:\n  - `xyz`・`mesh`: 立体。\n  - `app`: 印。\n'
             '- それ以外の見本は、どれも単体で描けました。\n') in told and '単体では描けなかった種類' not in told
-    both = honesty.manuscript(report, gains, ['bar'], {'all': 1, 'manuscript': 1}, context=[('app', '印')])
+    both = write(report, gains, ['bar'], {'all': 1, 'manuscript': 1}, context=[('app', '印')])
     assert '  - `app`: 印。\n- 手引きの見本のうち、単体では描けなかった種類: `bar`。\n' in both and 'どれも単体で' not in both
     assert text.count('```toon') == text.count('\n```\n') and text.endswith('\n')
     assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 |\n' in text and '見本以外' not in text          # ✍️ asked for only with ``used``
-    counted = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, used={'hints': 18})
+    counted = write(report, gains, [], {'all': 1, 'manuscript': 1}, used={'hints': 18})
     assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 | 見本以外 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n' in counted
     assert '| `hints` | 1 | 100 | 150 | 1.5 | 18 |' in counted and '| `bar` | 1 | 10 | 1,000 | 100.0 | 0 |' in counted
     assert '## 🪞 サブページ' not in text and '## 📐 縦の長さ' not in text          # 🪞 asked for only with ``views``
     views = [{**honesty.stretch(GOOD), 'id': 'short', 'title': '短い画面'},
              {**honesty.stretch('<h1>題</h1>' + '<h2>節</h2><p>' + '文' * 4000 + '</p>'),
               'id': 'long', 'title': '長い|画面', 'deferred': True, 'partial': True}]
-    noted = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, views=views)
+    noted = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=views)
     assert '## 🪞 サブページ' in noted and '## 📐 縦の長さ' in noted
-    assert '| 短い画面 |' in noted and '- 短い画面: 測った範囲では、重さも縦の長さも線を越えていない。' in noted
-    assert '| 長い\\|画面 |' in noted and '- 長い\\|画面: 測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上。' in noted
-    assert '- 長い\\|画面: 見出し 1、段落 1、表の行 0、details 0、本文 4,002 字。本文が 4,000 字以上。' in noted
-    assert 'いちばん縦に長い画面は 長い\\|画面 です' in noted
+    assert '| 短い画面 |' in noted and '| 長い\\|画面 |' in noted
+    owned, long = parts(noted, 'list')                                   # 📋 one row a screen; ⚠️ only where ``tall`` says so
+    assert owned['items'] == [
+        {'text': '短い画面', 'note': '測った範囲では、重さも縦の長さも線を越えていない'},
+        {'icon': '⚠️', 'text': '長い|画面', 'note': '測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上'}]
+    assert long['items'] == [{'icon': '⚠️', 'text': '長い|画面', 'note': '見出し 1、段落 1、表の行 0、details 0、本文 4,002 字'}]
+    assert 'いちばん縦に長い画面は 長い\\|画面 です（見出し 1、段落 1、表の行 0、details 0、本文 4,002 字）。' in noted
+    wordy = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[{**views[1], 'title': '題' * 301}])
+    assert not parts(wordy, 'list')                                      # 📋 a row the part cannot hold whole is not cut short
+    assert f'- ⚠️ {"題" * 301}: 見出し 1、段落 1、表の行 0、details 0、本文 4,002 字。' in wordy
     assert '## 🩹 既知の不具合' in text and '公開の観測 JSON がまだありません' in text
     observed = {'generatedAt': '2026-12-26T00:00:00Z',
                 'totals': {'openIssues': 2, 'labeled': 1, 'openPulls': 1, 'staleIssues14': 1, 'staleIssues30': 0,
                            'stalePulls14': 0, 'stalePulls30': 0, 'ciFailed': 1, 'ciSampled': 4},
                 'repos': [{'name': 'Aoi', 'openIssues': 2, 'openPulls': 1, 'tests': False, 'codeScanning': 3,
-                           'labeled': [{'repo': 'Aoi', 'title': 'broken|pipe', 'url': 'https://example.test/1',
-                                        'labels': ['bug']}]}]}
-    drawn = honesty.manuscript(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
-    assert '未解決の Issue は 2 件、うち `bug` / `limitation` は 1 件です。' in drawn
+                           'labeled': [{'repo': 'Aoi', 'title': TRICKY, 'url': 'https://example.test/1',
+                                        'labels': ['bug', 'a: "b", [c]']}]}]}
+    drawn = write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
+    known, metrics = parts(drawn, 'stats')[-2:]
+    assert known['items'] == [['未解決 Issue', 2, '件'], ['うち bug / limitation', 1, '件']]
     assert '| `Aoi` | 2 | 1 |' in drawn
-    assert '| `Aoi` | [broken\\|pipe](https://example.test/1) | bug |' in drawn
-    assert '| 直近 CI の失敗 | 1 / 4 |' in drawn and 'tests / test が見つからないリポジトリ: `Aoi`。' in drawn
-    assert '| 静的検査の警告（観測できた件数） | 3 |' in drawn
+    assert parts(drawn, 'list') == [{'type': 'list', 'items': [                 # 📜 the writer quotes what a title can hold
+        {'text': TRICKY, 'note': 'Aoi · bug, a: "b", [c]', 'href': 'https://example.test/1'}]}]
+    assert metrics['items'] == [
+        ['未解決 Issue', 2, '件'], ['未解決 PR', 1, '件'], ['14 日以上滞留した Issue', 1, '件'], ['30 日以上滞留した Issue', 0, '件'],
+        ['14 日以上滞留した PR', 0, '件'], ['30 日以上滞留した PR', 0, '件'], ['直近 CI の失敗', 1, '/ 4 回'],
+        ['tests も test もないリポジトリ', 1, '個'], ['静的検査の警告', 3, '観測できた件数']]
+    assert 'tests / test が見つからないリポジトリ: `Aoi`。' in drawn
+    observed['repos'][0]['codeScanning'] = None
+    assert parts(write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed), 'stats')[-1]['items'][-1] == [
+        '静的検査の警告', '未観測', '観測できた件数']
+    observed['repos'][0]['labeled'][0]['url'] = 'http://example.test/1'            # 🔗 a link the part refuses: bullets, whole
+    plain = write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert not parts(plain, 'list') and '](http://example.test/1): Aoi · bug, a: "b", [c]。' in plain
+    observed['repos'][0]['labeled'] = []
+    assert '`bug` / `limitation` の未解決 Issue は、この観測では 0 件です。' in write(
+        report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
+    # 🖥️ what was written is drawn: the real parts in HTML, and the same numbers in the terminal projection
+    from scripts.cli_support import rich_markdown as rich
+    observed['repos'][0]['labeled'] = [{'repo': 'Aoi', 'title': TRICKY, 'url': 'https://example.test/1', 'labels': ['bug']}]
+    whole = write(report, gains, [], {'all': 17, 'manuscript': 1}, observed=observed, views=views)
+    page = rich.render_fragment(whole, build_time={})
+    assert page.count('class="ui-grid ui-stats"') == 4 and page.count('<ul class="ui-list">') == 3 and 'blocks[' not in page
+    assert '<progress class="ui-progress-bar" id="honesty-manuscript-tools" max="17" value="1">1 / 17</progress>' in page
+    assert '<b class="ui-stat-value">1</b><span class="ui-stat-label">直近 CI の失敗</span><span class="ui-stat-hint">/ 4 回</span>' in page
+    assert '<a class="ui-list-row" href="https://example.test/1"><span>' + html.escape(TRICKY) + '</span><small>Aoi · bug</small></a>' in page
+    shown = rich.render_terminal(whole, color=False)
+    assert re.search(r'^直近 CI の失敗 +1  \(/ 4 回\)$', shown, re.M) and '1 / 17' in shown and 'blocks[' not in shown
+    assert f'{TRICKY} — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 見出し 1、段落 1、' in shown
 
 
 
@@ -114,6 +167,8 @@ def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
         ('grid-height', '3D figures require an explicit Plotly host'),
         ('xyz', '3D figures require an explicit Plotly host'),
         ('structure', '3D figures require an explicit Plotly host'),
+        ('graph', '3D figures require an explicit Plotly host'),
+        ('spatial', '3D figures require an explicit Plotly host'),
         ('app', 'TOON fence requires exactly one renderer key'),
         ('gather', 'TOON renderer is not selected by the host'),
     ):

@@ -7,7 +7,7 @@
 単位の倍率は定義値です。数値例と区別し、同じ次元の量を別の単位で表します。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 時と分
   condition: 同じ経過時間の単位換算。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -17,7 +17,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 分と秒
   condition: 同じ経過時間の単位換算。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -27,7 +27,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 時から秒へ
   condition: 同じ経過時間を h と s で表す。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -41,7 +41,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 距離の換算
   condition: 同じ距離を km と m で表す。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -59,7 +59,7 @@
 移動距離を経過時間で割ります。平均の速さと瞬間の速さは別です。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 平均の速さ
   condition: 移動距離 d と経過時間 t（正）を使用する定義。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -74,7 +74,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 速さの単位換算
   condition: 同じ速さを m/s と km/h で表す。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -92,7 +92,7 @@
 平均加速度と、一定質量に対するニュートンの第二法則を区別します。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 平均加速度
   condition: 速度変化を経過時間（正）で割る。一方向の符号付き成分。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -107,7 +107,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 合力
   condition: 一定質量・慣性系で、速度が非相対論的な運動を扱う。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -122,7 +122,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: ニュートンの定義
   condition: SI組立単位 N の定義。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -136,7 +136,7 @@
 古典力学の運動エネルギーは質量と速さの二乗から求めます。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 運動エネルギー
   condition: 一定質量の非相対論的な並進運動。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -151,7 +151,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: ジュールの定義
   condition: SI組立単位 J の定義。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -161,7 +161,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 経過時間
   condition: 距離と正の一定速度（または平均の速さ）が既知。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -180,7 +180,7 @@
 抵抗の値が与えられたオームの法則を扱います。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: オームの法則
   condition: オーム性抵抗、同じ条件の電圧と電流。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -195,7 +195,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: ボルトの定義
   condition: SI組立単位 V の定義。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -209,7 +209,7 @@
 セルシウス温度と熱力学温度は原点が異なるので、単位の倍率を掛けるだけでは換算できません。273.15 は例の値ではなく、単位の定義で決まる差です。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: セルシウス温度から熱力学温度へ
   condition: T は熱力学温度、t はセルシウス温度の数値（℃）。両辺は無次元の温度表示値。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -224,7 +224,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 温度差の換算
   condition: セルシウス温度の差と熱力学温度の差は同じ大きさ。絶対温度の原点差を足さない。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -242,7 +242,7 @@
 質量、モル質量、溶液の体積を区別します。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 物質量
   condition: 同じ物質の質量 m と正のモル質量 M を用いる。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -257,7 +257,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: モル濃度
   condition: 溶液の体積 V は正で、物質量 n に対応する。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -276,7 +276,7 @@
 理想気体近似の下で圧力・体積・物質量・熱力学温度を結び付けます。実在気体への適用は条件に依存します。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 理想気体の状態方程式
   condition: 理想気体近似・熱力学平衡、体積と熱力学温度は正。R_gas はSI定義値から決まるモル気体定数。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -292,7 +292,7 @@
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: パスカルの定義
   condition: SI組立単位 Pa の定義。
   source: "https://www.bipm.org/en/publications/si-brochure"
@@ -306,7 +306,7 @@
 光度の比は同じ向き・同じ測定条件の量を比較します。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 光度比
   condition: 同じ方向の光度 I と正の基準光度 B を比較する。
   source: "https://www.bipm.org/en/publications/si-brochure"

@@ -231,7 +231,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
-    expect(relations).to_have_count(6)   # five relations, then one more in the handbook's 🧰 catalogue
+    expect(relations).to_have_count(8)   # five relations, then the two that ask a question and one more in the handbook's 🧰 catalogue
     for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
         expect(item).to_have_attribute("data-set-relation", relation)
         expect(item.locator("svg text")).to_have_text(["A", "B"])
@@ -248,7 +248,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 12 + summoned  # MathML fences, the TOON fraction, three formula lines, three in a sentence, optional TeX
+    assert article.locator("math").count() == 14 + summoned  # MathML fences, the TOON fraction, the two `math` trees, three formula lines, three in a sentence, optional TeX
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
@@ -456,8 +456,13 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
         if path in tables:
-            # The notes' conditions are fixed Markdown tables, not sliders.
-            assert article.locator("table").count() >= 2, path
+            # The notes' conditions are fixed Markdown tables, not sliders. Results are stat tiles (a blocks fence), except in
+            # the two notes whose results carry formulas: a table cell draws $...$, a tile's name does not.
+            tiled = path in ("docs/bottleneck-queue.md", "docs/fluidized-filter.md")
+            assert article.locator("table").count() >= (1 if tiled else 2), path
+            expect(article.locator(".ui-stats .ui-stat")).to_have_count(4 if tiled else 0)
+            if tiled:
+                expect(article.locator(".ui-stats .ui-stat").first).to_be_visible()
             expect(article.locator("table").first).to_be_visible()
             if path == "docs/fluidized-filter.md":
                 evidence = ROOT / "test-results/rich-markdown"
@@ -684,35 +689,29 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
 
 
 @pytest.mark.parametrize("width", [320, 1280])
-def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
+def test_paged_html_manual_steps_are_ticked_off_without_chat(page, width):
+    """☑ The three steps of saving a paged HTML are a real checklist in the manual: each box ticks and the count follows."""
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     page.locator('.ui-chrome [data-menu="help"] > summary').click()
-    guide = page.locator("#better-than-word-manual .aa-guide")
-    steps = guide.get_by_role("radio")
-    panels = guide.locator(":scope > section")
-    expect(steps).to_have_count(3)
-    expect(panels.nth(0)).to_be_visible()
-    expect(panels.nth(1)).to_be_hidden()
-    steps.nth(1).click()
-    expect(panels.nth(1)).to_contain_text("HTML（---で改ページ）")
-    expect(panels.nth(0)).to_be_hidden()
-    boxes = panels.nth(1).locator(":scope > div").evaluate_all(
-        "els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
-    figure, note = boxes
-    if width == 320:
-        assert note[1] >= figure[3]
-    else:
-        assert note[0] >= figure[2]
+    steps = page.locator("#better-than-word-manual .ui-checklist")
+    boxes = steps.get_by_role("checkbox")
+    expect(boxes).to_have_count(3)
+    for index, words in enumerate(("---", "HTML（---で改ページ）", "markdown-pages.html")):
+        expect(boxes.nth(index)).to_be_visible()
+        expect(boxes.nth(index)).not_to_be_checked()
+        expect(steps.locator("li").nth(index)).to_contain_text(words)
+    steps.locator("li").nth(1).get_by_text("保存形式を選ぶ").click()
+    expect(boxes.nth(1)).to_be_checked()
+    boxes.nth(2).press("Space")
+    expect(boxes.nth(2)).to_be_checked()
+    expect(boxes.nth(0)).not_to_be_checked()
+    assert steps.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    steps.nth(1).press("ArrowRight")
-    expect(steps.nth(2)).to_be_checked()
-    expect(panels.nth(2)).to_contain_text("markdown-pages.html")
-    expect(panels.nth(1)).to_be_hidden()
     page.emulate_media(media="print")
-    for panel in panels.all():
-        expect(panel).to_be_visible()
+    for index in range(3):
+        expect(steps.locator("li").nth(index)).to_be_visible()
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -854,34 +853,45 @@ def test_science_and_editor_mock_designs_are_readable_noninteractive(page, width
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_pdf_and_judgment_manual_mock_guides_do_not_operate_the_apps(page, width, theme):
-    """Select a mock panel, not the drawn controls of the real workshop."""
+@pytest.mark.parametrize("tool,targets", (
+    ("listen-compose", ["song-key", "song-keys", "song-pc-bind", "song-play"]),
+    ("molecule", ["molecule-id", "molecule-measure", "molecule-links"]),
+    ("judgment", ["search-text", "search-concept-extract", "search-evidence", "search-place", "search-accuracy", "search-toon-button"]),
+))
+def test_manual_parts_lead_to_the_real_fields(page, tool, targets, width, theme):
+    """❓ The 音楽・分子・判断 manuals hold real parts: every row or card opens a field the reader can see, on the same view."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    for tool, second_text in (("pdf-studio", "印刷では空欄"), ("judgment", "未判定")):
-        page.goto(f"/tools/#{tool}")
-        page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
-        choose(page, COLOURS, theme)
-        page.locator('.ui-chrome [data-menu="help"] > summary').click()
-        manual = page.locator(f"#{tool}-manual")
-        expect(manual).to_be_visible()
-        guide = manual.locator(".aa-guide")
-        panels = guide.locator(":scope > section")
-        steps = guide.get_by_role("radio")
-        expect(steps).to_have_count(2)
-        expect(panels.nth(0)).to_be_visible()
-        expect(panels.nth(1)).to_be_hidden()
-        steps.nth(1).click()
-        expect(panels.nth(0)).to_be_hidden()
-        expect(panels.nth(1)).to_be_visible()
-        expect(panels.nth(1)).to_contain_text(second_text)
-        expect(panels.nth(1).locator(".aa-mock")).to_be_visible()
-        expect(manual.locator(".aa-mock").locator("button,input,select,textarea,form,a")).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.goto(f"/tools/#{tool}")
+    page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="help"] > summary').click()
+    manual = page.locator(f"#{tool}-manual")
+    expect(manual).to_be_visible()
+    expect(manual.locator(".aa-mock")).to_have_count(0)
+    links = manual.locator("a.ui-gallery-card, a.ui-list-row")
+    assert links.evaluate_all("links => links.map(a => a.getAttribute('href').slice(1))") == targets
+    if tool == "judgment":                                     # ⚖️ searching (sent out) and judging (on the device) are two tabs
+        tabs = manual.locator("label.ui-tab")
+        expect(tabs).to_have_count(2)
+        expect(links.nth(0)).to_be_visible()
+        expect(links.nth(3)).to_be_hidden()
+        tabs.nth(1).click()
+        expect(links.nth(0)).to_be_hidden()
+        expect(links.nth(3)).to_be_visible()
+        expect(manual).to_contain_text("外部推論サーバーに送信しません")
+        tabs.nth(0).click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    links.first.click()
+    page.wait_for_function("hash => location.hash === hash", arg="#" + targets[0])
+    if manual.is_visible():
         page.keyboard.press("Escape")
-        expect(manual).not_to_be_visible()
-        assert page.evaluate("uiViews.current") == tool
+    expect(manual).not_to_be_visible()
+    assert page.evaluate("uiViews.current") == tool
+    expect(page.locator("#" + targets[0])).to_be_in_viewport()
+    for target in targets:
+        expect(page.locator(f"#{tool} #{target}")).to_be_visible()
     assert not errors, errors
 
 
@@ -918,17 +928,58 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
-    if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps",
-                "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
+    if tool in {"pdf-studio", "slide-studio", "simplex-cells", "model-studio", "maps", "worlds", "chat", "motion", "listen-compose", "molecule", "judgment"}:
         page.locator('.ui-chrome [data-menu="help"] > summary').click()
         manual = view.locator(f"#{tool}-manual")
         expect(manual).to_be_visible()
-        mocks = manual.locator(".aa-mock")
-        expect(mocks).to_have_count(2 if tool in {"pdf-studio", "judgment"} else 1)
-        expect(mocks.first).to_be_visible()
-        expect(mocks.locator("button,input,select,textarea,form,a")).to_have_count(0)
+        expect(manual.locator(".aa-mock")).to_have_count(0)      # 🧱 real parts, no drawn control
+        expect(manual.locator(".ui-list,.ui-gallery,.ui-accordion").first).to_be_visible()
         page.keyboard.press("Escape")
         expect(manual).not_to_be_visible()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+@pytest.mark.parametrize("tool,phrase", (("pdf-studio", "印刷では空欄"), ("slide-studio", "上のレイヤー"),
+                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "type: mesh3d")))
+def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool, phrase, width, theme):
+    """❓ The parts of the 帳票・スライド・表・3D manuals work: each row or card shows its field on the same view, and 📄 slides fold."""
+    receipt = site[0] / "media/tools/receipt.json"
+    made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
+    if tool in ("slide-studio", "simplex-cells") and tool not in made:
+        pytest.skip("this build has no checkout of the tool")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto(f"/tools/#{tool}")
+    page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    choose(page, COLOURS, theme)
+    view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if tool == "slide-studio" else page
+    manual = view.locator(f"#{tool}-manual")
+    opener = page.locator('.ui-chrome [data-menu="help"] > summary')
+    opener.click()
+    expect(manual).to_contain_text(phrase)
+    expect(manual.locator(".aa-mock")).to_have_count(0)
+    assert manual.evaluate("sheet => sheet.scrollWidth <= sheet.clientWidth + 1")
+    if tool == "slide-studio":                                 # 📽️ the frame starts under the header: scroll the page to its foot
+        page.locator("#slide-studio iframe.ui-view-frame").evaluate("frame => frame.scrollIntoView({block: 'end'})")
+        slides = manual.locator(".ui-accordion > details")
+        slides.nth(1).locator("summary").click()
+        expect(slides.nth(0)).not_to_have_attribute("open", "")
+        expect(slides.nth(1)).to_have_attribute("open", "")
+    links = manual.locator("a.ui-gallery-card, a.ui-list-row")
+    targets = links.evaluate_all("links => links.map(link => link.getAttribute('href'))")
+    for i, target in enumerate(targets):
+        if not manual.is_visible():
+            opener.click()
+        links.nth(i).click()
+        page.wait_for_function("hash => location.hash === hash", arg=target)
+        if manual.is_visible():
+            page.keyboard.press("Escape")
+        expect(manual).not_to_be_visible()
+        expect(page.locator(target)).to_be_in_viewport()
+        assert page.evaluate("uiViews.current") == tool
     assert not errors, errors
 
 
@@ -5063,7 +5114,7 @@ def test_reduced_motion_stops_card_movement(page, site):
 def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🫧 is the sensory face's drawing (頭・頬・目・口), 🎨 recolors 目, the 🧰
     page opens with it, 🧽🧽 puts every part back and nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
-    import pysaiyanweboo as ui
+    from pswlib import round_face
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/")
     eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
@@ -5073,7 +5124,7 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
-    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in ui.round_face_parts()]
+    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in round_face.round_face_parts()]
     cam.hold(400)
     row.locator("select").select_option("eyes")
     row.locator("input[type=color]").fill("#ff0000")

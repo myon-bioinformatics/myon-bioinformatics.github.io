@@ -877,7 +877,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
             help_conf = {
                 "stamina_cost": _bounded_int(help_in.get("stamina_cost", 0), "event stamina cost", 0, PLAYER_BASE["stamina"]),
                 "heal_hp": _bounded_int(help_in.get("heal_hp", 0), "event healing", 0, 999),
-                "deed_id": _world_id(help_in["deed_id"], "help deed_id", set()),
+                "deed_id": _world_id(help_in.get("deed_id"), "help deed_id", set()),
                 "title": _world_text(help_in.get("title", ""), "help title", 48),
                 "fame": _bounded_int(help_in.get("fame", 10), "help fame", 1, 999),
                 "action_label": _world_text(help_in.get("action_label", "お手伝いする"), "help action_label", 32),
@@ -1074,7 +1074,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
             **({"mp": _bounded_int(entry["mp"], "synergy mp", 0, 999)} if "mp" in entry else {}),
             **({"gold_pct": _bounded_int(entry["gold_pct"], "synergy gold_pct", 0, 200)} if "gold_pct" in entry else {}),
             **({"skill": {
-                "label": _world_text(skill["label"], "skill label", 40),
+                "label": _world_text(skill.get("label"), "skill label", 40),
                 "emoji": _world_emoji(skill.get("emoji", "✨")),
                 "mp": _bounded_int(skill.get("mp", 0), "skill mp", 0, 99),
                 "mult_pct": _bounded_int(skill.get("mult_pct", 100), "skill mult_pct", 10, 500),
@@ -1836,7 +1836,7 @@ def _expand_floor(floor: Any) -> Any:
     if (not isinstance(params, dict) or set(params) - allowed or set(floor) - own
             or not all(isinstance(floor[k], str) for k in ("id", "label") if k in floor)):
         raise ValueError(f"a {kind} floor has id, label, {kind} ({', '.join(sorted(allowed))}) and optionally spots, actors, player and real")
-    built = build(**params, **{k: floor[k] for k in ("id", "label") if k in floor})
+    built = build(**({"points": None} if kind == "place" else {}) | params, **{k: floor[k] for k in ("id", "label") if k in floor})
     return {**built, **{k: floor[k] for k in ("spots", "actors", "player", "real") if k in floor}}
 
 
@@ -6195,18 +6195,29 @@ def school_lessons(text: str) -> dict[str, list[dict[str, Any]]]:
 SCHOOL_LESSONS = school_lessons((Path(__file__).resolve().parents[1] / "docs/world-lessons.md").read_text(encoding="utf-8"))
 
 
+def _filled(value: Any) -> Any:
+    """📋 What a manuscript wrote: an empty cell is a field left out, and a group of nothing but empty cells
+    (``item{emoji,label}``) the whole group, so rows that differ in a field or two still fit one table."""
+    if isinstance(value, list):
+        return [_filled(row) for row in value]
+    if not isinstance(value, dict):
+        return value
+    kept = {key: _filled(cell) for key, cell in value.items() if cell != ""}
+    return {key: cell for key, cell in kept.items() if cell != {} or value[key] == {}}
+
+
 def world_manuscript(text: str) -> dict[str, Any]:
     """📝 A world spec from its manuscript: the ``world:`` block under ``#``, then each ``##`` section's one block, in order.
     ``floor:`` adds a floor; any other world key (``rpg:``, ``rescue:`` …) adds its parts to that game, each part written once.
-    ``quizzes: <topic>`` names a 🏫 blackboard topic of SCHOOL_LESSONS. A section with no block or two, a second ``world:``,
+    ``quizzes: <topic>`` names a 🏫 blackboard topic of SCHOOL_LESSONS. An empty table cell is a field left out. A section with no block or two, a second ``world:``,
     a part written twice or an unknown topic is refused here; the rest by world_validate."""
     head, *sections = re.split(r"^## .*$", text, flags=re.M)
-    world = _toon_block(head, "📝 a world manuscript has one ```toon world: block under its title")
+    world = _filled(_toon_block(head, "📝 a world manuscript has one ```toon world: block under its title"))
     if not isinstance(world, dict) or set(world) != {"world"} or not isinstance(world["world"], dict) or {"schema", "floors"} & set(world["world"]):
         raise ValueError("📝 the title's block is world: with every key but schema and floors")
     floors = []
     for number, section in enumerate(sections, 1):
-        block = _toon_block(section, f"📝 floor section {number} has one ```toon floor: block")
+        block = _filled(_toon_block(section, f"📝 floor section {number} has one ```toon floor: block"))
         if not isinstance(block, dict) or len(block) != 1 or not isinstance(next(iter(block.values())), dict):
             raise ValueError(f"📝 section {number}'s block is one key: floor: or a game's part")
         (key, value), = block.items()

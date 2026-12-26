@@ -5,15 +5,14 @@
 ## 冷媒循環の 4 段階
 
 ```toon
-checklist:
-  title: ヒートポンプ 4 工程
-  sections[1]:
-    - heading: 室内機 ⇄ 室外機
-      items[4]{label,state,note}:
-        1. 室内機（蒸発器）,done,冷たい液が気化するとき部屋の熱 Q_L を奪う（結露水はドレンへ）。
-        2. 圧縮機（仕事 W）,doing,気体を圧縮して外気より熱い高温高圧ガスにする。
-        3. 室外機（凝縮器）,done,外気へ熱 Q_H = Q_L + W を放出して液体に戻る。
-        4. 膨張弁（減圧）,done,細い穴を通して圧力を下げ、低温・低圧の状態へ戻す。
+blocks[1]:
+  - type: gallery
+    label: ヒートポンプ 4 工程（室内機 ⇄ 室外機）
+    items[4]{art,title,note}:
+      1️⃣,室内機（蒸発器）,冷たい液が気化するとき部屋の熱 Q_L を奪う（結露水はドレンへ）。
+      2️⃣,圧縮機（仕事 W）,気体を圧縮して外気より熱い高温高圧ガスにする。
+      3️⃣,室外機（凝縮器）,外気へ熱 Q_H = Q_L + W を放出して液体に戻る。
+      4️⃣,膨張弁（減圧）,細い穴を通して圧力を下げ、低温・低圧の状態へ戻す。
 ```
 
 ## 循環フロー（DRAgoWing）
@@ -51,7 +50,7 @@ graph:
 定常の冷房運転で、蒸発器が取り込む熱流率を L、凝縮器から放出する熱流率を H、圧縮機に入る仕事率を W とします。実機の損失や温度差は別に測定する必要があり、この例は運転条件の保証ではありません。
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 熱収支
   condition: 定常サイクル、冷媒に入る熱と仕事は正。周囲との未計上の熱・仕事がない理想化。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"
@@ -66,7 +65,7 @@ graph:
 ```
 
 ```toon
-"checked-equation":
+checked-equation:
   title: 冷房の成績係数
   condition: 冷房のCOPは室内から取り込む熱流率を正の投入仕事率で割った比。運転可能性・カルノー限界は別の温度条件で判断する。
   source: "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122"
