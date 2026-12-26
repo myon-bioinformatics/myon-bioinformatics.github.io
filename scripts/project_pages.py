@@ -2435,8 +2435,9 @@ SAVES = {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
 SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
 SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 const cfg = JSON.parse(document.querySelector("#save-config").textContent);
-const said = text => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
-  if (out) { out.textContent = text; menu.open = true; } };   // 💾 stays open on what happened: a room takes a moment to start
+const said = (text, show = true) => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
+  if (out) { out.textContent = text; if (show) menu.open = true; } };   // 💾 stays open on what a 💾 press did: a room takes a moment to start;
+                                                                         // a tool's own TOON ask (ui-toon) only writes, it never opens 💾 (#808)
 const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
 const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
@@ -2448,13 +2449,14 @@ const rowsOf = csv => { const rows = [[""]]; let quoted = false;                
     else if (c === '"') quoted = true; else if (c === ",") row.push(""); else if (c === "\n") rows.push([""]); else if (c !== "\r") row[row.length - 1] += c; }
   if (rows[rows.length - 1].join("") === "") rows.pop(); return rows; };
 let room;
-const ironmate = async (module, name, args) => {                                    // 🐍 the room starts on the first such press
+const ironmate = async (module, name, args, show = false) => {                      // 🐍 the room starts on the first such ask
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
-  if (!room.ready) { said("⏳ 🐍"); try { await room.boot(); } catch (error) { room = undefined; throw error; } }
+  if (!room.ready) { said("⏳ 🐍", show);
+    try { await room.boot(); } catch (error) { room = undefined; throw error; } finally { said("", false); } }   // ⏳ 🐍 does not outlive the start
   return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args})]));
 };
 const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
-  const made = await ironmate("ironlib.page_ooxml", "page_file", [kind, blocks, title, saved]);
+  const made = await ironmate("ironlib.page_ooxml", "page_file", [kind, blocks, title, saved], true);
   return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
 async function answer(event) {
   const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
