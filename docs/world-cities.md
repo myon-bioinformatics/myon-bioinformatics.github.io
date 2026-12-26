@@ -1,6 +1,6 @@
 # 🌆 パラレルな街（東京・大阪・ロンドン・パリ）
 
-実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🏮 せやかて大阪・🎡 Reverse London・🥖 Fake Paris そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。
+実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🏮 せやかて大阪・🎡 Reverse London・🥖 Fake Paris そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。表の `""` は「その項目なし」です。
 
 ```toon
 world:
@@ -444,11 +444,6 @@ floor:
     marks:
       exit: 🎫
       station: 🚉
-      terminus: 🚆
-      npc: 💬
-      item: ✨
-      dragon: 🐲
-      battle: ⚔️
     always_named[1]: exit
     actors[3]:
       - id: patrol-car
@@ -497,117 +492,25 @@ floor:
   id: osaka
   label: Seyakate Osaka
   place:
-    points[18]:
-      - id: shin-osaka
-        label: 新大阪駅
-        lat: 34.7335
-        lon: 135.5003
-        category: terminus
-        body: 新幹線が発着する大阪の北の玄関口です。
-      - id: osaka-umeda
-        label: 大阪駅・梅田
-        lat: 34.7025
-        lon: 135.4959
-        category: terminus
-        body: 巨大な地下街と百貨店が広がるキタの中心駅です。
-      - id: namba
-        label: なんば
-        lat: 34.6629
-        lon: 135.5022
-        category: terminus
-        body: 道頓堀や千日前が広がるミナミの中心駅です。
-      - id: abeno
-        label: あべの橋
-        lat: 34.6458
-        lon: 135.5142
-        category: terminus
-        body: 南大阪へ向かう列車が発着する南のターミナルです。
-      - id: kyobashi
-        label: 京橋
-        lat: 34.6969
-        lon: 135.5342
-        category: terminus
-        body: 下町の活気があふれる東の交通結節点です。
-      - id: nishikujo
-        label: 西九条
-        lat: 34.6828
-        lon: 135.4667
-        category: terminus
-        body: ベイエリアへ線路が分岐する西の結節点です。
-      - id: nakatsu
-        label: 中津
-        lat: 34.711
-        lon: 135.498
-        category: station
-        body: 梅田のすぐ北に位置する下町の駅です。
-      - id: minamimorimachi
-        label: 南森町
-        lat: 34.6985
-        lon: 135.5115
-        category: station
-        body: 日本一長い商店街の入口に近い駅です。
-      - id: yodoyabashi
-        label: 淀屋橋
-        lat: 34.692
-        lon: 135.502
-        category: station
-        body: 大阪市役所と中之島へ続くビジネス街の駅です。
-      - id: honmachi
-        label: 本町
-        lat: 34.682
-        lon: 135.5015
-        category: station
-        body: 繊維街・船場商人の歴史が息づく商業の中心です。
-      - id: shinsaibashi
-        label: 心斎橋
-        lat: 34.672
-        lon: 135.501
-        category: station
-        body: 華やかなブティックやアーケードが連なる駅です。
-      - id: daikokucho
-        label: 大国町
-        lat: 34.654
-        lon: 135.4985
-        category: station
-        body: 木津卸売市場に近く庶民的な活気のある駅です。
-      - id: morinomiya
-        label: 森ノ宮
-        lat: 34.6815
-        lon: 135.534
-        category: station
-        body: 大きな公園と歴史的な城跡が広がる駅です。
-      - id: osakajo-koen
-        label: 大阪城公園
-        lat: 34.6888
-        lon: 135.5335
-        category: station
-        body: 緑豊かな本丸の堀と木々を望む駅です。
-      - id: tenmabashi
-        label: 天満橋
-        lat: 34.6905
-        lon: 135.518
-        category: station
-        body: 大川の舟運と水辺の景色が美しい駅です。
-      - id: tamatsukuri
-        label: 玉造
-        lat: 34.6735
-        lon: 135.5325
-        category: station
-        body: 古代の勾玉作りの歴史が伝わる駅です。
-      - id: dotonbori-sign
-        label: ▶ Dotonbori
-        lat: 34.6687
-        lon: 135.5015
-        category: sign
-        body: 道頓堀の看板と賑わいがすぐそこに見えます。
-        sign: led
-      - id: semba-sign
-        label: Semba 商い ▼
-        lat: 34.685
-        lon: 135.503
-        category: sign
-        body: 船場の商人と知恵が息づく街筋角です。
-        sign: wood
+    points[18]{id,label,lat,lon,category,body,sign}:
+      shin-osaka,新大阪駅,34.7335,135.5003,terminus,新幹線が発着する大阪の北の玄関口です。,""
+      osaka-umeda,大阪駅・梅田,34.7025,135.4959,terminus,巨大な地下街と百貨店が広がるキタの中心駅です。,""
+      namba,なんば,34.6629,135.5022,terminus,道頓堀や千日前が広がるミナミの中心駅です。,""
+      abeno,あべの橋,34.6458,135.5142,terminus,南大阪へ向かう列車が発着する南のターミナルです。,""
+      kyobashi,京橋,34.6969,135.5342,terminus,下町の活気があふれる東の交通結節点です。,""
+      nishikujo,西九条,34.6828,135.4667,terminus,ベイエリアへ線路が分岐する西の結節点です。,""
+      nakatsu,中津,34.711,135.498,station,梅田のすぐ北に位置する下町の駅です。,""
+      minamimorimachi,南森町,34.6985,135.5115,station,日本一長い商店街の入口に近い駅です。,""
+      yodoyabashi,淀屋橋,34.692,135.502,station,大阪市役所と中之島へ続くビジネス街の駅です。,""
+      honmachi,本町,34.682,135.5015,station,繊維街・船場商人の歴史が息づく商業の中心です。,""
+      shinsaibashi,心斎橋,34.672,135.501,station,華やかなブティックやアーケードが連なる駅です。,""
+      daikokucho,大国町,34.654,135.4985,station,木津卸売市場に近く庶民的な活気のある駅です。,""
+      morinomiya,森ノ宮,34.6815,135.534,station,大きな公園と歴史的な城跡が広がる駅です。,""
+      osakajo-koen,大阪城公園,34.6888,135.5335,station,緑豊かな本丸の堀と木々を望む駅です。,""
+      tenmabashi,天満橋,34.6905,135.518,station,大川の舟運と水辺の景色が美しい駅です。,""
+      tamatsukuri,玉造,34.6735,135.5325,station,古代の勾玉作りの歴史が伝わる駅です。,""
+      dotonbori-sign,▶ Dotonbori,34.6687,135.5015,sign,道頓堀の看板と賑わいがすぐそこに見えます。,led
+      semba-sign,Semba 商い ▼,34.685,135.503,sign,船場の商人と知恵が息づく街筋角です。,wood
     start: osaka-umeda
     meters: 220
     links[20]:
@@ -645,13 +548,8 @@ floor:
       every: 8
       seed: 7
     marks:
-      exit: 🎫
       station: 🚉
       terminus: 🚆
-      npc: 💬
-      item: ✨
-      dragon: 🐲
-      battle: ⚔️
 ```
 
 ## 🕵️ 大阪の探偵
@@ -676,7 +574,6 @@ detective:
       ty: 18
       emoji: 🕵️‍♂️
       label: 熱血探偵ヘイタ
-      speaker: 熱血探偵ヘイタ
       greeting: 新人探偵はん、よう来たな！オオサカの街に怪しい影や暗号トリックがうごめいとるんや！
       lines[3]: 現場検証では体力⚡を消費して閃きロジックをぶつけるんや。息切れしたら街の喫茶店🍵でひと息入れや！,街角にはたこ焼き🐙やルーペ🔍、それに名探偵装備の宝箱🎁が落ちとる。見つけたら手帳に収めて身なりを固めるんや！,影の謎を解くと街に緑🌱が咲いて浪速手帳📋に記録される。すべての影を解き明かして、西の名探偵の座を掴むんやで！
     - id: npc-trail-dog
@@ -685,7 +582,6 @@ detective:
       ty: 18
       emoji: 🐕‍🦺
       label: 浪速の捜索犬
-      speaker: 浪速の捜索犬
       greeting: 捜索犬が地面に鼻をつけ、西の喫茶店の方を向いた。
       lines[1]: ハーネスには浪速署の札。顔を上げ、すぐ北に立つ署長を振り返った。
     - id: npc-ayaka
@@ -694,7 +590,6 @@ detective:
       ty: 14
       emoji: 🧢
       label: 助手アヤカ
-      speaker: 助手アヤカ
       greeting: ヘイタ先輩の助手をやってますアヤカです！右上のコンパス🧭を見れば、一番近い未解明の影の方向と距離が一発で分かりますよ！
       lines[2]: 聞き込みの記録には、誰がどこで見たことかを添えてくださいね。,現場へ急行するときは、コンパスボタンを直接クリック・タップすれば自動で一番近い影へ歩いて誘導してくれますよ！
     - id: npc-semba
@@ -703,7 +598,6 @@ detective:
       ty: 28
       emoji: 📰
       label: 船場情報屋センバ
-      speaker: 船場情報屋センバ
       shop: true
       greeting: まいど！捜査ご苦労さんなこってす！現場解決で貯めた調査メダル🪙で、船場名物のおやつや捜査アイテム仕入れていきまへんか！
       lines[2]: ウチのアツアツたこ焼き🐙は特製で、捜査体力⚡と精神力がいっぺんにみなぎりまっせ！,奥の鑑識班から融通してもらった鑑識試験紙🧪も置いてまっせ。手強い暗号にぶつけてみなはれ！
@@ -713,7 +607,6 @@ detective:
       ty: 22
       emoji: 🧤
       label: 科学捜査官ハカセ
-      speaker: 科学捜査官ハカセ
       refill: true
       greeting: 科学捜査研究所へようこそ！鑑識結果を待つ間、ここの椅子で休んでいってくれ。
       lines[2]: 川沿いの足跡は雨で消えやすい。見つけたら手帳に場所と向きを控えておくんじゃ。,理路整然とした論理のメスを入れれば、どんな難解な暗号トリックも必ず綻びを見せるはずじゃよ！
@@ -723,7 +616,6 @@ detective:
       ty: 27
       emoji: 🧩
       label: 暗号解読士
-      speaker: 暗号解読士
       quiz: true
       greeting: この紙片を見てくれ。「城東」と書いてある。署長が受けた目撃通報と突き合わせよう。
       lines[1]: 同じ場所の話なのに、違う地名が混じっている。どの供述か分かるか？
@@ -733,7 +625,6 @@ detective:
       ty: 17
       emoji: 👮
       label: 浪速署長
-      speaker: 浪速署長
       greeting: 浪速署の署長や。城東から怪盗黒幕シャドウの目撃情報が入った。駅前の聞き込みはヘイタに任せてある。あんたは現場の痕跡と照らし合わせてくれるか。
       lines[2]: 黒幕シャドウに挑む前に、街角の宝箱から浪速の調査靴⚡や撥水トレンチコート🧥を揃えておくことをお勧めします。,さらに東の区画には3箇所以上の謎解きで封印が解ける黄金の名探偵ハット⛑️の宝箱が眠っているそうです！
     - id: stand-shin-osaka
@@ -770,8 +661,6 @@ detective:
       ty: 4
       emoji: 🐙
       label: アツアツたこ焼き
-      item_emoji: 🐙
-      item_label: アツアツたこ焼き
       desc: 出汁の効いた浪速名物たこ焼き。
       item_type: heal
       hp: 20
@@ -784,8 +673,6 @@ detective:
       ty: 16
       emoji: 🔍
       label: 探偵ルーペ
-      item_emoji: 🔍
-      item_label: 探偵ルーペ
       desc: 微細な痕跡も見逃さない精密ルーペ。
       usage: equipment
       item_type: logic
@@ -798,8 +685,6 @@ detective:
       ty: 29
       emoji: 📓
       label: 捜査手帳
-      item_emoji: 📓
-      item_label: 捜査手帳
       desc: 証言と矛盾を整理する黒革手帳。
       usage: equipment
       item_type: logic
@@ -813,8 +698,6 @@ detective:
       ty: 24
       emoji: 🍘
       label: 船場せんべい
-      item_emoji: 🍘
-      item_label: 船場せんべい
       desc: パリッと香ばしい伝統の醤油せんべい。
       item_type: heal
       hp: 24
@@ -827,8 +710,6 @@ detective:
       ty: 28
       emoji: 🧪
       label: 鑑識試験紙
-      item_emoji: 🧪
-      item_label: 鑑識試験紙
       desc: 使い切りの試験紙。
       item_type: logic
       logic: 10
@@ -840,9 +721,7 @@ detective:
       ty: 1
       emoji: 🎁
       label: 浪速の調査靴
-      opened_emoji: 📭
       item_emoji: ⚡
-      item_label: 浪速の調査靴
       desc: 水辺の石畳でも足元がぶれず、痕跡を追いやすい調査靴。
       item_type: shoes
       logic: 6
@@ -855,9 +734,7 @@ detective:
       ty: 18
       emoji: 🎁
       label: 撥水トレンチコート
-      opened_emoji: 📭
       item_emoji: 🧥
-      item_label: 撥水トレンチコート
       desc: 水都の小雨を弾く仕立てのトレンチコート。
       item_type: coat
       pokerface: 5
@@ -870,9 +747,7 @@ detective:
       ty: 23
       emoji: 🎁
       label: 船場大容量水筒
-      opened_emoji: 📭
       item_emoji: 🛢️
-      item_label: 船場大容量水筒
       desc: 保温性に優れた船場特製の大容量水筒。
       item_type: canteen
       stamina: 36
@@ -884,9 +759,7 @@ detective:
       ty: 31
       emoji: 🎁
       label: 黄金の名探偵ハット
-      opened_emoji: 📭
       item_emoji: ⛑️
-      item_label: 黄金の名探偵ハット
       desc: 東西の名探偵に受け継がれる栄誉のハット。
       item_type: hat
       logic: 8
@@ -896,91 +769,23 @@ detective:
       exp: 45
       medals: 50
       requires_clues: 3
-  tactics[3]:
-    - id: tac-standard
-      emoji: 🔍
-      label: 現場検証
-      stamina: 4
-      kind: inspect
-      mult_pct: 100
-      desc: 慎重な痕跡調査。確実に影の矛盾を解明する。
-    - id: tac-burst
-      emoji: 💡
-      label: 閃きロジックバースト
-      stamina: 8
-      kind: logic_burst
-      mult_pct: 180
-      desc: 蓄えたポーカーフェイスをすべて使い、その分だけかしこさを上乗せして推理する。
-    - id: tac-poker
-      emoji: 🛡️
-      label: ポーカーフェイス
-      stamina: 3
-      kind: pokerface
-      mult_pct: 60
-      heal_hp: 6
-      desc: 影の揺さぶりを半減し、ポーカーフェイスを1蓄える。
+  tactics[3]{id,emoji,label,stamina,kind,mult_pct,desc,heal_hp}:
+    tac-standard,🔍,現場検証,4,inspect,100,慎重な痕跡調査。確実に影の矛盾を解明する。,""
+    tac-burst,💡,閃きロジックバースト,8,logic_burst,180,蓄えたポーカーフェイスをすべて使い、その分だけかしこさを上乗せして推理する。,""
+    tac-poker,🛡️,ポーカーフェイス,3,pokerface,60,影の揺さぶりを半減し、ポーカーフェイスを1蓄える。,6
   shop[3]{id,emoji,label,cost,item_type,hp,stamina,logic,pokerface,desc}:
     shop-takoyaki,🐙,アツアツたこ焼き,10,heal,20,14,0,0,出汁の効いたたこ焼き。
     shop-stamina,🍵,船場の補給茶,12,stamina,0,32,0,0,急速回復ドリンク。
     shop-light,🧪,高感度鑑識試験紙,18,logic,0,0,14,0,微量の痕跡を検出する使い切りの試験紙。
-  quests[8]:
-    - id: q-talk-heita
-      title: 熱血探偵ヘイタへ着任挨拶
-      desc: 大阪駅前で熱血探偵ヘイタに話しかけてオオサカ調査の基本を教わる。
-      kind: talk
-      target: npc-heita
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-first-clue
-      title: 初めての現場解決
-      desc: オオサカの不審な影を1箇所解明して街に緑を咲かせる。
-      kind: clue
-      count: 1
-      reward_exp: 25
-      reward_medals: 15
-    - id: q-three-clues
-      title: 街角の謎解きラッシュ
-      desc: 影を3箇所以上解明して黄金ハット宝箱の封印を解く。
-      kind: clue
-      count: 3
-      reward_exp: 40
-      reward_medals: 25
-    - id: q-find-drop
-      title: 捜査どうぐの発見
-      desc: 路上に落ちているたこ焼きやルーペを拾って道具箱に収める。
-      kind: drop
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-open-chest
-      title: 名探偵装備の獲得
-      desc: 街の宝箱を開けて調査靴やトレンチコートを装備する。
-      kind: chest
-      count: 1
-      reward_exp: 25
-      reward_medals: 20
-    - id: q-stand-refill
-      title: 捜査の合間にひと休み
-      desc: 捜査の合間に茶房や研究所で休憩する。
-      kind: refill
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-solve-quiz
-      title: 城東の目撃証言
-      desc: 暗号解読士の紙片と目撃通報を照合し、矛盾する供述を特定する。
-      kind: quiz
-      count: 1
-      reward_exp: 20
-      reward_medals: 15
-    - id: q-boss-shadow
-      title: 怪盗黒幕シャドウ完全解決
-      desc: "城東奥地の怪盗黒幕シャドウ(32, 33)のトリックを完全看破する！"
-      kind: boss_clue
-      count: 1
-      reward_exp: 80
-      reward_medals: 60
+  quests[8]{id,title,desc,kind,count,reward_exp,reward_medals,target}:
+    q-talk-heita,熱血探偵ヘイタへ着任挨拶,大阪駅前で熱血探偵ヘイタに話しかけてオオサカ調査の基本を教わる。,talk,1,15,10,npc-heita
+    q-first-clue,初めての現場解決,オオサカの不審な影を1箇所解明して街に緑を咲かせる。,clue,1,25,15,""
+    q-three-clues,街角の謎解きラッシュ,影を3箇所以上解明して黄金ハット宝箱の封印を解く。,clue,3,40,25,""
+    q-find-drop,捜査どうぐの発見,路上に落ちているたこ焼きやルーペを拾って道具箱に収める。,drop,1,15,10,""
+    q-open-chest,名探偵装備の獲得,街の宝箱を開けて調査靴やトレンチコートを装備する。,chest,1,25,20,""
+    q-stand-refill,捜査の合間にひと休み,捜査の合間に茶房や研究所で休憩する。,refill,1,15,10,""
+    q-solve-quiz,城東の目撃証言,暗号解読士の紙片と目撃通報を照合し、矛盾する供述を特定する。,quiz,1,20,15,""
+    q-boss-shadow,怪盗黒幕シャドウ完全解決,"城東奥地の怪盗黒幕シャドウ(32, 33)のトリックを完全看破する！",boss_clue,1,80,60,""
   badges[7]{id,kind,count,emoji,label,desc}:
     b-first-clue,clue,1,🌱,初動解決,最初の影を解明し街に花を咲かせた
     b-clue-five,clue,5,🌷,名推理エキスパート,5箇所以上の影を解明した
@@ -1006,395 +811,65 @@ floor:
   id: london
   label: Reverse London
   place:
-    points[58]:
-      - id: kings-cross
-        label: キングス・クロス
-        lat: 51.5309
-        lon: -0.1233
-        category: terminus
-        body: 北へ向かう列車が出る大きな駅です。
-      - id: st-pancras
-        label: セント・パンクラス
-        lat: 51.5322
-        lon: -0.1269
-        category: terminus
-        body: 海をわたる列車も出る、赤れんがの駅です。
-      - id: euston
-        label: ユーストン
-        lat: 51.5282
-        lon: -0.1337
-        category: terminus
-        body: 北西へ向かう列車の駅です。
-      - id: paddington
-        label: パディントン
-        lat: 51.5154
-        lon: -0.1755
-        category: terminus
-        body: 西へ向かう列車の駅です。
-      - id: marylebone
-        label: マリルボーン
-        lat: 51.5225
-        lon: -0.1631
-        category: terminus
-        body: こぢんまりとした北西の駅です。
-      - id: liverpool-street
-        label: リバプール・ストリート
-        lat: 51.5178
-        lon: -0.0823
-        category: terminus
-        body: 東へ向かう列車の駅です。
-      - id: fenchurch-street
-        label: フェンチャーチ・ストリート
-        lat: 51.5115
-        lon: -0.0789
-        category: terminus
-        body: 東の海辺へ向かう列車の駅です。
-      - id: cannon-street
-        label: キャノン・ストリート
-        lat: 51.5113
-        lon: -0.0904
-        category: terminus
-        body: 川の北岸にある、南東へ向かう駅です。
-      - id: london-bridge
-        label: ロンドン・ブリッジ
-        lat: 51.5052
-        lon: -0.0864
-        category: terminus
-        body: 川の南岸にある、南へ向かう駅です。
-      - id: blackfriars
-        label: ブラックフライアーズ
-        lat: 51.512
-        lon: -0.103
-        category: terminus
-        body: 橋の上に駅がある、川をまたぐ駅です。
-      - id: waterloo
-        label: ウォータールー
-        lat: 51.5031
-        lon: -0.1132
-        category: terminus
-        body: 川の南岸にある、いちばん大きな駅です。
-      - id: charing-cross
-        label: チャリング・クロス
-        lat: 51.508
-        lon: -0.1247
-        category: terminus
-        body: 川の北岸にある、南東へ向かう駅です。
-      - id: victoria
-        label: ヴィクトリア
-        lat: 51.4952
-        lon: -0.1441
-        category: terminus
-        body: 南へ向かう列車の駅です。
-      - id: edgware-road
-        label: エッジウェア・ロード
-        lat: 51.5199
-        lon: -0.1679
-        category: station
-        body: パディントンとマリルボーンの間の駅です。
-      - id: baker-street
-        label: ベイカー・ストリート
-        lat: 51.5226
-        lon: -0.1571
-        category: station
-        body: マリルボーンのとなりの駅です。
-      - id: warren-street
-        label: ウォーレン・ストリート
-        lat: 51.5247
-        lon: -0.1384
-        category: station
-        body: ユーストンのとなりの駅です。
-      - id: angel
-        label: エンジェル
-        lat: 51.5322
-        lon: -0.1058
-        category: station
-        body: キングス・クロスの東のとなりの駅です。
-      - id: russell-square
-        label: ラッセル・スクエア
-        lat: 51.523
-        lon: -0.1244
-        category: station
-        body: キングス・クロスの南のとなりの駅です。
-      - id: farringdon
-        label: ファリンドン
-        lat: 51.5203
-        lon: -0.1053
-        category: station
-        body: キングス・クロスの南東のとなりの駅です。
-      - id: moorgate
-        label: ムーアゲート
-        lat: 51.5186
-        lon: -0.0886
-        category: station
-        body: リバプール・ストリートの西のとなりの駅です。
-      - id: aldgate
-        label: オールドゲート
-        lat: 51.5143
-        lon: -0.0755
-        category: station
-        body: リバプール・ストリートの南東のとなりの駅です。
-      - id: tower-hill
-        label: タワー・ヒル
-        lat: 51.5098
-        lon: -0.0766
-        category: station
-        body: フェンチャーチ・ストリートのとなりの駅です。
-      - id: bank
-        label: バンク
-        lat: 51.5133
-        lon: -0.0886
-        category: station
-        body: キャノン・ストリートのとなりの駅です。
-      - id: monument
-        label: モニュメント
-        lat: 51.5108
-        lon: -0.0863
-        category: station
-        body: キャノン・ストリートの東のとなりの駅です。
-      - id: borough
-        label: ボロー
-        lat: 51.5011
-        lon: -0.0943
-        category: station
-        body: ロンドン・ブリッジの南西のとなりの駅です。
-      - id: st-pauls
-        label: セント・ポールズ
-        lat: 51.5146
-        lon: -0.0973
-        category: station
-        body: ブラックフライアーズの北東のとなりの駅です。
-      - id: temple
-        label: テンプル
-        lat: 51.5111
-        lon: -0.1141
-        category: station
-        body: ブラックフライアーズの西のとなりの駅です。
-      - id: southwark
-        label: サザーク
-        lat: 51.504
-        lon: -0.1052
-        category: station
-        body: 川の南、ウォータールーの東のとなりの駅です。
-      - id: lambeth-north
-        label: ランベス・ノース
-        lat: 51.4991
-        lon: -0.1115
-        category: station
-        body: ウォータールーの南のとなりの駅です。
-      - id: embankment
-        label: エンバンクメント
-        lat: 51.5074
-        lon: -0.1223
-        category: station
-        body: チャリング・クロスのとなりの駅です。
-      - id: westminster
-        label: ウェストミンスター
-        lat: 51.501
-        lon: -0.1254
-        category: station
-        body: チャリング・クロスの南のとなりの駅です。
-      - id: green-park
-        label: グリーン・パーク
-        lat: 51.5067
-        lon: -0.1428
-        category: station
-        body: ヴィクトリアの北のとなりの駅です。
-      - id: pimlico
-        label: ピムリコ
-        lat: 51.4893
-        lon: -0.1334
-        category: station
-        body: ヴィクトリアの南東のとなりの駅です。
-      - id: nogard
-        label: nogard
-        lat: 51.5024
-        lon: -0.1118
-        category: sign
-        body: うしろから読んでみて。
-        flip: 🐉
-        sign: wood
-      - id: mind-the-gap
-        label: mind the gap
-        lat: 51.4958
-        lon: -0.1445
-        category: sign
-        body: 駅のホームでよく聞く言葉です。
-        sign: led
-      - id: platform
-        label: ◀ 北 | 南 ▶
-        lat: 51.529
-        lon: -0.127
-        category: sign
-        body: キングス・クロスとセント・パンクラスの前です。
-        sign: led
-      - id: rl-npc-arthur
-        label: 霧の探偵アーサー
-        lat: 51.53153
-        lon: -0.11806
-        category: npc
-        body: ロンドンの霧を調査している敏腕探偵。
-      - id: rl-npc-cecil
-        label: 学者セシル
-        lat: 51.52613
-        lon: -0.08555
-        category: npc
-        body: ロンドンの守護龍の伝承に詳しい若き研究者。
-      - id: rl-npc-belle
-        label: 給仕ベラ
-        lat: 51.52343
-        lon: -0.14841
-        category: npc
-        body: 温かい紅茶とスコーンをふるまう喫茶の看板娘。
-      - id: rl-npc-fountain
-        label: 記憶の古泉
-        lat: 51.51534
-        lon: -0.12456
-        category: npc
-        body: 清らかな水が湧き出る古泉。触れると癒される。
-      - id: rl-npc-merlin
-        label: 時計師マーリン
-        lat: 51.50724
-        lon: -0.10722
-        category: npc
-        body: リバースロンドンの時空歯車を管理する老人。
-      - id: rl-drop-feather
-        label: 風切りの銀羽
-        lat: 51.52613
-        lon: -0.13323
-        category: item
-        body: リバースロンドンの夜風を切り裂く軽やかな銀の羽。
-        item:
-          emoji: 🪶
-          label: 風切りの銀羽
-          body: リバースロンドンの夜風を切り裂く軽やかな銀の羽。身軽になり素早さが高まる。
-      - id: rl-drop-tea
-        label: 高級アールグレイ茶葉
-        lat: 51.52208
-        lon: -0.15057
-        category: item
-        body: ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。
-        item:
-          emoji: 🍃
-          label: 高級アールグレイ茶葉
-          body: ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。竜の大好物。
-      - id: rl-drop-gear
-        label: 歯車のかけら
-        lat: 51.52343
-        lon: -0.08121
-        category: item
-        body: 時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。
-        item:
-          emoji: ⚙️
-          label: 歯車のかけら
-          body: 時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。
-      - id: rl-drop-scone
-        label: 焼きたてスコーン
-        lat: 51.51938
-        lon: -0.11373
-        category: item
-        body: 英国伝統の香ばしい焼き菓子。竜の大好物。
-        item:
-          emoji: 🥐
-          label: 焼きたてスコーン
-          body: 英国伝統の香ばしい焼き菓子。竜の絆を深める極上のおやつ。
-      - id: rl-drop-compass
-        label: 星盤の羅針盤
-        lat: 51.5005
-        lon: -0.12673
-        category: item
-        body: 霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。
-        item:
-          emoji: 🧭
-          label: 星盤の羅針盤
-          body: 霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。マップツールとも共鳴する。
-      - id: rl-chest-potion
-        label: 霊薬の宝箱
-        lat: 51.52883
-        lon: -0.1289
-        category: item
-        body: 頑丈な真鍮の宝箱。中に秘薬が眠っている。
-        item:
-          emoji: 🧪
-          label: 女王の万能エリクサー
-          body: ロイヤル調合師が精製した秘薬。HPとMPを大きく回復する。
-      - id: rl-chest-monocle
-        label: 名探偵の片眼鏡
-        lat: 51.52748
-        lon: -0.09205
-        category: item
-        body: 宝箱に眠る片眼鏡。異界共鳴で防御力と知性を高める。
-        item:
-          emoji: 🧐
-          label: 名探偵の片眼鏡
-          body: 真実を見抜く単眼鏡。異界共鳴で防御力と知性を大幅に高める秘宝。
-      - id: rl-chest-boots
-        label: 疾風のブーツ
-        lat: 51.52478
-        lon: -0.14407
-        category: item
-        body: 宝箱に眠る俊足の革靴。足取りを軽やかにする。
-        item:
-          emoji: 👢
-          label: 疾風のエルメスブーツ
-          body: 履く者に風の加護を与える革靴。身軽さと耐久力を高める。
-      - id: rl-chest-lance
-        label: 騎士の白銀槍
-        lat: 51.51129
-        lon: -0.10289
-        category: item
-        body: 旧時計塔の番兵が守る伝説の宝箱に眠る白銀の名槍。
-        item:
-          emoji: 🔱
-          label: 円卓の白銀聖槍
-          body: 純白の輝きを放つ名槍。他の場所で装備するとATK+25という凄まじい力を発揮する！
-      - id: rl-dragon-pyth
-        label: ピタゴラス龍
-        lat: 51.52883
-        lon: -0.1354
-        category: dragon
-        body: 幾何学の理を司る緑の角龍。論理的な思考を好む。
-      - id: rl-dragon-wing
-        label: ドラゴウィング
-        lat: 51.52478
-        lon: -0.15491
-        category: dragon
-        body: 流体力学の揚力を翼に受けて舞う蒼穹の飛龍。
-      - id: rl-dragon-queryu
-        label: クエリ龍
-        lat: 51.52478
-        lon: -0.08338
-        category: dragon
-        body: 電脳潮流から生まれた知恵の水龍。検索と選別の知恵を司る。
-      - id: rl-dragon-cachere
-        label: カシェール龍
-        lat: 51.50994
-        lon: -0.10506
-        category: dragon
-        body: 循環再利用の円環を背負う緋色の輪龍。
-      - id: rl-dragon-dragoon
-        label: 碧天守護竜ドラグーン
-        lat: 51.508
-        lon: -0.0973
-        category: dragon
-        body: テムズにかかる橋の上を青い翼が旋回している。
-      - id: rl-dragon-nogard
-        label: 古龍ノガード
-        lat: 51.5032
-        lon: -0.12023
-        category: dragon
-        body: ロンドンの地下深くに眠る伝説の始祖巨龍。
-      - id: rl-enemy-fog-wolf
-        label: 夜霧の群れ狼
-        lat: 51.52748
-        lon: -0.13107
-        category: battle
-        body: 夜霧に潜む凶暴な魔狼。幾何の光に弱い。
-      - id: rl-enemy-clock-golem
-        label: 時計塔の番兵
-        lat: 51.51264
-        lon: -0.10072
-        category: battle
-        body: 旧時計台の秘宝を守る機械の番兵。流体に弱い。
+    points[58]{id,label,lat,lon,category,body,flip,sign,item{emoji,label,body}}:
+      kings-cross,キングス・クロス,51.5309,-0.1233,terminus,北へ向かう列車が出る大きな駅です。,"","","","",""
+      st-pancras,セント・パンクラス,51.5322,-0.1269,terminus,海をわたる列車も出る、赤れんがの駅です。,"","","","",""
+      euston,ユーストン,51.5282,-0.1337,terminus,北西へ向かう列車の駅です。,"","","","",""
+      paddington,パディントン,51.5154,-0.1755,terminus,西へ向かう列車の駅です。,"","","","",""
+      marylebone,マリルボーン,51.5225,-0.1631,terminus,こぢんまりとした北西の駅です。,"","","","",""
+      liverpool-street,リバプール・ストリート,51.5178,-0.0823,terminus,東へ向かう列車の駅です。,"","","","",""
+      fenchurch-street,フェンチャーチ・ストリート,51.5115,-0.0789,terminus,東の海辺へ向かう列車の駅です。,"","","","",""
+      cannon-street,キャノン・ストリート,51.5113,-0.0904,terminus,川の北岸にある、南東へ向かう駅です。,"","","","",""
+      london-bridge,ロンドン・ブリッジ,51.5052,-0.0864,terminus,川の南岸にある、南へ向かう駅です。,"","","","",""
+      blackfriars,ブラックフライアーズ,51.512,-0.103,terminus,橋の上に駅がある、川をまたぐ駅です。,"","","","",""
+      waterloo,ウォータールー,51.5031,-0.1132,terminus,川の南岸にある、いちばん大きな駅です。,"","","","",""
+      charing-cross,チャリング・クロス,51.508,-0.1247,terminus,川の北岸にある、南東へ向かう駅です。,"","","","",""
+      victoria,ヴィクトリア,51.4952,-0.1441,terminus,南へ向かう列車の駅です。,"","","","",""
+      edgware-road,エッジウェア・ロード,51.5199,-0.1679,station,パディントンとマリルボーンの間の駅です。,"","","","",""
+      baker-street,ベイカー・ストリート,51.5226,-0.1571,station,マリルボーンのとなりの駅です。,"","","","",""
+      warren-street,ウォーレン・ストリート,51.5247,-0.1384,station,ユーストンのとなりの駅です。,"","","","",""
+      angel,エンジェル,51.5322,-0.1058,station,キングス・クロスの東のとなりの駅です。,"","","","",""
+      russell-square,ラッセル・スクエア,51.523,-0.1244,station,キングス・クロスの南のとなりの駅です。,"","","","",""
+      farringdon,ファリンドン,51.5203,-0.1053,station,キングス・クロスの南東のとなりの駅です。,"","","","",""
+      moorgate,ムーアゲート,51.5186,-0.0886,station,リバプール・ストリートの西のとなりの駅です。,"","","","",""
+      aldgate,オールドゲート,51.5143,-0.0755,station,リバプール・ストリートの南東のとなりの駅です。,"","","","",""
+      tower-hill,タワー・ヒル,51.5098,-0.0766,station,フェンチャーチ・ストリートのとなりの駅です。,"","","","",""
+      bank,バンク,51.5133,-0.0886,station,キャノン・ストリートのとなりの駅です。,"","","","",""
+      monument,モニュメント,51.5108,-0.0863,station,キャノン・ストリートの東のとなりの駅です。,"","","","",""
+      borough,ボロー,51.5011,-0.0943,station,ロンドン・ブリッジの南西のとなりの駅です。,"","","","",""
+      st-pauls,セント・ポールズ,51.5146,-0.0973,station,ブラックフライアーズの北東のとなりの駅です。,"","","","",""
+      temple,テンプル,51.5111,-0.1141,station,ブラックフライアーズの西のとなりの駅です。,"","","","",""
+      southwark,サザーク,51.504,-0.1052,station,川の南、ウォータールーの東のとなりの駅です。,"","","","",""
+      lambeth-north,ランベス・ノース,51.4991,-0.1115,station,ウォータールーの南のとなりの駅です。,"","","","",""
+      embankment,エンバンクメント,51.5074,-0.1223,station,チャリング・クロスのとなりの駅です。,"","","","",""
+      westminster,ウェストミンスター,51.501,-0.1254,station,チャリング・クロスの南のとなりの駅です。,"","","","",""
+      green-park,グリーン・パーク,51.5067,-0.1428,station,ヴィクトリアの北のとなりの駅です。,"","","","",""
+      pimlico,ピムリコ,51.4893,-0.1334,station,ヴィクトリアの南東のとなりの駅です。,"","","","",""
+      nogard,nogard,51.5024,-0.1118,sign,うしろから読んでみて。,🐉,wood,"","",""
+      mind-the-gap,mind the gap,51.4958,-0.1445,sign,駅のホームでよく聞く言葉です。,"",led,"","",""
+      platform,◀ 北 | 南 ▶,51.529,-0.127,sign,キングス・クロスとセント・パンクラスの前です。,"",led,"","",""
+      rl-npc-arthur,霧の探偵アーサー,51.53153,-0.11806,npc,ロンドンの霧を調査している敏腕探偵。,"","","","",""
+      rl-npc-cecil,学者セシル,51.52613,-0.08555,npc,ロンドンの守護龍の伝承に詳しい若き研究者。,"","","","",""
+      rl-npc-belle,給仕ベラ,51.52343,-0.14841,npc,温かい紅茶とスコーンをふるまう喫茶の看板娘。,"","","","",""
+      rl-npc-fountain,記憶の古泉,51.51534,-0.12456,npc,清らかな水が湧き出る古泉。触れると癒される。,"","","","",""
+      rl-npc-merlin,時計師マーリン,51.50724,-0.10722,npc,リバースロンドンの時空歯車を管理する老人。,"","","","",""
+      rl-drop-feather,風切りの銀羽,51.52613,-0.13323,item,リバースロンドンの夜風を切り裂く軽やかな銀の羽。,"","",🪶,風切りの銀羽,リバースロンドンの夜風を切り裂く軽やかな銀の羽。身軽になり素早さが高まる。
+      rl-drop-tea,高級アールグレイ茶葉,51.52208,-0.15057,item,ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。,"","",🍃,高級アールグレイ茶葉,ベルモント産の極上茶葉。芳醇な香りで心身を落ち着かせる。竜の大好物。
+      rl-drop-gear,歯車のかけら,51.52343,-0.08121,item,時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。,"","",⚙️,歯車のかけら,時空時計の精巧な真鍮歯車。ドラゴンの育成や機械の強化に役立つ。
+      rl-drop-scone,焼きたてスコーン,51.51938,-0.11373,item,英国伝統の香ばしい焼き菓子。竜の大好物。,"","",🥐,焼きたてスコーン,英国伝統の香ばしい焼き菓子。竜の絆を深める極上のおやつ。
+      rl-drop-compass,星盤の羅針盤,51.5005,-0.12673,item,霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。,"","",🧭,星盤の羅針盤,霧の向こうにある隠された駅や未知の空間を指す神秘のコンパス。マップツールとも共鳴する。
+      rl-chest-potion,霊薬の宝箱,51.52883,-0.1289,item,頑丈な真鍮の宝箱。中に秘薬が眠っている。,"","",🧪,女王の万能エリクサー,ロイヤル調合師が精製した秘薬。HPとMPを大きく回復する。
+      rl-chest-monocle,名探偵の片眼鏡,51.52748,-0.09205,item,宝箱に眠る片眼鏡。異界共鳴で防御力と知性を高める。,"","",🧐,名探偵の片眼鏡,真実を見抜く単眼鏡。異界共鳴で防御力と知性を大幅に高める秘宝。
+      rl-chest-boots,疾風のブーツ,51.52478,-0.14407,item,宝箱に眠る俊足の革靴。足取りを軽やかにする。,"","",👢,疾風のエルメスブーツ,履く者に風の加護を与える革靴。身軽さと耐久力を高める。
+      rl-chest-lance,騎士の白銀槍,51.51129,-0.10289,item,旧時計塔の番兵が守る伝説の宝箱に眠る白銀の名槍。,"","",🔱,円卓の白銀聖槍,純白の輝きを放つ名槍。他の場所で装備するとATK+25という凄まじい力を発揮する！
+      rl-dragon-pyth,ピタゴラス龍,51.52883,-0.1354,dragon,幾何学の理を司る緑の角龍。論理的な思考を好む。,"","","","",""
+      rl-dragon-wing,ドラゴウィング,51.52478,-0.15491,dragon,流体力学の揚力を翼に受けて舞う蒼穹の飛龍。,"","","","",""
+      rl-dragon-queryu,クエリ龍,51.52478,-0.08338,dragon,電脳潮流から生まれた知恵の水龍。検索と選別の知恵を司る。,"","","","",""
+      rl-dragon-cachere,カシェール龍,51.50994,-0.10506,dragon,循環再利用の円環を背負う緋色の輪龍。,"","","","",""
+      rl-dragon-dragoon,碧天守護竜ドラグーン,51.508,-0.0973,dragon,テムズにかかる橋の上を青い翼が旋回している。,"","","","",""
+      rl-dragon-nogard,古龍ノガード,51.5032,-0.12023,dragon,ロンドンの地下深くに眠る伝説の始祖巨龍。,"","","","",""
+      rl-enemy-fog-wolf,夜霧の群れ狼,51.52748,-0.13107,battle,夜霧に潜む凶暴な魔狼。幾何の光に弱い。,"","","","",""
+      rl-enemy-clock-golem,時計塔の番兵,51.51264,-0.10072,battle,旧時計台の秘宝を守る機械の番兵。流体に弱い。,"","","","",""
     meters: 150
     links[28]:
       - [2]: paddington,edgware-road
@@ -1441,7 +916,6 @@ floor:
           - [2]: 51.504,-0.06
         width: 2
     marks:
-      exit: 🎫
       station: 🚉
       terminus: 🚆
       npc: 💬
@@ -1462,7 +936,7 @@ rpg:
   hero:
     gold: 0
   dragons:
-    london-rl-dragon-pyth:
+    "london-rl-dragon-pyth":
       name: ピタゴラス龍
       emoji: 🐲
       title: 幾何と理の角龍
@@ -1482,7 +956,7 @@ rpg:
         skill_mp: 5
         skill_mult_pct: 220
         skill_desc: 幾何学の理で敵を貫く(220%)
-    london-rl-dragon-wing:
+    "london-rl-dragon-wing":
       name: ドラゴウィング
       emoji: 🐲
       title: 蒼穹翔ける風翔龍
@@ -1502,7 +976,7 @@ rpg:
         skill_mp: 6
         skill_mult_pct: 240
         skill_desc: 流体嵐の一撃(240%)
-    london-rl-dragon-queryu:
+    "london-rl-dragon-queryu":
       name: クエリ龍
       emoji: 🐲
       title: 情報潮流の知恵水龍
@@ -1522,7 +996,7 @@ rpg:
         skill_mp: 6
         skill_mult_pct: 210
         skill_desc: 電脳潮流の知恵撃(210%)
-    london-rl-dragon-cachere:
+    "london-rl-dragon-cachere":
       name: カシェール龍
       emoji: 🐲
       title: 輪廻と循環の緋輪龍
@@ -1542,7 +1016,7 @@ rpg:
         skill_mp: 5
         skill_mult_pct: 100
         skill_desc: 大回復とシールド展開
-    london-rl-dragon-dragoon:
+    "london-rl-dragon-dragoon":
       name: ドラグーン
       emoji: 🐉
       title: 碧天守護竜
@@ -1564,7 +1038,7 @@ rpg:
         skill_mp: 8
         skill_mult_pct: 220
         skill_desc: 蒼き守護竜の咆哮(220%)
-    london-rl-dragon-nogard:
+    "london-rl-dragon-nogard":
       name: 古龍ノガード
       emoji: 🐉
       title: ロンドンの始祖守護龍
@@ -1587,132 +1061,48 @@ rpg:
         skill_mult_pct: 320
         skill_desc: 始祖龍の神話的一撃(320%)
   npcs:
-    london-rl-npc-arthur:
+    "london-rl-npc-arthur":
       speaker: 探偵アーサー
       emoji: 🕵️
       greeting: ようこそ、リバースロンドンへ！霧深きこの街には、古代より守護龍が眠る伝承があるんだ。
       lines[3]: 街の駅や路地をよく観察してみてほしい。落ちている素材やおやつを龍にあげると、絆を深めることができるよ。,絆が深まりパートナーになると、龍から伝説の秘宝を授かる。その秘宝は、他の世界（村や空間）へ行っても絶大な力を発揮するそうだ！,南のウォータールー近くにある『nogard』という案内板…あれも実は龍の伝承と深い関わりがあるらしいね。
       on_contact: true
-    london-rl-npc-cecil:
+    "london-rl-npc-cecil":
       speaker: 学者セシル
       emoji: 📜
       greeting: やあ！私はリバースロンドンの歴史と、守護龍の伝承を研究しているセシルだ。
       lines[3]: 守護龍はそれぞれ違う場所に姿を見せる。,最初の一頭を見つけたら、別の駅にも足を延ばしてごらん。,二頭見つければ、君の観察記録もずいぶんにぎやかになるね。
-    london-rl-npc-belle:
+    "london-rl-npc-belle":
       speaker: 給仕ベラ
       emoji: ☕
       greeting: いらっしゃいませ！霧の街のティールームへようこそ。温かい紅茶とスコーンはいかがですか？
       lines[3]: 旅の疲れを癒やす特製ブレンドティーをご用意しています。一口飲めば心も体もぽかぽかですよ！,龍たちはお茶やお菓子が大好きなんです。特にアールグレイの香りに惹かれて姿を現す龍もいるとか…,道具屋でお買い物もできますし、ここでゆっくり休憩していってくださいね！
       heal: true
       shop: true
-    london-rl-npc-fountain:
+    "london-rl-npc-fountain":
       speaker: 記憶の古泉
       emoji: ⛲
       greeting: （清らかな水が湧き出る大理石の泉だ。水面に澄んだ青空と古いロンドンの風景が映し出されている…）
       lines[2]: （水にそっと触れると、心洗われるような清涼感が全身を満たしていく…）,"（古い碑文に文字が刻まれている: 『歩みを止めず、世界を巡る者に風の加護あれ』）"
       heal: true
-    london-rl-npc-merlin:
+    "london-rl-npc-merlin":
       speaker: 時計師マーリン
       emoji: 🕰️
       greeting: カチ、コチ…おや、旅の若者か。わしは旧時計台の歯車と時空の歪みを調律しておるマーリンじゃ。
       lines[3]: 時空の歯車が乱れると、夜霧の狼や機械の番兵が暴れ出してしまうのじゃ。,もし戦いになるなら、敵の弱点を突くのじゃ！霧の狼は幾何学の光に弱く、機械のゴーレムは流体の水圧に弱いぞ。,宝箱の鍵が開かないときは、近くにいる番兵を倒すと封印が解けるはずじゃ。
-  loot:
-    london-rl-drop-feather:
-      kind: drop
-      consumable: true
-      item_type: care
-      exp: 15
-      gold: 10
-    london-rl-drop-tea:
-      kind: drop
-      consumable: true
-      item_type: care
-      exp: 15
-      gold: 10
-    london-rl-drop-gear:
-      kind: drop
-      consumable: true
-      item_type: care
-      exp: 15
-      gold: 10
-    london-rl-drop-scone:
-      kind: drop
-      consumable: true
-      item_type: care
-      exp: 15
-      gold: 10
-    london-rl-drop-compass:
-      kind: drop
-      consumable: false
-      item_type: charm
-      atk: 4
-      def: 4
-      exp: 25
-      gold: 20
-    london-rl-chest-potion:
-      kind: chest
-      opened_mark: 📭
-      consumable: true
-      item_type: heal
-      hp: 30
-      mp: 15
-      exp: 30
-      gold: 35
-    london-rl-chest-monocle:
-      kind: chest
-      opened_mark: 📭
-      consumable: false
-      item_type: relic
-      atk: 6
-      def: 8
-      hp: 15
-      exp: 40
-      gold: 50
-    london-rl-chest-boots:
-      kind: chest
-      opened_mark: 📭
-      consumable: false
-      item_type: armor
-      def: 6
-      hp: 10
-      exp: 30
-      gold: 30
-    london-rl-chest-lance:
-      kind: chest
-      opened_mark: 📭
-      consumable: false
-      item_type: relic
-      atk: 14
-      def: 6
-      exp: 50
-      gold: 60
-      requires_enemy: london-rl-enemy-clock-golem
-  enemies:
-    london-rl-enemy-fog-wolf:
-      name: 夜霧の群れ狼
-      emoji: 🐺
-      level: 3
-      hp: 36
-      atk: 11
-      def: 3
-      exp: 42
-      gold: 45
-      weakness: 幾何
-      on_contact: true
-      taunt: 冷たい夜霧の中から、青白い瞳の群れ狼が唸り声をあげた！
-    london-rl-enemy-clock-golem:
-      name: 時計塔の番兵
-      emoji: 🤖
-      level: 5
-      hp: 58
-      atk: 14
-      def: 6
-      exp: 85
-      gold: 110
-      weakness: 流体
-      boss: true
-      on_contact: true
-      taunt: ギギギ…！ 時計塔の秘宝を守る機械の番兵が稼働した！
+  loot[9:]{kind,consumable,item_type,exp,gold,opened_mark,atk,def,hp,mp,requires_enemy}:
+    "london-rl-drop-feather": drop,true,care,15,10,"","","","","",""
+    "london-rl-drop-tea": drop,true,care,15,10,"","","","","",""
+    "london-rl-drop-gear": drop,true,care,15,10,"","","","","",""
+    "london-rl-drop-scone": drop,true,care,15,10,"","","","","",""
+    "london-rl-drop-compass": drop,false,charm,25,20,"",4,4,"","",""
+    "london-rl-chest-potion": chest,true,heal,30,35,📭,"","",30,15,""
+    "london-rl-chest-monocle": chest,false,relic,40,50,📭,6,8,15,"",""
+    "london-rl-chest-boots": chest,false,armor,30,30,📭,"",6,10,"",""
+    "london-rl-chest-lance": chest,false,relic,50,60,📭,14,6,"","",london-rl-enemy-clock-golem
+  enemies[2:]{name,emoji,level,atk,def,hp,exp,gold,weakness,on_contact,taunt,boss}:
+    "london-rl-enemy-fog-wolf": 夜霧の群れ狼,🐺,3,11,3,36,42,45,幾何,true,冷たい夜霧の中から、青白い瞳の群れ狼が唸り声をあげた！,""
+    "london-rl-enemy-clock-golem": 時計塔の番兵,🤖,5,14,6,58,85,110,流体,true,ギギギ…！ 時計塔の秘宝を守る機械の番兵が稼働した！,true
 ```
 
 ## 📜 ロンドンの冒険: クエスト・お店・技
@@ -1721,65 +1111,15 @@ rpg:
 
 ```toon
 rpg:
-  quests[8]:
-    - id: talk-arthur
-      title: 名探偵のオリエンテーション
-      desc: 探偵アーサーに話を聞く
-      kind: talk
-      target: london-rl-npc-arthur
-      count: 1
-      reward_exp: 20
-      reward_gold: 30
-    - id: q-dragon-dragoon
-      title: 蒼き守護竜との出会い
-      desc: テムズの橋にいるドラグーンと心を通わせる
-      kind: dragon
-      target: london-rl-dragon-dragoon
-      reward_exp: 45
-      reward_gold: 50
-    - id: care-dragon
-      title: 龍とのふれあい
-      desc: 龍を1頭見つけてお世話する
-      kind: care
-      count: 1
-      reward_exp: 30
-      reward_gold: 40
-    - id: master-bond
-      title: 心を通わせし者
-      desc: いずれかの龍との絆を最大にする
-      kind: bond
-      count: 1
-      reward_exp: 60
-      reward_gold: 80
-    - id: all-dragons
-      title: すべての守護龍の発見
-      desc: ロンドンの守護龍をすべて見つける
-      kind: dragon
-      count: 6
-      reward_exp: 100
-      reward_gold: 150
-    - id: collect-drops
-      title: ロンドンの落とし物拾い
-      desc: 道具を3つ拾う
-      kind: drop
-      count: 3
-      reward_exp: 25
-      reward_gold: 30
-    - id: defeat-clock
-      title: 時計塔の番兵討伐
-      desc: 番兵を倒す
-      kind: boss
-      target: london-rl-enemy-clock-golem
-      count: 1
-      reward_exp: 80
-      reward_gold: 120
-    - id: cecil-quiz
-      title: 守護龍の観察記録
-      desc: 異なる守護龍を2頭見つける
-      kind: dragon
-      count: 2
-      reward_exp: 40
-      reward_gold: 50
+  quests[8]{id,title,desc,kind,count,reward_exp,reward_gold,target}:
+    talk-arthur,名探偵のオリエンテーション,探偵アーサーに話を聞く,talk,1,20,30,london-rl-npc-arthur
+    q-dragon-dragoon,蒼き守護竜との出会い,テムズの橋にいるドラグーンと心を通わせる,dragon,"",45,50,london-rl-dragon-dragoon
+    care-dragon,龍とのふれあい,龍を1頭見つけてお世話する,care,1,30,40,""
+    master-bond,心を通わせし者,いずれかの龍との絆を最大にする,bond,1,60,80,""
+    all-dragons,すべての守護龍の発見,ロンドンの守護龍をすべて見つける,dragon,6,100,150,""
+    collect-drops,ロンドンの落とし物拾い,道具を3つ拾う,drop,3,25,30,""
+    defeat-clock,時計塔の番兵討伐,番兵を倒す,boss,1,80,120,london-rl-enemy-clock-golem
+    cecil-quiz,守護龍の観察記録,異なる守護龍を2頭見つける,dragon,2,40,50,""
   badges[10]{id,emoji,label,desc}:
     first-talk,💬,はじめの挨拶,人に初めて話しかけた
     villager-friends,🤝,街の人気者,街の人々4人以上と話した
@@ -1800,57 +1140,13 @@ rpg:
     flash-slice,⚡,電光フラッシュ,4,attack,160,0,素早い一閃で敵を突く(160%)
     fog-shield,🌫️,霧のベール,3,guard,120,0,夜霧で被ダメ半減＆反撃(120%)
     royal-cure,💚,ロイヤルキュア,5,heal,100,16,気品ある癒やしの光でHP回復
-  synergy:
-    overworld-spot-meadow-chest-sword:
-      emoji: 🗡️
-      label: 村の宝剣
-      atk: 10
-      def: 4
-    overworld-spot-meadow-chest-shield:
-      emoji: 🛡️
-      label: 英雄の盾
-      def: 10
-      hp: 15
-    nagoya-spot-nagoya-chest-uniform:
-      emoji: 🎽
-      label: 青き魂の応援ユニフォーム
-      def: 8
-      hp: 30
-      skill:
-        emoji: 💙
-        label: ドラ魂の加護
-        mp: 4
-        kind: guard
-        mult_pct: 140
-        desc: 青き魂の誇りで身を守り被ダメ半減(140%)
-    nagoya-spot-nagoya-chest-bat:
-      emoji: 🏏
-      label: 黄金の金シャチバット
-      atk: 12
-      skill:
-        emoji: ⚡
-        label: 金シャチフルスイング
-        mp: 6
-        mult_pct: 190
-        desc: 黄金の鯱の如く唸る豪快な一振り(190%)
-    nagoya-spot-nagoya-chest-mitt:
-      emoji: 🧤
-      label: 守護のキャッチャーミット
-      def: 8
-      hp: 25
-    nagoya-spot-nagoya-chest-flag:
-      emoji: 🚩
-      label: 歓喜のビクトリーフラッグ
-      atk: 6
-      def: 6
-      mp: 20
-      skill:
-        emoji: 🎺
-        label: 勝利のファンファーレ
-        mp: 8
-        kind: heal
-        power: 30
-        desc: 歓喜のファンファーレで味方を回復
+  synergy[6:]{emoji,label,def,atk,hp,mp,skill{emoji,label,mp,kind,power,mult_pct,desc}}:
+    "overworld-spot-meadow-chest-sword": 🗡️,村の宝剣,4,10,"","","","","","","","",""
+    "overworld-spot-meadow-chest-shield": 🛡️,英雄の盾,10,"",15,"","","","","","","",""
+    "nagoya-spot-nagoya-chest-uniform": 🎽,青き魂の応援ユニフォーム,8,"",30,"",💙,ドラ魂の加護,4,guard,"",140,青き魂の誇りで身を守り被ダメ半減(140%)
+    "nagoya-spot-nagoya-chest-bat": 🏏,黄金の金シャチバット,"",12,"","",⚡,金シャチフルスイング,6,"","",190,黄金の鯱の如く唸る豪快な一振り(190%)
+    "nagoya-spot-nagoya-chest-mitt": 🧤,守護のキャッチャーミット,8,"",25,"","","","","","","",""
+    "nagoya-spot-nagoya-chest-flag": 🚩,歓喜のビクトリーフラッグ,6,6,"",20,🎺,勝利のファンファーレ,8,heal,30,"",歓喜のファンファーレで味方を回復
 ```
 
 ## 🥖 Fake Paris
@@ -1862,135 +1158,28 @@ floor:
   id: paris
   label: Fake Paris
   place:
-    points[21]:
-      - id: gare-du-nord
-        label: パリ北駅
-        lat: 48.8809
-        lon: 2.3553
-        category: terminus
-        body: 北へ向かう列車の大きな駅です。
-      - id: gare-de-lest
-        label: パリ東駅
-        lat: 48.8768
-        lon: 2.3592
-        category: terminus
-        body: 東へ向かう列車の駅です。
-      - id: saint-lazare
-        label: サン・ラザール駅
-        lat: 48.8763
-        lon: 2.3258
-        category: terminus
-        body: 西へ向かう列車の駅です。
-      - id: gare-de-lyon
-        label: リヨン駅
-        lat: 48.8443
-        lon: 2.3736
-        category: terminus
-        body: 南東へ向かう列車の駅です。
-      - id: austerlitz
-        label: オステルリッツ駅
-        lat: 48.8421
-        lon: 2.3652
-        category: terminus
-        body: 川の南岸にある、南西へ向かう駅です。
-      - id: montparnasse
-        label: モンパルナス駅
-        lat: 48.8412
-        lon: 2.3203
-        category: terminus
-        body: 川の南にある、西へ向かう駅です。
-      - id: poissonniere
-        label: ポワソニエール
-        lat: 48.8772
-        lon: 2.3492
-        category: station
-        body: 北駅の西のとなりの駅です。
-      - id: barbes
-        label: バルベス・ロシュシュアール
-        lat: 48.8838
-        lon: 2.3498
-        category: station
-        body: 北駅の北西のとなりの駅です。
-      - id: chateau-deau
-        label: シャトー・ドー
-        lat: 48.8737
-        lon: 2.3552
-        category: station
-        body: 東駅の南のとなりの駅です。
-      - id: louis-blanc
-        label: ルイ・ブラン
-        lat: 48.8812
-        lon: 2.3649
-        category: station
-        body: 東駅の北東のとなりの駅です。
-      - id: havre-caumartin
-        label: アーヴル・コーマルタン
-        lat: 48.8737
-        lon: 2.3282
-        category: station
-        body: サン・ラザール駅の南のとなりの駅です。
-      - id: europe
-        label: ヨーロッパ
-        lat: 48.8788
-        lon: 2.3225
-        category: station
-        body: サン・ラザール駅の北西のとなりの駅です。
-      - id: bastille
-        label: バスティーユ
-        lat: 48.8531
-        lon: 2.3692
-        category: station
-        body: リヨン駅の北西のとなりの駅です。
-      - id: quai-de-la-rapee
-        label: ケ・ド・ラ・ラペ
-        lat: 48.8465
-        lon: 2.366
-        category: station
-        body: リヨン駅とオステルリッツ駅のあいだの駅です。
-      - id: saint-marcel
-        label: サン・マルセル
-        lat: 48.8383
-        lon: 2.3603
-        category: station
-        body: オステルリッツ駅の南のとなりの駅です。
-      - id: jussieu
-        label: ジュシュー
-        lat: 48.8463
-        lon: 2.3548
-        category: station
-        body: オステルリッツ駅の北西のとなりの駅です。
-      - id: edgar-quinet
-        label: エドガー・キネ
-        lat: 48.8409
-        lon: 2.3252
-        category: station
-        body: モンパルナス駅の東のとなりの駅です。
-      - id: vavin
-        label: ヴァヴァン
-        lat: 48.8421
-        lon: 2.3282
-        category: station
-        body: モンパルナス駅の北東のとなりの駅です。
-      - id: falguiere
-        label: ファルギエール
-        lat: 48.8444
-        lon: 2.3098
-        category: station
-        body: モンパルナス駅の西のとなりの駅です。
-      - id: to-lyon
-        label: ▶ Lyon
-        lat: 48.8449
-        lon: 2.3728
-        category: sign
-        body: リヨン駅から、リヨンへ向かう列車が出ます。
-        sign: led
-      - id: rive-gauche
-        label: rive gauche ▼
-        lat: 48.853
-        lon: 2.344
-        category: sign
-        body: 川の南がわ、左岸という意味です。
-        sign: wood
+    points[21]{id,label,lat,lon,category,body,sign}:
+      gare-du-nord,パリ北駅,48.8809,2.3553,terminus,北へ向かう列車の大きな駅です。,""
+      gare-de-lest,パリ東駅,48.8768,2.3592,terminus,東へ向かう列車の駅です。,""
+      saint-lazare,サン・ラザール駅,48.8763,2.3258,terminus,西へ向かう列車の駅です。,""
+      gare-de-lyon,リヨン駅,48.8443,2.3736,terminus,南東へ向かう列車の駅です。,""
+      austerlitz,オステルリッツ駅,48.8421,2.3652,terminus,川の南岸にある、南西へ向かう駅です。,""
+      montparnasse,モンパルナス駅,48.8412,2.3203,terminus,川の南にある、西へ向かう駅です。,""
+      poissonniere,ポワソニエール,48.8772,2.3492,station,北駅の西のとなりの駅です。,""
+      barbes,バルベス・ロシュシュアール,48.8838,2.3498,station,北駅の北西のとなりの駅です。,""
+      chateau-deau,シャトー・ドー,48.8737,2.3552,station,東駅の南のとなりの駅です。,""
+      louis-blanc,ルイ・ブラン,48.8812,2.3649,station,東駅の北東のとなりの駅です。,""
+      havre-caumartin,アーヴル・コーマルタン,48.8737,2.3282,station,サン・ラザール駅の南のとなりの駅です。,""
+      europe,ヨーロッパ,48.8788,2.3225,station,サン・ラザール駅の北西のとなりの駅です。,""
+      bastille,バスティーユ,48.8531,2.3692,station,リヨン駅の北西のとなりの駅です。,""
+      quai-de-la-rapee,ケ・ド・ラ・ラペ,48.8465,2.366,station,リヨン駅とオステルリッツ駅のあいだの駅です。,""
+      saint-marcel,サン・マルセル,48.8383,2.3603,station,オステルリッツ駅の南のとなりの駅です。,""
+      jussieu,ジュシュー,48.8463,2.3548,station,オステルリッツ駅の北西のとなりの駅です。,""
+      edgar-quinet,エドガー・キネ,48.8409,2.3252,station,モンパルナス駅の東のとなりの駅です。,""
+      vavin,ヴァヴァン,48.8421,2.3282,station,モンパルナス駅の北東のとなりの駅です。,""
+      falguiere,ファルギエール,48.8444,2.3098,station,モンパルナス駅の西のとなりの駅です。,""
+      to-lyon,▶ Lyon,48.8449,2.3728,sign,リヨン駅から、リヨンへ向かう列車が出ます。,led
+      rive-gauche,rive gauche ▼,48.853,2.344,sign,川の南がわ、左岸という意味です。,wood
     meters: 150
     links[15]:
       - [2]: gare-du-nord,poissonniere
@@ -2031,13 +1220,8 @@ floor:
       every: 8
       seed: 5
     marks:
-      exit: 🎫
       station: 🚉
       terminus: 🚆
-      npc: 💬
-      item: ✨
-      dragon: 🐲
-      battle: ⚔️
 ```
 
 ## 🚒 パリの消火
@@ -2063,7 +1247,6 @@ rescue:
       ty: 5
       emoji: 👩‍🚒
       label: マルゴ隊長
-      speaker: マルゴ隊長
       greeting: よくぞ来てくれた新人レスキュー！フェイクパリの街で火災が発生している。街角の小火からセーヌ川の向こうまで、消火活動をお願いするよ！
       lines[3]: 消防活動では水タンクの水💧を消費して放水する。水が切れたら街の給水栓🚰やセーヌ水路で補給しよう。,街角には消火カプセル🧯や美味しいパン🥐、そして消防装備の宝箱🎁が眠っている。見つけたら回収して装備を整えよう！,火を消すと街に緑🌱が戻り、手帳📋に記録される。全25箇所の火災を鎮圧し、フェイクパリの英雄を目指すのだ！
     - id: npc-dispatcher
@@ -2072,7 +1255,6 @@ rescue:
       ty: 7
       emoji: 📡
       label: 通信士エミール
-      speaker: 通信士エミール
       greeting: 司令室からの情報電波をキャッチしています！右上のコンパス🧭を見れば、最も近い火災への方向と距離が一目で分かりますよ。
       lines[2]: この情報通信ネットワークは TalkCompress や cli_args の高速通信プロトコル設計を応用しているんです。,火災現場へ急行するときは、コンパスボタンを直接クリック・タップするだけでも自動誘導してくれます！
     - id: npc-baker
@@ -2081,7 +1263,6 @@ rescue:
       ty: 7
       emoji: 🥐
       label: パン職人コレット
-      speaker: パン職人コレット
       shop: true
       greeting: いらっしゃい！消防活動ご苦労さま！消火活動で手に入れたレスキューメダル🪙で、焼きたてパンや冷却アイテムを補給していってね！
       lines[2]: うちのクロワッサン🥐はバターたっぷりで、スタミナと水路圧力が一気に回復するのよ！,奥の実験室で分けてもらった瞬間冷却弾🧊も置いてあるわ。手強い炎に使ってみて！
@@ -2091,7 +1272,6 @@ rescue:
       ty: 24
       emoji: 🧑‍🔧
       label: 水路技師クロード
-      speaker: 水路技師クロード
       refill: true
       greeting: セーヌ川の水路管理はお任せあれ！装備の点検と高圧水タンクの満タン給水💧を今すぐ行おう！
       lines[2]: セーヌ川の流体シミュレーションには FluidFullSpeedSimulation や DRAgoWing の計算アルゴリズムを取り入れているんだ。,水力圧力を最大まで上げれば、大火災の激しい炎も一気に冷却できるはずだ！
@@ -2101,7 +1281,6 @@ rescue:
       ty: 29
       emoji: 📚
       label: 記録官ルネ
-      speaker: 記録官ルネ
       greeting: 私は記録官ルネ。消防隊の出動記録をつけている。タンクの残量は確かめた？
       lines[1]: 火勢が強い現場に向かう前に、消火栓で水を補給しておくといいよ。
     - id: npc-conductor
@@ -2110,7 +1289,6 @@ rescue:
       ty: 33
       emoji: 🧑‍✈️
       label: 駅長ベルナール
-      speaker: 駅長ベルナール
       greeting: モンパルナス方面の警備を担当しているベルナールだ。左岸の奥地に最大級の大火災インフェルノ🌋が発生しているとの報告がある！
       lines[2]: 大火災に挑む前に、街角の宝箱から耐熱スーツ🦺やセーヌ大容量タンク𛠢を手に入れておくと安全だ。,さらに東の区画には3箇所以上の消火で封印が解ける黄金の消防ヘルメット⛑️の宝箱があるらしい！
     - id: hydrant-nord
@@ -2147,8 +1325,6 @@ rescue:
       ty: 6
       emoji: 🧯
       label: 消火カプセル
-      item_emoji: 🧯
-      item_label: 消火カプセル
       desc: 携帯用の高圧水カプセル。水タンクを28回復する。
       item_type: water
       water: 28
@@ -2160,8 +1336,6 @@ rescue:
       ty: 6
       emoji: 🥐
       label: 焼きたてクロワッサン
-      item_emoji: 🥐
-      item_label: 焼きたてクロワッサン
       desc: 香ばしいクロワッサン。HPを20、水タンクを12回復する。
       item_type: heal
       hp: 20
@@ -2174,8 +1348,6 @@ rescue:
       ty: 9
       emoji: 🧊
       label: 瞬間冷却ジェル弾
-      item_emoji: 🧊
-      item_label: 瞬間冷却ジェル弾
       desc: 急速冷凍ジェル。消火活動で炎に大ダメージを与える。
       item_type: bomb
       power: 28
@@ -2187,8 +1359,6 @@ rescue:
       ty: 29
       emoji: 🥖
       label: パリジャン・バゲット
-      item_emoji: 🥖
-      item_label: パリジャン・バゲット
       desc: パリ伝統の堅焼きバゲット。HPを24、水タンクを16回復する。
       item_type: heal
       hp: 24
@@ -2201,8 +1371,6 @@ rescue:
       ty: 31
       emoji: 🌡️
       label: サーマル冷却アンプル
-      item_emoji: 🌡️
-      item_label: サーマル冷却アンプル
       desc: 医療用サーマルアンプル。HPを10、水タンクを36回復する。
       item_type: water
       hp: 10
@@ -2217,7 +1385,6 @@ rescue:
       label: 流体ターボノズル
       opened_emoji: 📭
       item_emoji: 🚿
-      item_label: 流体ターボノズル
       desc: 放水水流を加速する特製ノズル。放水威力+5。
       item_type: nozzle
       power: 5
@@ -2231,7 +1398,6 @@ rescue:
       label: 耐熱ヒーロースーツ
       opened_emoji: 📭
       item_emoji: 🦺
-      item_label: 耐熱ヒーロースーツ
       desc: 高熱を反射するアラミド繊維スーツ。耐熱シールド+4、最大HP+14。
       item_type: suit
       shield: 4
@@ -2246,7 +1412,6 @@ rescue:
       label: セーヌ大容量タンク
       opened_emoji: 📭
       item_emoji: 🛢️
-      item_label: セーヌ大容量タンク
       desc: 大容量の加圧水タンク。最大水容量+32。
       item_type: tank
       water: 32
@@ -2260,7 +1425,6 @@ rescue:
       label: 黄金の消防ヘルメット
       opened_emoji: 📭
       item_emoji: ⛑️
-      item_label: 黄金の消防ヘルメット
       desc: 名誉消防士の黄金ヘルメット。威力+6、シールド+4、HP+12、水+20。
       item_type: helm
       power: 6
@@ -2270,91 +1434,23 @@ rescue:
       exp: 45
       medals: 50
       requires_fires: 3
-  jets[3]:
-    - id: jet-standard
-      emoji: 🚿
-      label: 放水ジェット
-      water: 4
-      kind: splash
-      mult_pct: 100
-      desc: 標準的な集中放水。確実に炎を冷却する。
-    - id: jet-burst
-      emoji: 🌊
-      label: 高圧スプラッシュ
-      water: 8
-      kind: splash
-      mult_pct: 180
-      desc: セーヌ水流を高圧噴射。大威力の水流で急冷却する。
-    - id: jet-mist
-      emoji: ❄️
-      label: 冷却ミストバリア
-      water: 3
-      kind: guard
-      mult_pct: 60
-      heal_hp: 6
-      desc: 微細ミストを周囲に展開。炎の熱波を半減しつつ自己冷却する。
+  jets[3]{id,emoji,label,water,kind,mult_pct,desc,heal_hp}:
+    jet-standard,🚿,放水ジェット,4,splash,100,標準的な集中放水。確実に炎を冷却する。,""
+    jet-burst,🌊,高圧スプラッシュ,8,splash,180,セーヌ水流を高圧噴射。大威力の水流で急冷却する。,""
+    jet-mist,❄️,冷却ミストバリア,3,guard,60,微細ミストを周囲に展開。炎の熱波を半減しつつ自己冷却する。,6
   shop[3]{id,emoji,label,cost,item_type,hp,water,power,desc}:
     shop-croissant,🥐,焼きたてクロワッサン,10,heal,22,14,0,"香ばしいクロワッサン。HP+22, 水+14。"
     shop-water,🧯,高圧消火ボンベ,12,water,0,32,0,加圧消火ボンベ。水タンク+32。
     shop-cryo,🧊,液体窒素クール弾,18,bomb,0,0,30,瞬時に大熱を奪う冷却弾。炎に30ダメージ。
-  quests[8]:
-    - id: q-talk-captain
-      title: マルゴ隊長へ着任報告
-      desc: "マルゴ隊長(24, 5)に話しかけて消火任務の説明を受ける。"
-      kind: talk
-      target: npc-captain
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-first-fire
-      title: 初めての消火活動
-      desc: フェイクパリの火災を1箇所鎮火する。村で手に入る癒しの水で消しても達成。
-      kind: fire
-      count: 1
-      reward_exp: 25
-      reward_medals: 15
-    - id: q-three-fires
-      title: 街角の火災鎮圧
-      desc: 火災を3箇所以上消火してヘルメット宝箱の封印を解く。
-      kind: fire
-      count: 3
-      reward_exp: 40
-      reward_medals: 25
-    - id: q-find-drop
-      title: 消火道具の拾得
-      desc: 路上に落ちている消火カプセルやパンを拾って道具箱に入れる。
-      kind: drop
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-open-chest
-      title: 消防装備の獲得
-      desc: 街の宝箱を開けて放水ノズルや耐熱スーツを装備する。
-      kind: chest
-      count: 1
-      reward_exp: 25
-      reward_medals: 20
-    - id: q-hydrant-refill
-      title: 消火栓で急速補給
-      desc: 街の給水栓やセーヌ水路で水タンクを満タンにする。
-      kind: refill
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-solve-quiz
-      title: 巡回隊の補給
-      desc: 消火で水を使ったあと、消火栓か給水所でタンクを補充する。
-      kind: replenish
-      count: 1
-      reward_exp: 20
-      reward_medals: 15
-    - id: q-boss-inferno
-      title: 大火災インフェルノ鎮火
-      desc: "左岸奥地の大火災インフェルノ(21, 31)を完全鎮圧する！"
-      kind: boss_fire
-      count: 1
-      reward_exp: 80
-      reward_medals: 60
+  quests[8]{id,title,desc,kind,count,reward_exp,reward_medals,target}:
+    q-talk-captain,マルゴ隊長へ着任報告,"マルゴ隊長(24, 5)に話しかけて消火任務の説明を受ける。",talk,1,15,10,npc-captain
+    q-first-fire,初めての消火活動,フェイクパリの火災を1箇所鎮火する。村で手に入る癒しの水で消しても達成。,fire,1,25,15,""
+    q-three-fires,街角の火災鎮圧,火災を3箇所以上消火してヘルメット宝箱の封印を解く。,fire,3,40,25,""
+    q-find-drop,消火道具の拾得,路上に落ちている消火カプセルやパンを拾って道具箱に入れる。,drop,1,15,10,""
+    q-open-chest,消防装備の獲得,街の宝箱を開けて放水ノズルや耐熱スーツを装備する。,chest,1,25,20,""
+    q-hydrant-refill,消火栓で急速補給,街の給水栓やセーヌ水路で水タンクを満タンにする。,refill,1,15,10,""
+    q-solve-quiz,巡回隊の補給,消火で水を使ったあと、消火栓か給水所でタンクを補充する。,replenish,1,20,15,""
+    q-boss-inferno,大火災インフェルノ鎮火,"左岸奥地の大火災インフェルノ(21, 31)を完全鎮圧する！",boss_fire,1,80,60,""
   badges[7]{id,emoji,label,desc}:
     b-first-fire,🌱,初動消火,最初の火災を消火し街に花を咲かせた
     b-fire-five,🌷,消火エキスパート,5箇所以上の火災を消火した
@@ -2363,5 +1459,4 @@ rescue:
     b-hydrant-master,🚰,水脈マイスター,消火栓やセーヌ川で3回以上給水した
     b-long-watch,🚒,街の消防隊,10箇所の火災を鎮火した
     b-green-paris,🌳,緑化のグラン・エロー,ガーデン緑化セルが8マス以上に達した
-  quizzes: []
 ```
