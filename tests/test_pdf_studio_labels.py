@@ -26,3 +26,19 @@ def test_pdf_studio_drops_the_repeated_tokyo_lead_and_folds_the_top_explanation(
     assert 'class="tool-manuscript-fold"' in page
     assert "<summary>説明と規定</summary>" in page
     assert "この工房の様式は東京都版の複製です。" in page
+
+
+def test_pdf_studio_puts_the_page_preview_first_on_narrow_screens():
+    panel = RICH["pdf_panel"](ui)
+    assert "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}" in panel
+    assert "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}" in panel
+    # The authored order stays form, preview in the markup.
+    assert panel.index('data-ui-design-region="form"') < panel.index('data-ui-design-region="preview"')
+
+
+def test_pdf_studio_keeps_the_side_icons_while_it_loads():
+    pages = runpy.run_path(str(ROOT / "scripts/project_pages.py"))
+    css = pages["LIBRARY_CHROME_CSS"]
+    assert "html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}" in css
+    assert "html[data-ui-view-loading=pdf-studio] #tools-chrome[data-ui-view-loading] .ui-world-side [data-menu=tool]{visibility:visible}" in css
+    assert "html[data-ui-view-loading=pdf-studio]{overflow-y:scroll}" in css
