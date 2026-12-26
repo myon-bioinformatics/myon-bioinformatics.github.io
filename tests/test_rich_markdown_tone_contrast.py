@@ -11,7 +11,7 @@ import markdown as md
 import pysaiyanweboo as ui
 import pytest
 
-from scripts.front_page import _rich_markdown
+from scripts.cli_support import rich_markdown as RICH
 
 ROOT = Path(__file__).resolve().parents[1]
 AA = 4.5
@@ -21,7 +21,6 @@ THEMES = (*ui.THEMES, *ui.CANDIDATE_THEMES, ui.AUTO_THEME)  # every theme the pi
 SCHEMES = ("light", "dark")  # the browser's preference: only `auto` follows it, and a page with no theme of its own does
 
 
-RICH = _rich_markdown()
 
 BADGES = " ".join(f"[{tone}]{{.badge .{tone}}}" for tone in TONES) + " [plain]{.badge}"
 TONED = " ".join(f"[{tone}]{{.{tone}}}" for tone in TONES)

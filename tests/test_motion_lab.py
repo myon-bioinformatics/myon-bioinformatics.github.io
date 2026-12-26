@@ -215,8 +215,8 @@ class MotionLabTests(unittest.TestCase):
         import re
         import pysaiyanweboo as ui
 
-        manuscript = self.lab._RM["read"](self.lab.MANUSCRIPT)
-        spec = self.lab._RM["app_designs"](ui, manuscript, "motion")
+        manuscript = self.lab._RM.read(self.lab.MANUSCRIPT)
+        spec = self.lab._RM.app_designs(ui, manuscript, "motion")
         vocabulary = {"regions": ("preview", "tracks"), "movable": (), "variables": ("--ui-motion-gap","--ui-motion-tracks")}
         design = ui.validate_design_presets(spec, **vocabulary)
         self.assertEqual([p["id"] for p in design["presets"]], ["standard","editing"])

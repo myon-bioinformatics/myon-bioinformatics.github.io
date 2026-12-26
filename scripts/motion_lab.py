@@ -15,16 +15,15 @@ from __future__ import annotations
 import html
 import json
 import re
-import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = "docs/site.md#motion"
 # 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
-_RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
+from scripts.cli_support import rich_markdown as _RM   # 📝 the site's rich Markdown, one per process (#622)
+TITLE, WORDS, _ = _RM.app_words(_RM.read(MANUSCRIPT), "motion")
 # 🎨 A track's look says the same here and in 🎵: its ``studio_`` words are written once, on 🎵's page.
-WORDS |= {name: text for name, text in _RM["app_words"](_RM["read"]("docs/site.md#listen-compose"), "listen-compose")[1].items()
+WORDS |= {name: text for name, text in _RM.app_words(_RM.read("docs/site.md#listen-compose"), "listen-compose")[1].items()
           if name.startswith("studio_")}
 
 
@@ -41,7 +40,7 @@ def examples(text):
     return found
 
 
-EXAMPLES = examples(_RM["read"](MANUSCRIPT))
+EXAMPLES = examples(_RM.read(MANUSCRIPT))
 EXAMPLE = EXAMPLES[0][1] if EXAMPLES else ""   # 📶 none when the page is cut
 from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and element-appearance.js
 VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
@@ -1242,12 +1241,12 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     for name in ("play", "stop", "draw", "script"):
         text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
     said = {name: WORDS[name] for name in SCRIPT_WORDS}
-    scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
-    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM["room_addresses"]()}
+    scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
+    room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), design=attribute(design["data"]), room=attribute(room),
-                                       scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
+                                       scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        examples=attribute([text for _, text in EXAMPLES]),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
@@ -1256,15 +1255,15 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
-    manuscript = _RM["read"](MANUSCRIPT)
-    layout = _RM["app_layout"](manuscript, "motion", "workspace")
+    manuscript = _RM.read(MANUSCRIPT)
+    layout = _RM.app_layout(manuscript, "motion", "workspace")
     if layout["workspace"] != ["preview", "tracks"]:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
-    design = _RM["app_design"](ui, manuscript, "motion", layout["workspace"], movable=(),
+    design = _RM.app_design(ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
     gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
-    picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
+    picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
@@ -1272,7 +1271,7 @@ def motion_document(ui) -> str:
         + ui.chrome_rows_script({"settings": design["settings"]})
         + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM["LIBRARY_PICKER_CSS"])
+    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
 
 
 SPEECH_FILES = (
