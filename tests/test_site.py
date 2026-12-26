@@ -2065,12 +2065,17 @@ def test_the_honesty_page_says_what_this_build_measured():
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
-    # 🚧 the handbook's samples, classified: five kinds shown as written need what is around them (each with its reason), and
+    # 🚧 the handbook's samples, classified: six kinds shown as written need what is around them (each with its reason), and
     # no other sample fails alone. A new failing sample shows up here as 単体では描けなかった種類.
     reach = panel[panel.index('🚧 TOON がまだ届いていないところ</h2>'):]
     assert re.findall(r'<li>((?:<code>[\w-]+</code>・?)+): ', reach) == [
-        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>']
+        '<code>grid-height</code>・<code>xyz</code>・<code>structure</code>', '<code>app</code>', '<code>gather</code>', '<code>blocks</code>']
     assert '<li>それ以外の見本は、どれも単体で描けました。</li>' in reach and '単体では描けなかった種類' not in panel
+    assert 'クイズを含むページ部品。対話用のページホストで描く' in reach
+    err = ValueError('quiz requires a page host; not a static fragment block')
+    assert PAGES._honesty_needs_context('blocks', True, err)
+    assert not PAGES._honesty_needs_context('blocks', False, err)
+    assert not PAGES._honesty_needs_context('blocks', True, ValueError('invalid question'))
 
 
 def test_tools_built_from_other_repositories_never_404():
