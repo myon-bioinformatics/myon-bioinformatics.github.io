@@ -7,7 +7,6 @@ site, the source tree plus the generated files, exactly as Pages serves it.
 
 import base64
 import urllib.parse
-import importlib.util
 import json
 import re
 import shutil
@@ -22,9 +21,10 @@ expect = sync_api.expect
 from btk import serve_static
 from btklib import gif_recorder
 from btklib.ui_contracts import capture_native_controls, compare_native_controls
+from scripts.cli_support import load_module, rich_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
+SITE_READ = rich_markdown.read   # 📄 a page of docs/site.md
 PNG = __import__('runpy').run_path(str(ROOT / 'vendor/png.py'))           # 🖼 DRAgoWing's stdlib PNG module (encode)
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
@@ -38,9 +38,7 @@ COUNT = len(ACTIVE)                                     # only public, non-archi
 @pytest.fixture(scope="module")
 def site():
     """The staged site on a local port: (directory, origin)."""
-    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages", "scripts/project_pages.py")
     with tempfile.TemporaryDirectory(prefix="portfolio-front-", ignore_cleanup_errors=True) as temporary:
         directory = pages.stage_once(Path(temporary))      # 🧵 in CI generated once per job; each round, the maps and the chat get a copy
         with serve_static(directory) as origin:
@@ -541,9 +539,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     markdown, fragment = spring_launch_fragment
     # The normal build's existing panel/CSS, with additional reviewed input
     # only in this test response. Nothing is published or added to the site.
-    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages", "scripts/project_pages.py")
     shell = pages.whole_screen(site[0])                 # 🪶 the panel is fetched when opened: here it is put back into the screen
     anchor = '<article id="rich-markdown-document">'
     assert shell.count(anchor) == 1
@@ -3251,9 +3247,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
 
 
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
-    spec = importlib.util.spec_from_file_location("project_pages_samples", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages_samples", "scripts/project_pages.py")
     lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
                                             "tools/motion": site[1] + "/tools/#motion", "tools/maps": site[1] + "/tools/#maps",
                                             "tools/new": site[1] + "/tools/not-published-yet/"},
@@ -3279,9 +3273,7 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
 
 
 def test_parallel_samples_keep_order_and_failure_isolation(site, tmp_path):
-    spec = importlib.util.spec_from_file_location("project_pages_parallel_samples", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages_parallel_samples", "scripts/project_pages.py")
     urls = {"First": site[1] + "/index.html",
             "Missing": site[1] + "/no-such-page/",
             "tools/motion": site[1] + "/tools/#motion"}
@@ -3299,9 +3291,7 @@ def test_parallel_samples_keep_order_and_failure_isolation(site, tmp_path):
 def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(site, browser, page):
     """🎮 A 🧰 Tools console's screen plays the tool's moving sample, and pressing the console opens the tool. Frames go to
     test-results/front-page/front-page-tools-console-sample-<UTC>.gif."""
-    spec = importlib.util.spec_from_file_location("project_pages_tools_samples", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages_tools_samples", "scripts/project_pages.py")
     import pysaiyanweboo as ui
     copy = site[0] / "with-samples.html"
     try:
@@ -4173,9 +4163,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     import pysaiyanweboo as ui
     from btklib.element_overlay import overlay_collisions
     from html import escape
-    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
-    front = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(front)
+    front = load_module("front_page", "scripts/front_page.py")
     said, frames = [], []
     for width, height in ((360, 640), (1280, 800)):
         context = browser.new_context(base_url=site[1], viewport={"width": width, "height": height})
@@ -4241,9 +4229,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     from btklib.element_overlay import overlay_collisions
     from html import escape
     from tools import rich_markdown as rich
-    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages", "scripts/project_pages.py")
     front = pages._front_module()
     rank = rich.GRADATION.index(level)
     directory = tmp_path_factory.mktemp(f"gradation-{level}")
@@ -5268,9 +5254,7 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
     """Tab past the shared chrome without leaving the active route or loading another tool."""
     import pysaiyanweboo as ui
 
-    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
-    pages = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pages)
+    pages = load_module("project_pages", "scripts/project_pages.py")
     sample = b'<html><head><title>Editor</title></head><body><main><button>Edit</button></main></body></html>'
     front = tmp_path / 'index.html'
     front.write_bytes(pages.render_front()['index.html'])
