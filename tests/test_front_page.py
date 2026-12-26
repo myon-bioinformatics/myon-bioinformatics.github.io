@@ -2130,6 +2130,7 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     picker = page.locator("#pdf-studio-case")
     expect(picker).to_have_value("geometry")
+    expect(picker.locator("option")).to_contain_text(["教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
     expect(frame.locator(".markdown-page")).to_have_count(2)
