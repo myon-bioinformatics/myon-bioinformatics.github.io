@@ -649,6 +649,9 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
         'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
+        'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
+        'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
+        'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',

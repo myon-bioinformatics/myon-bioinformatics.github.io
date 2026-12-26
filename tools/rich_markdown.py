@@ -1143,9 +1143,99 @@ def motion(text, draw=None):
         caption, cut, ms = page["title"].rpartition("|")
         if not (cut and ms.strip().isdigit()):
             caption, ms = page["title"], ""
+        drawn = draw(page["body"]) if page["body"].strip() else ""
         scenes.append({"caption": caption.strip(), "ms": int(ms) if ms.strip() else None,
-                       "frames": DRAWN_IMAGE.findall(draw(page["body"]) if page["body"].strip() else "")})
+                       "frames": DRAWN_IMAGE.findall(drawn), "mocks": motion_mocks(drawn)})
     return scenes
+
+
+class _MotionMocks(HTMLParser):
+    """🖼️ ui-mock と frames の各コマを、動画工房が絵にできる HTML のまま取り出す。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.mocks = []
+        self._stack = []
+        self._capture = None
+        self._depth = 0
+        self._frames_style = ""
+        self._in_frames_style = False
+        self._item = None
+        self._item_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        names = dict(attrs)
+        classes = names.get("class", "").split()
+        raw = self.get_starttag_text()
+        if self._capture is not None:
+            self._capture.append(raw)
+            self._depth += 1
+            return
+        if tag == "figure" and "aa-frames" in classes:
+            self._frames_style = ""
+            self._stack.append("frames")
+            return
+        if self._stack and self._stack[-1] == "frames" and tag == "style" and not self._frames_style:
+            self._in_frames_style = True
+            return
+        if tag == "li" and "aa-frames-item" in classes:
+            self._item = []
+            self._item_depth = 1
+            return
+        if self._item is not None:
+            self._item.append(raw)
+            self._item_depth += 1
+            return
+        if tag == "figure" and "aa-mock" in classes:
+            self._capture = [raw]
+            self._depth = 1
+
+    def handle_endtag(self, tag):
+        if self._capture is not None:
+            self._capture.append(f"</{tag}>")
+            self._depth -= 1
+            if self._depth == 0:
+                self.mocks.append("".join(self._capture))
+                self._capture = None
+            return
+        if self._item is not None:
+            self._item_depth -= 1
+            if self._item_depth == 0:
+                self.mocks.append('<figure class="aa-frames"><style>' + self._frames_style + "</style><ol class=\"aa-frames-list\"><li class=\"aa-frames-item\">"
+                                  + "".join(self._item) + "</li></ol></figure>")
+                self._item = None
+            else:
+                self._item.append(f"</{tag}>")
+            return
+        if self._in_frames_style and tag == "style":
+            self._in_frames_style = False
+            return
+        if tag == "figure" and self._stack and self._stack[-1] == "frames":
+            self._stack.pop()
+
+    def handle_data(self, data):
+        if self._capture is not None:
+            self._capture.append(data)
+        elif self._item is not None:
+            self._item.append(data)
+        elif self._in_frames_style:
+            self._frames_style += data
+
+    def handle_entityref(self, name):
+        self.handle_data(f"&{name};")
+
+    def handle_charref(self, name):
+        self.handle_data(f"&#{name};")
+
+
+def motion_mocks(markup: str) -> list[str]:
+    """🎬 A drawn page's ui-mock figures, and each ui-mock inside a frames figure, as HTML the workshop can rasterize."""
+    if "aa-mock" not in markup and "aa-frames-item" not in markup:
+        return []
+    parser = _MotionMocks()
+    parser.feed(markup)
+    parser.close()
+    return parser.mocks
 
 
 VIDEO_FENCE = re.compile(r"^```toon\nvideo:\n.*?^```[ \t]*\n?", re.M | re.S)
