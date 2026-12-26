@@ -2937,6 +2937,7 @@ def _honesty_needs_context(kind: str, written: bool, error: Exception) -> bool:
         'structure': '3D figures require an explicit Plotly host',
         'app': 'TOON fence requires exactly one renderer key',   # 🧰 the app's own TOON follows its id
         'gather': 'TOON renderer is not selected by the host',
+        'blocks': 'quiz requires a page host; not a static fragment block',
     }
     return written and isinstance(error, ValueError) and messages.get(kind) == str(error)
 
@@ -2973,7 +2974,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     solid = '立体の図。Plotly を載せたページだけで描ける'
     needs = {'grid-height': solid, 'xyz': solid, 'structure': solid,
              'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
-             'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる'}
+             'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる',
+             'blocks': 'クイズを含むページ部品。対話用のページホストで描く'}
     drawn, context, unsupported = [], set(), set()
     for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
         written = len(ticks) > 3                               # 📄 a sample shown as written: tried, and not counted in 📏
@@ -2984,7 +2986,17 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
             try:
                 output_html = rich.render_fragment(f'```toon\n{sample}```\n', build_time={})
             except Exception as error:                         # 🚧 said, not hidden: only the known host requirement is context
-                (context if _honesty_needs_context(kind, written, error) else unsupported).add(kind)
+                known = _honesty_needs_context(kind, written, error)
+                if known and kind == 'blocks':
+                    # A static-fragment rejection alone does not prove the nested quiz is well formed.
+                    # Validate the exact written sample in its canonical page host, without publishing another page.
+                    import pysaiyanweboo as ui
+                    try:
+                        data = rich._toon().parse_toon(sample)
+                        ui.page_document({'schema': ui.PAGE_SCHEMA, 'title': '手引きの検証', 'blocks': data['blocks']})
+                    except Exception:
+                        known = False
+                (context if known else unsupported).add(kind)
             else:
                 drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
