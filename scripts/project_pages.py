@@ -489,8 +489,8 @@ if (menu) {
 }
 """
 LIBRARY_CHROME_CSS = (
-    # 📚 one row per choice, scrolled when long; the checked one is marked (HTML radios, no pull-down)
-    '#tools-chrome .ui-world-side .library-list{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0;max-height:min(60vh,480px);overflow-y:auto;overscroll-behavior:contain}'
+    # 📚 one row per choice; the checked one is marked (HTML radios, no pull-down)
+    '#tools-chrome .ui-world-side .library-list{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}'   # 📜 the panel scrolls a long list: one scrollbar
     '#tools-chrome .ui-world-side .library-list label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
     'border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;overflow-wrap:anywhere}'
     '#tools-chrome .ui-world-side .library-list label:has(:checked){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}'
