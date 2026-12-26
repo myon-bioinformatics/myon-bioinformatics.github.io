@@ -7683,14 +7683,19 @@ hints[5]{target,title,text}:
 
 ## 🧱 制約と負債
 
-| 種類 | 項目 | 内容 | 先 |
-| --- | --- | --- | --- |
-| runtime | wllama | サーバーへ質問を送らず、端末の中の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。 | [#831](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831) |
-| debt | pysaiyanweboo.py | 画面部品の正本が 1 ファイルに集まっている。行数は観測時点の GitHub を正とし、この表では移管中とだけ書く。 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) |
-| debt | vendor.lock.json | 他リポジトリの固定コピー。正本の更新は lock の差し替えで入り、このサイトに写しを増やさない。 | [vendor.lock.json](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json) |
-| handover | markdown#271 | Markdown 側へ移す途中の作業。完了するまでこのサイトが呼び側のまま。 | [#271](https://github.com/myon-bioinformatics/markdown/issues/271) |
-| handover | Err-o-RoadRunner#262 | エラー案内の移管中。呼び側の経路は残し、正本が揃ってから写しを外す。 | [#262](https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262) |
-| handover | Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94 | 表・実行・循環の移管中タスク。ポートフォリオは統合画面だけを持つ。 | [#451](https://github.com/myon-bioinformatics/Ironmate/issues/451) |
+```toon
+blocks[1]:
+  - type: filter
+    label: 種類で絞る
+    tags[3]: 📱 実行環境,🧱 負債,📦 移管中
+    items[6]{text,note,href,tags}:
+      wllama,サーバーへ質問を送らず、端末の中の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      pysaiyanweboo.py,画面部品の正本が 1 ファイルに集まっている。行数は観測時点の GitHub を正とし、ここでは移管中とだけ書く。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
+      vendor.lock.json,他リポジトリの固定コピー。正本の更新は lock の差し替えで入り、このサイトに写しを増やさない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
+      markdown#271,Markdown 側へ移す途中の作業。完了するまでこのサイトが呼び側のまま。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
+      Err-o-RoadRunner#262,エラー案内の移管中。呼び側の経路は残し、正本が揃ってから写しを外す。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",📦 移管中
+      Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94,表・実行・循環の移管中タスク。ポートフォリオは統合画面だけを持つ。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",📦 移管中
+```
 
 ## ❓ 使い方
 
@@ -7702,7 +7707,7 @@ hints[5]{target,title,text}:
 | 📐 縦の長さ | 見出し・段落・表の行・details・本文が線を越えた画面と、その数。画素の高さは測っていない |
 | 📏 TOON で短く書けた分 | 手引きの見本を 1 つずつ描いたときの、原稿の字数と出力の字数の比 |
 | 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、周りがあって初めて描ける見本の種類とその理由、理由なく単体で描けなかった種類 |
-| 🧱 制約と負債 | この表。都合の悪い制約・移管中・固定コピーを、1 つの表で持つ |
+| 🧱 制約と負債 | 都合の悪い制約・固定コピー・移管中の一覧。札で種類を絞り、行を押すと Issue やリポジトリへ |
 | 🩹 既知の不具合 | `api/honesty.json` の未解決 Issue と `bug` / `limitation` |
 | 📉 客観指標 | 同じ JSON の CI 失敗、14 日 / 30 日滞留、テストフォルダの有無、静的検査の警告 |
 

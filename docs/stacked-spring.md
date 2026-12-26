@@ -50,3 +50,10 @@ math: N = -k x/2 ≥ 0 ; v_sep = π g sqrt(m/k)
 | 必要縮み量 d | 1.68 m |
 
 自然長 x = 0 で垂直抗力 N = 0 となり分離し、1 周期後に等質量弾性衝突で速度が入れ替わります。
+
+```toon
+blocks[1]:
+  - type: pager
+    next: 🎢 半円レールの水平投射・飛距離比
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/semicircular-rail.md"
+```

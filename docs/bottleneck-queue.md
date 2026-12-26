@@ -57,3 +57,12 @@ blocks[2]:
 ```
 
 流入がボトルネック容量を超えると、手前に車列が滞留します（総車両数 = 通過 + 滞留）。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🐟 流動性ろ材 vs ロールろ材
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md"
+    next: 🔌 コンデンサの放電と一次の緩和
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md"
+```

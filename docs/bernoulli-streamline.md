@@ -26,3 +26,12 @@ checked-equation:
 
 
 同じ高さの条件では、速度が増加した分の動圧が静圧の低下に対応する。速度が同じなら静圧差はない。単位付き計算工房で速度二乗の差に密度を掛けて半分にした圧力差を検算できる。この巻物は理想的な保存関係を示し、実流体の粘性・乱流・損失・抗力を予測するものではない。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🔎 薄レンズの実像・虚像と倍率
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/thin-lens-imaging.md"
+    next: 🔋 ダニエル電池と素焼き板
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/daniell-cell.md"
+```

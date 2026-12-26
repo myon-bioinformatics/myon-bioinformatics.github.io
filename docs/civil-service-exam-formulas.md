@@ -304,3 +304,10 @@ g を kg に直します。g は打ち消します。
 | `"m"` | メートル。SI の基本単位 |
 | `"s"` | 秒 |
 | `"kg"` | キログラム |
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🧸 保育士試験の式
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nursery-teacher-exam-formulas.md"
+```

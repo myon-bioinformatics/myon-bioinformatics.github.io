@@ -67,3 +67,12 @@ blocks[3]:
 ```
 
 エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 💧 腎臓のろ過と再吸収
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md"
+    next: 🚧 ボトルネック通過と滞留の保存則
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bottleneck-queue.md"
+```

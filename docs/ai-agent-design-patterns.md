@@ -99,4 +99,11 @@ graph:
 
 ## 確認していないこと
 
-HarnessMM の説明は、このパターンについての説明を要約したものです。公開された出典は確認できておらず、実装も確認していません。
+HarnessMM の説明は、このパターンについての説明を要約したものです。公開された出典は確認できておらず、実装も確認していません。論文があるかは [Google Scholar の検索](https://scholar.google.com/scholar?q=HarnessMM) で確かめられます。
+
+```toon
+blocks[1]:
+  - type: pager
+    next: 📖 エージェント開発の用語集
+    next_href: "https://myon-bioinformatics.github.io/tools/#better-than-word?edit=agent-terms-glossary"
+```

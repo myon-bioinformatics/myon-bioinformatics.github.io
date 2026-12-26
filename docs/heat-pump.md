@@ -78,3 +78,12 @@ checked-equation:
     基本例,熱流率2000 W、仕事率500 Wの仮定。比のみを検算し実機の能力は保証しない。,"4","2000","500"
     別条件,熱流率1200 W、仕事率400 Wの仮定。,"3","1200","400"
 ```
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🎢 移動台と振り子
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/moving-pendulum.md"
+    next: ⚡ 高電圧送電と電力損失
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ac-transmission.md"
+```

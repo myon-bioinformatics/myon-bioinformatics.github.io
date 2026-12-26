@@ -91,3 +91,12 @@ ffss:
     - label: 腎モデル・すべて遅延
       openings[2]: 0,1
 ```
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: 🧪 温度変化と一次反応の速度
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/arrhenius-ramp.md"
+    next: 🐟 流動性ろ材 vs ロールろ材
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/fluidized-filter.md"
+```

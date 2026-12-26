@@ -39,3 +39,12 @@ checked-equation:
 ```
 
 像距離の符号は像の位置を、倍率の符号は像の上下を表す。焦点上の物体には有限の像距離を割り当てない。この巻物では式と符号を検算し、光線追跡や実機の性能は扱わない。条件を変えるときは [単位付き計算工房](https://myon-bioinformatics.github.io/tools/#unit-studio) で距離の単位をそろえ、正規計算で像距離と倍率を確認する。
+
+```toon
+blocks[1]:
+  - type: pager
+    prev: ⚡ 高電圧送電と電力損失
+    prev_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/ac-transmission.md"
+    next: 💧 同じ高さの流線と静圧
+    next_href: "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/bernoulli-streamline.md"
+```
