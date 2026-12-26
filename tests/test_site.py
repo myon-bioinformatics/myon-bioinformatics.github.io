@@ -245,7 +245,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
-        'ascii-figure', 'dragowing-figure', 'mathml', 'toon',
+        'dragowing-figure', 'mathml', 'toon',
         *(('latex', 'markdown', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
