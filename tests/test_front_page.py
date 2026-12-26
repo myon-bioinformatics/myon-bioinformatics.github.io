@@ -1635,7 +1635,8 @@ def test_search_shows_four_concepts_and_controls_above_the_door(page, width, the
     save = page.locator('.ui-chrome [data-menu="save"]')
     rows = """() => [...document.querySelectorAll('.ui-chrome [data-menu=save] .ui-world-rows :is(a,button)')]
         .filter(n => !n.closest('[hidden]')).map(n => n.textContent.trim())"""
-    settled = """uiViews.current === 'motion' && !document.querySelector('.ui-chrome').hasAttribute('data-ui-view-loading')
+    # the chrome bound (data-js: its ui-chrome-ready re-hosts the view in the same task) and not waiting on the view
+    settled = """uiViews.current === 'motion' && document.querySelector('.ui-chrome[data-js]') && !document.querySelector('.ui-chrome').hasAttribute('data-ui-view-loading')
         && (document.getElementById('motion').hasAttribute('data-ui-view-ran') || !!document.querySelector('#motion iframe.ui-view-frame'))"""
 
     def motion_rows():
