@@ -5827,7 +5827,7 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
     assert '<p>Shared block</p>' in rich.render_fragment(blocks, build_time={})
     assert 'language-pswb-blocks' in rich.render_fragment(blocks, build_time={}, blocks=False)
     source = SITE_READ("docs/site.md#handbook")
-    fence = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
+    fence = re.search(r'^```toon\n"?multi-series"?:\n.*?^```$', source, re.S | re.M)[0]
     result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
     assert result.count('class="dragowing-figure"') == 2
     assert loaded == ["rich_markdown_dragowing"]

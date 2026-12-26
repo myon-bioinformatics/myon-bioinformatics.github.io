@@ -722,17 +722,10 @@ montage:
           client[2]: 0,0
           server[2]: 4,0
         directed: true
-        steps[3]:
-          - from: client
-            to: server
-            text: SYN
-          - from: server
-            to: client
-            text: SYN+ACK
-            color: "#16a34a"
-          - from: client
-            to: server
-            text: ACK
+        steps[3]{from,to,text,color}:
+          client,server,SYN,null
+          server,client,SYN+ACK,"#16a34a"
+          client,server,ACK,null
     - tag: L7
       graph:
         title: DHCP
@@ -747,21 +740,11 @@ montage:
           pc: PC
           dhcp: DHCPサーバ
         directed: true
-        steps[4]:
-          - from: pc
-            to: dhcp
-            text: Discover
-          - from: dhcp
-            to: pc
-            text: Offer
-            color: "#16a34a"
-          - from: pc
-            to: dhcp
-            text: Request
-          - from: dhcp
-            to: pc
-            text: ✅ Ack（IP が決まる）
-            color: "#16a34a"
+        steps[4]{from,to,text,color}:
+          pc,dhcp,Discover,null
+          dhcp,pc,Offer,"#16a34a"
+          pc,dhcp,Request,null
+          dhcp,pc,✅ Ack（IP が決まる）,"#16a34a"
     - tag: L7
       graph:
         title: DNS
@@ -780,21 +763,11 @@ montage:
           resolver: リゾルバ
           auth: 権威サーバ
         directed: true
-        steps[4]:
-          - from: pc
-            to: resolver
-            text: 🔍 example.com は？
-          - from: resolver
-            to: auth
-            text: 問い合わせを代行
-          - from: auth
-            to: resolver
-            text: 93.184.215.14
-            color: "#16a34a"
-          - from: resolver
-            to: pc
-            text: ✅ 答えを返す
-            color: "#16a34a"
+        steps[4]{from,to,text,color}:
+          pc,resolver,🔍 example.com は？,null
+          resolver,auth,問い合わせを代行,null
+          auth,resolver,93.184.215.14,"#16a34a"
+          resolver,pc,✅ 答えを返す,"#16a34a"
 ```
 
 ### 区間ごとの変化を比べる
@@ -855,20 +828,20 @@ graph:
 
 ```toon
 multi-series:
-  title: "反射率と半値"
-  x_title: "離隔 (FSR比)"
-  y_title: "透過率"
+  title: 反射率と半値
+  x_title: 離隔 (FSR比)
+  y_title: 透過率
   series[4]:
-    - name: "R=0.1"
+    - name: R=0.1
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.669421488,0.691242235,0.755735614,0.85425322,0.907621042,0.954967279,0.973793304,0.988059488,0.996969297,0.999239427,1,0.999239427,0.996969297,0.988059488,0.973793304,0.954967279,0.907621042,0.85425322,0.755735614,0.691242235,0.669421488
-    - name: "R=0.2"
+    - name: R=0.2
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.444444444,0.469343509,0.550013975,0.698390165,0.79514376,0.893364144,0.936223586,0.970318277,0.99236397,0.998077038,1,0.998077038,0.99236397,0.970318277,0.936223586,0.893364144,0.79514376,0.698390165,0.550013975,0.469343509,0.444444444
-    - name: "R=0.9"
+    - name: R=0.9
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.0027700831,0.0030616332,0.00422613081,0.0079759483,0.0132981103,0.0282670002,0.0484993674,0.101938596,0.310935732,0.643136478,1,0.643136478,0.310935732,0.101938596,0.0484993674,0.0282670002,0.0132981103,0.0079759483,0.00422613081,0.0030616332,0.0027700831
-    - name: "半値"
+    - name: 半値
       x[21]: -0.5,-0.4,-0.3,-0.2,-0.15,-0.1,-0.075,-0.05,-0.025,-0.0125,0,0.0125,0.025,0.05,0.075,0.1,0.15,0.2,0.3,0.4,0.5
       y[21]: 0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5
 ```
@@ -879,14 +852,14 @@ multi-series:
 
 ```toon
 multi-series:
-  title: "温度と波長スペクトル"
-  x_title: "波長 (µm)"
-  y_title: "分光放射発散度 (MW/(m² µm))"
+  title: 温度と波長スペクトル
+  x_title: 波長 (µm)
+  y_title: 分光放射発散度 (MW/(m² µm))
   series[2]:
-    - name: "3000 K"
+    - name: 3000 K
       x[29]: 0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.3,2.4,2.5,2.6,2.7,2.8,2.9,3
       y[29]: 0.00004505189,0.0175655414,0.226815583,0.817657104,1.62578454,2.35807196,2.8520501,3.08820631,3.11772702,3.00750326,2.81529814,2.58324655,2.33912668,2.09982475,1.87472567,1.66836096,1.48227675,1.31627702,1.16921857,1.03950296,0.925370815,0.82507061,0.736949541,0.659496979,0.591359937,0.531342603,0.478397346,0.431611674,0.390193747
-    - name: "5778 K"
+    - name: 5778 K
       x[29]: 0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.3,2.4,2.5,2.6,2.7,2.8,2.9,3
       y[29]: 4.57885074,38.264606,72.4521595,82.8616107,77.0601841,65.3499346,53.1614002,42.5077886,33.8241657,26.9566257,21.5893181,17.4051812,14.1355849,11.5677187,9.5379701,7.92215908,6.62641143,5.57970055,4.72808958,4.03040373,3.45501722,2.97747811,2.57875262,2.24392369,1.96122214,1.72130154,1.51669235,1.34138847,1.19053202
 ```
@@ -896,15 +869,15 @@ multi-series:
 格子間隔2 µm、波長0.5 µm。粗い観測格子での最大値を厳密な主極大とみなさず、次数と隣接極小を独立に検査します。
 
 ```toon
-"multi-series":
-  title: "スリット数と回折強度"
-  x_title: "回折角 (rad)"
-  y_title: "正規化強度"
+multi-series:
+  title: スリット数と回折強度
+  x_title: 回折角 (rad)
+  y_title: 正規化強度
   series[2]:
-    - name: "8本"
+    - name: 8本
       x[49]: 0,0.0125,0.025,0.0375,0.05,0.0625,0.075,0.0875,0.1,0.1125,0.125,0.1375,0.15,0.1625,0.175,0.1875,0.2,0.2125,0.225,0.2375,0.25,0.2625,0.275,0.2875,0.3,0.3125,0.325,0.3375,0.35,0.3625,0.375,0.3875,0.4,0.4125,0.425,0.4375,0.45,0.4625,0.475,0.4875,0.5,0.5125,0.525,0.5375,0.55,0.5625,0.575,0.5875,0.6
       y[49]: 1,0.577538568,0.0565839212,0.0261393588,0.0409918239,0.00000052323830699999997,0.0215207292,0.0070206096,0.00570241232,0.0147185075,0.0000167013343,0.0140300246,0.00687999927,0.00544225744,0.0223275026,0.000368180261,0.0351171624,0.0353367905,0.0255623549,0.457739565,0.977848078,0.734316951,0.149722234,0.00492248185,0.0523367741,0.00849404075,0.0106752211,0.0196276521,0.00013524248,0.013153843,0.00935369656,0.00127093323,0.0159129042,0.00456619354,0.00644981489,0.0225564093,0.00186639434,0.0234332144,0.0497701687,0.000116047332,0.184571967,0.727046415,0.995130066,0.604940123,0.113608092,0.00397202145,0.05187103,0.0212570424,0.0013545278
-    - name: "16本"
+    - name: 16本
       x[49]: 0,0.0125,0.025,0.0375,0.05,0.0625,0.075,0.0875,0.1,0.1125,0.125,0.1375,0.15,0.1625,0.175,0.1875,0.2,0.2125,0.225,0.2375,0.25,0.2625,0.275,0.2875,0.3,0.3125,0.325,0.3375,0.35,0.3625,0.375,0.3875,0.4,0.4125,0.425,0.4375,0.45,0.4625,0.475,0.4875,0.5,0.5125,0.525,0.5375,0.55,0.5625,0.575,0.5875,0.6
       y[49]: 1,0.0551611353,0.0370205679,0.0171303902,0.00386405959,0.00000052322955499999998,0.00214530259,0.00451986355,0.00382258929,0.00120607822,0.0000166834828,0.00171963379,0.00412743053,0.00392371085,0.0011065279,0.000363722898,0.00658721848,0.0175505373,0.0209650536,0.00372488253,0.912743517,0.245258882,0.0470852364,0.00466270142,0.000964863095,0.00647818496,0.00640749003,0.0017364861,0.000134252274,0.00279137459,0.00382131289,0.00116769074,0.00023301615,0.00336822728,0.0043313065,0.000731592064,0.00174782905,0.00966744178,0.00840838994,0.000115918563,0.0420474754,0.232770413,0.980405221,0.0772460006,0.0482675639,0.00380526689,0.00469641309,0.0097627921,0.00129265606
 ```
@@ -915,14 +888,14 @@ multi-series:
 
 ```toon
 multi-series:
-  title: "開閉条件と正規化包絡"
-  x_title: "位置 / 有効長"
-  y_title: "正規化包絡"
+  title: 開閉条件と正規化包絡
+  x_title: 位置 / 有効長
+  y_title: 正規化包絡
   series[2]:
-    - name: "片側閉鎖 k=2"
+    - name: 片側閉鎖 k=2
       x[17]: 0,0.0625,0.125,0.1875,0.25,0.3125,0.375,0.4375,0.5,0.5625,0.625,0.6875,0.75,0.8125,0.875,0.9375,1
       y[17]: 0,0.290284677,0.555570233,0.773010453,0.923879533,0.995184727,0.98078528,0.881921264,0.707106781,0.471396737,0.195090322,0.0980171403,0.382683432,0.634393284,0.831469612,0.956940336,1
-    - name: "両側開口 k=2"
+    - name: 両側開口 k=2
       x[17]: 0,0.0625,0.125,0.1875,0.25,0.3125,0.375,0.4375,0.5,0.5625,0.625,0.6875,0.75,0.8125,0.875,0.9375,1
       y[17]: 0,0.382683432,0.707106781,0.923879533,1,0.923879533,0.707106781,0.382683432,0,0.382683432,0.707106781,0.923879533,1,0.923879533,0.707106781,0.382683432,0
 ```
@@ -933,14 +906,14 @@ R=10 Ω、L=0.05 H、C=20 µF。共振角周波数1000 rad/s、半電力幅200 r
 
 ```toon
 multi-series:
-  title: "共振と半電力幅"
-  x_title: "角周波数 (rad/s)"
-  y_title: "共振時に対する電力比"
+  title: 共振と半電力幅
+  x_title: 角周波数 (rad/s)
+  y_title: 共振時に対する電力比
   series[2]:
-    - name: "電力比"
+    - name: 電力比
       x[19]: 600,650,700,750,800,850,900,904.987562,950,1000,1050,1100,1104.98756,1150,1200,1250,1300,1350,1400
       y[19]: 0.0339622642,0.0482297333,0.0700750804,0.105186267,0.164948454,0.272882856,0.472992701,0.499999999,0.791558175,1,0.807599863,0.523243243,0.50000001,0.337143995,0.229299363,0.164948454,0.124333272,0.097277011,0.0784
-    - name: "半電力"
+    - name: 半電力
       x[19]: 600,650,700,750,800,850,900,904.987562,950,1000,1050,1100,1104.98756,1150,1200,1250,1300,1350,1400
       y[19]: 0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5
 ```
@@ -1012,34 +985,20 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[4]:
-    - id: q
-      label: 検査方式
-    - id: hit
-      label: 結果を復元
-      tone: success
-    - id: miss
-      label: 直接探索
-      tone: info
-    - id: out
-      label: 厳密到達集合
+  nodes[4]{id,label,tone}:
+    q,検査方式,neutral
+    hit,結果を復元,success
+    miss,直接探索,info
+    out,厳密到達集合,neutral
   rows[3]:
     - [1]: q
     - [2]: hit,miss
     - [1]: out
-  edges[4]:
-    - source: q
-      target: hit
-      label: 保存済み
-      tone: success
-    - source: q
-      target: miss
-      label: 未保存
-      style: dashed
-    - source: hit
-      target: out
-    - source: miss
-      target: out
+  edges[4]{source,target,label,tone,style}:
+    q,hit,保存済み,success,solid
+    q,miss,未保存,neutral,dashed
+    hit,out,"",neutral,solid
+    miss,out,"",neutral,solid
 ```
 
 #### ワークフローの部分再実行
@@ -1052,26 +1011,13 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[6]:
-    - id: input
-      label: 入力・変更確認
-      tone: neutral
-    - id: py
-      label: Python検査
-      tone: warning
-    - id: js
-      label: JS検査
-      tone: success
-    - id: rerun
-      label: 関連テスト再実行
-      tone: warning
-      note: 影響あり・再実行
-    - id: restore
-      label: 検証済み結果復元
-      tone: success
-      note: 影響なし・再利用候補
-    - id: join
-      label: 検証結果の統合
+  nodes[6]{id,label,tone,note}:
+    input,入力・変更確認,neutral,""
+    py,Python検査,warning,""
+    js,JS検査,success,""
+    rerun,関連テスト再実行,warning,影響あり・再実行
+    restore,検証済み結果復元,success,影響なし・再利用候補
+    join,検証結果の統合,neutral,""
   rows[4]:
     - [1]: input
     - [2]: py,js
@@ -1120,21 +1066,11 @@ diagram:
   layout: cards
   connections: lines
   appearance: tinted
-  nodes[4]:
-    - id: all
-      label: 楽器全体
-      tone: neutral
-      note: 対象3件
-    - id: string
-      label: 弦楽器
-      tone: info
-    - id: electronic
-      label: 電子楽器
-      tone: info
-    - id: both
-      label: エレキギター
-      tone: success
-      note: 両方の属性
+  nodes[4]{id,label,tone,note}:
+    all,楽器全体,neutral,対象3件
+    string,弦楽器,info,""
+    electronic,電子楽器,info,""
+    both,エレキギター,success,両方の属性
   rows[3]:
     - [1]: all
     - [2]: string,electronic
@@ -1875,7 +1811,7 @@ ui-mock:
       count: 3
 ```
 
-よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試して、使えそうなものを本物の表示機能に育てるための下書きです。押せるボタンや入力欄は出ません（全体が1枚の絵です）。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
+よくある画面の形（デザインパターン）も、部品として並べられます。まず絵で試すための下書きで、全体が1枚の絵です（押せません）。押せる本物は、下の `blocks` の「絵と本物」の表にあります。`chrome` を `phone` にするとスマホの画面になります。タブ（`tabs`）、一覧の行（`rows`）、お知らせ（`toast`）、下のナビ（`nav`）の例です。
 
 ```toon
 ui-mock:
@@ -4035,30 +3971,126 @@ blocks[6]:
 | 🤪 | — | はちゃめちゃ・ふざけ・テンション高い |
 | 😺 | 上機嫌 | ねこ・にゃー |
 
-`ui-mock` で絵として試した形のうち、お知らせ（`notice`）・手順（`stepper`）・行の一覧（`list`）は、本物の部品として書けます。モックと違って文字を選んだり読み上げたりでき、`list` の `href` を書いた行はリンクになります。`stepper` の `current` は今の手順の番号（1から）で、それより前には ✓ が付きます。
+`ui-mock` で絵として試した形のうち、ページで役に立つものは本物の部品になりました。文字を選べ、読み上げられ、押せば動きます。
+
+| 絵（`ui-mock`） | 本物（`blocks` の `type`） | 押すと・書くと |
+| --- | --- | --- |
+| `tabs`・`segments` | `tabs`（つながった見た目は `look: segments`） | 中身が入れ替わる |
+| `accordion` | `accordion` | 開閉する。`one: true` なら開くのは1つだけ |
+| `checklist` | `checklist` | チェックが付き、数が変わる（保存はしない） |
+| `gallery` | `gallery` | 横に送る。`href` のカードはリンク |
+| `rows` | `list` | `href` の行はリンク |
+| `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`） | 書いた先へ移る |
+| `bubble`・`toast`・`chip` | `bubbles`・`notice`・`badges` | — |
+| `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
+| `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
+| `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
+| `statusbar`・`appbar`・`nav`・`menu`・`fab` | 絵のまま | ページには共通ヘッダーがある |
+| `input`・`field`・`select`・`radio`・`toggle`・`slider` | 絵のまま | 動かす相手が要る。道具のページは `params` |
+| `pagination`・`canvas`・`lines`・`chrome` の `handheld`・`note`・`plain` | 絵のまま | ページ送りは横に送れば足りる。ほかは説明のための絵 |
+
+タブを押すと、種類ごとの実物が出ます。`look` は箱の見た目で、`clear`（透明）・`strong`（太枠）・`shadow`（影）を空白で区切って組み合わせます。
 
 ```toon
-blocks[4]:
-  - type: stepper
-    steps[3]: 入力,確認,完了
-    current: 2
-  - type: notice
-    title: 確認
-    text: 入力した内容を確かめてください。
-  - type: notice
-    tone: warn
-    text: メールの形式が正しくありません。
-  - type: list
-    items[3]:
-      - text: 書き方の手引き
-        icon: 📗
-        note: 原稿
-        href: "#better-than-word?edit=handbook"
-      - text: 見積もりの件
-        icon: 田
-        note: "10:24"
-      - text: 請求書を送りました
-        note: 12/20
+blocks[1]:
+  - type: tabs
+    look: segments
+    tabs[6]:
+      - label: ☑️ 選ぶ
+        blocks[3]:
+          - type: checklist
+            title: 原稿を直す
+            items[3]{text,checked,note}:
+              ✍️ で原稿を開く,true,
+              件数を合わせる,,"[n]"
+              仕上がりを見る,,⚠️ が出たら行を直す
+          - type: accordion
+            one: true
+            items[2]{text,note,open}:
+              件数が合わないと？,ブロックは描かれず、何行目が違うかが出ます。,true
+              空のセルは？,items の空のセルは、その項目を書かなかったのと同じです。,
+          - type: dialog
+            label: 💾 保存できる形
+            title: 保存できる形
+            note: Markdown・Word・HTML などに保存できます。
+      - label: 🧭 進む
+        blocks[5]:
+          - type: breadcrumb
+            items[2]{text,href}:
+              📝 Better than Word,"#better-than-word"
+              📗 書き方の手引き,
+          - type: stepper
+            steps[3]: 入力,確認,完了
+            current: 2
+          - type: notice
+            tone: warn
+            title: 確認
+            text: メールの形式が正しくありません。
+          - type: list
+            items[3]{icon,text,note,href}:
+              📗,書き方の手引き,原稿,"#better-than-word?edit=handbook"
+              田,見積もりの件,"10:24",
+              ,請求書を送りました,12/20,
+          - type: links
+            look: buttons
+            items[2]{label,href}:
+              📄 PDF工房,"#pdf-studio"
+              🧮 表作成工房,"#simplex-cells"
+      - label: 💬 話す
+        blocks[3]:
+          - type: bubbles
+            items[2]{who,text,side,reaction}:
+              わたし,この図の見方を教えて,right,
+              相談室,横軸は時刻、縦軸は観測値です。,,❤️
+          - type: divider
+            text: 評価
+          - type: rating
+            value: 4
+            text: 分かりやすさ
+      - label: 🪟 囲む
+        blocks[2]:
+          - type: screen
+            chrome: phone
+            title: 📥 受信箱
+            blocks[1]:
+              - type: list
+                items[2]{icon,text,note}:
+                  田,見積もりの件,"10:24"
+                  佐,来週の打ち合わせ,昨日
+          - type: card
+            title: 📄 PDF工房
+            text: 様式を選び、記入して印刷します。
+            note: 道具のページへ移ります
+            action: 開く
+            href: "#pdf-studio"
+      - label: 🎨 look
+        blocks[4]{type,look,title,text}:
+          card,clear,透明,後ろが透けます
+          card,strong,太枠,目立たせます
+          card,shadow,影,浮かせます
+          card,clear strong shadow,全部,空白で区切って重ねます
+      - label: 📊 量
+        blocks[5]{type,shape,label,value,maximum}:
+          progress,bar,bar,7,10
+          progress,ring,ring,7,10
+          progress,ticks,ticks,7,10
+          progress,tank,tank,7,10
+          progress,waffle,waffle,7,10
+```
+
+`gallery` は何枚並べても縦に伸びず、横に送って見ます。絵は `art`（絵文字）か `src`（画像）です。
+
+```toon
+blocks[1]:
+  - type: gallery
+    label: 工房
+    items[6]{art,title,note,href}:
+      📝,Better than Word,文章と図,"#better-than-word"
+      📄,PDF工房,様式と印刷,"#pdf-studio"
+      📽️,画像・スライド工房,絵とスライド,"#slide-studio"
+      🧮,表作成工房,表と式,"#simplex-cells"
+      📐,単位付き算出工房,単位の計算,"#unit-studio"
+      🎵,音楽工房,作曲,"#listen-compose"
 ```
 
 `media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
@@ -4098,36 +4130,7 @@ blocks[1]:
           b,図を描く
 ```
 
-`tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`section` は大きな見出し（h2）の付いた区画で、ページの見出しと並んでしまうので、これも原稿だけです。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
-
-````markdown
-```toon
-blocks[3]:
-  - type: section
-    title: 区画
-    blocks[1]:
-      - type: kv
-        rows[1]:
-          - [2]: 状態,公開中
-  - type: tabs
-    id: months
-    tabs[2]:
-      - label: 4月
-        blocks[1]:
-          - type: text
-            text: 12本
-      - label: 5月
-        blocks[1]:
-          - type: text
-            text: 18本
-  - type: progress
-    id: writing
-    label: 進み具合
-    value: 7
-    maximum: 10
-    shape: ticks
-```
-````
+`section` は `card` と同じ書き方で、大きな見出し（h2）の付いた区画になります。ページの見出しと並んでしまうので、ここでは描きません。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
 
 #### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
 
@@ -4383,7 +4386,7 @@ panel:
 | └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
 
-`blocks` の1件は `type` で種類を選びます。
+`blocks` の1件は `type` で種類を選びます。`items` を表（`items[3]{text,note,href}:`）で書くとき、空のセルはその項目を書かなかったのと同じなので、形のちがう行も1つの表に入ります（`stats` は並び、`badges`・`links` は空のセルなし）。`look` は `clear`・`strong`・`shadow` を空白で区切って組み合わせます。部品の中の部品は4段までです。`href` はサイト内（`#id`・相対パス）か https です。
 
 | `type` | 必ず書く | 省ける |
 | --- | --- | --- |
@@ -4394,19 +4397,29 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8） | `current`（今の手順。1から）、`label` |
-| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | |
+| `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`href`） | `look` |
+| `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |
+| `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`） | `label`（読み上げの名前）、`look` |
+| `accordion` | `items`（1〜100。1件は `text`、省ける `note`・`open`・`blocks`） | `one`（`true` で開くのは1つだけ）、`id`、`look` |
+| `dialog` | `title` | `label`（ボタンの文字。省くと `title`）、`note`、`blocks`、`id`、`look` |
+| `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look` |
+| `breadcrumb` | `items`（1〜8。文字か、`text` と省ける `href`。最後が今のページ） | |
+| `bubbles` | `items`（1〜100。1件は `text`、省ける `who`・`side`（`left`・`right`＝自分）・`reaction`） | |
+| `rating` | `value`（0〜5） | `text` |
+| `divider` | | `text` |
 | `badges` | `items`（文字か、`text` と `status`） | |
-| `links` | `items`（1件は `label`・`href`） | |
+| `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
 | `image` | `src`・`alt` | `width`、`height` |
 | `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
-| `details` | `summary`・`blocks` | `open` |
-| `card`・`section` | `title` | `text`、`blocks` |
-| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `id`、`title` |
+| `details` | `summary`・`blocks` | `open`、`look` |
+| `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
+| `section` | `title` | `blocks`、`look` |
+| `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて `segments`）、`id` |
 | `mode-panels` | `id`・`panels`（`simulation`・`explanation`・`quiz`を各1件、`mode` と `blocks`） | `labels`（各モードの表示名） |
 | `quiz` | `id`・`questions`（1〜200、各問の `question`・`explain`・`answer`） | `title`、各問の `kind`（`choice`・`multi`・`number`・`text`）、`choices`（2〜8）、`tolerance`・`unit`（数値のみ）、`hint` または `hints`（最大5）、`model` |
-| `progress` | `id`・`label` | `value`、`maximum`、`shape`、`indeterminate` |
+| `progress` | `label` | `value`、`maximum`（既定 1）、`shape`（`bar`・`ring`・`ticks`・`tank`・`waffle`）、`indeterminate`（`value` がないときの言葉）、`id` |
 | `media-timeline` | `tracks`・`duration_us` | `label`、`position_us` |
 | `tool-screen` | `pattern` と、その型の項目 | `id` |
 | `params` | `controls` | `id`、`title`、`fields`、`choices`、`buttons`、`metrics`、`note`、`note_id` |

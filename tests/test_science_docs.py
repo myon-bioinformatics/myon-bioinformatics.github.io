@@ -233,7 +233,8 @@ def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() 
     text = SITE_READ("docs/site.md#handbook")
     section = text.split("\n### 分光・共振を観測位置で読む\n", 1)[1].split("\n### ", 1)[0]
     assert "表示用の理論標本" in section and "CIの実測出力ではありません" in section
-    charts = list(re.finditer(r'^```toon\n("multi-series":\n.*?)^```$', section, re.M | re.S))
+    charts = [fence for fence in re.finditer(r'^```toon\n(.*?)^```$', section, re.M | re.S)
+              if "multi-series" in rich_markdown._toon().parse_toon(fence[1])]          # the decoded key: quotes around it are optional
     assert len(charts) == 5
     for chart in charts:
         args = rich_markdown._toon().parse_toon(chart[1])["multi-series"]
@@ -655,7 +656,7 @@ def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them
     moods, table = rich_markdown._emoji_moods()
     assert moods.validate(table) == []
     handbook = rich_markdown.read(rich_markdown.SOURCE)
-    section = handbook[handbook.index('気持ちや場面の言葉から顔を選ぶこともできます'):handbook.index('`ui-mock` で絵として試した形のうち、お知らせ')]
+    section = handbook[handbook.index('気持ちや場面の言葉から顔を選ぶこともできます'):handbook.index('`ui-mock` で絵として試した形のうち、')]
     rows = re.findall(r'^\| (\S+) \| ([^|]+?) \| ([^|]+?) \|$', section, re.M)
     words = lambda cell: () if cell == '—' else tuple(cell.split('・'))   # noqa: E731
     written = {face: (words(feelings), words(scenes)) for face, feelings, scenes in rows if face not in ('顔', '---')}
@@ -672,6 +673,35 @@ def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them
     assert rich_markdown.render_terminal('```toon\nblocks[1]:\n  - type: face\n    mood: ふぁんさ\n```', color=False).strip() == '😘'
     with pytest.raises(ValueError):
         rich_markdown._emoji_for('ぬるぽ')
+
+
+def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_picture() -> None:
+    """🧱 絵と本物の表: every ui-mock part and frame has one place, a named real part is a block PySaiyanWeBoo draws, and every
+    block a sketch became is drawn for real in the examples (controls that work, no picture), in HTML and in the terminal."""
+    import ascii_artist as aa
+    import pysaiyanweboo as ui
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    section = source[source.index("`ui-mock` で絵として試した形のうち、"):source.index("`media-timeline` は、トラック")]
+    ticked = lambda text: re.findall(r"`([a-z][a-z-]*)`", text)  # noqa: E731
+    rows = [line.strip("| ").split(" | ") for line in re.findall(r"^\| `.*$", section, re.M)]
+    sketched = [name for row in rows for name in ticked(row[0]) if name != "chrome"]
+    chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain"}
+    assert sorted(sketched) == sorted(set(sketched)) and set(sketched) == set(aa._MOCK_PART_FIELDS) | chromes
+    real = {name for row in rows for name in (ticked(row[0]) if row[1] == "同じ名前" else ticked(row[1]))} - {"action", "href"}
+    assert real <= set(ui.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)
+    html = rich_markdown.render_fragment(section, build_time={})
+    assert "language-toon" not in html and "rich-fence-error" not in html and "aa-mock" not in html
+    for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-crumbs", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
+                 "ui-rule", "ui-screen", "ui-stepper", "ui-tabs"):
+        assert re.search(rf'class="{mark}[" ]', html), mark
+    assert html.count('type="checkbox"') == 3 and html.count('class="ui-gallery-card"') == 6 and html.count(' popover ') == 1
+    assert set(re.findall(r'data-ui-look="([^"]+)"', html)) == {"segments", "buttons", "clear", "strong", "shadow", "clear strong shadow"}
+    shelf, = [body for body in rich_markdown.TOON_FENCE.findall(rich_markdown.read("docs/site.md")) if body.startswith("tools[")]
+    tools = rich_markdown._toon().parse_toon(shelf)["tools"]
+    linked = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', html)}
+    assert linked and linked <= {tool["id"] for tool in tools}
+    terminal = rich_markdown.render_terminal(section, color=False)
+    assert "```" not in terminal and all(word in terminal for word in ("原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>"))
 
 
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:
@@ -712,6 +742,19 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
         top_level = set(required) | set(optional)
         assert documented_required & top_level == set(required), kind
         assert documented_optional & top_level == set(optional), kind
+    # 🧱 a page block: its row names every field it takes (a tool-screen's fields go by its pattern), under the halves that hold
+    import pysaiyanweboo as ui
+    block_table = tables["🧱 そのほかの部品"].split("`blocks` の1件は", 1)[1].split("クイズの選択番号", 1)[0]
+    block_rows = {}
+    for line in re.findall(r"^\| `.*$", block_table, re.M):
+        _, kinds, required, optional, _ = line.split("|")
+        for name in ticked(kinds) - {"type"}:
+            assert name not in block_rows, name
+            block_rows[name] = ticked(required) | ticked(optional)
+    assert set(block_rows) == set(ui._STATIC_PAGE_BLOCKS) | {"quiz"}
+    for kind in ui._STATIC_PAGE_BLOCKS - {"tool-screen"}:
+        assert not {name for name in ui._PAGE_BLOCK_FIELDS[kind] if name[0] != "_"} - {"type"} - block_rows[kind], kind
+    assert {"clear", "strong", "shadow"} == ui._BLOCK_LOOKS <= ticked(block_table)
 
     rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
     assert set(rows) == set(dragowing.FIGURE_KINDS)
@@ -870,6 +913,11 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
     from scripts import unit_studio
     import pysaiyanweboo as ui
 
+    def checked(source):
+        """Every checked-equation the manuscript writes, by its decoded key: the quotes around the key are optional."""
+        fences = [body for body in rich_markdown.TOON_FENCE.findall(source) if re.match(r'"?checked-equation"?:', body)]
+        return [rich_markdown._toon_codec().decode(body)["checked-equation"] for body in fences]
+
     library = rich_markdown.simulation_library_html()
     cases = {key: source for key, _, source in rich_markdown.simulation_cases()}
     for key, equations, count in (("thin-lens-imaging", 2, 6), ("arrhenius-ramp", 2, 4),
@@ -883,9 +931,7 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
         assert cards.count('<details class="equation-example" data-example="true">') == count
         terminal = rich_markdown.render_terminal(source, color=False)
         assert "一般証明ではない" in terminal
-        records = [rich_markdown._toon_codec().decode(body)["checked-equation"]
-                   for body in rich_markdown.TOON_FENCE.findall(source)
-                   if body.startswith('"checked-equation":')]
+        records = checked(source)
         assert len(records) == equations
         for record in records:
             invalid = deepcopy(record)
@@ -900,9 +946,7 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
 
     # A wrong but dimensionally valid kinetic coefficient or a density at
     # the excluded boundary must not be presented as a verified equation.
-    bernoulli, = [rich_markdown._toon_codec().decode(body)["checked-equation"]
-                  for body in rich_markdown.TOON_FENCE.findall(cases["bernoulli-streamline"])
-                  if body.startswith('"checked-equation":')]
+    bernoulli, = checked(cases["bernoulli-streamline"])
     coefficient = deepcopy(bernoulli)
     coefficient["equation"] = coefficient["equation"].replace("/2", "")
     density = deepcopy(bernoulli)
