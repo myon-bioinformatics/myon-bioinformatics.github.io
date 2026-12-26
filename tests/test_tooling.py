@@ -613,6 +613,45 @@ def test_molecule_way_in_and_out_are_header_rows():
     assert ui.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
 
 
+def test_molecule_png_pauses_and_restores_only_the_active_spin():
+    """Exercise the shipped PNG callback against a viewer double; keep actual browser download coverage unchanged."""
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    marker = '$("png").addEventListener("click", () => {'
+    _, callback = assets.MOLECULE_SCRIPT.split(marker)
+    script = marker + callback.split("\n});", 1)[0] + "\n});"
+    harness = r"""
+const assert = require("node:assert/strict");
+let handler, viewer, spinning;
+const $ = () => ({addEventListener: (name, fn) => { assert.equal(name, "click"); handler = fn; }});
+let calls = [];
+const document = {createElement: name => { assert.equal(name, "a"); return {click() {
+    assert.equal(this.href, "data:image/png;base64,test");
+    assert.equal(this.download, "molecule.png");
+    calls.push("download");
+}}}};
+"""
+    cases = r"""
+for (const active of [false, true]) for (const fail of [false, true]) {
+    spinning = active;
+    let running = active;
+    calls = [];
+    viewer = {
+        spin(axis) {running = !!axis; calls.push(axis);},
+        pngURI() {assert.equal(running, false); calls.push("capture");
+            if (fail) throw Error("capture failed");
+            return "data:image/png;base64,test";}
+    };
+    if (fail) assert.throws(handler, /capture failed/); else handler();
+    assert.equal(spinning, active);
+    assert.equal(running, active);
+    assert.deepEqual(calls, [...(active ? [false] : []), "capture", ...(active ? ["y"] : []), ...(fail ? [] : ["download"])]);
+}
+"""
+    done = subprocess.run(["node", "-e", harness + script + cases], capture_output=True, text=True, timeout=10)
+    assert done.returncode == 0, done.stderr
+
+
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()

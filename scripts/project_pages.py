@@ -552,6 +552,11 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         document = ui.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
+    page = page.replace(
+        '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs">',
+        '<p class="ui-world-empty"><span data-texts="{&quot;en&quot;: &quot;No favorites yet&quot;, &quot;ja&quot;: &quot;お気に入りはまだありません&quot;}">No favorites yet</span></p><ul class="ui-world-rows ui-world-favs">',
+        1,
+    )
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -961,7 +966,14 @@ $("spin").addEventListener("click", () => {
 });
 $("png").addEventListener("click", () => {
   if (!viewer) return;
-  const link = Object.assign(document.createElement("a"), {href: viewer.pngURI(), download: "molecule.png"});
+  // The canonical viewer spins every 25 ms; pause its renderer for the synchronous canvas snapshot.
+  // Keep the user's spin choice and resume even if PNG capture throws.
+  const resume = spinning;
+  if (resume) viewer.spin(false);
+  let href;
+  try { href = viewer.pngURI(); }
+  finally { if (resume) viewer.spin("y"); }
+  const link = Object.assign(document.createElement("a"), {href, download: "molecule.png"});
   link.click();
 });
 """
@@ -1929,7 +1941,7 @@ def chat_tool() -> dict:
     """💬 Shared PSWB chat: only quick help/current-screen chips; every command and option is in the picker."""
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
-        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
+        'placeholder': '質問か、/help でコマンド一覧', 'ready': False, 'status': words['page_asleep'],
         'chips': [(f'{c.icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
                   for c in commands.values() if c.chip for example in c.examples]}}}
 
@@ -2890,9 +2902,30 @@ def centrality_note(scores: dict[str, float]) -> str:
     return ' · '.join(centrality_parts(scores))
 
 
-def centrality_markup(scores: dict[str, float]) -> str:
-    """The same note, with each measure kept whole so a narrow line breaks between measures."""
-    return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
+CENTRALITY_LABELS = (
+    ('degree', '次数', 'degree'),
+    ('closeness', '近接', 'closeness'),
+    ('harmonic', '調和', 'harmonic'),
+    ('betweenness', '媒介', 'betweenness'),
+    ('pagerank', 'ページランク', 'PageRank'),
+    ('eigenvector', '固有', 'eigenvector'),
+)
+
+
+def centrality_markup(scores: dict[str, float], *, localized: bool = False, initial: str = 'en') -> str:
+    """The same note, with each measure kept whole so a narrow line breaks between measures.
+
+    ``localized``: the English front page shows the English label, and ⚙️'s language switch can put the Japanese one back.
+    """
+    if not localized:
+        return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
+    parts = []
+    for key, ja, en in CENTRALITY_LABELS:
+        number = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.') if key == 'betweenness' else _centrality_number(scores[key])
+        label = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
+        shown = ja if initial == 'ja' else en
+        parts.append(f'<span style="white-space:nowrap"><span data-texts="{label}">{html.escape(shown)}</span> {html.escape(number)}</span>')
+    return ' · '.join(parts)
 
 
 def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
@@ -2913,7 +2946,8 @@ def bind_page_centrality(front_html: str, tools_html: str, published_html: str |
     for card in front.PORTAL:
         href = card['links'][0][1]
         page = href.partition('#')[2]
-        markup = centrality_markup(scores[page])
+        markup = centrality_markup(scores[page], localized=True)
+        tools_markup = centrality_markup(scores[page], localized=True, initial='ja')
         needle = f'<a class="ui-console" href="{href}">'
         start = front_html.find(needle)
         if start < 0:
@@ -2923,7 +2957,7 @@ def bind_page_centrality(front_html: str, tools_html: str, published_html: str |
             raise ValueError(f'tool console text is already bound for {href}')
         front_html = front_html[:end + 4] + f'<small class="ui-console-text">{markup}</small>' + front_html[end + 4:]
         old = f'href="#{page}">{html.escape(card["title"])}</a>'
-        new = f'href="#{page}">{html.escape(card["title"])} · {markup}</a>'
+        new = f'href="#{page}">{html.escape(card["title"])} · {tools_markup}</a>'
         if old not in tools_html:
             raise ValueError(f'missing home button for {page}')
         tools_html = tools_html.replace(old, new, 1)

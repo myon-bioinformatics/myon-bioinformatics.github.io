@@ -4,10 +4,13 @@
     python dragowing.py RESULTS --forms [--id P1]       # 🧾 四つの形の 2×2（文字）
     python dragowing.py --ffss RECORDS [--out DIR]      # 📊 FFSS の図（ffss.html と svg/F<NN>_*.svg）
     python dragowing.py PAGE.html [--tag div]           # 🔢 HTML の要素を数える（ブラウザなし）
+    python dragowing.py --png-info IMAGE.png           # PNG/APNG の先頭画像とコマ数
+    python dragowing.py --figure-svg FIGURE.json        # 図の JSON/TOON → SVG（標準出力）
 
-判定はやり直さない。図は plotly の figure JSON で、HTML はブラウザの plotly.js、SVG は親の
+判定はやり直さない。図は plotly の figure JSON で、HTML はブラウザの plotly.js、SVG は DRAgoWing の
 ``static_svg``（dragolib/static_svg.py、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
-（vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
+（vendor/markdown）。PNG/APNG の読み書きは ``png()``（dragolib/png.py）へ委譲する。
+図の SVG 描画を PNG に変換しない（スクショは BrowserTestKit の持ち物）。
 
 ``python -m dragowing`` もこの単一ファイルを実行する。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
@@ -1387,6 +1390,27 @@ def _distribution_source(checkout_path, installed_path):
     root = Path(__file__).resolve().parent
     source = root / checkout_path
     return source if source.is_file() else root / installed_path
+
+
+def png():
+    """The canonical local PNG/APNG module, including its mutable pixel limits.
+
+    Keep normal imports and path-loaded entry points on the same module. Do not
+    silently use a different checkout's dragolib (or replace its modules).
+    """
+    folder = (Path(__file__).resolve().parent / "dragolib").resolve()
+    package = sys.modules.get("dragolib")
+    spec = getattr(package, "__spec__", None) if package is not None else importlib.util.find_spec("dragolib")
+    origin = getattr(package, "__file__", None) if package is not None else getattr(spec, "origin", None)
+    if (package is not None or spec is not None) and (not origin or Path(origin).resolve() != folder / "__init__.py"):
+        raise ImportError("dragolib does not belong to this DRAgoWing checkout")
+    module = sys.modules.get("dragolib.png")
+    if module is not None and Path(getattr(module, "__file__", None) or "").resolve() != folder / "png.py":
+        raise ImportError("dragolib.png does not belong to this DRAgoWing checkout")
+    module = _dragolib("dragolib.png")
+    if Path(getattr(module, "__file__", None) or "").resolve() != folder / "png.py":
+        raise ImportError("dragolib.png does not belong to this DRAgoWing checkout")
+    return module
 
 
 @lru_cache(maxsize=1)
@@ -3980,26 +4004,10 @@ def _figure_record(source: str) -> dict:
     except UnicodeError as exc:
         raise ValueError("invalid UTF-8 figure fence") from exc
 
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError(f"duplicate figure JSON key: {key}")
-            result[key] = value
-        return result
-
-    def invalid_number(value):
-        raise ValueError(f"invalid figure number: {value}")
-
-    try:
-        record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
-    except (RecursionError, json.JSONDecodeError) as exc:
-        if source.lstrip().startswith(("{", "[")):
-            raise ValueError("invalid figure JSON") from exc
-        try:  # 📜 the same record written as TOON; the codec is DRAgoWing's locked Ironmate copy
-            record = _json_structure().parse_toon(source)
-        except (ValueError, OSError, RuntimeError) as toon_exc:
-            raise ValueError("invalid figure JSON or TOON") from toon_exc
+    try:  # 📜 JSON or the same record written as TOON: DRAgoWing's locked copy of Ironmate's strict readers
+        record = _json_structure().parse_json_or_toon(source)
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise ValueError("invalid figure JSON or TOON") from exc
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in FIGURE_KINDS
             or not isinstance(record["args"], dict)):
@@ -4079,7 +4087,7 @@ def figure_markdown(kind: str, *, to: str = "json", **args) -> str:
     figure_fence_spec(source)
     for char in ("\u0085", "\u2028", "\u2029"):
         source = source.replace(char, "\\u%04x" % ord(char))
-    return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
+    return _markdown_library().code_block(source, "dragowing-figure")
 
 
 def ffss_series_markdown(records, experiment, *, x, y, to="json") -> str:
@@ -4464,12 +4472,18 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                        if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") and c != "\u200d"
                        else c for c in str(value))
 
+    table_lines: set[int] = set()
+
     def table(headers, rows):
         headers = tuple(map(literal, headers))
         rows = [tuple(literal(num(v)) for v in row) for row in rows]
-        widths = [max(cells(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
-        if ascii_artist is not None and sum(widths) + 3 * len(headers) + 1 <= width:
-            lines.extend(ascii_artist.render_table(rows, headers=headers, style="single").splitlines())
+        # 📏 fit is judged by the table ascii_artist draws: its top border is one cell per character
+        drawn = ascii_artist.render_table(rows, headers=headers, style="single").splitlines() if ascii_artist is not None else []
+        if drawn and len(drawn[0]) <= width:
+            # The table owner's emoji-aware widths differ from display_width.
+            # Do not rewrap its already-fitting rows with the box metric.
+            table_lines.update(range(len(lines), len(lines) + len(drawn)))
+            lines.extend(drawn)
         else:
             lines.append(" | ".join(headers))
             lines.extend(" | ".join(row) for row in rows)
@@ -4768,8 +4782,9 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     lines = [literal(line) for line in lines]
     if ascii_artist is not None:
         # A wide label or a wide matrix is wrapped by the existing owner, not truncated.
-        lines = [ascii_artist.generate_box(line, width=width, padding=0) if cells(line) > width else line
-                 for line in lines]
+        lines = [ascii_artist.generate_box(line, width=width, padding=0)
+                 if index not in table_lines and cells(line) > width else line
+                 for index, line in enumerate(lines)]
     return "\n".join(lines) + "\n"
 
 
@@ -5193,6 +5208,12 @@ def build_parser() -> argparse.ArgumentParser:
                     " --csv / --heatmap / --range-screen / --structure-graph / --ffss / --forms も使える。"
                     " RESULTS がディレクトリでなければ 🔢 HTML の要素を数える（ブラウザなし）。",
     )
+    image = parser.add_mutually_exclusive_group()
+    image.add_argument("--png-info", metavar="PNG", help="PNG/APNG の先頭画像とコマ数を JSON で標準出力。- は標準入力")
+    image.add_argument("--png-diff", nargs=2, metavar=("BEFORE", "AFTER"),
+                       help="同じ大きさの PNG の先頭画像を RGB 比較し、JSON で標準出力（alpha は無視）。- は片方だけ")
+    image.add_argument("--png-reencode", metavar="PNG", help="静止 PNG を RGBA 画素として PNG に再符号化、バイナリ標準出力（メタデータは保存しない）")
+    image.add_argument("--figure-svg", metavar="JSON_OR_TOON", help="図の JSON/TOON を既存 static_svg で SVG にし、バイナリ標準出力。- は標準入力")
     parser.add_argument("--csv", metavar="FILE", help="任意のXYZ列を3D表示。- は標準入力")
     parser.add_argument("--x", default="x", help="--csv の X 列名（既定 x）。--markdown では横軸の記録列")
     parser.add_argument("--y", default="y", help="--csv の Y 列名（既定 y）。--markdown では縦軸の記録列")
@@ -5297,10 +5318,45 @@ def _write_reports(args) -> int:
     return 0
 
 
+def _image_cli(args, parser):
+    if any((args.results is not None, args.csv is not None, args.range_screen is not None,
+            args.structure_graph is not None, args.heatmap is not None, args.ffss is not None,
+            args.out is not None, args.svg, args.no_svg, args.forms, args.markdown, args.embed,
+            args.tag, args.ids, args.to != "json")):
+        parser.error("PNG/SVG image operations cannot be combined with report options (write to stdout)")
+    def read_png(name):
+        return png().Image.open(sys.stdin.buffer.read() if name == "-" else Path(name))
+    try:
+        if args.figure_svg is not None:
+            spec = read_json_or_toon(args.figure_svg)
+            if not isinstance(spec, dict) or not isinstance(spec.get("data"), list):
+                raise ValueError("--figure-svg expects figure data (a list of traces)")
+            sys.stdout.buffer.write(figure_svg(spec))
+        elif args.png_info is not None:
+            image = read_png(args.png_info)
+            _print_data({"width": image.width, "height": image.height, "mode": image.mode,
+                         "frames": image.n_frames}, "json")
+        elif args.png_diff is not None:
+            if args.png_diff.count("-") > 1:
+                parser.error("--png-diff reads stdin at most once")
+            before, after = (read_png(name) for name in args.png_diff)
+            _print_data(png().diff_metrics(before, after), "json")
+        else:
+            image = read_png(args.png_reencode)
+            if image.n_frames != 1 or "loop" in image.info:
+                raise ValueError("--png-reencode accepts a static PNG, not APNG")
+            sys.stdout.buffer.write(png().encode_png(image.convert("RGBA")))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, ImportError) as exc:
+        parser.exit(1, f"Cannot process PNG/SVG: {exc}\n")
+    return 0
+
+
 def main(argv=None) -> int:
     """📈 RESULTS → HTML（--svg で SVG）、🧾 --forms、📊 --ffss RECORDS、🔢 HTML ファイル（か標準入力）の要素数。"""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if any(value is not None for value in (args.png_info, args.png_diff, args.png_reencode, args.figure_svg)):
+        return _image_cli(args, parser)
     counting = args.results == "-" or (
         args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
     ) or (args.results is None and bool(args.tag))

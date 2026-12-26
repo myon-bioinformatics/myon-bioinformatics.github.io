@@ -2149,7 +2149,13 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     picker = page.locator("#pdf-studio-case")
     expect(picker).to_have_value("geometry")
     expect(picker.locator("option")).to_contain_text(["教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
-    expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_be_visible()
+    # 📄 #842: the repeated Tokyo lead left the studio panel; the note stays in the top explanation, folded by default
+    expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
+    fold = page.locator('.tool-manuscript[data-at="top"] details.tool-manuscript-fold')
+    expect(fold).to_have_count(1)
+    expect(fold.locator(":scope > summary")).to_have_text("説明と規定")
+    assert fold.evaluate("el => el.open") is False
+    expect(fold.locator("article")).to_contain_text("この工房の様式は東京都版の複製です。")
     expect(page.locator("#pdf-studio-source")).to_have_value(re.compile("東京都版の複製で、他県では書式が異なります。"))
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
@@ -2206,12 +2212,13 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         rows.set(row,[...(rows.get(row)||[]),box.getBoundingClientRect().top])}
       return [...rows.values()].filter(tops=>tops.length>1).map(tops=>Math.max(...tops)-Math.min(...tops))}""")
     assert max(spread, default=0) <= 1, spread
-    # 📏 #832: a wrapped URN does not stretch the neighbouring one-line help
+    # 📄 #842: the visible labels carry no variable name or URN any more (it stays on data-ontology), so no URN can wrap
     page.set_viewport_size({"width": 920, "height": 848})
-    helps = fill.locator("xpath=ancestor::form").evaluate("""form=>Object.fromEntries([...form.querySelectorAll(':scope>label')].map(label=>{
-      const small=label.querySelector('small'); return [label.querySelector('input').name, small.getBoundingClientRect().height];}))""")
-    assert helps["applicantName"] > helps["address"] + 8, helps
-    assert helps["address"] < 30, helps
+    labels = fill.locator("xpath=ancestor::form").evaluate("""form=>[...form.querySelectorAll(':scope>label')].map(label=>({
+      smalls: label.querySelectorAll('small').length, text: label.innerText,
+      ontology: label.querySelector('input').getAttribute('data-ontology') || ''}))""")
+    assert labels and all(row["smalls"] == 0 and "urn:" not in row["text"] for row in labels), labels
+    assert all(row["ontology"].startswith("urn:portfolio:document-field:") for row in labels), labels
     page.set_viewport_size({"width": width, "height": 848})
     expect(frame.locator('[data-pdf-field-name="applicantName"]')).to_have_count(2)
     fill.fill("PDF-VALUE-NAME")
@@ -2682,7 +2689,9 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
     # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    expect(picker.locator("option")).to_have_count(27)
+    expect(picker.locator("option")).to_have_count(29)
+    for key in ("thin-lens-imaging", "arrhenius-ramp"):
+        expect(picker.locator(f'option[value="{key}"]')).to_have_count(1)
     expect(picker).to_have_value("heat")
     expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
     expect(pocket.locator("[data-sim='heat']")).to_be_visible()

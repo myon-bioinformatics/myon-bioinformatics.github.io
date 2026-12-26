@@ -1892,14 +1892,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), shell)
     note = PAGES.centrality_note(scores['better-than-word'])
-    markup = PAGES.centrality_markup(scores['better-than-word'])
+    markup = PAGES.centrality_markup(scores['better-than-word'], localized=True, initial='ja')
     assert all(label in note for label in ('次数 ', '近接 ', '調和 ', '媒介 ', 'ページランク ', '固有 '))
     assert scores['better-than-word']['degree'] > min(row['degree'] for row in scores.values())
     assert f'<a href="#better-than-word">📝 文書生成工房 · {markup}</a>' in home
     page_html = (SITE / 'index.html').read_text(encoding='utf-8')
     for card in front.PORTAL:
         page = card['links'][0][1].partition('#')[2]
-        markup = PAGES.centrality_markup(scores[page])
+        markup = PAGES.centrality_markup(scores[page], localized=True)
         assert f'<a class="ui-console" href="{card["links"][0][1]}">' in page_html
         assert f'<small class="ui-console-text">{markup}</small>' in page_html
     assert 'id="handbook" data-ui-view' not in shell
@@ -6526,7 +6526,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     _, words, sims = lab.lab(text, rich)
     options = lab.case_options(sims, rich, text)
     groups = lab.category_rows(data, options)
-    assert len(groups) == 7 and len(options) == 27
+    assert len(groups) == 7 and len(options) == 29
+    by_category = {key: dict(cases) for key, _, cases in groups}
+    assert "thin-lens-imaging" in by_category["physics"]
+    assert "arrhenius-ramp" in by_category["chemistry"]
     assert options[-1] == ('pharmacist-exam-quiz', words['quiz'])
     assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
     panel = shell_panel('simulation')
