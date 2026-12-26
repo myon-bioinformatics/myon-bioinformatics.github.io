@@ -657,8 +657,10 @@ def tool_consoles(samples=frozenset()) -> list[dict]:
 def project_filters(projects):
     """Compact native disclosure; PSWB collection.js owns the actual query/facet predicate."""
     # 🌐 The page script's words, in one place: it reads them from data-words in the language picked ({shown}, {total}: counts).
-    words = {'en': {'all': 'All', 'search': 'Name, description or topic', 'count': 'Showing {shown} of {total} projects'},
-             'ja': {'all': 'すべて', 'search': '名前・説明・トピック', 'count': '表示 {shown} / {total}'}}
+    words = {'en': {'all': 'All', 'search': 'Name, description or topic', 'count': 'Showing {shown} of {total} projects',
+             'none': 'No repositories match this search or topic.', 'clear': 'Clear filters'},
+             'ja': {'all': 'すべて', 'search': '名前・説明・トピック', 'count': '表示 {shown} / {total}',
+             'none': '検索・トピックに合うリポジトリはありません。', 'clear': '絞り込みを解除'}}
     options = ''.join(f'<option value="{_a(topic)}">{_e(topic)}</option>'
                       for topic in sorted({topic for p in projects for topic in p['topics']}))
     return (f'<details id="project-filters" data-words="{_a(json.dumps(words, ensure_ascii=False))}"><summary>'
@@ -667,7 +669,11 @@ def project_filters(projects):
             f'<input type="search" class="ui-input" id="project-search-input" autocomplete="off" enterkeyhint="search" placeholder="{_a(words["en"]["search"])}">'
             '<label for="project-topic-filter">' + ui_text('Topic', 'トピック') + '</label>'
             f'<select class="ui-input" id="project-topic-filter"><option value="">{_e(words["en"]["all"])}</option>'
-            + options + '</select></details><output id="projects-count" aria-live="polite"></output>')
+            + options + '</select></details><output id="projects-count" aria-live="polite"></output>'
+            # 🈳 0 matches: say so, and offer to clear the search and the topic (#834)
+            '<p id="projects-empty" hidden>' + ui_text(words['en']['none'], words['ja']['none'])
+            + ' <button type="button" class="ui-button" id="projects-clear">'
+            + ui_text(words['en']['clear'], words['ja']['clear']) + '</button></p>')
 
 
 def repository_details(projects, demos):
@@ -712,6 +718,8 @@ def shelf_section_html(ui, key, entry, consoles, more='', *, before='') -> str:
 STYLE = '''#projects-shelf li[hidden]{display:none}
 #project-filters label{display:block}
 #project-filters :is(input,select){display:block;width:100%;max-width:28rem;min-width:0;box-sizing:border-box}
+#projects-empty[hidden]{display:none}
+#projects-empty{margin:.25rem 0}
 #projects details{overflow-wrap:anywhere}
 #projects details summary{cursor:pointer}
 :root {
@@ -1156,6 +1164,7 @@ function bindRepositoryFilters() {
   const rows = [...document.querySelectorAll('#projects-shelf .ui-shelf-row > li')];
   const search = document.getElementById('project-search-input'), topic = document.getElementById('project-topic-filter');
   const count = document.getElementById('projects-count');
+  const empty = document.getElementById('projects-empty'), clear = document.getElementById('projects-clear');
   const words = JSON.parse(document.getElementById('project-filters').dataset.words);   // Python's project_filters() owns the words
   rows.forEach((row, i) => { row.dataset.project = projects[i].name; });
   const update = event => {
@@ -1170,7 +1179,14 @@ function bindRepositoryFilters() {
     topic.options[0].textContent = said.all;
     search.placeholder = said.search;
     count.textContent = said.count.replace('{shown}', shown.size).replace('{total}', projects.length);
+    empty.hidden = shown.size !== 0 || !(search.value.trim() || topic.value);
   };
+  clear.addEventListener('click', () => {
+    search.value = '';
+    topic.value = '';
+    update();
+    search.focus();
+  });
   search.addEventListener('input', update);
   topic.addEventListener('change', update);
   document.addEventListener('ui-lang', update);
