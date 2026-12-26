@@ -3487,6 +3487,16 @@ def test_tools_shell_has_one_normalized_return_link():
     assert '<a class="ui-world-home" href="../index.html#tools"' in page
 
 
+def test_tools_screen_hides_the_panel_of_a_closed_chrome_menu():
+    """⚙ #836: the shared sheet lays .ui-world-tools .ui-world-panel out with display:flex, which also shows the panel of a
+    closed <details>. The hosted 画面デザイン select then sat in a panel squeezed to its padding, clipped, until the menu opened."""
+    page = PAGES.whole_screen(SITE)
+    hide = '#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}'
+    flex = '.ui-world-tools .ui-world-panel{display:flex'
+    assert hide in page
+    assert flex in page   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
+
+
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
 # The catalog rules and the four notations are Python; the browser only switches and filters.
 
