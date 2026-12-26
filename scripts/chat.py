@@ -205,11 +205,11 @@ CHAT_TOOLS = _TOOLS
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
-LAB_COMMIT = '96d34d448f80750cc4c6feb2b5209c16e4e97450'
+LAB_COMMIT = '8e929d953126378b6400f991f6281a03b1c4b7d6'
 LAB = tuple(f'makimonolib/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py', 'vendor_support.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'record.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
-    'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + (
+    'pokeapi.py', 'keyless.py')) + (
         'deploy/wikipedia-mcp/catalog.generated.json', 'LICENSE', 'vendor.lock.json',
         'vendor/cli_args.py', 'vendor/cli_args-LICENSE', 'vendor/markdown.py', 'vendor/markdown-LICENSE')
 POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
@@ -422,7 +422,7 @@ def _lab(fetch=None, base: str | None = None):
                 get, base = fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base
                 sys.path.insert(0, str(_fetch_tree(get, f'{base}lab/', LAB, Path(tempfile.gettempdir()) / 'MAKIMONO')))
             from makimonolib.mcp_inprocess import browser_tools
-            from makimonolib.adapters import keyless
+            from makimonolib import keyless
             from makimonolib.jev_backend import KeywordBackend
             def get(url: str) -> str:
                 return (_STATE.get('get') or _STATE['fetch'] or _fetch)(url)
@@ -436,7 +436,7 @@ def _lab(fetch=None, base: str | None = None):
 
 def server_tools(fetch=None) -> dict:
     """🔌 What the page's MCP server lists (name → MCP tool: name, description, inputSchema): the lab's Wikipedia tools (its FastMCP
-    catalog), its PokéAPI reader and keyless API readers (``adapters/keyless.py``: oEmbed, Wikidata, UniProt, GitHub; the
+    catalog), its PokéAPI reader and keyless API readers (``keyless.py``: oEmbed, Wikidata, UniProt, GitHub; the
     page fetches them itself, they answer with CORS) and this bot's find · show · onto (without the lab, only these). The lab's
     ``BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed: a browser cannot read them."""
     lab = _lab(fetch)
