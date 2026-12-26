@@ -3577,7 +3577,7 @@ def choose_library(page, source_id, value):
     expect(menu).to_be_visible()
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    menu.locator(f'[data-library-source="{source_id}"]').select_option(value)
+    menu.locator(f'[data-library-source="{source_id}"] input[value="{value}"]').check()   # 📚 one press on its row, no pull-down
 
 
 def open_document(page, path):
@@ -4699,6 +4699,10 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
         choose_library(page, source, choice)
         expect(page.locator(f"#{source}")).to_have_value(choice)
         expect(menu.locator("[data-library-source]")).to_have_count(1)
+        # 📚 a list, not a second pull-down: every choice is a row, the one shown is checked
+        expect(menu.locator("select")).to_have_count(0)
+        expect(menu.locator("[data-library-source] input:checked")).to_have_value(choice)
+        assert menu.locator("[data-library-source] input[type=radio]").count() == page.locator(f"#{source} option:not([value=''])").count()
         assert not menu.evaluate("el=>el.inert")
         assert summary.get_attribute('aria-disabled') is None
         assert summary.evaluate("el=>getComputedStyle(el).opacity") == '1'
