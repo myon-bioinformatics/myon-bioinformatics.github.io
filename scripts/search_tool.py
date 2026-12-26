@@ -4,7 +4,6 @@ Pasted content stays in the browser. The vision model, the PDF reader and the li
 Every PDF page is prepared the same way: the text layer and the page image are both given to the vision model.
 """
 import html
-import json
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -627,7 +626,7 @@ if (root) {
 
 def search_panel(ui):
     """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#judgment."""
-    config = json.dumps({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE}, ensure_ascii=False).replace('<', '\\u003c')
+    config = ui.script_json({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE})
     manuscript_text = _rich.read(MANUSCRIPT)
     layout = _rich.app_layout(manuscript_text, "judgment", "workspace")
     design = _rich.app_design(ui, manuscript_text, "judgment", layout["workspace"], movable=(),
