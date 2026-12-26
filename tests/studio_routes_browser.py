@@ -964,6 +964,50 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
         browser.close()
 
 
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
+    """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's
+    words are the page's text colour and a line dark paper would hide takes the shade written for the side it is on (WebKit
+    gave a figure in an <img> the device's side). The plot area clips by its corners there too."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    browser = getattr(playwright, engine).launch(**own)
+    try:
+        page = browser.new_page(color_scheme="light", viewport={"width": 390, "height": 848})
+        page.goto(origin + "/tools/#better-than-word")
+        page.locator("#rich-markdown-document figure.dragowing-figure svg").first.wait_for(state="attached", timeout=60000)
+        page.locator(".ui-chrome[data-js]").first.wait_for(state="attached", timeout=60000)
+        for theme, side in (("", 1), ("github-like", 0), ("terminal", 1)):
+            page.locator("[data-ui-theme-switch]").first.evaluate(
+                "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
+            seen = page.evaluate("""side => {
+              const pen = document.createElement('canvas').getContext('2d');
+              const plain = color => { pen.fillStyle = '#000'; pen.fillStyle = color; return pen.fillStyle; };
+              const said = {words: 0, lines: 0, clips: 0, wrong: []};
+              for (const svg of document.querySelectorAll('#rich-markdown-document figure.dragowing-figure svg')) {
+                const ink = plain(getComputedStyle(svg.parentElement).color);
+                for (const word of svg.querySelectorAll('text[fill="currentColor"]')) {
+                  const shown = plain(getComputedStyle(word).fill); said.words += 1;
+                  if (shown !== ink) said.wrong.push([word.textContent, shown, ink]);
+                }
+                for (const line of svg.querySelectorAll('[style^="stroke:light-dark(#"]')) {
+                  const want = line.getAttribute('style').match(/#[0-9a-f]{6}/g)[side], shown = plain(getComputedStyle(line).stroke); said.lines += 1;
+                  if (want && shown !== want) said.wrong.push(['line', shown, want]);
+                }
+                for (const area of svg.querySelectorAll('g[style*="clip-path"]')) {
+                  said.clips += 1;
+                  if (!getComputedStyle(area).clipPath.startsWith('polygon(')) said.wrong.push(['clip', getComputedStyle(area).clipPath]);
+                }
+              }
+              said.wrong = said.wrong.slice(0, 8);
+              return said; }""", side)
+            assert seen["words"] > 50 and seen["lines"] and seen["clips"] and not seen["wrong"], (engine, theme, seen)
+    finally:
+        browser.close()
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
 @pytest.mark.parametrize("width,entry", [(320, "listen-compose"), (390, "composition"), (1200, "listen-compose")])
 def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, width, entry):
