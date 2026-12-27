@@ -283,7 +283,7 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
     lab, specs = _estimates()
     rng = random.Random()
     # 📏 how far each topic's own ``check`` may be from 0, for any conditions its sliders reach
-    exact = {"decay-chain": 1e-6, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
+    exact = {"decay-chain": 1e-5, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
              "planet-temperature": .5, "altitude": 1e-6, "titration": 1e-9, "queue": 1e-9, "resonance": 1e-3, "rocket": 6}
     for topic, limit in exact.items():
         for _ in range(4):

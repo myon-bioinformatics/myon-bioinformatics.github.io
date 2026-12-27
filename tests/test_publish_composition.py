@@ -471,6 +471,14 @@ class DegreeSongTests(unittest.TestCase):
                "notes": [{"note": "C4", "start_us": 0, "duration_us": 500000}]}
         for key in ("G♭m", "D♭m", "A♭m", "D♭"):
             self.assertEqual(toon.flat_key(music_xml.read_score(music_xml.write_score({"key": key, "bpm": 120, "tracks": [one]}))["key"]), key)
+        run = dict(one, notes=[{"note": name, "start_us": index * 250000, "duration_us": 250000} for index, name in enumerate(("Gb4", "Ab4", "Db5"))])
+        sharp = music_xml.write_score({"key": "G♭m", "bpm": 120, "tracks": [run]})          # 🎼 the sheet spells with its ♯ signature …
+        self.assertEqual((sharp.count("<alter>1</alter>"), sharp.count("<alter>-1</alter>"), "<fifths>3</fifths>" in sharp), (3, 0, True))
+        back = toon.degrees(music_xml.read_score(sharp))                                    # … and opens as the same flat-side rows
+        self.assertEqual(back["key"], "G♭m")
+        self.assertEqual([note["note"] for note in toon.track_plan(back["tracks"][0], key="G♭m")["notes"]], ["Gb4", "Ab4", "Db5"])
+        flat = music_xml.write_score({"key": "D♭", "bpm": 120, "tracks": [run]})
+        self.assertEqual((flat.count("<alter>1</alter>"), flat.count("<alter>-1</alter>")), (0, 3))
         self.assertEqual({note["note"] for key in self.KEYS for note in toon.note_plan([toon.midi_row(midi, key) | {"value": 8} for midi in range(60, 72)], key=key)},
                          set("C4 Db4 D4 Eb4 E4 F4 Gb4 G4 Ab4 A4 Bb4 B4".split()))                  # a plan names a pitch one way
 
