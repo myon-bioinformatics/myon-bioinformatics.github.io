@@ -1793,8 +1793,12 @@ function noteColdAsk(reply){
 }
 async function ask(text,reply){
  if (judgeWarming) {reply.text(words.script_lite_wait);return;}
- noteColdAsk(reply);
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
+ if (!flag && /SI\s*基本単位/i.test(question)) {
+  const exact = await python("ask_unit_reference", [text]);
+  if (exact) return exact;
+ }
+ noteColdAsk(reply);
  if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
@@ -2137,6 +2141,7 @@ def chat_sources() -> dict[str, str]:
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
                'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
+               'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
     for name in chat.MODULES:
         if '.' not in name:

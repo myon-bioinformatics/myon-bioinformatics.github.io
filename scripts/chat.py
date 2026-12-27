@@ -1514,6 +1514,29 @@ def _split_command(text: str) -> tuple[str, str]:
     return head, rest
 
 
+def ask_unit_reference(text: str) -> str:
+    """Only direct, unambiguous SI-unit questions use the registered calculator, not generation."""
+    match = re.fullmatch(r"/ask[ \t]+([^\s/?！？?。:：=＋+*^\d]{1,64})[ \t]*の[ \t]*SI[ \t]*基本単位[ \t]*(?:は|とは)(?:何(?:ですか)?)?[?？。]?", (text or "").strip(), re.I)
+    if not match:
+        return ""
+    label = match[1]
+    path = (_CHAT_SOURCE.parent.parent / 'vendor/unitcalc.py' if _CHAT_SOURCE.parent.name == 'scripts'
+            else _CHAT_SOURCE.with_name('unitcalc.py'))
+    calc = cli_args.load_vendored('portfolio_ask_unitcalc', path)
+    # The calculator owns the spoken aliases and refuses ambiguous symbol SI interpretations.
+    spoken = calc.Reg().spoken(label)
+    record = calc.answer('1 ' + label)
+    si = record.get('si') or {}
+    if not record.get('ok') or not record.get('exact') or not si.get('unit') or si.get('rad') != '0':
+        return ""
+    if not spoken and calc.si_base(label) is None and label != si['unit']:
+        return ""  # e.g. C or F alone: the meaning has not been specified
+    # Only actual SI dimensions and the calculator's exact display are used here.
+    _STATE.update(route=None, calls=[], toon_sources=[], toon_excerpt='')
+    return md.markdown_to_html(f"📐 SI基本単位で表すと **1 {record['unit']} {si['text']} {si['unit']}** です。\n\n"
+                               "✅ 単位付き算出工房と同じ [Aoi の単位計算器](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc.py) による結果（生成モデル未使用）。")
+
+
 def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> str:
     """💬 One reply in Markdown for one message (``place``: what the page has open beside the chat, ``_place``)."""
     index = _STATE['index'] if index is None else index

@@ -686,7 +686,7 @@ def test_the_music_workshop_writes_its_shared_hints_and_examples(blueprobe):
     view = 'section#listen-compose '
     [lyrics] = tree.css(view + '#song-lyrics')
     assert (lyrics.attributes['placeholder'], lyrics.text()) == ('歌詞をメモ（任意・再生には使いません）', '')
-    assert tree.css(view + '[data-track-text]')[-1].attributes['placeholder'] == '例：C4♩ null♩'
+    assert tree.css(view + '[data-track-notes]')[-1].attributes['data-empty'] == '✍️ 入力で音を足す'
     assert [node.attributes['value'] for node in tree.css(view + '#song-order')] == ['Aメロ サビ サビ']
     assert 'tonejs-instruments' in tree.css(view + '[data-music-editor] a')[0].attributes['title']
 
@@ -3201,9 +3201,10 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         ask_messages: {callKwargs(text, {nli_scores,lite,compact}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
           return lite || compact ? JSON.stringify([{role:"user",content:compact?text:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
+        ask_unit_reference(text){return text === "/ask ジュールのSI基本単位は？" ? __UNIT_HTML__ : ""},
         ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite,compact}){return research ? __RESEARCH_HTML__ : '<p>'+(compact?'Compact answered':lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
-    });""".replace("__RESEARCH_HTML__", json.dumps(research_html))
+    });""".replace("__RESEARCH_HTML__", json.dumps(research_html)).replace("__UNIT_HTML__", json.dumps(CHAT.ask_unit_reference("/ask ジュールのSI基本単位は？")))
     engine = """export class Wllama {
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
@@ -3309,7 +3310,10 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                     box.fill("")
                 if memory == "lean":
                     page.evaluate("window.allowNormal=true")
-                    question = "/ask ジュールのSI基本単位は？"
+                    box.fill("/ask ジュールのSI基本単位は？"); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("1 J = 1 kg·m²·s⁻²", exact=True)).to_be_visible(timeout=20000)
+                    assert models == lite_models == judges == []
+                    question = "/ask 短い質問"
                     box.fill(question); box.press('Enter')
                     sync_api.expect(drawer.get_by_text("Compact answered", exact=True)).to_be_visible(timeout=20000)
                     assert page.evaluate("window.normalContexts") == [1024]
@@ -5547,7 +5551,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', PAGES.CHAT_SOURCES]
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', 'tools/python/unit.json', PAGES.CHAT_SOURCES]
     sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     from tautolib import embedded_sources
@@ -5558,6 +5562,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
                        'toon-contracts.toon': CHAT.toon.dump_toon(PAGES.toon_contracts()),  # exact provider scope graph projection
+                       'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
@@ -5575,7 +5580,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/unit.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -7453,3 +7458,17 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         finally:
             browser.close()
+
+
+def test_direct_si_unit_reference_is_exact_and_unambiguous():
+    for label, expected in (("ジュール", "1 J = 1 kg·m²·s⁻²"), ("J", "1 J = 1 kg·m²·s⁻²"),
+                            ("ニュートン", "1 N = 1 kg·m·s⁻²"), ("クーロン", "1 C = 1 s·A"), ("kg", "1 kg = 1 kg")):
+        output = CHAT.ask_unit_reference(f"/ask {label}のSI基本単位は？")
+        assert expected in output and "生成モデル未使用" in output
+    for text in ("/ask CのSI基本単位は？", "/ask FのSI基本単位は？", "/ask 何かのSI基本単位は？",
+                 "/ask --lite ジュールのSI基本単位は？", "/ask 1+1のSI基本単位は？",
+                 "/ask ジュールのSI基本単位は？\n次の質問", "/ask ジュールについて詳しく"):
+        assert not CHAT.ask_unit_reference(text)
+    assert PAGES.chat_sources()['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
+    assert 'unitcalc.py' in PAGES.chat_rooms()['tools/python/unit.json']
+    assert 'unitcalc.py' not in PAGES.chat_rooms()[PAGES.CHAT_SOURCES]
