@@ -679,16 +679,16 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "8f8ea90fafe1695273739211c66c832676e15df3",
+      "commit": "3e8c25cc0f8b744823661a67e0949222b658daf2",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
-      "blob_sha": "31da945fda4be04a31828ae9dc83d554a6f99def",
-      "sha256": "e26fa05a3075e1f3c34ff24994963e8c50d0b63abbc77545b91a3101bbe4f730"
+      "blob_sha": "9e56fc12e5ee49f05d138e01966ed788d54d5eea",
+      "sha256": "6a5734d5731d476917e3db8319b639c809200b2bbdbd1b7ca4bea581fdd5384c"
     },
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "8f8ea90fafe1695273739211c66c832676e15df3",
+      "commit": "3e8c25cc0f8b744823661a67e0949222b658daf2",
       "source": "research/unitcalc/units-in-use.toon",
       "destination": "vendor/units-in-use.toon",
       "blob_sha": "6284c9b5af317950c748b331240085f4313ec0ee",
@@ -697,7 +697,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "8f8ea90fafe1695273739211c66c832676e15df3",
+      "commit": "3e8c25cc0f8b744823661a67e0949222b658daf2",
       "source": "LICENSE",
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

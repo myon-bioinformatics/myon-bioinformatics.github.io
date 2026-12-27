@@ -8,6 +8,7 @@ import html
 from pathlib import Path
 
 from pswlib import pixel_grid
+from pswlib.quiz import quiz_html
 
 
 APP = "pixel-toy"
@@ -105,7 +106,7 @@ def _picture_choices(quiz, record):
     return quiz
 
 
-def _random_panel(ui, words):
+def _random_panel(words):
     # A canonical quiz remains inert until the browser has generated the
     # first problem. Each new problem clones it, then PSWB binds the session.
     spec = dict(id="pixel-toy-random", title=words["answer"], questions=[dict(
@@ -117,7 +118,7 @@ def _random_panel(ui, words):
             f'<p data-random-status role="status">{html.escape(words["random_loading"])}</p>'
             f'<figure class="pixel-toy-target"><div data-random-target role="img" aria-label="{html.escape(words["target"], quote=True)}"></div>'
             f'<figcaption>{html.escape(words["target"])}</figcaption></figure>'
-            f'<div data-random-quiz></div><template data-random-template>{ui.quiz_html(spec)}</template>'
+            f'<div data-random-quiz></div><template data-random-template>{quiz_html(spec)}</template>'
             f'<noscript>{html.escape(words["random_noscript"])}</noscript></section>')
 
 
@@ -146,7 +147,7 @@ def pixel_toy_panel(ui):
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
     records = puzzle_records(rich.app_data(manuscript, APP))
-    sections = [_random_panel(ui, words)]
+    sections = [_random_panel(words)]
     component = None
     for record in records:
         key, criterion = record["id"], record["criterion"]
@@ -158,7 +159,7 @@ def pixel_toy_panel(ui):
             component = ui.component_parts("quiz", spec)
             quiz = component["html"]
         else:
-            quiz = ui.quiz_html(spec)
+            quiz = quiz_html(spec)
         sections.append(f'<section class="ui-card" id="pixel-toy-{key}">'
                         + _target_picture(record["target"], record["target_label"], words["target"])
                         + _picture_choices(quiz, record) + "</section>")
