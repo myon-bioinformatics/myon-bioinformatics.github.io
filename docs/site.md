@@ -7778,6 +7778,7 @@ hints[3]{target,title,text}:
 - 鉄球：一様な球の仮定（0.10 kg・半径 0.025 m）、スピナー：3点質量の仮定（各 0.02 kg・中心軸から 0.03 m）。任意の外観は慣性モーメント 0.00005 kg m² の仮定である。いずれも実物を測った値ではない。
 - 固定軸・初期角速度 12 rad/s・観測時間 3 s。線形抵抗の係数 b と慣性モーメント I について、I dω/dt = −bω。運動エネルギー E(t) = Iω(t)²/2。b/I の4条件（0、0.001、0.4、2 s⁻¹）の損失 E(0)−E(t) を比較する。
 - b = 0 の理想模型では外部から仕事を取り出さない限り回転とエネルギーは一定。b > 0 なら抵抗が小さくても減衰する。真空だけで軸受・接触・磁気などの損失はゼロにならない。無限に仕事を得る装置や実機を証明するものではない。
+- 黄金比 φ=(1+√5)/2≈1.618 は外観の比であり、抵抗が消える条件ではない。任意の外観と黄金長方形を同じ I・初期角速度・b で切り替えると、観測値が一致する。理想無抵抗での向きは θ(t) mod 2π、周期 T=2π/12=π/6≈0.523599 s。検証記録は有限の3秒間であり、無限時間を観測したわけではない。
 
 正規の計算は [SSIS](https://github.com/myon-bioinformatics/SciSeqInfSuites) の閉形式と [FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の RK4。[Aoi の結合記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md) を同じ時刻で再生する。角度は既存 [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の表示部品、グラフは [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の系列描画を使う。別の計算器や時計はない。
 
@@ -7797,6 +7798,8 @@ words:
   ball: 鉄球（一様な球の仮定）
   spinner: ハンドスピナー（3点質量の仮定）
   custom: 任意の外観（慣性は仮定）
+  golden: 黄金比の長方形（同じ慣性の仮定）
+  golden_note: 黄金比は外観だけを変える。任意の外観と慣性・初期角速度・抵抗が同じなので、損失も同じになる。
   ideal: 理想・抵抗ゼロ
   near: ゼロに近い正の抵抗
   damped: 正の抵抗
@@ -7825,7 +7828,7 @@ words:
 
 | 操作 | できること |
 | --- | --- |
-| 🔸 回転する物体 | 球・スピナー・任意の外観を選択する |
+| 🔸 回転する物体 | 球・スピナー・任意の外観・黄金比の長方形を選択する |
 | 🧪 抵抗の条件 | 理想ゼロ、近い正値、正値、強い正値を比較する |
 | ⏯️ 再生・停止 | 同じ観測を再生し、停止時は直前の観測点を表示する |
 | 🎞️ 記録時刻 | 既存の観測点から選ぶ |

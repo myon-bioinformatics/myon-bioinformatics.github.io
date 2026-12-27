@@ -2036,6 +2036,20 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         assert demo.locator("[data-rotor-image]").get_attribute("src").startswith("blob:")
         demo.locator("[data-rotor-custom]").fill("★")
         expect(demo.locator("[data-rotor-image]")).to_be_hidden()
+        demo.locator("[data-rotor-drag]").select_option("near")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        ordinary = demo.locator("dl dd").all_text_contents()
+        frames = art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes()")
+        demo.locator("[data-rotor-shape]").select_option("golden")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator("[data-rotor-golden]")).to_be_visible()
+        expect(demo.locator("[data-rotor-golden-note]")).to_contain_text("黄金比")
+        assert demo.locator("dl dd").all_text_contents() == ordinary
+        assert art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes()") == frames
+        assert float(demo.locator('[data-rotor-value=loss]').inner_text()) > 0
+        demo.locator("[data-rotor-drag]").select_option("ideal")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator('[data-rotor-value=loss]')).to_have_text("0")
         comparison = page.locator("#rotation-comparisons")
         comparison.locator("> summary").click()
         assert comparison.locator("svg").count() >= 6
