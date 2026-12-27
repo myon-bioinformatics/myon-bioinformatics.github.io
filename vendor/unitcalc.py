@@ -747,7 +747,7 @@ def si_base(label, number=None, kind=None, sig=5):
 # ---- 構文 ------------------------------------------------------------------------------------------------
 _TOK = re.compile(r'\s*(?:(?P<n>\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?P<i>[^\W\d]\w*)'
                   r'|(?P<o>->|//|==|[-+*/^%(),=]))')
-_SUPD = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹', '0123456789')
+_SUPD = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺', '0123456789-+')
 _MARKS = str.maketrans({**dict.fromkeys('−‐‑‒–—➖', '-'), **dict.fromkeys('÷➗∕⁄', '/'), **dict.fromkeys('→⇒➡➔', '->'), **dict.fromkeys('{[', '('),
                         **dict.fromkeys('}]', ')'), '➕': '+', '🟰': '=', '\ufe0e': None, '\ufe0f': None, '℃': '°C', '℉': '°F'})
 _TIMES = '×✕✖⨯'
@@ -758,7 +758,7 @@ def plain(text):
     """✍️ 同じ意味の書き方を 1 つにそろえる（計算はしない）。全角と ㎏・㎡・㎖、× ✖️ ・ ∙ と ÷ ➗、− – ➖、上付きの指数、** と ^{…} と [ ]、
     1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2。"""
     text = ''.join(unicodedata.normalize('NFKC', ch) if '！' <= ch <= 'ﾟ' or '㌀' <= ch <= '㏿' or ch == '\u212a' else ch for ch in text).translate(_MARKS)
-    text = re.sub('([⁻⁺]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)', lambda m: '^' + ('-' if m[1] == '⁻' else '') + m[2].translate(_SUPD), text).replace('**', '^')
+    text = re.sub('[⁻⁺⁰¹²³⁴-⁹]*[⁰¹²³⁴-⁹]', lambda m: '^' + ('%s' if re.fullmatch('⁻?[^⁻⁺]+', m[0]) else '(%s)') % m[0].translate(_SUPD), text).replace('**', '^')
     text = re.sub(r'(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])', lambda m: m[0].replace(',', ''), text)
     text = re.sub(r'\^\s*\(\s*([-+]?\d+)\s*\)', r'^\1', re.sub(r'(?<=[^\W\d_])\.(?=[^\W\d_])', '*', text))
     text = re.sub(r'(?<![\w.^])(?<!\^[-+])(\d+(?:\.\d+)?)\s*[xX%s]\s*10\s*\^\s*(?:\(\s*([-+]?\d+)\s*\)|([-+]?\d+))(?![\d.]|\s*\^)' % _TIMES,
@@ -851,6 +851,8 @@ class Parser:
         if s.peek()[1] == '^':
             s.take()
             x = s.then_unit(x ** s.exponent())              # 10^3 m
+            if s.peek()[1] == '^':
+                raise ParseError('冪が続く式は (2^3)^2 か 2^(3^2) と括弧で書く')
         return x
 
     def exponent(s):
@@ -860,10 +862,13 @@ class Parser:
         k, v = s.take()
         if k == 'n':
             return sign * s.num(v)
-        if v != '(':
+        if k == 'i' and v not in FUNCS:                      # x^n、10^-n: 値を決めた記号
+            x = s.reg.read(v)
+        elif v == '(':
+            x = s.expr()
+            s.want(')')
+        else:
             raise ParseError('^ の後に数が必要')
-        x = s.expr()
-        s.want(')')
         if x.r or x.d != DIM0:
             raise ParseError('指数は厳密な無次元の数でなければならない')
         return sign * x.m
