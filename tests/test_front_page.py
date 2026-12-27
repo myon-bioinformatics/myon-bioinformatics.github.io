@@ -611,8 +611,10 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         assert image.locator("text").first.evaluate("e => getComputedStyle(e).fill") == inherited["color"]
         svg_page = page.context.new_page()
         try:
+            # 🖍️ a unit in a label is the same label in bold (Markdown's mark_units_in_html, DRAgoWing's axes unit): the size and
+            #    the color the observer reads are the label's, so it reads the label as one run of text
             svg_page.set_content('<body style="margin:0;background:{background};color:{color};color-scheme:{scheme}">'.format_map(inherited)
-                                 + image.evaluate("e => e.outerHTML"))
+                                 + re.sub(r'<tspan font-weight="bold">([^<]*)</tspan>', r'\1', image.evaluate("e => e.outerHTML")))
             selectors = svg_page.locator("svg > text").evaluate_all(
                 "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
                 list(labels))
@@ -2774,7 +2776,7 @@ def test_link_chain_round_trip_in_render_market(page):
     expect(strip.locator("li").last).to_be_in_viewport()
     headers = [f"step {i} · {i * 110} ms" for i in range(len(path))]
     assert strip.locator("li b").all_text_contents() == headers
-    assert strip.locator("li span").all_text_contents() == [
+    assert strip.locator("li span:not(.md-unit)").all_text_contents() == [   # 🖍️ a unit's own span is inside the heading, not a reading
         f"#{n}　{x}, {y}" for f in frames for n, (x, y) in enumerate(f["nodes"])]
     caption = page.locator("figcaption").inner_text()
     for width in (24, 80):
