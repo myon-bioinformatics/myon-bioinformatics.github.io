@@ -2412,15 +2412,17 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
-    # the first row and the membership are held, not the order. `blocks` is among them since its samples are tables of short rows
-    # (📗's finder, 絵と本物): its last column is every page block written outside the handbook, counted here from the files.
+    # neither the order nor the membership is held: the last column of each is every fence of that kind written outside the
+    # handbook, counted here from the files.
     written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
     written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
-    blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
+    written = re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S)
     hints = ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1))
     # 📗 the handbook's pattern cards are many short samples, so which kinds sit at the bottom moves with them: what is held is
-    # that 💡 hints (written on every tool page) and `blocks` (written outside the handbook) are there with their real counts
-    assert len(rows) == 8 and hints in rows and ('blocks', str(blocks)) in rows, rows
+    # that 💡 hints (written on every tool page) is there, and that every kind there has its real count
+    assert len(rows) == 8 and hints in rows, rows
+    for kind, count in set(rows) - {hints}:
+        assert int(count) == len(re.findall(rf'^```toon\n"?{kind}"?[:\[]', written, re.M)), (kind, count)
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
