@@ -43,11 +43,11 @@ ffss:
     links[1]{law,src,dst,tau,delay}:
       valve,capacitor,ground,2,0
   cases[3]:
-    - label: RC = 2
+    - label: RC = 2 s
       openings[1]: 1
-    - label: RC = 4
+    - label: RC = 4 s
       openings[1]: 0.5
-    - label: RC = 8
+    - label: RC = 8 s
       openings[1]: 0.25
 ```
 

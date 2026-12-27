@@ -387,7 +387,7 @@ def test_each_note_of_a_series_ends_in_a_pager_to_its_neighbours(address, series
 def test_the_two_condition_notes_switch_between_their_conditions() -> None:
     """🔘 One switch each: its label is the condition, and both states name the same quantities in the same order."""
     states = {"ac-transmission": (False, ["1000 V", "1 A", "2 W", "998 W"], ["100 V", "10 A", "200 W", "800 W"]),
-              "inverted-pendulum": (True, ["0", "0", ""], ["0", "< 0", ""])}
+              "inverted-pendulum": (True, ["0 rad", "0 m/s", ""], ["0 rad", "< 0 m/s", ""])}
     for note, (on, when_on, when_off) in states.items():
         text = (ROOT / "docs" / f"{note}.md").read_text(encoding="utf-8")
         block, on_rows, off_rows = _switched(text)
@@ -554,9 +554,6 @@ EMPIRICAL = {
     '/3600)': "Mosteller: cm·kg の平方根を m² と読む回帰式",
     '/(72*"Scr"': "Cockcroft–Gault: 年齢・体重・血清値からの回帰式",
     '"Scr"^(-1.094)': "日本人の推算 GFR: べき乗の回帰式",
-    '0.21 + 0.04*': "吸入酸素: 流量 1 L/min ごとに 4% を足す目安",
-    '1.6*"glucose"': "補正 Na: 血糖 100 mg/dL ごとに 1.6 mEq/L を足す目安",
-    '"BUN"*"mg/dL"/2.8': "浸透圧: 18 と 2.8 が mg/dL から mmol/L への換算を含む",
     '"ショック指数"': "回/min と mmHg の比を単位なしで読む指数",
     '"カウプ指数"': "g/cm² を 10 倍し単位なしで読む指数",
     '"ローレル指数"': "kg/cm³ を 10⁷ 倍し単位なしで読む指数",
@@ -572,11 +569,11 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
 
     uc, rng = rich_markdown._equation_unitcalc(), random.Random(0)
     reg = uc.Reg()
-    for counted in ("錠", "滴", "回", "人", "円", "単位", "月"):
+    for counted in ("錠", "滴", "回", "人", "歳", "円", "単位", "月"):
         reg.add_dim(counted)
     for unit, meaning in (("日", "1 d"), ("人時", "1 人 * 1 h"), ("Bq", "1 / (1 s)"), ("Osm", "1 mol")):
         reg.define(unit, uc.evaluate(meaning, reg)[0], prefixable=unit == "Osm")
-    atom = r"(?:[mμk]?g|[md]?L|[ck]?m|h|min|s|日|月|m?mol|m?Eq|mOsm|mmHg|kcal|Bq|℃|%|仕事|人時|[錠滴回人円]|単位)"
+    atom = r"(?:[mμk]?g|[md]?L|[ck]?m|h|min|s|日|月|m?mol|m?Eq|mOsm|mmHg|kcal|Bq|℃|%|仕事|人時|[錠滴回人歳円]|単位)"
     unit = re.compile(rf"\(?[\d.]*{atom}\)?(?:²|⁻¹)?(?:[/·]\(?[\d.]*{atom}\)?²?)*\)?")
     # a name with its index and charge: "HCO"_3^-, "Na"^+, V_d, t_(1/2)
     name = re.compile(r'(?:"[^"]*"|(?<![A-Za-z])[A-Za-zελ](?![A-Za-z]))(?:_(?:"[^"]*"|\([^()]*\)|\w))?(?:\^[+-](?!\())?')

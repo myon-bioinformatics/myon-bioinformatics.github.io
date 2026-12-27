@@ -156,7 +156,7 @@ def test_invalid_coordinates_clear_stale_links(site, browser, lat, lon):
         page.goto(site[1] + '/tools/#maps')
         page.locator(MAP + '[data-lat]').fill(lat)
         page.locator(MAP + '[data-lon]').fill(lon)
-        expect(page.locator(MAP + '[data-status]')).to_have_text('緯度は−90〜90、経度は−180〜180の数値を入力してください。')
+        expect(page.locator(MAP + '[data-status]')).to_have_text('緯度は−90〜90度、経度は−180〜180度の数値を入力してください。')
         assert page.locator(MAP + '[data-open="google"]').get_attribute('href') is None
         assert page.locator(MAP + '[data-open="apple"]').get_attribute('href') is None
         expect(page.locator(MAP + '[data-pin]')).to_be_disabled()
