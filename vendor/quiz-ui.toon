@@ -15,7 +15,7 @@ ffss_quiz_ui:
         tolerance: 0
       hints[2]: 希釈の前後で濃度と体積の積は変わらない,C1 V1 = C2 V2
       model: ffss-concentration
-      case: pharmacist-exam-formulas
+      case: dilution
       conditions:
         c1_mg_ml: 10
         v1_ml: 5
@@ -23,12 +23,12 @@ ffss_quiz_ui:
       tags[3]: 薬剤師,希釈,濃度
       difficulty: easy
       open:
-        href: "#simulation?case=pharmacist-exam-formulas&model=ffss-concentration&c1_mg_ml=10&v1_ml=5&v2_ml=25"
+        href: "#simulation?case=dilution&model=ffss-concentration&c1_mg_ml=10&v1_ml=5&v2_ml=25"
         params:
           c1_mg_ml: 10
           v1_ml: 5
           v2_ml: 25
-        case: pharmacist-exam-formulas
+        case: dilution
         model: ffss-concentration
     - id: half-life-double
       format: choice
@@ -41,18 +41,16 @@ ffss_quiz_ui:
       answer: double
       hints[1]: 半減期は 0.693 を消失速度定数で割る
       model: ffss-pk
-      case: circuit-0
+      case: oral-dose
       conditions:
-        ke_per_h: 0.15
-        openings[2]: 1,0.5
+        half_life_h: 8
       tags[2]: 薬剤師,体内動態
       difficulty: medium
       open:
-        href: "#simulation?case=circuit-0&model=ffss-pk&ke_per_h=0.15&openings=%5B1%2C0.5%5D"
+        href: "#simulation?case=oral-dose&model=ffss-pk&half_life_h=8"
         params:
-          ke_per_h: 0.15
-          openings[2]: 1,0.5
-        case: circuit-0
+          half_life_h: 8
+        case: oral-dose
         model: ffss-pk
         circuit:
           quantity: volume
@@ -84,10 +82,10 @@ ffss_quiz_ui:
       explanation: 弱酸とその塩の比から pH を読む Henderson–Hasselbalch の式。
       answer[2]: Henderson-Hasselbalch,Henderson–Hasselbalch
       hints[1]: pH = pKa + log(A-/HA)
-      case: pharmacist-exam-formulas
+      case: buffer-ph
       tags[2]: 薬剤師,緩衝液
       difficulty: easy
       open:
-        href: "#simulation?case=pharmacist-exam-formulas"
+        href: "#simulation?case=buffer-ph"
         params:
-        case: pharmacist-exam-formulas
+        case: buffer-ph

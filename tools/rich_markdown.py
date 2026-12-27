@@ -846,7 +846,7 @@ def toon_sources(root=ROOT):
 
 # 📦 What several Python rooms load, each written once (tools/python/<name>.json) instead of once per room: the room that holds
 # every file of a row (a name ending in / is a folder) lists that bundle before its own, and MAKIMONO's pythonRoom writes them in order.
-SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "cli_args.py", "markdown.py"),
+SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"), "cli": ("cli_args.py",),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
                 "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",)}
@@ -2438,7 +2438,7 @@ def _room_paths():
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
-    room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
+    room.update({f"fluidlib/{name}": files("fluidlib") / name for name in ("__init__.py", "fixedq.py", "fluids.py", "moniac_engine.py")})
     room["unitcalc.py"] = ROOT / "vendor/unitcalc.py"
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
     room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
@@ -2604,8 +2604,8 @@ def panel(ui):
                                       | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ROOM))}
 
 
-# 🪄 シミュレーション工房: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
-# (``moniac_engine.case_views``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
+# 🪄 推定・推移工房: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
+# (``moniac_engine.case_views``, the fluidlib uv.lock pins), DRAgoWing draws it, and RenderMarket routes
 # the name beside the other figures (``kinds=``): the same chart in the preview, the 💾 HTML and the 🪄 view.
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
@@ -2660,20 +2660,8 @@ def _toon_tables(text):
 
 @functools.cache
 def _ffss_engine():
-    """FFSS's ``moniac_engine`` from vendor/fluidlib, or the room's fluidlib beside this file (its own ``fluidlib.*`` imports
-    resolve there, not to a checkout)."""
+    """FFSS's ``moniac_engine`` from the installed fluidlib (uv.lock), or the room's fluidlib beside this file."""
     import importlib
-    import types
-
-    folder = ROOT / "vendor/fluidlib"
-    if not folder.is_dir():
-        folder = Path(__file__).resolve().with_name("fluidlib")
-    package = sys.modules.get("fluidlib")
-    if package is None:
-        package = sys.modules["fluidlib"] = types.ModuleType("fluidlib")
-        package.__path__ = [str(folder)]
-    elif [Path(path).resolve() for path in package.__path__] != [folder.resolve()]:
-        raise RuntimeError("🪄 another fluidlib is already loaded")
     return importlib.import_module("fluidlib.moniac_engine")
 
 
@@ -3182,24 +3170,27 @@ def gradation(text, level):
     return "".join(kept)
 
 
-GATHER_FFSS = re.compile(r"```toon\ngather:\n  kind: ffss\n```\n?")
+def _sections(text):
+    """✂️ A manuscript's ``## `` sections, each with its heading, cut where no longer fence only shows a heading."""
+    cuts = [match.start() for match in re.finditer(r"^## ", _outside_examples(text), re.M)]
+    return [text[begin:end] for begin, end in zip(cuts, [*cuts[1:], len(text)])]
+
+
+def estimate_sections(text):
+    """🪄 The sections that hold an ``estimate:`` fence: 推定・推移工房's topics (``scripts/pocket_lab.py`` reads and draws them)."""
+    return [section for section in _sections(text) if _toon_fences(section, "estimate")]
 
 
 def picked_out(text, tool):
     """The manuscript below a tool without the ``## `` sections that the 📚 pull-down at the top of its page opens:
-    🪄 the circuit write-ups, 🎬 the examples."""
-    picked = {"simulation": ("## 💊", "## ☢️", "## 🌡️", "## 🌍"), "motion": ("## 📝 原稿の例",)}.get(tool)
-    kept = []
-    skipping = False
-    for line in text.splitlines(keepends=True):
-        if line.startswith("## "):
-            skipping = bool(picked) and line.startswith(picked)
-        if not skipping:
-            kept.append(line)
-    shown = "".join(kept)
-    if tool != "simulation":
-        return shown
-    return _sub_outside_examples(GATHER_FFSS, lambda match: "", shown)   # 📗 a shown gather fence (in a 4-backtick example) stays
+    🪄 the topics and how to write one, 🎬 the examples."""
+    if tool == "simulation":
+        out = {*estimate_sections(text), *(section for section in _sections(text) if section.startswith("## ✍️"))}
+    else:
+        out = {section for section in _sections(text) if tool == "motion" and section.startswith("## 📝 原稿の例")}
+    for section in out:
+        text = text.replace(section, "", 1)
+    return text
 
 
 # 🏷️ Elements whose text is shown as written (or not shown): an ``<h1>`` there is an example or a comment, not a heading.
@@ -3247,7 +3238,7 @@ def _without_note_title(markup):
 
 def library_picker(ui, options, *, id, selected=None, library=None):
     """📚 A subpage's samples, picked at its top: PySaiyanWeBoo's labeled native pull-down (``ui.select``) under one label,
-    the same in 📝 Better than Word, 📄 PDF工房, 🪄 シミュレーション工房 and ⚛️ 分子ビューア (``LIBRARY_PICKER_CSS``).
+    the same in 📝 Better than Word, 📄 PDF工房, 🪄 推定・推移工房 and ⚛️ 分子ビューア (``LIBRARY_PICKER_CSS``).
     Choices that are elements of the page (``data-library-of`` its id, ``data-library-case`` the value) are switched by
     ``LIBRARY_PICKER_JS``, one shown at a time; a page that opens a choice its own way listens to the pull-down's change.
     ``library`` is the app fence's ``library[n]{case,note}`` (``library_marked``): its first row is the one opened."""
@@ -3292,12 +3283,11 @@ LIBRARY_PICKER_JS = (
 
 
 def simulation_cases(source=None, *, text=None):
-    """🪄 The library of シミュレーション工房: each workshop circuit (a ``## `` section of its manuscript with an ``ffss`` fence),
-    then each moved science note, as ``(key, title, manuscript)``."""
+    """🪄 What 推定・推移工房's library opens besides its topics: how to write one (the manuscript's ``## ✍️`` section), then each
+    science and exam note, as ``(key, title, manuscript)``."""
     text = read(source or f"{SITE}#simulation") if text is None else text
-    sections = re.split(r"^(?=## )", text, flags=re.M)[1:]
-    circuits = [section for section in sections if "```toon\nffss:" in section]
-    return ([(f"circuit-{index}", section.partition("\n")[0][3:].strip(), section) for index, section in enumerate(circuits)]
+    written = [section for section in _sections(text) if section.startswith("## ✍️")]
+    return ([("how-to-write", section.partition("\n")[0][3:].strip(), section) for section in written]
             + [(page_key(path), label, read(path)) for path, label in simulation_entries()])
 
 
@@ -3307,7 +3297,7 @@ def simulation_library_html(source=None):
     articles = []
     for key, _, body in simulation_cases(source):
         drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
-        drawn = drawn if key.startswith("circuit-") else _without_note_title(drawn)
+        drawn = drawn if key == "how-to-write" else _without_note_title(drawn)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
 

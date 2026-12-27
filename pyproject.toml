@@ -18,7 +18,8 @@ smoke = ["pytest>=9.1.1"]
 # (scripts/chat.py: markdown.py, ascii_artist.py, cli_args.py, ontautology.py, olnm.py, Err-o-RoadRunner's triage.py + errlib);
 # each follows main in [tool.uv.sources] below, and uv.lock pins the one commit it resolved to.
 catalog = ["cli-args-dev", "gh-identity-dev"]
-pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "catalog" }, "ontautology", "one-launch-numerous-modules", "err-o-roadrunner"]
+pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "catalog" }, "ontautology", "one-launch-numerous-modules", "err-o-roadrunner",
+         "fluid-full-speed-simulation"]   # 🪄 FFSS's fluidlib: the simulators 推定・推移工房 runs at build time and in the page
 # 🧵 pytest-xdist spreads the static plan over the runner's cores (.github/scripts/test-plan.py) and splits the Pages artifact's
 # Chromium checks (scripts/ci_checks.py pages-clipboard) over two processes.
 test = [{ include-group = "smoke" }, { include-group = "pages" }, "stagehand>=4.2.1", "pytest-xdist>=3.8", "browsertestkit"]
@@ -43,3 +44,4 @@ gh-identity-dev = { git = "https://github.com/myon-bioinformatics/gh_identity", 
 ontautology = { git = "https://github.com/myon-bioinformatics/OnTautoLogy", branch = "main" }
 one-launch-numerous-modules = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules", branch = "main" }
 err-o-roadrunner = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner", branch = "main" }
+fluid-full-speed-simulation = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation", branch = "main" }

@@ -1489,105 +1489,63 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium, width):
-    """🪄 tools/#simulation: every card computes and draws with MAKIMONO's delivered modules (Plotly, numpy-ts, gifenc); the time
-    slider redraws the frame, 🌲🔥 gets a GIF to save, and the page does not scroll sideways."""
+def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, width):
+    """🪄 tools/#simulation: the build's answers are drawn by MAKIMONO's Plotly with no Python; a moved condition is answered by the page's own
+    Python room, the last figure staying dotted under the new one; 🎞️ time is Plotly's slider, 💾 the header saves the lines and the map."""
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules = [], []
+        errors, asked = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url.rpartition("/")[2]) if "/vendor/" in request.url else None)
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
         page.goto(f"{origin}/tools/#simulation")
-        cards = page.locator("[data-sim]")
-        expect(cards).to_have_count(5, timeout=30000)
-        for index in range(5):
-            expect(cards.nth(index).locator("[role=status]")).to_contain_text("✅", timeout=60000)
-            expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
-        assert {"plotly.js", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
         heat = page.locator('[data-sim="heat"]')
-        from io import BytesIO
-        from PIL import Image
-        readout = heat.locator("[data-readout]")
-        view = heat.locator(".pocket-view")
-        slider = heat.locator("[data-t]")
-        def frame_pixels(frame):
-            slider.fill(str(frame))
-            expect(readout).to_contain_text(f"{frame + 1} / 60")
-            trace = view.evaluate("g => ({z:g.data[0].z, min:g.data[0].zmin, max:g.data[0].zmax})")
-            assert [trace["min"], trace["max"]] == [0, 100]
-            values = [v for row in trace["z"] for v in row]
-            # Plotly's actual raster, not just the color names in the source.
-            href = view.locator(".hm image").get_attribute("href")
-            raster = Image.open(BytesIO(base64.b64decode(href.split(",", 1)[1]))).convert("RGBA")
-            assert raster.size == (32, 32)
-            cold, center = raster.getpixel((0, 0)), raster.getpixel((16, 16))
-            assert cold == (214, 234, 248, 255)
-            return center, max(values), sum(values)
-        # The actual NumPy / Plotly modules only ship in the Pages artifact.
-        # Test the compact whole desk there, in the same 2 widths × 2 themes
-        # as the existing independent heat raster and numerical checks.
-        root = page.locator('#simulation main[data-ui-design]')
-        settings = page.locator('#tools-chrome [data-menu="settings"]')
-        def choose_design(design):
-            if not settings.evaluate("el=>el.open"):
-                settings.locator(":scope > summary").click()
-            settings.locator('[data-chrome-choice="simulation-design"]').select_option(design)
-            expect(root).to_have_attribute("data-ui-design", design)
-            expect(root.locator("#simulation-design-choice")).to_have_value(design)
-            if settings.evaluate("el=>el.open"):
-                settings.locator(":scope > summary").click()
-        expect(root).to_have_attribute("data-ui-design", "iconic")
-        expect(root.locator("#simulation-design-choice")).to_be_hidden()
-        expect(readout).to_contain_text("60 / 60")
-        snapshot = readout.inner_text()
-        page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
-          window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
-            range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
-        for theme in ("github-like", "terminal"):
-            page.locator("[data-ui-theme-switch]").first.evaluate(
-                "(el, theme) => { el.value = theme; el.dispatchEvent(new Event('change', {bubbles:true})); }", theme)
-            expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
-            center, peak, total = frame_pixels(0)
-            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
-            center, peak, total = frame_pixels(59)
-            assert peak == pytest.approx(2.5803623521904226) and total == pytest.approx(956.0381019030166)
-            # The late frame must not collapse to an almost uniform cold color.
-            assert sum(abs(a - b) for a, b in zip(center[:3], (214, 234, 248))) > 100
-            iconic_end = (center, peak, total)
-            choose_design("compact")
-            assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
-            controls = heat.locator(".pocket-conditions").bounding_box()
-            observation = heat.locator(".pocket-observation").bounding_box()
-            if width == 1280:
-                assert observation["x"] >= controls["x"] + controls["width"] - 1
-                assert abs(observation["y"] - controls["y"]) < 2
-            else:
-                assert observation["y"] >= controls["y"] + controls["height"] - 1
-            expect(heat.locator("[data-param]:visible")).to_have_count(5)
-            expect(heat.locator("[data-run]")).to_be_visible()
-            expect(slider).to_be_visible()
-            heat.locator("[data-param]").first.focus()
-            page.keyboard.press("Tab")
-            expect(heat.locator("[data-param]").nth(1)).to_be_focused()
-            first_input = heat.locator("[data-param]").first.bounding_box()
-            second_input = heat.locator("[data-param]").nth(1).bounding_box()
-            assert first_input["height"] >= 44 and second_input["height"] >= 44
-            assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
-            assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
-              return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
-                old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
-            expect(readout).to_have_text(snapshot)
-            expect(heat.locator("[data-param=hot]")).to_have_value("100")
-            expect(slider).to_have_value("59")
-            center, peak, total = frame_pixels(0)
-            expect(readout).to_contain_text("100.0 ℃")
-            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
-            assert frame_pixels(59) == iconic_end
-            expect(readout).to_have_text(snapshot)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-            choose_design("iconic")
-            expect(readout).to_have_text(snapshot)
+        view = heat.locator("[data-figure]").first
+        expect(heat.locator("[data-figure].js-plotly-plot")).to_have_count(3, timeout=30000)
+        assert "plotly.js" in asked and "heat.json" in asked and "pyodide.mjs" not in asked
+        trace = lambda: view.evaluate("g => ({peak: Math.max(...g.data[0].z.flat()), min: g.data[0].zmin, max: g.data[0].zmax})")
+        first = trace()
+        assert first["min"] == 0 and first["max"] == 100 and 0 < first["peak"] < 1        # 🌡️ 120 s: nearly cold, on the same scale
+        view.evaluate("async g => { const {method, args} = g.layout.sliders[0].steps[0]; await (await import('./vendor/plotly.js')).default[method](g, ...args); }")
+        page.wait_for_function("() => Math.max(...document.querySelector('[data-sim=heat] [data-figure]').data[0].z.flat()) === 100")
+
+        def answered(card, name, value):
+            card.locator(f"input[type=number][data-param='{name}']").fill(value)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=90000)
+        answered(heat, "T0", "200")
+        page.wait_for_function("() => document.querySelector('[data-sim=heat] [data-figure]').data[0].zmax === 200")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        lines = heat.locator("[data-figure]").nth(1)
+        assert lines.evaluate("g => g.data.map(one => one.line.dash)") == ["dot", "dot", "solid", "solid"]
+        assert lines.evaluate("g => Math.max(...g.data[2].y)") == 200 and "はじめの温度" in heat.inner_text()
+
+        choose_library(page, "simulation-case", "dilution")
+        dilution = page.locator('[data-sim="dilution"]')
+        expect(dilution.locator("[data-figure].js-plotly-plot")).to_have_count(1)
+        answered(dilution, "V2", "50")
+        expect(dilution.locator("[data-result]")).to_contain_text("50 mg ÷ 50 mL")
+        expect(dilution.locator("[data-result] strong")).to_have_text("1")
+        assert dilution.locator("[data-figure]").evaluate("g => g.data.at(-1).x[0]") == 50   # 📍
+
+        def saved(row):
+            menu = page.locator('#tools-chrome [data-menu="save"]')
+            if not menu.evaluate("el => el.open"):
+                menu.locator(":scope > summary").click()
+            with page.expect_download(timeout=60000) as got:
+                menu.get_by_role("button", name=row, exact=True).click()
+            return got.value.suggested_filename, Path(got.value.path()).read_bytes()
+        name, table = saved("💾 CSV")
+        assert name == "dilution.csv" and table.decode("utf-8-sig").splitlines()[0] == '"うすめたあとの量 (mL)","できる濃度 (mg/mL)"'
+        choose_library(page, "simulation-case", "forest")
+        expect(page.locator('[data-sim="forest"] [data-figure].js-plotly-plot')).to_have_count(2)
+        name, gif = saved("💾 GIF")
+        assert name == "forest.gif" and gif.startswith(b"GIF89a") and len(gif) > 10_000
+
+        choose_library(page, "simulation-case", "orbit")
+        expect(page.locator('[data-sim="orbit"] .gl-container').first).to_be_visible(timeout=30000)
+        # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
+        assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
+        assert page.locator("#scene").count() == 0
         ising = page.locator("#simulation-ising-replay")
         assert not ising.evaluate("el=>el.open")
         ising.locator("> summary").click()
@@ -1595,13 +1553,6 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         expect(ising.locator(".markdown-card").last).to_contain_text("試行 32")
         expect(ising.locator('a[href="#pyramid-math-replay"]')).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        ising.locator("> summary").click()
-        gif = page.locator('[data-sim="forest"] [data-gif]')
-        assert gif.get_attribute("href").startswith("blob:")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
-        assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
-        assert page.locator("#simulation [data-sim] .gl-container").count() >= 1 and page.locator("#scene").count() == 0
         assert not errors, errors
 
 

@@ -2862,289 +2862,85 @@ def test_a_simulation_notes_pager_opens_the_neighbour_in_place(page):
     expect(picker).to_have_value("pendulum-wall")
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("terminal", "github-like"))
-def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
-    from btklib.platform_adapter import horizontal_scroll_checkpoint
-
+@pytest.mark.parametrize("width, theme", ((320, "terminal"), (1280, "github-like")))
+def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width, theme):
+    """🪄 One picker, one topic: a field's button, a topic's button, the quiz and the notes all move it, and each topic already shows its
+    calculation. (This stage holds the host, not Pages' Plotly: the figures and the page's Python are
+    test_the_workshop_draws_and_recalculates_in_the_page's, on the Pages artifact.)"""
+    from collections import Counter
     page.set_viewport_size({"width": width, "height": 850})
     page.goto("/tools/#simulation")
     choose(page, COLOURS, theme)
-    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     pocket = page.locator("#simulation")
-    picker = pocket.locator("#simulation-case")
-    # 📚 one sidebar pull-down: the 5 simulations, then the library; one shown at a time
-    from collections import Counter
+    picker, nav, shown = pocket.locator("#simulation-case"), pocket.locator("[data-pocket-navigation]"), pocket.locator("[data-library-of='simulation-case']:visible")
     authored = [row["case"] for row in rich_markdown.app_data(SITE_READ("docs/site.md#simulation"), "simulation")["library"]]
-    assert len(authored) == len(set(authored))
-    expect(picker.locator("option")).to_have_count(len(authored))
-    actual = picker.locator("option").evaluate_all("options => options.map(option => option.value)")
-    assert Counter(actual) == Counter(authored)
-    for key in ("thin-lens-imaging", "arrhenius-ramp", "bernoulli-streamline"):
-        expect(picker.locator(f'option[value="{key}"]')).to_have_count(1)
+    assert Counter(picker.locator("option").evaluate_all("options => options.map(option => option.value)")) == Counter(authored)
     expect(picker).to_have_value("heat")
-    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
-    expect(pocket.locator("[data-sim='heat']")).to_be_visible()
-    expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
-    nav = pocket.locator("[data-pocket-navigation]")
-    expect(nav.locator("[data-pick-category]")).to_have_count(7)
-    expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "physics")
-    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "heat")
-    # The generated FFSS pack is the actual quiz, not an empty mount or a second picker.
-    nav.locator("[data-pick-category='study']").click()
+    pressed = lambda kind: nav.locator(f"[data-pick-{kind}][aria-pressed=true]")
+    for category, first in (("chemistry", "titration"), ("health", "oral-dose"), ("earth", "forest"), ("systems", "queue"), ("study", "dilution")):
+        nav.locator(f"[data-pick-category='{category}']").click()
+        expect(picker).to_have_value(first)
+        expect(shown).to_have_count(1)
+        expect(shown).to_have_attribute("data-library-case", first)
+        expect(pressed("category")).to_have_attribute("data-pick-category", category)
+        expect(pressed("experiment")).to_have_attribute("data-pick-experiment", first)
+        expect(shown.locator(".pocket-values tbody tr[data-result]")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), first
+    # ↔️ the topics of a field run sideways in their own box: the page does not grow with them
+    row = nav.locator("[data-experiment-group='study']")
+    assert row.evaluate("el => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX === 'auto'")
+    assert len(set(row.locator("button").evaluate_all("all => all.map(el => Math.round(el.getBoundingClientRect().top))"))) == 1
+    # 🎚️ a slider and its number are one quantity
+    dilution = pocket.locator("[data-sim='dilution']")
+    dilution.locator("input[type=range][data-param=V2]").fill("100")
+    expect(dilution.locator("input[type=number][data-param=V2]")).to_have_value("100")
+    # 📝 the generated FFSS pack is the actual quiz; 🪄 on a question opens its topic with the question's own numbers
     nav.locator("[data-pick-experiment='pharmacist-exam-quiz']").click()
-    expect(picker).to_have_value("pharmacist-exam-quiz")
-    quiz = pocket.locator("[data-library-case='pharmacist-exam-quiz'] [data-ui-quiz]")
-    expect(quiz).to_be_visible()
-    cards = quiz.locator(".ui-quiz-card")
+    cards = shown.locator("[data-ui-quiz] .ui-quiz-card")
     expect(cards).to_have_count(3)
-    cards.nth(0).locator("[data-quiz-number]").fill("2")
-    cards.nth(0).locator("[data-quiz-submit]").click()
-    expect(cards.nth(0).locator("[data-quiz-feedback]")).to_have_text("正解")
-    cards.nth(0).locator("[data-quiz-open-case]").click()
-    expect(picker).to_have_value("pharmacist-exam-formulas")
-    nav.locator("[data-pick-experiment='pharmacist-exam-quiz']").click()
-    expect(cards.nth(0).locator("[data-quiz-feedback]")).to_have_text("正解")
-    cards.nth(0).locator("[data-quiz-submit]").click()
-    cards.nth(1).locator("fieldset input[type=radio]").nth(2).check()
-    cards.nth(1).locator("[data-quiz-submit]").click()
-    expect(cards.nth(1).locator("[data-quiz-feedback]")).to_have_text("正解")
-    expect(cards.nth(1).locator("[data-quiz-explain-slot] .ffss-experiment")).to_be_visible()
-    cards.nth(1).locator("[data-quiz-submit]").click()
-    cards.nth(2).locator("[data-quiz-text]").fill("Henderson–Hasselbalch")
-    cards.nth(2).locator("[data-quiz-submit]").click()
-    expect(cards.nth(2).locator("[data-quiz-feedback]")).to_have_text("正解")
-    cards.nth(2).locator("[data-quiz-submit]").click()
-    expect(quiz.locator("[data-quiz-score]")).to_have_text("3 / 3 正解")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    # The Front fixture stages the host, not Pages' NumPy/Plotly bundles.
-    # Heat's actual 60-frame compact-layout check belongs to the existing
-    # test_pocket_lab_runs_each_simulation_from_makimono_modules Pages test.
-    # Category and card buttons pick the actual existing native library select. A computed canvas and its
-    # frame state survive category changes; no additional player, parameters or result object is created.
-    nav.locator("[data-pick-category='earth']").click()
-    expect(picker).to_have_value("forest")
-    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
-    forest = pocket.locator("[data-sim='forest']")
-    expect(forest).to_be_visible()
-    expect(forest.locator('[data-readout]')).to_contain_text('80 / 80')
-    expect(forest.locator('[role=status]')).to_contain_text(re.compile('計算しました|始められません'))
-    forest.locator('[data-param=frames]').fill('10')
-    forest.locator('[data-run]').click()
-    expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
-    expect(forest.locator('[role=status]')).to_contain_text(re.compile('計算しました|始められません'))
-    forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
-    expect(forest.locator('[data-readout]')).to_contain_text('1 / 10')
-    snapshot = forest.locator('[data-readout]').inner_text()
-    saved = forest.locator('[data-gif]').get_attribute('href')
-    assert forest.locator('canvas').evaluate("el => el.width === 96 && el.height === 96")
-    # One whole design changes actual DOM order, label presentation and spacing at both widths/themes.
-    workspace = forest.locator('[data-ui-design-workspace]')
-    page.evaluate("""() => {const card=document.querySelector('[data-sim=forest]');
-      window.pocketBeforeDesign={card, result:card.pocket, canvas:card.querySelector('canvas'),
-        range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=frames]')};}""")
-    design = '[data-chrome-choice="simulation-design"]'
-    main = pocket.locator('main[data-ui-design]')
-    expect(main).to_have_attribute('data-ui-design', 'iconic')
-    expect(pocket.locator('#simulation-design-choice')).to_be_hidden()
-    assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
-    previous_theme = page.locator('body').get_attribute('data-ui-theme')
-    operation_attrs = ("data-param", "data-run", "data-t", "data-play", "data-gif", "data-chrome-io")
-    with preserved_native_controls(forest, attributes=operation_attrs) as native:
-        # Negative control on the actual simulation operation, not a separate mock fixture.
-        run = forest.locator('[data-run]')
-        expect(run).to_be_enabled()
-        run.evaluate("el=>{el.disabled=true}")
-        try:
-            damaged = compare_native_controls(native)
-            assert not damaged["ok"] and any("enabled" in change["fields"] for change in damaged["changes"]), damaged
-        finally:
-            run.evaluate("el=>{el.disabled=false}")
-        _assert_preserved_native_controls(native)
-        # This real canvas computation works in the Front fixture without Plotly.
-        # Preserve the already-computed result, frame and controls in the compact desk.
-        choose(page, design, 'compact')
-        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-        expect(main).to_have_attribute('data-ui-design', 'compact')
-        _assert_preserved_native_controls(native)
-        expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
-        assert forest.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
-        controls = forest.locator(".pocket-conditions").bounding_box()
-        observation = forest.locator(".pocket-observation").bounding_box()
-        if width == 1280:
-            assert observation["x"] >= controls["x"] + controls["width"] - 1
-            assert abs(observation["y"] - controls["y"]) < 2
-        else:
-            assert observation["y"] >= controls["y"] + controls["height"] - 1
-        expect(forest.locator("[data-param]:visible")).to_have_count(6)
-        expect(forest.locator("[data-run]")).to_be_visible()
-        expect(forest.locator("[data-t]")).to_be_visible()
-        forest.locator("[data-param]").first.focus()
-        page.keyboard.press("Tab")
-        expect(forest.locator("[data-param]").nth(1)).to_be_focused()
-        first_input = forest.locator("[data-param]").first.bounding_box()
-        second_input = forest.locator("[data-param]").nth(1).bounding_box()
-        assert first_input["height"] >= 44 and second_input["height"] >= 44
-        assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
-        assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
-          return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
-            old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
-        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-        expect(forest.locator('[data-param=frames]')).to_have_value('10')
-        expect(forest.locator('[data-t]')).to_have_value('0')
-        assert forest.locator('[data-gif]').get_attribute('href') == saved
-        forest.locator('[data-t]').evaluate("el => { el.value='9'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
-        expect(forest.locator('[data-readout]')).to_contain_text('10 / 10')
-        forest.locator('[data-t]').evaluate("el => { el.value='0'; el.dispatchEvent(new Event('input', {bubbles:true})) }")
-        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        choose(page, design, 'iconic')
-        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-        expect(main).to_have_attribute('data-ui-design', 'iconic')
-        _assert_preserved_native_controls(native)
-        choose(page, design, 'textual')
-        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-        expect(main).to_have_attribute('data-ui-design', 'textual')
-        _assert_preserved_native_controls(native)
-        expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
-        expect(nav.locator('[data-pick-category="earth"]')).to_have_text('地球・環境')
-        expect(nav.locator('[data-pick-category="earth"]')).to_have_attribute('aria-label', '🌍 地球・環境')
-        assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['observation','conditions']
-        assert workspace.evaluate('el => getComputedStyle(el).gap') == '14px'
-        assert workspace.locator('[data-ui-design-region="observation"]').bounding_box()['y'] < workspace.locator('[data-ui-design-region="conditions"]').bounding_box()['y']
-        assert page.evaluate("""() => { const old=window.pocketBeforeDesign, card=document.querySelector('[data-sim=forest]');
-          return old.card===card && old.result===card.pocket && old.canvas===card.querySelector('canvas') &&
-            old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=frames]'); }""")
-        expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-        expect(forest.locator('[data-param=frames]')).to_have_value('10')
-        expect(forest.locator('[data-t]')).to_have_value('0')
-        assert forest.locator('[data-gif]').get_attribute('href') == saved
-        assert page.locator('body').get_attribute('data-ui-theme') == previous_theme
-        choose(page, design, 'iconic')
-        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-        expect(nav.locator('[data-pick-category="earth"]')).to_have_text('🌍 地球・環境')
-        assert workspace.locator(':scope > [data-ui-design-region]').evaluate_all('es => es.map(e=>e.dataset.uiDesignRegion)') == ['conditions','observation']
-        assert workspace.evaluate('el => getComputedStyle(el).gap') == '8px'
-        _assert_preserved_native_controls(native)
-    # Simulate a design preference change while keyboard focus is still in an unsaved numeric field.
-    # The browser may preserve focus itself, or blur then refocus the same node; never lose focus or rerun the experiment.
-    editing = forest.locator('[data-param=frames]')
-    editing.fill('11')
-    editing.focus()
-    page.evaluate("""() => {
-      const field=document.querySelector('[data-sim=forest] [data-param=frames]');
-      window.pocketEdit={field, value:field.value, selection:[field.selectionStart,field.selectionEnd], events:[]};
-      for(const type of ['blur','focus'])field.addEventListener(type,()=>window.pocketEdit.events.push(type));
-    }""")
-    # Snapshot the intended unsaved value (11), not the old computed input (10).
-    with preserved_native_controls(forest, attributes=operation_attrs) as native:
-        for value in ('textual', 'compact', 'iconic'):
-            page.evaluate("""value => {
-              const choice=document.querySelector('#simulation-design-choice');
-              choice.value=value;choice.dispatchEvent(new Event('input',{bubbles:true}));
-            }""", value)
-            expect(main).to_have_attribute('data-ui-design', value)
-            _assert_preserved_native_controls(native)
-            assert page.evaluate("""() => {
-              const before=window.pocketEdit,field=document.querySelector('[data-sim=forest] [data-param=frames]');
-              return before.field===field && document.activeElement===field && before.value===field.value &&
-                JSON.stringify(before.selection)===JSON.stringify([field.selectionStart,field.selectionEnd]) &&
-                (before.events.length===0 || before.events.join(',')==='blur,focus');
-            }""")
-            page.evaluate("window.pocketEdit.events.length=0")
-            expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-            assert forest.locator('[data-gif]').get_attribute('href') == saved
-            expect(forest.locator('[data-t]')).to_have_value('0')
-            assert page.evaluate("window.pocketBeforeDesign.result===document.querySelector('[data-sim=forest]').pocket")
-        # With observations first, keyboard reading order follows the real DOM rather than visual CSS reordering.
-        page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
-          c.value='textual';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
-        _assert_preserved_native_controls(native)
-        forest.locator('[data-t]').focus()
-        page.keyboard.press('Tab')
-        expect(forest.locator('[data-param]').first).to_be_focused()
-        page.evaluate("""() => {const c=document.querySelector('#simulation-design-choice');
-          c.value='iconic';c.dispatchEvent(new Event('input',{bubbles:true}));}""")
-        _assert_preserved_native_controls(native)
-    editing.fill('10')
+    for at, answer in enumerate((lambda card: card.locator("[data-quiz-number]").fill("2"), lambda card: card.locator("fieldset input[type=radio]").nth(2).check(),
+                                 lambda card: card.locator("[data-quiz-text]").fill("Henderson–Hasselbalch"))):
+        answer(cards.nth(at))
+        cards.nth(at).locator("[data-quiz-submit]").click()
+        expect(cards.nth(at).locator("[data-quiz-feedback]")).to_have_text("正解")
+        if at == 1:
+            cards.nth(at).locator("[data-quiz-open-case]").click()
+            expect(picker).to_have_value("oral-dose")
+            expect(shown.locator("input[type=number][data-param=T]")).to_have_value("8")
+            nav.locator("[data-pick-category='study']").click()
+            nav.locator("[data-pick-experiment='pharmacist-exam-quiz']").click()
+        cards.nth(at).locator("[data-quiz-submit]").click()
+    expect(shown.locator("[data-quiz-score]")).to_have_text("3 / 3 正解")
+    # 📖 a note opens in the same place, its circuit's views in one strip
     choose_library(page, "simulation-case", "first-order-relaxation")
-    expect(nav.locator("[data-pick-category][aria-pressed=true]")).to_have_attribute("data-pick-category", "systems")
-    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "first-order-relaxation")
-    expect(pocket.locator("[data-library-case='first-order-relaxation']")).to_be_visible()
-    nav.locator("[data-pick-category='earth']").click()
-    expect(picker).to_have_value("forest")
-    expect(forest.locator('[data-param=frames]')).to_have_value('10')
-    expect(forest.locator('[data-t]')).to_have_value('0')
-    expect(forest.locator('[data-readout]')).to_have_text(snapshot)
-    assert forest.locator('[data-gif]').get_attribute('href') == saved
-    # A second case in the same group opens its own precomputed FFSS panel, not the previous canvas.
+    expect(pressed("category")).to_have_attribute("data-pick-category", "systems")
+    expect(shown).to_have_count(1)
+    expect(shown.locator(".ffss-axis .ffss-view-label")).to_have_text(["経過時間", "計算ステップ"])
+    expect(shown.locator(".ffss-state")).to_be_visible()
+    # 🎨 a design moves the same controls: a number half typed stays, and only the design is kept over a reload
     nav.locator("[data-pick-category='health']").click()
-    nav.locator("[data-pick-experiment='nephron-filtration']").click()
-    expect(picker).to_have_value("nephron-filtration")
-    expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-experiment")).to_be_visible()
-    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    choose_library(page, "simulation-case", "circuit-0")
-    expect(nav.locator("[data-pick-experiment][aria-pressed=true]")).to_have_attribute("data-pick-experiment", "circuit-0")
-    expect(pocket.locator("[data-sim]:visible")).to_have_count(0)
-    expect(pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")).to_have_count(1)
-    first = pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")
-    expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
-    for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
-        is_state = label == "状態と移送"
-        view = first.locator(".ffss-state" if is_state else ".ffss-axis").filter(
-            has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
-        expect(view).to_be_visible()
-        strip = view.locator(".aa-term-frames" if is_state else ".dw-read").first
-        strip.scroll_into_view_if_needed()
-        receipt = horizontal_scroll_checkpoint(strip, require_scroll=True)
-        assert receipt["ok"], receipt
-        items = strip.locator("pre" if is_state else "li")
-        if not is_state:
-            expect(view).to_contain_text("薬の量（モデル量）")
-            cursor = view.locator(".dw-cursor")
-            start = cursor.evaluate("e => e.offsetLeft")
-        strip.press("ArrowRight")
-        expect(items.nth(1)).to_be_in_viewport(ratio=0.9)
-        strip.press("ArrowLeft")
-        expect(items.first).to_be_in_viewport(ratio=0.9)
-        items.last.scroll_into_view_if_needed()
-        expect(items.last).to_be_in_viewport()
-        expect(items.last).to_contain_text("血液" if is_state else label + " 24")
-        if not is_state:
-            page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
-    choose_library(page, "simulation-case", "circuit-2")
-    heat = pocket.locator("[data-library-case='circuit-2'] .ffss-experiment")
-    expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
-    for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
-                         ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
-        axis = heat.locator(".ffss-axis").filter(has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
-        expect(axis.locator(".dw-read li").last).to_contain_text(value)
-    expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
-    # Navigate by experiment, not by the repeated headings for the plot axes.
-    choose_library(page, "simulation-case", "first-order-relaxation")
-    late_heading = pocket.get_by_role("heading", level=2, name="コンデンサの放電と一次の緩和", exact=True)
-    expect(late_heading).to_be_visible()
-    assert page.evaluate("uiViews.current") == "simulation"
-    late = pocket.locator("[data-library-case='first-order-relaxation'] .ffss-experiment")
-    expect(late.locator(".ffss-axis").first).to_be_visible()
-    expect(late.locator(".ffss-state")).to_be_visible()
-    comparison = late.get_by_role("table").filter(has_text="計算ステップ")
-    expect(comparison.get_by_role("cell", name="RC = 8 s", exact=True)).to_have_count(3)
-    assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    # Only the design preference is kept by PSWB. A reload uses the same design for the default existing experiment.
-    choose(page, design, 'textual')
+    dose, field = pocket.locator("[data-sim='oral-dose']"), pocket.locator("[data-sim='oral-dose'] input[type=number][data-param=D]")
+    main, regions = pocket.locator("main[data-ui-design]"), dose.locator("[data-ui-design-workspace] > [data-ui-design-region]")
+    field.fill("120")
+    with preserved_native_controls(dose, attributes=("data-param", "data-reset", "data-csv", "data-chrome-io")) as native:
+        for design, order in (("textual", ["observation", "conditions"]), ("compact", ["conditions", "observation"]), ("iconic", ["conditions", "observation"])):
+            choose(page, '[data-chrome-choice="simulation-design"]', design)
+            page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+            expect(main).to_have_attribute("data-ui-design", design)
+            assert regions.evaluate_all("all => all.map(el => el.dataset.uiDesignRegion)") == order
+            _assert_preserved_native_controls(native)
+            expect(field).to_have_value("120")
+            first, second = regions.nth(0).bounding_box(), regions.nth(1).bounding_box()
+            if (design, width) == ("compact", 1280):
+                assert second["x"] >= first["x"] + first["width"] - 1 and abs(second["y"] - first["y"]) < 2
+            else:
+                assert second["y"] >= first["y"] + first["height"] - 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), design
+    choose(page, '[data-chrome-choice="simulation-design"]', "textual")
     page.reload()
     expect(pocket.locator('main[data-ui-design="textual"]')).to_be_visible()
-    expect(picker).to_have_value('heat')
-    expect(pocket.locator('#simulation-design-choice')).to_have_value('textual')
-    choose(page, design, 'compact')
-    page.reload()
-    expect(pocket.locator('main[data-ui-design="compact"]')).to_be_visible()
-    expect(picker).to_have_value('heat')
-    expect(pocket.locator('#simulation-design-choice')).to_have_value('compact')
+    expect(picker).to_have_value("heat")
 
 
 def _assert_figure_strip(page, strip, count):
@@ -3183,7 +2979,7 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
     page.set_viewport_size({"width": width, "height": height})
     page.goto("/tools/#simulation")
     pocket = page.locator("#simulation")
-    for case, counts in (("circuit-2", (3,)), ("daniell-cell", (3, 3))):
+    for case, counts in (("nephron-filtration", (2,)), ("daniell-cell", (3, 3))):
         choose_library(page, "simulation-case", case)
         shown = pocket.locator(f"[data-library-case='{case}']")
         expect(shown).to_be_visible()
@@ -3191,8 +2987,8 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
         expect(strips).to_have_count(len(counts))
         for at, count in enumerate(counts):
             _assert_figure_strip(page, strips.nth(at), count)
-    expect(pocket.locator("[data-library-case='circuit-2'] .ffss-axis")).to_have_count(3)
-    expect(pocket.locator("[data-library-case='circuit-2'] .ffss-state .ui-shelf-row")).to_have_count(0)
+    expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-axis")).to_have_count(2)
+    expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-state .ui-shelf-row")).to_have_count(0)
     page.goto("/tools/#honesty")
     strip = page.locator("#honesty .ui-shelf-row")
     expect(strip).to_have_count(1)
@@ -4997,7 +4793,7 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     assert box["spots"][2:] == box["library"][2:]
     assert all(size >= 40 for size in box["library"][2:])
     for view, source, choice in (("pdf-studio", "pdf-studio-case", "library"),
-                                 ("simulation", "simulation-case", "circuit-0"),
+                                 ("simulation", "simulation-case", "oral-dose"),
                                  ("pdf-studio", "pdf-studio-case", "geometry")):
         page.evaluate("id => { location.hash=id }", view)
         expect(page.locator(f"#{view}")).to_be_visible()

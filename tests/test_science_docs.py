@@ -170,33 +170,127 @@ def test_simulation_notes_print_what_aoi_calculates_from_their_conditions() -> N
     _aoi("1 m*1 rad/s^2 - (9.8 m/s^2*1 rad - 1 m/s^2) -> m/s^2")
 
 
-def test_simulation_engines_hold_the_physics_aoi_calculates() -> None:
-    """🪄 The engines the page runs, in Node, at numbers drawn inside the manuscript's own limits: the beat rate |f1 - f2| and its
-    period, the 4Dt line, and the three stars' first energy, each as Aoi calculates it; the heat step stays in its stable range."""
-    import json
-    import random
-    import shutil
-    import subprocess
-
+def _estimates():
+    """🪄 推定・推移工房's topics, by id, each with its ``estimate:`` fence."""
     from scripts import pocket_lab as lab
-    if not shutil.which("node"):
-        pytest.skip("node is not installed")
-    rows = {(row["sim"], row["name"]): row for row in rich_markdown.app_data(SITE_READ(lab.SOURCE), lab.TOOL)["params"]}
-    draw = lambda sim: {name: random.choice([row["value"], round(random.uniform(row["min"], row["max"]), 3)])
-                        for (of, name), row in rows.items() if of == sim}
-    cases = {"beat": draw("beat"), "brown": draw("brown"),
-             "orbit": {**draw("orbit"), "speed": 1, "tilt": 0, "mass3": 1, "substeps": 1}}
-    script = ("const engines = " + lab.engines_source() + ";const p = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));"
-              "const beat = engines.beat.compute(p.beat), brown = engines.brown.compute(p.brown), orbit = engines.orbit.compute(p.orbit);"
-              "const last = brown.frames - 1;console.log(JSON.stringify({beat: beat.df, line: engines.brown.figure(brown, last).data[2].y[1],"
-              "T: brown.T, energy: orbit.E[0], drift: Math.max(...orbit.E.map(e => Math.abs(e / orbit.E[0] - 1)))}));")
-    done = subprocess.run(["node", "-e", script], input=json.dumps(cases), text=True, capture_output=True, check=True)
-    got, beat, brown = json.loads(done.stdout), cases["beat"], cases["brown"]
-    assert got["beat"] == pytest.approx(_aoi("sqrt(({f1} Hz-{f2} Hz)^2) -> Hz", **beat), abs=1e-9), beat
-    assert got["line"] == pytest.approx(_aoi("4*{D} m^2/s*({T} s) -> m^2", D=brown["D"], T=got["T"]), rel=1e-9), brown
-    # side 1, G = M_star = 1: each star circles at v = 1; the pulls are softened by 0.05
-    assert got["energy"] == pytest.approx(_aoi("3*1/2-3/sqrt(1+0.05^2)"), abs=1e-9) and got["drift"] < 1e-3
-    assert rows["heat", "alpha"]["max"] == _aoi("1/(2*2)")                               # 🌡️ explicit 2-D diffusion: D·dt/dx² ≤ 1/4
+    return lab, {topic["id"]: topic["spec"] for topic in lab.topics()}
+
+
+def _drawn_conditions(spec, rng):
+    """⚙️ One set of conditions a reader could give: each quantity on its own step, anywhere in its range."""
+    return {row["name"]: row["min"] + row["step"] * rng.randint(0, round((row["max"] - row["min"]) / row["step"])) for row in spec["params"]}
+
+
+def test_the_workshops_steps_have_the_units_and_values_aoi_calculates() -> None:
+    """📐 Every step written as plain arithmetic, its numbers with their units, given to Aoi: the same value, in the unit the row says.
+    Aoi has no ln or exp, counts (人・個・滴…) are plain numbers, a day or a year stands as one hour, and money, ℃ and the regression's coefficients carry no dimension to check."""
+    import ast
+    lab, specs = _estimates()
+    signs = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Pow: "^"}
+    checked = {}
+
+    def measure(value, unit):
+        unit = re.sub(r"^1/(.+)", r"/\1", unit or "")
+        for said, plain in (("人/人", ""), ("滴/mL", "/mL"), ("滴/min", "/min"), ("s/滴", "s"), ("1/匹", ""), ("/匹", ""), ("年", "h"), ("日", "h"), ("MΩ", "Mohm"),
+                            *((count, "") for count in "人個匹回滴")):
+            unit = unit.replace(said, plain)
+        if unit == "%":
+            return f"({value!r}/100)"
+        if "ohm" in unit:
+            return f"({value * 1e6!r} ohm)"
+        return f"({value!r}{unit if unit.startswith('/') else ' ' + unit})" if unit else f"({value!r})"
+
+    for topic, spec in specs.items():
+        names, _ = lab.worked(spec)
+        rows = {row["name"]: row for row in [*spec["params"], *spec["values"]]}
+
+        def said(node):
+            if isinstance(node, ast.Constant):
+                return measure(node.value, node.kind)
+            if isinstance(node, ast.Name):
+                return "pi" if node.id == "pi" else measure(names[node.id], rows[node.id].get("unit"))
+            if isinstance(node, ast.BinOp):
+                return f"({said(node.left)}{signs[type(node.op)]}{said(node.right)})"
+            if isinstance(node, ast.Call) and node.func.id == "sqrt":
+                return f"sqrt({said(node.args[0])})"
+            raise LookupError
+        for row in spec["values"]:
+            unit, tree = row.get("unit", ""), lab._tree(row["formula"])
+            units = [unit, *(rows[node.id].get("unit", "") for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id in rows)]
+            if topic == "creatinine-clearance" or any(one in ("円", "℃") for one in units) or isinstance(tree, ast.Constant) or (topic, row["name"]) == ("interest", "r"):
+                continue
+            try:
+                expression = said(tree)
+            except LookupError:   # a logarithm, an exponential or a reading of the figure
+                continue
+            goal = measure(1, unit)[1:-1]
+            to = "" if goal in ("1", "1/100") else f" -> {goal[2:]}^-1" if goal.startswith("1/") else " -> " + goal.split(" ", 1)[1]
+            got = _aoi(expression + to) * (100 if goal == "1/100" else 1e-6 if "ohm" in goal else 1)
+            assert got == pytest.approx(names[row["name"]], rel=1e-9, abs=1e-12), (topic, row["name"], expression)
+            checked.setdefault(topic, []).append(row["name"])
+    assert len(checked) >= 24 and sum(map(len, checked.values())) >= 48, checked
+
+
+def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> None:
+    """🔎 At conditions drawn from the whole of each range, what a topic says of itself on the screen holds: the figure stays on the exact solution
+    where there is one, what is conserved is conserved, and the number read off the figure is the number the formula gives."""
+    import random
+    lab, specs = _estimates()
+    rng = random.Random()
+    # 📏 how far each topic's own ``check`` may be from 0, for any conditions its sliders reach
+    exact = {"decay-chain": 1e-6, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
+             "planet-temperature": .5, "altitude": 1e-6, "titration": 1e-9, "queue": 1e-9, "resonance": 1e-3, "rocket": 6}
+    for topic, limit in exact.items():
+        for _ in range(4):
+            given = _drawn_conditions(specs[topic], rng)
+            names, run = lab.worked(specs[topic], given)
+            off = lab.number(specs[topic]["check"]["formula"], names, run)
+            # two equal rates have no such closed form (the screen shows —)
+            assert off <= limit or off != off and len({round(names.get(k, i), 12) for i, k in enumerate(("k_A", "k_B", "k_a", "k_e"))}) < 4, (topic, given, off)
+    # 📈 read off the figure, and from the formula: a sample step apart at most
+    pairs = {"decay-chain": ("t_図", "t_山", lambda n: n["t_end"] / 240), "enzyme": ("t_図", "t_半", lambda n: n["t_end"] / 100),
+             "oral-dose": ("C_図", "C_max", lambda n: .02 * n["C_max"]), "altitude": ("P_図", "P_h", lambda n: .1), "selection": ("p1_図", "p1", lambda n: 1e-9),
+             "neuron": ("回数_図", "回数", lambda n: 1 + .02 * n["回数"])}
+    for topic, (read, formula, step) in pairs.items():
+        for _ in range(6):
+            given = _drawn_conditions(specs[topic], rng)
+            names, _ = lab.worked(specs[topic], given)
+            if names[read] == names[read] and names[formula] == names[formula] and (topic != "decay-chain" or names["t_山"] < names["t_end"]):
+                assert abs(names[read] - names[formula]) <= step(names) + 1e-9, (topic, given, names[read], names[formula])
+    # 📦 the first dropped parcel comes at the step the formula names
+    for _ in range(20):
+        given = _drawn_conditions(specs["queue"], rng) | {"回数": 100}
+        names, run = lab.worked(specs["queue"], given)
+        first = next((row["step"] for row in run.rows if row["dropped"]), None)
+        if names["余り"] > 0 and names["いつ"] <= 100:
+            assert first == names["いつ"], given
+        elif given["届く"] <= min(given["処理"], given["置き場"]):
+            assert first is None, given
+    # 🌡️ the plate cools at the formula's rate once it has been watched longer than τ, 🔊 the beats counted are the difference heard
+    names, _ = lab.worked(specs["heat"], {"D": 1.5, "t": 300})
+    assert names["τ_図"] == pytest.approx(names["τ"], rel=.01)
+    for _ in range(4):
+        given = {"f1": rng.randint(200, 480)}
+        given["f2"] = given["f1"] + rng.randint(3, 20)
+        names, run = lab.worked(specs["beat"], given)
+        assert run.results["counted_hz"] == pytest.approx(names["fb"], abs=1.1), given
+
+
+def test_the_workshops_models_no_longer_change_when_their_steps_are_halved() -> None:
+    """⏱️ Twice the steps give the same line: what a reader sees is the equation's, not the step's. (🪐 and 🤸 are chaotic: their
+    energy is held instead; 🌲 🎲 📦 🧬 count whole steps.)"""
+    lab, specs = _estimates()
+    for topic, limit in {"resonance": 1e-6, "decay-chain": 1e-8, "two-rooms": 1e-8, "rocket": 5e-3, "reversible": 1e-8, "brusselator": 1e-5, "oral-dose": 1e-7, "enzyme": 1e-7,
+                         "epidemic": 1e-6, "predator-prey": 1e-6, "carbon": 1e-8, "planet-temperature": 1e-6, "altitude": 1e-9}.items():
+        spec = specs[topic]
+        finer = {**spec, "args": {**spec["args"], "steps": 2 * spec["args"].get("steps", 1000)}}
+        coarse = {**spec, "args": {**spec["args"], "steps": spec["args"].get("steps", 1000)}}
+        (names, one), (_, two) = lab.worked(coarse), lab.worked(finer)
+        for line in spec["lines"]:
+            a, b = one.column(line["key"], names), two.column(line["key"], names)
+            assert max(abs(p - q) for p, q in zip(a, b, strict=True)) <= limit * max(map(abs, b)), (topic, line["key"])
+    for topic, name, limit in (("orbit", "relative_energy_error_percent", 1), ("double-pendulum", "max_energy_error_j", .01)):
+        assert lab.worked(specs[topic])[1].results[name] < limit, topic
 
 
 def test_the_theory_charts_are_their_formulas_at_every_written_point() -> None:
@@ -215,40 +309,6 @@ def test_the_theory_charts_are_their_formulas_at_every_written_point() -> None:
     assert {line["name"] for line in lines} == set(formulas)
     for line in lines:
         assert line["y"] == pytest.approx([formulas[line["name"]](x) for x in line["x"]], rel=1e-8, abs=1e-9), line["name"]
-
-
-def test_the_circuits_stay_as_near_the_exact_solution_as_the_manuscript_says() -> None:
-    """🪄 Each circuit of valves against dV/dt = A·V solved exactly (exp(A·dt) by its series): one tank and its outlet agree;
-    three tanks are off by the step, at most by the 約N% the manuscript names, and by that much somewhere."""
-    def exact(circuit, openings):
-        names = [tank["name"] for tank in circuit["tanks"]]
-        size = range(len(names))
-        rate = [[0.0] * len(names) for _ in size]
-        for link, opening in zip(circuit["links"], openings, strict=True):
-            source, target = names.index(link["src"]), names.index(link["dst"])
-            rate[source][source] -= opening / link["tau"]
-            rate[target][source] += opening / link["tau"]
-        now = [float(tank["volume"]) for tank in circuit["tanks"]]
-        while True:
-            yield dict(zip(names, now))
-            term, total = now, now
-            for power in range(1, 30):
-                term = [circuit["dt"] / power * sum(rate[i][j] * term[j] for j in size) for i in size]
-                total = [a + b for a, b in zip(total, term)]
-            now = total
-
-    text = SITE_READ("docs/site.md#simulation")
-    said, = re.findall(r"最も大きい「([^」]+)」のステップ(\d+)で約(\d+)%", text)
-    off = {}
-    for source in (re.sub(r"````.*?````", "", text, flags=re.S), (ROOT / "docs/first-order-relaxation.md").read_text(encoding="utf-8")):
-        for block in rich_markdown.toon_values(source, "ffss"):
-            for case, run in zip(block["cases"], rich_markdown._ffss_engine().simulate_cases({key: value for key, value in block.items() if key != "checkpoints"})["cases"], strict=True):
-                for step, got, want in zip(run["step"], run["y"], exact(block["circuit"], case["openings"])):
-                    if want := want[block["observe"]]:
-                        off[len(block["circuit"]["tanks"]), case["label"], str(step)] = abs(got / want - 1)
-    assert max(error for (tanks, *_), error in off.items() if tanks == 2) < 1e-9
-    worst = max(off, key=off.get)
-    assert worst[1:] == said[:2] and round(100 * off[worst]) == int(said[2]), (worst, off[worst])
 
 
 def test_the_log_and_exponential_rows_agree_with_the_laws_they_come_from() -> None:
