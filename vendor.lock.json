@@ -130,6 +130,24 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
+      "commit": "51591fcc2199a3d549ef8c47fbf5faccb02c5db8",
+      "source": "ssislib/math_primitives.py",
+      "destination": "vendor/ssislib/math_primitives.py",
+      "blob_sha": "a390a5f5c97ba9c559184c54332a846c6690bfa1",
+      "sha256": "253a5eaa519f7881c9805b29dd6cef4b5794c3808ef4c152350b345c8bc9744e"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "51591fcc2199a3d549ef8c47fbf5faccb02c5db8",
+      "source": "ssislib/vacuum_validation.py",
+      "destination": "vendor/ssislib/vacuum_validation.py",
+      "blob_sha": "a6b21b72075e620206bb1e5c6bd91ac93690e2bb",
+      "sha256": "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
       "commit": "769869c3a7b3c8e50fc5d1a3065cad1e315c6a31",
       "source": "ssislib/wave.py",
       "destination": "vendor/ssislib/wave.py",

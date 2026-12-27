@@ -1622,6 +1622,58 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_workshop_draws_serial_transfer_equal_and_near_rates(molecule_chromium, width, scheme):
+    """Actual Python-room recomputation and DRAW/Plotly traces, not merely the generated build JSON."""
+    import math
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 850}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors, asked = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
+        page.goto(f"{origin}/tools/#simulation")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        theme = "github-like" if scheme == "light" else "terminal"
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator("> summary").click()
+
+        def change(card, name, value):
+            card.locator(f"input[type=number][data-param='{name}']").fill(str(value))
+            page.wait_for_function(
+                """({topic, name, value}) => document.querySelector('[data-sim="' + topic + '"]').pocket?.shown?.[name] === value""",
+                arg={"topic": card.get_attribute("data-sim"), "name": name, "value": value}, timeout=90000)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=90000)
+
+        for topic, field, setup_field, setup_value, equal, t_label, peak_text, expected in (
+                ("decay-chain", "T_B", "T_A", 6, 6.0, "娘が最も多い時刻（式・全時間）", "36.79", "8.656"),
+                ("oral-dose", "k_a", "T", 1, math.log(2), "最高濃度の時刻（式・全時間）", "0.9197", "1.443")):
+            choose_library(page, "simulation-case", topic)
+            card = page.locator(f'[data-sim="{topic}"]')
+            expect(card.locator("[data-figure].js-plotly-plot")).to_have_count(1 if topic == "decay-chain" else 2, timeout=30000)
+            change(card, setup_field, setup_value)
+            # Exact equality followed by one representable step on both sides.
+            for value in (equal, math.nextafter(equal, 0.), math.nextafter(equal, math.inf)):
+                if float(card.locator(f"input[type=number][data-param='{field}']").input_value()) != value:
+                    change(card, field, value)
+                expect(card.get_by_role("row").filter(has_text=t_label).locator("strong")).to_have_text(expected)
+                expect(card.locator("[data-result] strong")).to_have_text(peak_text)
+                assert "—" not in card.locator(".pocket-check").inner_text()
+                traces = card.locator("[data-figure]").first.evaluate(
+                    """g => g.data.filter(one => one.line.dash !== 'dot').map(one => ({
+                    count: one.x.length, finite: one.y.every(Number.isFinite), peak: Math.max(...one.y)}))""")
+                assert traces and all(t["count"] == 241 and t["finite"] for t in traces)
+                peak = traces[1 if topic == "decay-chain" else 0]["peak"]
+                assert peak == pytest.approx(float(peak_text), rel=.02)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, request):
     """♻️ tools/#maps … #pyramid-sort-wave three times (#689, PSWB views.js #593): a joined view leaves the document once its scripts ran

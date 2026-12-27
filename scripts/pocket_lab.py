@@ -14,9 +14,16 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#simulation"
+# SSIS owns stable divided differences. In the checkout use the SHA-locked
+# vendor package; the Python room receives those exact sources beside this file.
+if (ROOT / "vendor/ssislib/math_primitives.py").is_file() and str(ROOT / "vendor") not in sys.path:
+    sys.path.insert(0, str(ROOT / "vendor"))
+from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
+
 TOOL = "simulation"
 ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
 MODULES = {"plotly": "./vendor/plotly.js", "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js",
@@ -64,12 +71,14 @@ CSS = """
 
 # 🧮 The formulas a manuscript writes: arithmetic, these functions, and readings of the model's run (READINGS).
 FUNCTIONS = {"sqrt": math.sqrt, "ln": math.log, "log10": math.log10, "exp": math.exp, "sin": math.sin, "cos": math.cos,
-             "abs": abs, "min": min, "max": max, "floor": math.floor, "ceil": math.ceil}
+             "abs": abs, "min": min, "max": max, "floor": math.floor, "ceil": math.ceil,
+             "exp_diff_ratio": exp_diff_ratio, "log_ratio_over_diff": log_ratio_over_diff}
 OPERATORS = {ast.Add: (1, "+", lambda a, b: a + b), ast.Sub: (1, "−", lambda a, b: a - b), ast.Mult: (2, "×", lambda a, b: a * b),
              ast.Div: (2, "÷", lambda a, b: a / b if b else math.nan), ast.Pow: (4, "^", lambda a, b: a ** b)}
 READINGS = {"peak": "{0}の最大", "trough": "{0}の最小", "when_peak": "{0}が最大になる時", "first": "{0}の最初の値", "last": "{0}の最後の値", "at": "{1} のときの{0}",
             "crossing": "{0}が {1} になる時", "gap": "{0}と {1} の差の最大", "result": "{0}"}
-SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ"}
+SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ",
+          "exp_diff_ratio": "指数差商（連続）", "log_ratio_over_diff": "対数差商（連続）"}
 
 
 class _Units(ast.NodeTransformer):
@@ -187,7 +196,9 @@ class Run:
         if name in ("first", "last"):
             return line[0 if name == "first" else -1]
         if name == "gap":
-            return max(abs(a - b) for a, b in zip(line, self.column(args[1], names), strict=True))
+            gaps = [abs(a - b) for a, b in zip(line, self.column(args[1], names), strict=True)]
+            # A non-finite sample is not a successful error bound (max can hide a later NaN).
+            return max(gaps) if all(map(math.isfinite, gaps)) else math.nan
         # ``at`` reads the line at an x, ``crossing`` the x where the line first meets a level: both between two rows, by a straight line
         want, base, other = number(args[1], names), *((along, line) if name == "at" else (line, along))
         for a, b, p, q in zip(base, base[1:], other, other[1:]):
@@ -660,6 +671,8 @@ def python_sources():
     return {"pocket_lab.py": Path(__file__).read_text(encoding="utf-8"), "cli_args.py": drawing["vendor/cli_args/cli_args.py"].read_text(encoding="utf-8"),
             "makimono_pyodide.py": (files("pswlib") / "makimono_pyodide.py").read_text(encoding="utf-8"),
             **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
+            **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
+               for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py")},
             **{f"fluidlib/{name}": text for name, text in sorted(held.items())}}
 
 
