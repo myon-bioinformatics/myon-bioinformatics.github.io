@@ -1008,6 +1008,14 @@ def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool
         slides.nth(1).locator("summary").click()
         expect(slides.nth(0)).not_to_have_attribute("open", "")
         expect(slides.nth(1)).to_have_attribute("open", "")
+    if tool == "pdf-studio":
+        expect(page.locator("#pdf-studio-case")).to_have_value("library")
+        expect(page.locator("#pdf-studio-panel > h1")).to_have_text("📄 PDF工房")
+        expect(page.frame_locator("#pdf-studio-preview").locator("h1").first).to_have_text("📚 文書ライブラリ")
+        expect(page.locator("#pdf-studio-mode")).to_be_hidden()
+        draft = page.locator('#pdf-studio-field-form input[name="applicantName"]')
+        # Preserve casebook input through an explicit manual geometry action.
+        draft.evaluate("input => { input.value = '架空の下書き'; input.dispatchEvent(new Event('input', {bubbles: true})); }")
     links = manual.locator("a.ui-gallery-card, a.ui-list-row")
     targets = links.evaluate_all("links => links.map(link => link.getAttribute('href'))")
     for i, target in enumerate(targets):
@@ -1020,6 +1028,13 @@ def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool
         expect(manual).not_to_be_visible()
         expect(page.locator(target)).to_be_in_viewport()
         assert page.evaluate("uiViews.current") == tool
+        if tool == "pdf-studio" and target == "#pdf-studio-mode":
+            expect(page.locator("#pdf-studio-case")).to_have_value("geometry")
+            expect(page.locator("#pdf-studio-mode")).to_be_visible()
+    if tool == "pdf-studio":
+        choose_library(page, "pdf-studio-case", "library")
+        expect(page.locator("#pdf-studio-mode")).to_be_hidden()
+        expect(draft).to_have_value("架空の下書き")
     assert not errors, errors
 
 
@@ -2262,7 +2277,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
+def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(page, width, tmp_path):
     from btk import check_pdf
     from tools import rich_markdown as rich
 
@@ -2270,8 +2285,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     page.goto("/tools/#pdf-studio")
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     picker = page.locator("#pdf-studio-case")
+    expect(picker).to_have_value("library")
+    expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
+    choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    expect(picker.locator("option")).to_contain_text(["教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     # 📄 #842: the repeated Tokyo lead left the studio panel; the note stays in the top explanation, folded by default
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
     fold = page.locator('.tool-manuscript[data-at="top"] details.tool-manuscript-fold')
@@ -2605,9 +2622,23 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     choose(page, COLOURS, theme)
     panel = page.locator("#pdf-studio-panel")
-    choose_library(page, "pdf-studio-case", "library")
+    # Direct entry opens the authored casebook, without asking the visitor to make a selection.
+    expect(panel.locator("#pdf-studio-case")).to_have_value("library")
+    library_menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+    if not library_menu.evaluate("d => d.open"):
+        library_menu.locator("> summary").click()
+    expect(library_menu.locator('[data-library-source="pdf-studio-case"] input:checked')).to_have_value("library")
+    library_menu.locator("> summary").click()
     fields = panel.locator("#pdf-studio-field-form")
+    expect(fields).to_be_visible()
     expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
+    assert fields.locator("input").evaluate_all("inputs => inputs.every(input => input.value === '')")
+    expect(panel.locator("#pdf-studio-mode")).to_be_hidden()
+    expect(panel.locator("#pdf-studio-text")).to_be_hidden()
+    expect(panel.locator("#pdf-studio-source")).to_have_value(rich.read(rich.DOCUMENT_LIBRARY))
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator(".markdown-page")).to_have_count(2)
+    expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("")
     panes = panel.locator("#pdf-studio-workspace > div")
     expect(panes).to_have_count(2)
     form_box, preview_box = [pane.bounding_box() for pane in panes.all()]
@@ -4427,7 +4458,9 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             if frame:
                 frame.wait_for_load_state()
             title = page.title()
-            inner = frame.content() if frame else panel.inner_html()
+            # PDF's iframe is the document being edited, not a framed workshop.
+            pdf_preview = card["id"] == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
+            inner = frame.content() if frame and not pdf_preview else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
             surface = frame or page
             if card["id"] != "chat":
@@ -4440,6 +4473,11 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             else:
                 groups = ui.overlay_frame(surface)["groups"]
             bumped, marks = overlay_collisions(groups)
+            # Keep the existing preview collision check, and additionally
+            # observe the actual PDF workshop surface when its preview is embedded.
+            if pdf_preview and frame:
+                outside, _ = overlay_collisions(ui.overlay_frame(page)["groups"])
+                bumped += [f"PDF workshop: {line}" for line in outside]
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
             if card["id"] == "chat":
@@ -4522,7 +4560,8 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                     panel = page.locator(f"section[data-ui-view][id='{tool}']")
                     framed = panel.locator("iframe")                          # 🏷 as the cards' own check reads it: a framed tool's page, else the panel
                     frame = framed.first.element_handle().content_frame() if framed.count() else None
-                    inner = frame.content() if frame else panel.inner_html()
+                    pdf_preview = tool == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
+                    inner = frame.content() if frame and not pdf_preview else panel.inner_html()
                     found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
                 if tool == "listen-compose":
                     previous_scroll = page.evaluate("scrollY")
@@ -4830,7 +4869,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(page.locator("html")).to_have_attribute("lang", "ja")
                 expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
                 expect(page.locator("#intro")).to_have_count(0)
-                expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図URL・座標ピン留め")
+                expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図・座標生成工房")
                 expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("すべて")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")

@@ -720,10 +720,12 @@ def pocket_panel(ui):
             f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
             f'<div data-quiz-mount>{part["html"]}</div>'
             f'<p>{html.escape(words["quiz_notes"])}</p></section>')
+    from scripts.math_replay import physical_replay
     body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{chooser}</div>{navigator}'   # one h1 (#620); picker then the shared control row
             '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
             + "".join(_card(ui, sim, words, shown=sim["id"] == selected) for sim in sims)
-            + f'</div>{quiz}<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
+            + f'</div>{quiz}' + physical_replay(words)
+            + f'<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design["data"]},
                                    consts={"engines": entry["JSExpr"](engines_source())})
     chrome = ui.chrome_rows_script({"settings": design["settings"]})

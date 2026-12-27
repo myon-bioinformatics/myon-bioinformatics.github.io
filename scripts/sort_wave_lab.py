@@ -45,7 +45,7 @@ def _panel(ui, app, make, regions=("head", "stage", "controls")):
     title, words, _ = rich.app_words(manuscript, app)
     panel_id = app + "-panel"
     design = rich.app_design(ui, manuscript, app, list(regions),
-                                movable=() if app == "etch-sketch" else ("controls",),
+                                movable=() if app in ("etch-sketch", "rotation-studio") else ("controls",),
                                 variables=("--ui-game-control-gap", "--ui-game-control-padding", "--ui-game-status-size"))
     body = (
         f'<main class="ui-page" id="{panel_id}"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
@@ -174,7 +174,8 @@ def pyramid_panel(ui):
             raise ValueError("PySaiyanWeBoo's pyramid_sort_wave_html changed its stage")
         from scripts.cli_support import rich_markdown as rich
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
-        return graph_replay(manuscript, words) + demo.replace(stage, controls + stage, 1)
+        from scripts.math_replay import algorithm_replay
+        return graph_replay(manuscript, words) + algorithm_replay(words) + demo.replace(stage, controls + stage, 1)
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 

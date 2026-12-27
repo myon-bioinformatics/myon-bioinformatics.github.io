@@ -15,15 +15,15 @@ def manuscript(text):
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design'} or not isinstance(data['tokyo'], str):
+    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design', 'route'} or not isinstance(data['tokyo'], str) or not isinstance(data['route'], dict):
         raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (the link\'s text) in app: maps')
-    return title, words, [dict(row, label=str(row['label'])) for row in places], data['tokyo']
+    return title, words, [dict(row, label=str(row['label'])) for row in places], data['tokyo'], data['route']
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#maps'
 from scripts.cli_support import rich_markdown as _rich   # 📝 the site's rich Markdown, one per process (#622)
-TITLE, WORDS, PLACES, TOKYO = manuscript(_rich.read(MANUSCRIPT))
+TITLE, WORDS, PLACES, TOKYO, ROUTE_WORDS = manuscript(_rich.read(MANUSCRIPT))
 COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
@@ -31,6 +31,20 @@ def tokyo_points(cities):
     tokyo = next(f for f in cities['floors'] if f['id'] == 'tokyo')
     return [dict(id='tokyo-' + p['id'], label=p['label'], lat=p['lat'], lon=p['lon'])
             for p in tokyo['place']['points']]
+
+
+def route_spec(cities):
+    """Use real named locations already held by this site: representative places and Tokyo station points."""
+    tokyo = next(f for f in cities['floors'] if f['id'] == 'tokyo')
+    stations = [dict(id='tokyo-' + p['id'], label=p['label'] + '駅', lat=p['lat'], lon=p['lon'])
+                for p in tokyo['place']['points'] if p['category'] == 'station']
+    places = [*PLACES, *stations]
+    start, end = (next(row for row in places if row['id'] == key)
+                  for key in ('tokyo-station', 'tokyo-shimbashi'))
+    point = lambda row: {key: row[key] for key in ('label', 'lat', 'lon')}
+    return {'id': 'map-reference', 'point': point(start), 'end': point(end), 'radius': 350,
+            'places': places, 'landmarks': [p['id'] for p in places if p['id'].endswith('-station') or p in stations],
+            'words': {k: v for k, v in ROUTE_WORDS.items() if k != 'legacy'}}
 
 
 def map_spec(places=None):
@@ -67,25 +81,37 @@ DESIGN_CSS = """
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-workspace{
     grid-template-columns:minmax(0,1fr);gap:var(--ui-map-space)}
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-result{line-height:1.7}
+[data-ui-design-scope=maps][data-ui-design=reading] .ui-coordinate-route-fields{grid-template-columns:1fr}
+[data-map-legacy-body][hidden]{display:none!important}
+#maps-design-choice{max-width:100%}
 """
 
 
-def map_document(ui):
+def map_document(ui, cities):
     # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
     source = _rich.read(MANUSCRIPT)
     layout = _rich.app_layout(source, "maps", "workspace")
     design = _rich.app_design(ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
     workspace = '<div data-ui-design-workspace>' + _rich.region_html(layout["workspace"], {
-        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + coordinates_markup(ui) + '</div>',
+        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + ui.coordinate_route_html(route_spec(cities))
+        + '<details id="map-legacy"><summary>' + html.escape(ROUTE_WORDS["legacy"]) + '</summary><div data-map-legacy-body hidden>'
+        + coordinates_markup(ui) + '</div></details></div>',
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + workspace
             + f'<noscript><p>{html.escape(WORDS["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
-    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();' +
-                            _rich.document_design_js(design, "map-design-panel"))
+    setup = ('root=>{globalThis.pswbCoordinates.bindCoordinates(root);bindCoordinateRoutes(root);'
+             'const legacy=root.querySelector("#map-legacy"), q=new URLSearchParams(location.search);'
+             'if(legacy&&!legacy.dataset.mapLegacyBound){legacy.dataset.mapLegacyBound="";'
+             'const refresh=()=>{legacy.querySelector("[data-map-legacy-body]").hidden=!legacy.open};'
+             'legacy.addEventListener("toggle",refresh);if(q.has("radius_m"))legacy.open=true;refresh();'
+             'const r=root.querySelector("#map-reference");'
+             'if(q.has("lat")&&q.has("lon")){r.querySelector("[data-route-start]").value=q.get("lat")+", "+q.get("lon");r.querySelector("[data-route-show]").click()}}}')
+    bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
+                            _rich.document_design_js(design, "map-design-panel", setup_js=setup))
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
-    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + design["css"] + DESIGN_CSS)
+    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + ui.coordinate_route_css() + design["css"] + DESIGN_CSS)
 
 
 def tokyo_links(ui, world, points):

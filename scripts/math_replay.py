@@ -1,0 +1,138 @@
+"""Project one Aoi-verified Markdown+TOON record into the two existing workshops."""
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+from pathlib import Path
+
+import markdown
+
+from scripts.cli_support import rich_markdown as rich
+
+ROOT = Path(__file__).resolve().parents[1]
+DESTINATION = "vendor/math-replay.md"
+
+
+def read_record():
+    rows = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    entry, = [r for r in rows if r["destination"] == DESTINATION]
+    raw = (ROOT / DESTINATION).read_bytes()
+    if (entry["repository"] != "myon-bioinformatics/Aoi"
+            or entry["source"] != "research/math_replay.md"
+            or hashlib.sha256(raw).hexdigest() != entry["sha256"]):
+        raise ValueError("math replay is not the verified Aoi record")
+    data = rich.toon_block(raw.decode("utf-8"), "expected one Aoi math replay record")
+    if data.get("schema") != "aoi-math-replay/1":
+        raise ValueError("unsupported math replay")
+    href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
+    return data, entry["sha256"], href
+
+
+def _cards(title, cards):
+    if not cards:
+        raise ValueError("cannot display an empty record")
+    return ":::cards " + title + "\n" + "\n---\n".join(cards) + "\n:::"
+
+
+def _series(rows, x, y, title, x_title, y_title, *, scale=1):
+    return rich.toon_fence("series", {"title": title, "x": [r[x] for r in rows],
+                                     "y": [r[y]/scale if scale != 1 else r[y] for r in rows],
+                                     "x_title": x_title, "y_title": y_title,
+                                     "mode": "lines+markers"})
+
+
+def _spin(values):
+    if not values or any(type(v) is not int or v not in (-1, 1) for v in values):
+        raise ValueError("invalid spin state")
+    return " ".join("↑" if v == 1 else "↓" for v in values)
+
+
+def _section(identifier, title, help_text, source, sha, href, other_id, other_label):
+    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
+    return (f'<details id="{identifier}" data-math-source-sha="{sha}">'
+            f'<summary>{html.escape(title)}</summary><p>{html.escape(help_text)}</p>'
+            f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
+            f'<a href="{html.escape(href, quote=True)}">Aoi Markdown＋TOON 原記録</a></p>'
+            f'<style>{rich.notation_css(fragment, markdown)}</style>{fragment}</details>')
+
+
+def algorithm_replay(words):
+    data, sha, href = read_record()
+    portions = []
+    for case in data["cumulative"]:
+        operation = case["operation"]
+        title = words["math_sum"] if operation == "sum" else words["math_product"]
+        rows = case["rows"]
+        cards = [f"**{r['step']}. {words['math_initial'] if r['term'] is None else words['math_term'].format(term=r['term'])}**"
+                 f"\n\n{words['math_value']}：{r['value']}" for r in rows]
+        portions.append(f"### {title}\n\n" + _series(rows, "step", "value", title, words["math_step"], words["math_value"])
+                        + "\n\n" + _cards(title, cards))
+    matrix = data["matrix"]
+    labels = [str(i + 1) for i in range(len(matrix["source"]))]
+    columns = [str(i + 1) for i in range(len(matrix["source"][0]))]
+
+    scale_values = [v for row in matrix["source"] for v in row]
+    color_range = [min(scale_values), max(scale_values)]
+
+    def matrix_figure(values, title):
+        return rich.toon_fence("matrix", {"title": title, "x": columns, "y": labels,
+                                          "z": values, "color_range": color_range})
+    matrices = [f"**{words['math_matrix_source']}**\n\n" + matrix_figure(matrix["source"], words["math_matrix_source"])]
+    for row in matrix["rows"]:
+        title = words["math_rank"].format(rank=row["requested_rank"])
+        verdict = words["math_within"] if row["accepted"] else words["math_exceeds"]
+        matrices.append(f"**{title}**\n\n" + matrix_figure(row["approximation"], title)
+                        + "\n\n" + words["math_error"].format(error=row["max_abs_error"], budget=row["error_budget"], verdict=verdict))
+    portions.append(f"### {words['math_matrix']}\n\n" + _cards(words["math_matrix"], matrices))
+    limit = data["limit"]
+    rows = limit["rows"]
+    cards = [f"**n = {r['n']}**\n\n{words['math_value']}：{r['value']:.10g} / "
+             f"{words['math_limit_error']}：{r['absolute_error']:.6g}" for r in rows]
+    portions.append(f"### {words['math_limit']}\n\n{words['math_limit_note']}\n\n"
+                    + _series(rows, "n", "absolute_error", words["math_limit"], "n", words["math_limit_error"])
+                    + "\n\n" + _cards(words["math_limit"], cards))
+    ising = data["ising"]
+    partition = ising["finite_partition"]
+    states = partition["rows"]
+    cards = [f"**{i}. {_spin(r['spins'])}**\n\n{words['math_weight']}：{r['weight']:.8g}\n\n"
+             f"Σ：{r['partition_partial']:.10g}" for i, r in enumerate(states, 1)]
+    p = ising["premises"]
+    portions.append(f"### {words['math_partition']}\n\n"
+                    + words["math_partition_note"].format(n=p["spins"], t=p["temperature_k"], j=p["coupling_j"], z=partition["partition"])
+                    + "\n\n" + _cards(words["math_partition"], cards))
+    product = partition["bond_product_example"]["rows"]
+    portions.append(f"### {words['math_bonds']}\n\n" + _cards(words["math_bonds"], [
+        f"**{r['step']}. {words['math_initial'] if r['term'] is None else format(r['term'], '.8g')}**\n\nΠ：{r['value']:.10g}"
+        for r in product]))
+    trace = ising["metropolis"]["rows"]
+    portions.append(f"### {words['math_metropolis']}\n\n{words['math_metropolis_note']}\n\n"
+                    + _cards(words["math_metropolis"], [
+                        f"**{r['step']}. {words['math_accept'] if r['accepted'] else words['math_reject']}**\n\n"
+                        f"{_spin(r['before'])} → {_spin(r['candidate'])}\n\n"
+                        f"{words['math_after']}：{_spin(r['after'])}\n\n"
+                        f"ΔE = {r['delta_energy_j']:.6g} J" for r in trace]))
+    return _section("pyramid-math-replay", words["math_open"], words["math_help"], "\n\n".join(portions),
+                    sha, href, "simulation-ising-replay", words["math_physical_link"])
+
+
+def physical_replay(words):
+    data, sha, href = read_record()
+    ising = data["ising"]
+    p = ising["premises"]
+    phys = ising["physical_reference"]
+    scale = phys["energy_scale_j"]
+    rows = phys["rows"]
+    trace = ising["metropolis"]["rows"]
+    source = words["ising_premise"].format(n=p["spins"], t=p["temperature_k"], j=p["coupling_j"], seed=p["seed"], steps=p["steps"])
+    source += "\n\n" + words["ising_limit_note"] + "\n\n"
+    source += _series(rows, "temperature_k", "energy_per_spin_j", words["ising_energy"], "T (K)", "U/N (10^-21 J)", scale=scale)
+    source += "\n\n" + _series(rows, "temperature_k", "free_energy_per_spin_j", words["ising_free"], "T (K)", "F/N (10^-21 J)", scale=scale)
+    source += "\n\n" + words["ising_trace_note"] + "\n\n"
+    source += _series(trace, "step", "magnetization_per_spin", words["ising_magnetization"], words["ising_attempt"], "m")
+    source += "\n\n" + _series(trace, "step", "energy_j", words["ising_total_energy"], words["ising_attempt"], "E (10^-21 J)", scale=scale)
+    source += "\n\n" + _cards(words["ising_states"], [
+        f"**{words['ising_attempt']} {r['step']}**\n\n{_spin(r['after'])}\n\nE = {r['energy_j']:.6g} J / m = {r['magnetization_per_spin']}"
+        for r in trace])
+    return _section("simulation-ising-replay", words["ising_open"], words["ising_help"], source,
+                    sha, href, "pyramid-math-replay", words["ising_algorithm_link"])

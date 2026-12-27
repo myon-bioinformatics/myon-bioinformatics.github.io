@@ -60,7 +60,7 @@ def _rich() -> ModuleType:
 
 
 ASSET_BASE = 'tools/vendor/pswb/'
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/coordinate-route.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/pixel-grid.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 SHARED_ASSET_PATHS = frozenset(ASSET_BASE + name for name in (*ASSETS, *STYLESHEET_BUNDLES))
@@ -748,7 +748,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 def maps_panel(ui) -> str:
     """📍 The map tool, with its manuscript's representative places (docs/site.md#maps)."""
-    return _sibling('scripts/map_tool.py').map_document(ui)
+    return _sibling('scripts/map_tool.py').map_document(ui, _world().example_data('cities'))
 
 
 

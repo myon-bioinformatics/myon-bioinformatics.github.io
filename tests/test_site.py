@@ -94,7 +94,7 @@ def test_every_view_of_the_screen_has_one_h1():
     page = PAGES.whole_screen(SITE)
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
-    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'rotation-studio', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
         if view[1] not in made:
             continue
@@ -131,6 +131,33 @@ def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
         ids = Counter(re.findall(r'\sid="([^"]+)"', written))
         assert ids and not [key for key, count in ids.items() if count > 1], name
 
+
+
+def test_rotation_replay_uses_same_locked_aoi_records_and_draw():
+    from scripts.rotation_lab import read_record
+    record = read_record()
+    panel = shell_panel("rotation-studio")
+    assert panel.count('id="rotation-studio-demo"') == 1
+    assert 'id="rotation-comparisons"' in panel and '端末内の画像' in panel
+    projected = json.loads(re.search(r'<script type="application/json" data-rotor-record>(.*?)</script>', panel, re.S)[1])["data"]
+    for model in record["models"]:
+        for case in model["cases"]:
+            shown = projected[model["assumptions"]["id"]][case["id"]]
+            assert shown["rows"] == case["rows"]
+            assert shown["drag_b"] == case["drag_b"]
+    assert sum(len(c["rows"]) for m in record["models"] for c in m["cases"]) == 732
+    # The displayed metal appearance is not an iron-density measurement.
+    import math
+    ball = next(m["assumptions"] for m in record["models"] if m["assumptions"]["id"] == "ball")
+    volume = 4 * math.pi * ball["radius_m"] ** 3 / 3
+    manuscript = SITE_READ("docs/site.md#rotation-studio")
+    assert f'{ball["mass_kg"] / volume / 1000:.3f} g/cm³' in manuscript
+    assert f'{7874 * volume:.3f} kg' in manuscript  # NIST's reference density, not the recorded preset
+    assert "鉄の密度に基づく値ではない" in manuscript and "抵抗係数 b そのものではない" in manuscript
+    # DRAW renders all six views from the very same samples.
+    charts = panel.split('id="rotation-comparisons"', 1)[1]
+    assert charts.count('class="dragowing-figure') >= 6
+    assert not (SITE / "tools/rotation-studio/index.html").exists()
 
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
@@ -1469,6 +1496,37 @@ def test_graph_replay_uses_onto_events_and_existing_cards():
     assert "S: 0" in cards[-1] and "G: 4" in cards[-1] and "先行ノード" in cards[-1]
 
 
+def test_math_replay_and_ising_share_the_verified_aoi_original():
+    from scripts.math_replay import read_record
+    original, sha, href = read_record()
+    assert original["schema"] == "aoi-math-replay/1"
+    math_panel = shell_panel("pyramid-sort-wave")
+    physical_panel = shell_panel("simulation")
+    def section(page, identifier):
+        return page.split(f'<details id="{identifier}" data-math-source-sha="{sha}">',1)[1].split("</details>",1)[0]
+    math = section(math_panel, "pyramid-math-replay")
+    phys = section(physical_panel, "simulation-ising-replay")
+    assert href in math and href in phys
+    assert 'href="#simulation-ising-replay"' in math and 'href="#pyramid-math-replay"' in phys
+    expected_cards = (sum(len(c["rows"]) for c in original["cumulative"])
+                      + len(original["matrix"]["rows"]) + 1
+                      + len(original["limit"]["rows"]) + len(original["ising"]["finite_partition"]["rows"])
+                      + len(original["ising"]["finite_partition"]["bond_product_example"]["rows"])
+                      + len(original["ising"]["metropolis"]["rows"]))
+    assert math.count('class="markdown-card"') == expected_cards == 75
+    assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
+    assert math.count("<svg") == 7 and phys.count("<svg") == 4
+    assert "予算超過" in math and "原本（置き換えない）" in math and "極限の証明ではありません" in math
+    assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
+    assert "300" in phys and "K" in phys
+    assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)
+    assert '10^-21 <tspan font-weight="bold">J)' in phys
+    assert "平衡値や物理時間ではありません" in phys
+    for token in ("受理", "棄却", "ΔE", "J"):
+        assert token in math
+    assert 'id="pyramid-sort-wave-demo"' in math_panel and 'id="simulation-case"' in physical_panel
+
+
 def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
     FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
@@ -1524,6 +1582,111 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
+
+
+def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
+    """A new toy uses canonical SVG and quiz; the group changes only the shelf."""
+    import copy
+    from pswlib.pixel_grid import pixel_grid_svg
+    from scripts.pixel_toy import puzzle_records
+    rich = PAGES._rich()
+    data = rich.app_data(SITE_READ("docs/site.md#pixel-toy"), "pixel-toy")
+    records = puzzle_records(data)
+    assert [(r["id"], r["answer"]) for r in records] == [
+        ("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)]
+    panel = shell_panel("pixel-toy")
+    assert '<template data-random-template>' in panel
+    fixed = re.sub(r"<template data-random-template>.*?</template>", "", panel, flags=re.S)
+    assert fixed.count('data-quiz-kind="choice"') == len(records)
+    assert panel.count('data-pixel-toy-choice=') == 3 * len(records)
+    for record in records:
+        assert f'id="pixel-toy-{record["id"]}"' in panel
+        assert f'data-quiz-answer="{record["answer"]}"' in panel
+        assert pixel_grid_svg(record["target"], 6) in panel
+        for i, grid in enumerate(record["choices"]):
+            assert pixel_grid_svg(grid, 6).replace("<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{chr(65 + i)}" ', 1) in panel
+    # The exact rendered choices, not handwritten answer numbers, must yield one answer.
+    bad = copy.deepcopy(data)
+    bad["choices"][0].update(mask="triangle", palette="C09")
+    with pytest.raises(ValueError, match="exactly one"):
+        puzzle_records(bad)
+    bad = copy.deepcopy(data)
+    bad["choices"].pop()
+    with pytest.raises(ValueError, match="three choices"):
+        puzzle_records(bad)
+    bad = copy.deepcopy(data)
+    bad["puzzles"][0]["criterion"] = "unknown"
+    with pytest.raises(ValueError, match="unknown matching criterion"):
+        puzzle_records(bad)
+    shell = PAGES.whole_screen(SITE)
+    group = re.search(r'<nav[^>]*data-ui-view-group="etch-sketch".*?</nav>', shell, re.S)
+    assert group and [*re.findall(r'data-ui-nav="([\w-]+)"', group[0])] == ["etch-sketch", "tetris-board", "pixel-toy"]
+    for name in ("etch-sketch", "tetris-board", "pixel-toy"):
+        assert f'id="{name}" data-ui-view' in shell and shell_panel(name)
+        assert not (SITE / f"tools/{name}/index.html").exists()
+
+
+def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
+    """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
+    from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES
+    import pysaiyanweboo as ui
+    from scripts.pixel_toy import RANDOM_SCRIPT
+    runner = r"""
+import fs from "node:fs";
+const data=JSON.parse(fs.readFileSync(0,"utf8"));
+const pixel=await import("data:text/javascript,"+encodeURIComponent(data.pixel));
+const {makeRandomShapePuzzle}=await import("data:text/javascript,"+encodeURIComponent(data.source));
+function lcg(seed){let x=seed;return ()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/2**32)}
+const out=[];
+for(const factory of [()=>()=>0,()=>()=>0.999999,...Array.from({length:32},(_,i)=>()=>lcg(i+1))]){
+ const first=makeRandomShapePuzzle({pixel,palettes:data.palettes,random:factory()});
+ const next=makeRandomShapePuzzle({pixel,palettes:data.palettes,random:factory(),previous:first.key});
+ out.push([first,next]);
+}
+for(const bad of [-1,1,NaN]){
+ let refused=false;
+ try{makeRandomShapePuzzle({pixel,palettes:data.palettes,random:()=>bad})}
+ catch{refused=true}
+ if(!refused)throw Error("bad random draw accepted");
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True,
+                            input=json.dumps(dict(pixel=ui.js_source("pixel-grid.js"), source=RANDOM_SCRIPT,
+                                                  palettes=[PIXEL_GRID_PALETTES[k][1] for k in ("C01", "C02", "C09", "C10")])),
+                            check=True, timeout=30)
+
+    def shape(grid):
+        actual = pixel_grid_validate(grid)
+        points = {(x, y) for y, row in enumerate(actual["pixels"]) for x, value in enumerate(row) if value}
+        assert 8 <= len(points) <= 14
+        visited, pending = set(), [next(iter(points))]
+        while pending:
+            cell = pending.pop()
+            if cell in visited:
+                continue
+            visited.add(cell)
+            x, y = cell
+            pending += [(a, b) for a, b in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)) if (a, b) in points - visited]
+        assert visited == points
+        lo_x, lo_y = min(x for x, _ in points), min(y for _, y in points)
+        return frozenset((x-lo_x, y-lo_y) for x, y in points)
+
+    pairs = json.loads(result.stdout)
+    assert len(pairs) == 34
+    seen_targets = set()
+    for first, new in pairs:
+        for record in (first, new):
+            target = shape(record["target"])
+            options = [shape(choice) for choice in record["choices"]]
+            assert len(options) == len(set(options)) == 3
+            assert [i for i, option in enumerate(options) if option == target] == [record["answer"]]
+            assert all(len(option) == len(target) for option in options)
+            side = record["target"]["width"]
+            assert 4 <= side <= 10 and all(grid["width"] == grid["height"] == side for grid in (record["target"], *record["choices"]))
+            seen_targets.add(target)
+        assert shape(first["target"]) != shape(new["target"])  # even exactly repeated random draws
+    assert len(seen_targets) > 20
 
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
@@ -1877,7 +2040,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len(hrefs) == len(set(hrefs)) and hrefs == [card["links"][0][1] for card in front.PORTAL]
     cards = front.tool_consoles(frozenset({"tools/motion", "tools/molecule", "tools/maps", "motion", "tools/no-such-tool"}))
     assert sum("src" in console for console in cards) == 3
-    assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
+    assert {"title": "地図・座標生成工房", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
     consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 one console, including the world sample
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
     assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
@@ -1908,20 +2071,27 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["better-than-word"])]
+        ("documents", ["better-than-word"]),
+        ("virtual-toys", ["etch-sketch", "tetris-board", "pixel-toy"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 18 and len(front.PORTAL) == 18
+    declared = front.manuscript(ROOT)["tools"]
+    assert [tool["id"] for tool in tools] == [row["id"] for row in declared if row["from"]]
+    assert len({tool["id"] for tool in tools}) == len(tools)
+    assert [card["id"] for card in front.PORTAL] == [row["id"] for row in declared if not row["in"]]
+    assert "rotation-studio" in {tool["id"] for tool in tools}
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
-    assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
+    assert not {"documents", "virtual-toys"} & {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert "文書生成工房" in holders[0]["words"] and "Better than Word" not in holders[0]["words"] and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    assert rows["etch-sketch"]["label"] == "🧸 バーチャル玩具"
+    assert not {"virtual-toys", "tetris-board", "pixel-toy"} & rows.keys()
     assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
     assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
     assert "テスト結果" not in rows["chat"]["text"] and "MCP" in rows["chat"]["text"]
@@ -2426,11 +2596,11 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.wait_for_selector('#door[data-door_ready]')
                     foot, select = page.locator('.ui-door-foot').bounding_box(), page.locator('.ui-door-foot [data-door-select]')
                     assert (foot['x'], foot['width'], round(foot['y'] + foot['height'])) == (0, width, height) and foot['height'] <= 64, foot
-                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '📍 地図URL・座標ピン留め'
+                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '📍 地図・座標生成工房'
                     visible = page.evaluate("[...document.querySelectorAll('.ui-door-foot .ui-door *')].filter(e => e.offsetParent && e.tagName !== 'OPTION' && e.getBoundingClientRect().width > 1).map(e => e.tagName)")
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
-                    assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
+                    assert page.evaluate(rows)[:2] == [['📍📍 地図・座標生成工房', '#maps'], ['🧭 直線と方角', '#maps-part-1']]   # ☰ the open tool, then its sections
                     names = page.evaluate(whole)
                     assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
                     assert '🪐 仮想・拡張エリア' in names['rows'] and not any('パラレル東京' in row for row in names['rows'])

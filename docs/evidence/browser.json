@@ -301,6 +301,12 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "frame": "#map-reference [data-route-map]"
+        },
+        {
+          "click": "#map-legacy > summary"
+        },
+        {
           "select": [
             "#map [data-place]",
             "nagoya-station"
@@ -332,6 +338,12 @@
       "url": "/tools/index.html#maps",
       "viewport": "392x848",
       "steps": [
+        {
+          "frame": "#map-reference [data-route-map]"
+        },
+        {
+          "click": "#map-legacy > summary"
+        },
         {
           "select": [
             "#map [data-place]",
