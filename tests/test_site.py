@@ -524,6 +524,21 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     assert 'ruby' not in rich.preview('漢字\n', paged=True)  # the notation needs its syntax; plain text is untouched
 
 
+def test_rich_markdown_nested_code_delimiters_preserve_units(monkeypatch):
+    """Actual handbook regression from BTK #464: code spans must not gain unit annotations."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    source = "付けたくない所は `` `60 km/h` `` とコードで書きます。図の札の `5 kg` はそのまま。 60 km/h"
+    expected = "付けたくない所は <code>`60 km/h`</code> とコードで書きます。図の札の <code>5 kg</code> はそのまま。 "
+    for shown in (rich.render_fragment(source, build_time={}, blocks=False),
+                  rich.preview(source), rich.preview(source, paged=True)):
+        assert expected in shown
+        assert shown.count('class="md-unit"') == 1
+        assert shown.count('class="md-unit-si"') == 1
+        assert '（≈ 16.667 m·s⁻¹）' in shown
+
+
+
 def test_rich_markdown_notation_output_is_static_and_escaped(monkeypatch):
     import markdown as md
 
