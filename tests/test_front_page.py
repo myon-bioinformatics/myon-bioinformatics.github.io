@@ -2262,7 +2262,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
+def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(page, width, tmp_path):
     from btk import check_pdf
     from tools import rich_markdown as rich
 
@@ -2270,8 +2270,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     page.goto("/tools/#pdf-studio")
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     picker = page.locator("#pdf-studio-case")
+    expect(picker).to_have_value("library")
+    expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
+    choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    expect(picker.locator("option")).to_contain_text(["教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     # 📄 #842: the repeated Tokyo lead left the studio panel; the note stays in the top explanation, folded by default
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
     fold = page.locator('.tool-manuscript[data-at="top"] details.tool-manuscript-fold')
@@ -2605,9 +2607,23 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     choose(page, COLOURS, theme)
     panel = page.locator("#pdf-studio-panel")
-    choose_library(page, "pdf-studio-case", "library")
+    # Direct entry opens the authored casebook, without asking the visitor to make a selection.
+    expect(panel.locator("#pdf-studio-case")).to_have_value("library")
+    library_menu = page.locator('.ui-world-side > details[data-menu="tool"]').filter(has=page.locator('summary', has_text="📚"))
+    if not library_menu.evaluate("d => d.open"):
+        library_menu.locator("> summary").click()
+    expect(library_menu.locator('[data-library-source="pdf-studio-case"] input:checked')).to_have_value("library")
+    library_menu.locator("> summary").click()
     fields = panel.locator("#pdf-studio-field-form")
+    expect(fields).to_be_visible()
     expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
+    assert fields.locator("input").evaluate_all("inputs => inputs.every(input => input.value === '')")
+    expect(panel.locator("#pdf-studio-mode")).to_be_hidden()
+    expect(panel.locator("#pdf-studio-text")).to_be_hidden()
+    expect(panel.locator("#pdf-studio-source")).to_have_value(rich.read(rich.DOCUMENT_LIBRARY))
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator(".markdown-page")).to_have_count(2)
+    expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("")
     panes = panel.locator("#pdf-studio-workspace > div")
     expect(panes).to_have_count(2)
     form_box, preview_box = [pane.bounding_box() for pane in panes.all()]

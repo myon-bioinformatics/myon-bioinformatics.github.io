@@ -2309,18 +2309,23 @@ def pdf_panel(ui):
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
+    library_rows = app_data(manuscript, "pdf-studio").get("library")
     library = (
-        library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
-                         id="pdf-studio-case", library=app_data(manuscript, "pdf-studio").get("library"))
+        library_picker(ui, [("library", "文書事例集・記入フォーム"), *((item["id"], item["label"]) for item in geometries)],
+                         id="pdf-studio-case", library=library_rows)
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
         + '<details class="ui-studio-details"><summary>技術詳細</summary>'
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
         '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。各様式の第1頁では抽出した横書き文字を表示します。回転文字・第2頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
         '</details>'
     )
+    # Match the same authored first choice used by library_picker, even before the view script runs.
+    initial_geometry = next((item for item in geometries if item["id"] == library_rows[0]["case"]), None)
+    library_hidden = " hidden" if initial_geometry else ""
+    geometry_hidden = "" if initial_geometry else " hidden"
     form = (
-        document_field_form(fields, scope="pdf-studio", state="open hidden")
-        + '<div id="pdf-studio-mode"><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
+        document_field_form(fields, scope="pdf-studio", state="open" + library_hidden)
+        + f'<div id="pdf-studio-mode"{geometry_hidden}><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
         + '<div role="radiogroup" aria-label="表示">'
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
@@ -2328,7 +2333,7 @@ def pdf_panel(ui):
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
-        + f'<details id="pdf-studio-text"><summary{ui.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
+        + f'<details id="pdf-studio-text"{geometry_hidden}><summary{ui.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
         '<p>原本の項目名は既定で固定です。読み取り結果を修正する場合だけロックを解除できます。代替フォントのため正確さや正式な提出を保証しません。</p>'
         + ui.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
         + ui.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
@@ -2346,8 +2351,8 @@ def pdf_panel(ui):
     original = (
         '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
         '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本" autocomplete="off" placeholder="Markdown＋TOON 原本">'
-        + html.escape(geometry["source"]) + '</textarea>'
-        '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
+        + html.escape(initial_geometry["source"] if initial_geometry else source) + '</textarea>'
+        f'<p id="pdf-studio-edit-library"{library_hidden}><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
     )
     # Both form and preview remain fixed; CSS alone changes the PC layout, preserving input focus/IME and the iframe.
     workspace = '<div id="pdf-studio-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {

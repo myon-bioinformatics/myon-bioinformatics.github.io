@@ -1,4 +1,6 @@
 """📄 PDF工房: visible field labels stay Japanese, and the top explanation starts folded (#842)."""
+import html
+import re
 import runpy
 from pathlib import Path
 
@@ -26,6 +28,23 @@ def test_pdf_studio_drops_the_repeated_tokyo_lead_and_folds_the_top_explanation(
     assert 'class="tool-manuscript-fold"' in page
     assert "<summary>説明と規定</summary>" in page
     assert "この工房の様式は東京都版の複製です。" in page
+
+
+def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
+    panel = RICH["pdf_panel"](ui)
+    manuscript = RICH["read"](RICH["SITE"] + "#pdf-studio")
+    rows = RICH["app_data"](manuscript, "pdf-studio")["library"]
+    expected = ["library", *(item["id"] for item in RICH["pdf_form_cases"]())]
+    assert [row["case"] for row in rows] == expected
+    options = re.search(r'<select\b[^>]*id="pdf-studio-case"[^>]*>(.*?)</select>', panel, re.S)[1]
+    assert re.findall(r'<option value="([^"]+)"', options) == expected
+    assert re.findall(r'<option value="([^"]+)" selected', options) == ["library"]
+    source = re.search(r'<textarea id="pdf-studio-source"[^>]*>(.*?)</textarea>', panel, re.S)[1]
+    assert html.unescape(source) == RICH["read"](RICH["DOCUMENT_LIBRARY"])
+    assert '<details id="pdf-studio-fields" open>' in panel
+    assert '<div id="pdf-studio-mode" hidden>' in panel
+    assert '<details id="pdf-studio-text" hidden>' in panel
+    assert '<p id="pdf-studio-edit-library">' in panel
 
 
 def test_pdf_studio_puts_the_page_preview_first_on_narrow_screens():
