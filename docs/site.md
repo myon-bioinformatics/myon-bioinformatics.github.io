@@ -8942,8 +8942,9 @@ document-block:
     size: 16
 ```
 ---
-`font` は書体の名前です（英数字・空白・`-` で 64 字まで）。その書体がない端末ではメイリオで出ます。`bold: false`・`italic: false` は「太字・斜体にしない」と決める書き方です。
+`font` は書体の名前です（英数字・空白・`-` で 64 字まで）。その書体がない端末ではメイリオで出ます。`bold: false`・`italic: false` は「太字・斜体にしない」と決める書き方です。 このサイトは文字をメイリオでそろえているので、ここには原稿だけ載せます。
 
+````markdown
 ```toon
 document-block:
   id: code-note
@@ -8955,6 +8956,7 @@ document-block:
     bold: false
     italic: false
 ```
+````
 :::
 ::::
 
