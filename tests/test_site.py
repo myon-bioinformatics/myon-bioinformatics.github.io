@@ -476,6 +476,7 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     assert all(value is True for name, value in options.items() if name not in ('inline_math', 'units', 'unit_si'))
     # 🧭 on unless a caller turns it off: what a unit is in SI base units is Aoi's conversion, written after the unit by Markdown
     assert options['unit_si'] is rich.unit_si and rich.unit_si('km/h', '60') == '≈ 16.667 m·s⁻¹' and rich.unit_si('kg', '50') is None
+    assert rich.is_unit('pt') and rich.unit_si('pt', '12') is None and rich.unit_si('mol/L', '0.1') == '100 m⁻³·mol'   # one spelling, several meanings: bold, no SI value
     assert 'unit_si' not in rich.notation_options(si=False)
     assert rich.render_fragment('時速 60 km/h', build_time={}).count('<small class="md-unit-si">（≈ 16.667 m·s⁻¹）</small>') == 1
     assert options['units'] is rich.is_unit and '<math' in options['inline_math']('v = 2')   # 📐 Aoi's words, ∑ Ironmate's inline MathML

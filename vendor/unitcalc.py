@@ -464,7 +464,8 @@ def si_base(label, number=None, sig=5):
     """🧭 単位（と、あればその前の数値）を SI 基本単位で書いた文字。km/h → 'm·s⁻¹'、('km/h', '60') → '≈ 16.667 m·s⁻¹'、
     ('kWh', '3') → '1.08×10⁷ kg·m²·s⁻²'、('℃', '25') → '298.15 K'。文や表で単位のあとに添える側が、換算を持たずに尋ねる入口。
 
-    添えるものがなければ None: もう基本単位だけで書いてある（kg, m/s², kg/m³）、数え方（円・回/min・%）、無次元、単位でない文字。
+    添えるものがなければ None: もう基本単位だけで書いてある（kg, m/s², kg/m³）、数え方（円・回/min・%）、無次元、単位でない文字、
+    綴りが同じで意味が複数あるもの（pt, M, a, C, F。読み違えた値を添えないため。mol/L や ℃ と書けば添える）。
     数値が読めないときは単位の形だけを返す。値は厳密に換算し、有効 sig 桁（1..15）に収まらないときだけ四捨五入して ≈ を付ける。
     10⁶ 以上と 10⁻⁴ 未満は a×10ⁿ で書く。"""
     if type(sig) is not int or not 1 <= sig <= 15:
@@ -479,8 +480,8 @@ def si_base(label, number=None, sig=5):
     try:
         if affine:
             factor, dim = affine[0], reg.unit('K').d
-        elif atoms & set(COUNTED) or atoms & set(AFFINE):
-            return None
+        elif atoms & set(COUNTED) or atoms & set(AFFINE) or atoms & {'pt', 'M', 'a', 'C', 'F'}:
+            return None          # 綴りが同じで意味が複数ある: pt（文字の大きさ・パイント。表では p+t）、M（mol/L・メガ）、a（年・アール）、C と F（℃ と ℉ の略）
         else:
             quantity = evaluate(spelled, reg)[0]
             factor, dim = quantity.m, quantity.d
