@@ -4530,7 +4530,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     page.locator("#song-pad-assign").click()
     first = page.locator("[data-song-track]").first
     expect(first).to_have_attribute("data-track-pad", "0")
-    first.locator("[data-track-text]").focus()
+    first.locator("[data-track-name]").focus()
     # A registered pad still plays its own stored buffer.
     page.evaluate("window.padAuditionNodes.length = 0")
     page.locator("#song-pad-preview").click()

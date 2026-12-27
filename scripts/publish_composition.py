@@ -1,7 +1,7 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen-compose, #composition).
-A song is its key and tracks played together: each has a voice, an octave and a text of stamped or typed tokens (a degree of
-the key, I…VII, and its note value, as note marks ♬ ♪ ♩ 🎵 🎶: scripts/song_toon.py says the notation; no note name is kept, so
-changing the key moves the song). The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
+A song is its key and tracks played together: each has a voice, an octave and its notes as rows (a degree of the key, I…VII,
+an octave and a note value: scripts/song_toon.py says the shape; no note name and no notation of our own is kept, so changing
+the key moves the song). Notes are entered with the keypad and the number row and shown as chips. The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
 order, SciSeqInfSuites' note_plan (through song_toon's) gives the tokens their pitch and time, Ironmate's music_xml keeps the song as MusicXML.
 Playback and timeline are PySaiyanWeBoo's; 🎛 the voices (〰️ … 🎸 🥁 💿) are the ones MAKIMONO's Tone build registers (its
 receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the © beside the keypad credits their
@@ -50,8 +50,9 @@ def song() -> dict:
 
 
 def _track_fieldset(index, track):
-    """One track editor box: domain controls; its appearance is edited in the shared 🎨 row (one set per track)."""
-    w, name, text = _said, track["name"], track["text"]
+    """One track editor box: domain controls, its parts and its notes as chips (the page draws them from the song's rows); its
+    appearance is edited in the shared 🎨 row (one set per track)."""
+    w, name = _said, track["name"]
     from pswlib.element_appearance import default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
     color = resolve_appearance(track["appearance"], song()["appearance"], default_appearance(index))["color"]
     return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track["id"], quote=True)}" style="--studio-track-color:{color}">
@@ -65,8 +66,15 @@ def _track_fieldset(index, track):
       <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
       <button class="ui-button" type="button" data-track-remove title="{w("song_remove_track")}" aria-label="{w("song_remove_of", name=name)}">➖</button>
     </div>
-    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" rows="2" placeholder="{w("song_example", text=(text or 'I♩ null♩').splitlines()[0])}" aria-label="{w("song_text_of", name=name)}">{escape(text, quote=False)}</textarea>
-    <small class="ui-muted" data-track-sounds translate="no" title="{w("song_sounds")}"></small>
+    <div class="listen-notes">
+      <span class="listen-parts" data-track-parts>
+        <select class="ui-input" data-track-part aria-label="{w("song_part_of", name=name)}" hidden></select>
+        <input class="ui-input" type="text" data-part-name autocomplete="off" autocapitalize="off" size="6" placeholder="{w("song_part")}" title="{w("song_part_title")}" aria-label="{w("song_part_name_of", name=name)}">
+        <button class="ui-button" type="button" data-part-add title="{w("song_part_add")}" aria-label="{w("song_part_add")}">➕</button>
+        <button class="ui-button" type="button" data-part-remove title="{w("song_part_remove")}" aria-label="{w("song_part_remove")}">➖</button>
+      </span>
+      <span data-track-notes role="group" translate="no" aria-label="{w("song_notes_of", name=name)}" data-empty="{w("song_notes_empty")}"></span>
+    </div>
   </fieldset>
 """
 
@@ -101,6 +109,7 @@ def editor_html():
     <label>{w("song_key")} <select class="ui-input" id="song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option{' selected' if name == song()['key'] else ''}>{name}</option>"
                                                                    for name in names.split()) + "</optgroup>" for label, names in KEYS) + f"""</select></label>
+    <span role="group" aria-label="{w("song_transpose")}"><button class="ui-button" type="button" id="song-key-down" title="{w("song_transpose_down")}" aria-label="{w("song_transpose_down")}">◀</button><button class="ui-button" type="button" id="song-key-up" title="{w("song_transpose_up")}" aria-label="{w("song_transpose_up")}">▶</button></span>
     <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm"{input_enterkeyhint("next")} list="song-bpm-presets" inputmode="numeric" autocomplete="off" value="{song()['bpm']}" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
     <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" value="{escape(song()['order'], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
@@ -141,6 +150,8 @@ def editor_html():
       <label>{w("song_unit")} <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
         f'<option value="{row["mark"]}" data-value="{row["value"]}"{" selected" if row["value"] == 8 else ""}>{row["mark"]} {escape(row["label"])}</option>'
         for row in DATA["notes"]) + f"""</select></label>
+      <label title="{w("song_ending_title")}">{w("song_ending")} <select class="ui-input" id="song-ending"><option value="">—</option>""" + "".join(
+        f"<option>{escape(ending)}</option>" for ending in WORDS["song_endings"].split("、")) + f"""</select></label>
     </div>
   </details>
   <div id="song-syntax-help" popover class="ui-panel">
@@ -368,6 +379,16 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
                   for flat in ("", "♭")] for _, names in KEYS for key in names.split()}
 
 
+def semitone_keys(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[str]]:
+    """🎚 Transposing is moving the key: each song key's neighbours a semitone ``[down, up]``, as the manuscript's ``keys``
+    spell them (C → D♭, not C♯; a major key stays major, a minor one minor). SSIS says which note a key name is."""
+    ssis, steps = _signal(root), {}
+    for _, names in KEYS:
+        at = {ssis.note_number(key.removesuffix("m")): key for key in names.split()}
+        steps |= {key: [at[(note - 1) % 12], at[(note + 1) % 12]] for note, key in at.items()}
+    return steps
+
+
 def degree_names() -> dict[str, tuple[str, ...]]:
     """🎼 Each song key's twelve semitones, from its own note up, as the degrees a song keeps (song_toon's ``degree_names``,
     from SSIS): a key pressed on the keypad is written with these, so the page and Python spell a note alike."""
@@ -394,7 +415,7 @@ const paintTrackFont = (root, appearance) => {
   if (!root || !appearance) return;
   const sample = appearanceFontCss(appearance);
   const family = sample.slice(sample.lastIndexOf("px ") + 3);
-  root.querySelectorAll("[data-track-name], [data-track-text], .ui-media-label, .ui-media-clip").forEach(node => {
+  root.querySelectorAll("[data-track-name], [data-track-notes], .ui-media-label, .ui-media-clip").forEach(node => {
     node.style.fontFamily = family;
     node.style.fontSize = appearance.size + "px";
     if (appearance.italic === true) node.style.fontStyle = "italic";
@@ -739,8 +760,18 @@ if (editor) {
   const python = (module, name, ...args) => invokePython(module, name, {args});
   const say = (error, hint) => error.room ? error.message : hint + told(error);   // the room's trouble is not the input's
   for (const touch of ["pointerdown", "focusin"]) editor.addEventListener(touch, () => boot().catch(() => {}), {once: true});
-  // 🎚 A track: its voice, its octave, whether it plays chords, and its text (degrees of the song's key). A text with
-  // "name = …" lines is the song's parts: QueRyu puts them in the song's order. SSIS reads the tokens, through song_toon.
+  // 🎚 A track: its voice, its octave, whether it plays chords, and its notes: rows (song_toon's shape) in one or more parts.
+  // QueRyu puts named parts in the song's order and SSIS gives the rows pitch and time, both through song_toon's track_plan.
+  // 🎼 What the page holds of a track's notes: {parts: [{name, notes: [row]}], at: the part shown, picked: the chip chosen}.
+  const scores = new WeakMap();
+  const scoreOf = box => scores.get(box) ?? scores.set(box, {parts: [{name: "", notes: []}], at: 0, picked: null}).get(box);
+  const setScore = (box, track = {}) => scores.set(box, {at: 0, picked: null, parts: Array.isArray(track.parts) && track.parts.length
+    ? track.parts.map(part => ({name: String(part.name ?? ""), notes: (part.notes ?? []).map(note => ({...note}))}))
+    : [{name: "", notes: (Array.isArray(track.notes) ? track.notes : []).map(note => ({...note}))}]});
+  const keptScore = box => {                                   // as an original keeps it: notes, or parts by name
+    const {parts} = scoreOf(box);
+    return parts.length === 1 && !parts[0].name ? {notes: parts[0].notes} : {parts: parts.map(({name, notes}) => ({name, notes}))};
+  };
   const trackBoxes = () => [...editor.querySelectorAll("[data-song-track]")];
   // A removal must not change any surviving track ID. Imported IDs may use this same prefix.
   let nextTrackNumber = 5;
@@ -791,8 +822,8 @@ if (editor) {
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
     octave: octaveOf(box),
     appearance: readAppearance(box.dataset.trackId),
-    text: box.querySelector("[data-track-text]").value}));
-  const addTrackBox = ({id, name, voice, appearance, pad, text = "", chords = false, loop = false, octave = 0} = {}) => {
+    ...keptScore(box), sounding: scoreOf(box).parts.some(part => part.notes.length)}));
+  const addTrackBox = ({id, name, voice, appearance, pad, notes, parts, chords = false, loop = false, octave = 0} = {}) => {
     const host = editor.querySelector("[data-song-tracks]");
     const model = trackBoxes()[0];
     const box = model.cloneNode(true);
@@ -811,10 +842,11 @@ if (editor) {
     box.querySelector("[data-track-loop]").checked = Boolean(loop);
     box.querySelector("[data-track-solo]").checked = false;
     box.querySelector("[data-track-mute]").checked = false;
-    box.querySelector("[data-track-text]").value = text;
-    delete box.querySelector("[data-track-text]").dataset.degrees;
     box.querySelector("[data-track-now]").textContent = "";
+    box.removeAttribute("data-current");
     host.append(box);
+    setScore(box, {notes, parts});
+    drawNotes(box);
     syncTrackChrome(box);
     appearancePanel?.refreshOptions();
     syncChannels();
@@ -854,11 +886,12 @@ if (editor) {
     set(box.querySelector("[data-track-loop]"), track.loop);
     for (const name of ["solo", "mute"]) if (track[name] !== undefined)
       set(box.querySelector(`[data-track-${name}]`), track[name]);
-    set(box.querySelector("[data-track-text]"), track.text ?? "");
+    setScore(box, track);
+    drawNotes(box);
     syncTrackChrome(box);
   };
   // 📂 A whole song into the editor: a TOON original, the 📝 draft, or MusicXML (which carries no appearance). Its notes are
-  // degrees by now: what was written with note names went through song_toon's degrees where it was opened.
+  // rows by now: what was written as text or with note names went through song_toon's degrees where it was opened.
   const applyScore = (score, {looks = true} = {}) => {
     const set = (field, value) => {
       if (value === undefined) return;
@@ -888,6 +921,7 @@ if (editor) {
       trackAppearances.set(id, appearance);
     });
     boxes.forEach((box, index) => applyTrack(box, restored[index].track));
+    if (!current.isConnected) touch(trackBoxes()[0]);
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
     syncChannels();
@@ -906,6 +940,7 @@ if (editor) {
     const removed = remove.closest("[data-song-track]");
     trackAppearances.delete(removed.dataset.trackId);
     removed.remove();
+    if (removed === current) touch(trackBoxes()[0]);
     appearancePanel?.refreshOptions();
     syncChannels();
     keepDraft();
@@ -921,8 +956,8 @@ if (editor) {
   const scoreDocument = recorded => ({
     key: $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
     appearance: keptAppearance(songAppearance),
-    tracks: tracks().map(({id, name, voice, octave, chords, loop, text, pad}) =>
-      ({id, name, voice, octave, chords, loop, text, ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
+    tracks: tracks().map(({id, name, voice, octave, chords, loop, notes, parts, pad}) =>
+      ({id, name, voice, octave, chords, loop, ...(parts ? {parts} : {notes}), ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
         appearance: keptAppearance(trackAppearances.get(id))})),
   });
   // 📝 One draft for the whole song, in this browser (PySaiyanWeBoo's keeper), not one per field: it comes back on the next
@@ -936,53 +971,24 @@ if (editor) {
   let drafting;
   const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
-  const planned = async (track, transpose, times = 1) => {
+  // 🐍 One track, planned by song_toon's track_plan: its parts in the song's order (a 🔁 track ``times`` over), its rows
+  // given pitch and time by SSIS; ``moved`` adds the track's octave.
+  const planned = async (track, moved, times = 1) => {
     try {
-      // 🔁 "( … )*N" repeats what it holds: QueRyu opens it, in a part's tokens, in the song's order, in a plain text.
-      // A looping track is the same thing: its order, or its text, wrapped in "( … )*times".
-      const again = text => times > 1 ? `(${text})*${times}` : text;
-      const rows = track.text.includes("=") ? await python("queryu", "arrange_text", track.text, again($("song-order").value)) : null;
-      const typed = rows || !again(track.text).includes("(") ? track.text : await python("queryu", "repeat_text", again(track.text));
-      const notes = await python("song_toon", "note_plan", rows ? rows.map(([, ...tokens]) => tokens.join(" ")) : typed,
-        Number($("song-bpm").value), 8, $("song-key").value, transpose, track.chords, track.kit);
-      const starts = rows?.map((row, part) => notes.find(note => note.part === part)?.start_us);
-      return {notes, sections: rows && {labels: rows.map(([name]) => name).filter((_, part) => starts[part] !== undefined),
-        starts_us: starts.filter(start => start !== undefined)}};
+      const {notes, parts, octave, chords} = track;
+      return await python("song_toon", "track_plan", {octave, chords, ...(parts ? {parts} : {notes})}, $("song-key").value,
+        Number($("song-bpm").value), $("song-order").value, track.kit, moved, times);
     } catch (error) { throw error.room ? error : Object.assign(new Error(track.name + ": " + told(error)), {cause: error}); }
   };
   // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
   // longest track that does not loop (a track's last entry, note or rest, is where it ends).
-  // 📥 A note name typed into a track (C4) is not kept: it becomes a degree of the key of that moment, once, when the field
-  // is left or the song is asked for (song_toon's degree_text; a text it has read is not asked about again).
-  const asDegrees = async (box, key = $("song-key").value) => {
-    const field = box.querySelector("[data-track-text]"), typed = field.value;
-    if (!typed.trim() || field.dataset.degrees === typed) return false;
-    const text = await python("song_toon", "degree_text", typed, key, box.querySelector("[data-track-chords]").checked, kitOf(voiceOf(box)));
-    if (field.value !== typed) return false;                 // typed on meanwhile: the next leave reads it
-    field.dataset.degrees = text;
-    if (text === typed) return false;
-    field.value = text;
-    field.dispatchEvent(new Event("input", {bubbles: true}));
-    return true;
-  };
-  editor.querySelector("[data-song-tracks]").addEventListener("change", async ({target}) => {
-    if (!target.matches("[data-track-text]")) return;
-    const key = $("song-key").value;
-    try {
-      if (await asDegrees(target.closest("[data-song-track]"), key)) $("song-status").textContent = word("song_degrees_now", {key});
-    } catch (error) { $("song-status").textContent = say(error, words.song_check_input); }
-  });
   const song = async moved => {
     const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
-    for (const box of trackBoxes()) {
-      try { await asDegrees(box); }
-      catch (error) { throw error.room ? error : Object.assign(new Error((box.querySelector("[data-track-name]").value.trim() || box.dataset.songTrack) + ": " + told(error)), {cause: error}); }
-    }
-    for (const track of tracks().filter(track => track.text.trim()))
-      rows.push({...track, ...await planned(track, moved ? 12 * track.octave : 0)});
+    for (const track of tracks().filter(track => track.sounding))
+      rows.push({...track, kept: track, ...await planned(track, moved)});   // the plan's notes take the place of the rows: ``kept`` has them
     const length = Math.max(0, ...rows.filter(row => !row.loop).map(end));
     for (const row of rows.filter(row => row.loop && end(row) < length))
-      Object.assign(row, await planned(row, moved ? 12 * row.octave : 0, Math.min(64, Math.ceil(length / end(row)))));
+      Object.assign(row, await planned(row.kept, moved, Math.min(64, Math.ceil(length / end(row)))));
     return rows;
   };
   const fields = () => [$("song-bpm"), ...editor.querySelectorAll("[data-track-octave]")].every(field => field.reportValidity());
@@ -1285,7 +1291,7 @@ if (editor) {
     const semi = SEMITONES[note];
     if (semi === undefined) return;
     const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
-    const held = useTrackSample ? sampleForTrack(stamped?.closest("[data-song-track]")?.dataset.trackId) : null;
+    const held = useTrackSample ? sampleForTrack(current?.dataset.trackId) : null;
     if (held) { playPadSample(midi, held); return; }
     if (useTrackSample && $("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle", useTrackSample); return; }
     if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle", useTrackSample); return; }
@@ -1323,7 +1329,7 @@ if (editor) {
   $("song-channel")?.addEventListener("change", () => {
     const box = selectedChannel();
     box?.scrollIntoView({block: "nearest"});
-    box?.querySelector("[data-track-text]")?.focus();
+    if (box) touch(box);
     fillPadSelect(box?.dataset.trackPad ?? "");
   });
   $("song-pad-preview")?.addEventListener("click", () => {
@@ -1359,9 +1365,8 @@ if (editor) {
     try { await rememberPadSample(pad.index, sample); } catch {}
     const name = word("song_sample_name", {n: trackBoxes().length + 1});
     const box = addTrackBox({name, voice: pad.voice, pad: pad.index});
-    stamped = box.querySelector("[data-track-text]");
+    touch(box);
     fillPadSelect();
-    showSounds();
     keepDraft();
     status.textContent = word("song_sample_added", {name, pad: pad.label});
   });
@@ -1430,7 +1435,7 @@ if (editor) {
         return;
       }
       const step = Math.min(13, Math.floor(nx * 14));
-      const box = stamped?.closest("[data-song-track]");
+      const box = current;
       const transpose = 12 * octaveOf(box);
       const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
       const semi = NUMBER_ROW[$("song-key").value][0][step % 7];   // 🎼 from C, the ⌨️ row's scale: 12 and more is the next octave's note, in the sound and in what is shown
@@ -1519,83 +1524,111 @@ if (editor) {
       status.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${peak >= 0.98 ? " ⚠️ CLIP!" : ""}`;
     }, 100);
   };
-  let stamped = editor.querySelector("[data-track-text]");
-  editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
+  // 🎯 The track notes go to: the one last touched (marked data-current).
+  let current = trackBoxes()[0];
+  const touch = box => {
+    if (!box || box === current) return;
+    current?.removeAttribute("data-current");
+    (current = box).setAttribute("data-current", "");
+  };
+  current.setAttribute("data-current", "");
+  for (const kind of ["pointerdown", "focusin"]) editor.querySelector("[data-song-tracks]").addEventListener(kind, ({target}) => touch(target.closest("[data-song-track]")));
   // ⌨️ The number row is the song key's scale (Python's number_row: SSIS reads the degrees): 1–7 its degrees, 1 the key's own
   // note, 8 9 the first two an octave up, 0 a rest; ⇧ makes a degree ♭. ⇧ ← → moves the key round the circle of fifths, ⇧ ↑ ↓
   // the octave. Ctrl / ⌘ / Alt are left to the browser (tabs, back and forward), so nothing here takes them.
   const NUMBER_ROW = """ + json.dumps(number_row(), ensure_ascii=False) + r""";
-  // 🎼 What a track keeps is a degree of the key, never a note name: a key's twelve semitones as degrees (Python's
-  // degree_names, from SSIS), ' an octave up and , an octave down from where SSIS puts the degree (middle C upward).
+  // 🎼 What a track keeps is a degree of the key and an octave, never a note name: a key's twelve semitones as degrees
+  // (Python's degree_names, from SSIS); octave 0 is where SSIS puts the degree (middle C upward).
   const DEGREES = """ + json.dumps(degree_names(), ensure_ascii=False) + r""";
+  // 🎚 Transposing moves the key: each key's neighbours a semitone [down, up] (Python's semitone_keys, from SSIS).
+  const KEY_STEPS = """ + json.dumps(semitone_keys(), ensure_ascii=False) + r""";
   const PITCHES = Object.keys(SEMITONES), ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
-  const octaveMarks = up => (up > 0 ? "'" : ",").repeat(Math.abs(up));
   const keyOf = box => kitOf(voiceOf(box)) ? "C" : $("song-key").value;       // 💿 one recording reads its degrees in C
-  const degreeOf = (midi, box) => {
+  // 🎹 A MIDI number as the row a track keeps: a degree of the key and its octave; on a kit, which of its sounds (or null).
+  const rowOf = (midi, box) => {
     const kit = kitOf(voiceOf(box));
-    if (kit?.length) return kit.includes(midi) ? ROMAN[kit.indexOf(midi) % 7] + octaveMarks(Math.floor(kit.indexOf(midi) / 7)) : null;
+    if (kit?.length) return kit.includes(midi) ? {sound: kit.indexOf(midi) + 1} : null;
     const above = midi - 60 - NUMBER_ROW[keyOf(box)][0][0];
-    return DEGREES[keyOf(box)][((above % 12) + 12) % 12] + octaveMarks(Math.floor(above / 12));
+    return {degree: DEGREES[keyOf(box)][((above % 12) + 12) % 12], octave: Math.floor(above / 12)};
   };
-  // 👀 The same text as it sounds in this key, shown under the track and never kept: note names for a pitched track, chord
-  // names for a chord track, the kit's own sounds for a kit (which the key does not move).
-  const soundsOf = box => {
-    const voice = voiceOf(box), kit = kitOf(voice), chords = box.querySelector("[data-track-chords]").checked;
-    const scale = NUMBER_ROW[keyOf(box)]?.[0], named = kit?.length ? kitNames(voice) : null;
+  // 👀 What a row sounds in this key, shown as its chip's title and never kept: a note name, a chord name, a kit's sound.
+  const heard = (note, box) => {
+    const voice = voiceOf(box), key = keyOf(box), scale = NUMBER_ROW[key]?.[0];
+    if ("sound" in note) return note.sound === null ? words.song_rest : `${words.song_kit} ${note.sound}: ${kitNames(voice)[note.sound - 1] ?? "?"}`;
+    if (note.degree == null) return words.song_rest;
     const above = (mark, roman) => scale && ROMAN.includes(roman.toUpperCase())
-      ? scale[ROMAN.indexOf(roman.toUpperCase())] + ({"♭": -1, b: -1, "♯": 1, "#": 1}[mark] ?? 0) : null;
-    const sharp = /^(G|D|A|E|B|Em|Bm|F♯m|C♯m|G♯m)$/.test(keyOf(box));       // 👀 shown with the key's own accidentals
+      ? scale[ROMAN.indexOf(roman.toUpperCase())] + ({"♭": -1, "♯": 1}[mark] ?? 0) : null;
+    const sharp = /^(G|D|A|E|B|Em|Bm|F♯m|C♯m|G♯m)$/.test(key);              // shown with the key's own accidentals
     const pitch = semitones => sharp ? SHARP_NAMES[((semitones % 12) + 12) % 12].replace("#", "♯") : PITCHES[((semitones % 12) + 12) % 12];
-    const read = token => {
-      const match = /^([♭b♯#]?)([IViv]+)('+|,+)?(.*)$/u.exec(token), at = match && above(match[1], match[2]);
-      if (at == null) return token;
-      const up = (match[3] ?? "").length * (match[3]?.startsWith(",") ? -1 : 1);
-      if (named) return (named[ROMAN.indexOf(match[2].toUpperCase()) + 7 * up] ?? "?") + match[4];
-      if (!chords) return pitch(at) + (4 + Math.floor(at / 12) + up + octaveOf(box)) + match[4];
-      const ending = /^[^\/♬♪♩🎵🎶]*/u.exec(match[4])[0];                    // SSIS: a lower-case degree is minor where the ending leaves the third open
-      const minor = match[2] === match[2].toLowerCase() && ["", "6", "7", "add9", "add11"].includes(ending);
-      return pitch(at) + (minor ? "m" : "") + match[4].replace(/\/([♭b♯#]?)([IViv]+)/u,
-        (all, mark, roman) => above(mark, roman) == null ? all : "/" + pitch(above(mark, roman)));
-    };
-    const lines = box.querySelector("[data-track-text]").value.split("\n").filter(line => line.trim()).map(line => {
-      const cut = line.indexOf("=") + 1;                                      // a part's "name =" stays
-      return line.slice(0, cut) + line.slice(cut).replace(/[^\s()]+/g, read);
-    });
-    return lines.length ? (named ? words.song_kit : kit ? words.song_one_shot : sampleForTrack(box.dataset.trackId) ? "🎙" : "🎼") + " " + lines.join(" ┃ ") : "";
+    const match = /^([♭♯]?)([IViv]+)(.*)$/u.exec(note.degree), at = match && above(match[1], match[2]);
+    if (at == null) return note.degree;
+    const moved = (note.octave ?? 0) + octaveOf(box), octave = 4 + Math.floor(at / 12) + moved;   // a chord says only how many octaves it was moved
+    if (!box.querySelector("[data-track-chords]").checked) return pitch(at) + octave;
+    const ending = /^[^\/]*/u.exec(match[3])[0];                             // SSIS: a lower-case degree is minor where the ending leaves the third open
+    const minor = match[2] === match[2].toLowerCase() && ["", "6", "7", "add9", "add11"].includes(ending);
+    return pitch(at) + (minor ? "m" : "") + match[3].replace(/\/([♭♯]?)([IViv]+)/u,
+      (all, mark, roman) => above(mark, roman) == null ? all : "/" + pitch(above(mark, roman))) + (moved ? ` (${moved > 0 ? "+" : "−"}${Math.abs(moved)})` : "");
   };
-  const showSounds = () => {
-    for (const box of trackBoxes()) {
-      box.querySelector("[data-track-sounds]").textContent = soundsOf(box);
-      box.querySelector("[data-track-octave]").disabled = Boolean(kitOf(voiceOf(box))?.length);
-    }
+  // 🎼 A track's notes as chips, drawn from its rows: the degree (a kit: 🥁 and which sound; a rest: ⏸), a small octave
+  // number when it is not 0, and the note value as its mark. A chip chosen (aria-pressed) is the one ⌫ takes.
+  const markOf = note => ($("song-unit").querySelector(`[data-value="${note.value}"]`)?.value ?? "") + "·".repeat(note.dots ?? 0);
+  const drawNotes = box => {
+    const state = scoreOf(box), part = state.parts[state.at = Math.min(state.at, state.parts.length - 1)];
+    const select = box.querySelector("[data-track-part]");
+    select.replaceChildren(...state.parts.map((each, index) => new Option(each.name || "—", String(index))));
+    select.value = String(state.at);
+    select.hidden = state.parts.length < 2;
+    box.querySelector("[data-part-name]").value = part.name;
+    box.querySelector("[data-track-octave]").disabled = Boolean(kitOf(voiceOf(box))?.length);   // 🥁 a kit has no octaves
+    if (state.picked !== null && state.picked >= part.notes.length) state.picked = null;
+    box.querySelector("[data-track-notes]").replaceChildren(...part.notes.map((note, index) => {
+      const chip = Object.assign(document.createElement("button"), {type: "button", className: "listen-note", title: heard(note, box)});
+      chip.dataset.noteIndex = index;
+      chip.setAttribute("aria-pressed", String(state.picked === index));
+      chip.append("sound" in note ? (note.sound === null ? "⏸" : "🥁" + note.sound) : note.degree ?? "⏸");
+      if (note.octave) chip.append(Object.assign(document.createElement("sup"), {textContent: (note.octave > 0 ? "+" : "−") + Math.abs(note.octave)}));
+      chip.append(markOf(note));
+      return chip;
+    }));
   };
-  onVoices = showSounds;
-  // ✍️ A token at the end of the track last touched, with the chosen note value; nothing to add takes its last token off.
-  const stamp = token => {
-    const lines = stamped.value.split("\n"), tokens = lines.pop().split(/[ \t]+/).filter(Boolean);
-    if (token) tokens.push(token + ($("song-unit").value === "♪" ? "" : $("song-unit").value));   // an eighth needs no mark
-    else if (tokens.at(-1) !== "=") tokens.pop();            // a part keeps its "name ="
-    stamped.value = [...lines, tokens.join(" ")].join("\n");
-    stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
+  const drawAll = () => trackBoxes().forEach(drawNotes);
+  onVoices = drawAll;
+  const edited = box => { drawNotes(box); keepDraft(); };
+  // ✍️ A row at the end of the current track's part, with the chosen note value; ⌫ takes the chosen chip, else the last.
+  const add = row => {
+    const state = scoreOf(current), notes = state.parts[state.at].notes;
+    if (notes.length >= 256) return $("song-status").textContent = words.song_notes_full;
+    notes.push({...row, value: Number($("song-unit").selectedOptions[0].dataset.value)});
+    state.picked = null;
+    edited(current);
   };
-  // 🎹 A pitch sounds on the track's voice and, while ✍️ 入力 is on, is stamped as the degree it is in the key (a kit: as the
-  // sound it is in the kit). The answer is that degree, or null where a kit has no such sound.
+  const erase = () => {
+    const state = scoreOf(current), notes = state.parts[state.at].notes;
+    notes.splice(state.picked ?? notes.length - 1, 1);
+    state.picked = null;
+    edited(current);
+  };
+  const rest = () => add(kitOf(voiceOf(current))?.length ? {sound: null} : {degree: null, octave: 0});
+  const chord = degree => current.querySelector("[data-track-chords]").checked ? degree + $("song-ending").value : degree;   // 🎹 a chord track takes the chosen ending
+  // 🎹 A pitch sounds on the track's voice and, while ✍️ 入力 is on, is added as the row it is in the key (a kit: as the
+  // sound it is in the kit). The answer is that row, or null where a kit has no such sound.
   const enter = midi => {
-    const box = stamped?.closest("[data-song-track]");
+    const box = current;
     playKey(PITCHES[midi % 12], Math.floor(midi / 12) - 1, 12 * octaveOf(box), voiceOf(box) || "triangle");
-    const degree = degreeOf(midi, box);
-    if (degree === null) $("song-status").textContent = words.song_kit_none;
-    else if ($("song-key-stamp").checked) stamp(degree);
-    return degree;
+    const row = rowOf(midi, box);
+    if (row === null) $("song-status").textContent = words.song_kit_none;
+    else if ($("song-key-stamp").checked) add("degree" in row ? {...row, degree: chord(row.degree)} : row);
+    return row;
   };
-  // 🎹 A key (button) in the chosen octave; a degree button as it is on a chord track, else a single note (upper case) with
-  // the chosen octave as its marks (4 is where SSIS puts a degree); ⌫ takes the last token off.
+  // 🎹 A key (button) in the chosen octave; a degree button as it is on a chord track (lower case is a minor chord), else a
+  // single note (upper case), in the chosen octave (4 is where SSIS puts a degree); on a kit, that sound; ⌫ takes a note off.
   const press = key => {
-    const box = stamped?.closest("[data-song-track]"), octave = Number($("song-octave").value);
+    const octave = Number($("song-octave").value), token = key.dataset.token, kit = kitOf(voiceOf(current));
     if (key.dataset.note) return enter(12 * (octave + 1) + SEMITONES[key.dataset.note]);
-    const token = key.dataset.token;
-    if (!token || token === "null" || box.querySelector("[data-track-chords]").checked) return stamp(token);
-    stamp(token.toUpperCase() + (kitOf(voiceOf(box))?.length ? "" : octaveMarks(octave - 4)));
+    if (!token) return erase();
+    if (token === "null") return rest();
+    if (kit?.length) return add({sound: ROMAN.indexOf(token.toUpperCase()) + 1});
+    add({degree: current.querySelector("[data-track-chords]").checked ? chord(token) : token.toUpperCase(), octave: octave - 4});
   };
   $("song-keys").addEventListener("click", ({target}) => {
     const key = target.closest("button");
@@ -1603,13 +1636,76 @@ if (editor) {
   });
   // 🗂️ The keypad is folded away until notes are being entered: ✍️ 入力 opens it (and folds it again), as its summary does.
   $("song-key-stamp").addEventListener("change", ({target}) => { $("song-keys-fold").open = target.checked; });
+  // 🎼 A track's chips and parts: a chip tapped is chosen (again: let go); a part is shown, named, added, taken away.
+  const partName = box => {                                    // a name the song's order uses and this track has not, else the next number
+    const used = new Set(scoreOf(box).parts.map(part => part.name));
+    const free = $("song-order").value.split(/[\s()*0-9]+/).find(name => name && !used.has(name));
+    for (let n = used.size + 1; ; n++) if (free || !used.has("P" + n)) return free ?? "P" + n;
+  };
+  editor.querySelector("[data-song-tracks]").addEventListener("click", ({target}) => {
+    const box = target.closest("[data-song-track]"), chip = target.closest("[data-note-index]");
+    if (!box) return;
+    const state = scoreOf(box);
+    if (chip) {
+      state.picked = state.picked === Number(chip.dataset.noteIndex) ? null : Number(chip.dataset.noteIndex);
+      drawNotes(box);
+    } else if (target.closest("[data-part-add]")) {
+      if (!state.parts[state.at].name) state.parts[state.at].name = partName(box);   // the notes so far become the first part
+      state.at = state.parts.push({name: partName(box), notes: []}) - 1;
+      state.picked = null;
+      edited(box);
+    } else if (target.closest("[data-part-remove]")) {
+      state.parts.splice(state.at, 1);
+      if (!state.parts.length) state.parts.push({name: "", notes: []});
+      state.at = Math.max(0, state.at - 1);
+      state.picked = null;
+      edited(box);
+    }
+  });
+  editor.querySelector("[data-song-tracks]").addEventListener("change", ({target}) => {
+    const box = target.closest("[data-song-track]"), state = box && scoreOf(box);
+    if (target.matches("[data-track-part]")) {
+      state.at = Number(target.value);
+      state.picked = null;
+      drawNotes(box);
+    } else if (target.matches("[data-part-name]")) {
+      const name = target.value.replace(/[\s=()]+/g, "");
+      if ((!name && state.parts.length > 1) || state.parts.some((part, index) => index !== state.at && part.name === name))
+        $("song-status").textContent = words.song_part_taken;
+      else state.parts[state.at].name = name;
+      edited(box);
+    } else if (target.matches("[data-track-voice]")) {
+      // 🥁 a kit keeps which sound, a pitched voice a degree: on a change between them the rows are read the other way
+      // (degree n ↔ the n-th sound); what has no counterpart is left out, and said
+      const kit = kitOf(target.value);
+      let lost = 0;
+      for (const part of state.parts) part.notes = part.notes.flatMap(note => {
+        const {value, dots = 0} = note, counted = "sound" in note;
+        if (Boolean(kit?.length) === counted) return !counted || note.sound === null || note.sound <= kit.length ? [note] : (lost++, []);
+        if (counted) return [note.sound === null ? {degree: null, octave: 0, value, dots}
+          : {degree: ROMAN[(note.sound - 1) % 7], octave: Math.floor((note.sound - 1) / 7), value, dots}];
+        const sound = note.degree === null ? null : ROMAN.indexOf(note.degree) + 7 * note.octave + 1;
+        return sound === null || (ROMAN.includes(note.degree) && sound >= 1 && sound <= kit.length) ? [{sound, value, dots}] : (lost++, []);
+      });
+      if (lost) $("song-status").textContent = word("song_notes_lost", {count: lost});
+      edited(box);
+    }
+  });
+  // 🎚 A semitone down or up: the key's neighbour of the same kind (C → D♭). The rows stay; what they sound follows the key.
+  for (const [id, way] of [["song-key-down", 0], ["song-key-up", 1]]) $(id).addEventListener("click", () => {
+    const select = $("song-key"), next = KEY_STEPS[select.value]?.[way];
+    if (!next) return;
+    select.value = next;
+    for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, {bubbles: true}));
+    $("song-status").textContent = word("song_key_now", {key: next});
+  });
   // ⌨️ A digit of the number row as a MIDI number: the key's scale from the chosen octave (⇧ a semitone lower); on a kit,
   // the kit's sounds in order, whatever the key and the octave.
   const digitOf = (code, flat) => {
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(code)?.[1];
     if (!digit) return undefined;
     if (digit === "0") return {token: "null"};
-    const box = stamped?.closest("[data-song-track]"), kit = kitOf(voiceOf(box));
+    const box = current, kit = kitOf(voiceOf(box));
     const above = NUMBER_ROW[keyOf(box)]?.[flat ? 1 : 0][digit - 1];
     const midi = kit?.length ? (flat ? undefined : kit[digit - 1]) : above === undefined ? undefined : (Number($("song-octave").value) + 1) * 12 + above;
     return midi === undefined ? undefined : {midi, label: (flat ? "♭" : "") + digit,
@@ -1682,6 +1778,7 @@ if (editor) {
       if (step(...arrow)) $("song-status").textContent = arrow[2] ? word("song_key_now", {key: $("song-key").value}) : word("song_octave_now", {octave: $("song-octave").value});
       return;
     }
+    if (event.code === "Backspace" || event.code === "Delete") { event.preventDefault(); erase(); return; }   // ⌫ the chosen chip, else the last
     const digit = digitOf(event.code, event.shiftKey);
     if (!digit) return;
     event.preventDefault();
@@ -1690,8 +1787,8 @@ if (editor) {
     btn.classList.add("is-active");
     held.set(event.code, btn);
     if (digit.token) { press(btn); $("song-status").textContent = "⏸ 0 → null"; return; }
-    const degree = enter(digit.midi);
-    if (degree !== null) $("song-status").textContent = `🎵 ${digit.label} → ${degree}（${digit.sound}）`;
+    const row = enter(digit.midi);
+    if (row !== null) $("song-status").textContent = `🎵 ${digit.label} → ${"sound" in row ? "🥁" + row.sound : row.degree + (row.octave ? (row.octave > 0 ? " +" : " −") + Math.abs(row.octave) : "")}（${digit.sound}）`;
   });
   document.addEventListener("keyup", event => {
     held.get(event.code)?.classList.remove("is-active");
@@ -1706,7 +1803,10 @@ if (editor) {
     try {
       report("⏳ 🐍");
       const written = await song(false);
-      const parts = tracks().map(track => ({...track, transpose: 12 * track.octave, notes: written.find(row => row.name === track.name)?.notes ?? []}));
+      const parts = tracks().map(({id, name, voice, octave, chords, loop}) => {   // its rows travel as TOON beside the notes
+        const {notes = [], text = ""} = written.find(row => row.id === id) ?? {};
+        return {name, voice, chords, loop, transpose: 12 * octave, notes, text};
+      });
       const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
@@ -1727,9 +1827,7 @@ if (editor) {
       report("⏳ 🐍");
       const read = await python("ironlib.music_xml", "read_score", await file.text());
       await voicesLoaded;
-      const score = await python("song_toon", "degrees", {...read, tracks: read.tracks.map(({notes, ...track}) => ({...track,
-        text: track.text ?? notes.map(({note, value}) =>   // a file without the typed text: its notes, each with its note value
-          (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`)?.value ?? "")).join(" ")}))}, kits());
+      const score = await python("song_toon", "degrees", read, kits());   // its rows if the file keeps them, else its notes, as degrees
       if (mine !== turn) return;
       applyScore(score, {looks: false});
       keepDraft();
@@ -1771,14 +1869,15 @@ if (editor) {
         + lost.map(track => " " + word("song_sample_missing", {name: track.name, voice: track.voice})).join(""));
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
+  trackBoxes().forEach((box, index) => setScore(box, SONG.tracks[index]));   // 🎚 the manuscript's song, as rows
   // 📝 Last visit's draft, if this browser kept one (a broken one is let go); then every edit keeps the song again.
   try {
     const draft = JSON.parse(readDraft() ?? "null");
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
       applyScore(draft);
-      // 📥 a draft from before degrees (its tracks carry "transpose"): through the same door as an opened file, once,
-      // unless the song was touched while Python was starting (then each field is read when it is left, or on ▶)
-      if (draft.tracks.some(track => track && Object.hasOwn(track, "transpose"))) {
+      // 📥 a draft from before rows (its tracks carry "text" and "transpose"): through the same door as an opened file,
+      // once, unless the song was touched while Python was starting
+      if (draft.tracks.some(track => track && (Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")))) {
         const before = JSON.stringify(scoreDocument());
         voicesLoaded.then(() => python("song_toon", "degrees", draft, kits())).then(score => {
           if (JSON.stringify(scoreDocument()) !== before) return;
@@ -1793,10 +1892,10 @@ if (editor) {
   appearancePanel?.refreshOptions();
   syncChannels();
   fillPadSelect();
-  showSounds();
+  drawAll();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
-    showSounds();
+    if (target.id === "song-key" || target.matches("[data-track-octave], [data-track-chords]")) drawAll();   // 👀 the chips' titles follow the key
   });
 }
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SOURCES", json.dumps(list(sources))).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
