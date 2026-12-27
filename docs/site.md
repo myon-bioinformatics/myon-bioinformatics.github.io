@@ -210,14 +210,14 @@ tools[22]{id,in,title,text,text_en,from}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
-  simulation,"",🪄 シミュレーション工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live.",FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
+  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,"Match a fresh random shape or a pattern from pixel pictures.",PySaiyanWeBoo
+  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
@@ -233,7 +233,7 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   worlds,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   chat,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   motion,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
-  simulation,Simulation studio,Atelier de simulation,Taller de simulación,Estúdio de simulação,استوديو المحاكاة,模拟工坊,Студия симуляции,Studio simulasi,Simulationsstudio,Studio ya uigaji
+  simulation,Estimate and change studio,"Atelier d'estimation et d'évolution",Taller de estimación y evolución,Estúdio de estimativa e evolução,استوديو التقدير والتطور,估算与变化工坊,Студия оценок и динамики,Studio estimasi dan perubahan,Studio für Schätzung und Verlauf,Studio ya makadirio na mabadiliko
   listen-compose,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
@@ -5588,7 +5588,7 @@ frames:
           luma,angles
 ```
 
-分野から解説を選ぶ形は、絵でなく本物の `filter` で置けます。分野を1つ選ぶと、その分野の行だけが残ります（`one: true`）。行を押すと、その文書がこの画面で開きます。実験の計算は [🪄 シミュレーション工房](#simulation)、鍵盤で音を鳴らすのは [🎵 音楽工房](#listen-compose) です。
+分野から解説を選ぶ形は、絵でなく本物の `filter` で置けます。分野を1つ選ぶと、その分野の行だけが残ります（`one: true`）。行を押すと、その文書がこの画面で開きます。実験の計算は [🪄 推定・推移工房](#simulation)、鍵盤で音を鳴らすのは [🎵 音楽工房](#listen-compose) です。
 
 ```toon
 blocks[1]:
@@ -11343,7 +11343,7 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 シミュレーション工房は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（`kind: ffss` なら、ノートの回路をすべて並べます）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
 
 ````markdown
 ```toon
@@ -12325,31 +12325,33 @@ blocks[1]:
 
 ---
 
-# 🪄 シミュレーション工房
+# 🪄 推定・推移工房
 
 ```toon
 app: simulation
 layout[2]: conditions,observation
-design[3]{id,label,labels,regions,pocket-space,pocket-card}:
+design[3]{id,label,labels,regions,"pocket-space","pocket-card"}:
   iconic,A · 標準アイコン・条件先,iconic,"",8px,16rem
   textual,B · テキスト・観測先,words,observation conditions,14px,16rem
   compact,C · 操作卓（数値・並列表示）,words,"",8px,16rem
 words:
-  lead: 分野と実験を選び、条件を変えて ▶️ を押し、下のつまみで時刻を送ってください。解説ノートには実行済みのグラフもあります。クイズは同じ一覧の末尾にあります。
+  lead: 分野と題材を選び、⚙️ のつまみを動かしてください。図と計算（式・途中の値・結果）が一緒に変わり、前の結果は点線で残ります。
   categories: 分野を選択
-  experiments: 実験・解説
-  conditions: ⚙️ 実験条件・パラメータ
-  observation: 📊 観測結果
-  run: ▶️ 計算
+  experiments: 題材・解説
+  conditions: ⚙️ 条件
+  observation: 📊 図（推移）
+  calculation: 🧮 計算（推定）
   running: 計算中…
+  booting: 🐍 計算の準備をしています（はじめの1回だけ、数秒から十数秒）…
   done: ✅ 計算しました。
   unavailable: ⚠️ この端末では計算または描画を始められません。
-  time: ⏱️ 時刻
+  reset: ↩️ はじめの条件
+  csv: 💾 CSV
   gif: 💾 GIF
   play: 🔊 鳴らす
+  before: 👣 前の結果を点線で残す
   quiz: 📝 クイズ
-  quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
-  quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
+  quiz_lead: 図と計算を見たあと、ここで確認問題を解けます。🪄 を押すと、問題の条件を入れた題材が開きます。
   ising_open: 🧲 統計物理・1次元イジング鎖（記録済み例題）
   ising_help: 物理量と単位を持つ現象の表示です。原本の物理値・試行記録を再計算せず、既存部品で描画します。
   ising_premise: "前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J、シード {seed}、{steps} 試行。"
@@ -12370,45 +12372,15 @@ categories:
   systems: 🧠 情報・流れ
   probability: 🎲 確率・統計
   study: 📚 資格・学習
-sims[5]{id,title}:
-  heat,🌡️ 金属板の熱拡散
-  orbit,🪐 三体の軌道
-  brown,🎲 ブラウン運動
-  forest,🌲🔥 森林火災セルオートマトン
-  beat,🔊 うなり
-params[26]{sim,name,label,value,min,max,step}:
-  heat,n,🔲 格子数,32,16,64,8
-  heat,alpha,💧 拡散数,0.2,0.01,0.25,0.01
-  heat,hot,🔥 初期温度(℃),100,10,1000,10
-  heat,frames,🎞️ コマ数,60,10,120,10
-  heat,substeps,⏩ 刻み/コマ,4,1,16,1
-  orbit,mass3,⭐ 星3の質量,1,0.1,3,0.1
-  orbit,speed,🚀 初速倍率,1,0.5,1.5,0.05
-  orbit,tilt,📐 傾き(°),10,0,45,5
-  orbit,frames,🎞️ コマ数,120,10,120,10
-  orbit,substeps,🐸 刻み/コマ,40,1,100,1
-  brown,particles,🟣 粒の数,300,10,2000,10
-  brown,D,🌡️ 拡散係数,1,0.01,10,0.01
-  brown,dt,⏱️ 刻みdt,0.05,0.001,1,0.001
-  brown,frames,🎞️ コマ数,60,10,120,10
-  brown,seed,🌱 シード,11,1,9999,1
-  forest,size,📐 一辺(マス),96,32,128,8
-  forest,density,🌲 木の密度,0.6,0.1,1,0.05
-  forest,grow,🌱 成長率,0.01,0,0.1,0.005
-  forest,lightning,⚡ 落雷率,0.0001,0,0.01,0.0001
-  forest,seed,🎲 シード,7,1,9999,1
-  forest,frames,🎞️ コマ数,80,10,120,10
-  beat,f1,🎵 音1(Hz),440,100,2000,1
-  beat,f2,🎶 音2(Hz),444,100,2000,1
-  beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
-  beat,window,🪟 窓(秒),0.5,0.05,2,0.05
-  beat,frames,🎞️ コマ数,40,10,120,10
-library[30]{case,category,note}:
-  heat,physics,熱が広がって縁から逃げる様子を色で見る
+library[56]{case,category,note}:
+  heat,physics,熱が広がって縁から逃げる様子を色で見て、冷める速さを式で見積もる
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
-  beat,physics,2つの音の差で音量がふくらむうなりを聞いて見る
-  circuit-1,physics,崩壊の系列で、途中の核種が増えて減るのを見る
-  circuit-2,physics,壁と窓を通る熱で、寒い部屋の温まり方を見る
+  beat,physics,2つの音の差で音量がふくらむうなりを、聞いて数えて確かめる
+  resonance,physics,押す速さを変えて、ゆれが急に大きくなる所を探す
+  double-pendulum,physics,はじめの角度を少し変えるだけで、先の動きが変わるのを比べる
+  decay-chain,physics,親の核種から生まれる娘の核種が、いつ最も多くなるかを当てる
+  two-rooms,physics,壁と窓を通る熱で、寒い部屋がいつ最も暖まるかを見る
+  rocket,physics,燃料の割合と噴射の速さから、燃え尽きた時の速さを見積もる
   stacked-spring,physics,重ねた2物体が自然長で離れる条件を確かめる
   semicircular-rail,physics,2通りの水平投射の飛距離の比を比べる
   inverted-pendulum,physics,台車の加速だけで棒を立てて止める条件を見る
@@ -12417,17 +12389,40 @@ library[30]{case,category,note}:
   ac-transmission,physics,電圧を上げると送電の損失が減る理由が分かる
   thin-lens-imaging,physics,物体距離と焦点距離から実像・虚像と倍率の符号を確かめる
   bernoulli-streamline,physics,同じ高さの理想流線で速度と静圧の関係を確かめる
+  titration,chemistry,pH が急に変わる所と、式で求めた当量点が重なるのを見る
+  reversible,chemistry,進む速さと戻る速さから、落ち着く濃度を見積もる
+  brusselator,chemistry,条件がしきい値を超えると、濃度がひとりでに振動し始める
+  buffer-ph,chemistry,弱酸と塩の比から pH を読み、入れる塩の量を決める
   daniell-cell,chemistry,素焼き板の役割をイオンの保存で追う
   arrhenius-ramp,chemistry,温度による速度定数の変化と一次反応の保存量を読む
-  circuit-0,health,飲み薬の吸収と排泄で、血中の量の山を見る
+  oral-dose,health,薬が血の中で増えて減る様子と、最高濃度の時刻を式で当てる
+  half-life,health,2回の濃度から半減期を求め、知りたい時刻の濃度を読む
+  enzyme,health,基質がへるにつれ、速さが頭打ちから比例に変わるのを見る
+  epidemic,health,1人が何人にうつすかから、流行の山の高さと時期を見る
+  neuron,health,流す電流から、1秒に何回発火するかを見積もる
+  creatinine-clearance,health,年齢・体重・血液の値から、腎臓の働きの目安を計算する
   nephron-filtration,health,ろ過・再吸収・排出と流路の遅れを追う
-  forest,earth,燃え広がりと森の再生がくり返す波をセルで見る
-  circuit-3,earth,大気・表層の海・深海の炭素の行き来を見る
+  forest,earth,木の密度を変えて、火が端まで届く境目を探す
+  predator-prey,earth,えさと捕食者が、ずれた波でくり返すのを見る
+  carbon,earth,大気に出した炭素が、海へ移って残る割合の変化を見る
+  planet-temperature,earth,太陽の光・雲の白さ・温室効果から、地表の温度を見積もる
+  altitude,earth,標高を入れて、気圧と気温がどれだけ下がるかを読む
+  radiocarbon,earth,残った割合と測定の誤差から、年代とその幅を出す
   fluidized-filter,earth,流動性ろ材とロールろ材のろ過を比べる
+  queue,systems,入る量が処理を超えたとき、いつ満杯になってあふれるかを見る
   bottleneck-queue,systems,上限を超えた分が滞留し、総量が保存されるのを見る
   first-order-relaxation,systems,時定数 τ で、放電などの減り方の速さを比べる
-  brown,probability,散らばる粒の MSD が 4Dt の直線に乗るか確かめる
-  circuit-4,study,槽と弁の回路を TOON で書く手順が分かる
+  brown,probability,粒の散らばりから拡散係数を推定し、本当の値と比べる
+  selection,probability,わずかな有利さが、何世代で集団に広まるかを見る
+  dilution,study,うすめる前後で変わらない量から、できる濃度を出す
+  drip-rate,study,入れる量と時間から、1分の滴下数を出す
+  oxygen-cylinder,study,残圧と流量から、あと何分もつかを見積もる
+  bmi,study,身長と体重から BMI を出し、標準体重との差を見る
+  nursery-staff,study,子どもの年齢と人数から、必要な保育士を数える
+  catch-up,study,先に出た人に、いつどこで追いつくかを図の交点で見る
+  salt-water,study,2つの食塩水を混ぜた濃さが、間のどこになるかを見る
+  interest,study,同じ利率でも、年数がたつと差が開くのを見る
+  how-to-write,study,図と計算の題材を TOON で書く手順が分かる
   pharmacist-exam-formulas,study,薬剤師国家試験の頻出の式を数式で読む（学習用）
   nursing-exam-formulas,study,看護師国家試験の頻出の式を数式で読む（学習用）
   care-worker-exam-formulas,study,介護福祉士試験の頻出の式を数式で読む（学習用）
@@ -12436,256 +12431,1534 @@ library[30]{case,category,note}:
   pharmacist-exam-quiz,study,解いて理解を確かめ、関連する解説へ移れる
 ```
 
-## 🫙 槽と🚰 弁の回路
+## 🌡️ 金属板の熱拡散
 
-ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。1ステップずつ送るため、槽が3つの回路は連続の微分方程式の解から少しずれます（最も大きい「今の海」のステップ40で約9%）。
-
-| 分野 | 🫙 槽 | 🚰 弁 | 👀 見るもの |
-| --- | --- | --- | --- |
-| 💊 薬 | 腸・血液・排泄 | 吸収・排泄 | 血中の量 |
-| ☢️ 原子核 | 核種A・核種B・安定核種 | 崩壊 | 核種Bの量 |
-| 🌡️ 熱 | 暖かい部屋・寒い部屋・外気 | 壁・窓 | 寒い部屋の熱 |
-| 🌍 地球 | 大気・表層の海・深海 | 溶け込み・沈み込み | 大気の炭素 |
-
-## 💊 飲み薬が血の中で増えて減る
-
-飲んだ薬は腸から血へ吸収され、腎臓から出ていきます。吸収が速いと山は高く早く、遅いと低く長く続きます。出口が細いと、同じ量でも血の中に長く残ります。
-
-初期量 100（モデル量）はすべて腸に置き、血液と排泄は 0（モデル量）から始めます。吸収の時定数 2・排泄の時定数 6（モデル進行座標）を基準に、各条件で弁の開きだけを変えます。ステップ2・6・12で血中量を比べると、吸収が遅い条件と排泄が遅い条件の違いを追えます。服薬量の判断には使えません。
+まん中だけ熱い 32 cm 角の金属板です。縁は 0 ℃ に保ちます。熱は濃い所から薄い所へ広がり、縁から逃げます。残りの熱は、時間がたつと時定数 τ の指数でへります。
 
 ```toon
-ffss:
-  quantity: volume
-  unit: 薬の量（モデル量）
-  observe: blood
-  checkpoints[3]: 2,6,12
-  node_labels:
-    gut: 腸
-    blood: 血液
-    urine: 排泄
-  circuit:
-    dt: 1
-    t_end: 24
-    tanks[3]{name,area,volume}:
-      gut,1,100
-      blood,1,0
-      urine,1,0
-    links[2]{law,src,dst,tau,delay}:
-      valve,gut,blood,2,0
-      valve,blood,urine,6,0
-  cases[3]:
-    - label: 速く溶ける錠剤
-      openings[2]: 1,1
-    - label: ゆっくり溶ける錠剤
-      openings[2]: 0.3,1
-    - label: 出口が半分
-      openings[2]: 1,0.5
+"∂T/∂t" = D*("∂²T/∂x²" + "∂²T/∂y²")
 ```
 
-## ☢️ 放射性崩壊の系列（核種A → 核種B → 安定核種）
-
-放射性核種Aは崩壊して核種Bとなり、Bも崩壊して安定核種となります。Aの半減期がBより長い条件では、十分に進むとBの減少がAに追随します。Bの半減期を長くするとBがたまり、山の位置も変わります。化学の逐次反応 A → B → C も、同じ回路で表せます。
-
-A=100、B=0、安定核種=0（どれもモデル量）から出発し、基準の時定数は両方 4（モデル進行座標）です。ステップ4・12・24でBを比べてください。Bの量だけでは崩壊した総量は分からないので、「状態と移送」で安定核種も確認します。
-
 ```toon
-ffss:
-  quantity: volume
-  unit: 原子の数（モデル量）
-  observe: daughter
-  checkpoints[3]: 4,12,24
-  node_labels:
-    parent: 核種A
-    daughter: 核種B
-    stable: 安定核種
-  circuit:
-    dt: 1
-    t_end: 30
-    tanks[3]{name,area,volume}:
-      parent,1,100
-      daughter,1,0
-      stable,1,0
-    links[2]{law,src,dst,tau,delay}:
-      valve,parent,daughter,4,0
-      valve,daughter,stable,4,0
-  cases[3]:
-    - label: AとBの半減期が同じ
-      openings[2]: 1,1
-    - label: Aの半減期が長い（過渡平衡）
-      openings[2]: 0.25,1
-    - label: Bの半減期が長い
-      openings[2]: 1,0.25
+τ = L^2/(2*π^2*D)
 ```
 
-## 🌡️ 2つの部屋の熱
-
-暖かい部屋の熱は壁を通って寒い部屋へ、寒い部屋からも同じように戻ります。行き来がつり合うと2つの部屋は同じ温度になります。窓が開いていると、熱は外へ逃げ続けます。
-
-横軸は暖かい部屋、縦軸は寒い部屋の熱量です。右下の (100 kJ, 0 kJ) から左へたどってください。窓を閉めたままなら、2つの値の和は常に 100 kJ です。窓を開けると、この直線からどちらに外れるでしょうか。「モデル進行座標」の図では、壁の厚さによる移動の速さの違いも見えます。
-
-初期状態と刻み幅を揃え、ステップ4・12・24で寒い部屋の熱量を比べます。窓を開けた条件で室内の熱が減っても、回路上では外気の槽へ移っています。室内2槽の和と、外気も含めた全体の誤差を区別します。
-
 ```toon
-ffss:
-  quantity: volume
-  label: 寒い部屋の熱量
-  unit: kJ
-  observe: cold
-  checkpoints[3]: 4,12,24
+estimate:
+  id: heat
+  model: heat_plate_sim.simulate_heat_plate
+  args:
+    duration_s: =t
+    diffusivity_cm2_per_s: =D
+    hot_c: =T0
+    sample_count: 41
   x:
-    quantity: volume
-    observe: warm
-    label: 暖かい部屋の熱量
-    unit: kJ
-  node_labels:
-    warm: 暖かい部屋
-    cold: 寒い部屋
-    outside: 外気
-  circuit:
-    dt: 1
-    t_end: 24
-    tanks[3]{name,area,volume}:
-      warm,1,100
-      cold,1,0
-      outside,1,0
-    links[3]{law,src,dst,tau,delay}:
-      valve,warm,cold,4,0
-      valve,cold,warm,4,0
-      valve,cold,outside,4,0
-  cases[3]:
-    - label: 窓を閉める
-      openings[3]: 1,1,0
-    - label: 窓を少し開ける
-      openings[3]: 1,1,0.5
-    - label: 壁が厚い
-      openings[3]: 0.3,0.3,0
+    key: time_s
+    label: 時間
+    unit: s
+  params[3]{name,label,unit,value,min,max,step}:
+    D,💧 熱拡散率,cm²/s,1.1,0.2,1.7,0.1
+    T0,🔥 はじめの温度,℃,100,10,1000,10
+    t,⏱️ 見る時間,s,120,30,300,10
+  lines[3]{key,label,unit}:
+    peak_c,最高温度,℃
+    mean_c,平均温度,℃
+    kept_percent,板に残る熱,%
+  y: 温度
+  values[5]{name,label,formula,unit}:
+    L,板の一辺,"32",cm
+    広がり,熱が届く距離の目安,sqrt(4*D*t),cm
+    τ,冷める時定数（式）,L**2/(2*pi**2*D),s
+    τ_図,冷める時定数（図の後半から推定）,"0.4*t/ln(at(kept_percent, 0.6*t)/last(kept_percent))",s
+    残り,最後に残る熱,last(kept_percent),%
+  view:
+    kind: map
+    title: 板の温度
+    label: ℃
+    across: 板の位置
+    across_unit: cm
+    side: L
+    colors[8]{at,color}:
+      0,"#D6EAF8"
+      T0*0.01,"#A7D2F0"
+      T0*0.03,"#5A9DD8"
+      T0*0.1,"#2166AC"
+      T0*0.25,"#38B8C0"
+      T0*0.5,"#FDE68A"
+      T0*0.75,"#F97316"
+      T0,"#B91C1C"
+  check:
+    label: 2つの時定数の差（見る時間が τ より長いほど小さい）
+    formula: abs(τ_図 - τ)/τ*100
+    unit: %
+```
+
+## 🪐 三体の軌道
+
+正三角形に置いた3つの星が、たがいの重力で回ります。同じ重さ・初速 1 倍なら1周の時間は下の式どおりですが、少しずれるだけで形はくずれます。長さ・質量・重力定数を 1 にそろえた単位のない量です。
+
+```toon
+ω = sqrt(G*("m₁" + "m₂" + "m₃")/L^3)
+```
+
+```toon
+estimate:
+  id: orbit
+  model: three_body_sim.simulate_three_body
+  args:
+    mass3: =m3
+    speed: =v
+    tilt_deg: =傾き
+    sample_count: 121
+  x:
+    key: t
+    label: 時間
+    unit: ""
+  params[3]{name,label,unit,value,min,max,step}:
+    m3,⭐ 星3の質量,"",1,0.1,3,0.1
+    v,🚀 初速の倍率,"",1,0.5,1.5,0.05
+    傾き,📐 速度の傾き,°,10,0,45,5
+  lines[1]{key,label,unit}:
+    closest,いちばん近い2つの距離,""
+  values[3]{name,label,formula,unit}:
+    ω,円運動の角速度（初速 1 倍のとき）,sqrt(2 + m3),""
+    周期,1周の時間（初速 1 倍のとき）,2*pi/ω,""
+    最接近,最も近づいた距離,trough(closest),""
+  view:
+    kind: paths
+    title: 軌道
+  check:
+    label: エネルギーのずれ（保存則との比較）
+    formula: result(relative_energy_error_percent)
+    unit: %
+```
+
+## 🔊 うなり
+
+高さの近い2つの音を重ねると、音量がゆっくり大小します。1秒あたりの回数は、2つの振動数の差です。
+
+```toon
+f_"うなり" = abs(f_1 - f_2)
+```
+
+```toon
+y(t) = 2*cos(π*(f_1 - f_2)*t)*cos(π*(f_1 + f_2)*t)
+```
+
+```toon
+estimate:
+  id: beat
+  model: beat_tone_sim.simulate_beat_tone
+  args:
+    f1_hz: =f1
+    f2_hz: =f2
+    duration_s: 1
+    steps: 3000
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[2]{name,label,unit,value,min,max,step}:
+    f1,🎵 音1,Hz,440,200,500,1
+    f2,🎶 音2,Hz,444,200,500,1
+  lines[2]{key,label,unit}:
+    sum,重ねた音,""
+    envelope,音量の輪郭,""
+  y: 振幅
+  values[3]{name,label,formula,unit}:
+    fb,1秒あたりのうなり,abs(f1 - f2),Hz
+    Tb,うなりの周期,1/fb,s
+    高さ,聞こえる音の高さ,(f1 + f2)/2,Hz
+  check:
+    label: 図の節を数えたうなり
+    formula: result(counted_hz)
+    unit: Hz
+  play[2]: f1,f2
+```
+
+## 🎢 ゆれの共振
+
+ばねにつないだおもりを、決まったリズムで押し続けます。押す速さが固有の速さに近いと、ゆれは大きく育ちます。抵抗が小さいほど山は鋭くなります。
+
+```toon
+m*"x″" + c*"x′" + k*x = F*cos(ω*t)
+```
+
+```toon
+A = F/sqrt((k - m*ω^2)^2 + (c*ω)^2)
+```
+
+```toon
+estimate:
+  id: resonance
+  model: damped_driven_oscillator_sim.simulate_damped_driven_oscillator
+  args:
+    duration_s: 40
+    steps: 8000
+    mass_kg: =m
+    damping_c: =c
+    spring_k: =k
+    drive_force_n: =F
+    drive_omega_rad_s: =ω
+    sample_count: 801
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[5]{name,label,unit,value,min,max,step}:
+    ω,🥁 押す速さ,rad/s,4,1,8,0.1
+    m,🏋️ おもり,kg,1,0.5,3,0.1
+    k,🌀 ばねの強さ,N/m,16,4,40,1
+    c,🛑 抵抗,kg/s,0.4,0.3,3,0.1
+    F,👉 押す力,N,2,0.5,5,0.5
+  lines[1]{key,label,unit}:
+    x_m,おもりの位置,m
+  values[4]{name,label,formula,unit}:
+    ω0,固有の速さ,sqrt(k/m),rad/s
+    Q,山の鋭さ,m*ω0/c,""
+    A,落ち着いたあとの振幅（式）,F/sqrt((k - m*ω**2)**2 + (c*ω)**2),m
+    x_max,図のゆれの最大,peak(x_m),m
+  check:
+    label: エネルギー収支のずれ（押した仕事 − 残り − 失った分）
+    formula: peak(abs(energy_balance_j))
+    unit: J
+```
+
+## 🤸 二重振り子
+
+棒の先にもう1本の棒をつないだ振り子です。小さくゆらせば決まった周期で動きますが、大きく振ると、はじめの角度の小さな違いが先で大きな違いになります。前回の線（点線）と見比べてください。
+
+```toon
+T_"遅" = 2*π*sqrt(L/(g*(2 - sqrt(2))))
+```
+
+```toon
+T_"速" = 2*π*sqrt(L/(g*(2 + sqrt(2))))
+```
+
+```toon
+estimate:
+  id: double-pendulum
+  model: double_pendulum_sim.simulate_double_pendulum
+  args:
+    duration_s: 16
+    steps: 6400
+    l1_m: =L
+    l2_m: =L
+    theta1_0_rad: =θ1*pi/180
+    theta2_0_rad: =θ2*pi/180
+    sample_count: 641
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[3]{name,label,unit,value,min,max,step}:
+    θ1,📐 上の棒の角度,°,100,1,170,1
+    θ2,📐 下の棒の角度,°,100,1,170,1
+    L,📏 棒の長さ,m,1,0.2,2,0.1
+  lines[2]{key,label,unit}:
+    theta1_rad*180/pi,上の棒,°
+    theta2_rad*180/pi,下の棒,°
+  y: 角度
+  phase[2]: theta1_rad*180/pi,theta2_rad*180/pi
+  values[3]{name,label,formula,unit}:
+    g,重力加速度,"9.8",m/s²
+    T_遅,小さくゆらしたときの遅い周期,2*pi*sqrt(L/(g*(2 - sqrt(2)))),s
+    T_速,小さくゆらしたときの速い周期,2*pi*sqrt(L/(g*(2 + sqrt(2)))),s
+  check:
+    label: エネルギーのずれ（保存則との比較）
+    formula: result(max_energy_error_j)
+    unit: J
+```
+
+## ☢️ 放射性崩壊の系列
+
+親の核種が娘へ、娘が次の核種へ変わります。初期値は医療で使うモリブデン99（66 h）とテクネチウム99m（6 h）の半減期です。娘は増えてから減り、そのあとは親と同じ速さで減ります。すべての親が娘になると簡単にしています（実際は約 88% です）。
+
+```toon
+k = (ln(2))/T
+```
+
+```toon
+t_"山" = (ln(k_B/k_A))/(k_B - k_A)
+```
+
+```toon
+estimate:
+  id: decay-chain
+  model: three_box_sim.simulate_three_box
+  args:
+    duration: =t_end
+    a0: 100
+    k_ab: =k_A
+    k_bc: =k_B
+    steps: 2400
+    sample_count: 241
+  x:
+    key: t
+    label: 時間
+    unit: h
+  params[3]{name,label,unit,value,min,max,step}:
+    T_A,☢️ 親の半減期,h,66,1,100,1
+    T_B,☢️ 娘の半減期,h,6,0.5,48,0.5
+    t_end,⏱️ 見る時間,h,96,12,240,12
+  lines[3]{key,label,unit}:
+    a,親の核種,%
+    b,娘の核種,%
+    c,その先の核種,%
+  y: はじめの親を100とした量
+  values[5]{name,label,formula,unit}:
+    k_A,親の崩壊定数,ln(2)/T_A,1/h
+    k_B,娘の崩壊定数,ln(2)/T_B,1/h
+    t_山,娘が最も多い時刻（式）,ln(k_B/k_A)/(k_B - k_A),h
+    t_図,娘が最も多い時刻（図）,when_peak(b),h
+    B_max,娘の最大の量,peak(b),%
+  check:
+    label: 娘の厳密解との差の最大
+    formula: "gap(b, 100*k_A/(k_B - k_A)*(exp(-k_A*t) - exp(-k_B*t)))"
+    unit: %
+```
+
+## 🚪 2つの部屋の熱
+
+暖かい部屋の熱は壁を通って寒い部屋へ移り、寒い部屋の窓から外へ逃げます。温度は外気との差で表します。窓を閉める（0 W/K）と、2つの部屋は同じ温度に落ち着きます。
+
+```toon
+C*"dT/dt" = "UA"*("T₁" - "T₂")
+```
+
+```toon
+k = "UA"/C
+```
+
+```toon
+estimate:
+  id: two-rooms
+  model: three_box_sim.simulate_three_box
+  args:
+    duration: 12
+    a0: =T1
+    b0: 0
+    k_ab: =k_壁
+    k_ba: =k_壁
+    k_bc: =k_窓
+    steps: 2400
+    sample_count: 241
+  x:
+    key: t
+    label: 時間
+    unit: h
+  params[4]{name,label,unit,value,min,max,step}:
+    T1,🔥 暖かい部屋と外気の差,K,20,5,30,1
+    壁,🧱 壁の熱の通しやすさ,W/K,100,10,300,10
+    窓,🪟 窓の熱の通しやすさ,W/K,30,0,200,10
+    C,🛋️ 部屋1つの熱容量,kJ/K,400,100,2000,100
+  lines[2]{key,label,unit}:
+    a,暖かい部屋,K
+    b,寒い部屋,K
+  y: 外気との温度差
+  phase[2]: a,b
+  values[5]{name,label,formula,unit}:
+    k_壁,壁を通る速さ,壁*3.6*'kJ/W/h'/C,1/h
+    k_窓,窓から逃げる速さ,窓*3.6*'kJ/W/h'/C,1/h
+    τ,2部屋がそろう時定数,1/(2*k_壁),h
+    t_max,寒い部屋が最も暖まる時刻,when_peak(b),h
+    T_max,そのときの温度差,peak(b),K
+  check:
+    label: 熱の総量のずれ（逃げた分も含む）
+    formula: result(max_total_error)
+    unit: K
+```
+
+## 🚀 ロケットの上昇
+
+燃料を後ろへ吹き出して昇ります。速さは質量比の対数で決まり、燃やしている間は重力の分だけ損をします。空気の抵抗は入れていません。
+
+```toon
+Δ*v = v_e*ln(m_0/m_f)
+```
+
+```toon
+v = Δ*v - g*t_"燃焼"
+```
+
+```toon
+estimate:
+  id: rocket
+  model: rocket_ascent_sim.simulate_rocket_ascent
+  args:
+    duration_s: =t_燃焼
+    initial_mass_kg: =m0
+    dry_mass_kg: =mf
+    exhaust_vel_mps: =ve
+    burn_rate_kg_s: =q
+    steps: 2400
+    sample_count: 241
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[4]{name,label,unit,value,min,max,step}:
+    m0,⛽ 燃料入りの質量,kg,1000,600,1400,50
+    mf,🛰️ 燃料なしの質量,kg,200,100,500,10
+    ve,💨 噴射の速さ,m/s,2500,1500,4500,100
+    q,🔥 1秒に燃やす量,kg/s,20,10,50,1
+  lines[3]{key,label,unit}:
+    velocity_mps,速さ,m/s
+    altitude_m/1000,高さ,km
+    mass_kg,質量,kg
+  values[5]{name,label,formula,unit}:
+    t_燃焼,燃え尽きる時刻,(m0 - mf)/q,s
+    質量比,質量比,m0/mf,""
+    Δv,重力がないときの速さ,ve*ln(質量比),m/s
+    損失,重力による損,9.8*'m/s²'*t_燃焼,m/s
+    v,燃え尽きた時の速さ（式）,Δv - 損失,m/s
+  check:
+    label: 図の最後の速さとの差
+    formula: abs(last(velocity_mps) - v)
+    unit: m/s
+```
+
+## 🧪 酸と塩基の滴定
+
+弱い酸に強い塩基を少しずつ足します。酸と塩基の量がそろう当量点で pH が急に上がります。半分だけ足した所の pH は pKa に等しくなります。初期値は酢酸です。
+
+```toon
+C_"酸"*V_"酸" = C_"塩基"*V_"当量"
+```
+
+```toon
+"pH"_"半当量" = "pK"_a
+```
+
+```toon
+estimate:
+  id: titration
+  model: acid_base_titration_sim.simulate_acid_base_titration
+  args:
+    max_v_base_ml: =2*V_当量
+    steps: 800
+    c_acid_mol_l: =C_酸
+    v_acid_ml: =V_酸
+    c_base_mol_l: =C_塩基
+    ka: =10**(-pKa)
+    sample_count: 401
+  x:
+    key: v_base_ml
+    label: 足した塩基
+    unit: mL
+  params[4]{name,label,unit,value,min,max,step}:
+    C_酸,🧪 酸の濃度,mol/L,0.1,0.01,0.5,0.01
+    V_酸,🧪 酸の量,mL,25,5,50,1
+    C_塩基,💧 塩基の濃度,mol/L,0.1,0.01,0.5,0.01
+    pKa,📏 酸の pKa,"",4.76,2,9,0.01
+  lines[1]{key,label,unit}:
+    ph,pH,""
+  values[5]{name,label,formula,unit}:
+    V_当量,当量点までの量,C_酸*V_酸/C_塩基,mL
+    C_塩,当量点の塩の濃度,C_酸*V_酸/(V_酸 + V_当量),mol/L
+    pH_半,半当量点の pH（図）,"at(ph, V_当量/2)",""
+    pH_当量,当量点の pH（近似式）,7 + (pKa + log10(C_塩))/2,""
+    pH_図,当量点の pH（図）,"at(ph, V_当量)",""
+  check:
+    label: 電荷のつり合いのずれ
+    formula: result(max_charge_residual)
+    unit: mol/L
+```
+
+## ⚖️ 行き来する反応の平衡
+
+A が B に変わり、B も A に戻ります。進む量と戻る量がつり合うと、濃度は変わらなくなります。落ち着く先は2つの速度定数の比だけで決まり、着くまでの速さは和で決まります。
+
+```toon
+K = k_"進"/k_"戻"
+```
+
+```toon
+B(t) = B_"平衡"*(1 - e^(-(k_"進" + k_"戻")*t))
+```
+
+```toon
+estimate:
+  id: reversible
+  model: reversible_reaction_sim.simulate_reversible_reaction
+  args:
+    duration_s: =t_end
+    a0: =A0
+    kf: =k_進
+    kr: =k_戻
+    steps: 2400
+    sample_count: 241
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[4]{name,label,unit,value,min,max,step}:
+    A0,🧪 はじめの A,mol/L,1,0.1,5,0.1
+    k_進,➡️ 進む速度定数,1/s,0.6,0.05,2,0.05
+    k_戻,⬅️ 戻る速度定数,1/s,0.2,0.05,2,0.05
+    t_end,⏱️ 見る時間,s,8,2,40,1
+  lines[2]{key,label,unit}:
+    a,A,mol/L
+    b,B,mol/L
+  y: 濃度
+  values[4]{name,label,formula,unit}:
+    K,平衡定数,k_進/k_戻,""
+    τ,落ち着くまでの時定数,1/(k_進 + k_戻),s
+    B_平衡,平衡の B,A0*K/(1 + K),mol/L
+    B_図,図の最後の B,last(b),mol/L
+  check:
+    label: 厳密解との差の最大
+    formula: "gap(b, B_平衡*(1 - exp(-(k_進 + k_戻)*time_s)))"
+    unit: mol/L
+```
+
+## 🔁 ふえてはへる化学反応
+
+自分自身をふやす反応があると、濃度は一定に落ち着かず、くり返し波打つことがあります。B が 1 + A² を超えるかどうかが境目です。ブリュッセレーターというモデルで、単位のない量です。
+
+```toon
+"dx/dt" = A + x^2*y - (B + 1)*x
+```
+
+```toon
+"dy/dt" = B*x - x^2*y
+```
+
+```toon
+estimate:
+  id: brusselator
+  model: brusselator_sim.simulate_brusselator
+  args:
+    duration_s: 40
+    steps: 8000
+    a_conc: =A
+    b_conc: =B
+    sample_count: 401
+  x:
+    key: time_s
+    label: 時間
+    unit: ""
+  params[2]{name,label,unit,value,min,max,step}:
+    A,🧪 材料 A,"",1,0.5,2,0.1
+    B,🧪 材料 B,"",3,0.5,5,0.1
+  lines[2]{key,label,unit}:
+    x,物質 X,""
+    y,物質 Y,""
+  y: 濃度
+  phase[2]: x,y
+  values[3]{name,label,formula,unit}:
+    境目,振動が始まる B,1 + A**2,""
+    余り,境目からの差（正なら振動）,B - 境目,""
+    振れ幅,X の振れ幅（後半）,result(amplitude_x),""
+  counted:
+    amplitude_x: 後半の X の最大 − 最小
+```
+
+## 🧴 緩衝液の pH
+
+弱い酸とその塩を混ぜた液は、pH が変わりにくくなります。pH は2つの濃度の比の対数で決まります。Henderson–Hasselbalch の式です。
+
+```toon
+"pH" = "pK"_a + log_10("塩"/"酸")
+```
+
+```toon
+estimate:
+  id: buffer-ph
+  x:
+    key: 塩
+    label: 塩の濃度
+    unit: mol/L
+  params[3]{name,label,unit,value,min,max,step}:
+    塩,🧂 塩の濃度,mol/L,0.1,0.01,1,0.01
+    酸,🧪 弱酸の濃度,mol/L,0.1,0.01,1,0.01
+    pKa,📏 酸の pKa,"",4.76,2,10,0.01
+  lines[1]{key,label,unit}:
+    pH,pH,""
+  values[3]{name,label,formula,unit}:
+    比,塩と酸の比,塩/酸,""
+    差,pKa からの差,log10(比),""
+    pH,pH,pKa + 差,""
+```
+
+## 💊 飲み薬の血中濃度
+
+飲んだ薬は腸から血へ吸収され、体の外へ出ていきます。吸収が速いと山は高く早く、半減期が長いと低く長く残ります。飲んだ量はすべて吸収されると簡単にしています。学習用のモデルです。実際の投薬や治療の判断には使わないでください。
+
+```toon
+k_e = (ln(2))/T
+```
+
+```toon
+t_"max" = (ln(k_a/k_e))/(k_a - k_e)
+```
+
+```toon
+C_"max" = D/V*e^(-k_e*t_"max")
+```
+
+```toon
+estimate:
+  id: oral-dose
+  model: three_box_sim.simulate_three_box
+  args:
+    duration: =t_end
+    a0: =D
+    k_ab: =k_a
+    k_bc: =k_e
+    steps: 4800
+    sample_count: 241
+  x:
+    key: t
+    label: 時間
+    unit: h
+  params[5]{name,label,unit,value,min,max,step}:
+    D,💊 飲む量,mg,100,10,500,10
+    V,🫙 薬が広がる体積,L,40,5,200,5
+    k_a,⬇️ 吸収の速さ,1/h,1.5,0.3,5,0.1
+    T,⏳ 半減期,h,6,1,24,0.5
+    t_end,⏱️ 見る時間,h,48,12,96,12
+  lines[3]{key,label,unit}:
+    b/V,血中濃度,mg/L
+    a,腸に残る量,mg
+    c,体の外へ出た量,mg
+  y: 薬の量
+  values[5]{name,label,formula,unit}:
+    k_e,消失の速さ,ln(2)/T,1/h
+    t_max,最高濃度の時刻（式）,ln(k_a/k_e)/(k_a - k_e),h
+    AUC,濃度と時間の面積,D/(V*k_e),mg·h/L
+    C_図,最高濃度（図）,peak(b/V),mg/L
+    C_max,最高濃度（式）,D/V*exp(-k_e*t_max),mg/L
+  check:
+    label: 厳密解との差の最大
+    formula: "gap(b/V, D*k_a/(V*(k_a - k_e))*(exp(-k_e*t) - exp(-k_a*t)))"
+    unit: mg/L
+  asked:
+    half_life_h: T
+```
+
+## 🩸 採血2回から半減期を推定
+
+時間をあけて2回測った濃度から、減る速さを推定します。一定の割合で減っていくと仮定します。学習用のモデルです。実際の投薬や治療の判断には使わないでください。
+
+```toon
+k = (ln(C_1/C_2))/(Δ*t)
+```
+
+```toon
+t_"1/2" = (ln(2))/k
+```
+
+```toon
+C(t) = C_1*e^(-k*t)
+```
+
+```toon
+estimate:
+  id: half-life
+  x:
+    key: t
+    label: 1回目からの時間
+    unit: h
+  params[4]{name,label,unit,value,min,max,step}:
+    C1,🩸 1回目の濃度,mg/L,8,0.5,50,0.5
+    C2,🩸 2回目の濃度,mg/L,2,0.1,49,0.1
+    Δt,⏱️ 2回の間隔,h,6,0.5,48,0.5
+    t,🔎 濃度を知りたい時刻,h,9,0,48,0.5
+  lines[1]{key,label,unit}:
+    C,推定した濃度,mg/L
+  values[3]{name,label,formula,unit}:
+    k,消失の速さ,ln(C1/C2)/Δt,1/h
+    半減期,半減期,ln(2)/k,h
+    C,知りたい時刻の濃度,C1*exp(-k*t),mg/L
+```
+
+## 🧬 酵素反応の速さ
+
+酵素は基質が多いと働きづめになり、速さは Vmax で頭打ちになります。Km は、速さがその半分になる基質の濃度です。
+
+```toon
+v = V_"max"*S/(K_m + S)
+```
+
+```toon
+t_"半分" = (S_0/2 + K_m*ln(2))/V_"max"
+```
+
+```toon
+estimate:
+  id: enzyme
+  model: michaelis_menten_sim.simulate_michaelis_menten
+  args:
+    duration_s: =t_end
+    s0: =S0
+    v_max: =Vmax
+    k_m: =Km
+    steps: 2400
+    sample_count: 241
+  x:
+    key: time_s
+    label: 時間
+    unit: min
+  params[4]{name,label,unit,value,min,max,step}:
+    S0,🧪 はじめの基質,mmol/L,1,0.1,5,0.1
+    Vmax,🚀 最大の速さ,mmol/L/min,0.5,0.1,2,0.05
+    Km,📏 Km,mmol/L,0.2,0.05,2,0.05
+    t_end,⏱️ 見る時間,min,6,1,30,1
+  lines[3]{key,label,unit}:
+    substrate,基質,mmol/L
+    product,生成物,mmol/L
+    rate,反応の速さ,mmol/L/min
+  y: 濃度
+  values[4]{name,label,formula,unit}:
+    v0,はじめの速さ,Vmax*S0/(Km + S0),mmol/L/min
+    割合,最大の速さに対する割合,v0/Vmax*100*'%',%
+    t_図,基質が半分になる時刻（図）,"crossing(substrate, S0/2)",min
+    t_半,基質が半分になる時刻（式）,(S0/2 + Km*ln(2))/Vmax,min
+  check:
+    label: 基質と生成物の総量のずれ
+    formula: result(max_mass_error)
+    unit: mmol/L
+```
+
+## 🦠 感染症の広がり
+
+人を「かかっていない・かかっている・治った」の3つに分けた SIR モデルです。基本再生産数 R₀ が 1 を超えると流行します。仕組みを学ぶための式で、実際の流行の予測には使えません。
+
+```toon
+R_0 = β/γ
+```
+
+```toon
+I_"max" = N - N/R_0*(1 + ln(S_0*R_0/N))
+```
+
+```toon
+estimate:
+  id: epidemic
+  model: sir_epidemic_sim.simulate_sir_epidemic
+  args:
+    duration_s: =t_end
+    population: =N
+    beta: =β
+    gamma: =1/日数
+    s0: =N - I0
+    i0: =I0
+    steps: 2400
+    sample_count: 241
+  x:
+    key: time_s
+    label: 時間
+    unit: 日
+  params[5]{name,label,unit,value,min,max,step}:
+    N,👥 人口,人,1000,100,10000,100
+    I0,🤒 はじめの感染者,人,10,1,100,1
+    β,🤝 うつる速さ,1/日,0.4,0.05,1,0.01
+    日数,🛌 治るまでの日数,日,10,2,30,1
+    t_end,⏱️ 見る期間,日,100,30,300,10
+  lines[3]{key,label,unit}:
+    susceptible,かかっていない人,人
+    infected,かかっている人,人
+    recovered,治った人,人
+  y: 人数
+  phase[2]: susceptible,infected
+  values[5]{name,label,formula,unit}:
+    R0,基本再生産数,β*日数,""
+    免疫,流行が止まる免疫の割合,(1 - 1/R0)*100*'%',%
+    時期,山の時期（図）,when_peak(infected),日
+    山_図,山の人数（図）,peak(infected),人
+    山,山の人数（式。R₀ が 1 より大きいとき）,N - N/R0*(1 + ln((N - I0)*R0/N)),人
+  check:
+    label: 人口の合計のずれ
+    formula: result(max_population_error)
+    unit: 人
+```
+
+## 🧠 神経の発火
+
+細胞の膜に電流を流すと電位が上がり、しきい値の −55 mV に届くと発火して −70 mV に戻ります。電流が足りないと届きません。発火の形を省いた積分発火モデルです。
+
+```toon
+T = τ*ln(R*I/(R*I - "15 mV"))
+```
+
+```toon
+estimate:
+  id: neuron
+  model: lif_neuron_sim.simulate_lif_neuron
+  args:
+    duration_s: 0.2
+    steps: 20000
+    tau_m_s: =τ/1000
+    resistance_ohm: =R*1e6
+    current_a: =I*1e-9
+    sample_count: 801
+  x:
+    key: time_s*1000
+    label: 時間
+    unit: ms
+  params[3]{name,label,unit,value,min,max,step}:
+    I,⚡ 電流,nA,2,0.5,6,0.1
+    R,🧱 膜の抵抗,MΩ,10,2,30,1
+    τ,⏳ 膜の時定数,ms,20,5,50,1
+  lines[1]{key,label,unit}:
+    voltage_v*1000,膜電位,mV
+  values[4]{name,label,formula,unit}:
+    押し上げ,電流が押し上げる電位,R*I,mV
+    T,発火の間隔,τ*ln(押し上げ/(押し上げ - 15*'mV')),ms
+    回数_図,0.2 s の発火の回数（図）,result(spike_count),回
+    回数,0.2 s の発火の回数（式）,200*'ms'/T,回
+  counted:
+    spike_count: しきい値に届いた回数
+```
+
+## 🫘 クレアチニンクリアランス
+
+Cockcroft–Gault の推定式です。係数は回帰で決めた数で、単位を合わせるための物理の式ではありません。女性は 0.85 を掛けます。学習用のモデルです。実際の投薬や治療の判断には使わないでください。
+
+```toon
+"Ccr" = (140 - "年齢")*"体重"/(72*"Scr")*"係数"
+```
+
+```toon
+estimate:
+  id: creatinine-clearance
+  x:
+    key: Scr
+    label: 血清クレアチニン
+    unit: mg/dL
+  params[4]{name,label,unit,value,min,max,step}:
+    年齢,🎂 年齢,歳,65,18,100,1
+    体重,⚖️ 体重,kg,60,30,120,1
+    Scr,🩸 血清クレアチニン,mg/dL,1,0.4,5,0.1
+    係数,🚻 係数（男性 1・女性 0.85）,"",1,0.85,1,0.15
+  lines[1]{key,label,unit}:
+    Ccr,クレアチニンクリアランス,mL/min
+  values[3]{name,label,formula,unit}:
+    年齢項,140 から年齢を引く,140 - 年齢,""
+    男性,係数を掛ける前,年齢項*体重/(72*Scr),mL/min
+    Ccr,クレアチニンクリアランス,男性*係数,mL/min
+```
+
+## 🌲🔥 森林火災
+
+マスごとに木があり、火は上下左右の木へ燃え移ります。空き地には木が生え、ときどき雷が落ちます。木が約 59% を超えると、となりどうしが端から端までつながりやすくなります。
+
+```toon
+"つながる境目" = "59.3 %"
+```
+
+```toon
+estimate:
+  id: forest
+  model: forest_fire_sim.simulate_forest_fire
+  args:
+    steps: 80
+    cells: 48
+    density: =密度/100
+    grow: =成長/100
+    lightning: =落雷/100
+    seed: =種
+  x:
+    key: step
+    label: ターン
+    unit: ""
+  params[4]{name,label,unit,value,min,max,step}:
+    密度,🌲 はじめの木の割合,%,60,10,100,1
+    成長,🌱 1ターンに生える割合,%,1,0,10,0.5
+    落雷,⚡ 1ターンの落雷の割合,%,0.01,0,1,0.01
+    種,🎲 乱数の種,"",7,1,999,1
+  lines[2]{key,label,unit}:
+    trees_percent,木,%
+    fires_percent,火,%
+  y: マスの割合
+  values[4]{name,label,formula,unit}:
+    差,境目との差,密度 - 59.3*'%',%
+    F_max,同時に燃えた最大の割合,peak(fires_percent),%
+    t_max,最も燃えたターン,when_peak(fires_percent),ターン
+    燃えた,のべで燃えたマス,result(burnt_cells),マス
+  counted:
+    burnt_cells: モデルが数えた、燃えたマス
+  view:
+    kind: map
+    title: 森のようす
+    label: ""
+    across: マス
+    across_unit: ""
+    colors[3]{at,color,label}:
+      0,"#302418",空き地
+      1,"#289840",木
+      2,"#F88818",火
+```
+
+## 🦊🐇 食う・食われるの波
+
+えさがふえると捕食者がふえ、捕食者がふえるとえさがへります。2つの波は同じ周期で、捕食者が少し遅れます。
+
+```toon
+"dx/dt" = α*x - β*x*y
+```
+
+```toon
+"dy/dt" = δ*x*y - γ*y
+```
+
+```toon
+T = 2*π/sqrt(α*γ)
+```
+
+```toon
+estimate:
+  id: predator-prey
+  model: predator_prey_sim.simulate_predator_prey
+  args:
+    duration_s: 30
+    steps: 6000
+    alpha: =α
+    beta: =β
+    gamma: =γ
+    delta: =δ
+    prey0: =x0
+    predator0: =y0
+    sample_count: 401
+  x:
+    key: time_s
+    label: 時間
+    unit: 年
+  params[6]{name,label,unit,value,min,max,step}:
+    x0,🐇 はじめのえさ,匹,20,1,60,1
+    y0,🦊 はじめの捕食者,匹,5,1,40,1
+    α,🌱 えさがふえる速さ,1/年,1,0.2,2,0.1
+    β,🍽️ 食べられやすさ,1/匹/年,0.1,0.02,0.3,0.01
+    γ,🪦 捕食者がへる速さ,1/年,1.5,0.2,3,0.1
+    δ,🍼 食べてふえる割合,1/匹/年,0.075,0.01,0.2,0.005
+  lines[2]{key,label,unit}:
+    prey,えさ,匹
+    predator,捕食者,匹
+  y: 数
+  phase[2]: prey,predator
+  values[4]{name,label,formula,unit}:
+    x_平衡,つり合うえさの数,γ/δ,匹
+    y_平衡,つり合う捕食者の数,α/β,匹
+    T,小さい波の周期,2*pi/sqrt(α*γ),年
+    x_max,えさの最大,peak(prey),匹
+  check:
+    label: 保存される量のずれ
+    formula: result(max_invariant_error)
+    unit: ""
 ```
 
 ## 🌍 大気と海の炭素
 
-大気に増えた二酸化炭素は、表層の海へ溶け込み、ゆっくり深海へ沈みます。表層と大気はすぐにつり合うので、大気に残る量だけでなく、炭素が表層と深海のどちらにあるかも確認します。
-
-大気 100、表層と深海 0（どれもモデル量）から始め、ステップ2・10・40を比べます。溶け込みを弱める条件は初期に、沈み込みを弱める条件はあとから違いが見えます。回路内での移送を表す例で、将来の大気濃度を予測するモデルではありません。
+大気にふえた炭素は表層の海と行き来し、ゆっくり深い海へ沈みます。はじめに出した分を 100% とします。3つの箱だけの説明用モデルで、将来の濃度の予測ではありません。
 
 ```toon
-ffss:
-  quantity: volume
-  unit: 炭素（モデル量）
-  observe: air
-  checkpoints[3]: 2,10,40
-  node_labels:
-    air: 大気
-    surface: 表層の海
-    deep: 深海
-  circuit:
-    dt: 1
-    t_end: 40
-    tanks[3]{name,area,volume}:
-      air,1,100
-      surface,1,0
-      deep,1,0
-    links[3]{law,src,dst,tau,delay}:
-      valve,air,surface,2,0
-      valve,surface,air,2,0
-      valve,surface,deep,10,0
-  cases[3]:
-    - label: 今の海
-      openings[3]: 1,1,1
-    - label: 沈み込みが弱い
-      openings[3]: 1,1,0.3
-    - label: 海が温まり溶けにくい
-      openings[3]: 0.5,1,1
+k = 1/τ
 ```
-
-## 📒 解説ノートの回路
-
-解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、分野の実験カードか「ライブラリから選択」で開きます。両者は同じ選択を示します。ノートを追加する場合は `library` に1行（ID・分野・ひとこと）を足します。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
-gather:
-  kind: ffss
+"大気の割合" = k_"戻"/(k_"溶" + k_"戻")
 ```
+
+```toon
+estimate:
+  id: carbon
+  model: three_box_sim.simulate_three_box
+  args:
+    duration: =t_end
+    a0: 100
+    k_ab: =1/τ_溶
+    k_ba: =1/τ_戻
+    k_bc: =1/τ_沈
+    steps: 2400
+    sample_count: 241
+  x:
+    key: t
+    label: 時間
+    unit: 年
+  params[4]{name,label,unit,value,min,max,step}:
+    τ_溶,🌊 海へ溶ける時定数,年,5,1,30,1
+    τ_戻,🎈 大気へ戻る時定数,年,5,1,30,1
+    τ_沈,⬇️ 深い海へ沈む時定数,年,50,10,300,10
+    t_end,⏱️ 見る期間,年,200,50,1000,50
+  lines[3]{key,label,unit}:
+    a,大気,%
+    b,表層の海,%
+    c,深い海,%
+  y: 炭素の割合
+  values[3]{name,label,formula,unit}:
+    分け前,沈まないときの大気の割合,τ_溶/(τ_溶 + τ_戻)*100*'%',%
+    半分,大気が半分になる時刻,"crossing(a, 50*'%')",年
+    a50,50年後に大気に残る割合,"at(a, 50*'年')",%
+  check:
+    label: 炭素の総量のずれ
+    formula: result(max_total_error)
+    unit: %
+```
+
+## ☀️ 惑星の気温
+
+地表は太陽の光で暖まり、赤外線を出して冷えます。大気が赤外線の一部を返すので、そのぶん暖かくなります。大気を1枚の層とみなした説明用のモデルです。
+
+```toon
+S/4*(1 - A) = (1 - ε/2)*σ*T^4
+```
+
+```toon
+estimate:
+  id: planet-temperature
+  model: planetary_energy_balance_sim.simulate_planetary_energy_balance
+  args:
+    duration_s: 2000000000
+    solar_constant_w_m2: =S
+    albedo: =A
+    greenhouse_emissivity: =ε
+    t0_k: 255
+    steps: 2400
+    sample_count: 241
+  x:
+    key: time_s/31557600
+    label: 時間
+    unit: 年
+  params[3]{name,label,unit,value,min,max,step}:
+    S,☀️ 太陽の光の強さ,W/m²,1361,500,2700,1
+    A,☁️ 光をはね返す割合,"",0.3,0,0.8,0.01
+    ε,🌫️ 大気が赤外線を吸う割合,"",0.78,0,1,0.01
+  lines[1]{key,label,unit}:
+    temperature_k - 273.15,地表の温度,℃
+  values[4]{name,label,formula,unit}:
+    F,吸収する光,S*(1 - A)/4,W/m²
+    T_e,大気がないときの温度,(F/(5.670374e-8*'W/m²/K⁴'))**(1/4),K
+    T_s,落ち着く地表の温度,T_e/(1 - ε/2)**(1/4),K
+    t_s,落ち着く地表の温度（℃）,T_s - 273.15*'K',℃
+  check:
+    label: 図の最後の温度との差
+    formula: abs(last(temperature_k) - T_s)
+    unit: K
+```
+
+## 🏔️ 山の上の気圧と気温
+
+上へ行くほど、のっている空気がへるので気圧は下がります。気温も 1 km で約 6.5 K 下がります。初期値は標準大気と、富士山の高さです。
+
+```toon
+T = T_0 - Γ*h
+```
+
+```toon
+P = P_0*(T/T_0)^(g*M/(R*Γ))
+```
+
+```toon
+estimate:
+  id: altitude
+  model: atmospheric_profile_sim.simulate_atmospheric_profile
+  args:
+    max_altitude_m: 10000
+    steps: 2000
+    p0_pa: =P0*100
+    t0_k: =t0 + 273.15
+    lapse_rate_k_per_m: =Γ/1000
+    sample_count: 201
+  x:
+    key: altitude_m/1000
+    label: 標高
+    unit: km
+  params[4]{name,label,unit,value,min,max,step}:
+    h,🏔️ 知りたい標高,m,3776,0,10000,1
+    t0,🌡️ ふもとの気温,℃,15,-10,40,1
+    P0,🧭 ふもとの気圧,hPa,1013,950,1050,1
+    Γ,📉 1 km で下がる気温,K/km,6.5,4,9.8,0.1
+  lines[3]{key,label,unit}:
+    pressure_pa/100,気圧,hPa
+    temperature_k - 273.15,気温,℃
+    density_kg_per_m3,空気の密度,kg/m³
+  values[4]{name,label,formula,unit}:
+    t_h,その標高の気温,t0 - Γ*h/(1000*'m/km'),℃
+    指数,気圧の式の指数,9.80665*'m/s²'*28.9644*'g/mol'/(8.314463*'J/mol/K'*Γ),""
+    P_図,その標高の気圧（図）,"at(pressure_pa/100, h/(1000*'m/km'))",hPa
+    P_h,その標高の気圧（式）,P0*((t_h + 273.15*'K')/(t0 + 273.15*'K'))**指数,hPa
+  check:
+    label: つり合いの式とのずれ
+    formula: result(max_hydrostatic_error_pa)
+    unit: Pa
+```
+
+## 🦴 炭素14で年代を推定
+
+生き物が死ぬと炭素14の補給が止まり、5730 年で半分になります。残りの割合から、止まってからの年数を逆算します。測定の誤差は、残りが少ないほど大きな年代の幅になります。実際の年代は、過去の大気の変化で較正します。
+
+```toon
+t = -"5730 年"/(ln(2))*ln("残り")
+```
+
+```toon
+estimate:
+  id: radiocarbon
+  x:
+    key: 残り
+    label: 残っている割合
+    unit: %
+  params[2]{name,label,unit,value,min,max,step}:
+    残り,🦴 残っている割合,%,50,1,100,0.5
+    誤差,📏 測定の誤差,%,0.5,0.1,3,0.1
+  lines[1]{key,label,unit}:
+    年代,推定した年代,年
+  values[3]{name,label,formula,unit}:
+    λ,崩壊定数,ln(2)/(5730*'年'),1/年
+    幅,年代の誤差の幅（±）,誤差/残り/λ,年
+    年代,推定した年代,"-ln(残り/(100*'%'))/λ",年
+```
+
+## 📦 混雑とあふれ
+
+毎ステップ荷物が届き、決まった数だけ処理します。余りは置き場にたまり、上限を超えた分は捨てられます。通信のルーターや窓口の行列と同じ形です。
+
+```toon
+"余り" = "届く数" - "処理できる数"
+```
+
+```toon
+estimate:
+  id: queue
+  model: domain_queues.simulate_domain_flow
+  args:
+    domain: network
+    inflow_per_step: =届く
+    capacity_per_step: =処理
+    buffer_limit: =置き場
+    steps: =回数
+    record: true
+  x:
+    key: step
+    label: ステップ
+    unit: ""
+  params[4]{name,label,unit,value,min,max,step}:
+    届く,📥 1回に届く数,個,6,0,20,1
+    処理,⚙️ 1回に処理できる数,個,4,0,20,1
+    置き場,📦 置き場の上限,個,18,1,100,1
+    回数,🔁 見るステップ,回,30,5,100,5
+  lines[4]{key,label,unit}:
+    total_in,届いた数,個
+    queued,たまっている数,個
+    processed,処理した数,個
+    dropped,あふれた数,個
+  y: 数
+  values[4]{name,label,formula,unit}:
+    余り,1回の余り,届く - 処理,個
+    いつ,あふれ始めるステップ（余りが正のとき）,"max(1, floor((置き場 - 届く)/余り) + 2)",回目
+    あふれ,最後までにあふれた数,last(dropped),個
+    割合,届いたうち、あふれた割合,あふれ/last(total_in)*100*'%',%
+  check:
+    label: 届いた数と、処理＋たまり＋あふれの差
+    formula: "gap(total_in, processed + queued + dropped)"
+    unit: 個
+```
+
+## 🎲 ブラウン運動
+
+水の中の小さな粒は、でたらめに動いて散らばります。動いた距離の2乗の平均（MSD）は時間に比例し、その傾きから拡散係数を推定できます。粒が多いほど、推定は本当の値に近づきます。
+
+```toon
+"MSD" = 4*D*t
+```
+
+```toon
+D_"推定" = "MSD"/(4*t)
+```
+
+```toon
+estimate:
+  id: brown
+  model: brownian_particles_sim.simulate_brownian_particles
+  args:
+    duration_s: =t
+    steps: 60
+    particles: =n
+    d_um2_per_s: =D
+    seed: =種
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[4]{name,label,unit,value,min,max,step}:
+    n,🟣 粒の数,個,300,10,1000,10
+    D,🌡️ 本当の拡散係数,µm²/s,1,0.1,10,0.1
+    t,⏱️ 見る時間,s,3,1,30,1
+    種,🎲 乱数の種,"",11,1,999,1
+  lines[2]{key,label,unit}:
+    msd_um2,粒から測った MSD,µm²
+    theory_um2,理論の 4Dt,µm²
+  y: MSD
+  values[5]{name,label,formula,unit}:
+    理論,最後の MSD（理論）,4*D*t,µm²
+    広がり,1方向の広がり（標準偏差）,sqrt(2*D*t),µm
+    ぶれ,推定のぶれの目安,100*'%'/sqrt(n),%
+    ずれ,本当の値からのずれ,(result(estimated_d) - D)/D*100*'%',%
+    D_推定,推定した拡散係数,result(estimated_d),µm²/s
+  counted:
+    estimated_d: MSD の線の傾き ÷ 4
+  view:
+    kind: cloud
+    title: 粒の位置
+    across: 位置
+    across_unit: µm
+    reach: result(reach_um)
+```
+
+## 🧬 遺伝子の広まり
+
+遺伝子 A と a があり、aa の個体だけが少し不利だとします。A は世代ごとに少しずつ広まります。a が顔を出さない Aa に隠れるので、a が少なくなるほど減り方は遅くなります。
+
+```toon
+"p′" = (p^2 + p*q)/(1 - s*q^2)
+```
+
+```toon
+estimate:
+  id: selection
+  model: allele_selection_sim.simulate_allele_selection
+  args:
+    generations: =世代
+    p0: =p/100
+    w_bb: =1 - s/100
+    sample_count: 201
+  x:
+    key: generation
+    label: 世代
+    unit: 世代
+  params[3]{name,label,unit,value,min,max,step}:
+    p,🧬 はじめの A の割合,%,10,1,99,1
+    s,📉 aa の不利さ,%,20,1,100,1
+    世代,⏱️ 見る世代,世代,100,10,200,10
+  lines[2]{key,label,unit}:
+    p*100,A の割合,%
+    q*100,a の割合,%
+  y: 割合
+  values[4]{name,label,formula,unit}:
+    w,はじめの平均の残りやすさ,1 - s/(100*'%')*(1 - p/(100*'%'))**2,""
+    p1,次の世代の A（式）,p/w,%
+    p1_図,次の世代の A（図）,"at(p*100, 1*'世代')",%
+    半分,A が半分を超える世代,"crossing(p*100, 50*'%')",世代目
+```
+
+## 💧 薬液の希釈
+
+水でうすめても、溶けている薬の量は変わりません。濃度と体積の積が同じになります。学習用のモデルです。実際の投薬や治療の判断には使わないでください。
+
+```toon
+C_1*V_1 = C_2*V_2
+```
+
+```toon
+estimate:
+  id: dilution
+  x:
+    key: V2
+    label: うすめたあとの量
+    unit: mL
+  params[3]{name,label,unit,value,min,max,step}:
+    C1,🧪 もとの濃度,mg/mL,10,0.5,100,0.5
+    V1,💉 もとの量,mL,5,1,50,1
+    V2,🫙 うすめたあとの量,mL,25,5,500,5
+  lines[1]{key,label,unit}:
+    C2,できる濃度,mg/mL
+  values[3]{name,label,formula,unit}:
+    量,溶けている薬,C1*V1,mg
+    水,足す水,V2 - V1,mL
+    C2,できる濃度,量/V2,mg/mL
+  asked:
+    c1_mg_ml: C1
+    v1_ml: V1
+    v2_ml: V2
+```
+
+## 💉 点滴の滴下数
+
+1時間に入れる量に、1 mL あたりの滴数を掛けて 60 で割ります。成人用は 20 滴/mL、小児用は 60 滴/mL です。学習用のモデルです。実際の投薬や治療の判断には使わないでください。
+
+```toon
+"滴/min" = "輸液量"/"時間"*"滴/mL"/60
+```
+
+```toon
+estimate:
+  id: drip-rate
+  x:
+    key: 時間
+    label: かける時間
+    unit: h
+  params[3]{name,label,unit,value,min,max,step}:
+    輸液量,💧 入れる量,mL,500,50,2000,50
+    時間,⏱️ かける時間,h,4,0.5,24,0.5
+    滴数,💉 1 mL の滴数,滴/mL,20,20,60,40
+  lines[1]{key,label,unit}:
+    滴下,1分の滴下数,滴/min
+  values[3]{name,label,formula,unit}:
+    流速,1時間に入れる量,輸液量/時間,mL/h
+    間隔,1滴の間隔,3600*'s/h'/(流速*滴数),s/滴
+    滴下,1分の滴下数,流速*滴数/(60*'min/h'),滴/min
+```
+
+## 🫁 酸素ボンベの残り時間
+
+ボンベの残りは、満タンのときの圧力との比で決まります。計算問題の形なので、実際の使用時間の判断には使えません。
+
+```toon
+"残量" = "満タンの量"*"残圧"/"14.7 MPa"
+```
+
+```toon
+"残り時間" = "残量"*"安全係数"/"流量"
+```
+
+```toon
+estimate:
+  id: oxygen-cylinder
+  x:
+    key: 流量
+    label: 酸素の流量
+    unit: L/min
+  params[4]{name,label,unit,value,min,max,step}:
+    満タン,🫙 満タンの量,L,500,100,1500,100
+    残圧,🧭 残圧,MPa,10,0.5,14.7,0.1
+    流量,💨 流量,L/min,3,0.5,15,0.5
+    安全,🛟 安全係数,"",0.8,0.5,1,0.1
+  lines[1]{key,label,unit}:
+    分,残り時間,min
+  values[3]{name,label,formula,unit}:
+    残量,ボンベの残量,満タン*残圧/(14.7*'MPa'),L
+    使える,使ってよい量,残量*安全,L
+    分,残り時間,使える/流量,min
+```
+
+## ⚖️ BMI と標準体重
+
+BMI は体重を身長の2乗で割った値です。標準体重は BMI が 22 になる体重で計算します。体格の目安で、健康の判定ではありません。
+
+```toon
+"BMI" = "体重"/"身長"^2
+```
+
+```toon
+estimate:
+  id: bmi
+  x:
+    key: 体重
+    label: 体重
+    unit: kg
+  params[2]{name,label,unit,value,min,max,step}:
+    身長,📏 身長,cm,170,120,200,1
+    体重,⚖️ 体重,kg,65,30,150,1
+  lines[1]{key,label,unit}:
+    BMI,BMI,kg/m²
+  values[4]{name,label,formula,unit}:
+    m,身長をメートルに,身長/(100*'cm/m'),m
+    標準,標準体重,22*'kg/m²'*m**2,kg
+    差,標準体重との差,体重 - 標準,kg
+    BMI,BMI,体重/m**2,kg/m²
+```
+
+## 🧸 保育士の人数
+
+年齢ごとに、子ども何人に保育士1人かを割って足し、端数をまとめます。0歳 3人・1〜2歳 6人・3歳 15人・4〜5歳 25人に1人の目安です。計算の練習用で、実際の配置の判断には使えません。割った値はここでは小数のまま足し、最後に四捨五入します。
+
+```toon
+"人数" = "0歳"/3 + "1・2歳"/6 + "3歳"/15 + "4・5歳"/25
+```
+
+```toon
+estimate:
+  id: nursery-staff
+  x:
+    key: 零
+    label: 0歳児
+    unit: 人
+  params[4]{name,label,unit,value,min,max,step}:
+    零,👶 0歳児,人,6,0,30,1
+    一二,🧒 1〜2歳児,人,12,0,60,1
+    三,🧒 3歳児,人,15,0,60,1
+    四五,🧒 4〜5歳児,人,40,0,120,1
+  lines[1]{key,label,unit}:
+    人数,必要な保育士,人
+  values[4]{name,label,formula,unit}:
+    低,0〜2歳の分,零/(3*'人/人') + 一二/(6*'人/人'),人
+    高,3〜5歳の分,三/(15*'人/人') + 四五/(25*'人/人'),人
+    合計,足した値,低 + 高,人
+    人数,必要な保育士,floor(合計 + 0.5*'人'),人
+```
+
+## 🚶🚴 旅人算
+
+先に出た人との差を、1分に縮まる距離で割ると、追いつくまでの時間です。図では2本の線が交わる所です。
+
+```toon
+"追いつく時間" = "はじめの差"/("速い人" - "遅い人")
+```
+
+```toon
+estimate:
+  id: catch-up
+  x:
+    key: t
+    label: あとの人が出てからの時間
+    unit: min
+  params[4]{name,label,unit,value,min,max,step}:
+    遅い,🚶 先に出た人の速さ,m/min,60,20,200,5
+    速い,🚴 あとの人の速さ,m/min,180,30,400,5
+    先,⏱️ 先に出た時間,min,10,1,60,1
+    t,🔎 位置を知りたい時刻,min,3,0,60,0.5
+  lines[2]{key,label,unit}:
+    A,先に出た人,m
+    B,あとの人,m
+  y: 進んだ距離
+  values[5]{name,label,formula,unit}:
+    A,先に出た人の位置,遅い*(先 + t),m
+    B,あとの人の位置,速い*t,m
+    差,はじめの差,遅い*先,m
+    所,追いつく場所,速い*差/(速い - 遅い),m
+    追,追いつく時間,差/(速い - 遅い),min
+```
+
+## 🧂 食塩水の混合
+
+濃度は平均しません。それぞれの食塩の量を足し、全体の重さで割ります。
+
+```toon
+"濃度" = ("食塩A" + "食塩B")/("重さA" + "重さB")
+```
+
+```toon
+estimate:
+  id: salt-water
+  x:
+    key: 重さB
+    label: B の重さ
+    unit: g
+  params[4]{name,label,unit,value,min,max,step}:
+    濃度A,🧂 A の濃度,%,5,0,26,1
+    重さA,⚖️ A の重さ,g,200,10,1000,10
+    濃度B,🧂 B の濃度,%,15,0,26,1
+    重さB,⚖️ B の重さ,g,300,0,1000,10
+  lines[1]{key,label,unit}:
+    濃度,混ぜた濃度,%
+  values[4]{name,label,formula,unit}:
+    塩A,A の食塩,濃度A/(100*'%')*重さA,g
+    塩B,B の食塩,濃度B/(100*'%')*重さB,g
+    全体,全体の重さ,重さA + 重さB,g
+    濃度,混ぜた濃度,(塩A + 塩B)/全体*100*'%',%
+```
+
+## 💴 単利と複利
+
+単利は元金だけに、複利はふえた分にも利息がつきます。税や手数料は入れていません。
+
+```toon
+"単利" = P*(1 + r*n)
+```
+
+```toon
+"複利" = P*(1 + r)^n
+```
+
+```toon
+estimate:
+  id: interest
+  x:
+    key: 年数
+    label: 年数
+    unit: 年
+  params[3]{name,label,unit,value,min,max,step}:
+    元金,💴 元金,円,100000,10000,1000000,10000
+    利率,📈 年利,%,3,0,15,0.1
+    年数,⏱️ 年数,年,10,0,40,1
+  lines[2]{key,label,unit}:
+    単利,単利,円
+    複利,複利,円
+  y: 金額
+  values[4]{name,label,formula,unit}:
+    r,利率を小数に,利率/(100*'%'),1/年
+    単利,単利,元金*(1 + r*年数),円
+    複利,複利,元金*(1 + r)**年数,円
+    差,差,複利 - 単利,円
+```
+
+## ✍️ 書き方
+
+題材は、原稿の `## ` の見出し1つです。説明と式を書き、`estimate:` の TOON を1つ置きます。`params` が動かす量、`values` が順に計算する値、`lines` が図の線です。`library` にも1行（ID・分野・ひとこと）を足します。
+
+````markdown
+## 🚿 水をためる
+
+流量に時間を掛けると、たまった量になります。
+
+```toon
+estimate:
+  id: tank
+  x:
+    key: t
+    label: 時間
+    unit: min
+  params[2]{name,label,unit,value,min,max,step}:
+    Q,流量,L/min,5,1,20,1
+    t,ためる時間,min,10,0,60,1
+  lines[1]{key,label,unit}:
+    V,たまった量,L
+  values[1]{name,label,formula,unit}:
+    V,たまった量,Q*t,L
+```
+````
+
+時間とともに変わる題材は、FFSS の計算を `model` で呼びます。`args` の `=` で始まる値は、`params` や先に書いた `values` を使う式です。
+
+````markdown
+```toon
+model: three_box_sim.simulate_three_box
+args:
+  duration: =t_end
+  a0: =D
+  k_ab: =k_a
+  k_bc: =ln(2)/T
+  sample_count: 241
+```
+````
+
+| 書く所 | 使えるもの |
+| --- | --- |
+| 式 | `+ - * / **`、`sqrt` `ln` `log10` `exp` `sin` `cos` `abs` `min` `max` `floor` `ceil`、`pi` |
+| 図から読む | `peak`（最大）、`trough`（最小）、`when_peak`（最大の時）、`first`、`last`、`at(線, 時刻)`、`crossing(線, 値)`、`gap(線, 線)`（差の最大）、`result(名前)`（計算が返した値） |
+| 図 | 単位が同じ線は1枚に重なる。`phase` は2本の線を縦横に取る図、`view` は板・粒・軌道の動く図 |
+| `check` | 厳密解や保存則とのずれ。計算が合っているかを画面で見せる |
+
+## 📒 解説ノート
+
+物理・化学・生命の解説と、資格試験の式の一覧は、分野の題材と同じ並びにあります。数字を動かせる題材と見比べてください。ノートを追加する場合は `library` に1行を足します。
 
 ## ❓ 使い方
 
 | 見るもの | 読み方 |
 | --- | --- |
-| 🫙 槽と 🚰 弁 | 分野ごとに、ためる所と流れる道の名前だけが違う同じ回路 |
-| ⏳ τ | 一次の指数減衰で、平衡値からの差が約 37% に減るまでの時間。小さいほど緩和が速い |
-| モデル進行座標・計算ステップ | 横軸は連続進行座標または更新回数。刻み幅が 0.5 なら座標 1 は 2 ステップ目。縦軸の単位は回路ごとに表示 |
-| コマ送り | 状態と移送の変化を、進行点ごとの文字の絵で追う |
-| 🌡️ 熱の色 | 淡い青が 0 ℃、赤が初期温度。時間を送っても色の範囲は同じなので、低い温度の変化も見える |
-| 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
-| 👆 グラフ下の数値 | 横に送ると、横軸の値が同じ点を条件どうしで比べられる。「—」はその値で観測がない条件 |
-| 🧾 比較表 | 同じ計算ステップの観測値を条件ごとに並べる。総量の誤差欄は出口や移送途中も含めた回路全体の帳尻 |
-| 📝 書き換え | 原稿の TOON で `openings` や `checkpoints` を変えると、📝 Better than Word で再計算できる。計算は FFSS がする |
+| ⚙️ 条件 | つまみでも数字でも入れられる。範囲の外の数は、端の値にそろえる |
+| 📊 図 | 図が2枚以上あるときは横に送る。時間の図は、下の帯の両端を動かすと見る範囲が変わる |
+| 👣 点線 | ひとつ前の条件の結果。ヘッダーの 🔘 で消せる |
+| 🎞️ 時間のつまみ | 板・粒・軌道の図の下にある。動かすと、その時刻の様子になる |
+| 📍 点 | 時間でなく条件を横軸に取った図で、いまの条件の位置 |
+| 🧮 計算 | 上から順に計算した値。2行目は、式に数と単位を入れた形。太い枠の行が答え |
+| 🔎 | 厳密解や保存則とのずれ。0 に近いほど、図と式が合っている |
+| — | その条件では値がない（届かない、割る数が 0 になるなど） |
+| 💾 | 画面の 💾 から保存する。CSV は図の線の数値、GIF は板の図の動き |
 
-⚙️ の「画面デザイン」は1件だけ選び、実験の値・結果・保存内容は共通です。解説ノートの文章とグラフは原稿の順序を保ちます。実験・解説とクイズは同じ一覧で切り替え、同時には1つだけ出します。
-
-```toon
-blocks[1]:
-  - type: gallery
-    label: 画面デザイン
-    items[3]{art,title,note}:
-      🔣,標準アイコン,条件が先
-      🔤,テキスト,観測が先
-      🎛,操作卓,数値・並列表示。広い画面は条件と観測結果を横に、狭い画面は縦に並べる。数値欄は等幅の格子
-```
-
-## ✍️ 書き方
-
-回路は `ffss:` の TOON を1つ書きます。`observe` が見る槽、`checkpoints` が比べるステップ、`openings` が弁の開きです。
-
-````markdown
-```toon
-ffss:
-  observe: blood
-  checkpoints[2]: 2,6
-  circuit:
-    dt: 1
-    t_end: 12
-    tanks[2]{name,area,volume}:
-      gut,1,100
-      blood,1,0
-    links[1]{law,src,dst,tau,delay}:
-      valve,gut,blood,2,0
-  cases[2]:
-    - label: 全開
-      openings[1]: 1
-    - label: 半分
-      openings[1]: 0.5
-```
-````
-
-横軸を変えるときは、同じフェンスに次を足します。省略すると、横軸はモデル進行座標です。
-
-````markdown
-```toon
-x:
-  quantity: step
-  label: 経過ターン
-  unit: ターン
-```
-````
-
-| quantity | observe | グラフの値 |
-| --- | --- | --- |
-| volume | 槽の名前 | たまっている量 |
-| head | 槽の名前 | ポテンシャル |
-| flow | 弁の番号（先頭は 0） | そのステップの移送率 |
-| time | 書かない | 進行座標。横軸の既定 |
-| step | 書かない | 更新回数。横軸専用 |
-
-`label` は軸の名前、`unit` は表示する単位です。数値を換算するときだけ、正の倍率 `scale` を書きます。移送率の表では、ステップ 0 は指定できません。
+計算は FFSS のシミュレーターを、このページの中の Python で動かしています。入れた数はどこにも送りません。数値はモデルの出力で、実測ではありません。
 
 ## 💡 ヒント
 
 ```toon
 hints[4]{target,title,text}:
-  "#simulation table",分野の一覧,どの分野も同じ回路で、状態や移送経路に分野ごとの名前と単位を付けています。
-  "#simulation .dragowing-figure",図,弁の速さを変えたケースを重ねて、山の高さと続く長さを比べます。
-  "#simulation .ffss-state",状態と移送,蓄積量とポテンシャルが各進行点でどう変わるかを追えます。
-  "#simulation .dw-read",数値を送る,図の下の数値を横に送ると、同じ横軸の値で条件ごとの量を読み比べられます。
+  "[data-sim]:not([hidden]) .pocket-params",条件を動かす,1つだけ動かすと、どの値がそれで変わるかが分かります。
+  "[data-sim]:not([hidden]) [data-figure]",図を見る,ひとつ前の結果が点線で残るので、山の高さや時刻の違いを比べられます。
+  "[data-sim]:not([hidden]) .pocket-values",計算を追う,式と、数と単位を入れた形が並びます。図から読んだ値と式の値を見比べてください。
+  "[data-pocket-navigation]",ほかの題材,分野を選ぶと題材が横に並びます。資格試験の計算は 📚 資格・学習にあります。
 ```
 
 ---
@@ -14080,7 +15353,7 @@ en:
 
 # 📚 文書ライブラリ
 
-行政文書・資料台帳の見本を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。化学と物理の代表的な式は、同じ「ライブラリから選択」から開けます。物理と数学のノート、試験の式は 🪄 シミュレーション工房で選びます。
+行政文書・資料台帳の見本を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。化学と物理の代表的な式は、同じ「ライブラリから選択」から開けます。物理と数学のノート、試験の式は 🪄 推定・推移工房で選びます。
 
 ## 教員免許：授与申請書のレイアウト見本
 

@@ -1,377 +1,435 @@
-"""🪄 Simulations that run in the page, made from MAKIMONO's browser modules (Plotly, numpy-ts, gifenc, Tone).
+"""🪄 推定・推移工房: one topic is one picture and its calculation, computed by the same Python at build time and in the page.
 
-The manuscript (docs/site.md#simulation, its ``app: simulation`` fence) holds what each one is called, what it shows and the
-numbers it starts from (``sims`` and ``params``) and, once per experiment, its field and its line (``library``); each engine below is pure (``compute`` the frames once, then ``figure`` /
-``pixels`` / ``sound`` for one frame), so Node runs it without a browser. The page loads only the modules a simulation uses.
+A topic is a ``## `` section of the manuscript (docs/site.md#simulation) holding one ``estimate:`` TOON fence: the quantities a
+reader moves (``params``), the FFSS simulator that runs (``model``, or none: the first ``values`` are then swept over ``x``), the
+``lines`` drawn and the ``values`` worked out step by step. FFSS owns the simulators (``fluidlib``), DRAgoWing the figures, MAKIMONO
+the browser modules and the Pyodide room; this file reads the fence, evaluates its formulas and lays the parts out.
 """
+import ast
+import base64
+import functools
 import html
+import importlib
 import json
+import math
 from pathlib import Path
-import runpy
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/site.md#simulation"
 TOOL = "simulation"
-MODULES = {"plotly": "./vendor/plotly.js", "np": "./vendor/numpy-ts.mjs", "gifenc": "./vendor/gifenc.mjs",
-           "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js"}
+ROOM = "tools/simulation/python.json"   # 🐍 fetched when a condition is moved (the first figures are drawn from the build's answers)
+MODULES = {"plotly": "./vendor/plotly.js", "tone": "./vendor/tone-studio.min.js", "records": "./vendor/pswb/js/records.js",
+           "room": "./vendor/pswb/js/async-task.js"}
 CSS = """
 .pocket-lab{display:grid;gap:16px}
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
-.pocket-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
-.pocket-lab .ui-studio-row label{display:inline-grid;gap:4px;font-size:.875em;min-width:0}
-.pocket-lab .ui-studio-row input[type=number]{width:12ch;min-width:12ch;box-sizing:border-box}
-.pocket-lab [role=status]{text-wrap:balance;overflow-wrap:anywhere}
-.pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
-canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
-.pocket-lab input[type=range]{width:100%;min-height:44px}
+.pocket-lab :is(h2,h3,.pocket-note,.pocket-figure-title,.pocket-check),.pocket-navigation :is(h2,h3){margin:0}
 .pocket-lab .pocket-lead,.ui-studio-lead{margin:0 0 12px}
+.pocket-lab [role=status]{text-wrap:balance;overflow-wrap:anywhere;min-height:1.5em;margin:0}
 .ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
-.ui-studio-output{min-width:0}
-.ui-studio-details{margin:8px 0}
+.pocket-params{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr));gap:8px 16px}
+.pocket-params label{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:0 8px;align-items:center;font-size:.875em;min-width:0}
+.pocket-params input[type=number]{width:100%;min-width:0;min-height:40px;box-sizing:border-box}
+.pocket-params input[type=range]{grid-column:1/-1;width:100%;min-width:0;min-height:32px;margin:0}
+.pocket-prose>*{margin:0 0 8px}
+.pocket-note{font-weight:bold}
+.pocket-view{width:100%;height:clamp(320px,56vh,440px);min-width:0;overflow:hidden}
+.pocket-observation .ui-shelf-row{margin:0;padding-inline:0}
+.pocket-observation .ui-shelf-row>.pocket-figure{flex:0 0 min(92%,640px);min-width:0}
+.pocket-scroll{overflow-x:auto;max-width:100%}
+.pocket-values{border-collapse:collapse;min-width:100%}
+.pocket-values :is(th,td){text-align:start;vertical-align:top;padding:8px;border-bottom:1px solid #8884}
+.pocket-values td:last-child{white-space:nowrap}
+.pocket-filled{color:var(--ui-muted)}
+.pocket-values [data-result]>*{border-block:2px solid var(--ui-accent);font-size:1.0625em}
 .pocket-navigation{min-width:0;display:grid;gap:var(--ui-pocket-space);margin-bottom:16px}
-.pocket-navigation h2,.pocket-navigation h3,.pocket-lab h3{margin:0}
-.pocket-nav-row{display:flex;flex-wrap:wrap;gap:var(--ui-pocket-space)}
-.pocket-navigation .ui-button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px}
+/* ↔️ fields and topics run sideways in their own box, never down the page */
+.pocket-nav-row,.pocket-experiments{display:flex;gap:var(--ui-pocket-space);overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+.pocket-navigation .ui-button{flex:0 0 auto;max-width:var(--ui-pocket-card);min-height:44px;white-space:normal;text-align:start}
 .pocket-navigation button[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg)}
-.pocket-experiments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-pocket-card)),1fr));gap:var(--ui-pocket-space);align-items:stretch}
-.pocket-experiments button{text-align:start;height:100%;display:flex;align-items:center}
 .pocket-quiz{display:grid;gap:var(--ui-pocket-space);min-width:0}
 :is([data-simulation-library],.pocket-quiz) :is(.ffss-experiment,.dw-scrub,.dw-plot){max-width:100%;min-width:0}
-.pocket-quiz .dw-plot img,[data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
-:is([data-simulation-library],.pocket-quiz) .dw-read li{overflow-wrap:normal}
-:is([data-simulation-library],.pocket-quiz) .dw-read li span{white-space:nowrap}
+[data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
+[data-simulation-library] .dw-read li{overflow-wrap:normal}
+[data-simulation-library] .dw-read li span{white-space:nowrap}
 .pocket-navigation [hidden]{display:none}
-.pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0}
-/* The compact desk changes only geometry of the existing controls. Fixed live
-   Plotly/canvas, range and readout nodes remain in the observation region. */
-[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-pocket-space);align-items:end}
-[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row label{
-  min-width:0;overflow-wrap:anywhere}
-[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row input[type=number]{
-  width:100%;min-width:0;min-height:44px;box-sizing:border-box}
-[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-conditions .ui-studio-row .ui-button{
-  min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0;align-content:start}
 @media(min-width:901px){
   [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace{
     grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+  [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-params{grid-template-columns:minmax(0,1fr)}
 }
 """
-# 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
-# pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
-# sound(r, p) → {notes:[{freq, seconds}]} for ▶. ``uses`` names the modules (MODULES) it needs.
-ENGINES = {}
-ENGINES["heat"] = {"uses": ('plotly', 'np'), "js": r'''
-({
-  compute(p, lib) {
-    const np = lib.np;
-    const n = Math.round(Math.min(64, Math.max(16, p.n)));
-    const a = Math.min(0.25, Math.max(0.01, p.alpha));
-    const hot = p.hot;
-    const frames = Math.round(Math.min(120, Math.max(10, p.frames)));
-    const sub = Math.round(Math.min(16, Math.max(1, p.substeps)));
-    const c = Math.floor(n / 2), h = Math.max(1, Math.round(n / 16));
-    const init = new Float64Array(n * n);
-    for (let i = c - h; i < c + h; i++) for (let j = c - h; j < c + h; j++) init[i * n + j] = hot;
-    const mask = np.pad(np.ones([n - 2, n - 2]), 1);
-    let u = np.reshape(np.array(Array.from(init)), [n, n]);
-    const snap = (x) => Float64Array.from(np.ravel(x).data);
-    const grids = [snap(u)], maxT = [np.max(u)], total = [np.sum(u)];
-    for (let f = 1; f < frames; f++) {
-      for (let s = 0; s < sub; s++) {
-        const nb = np.add(np.add(np.roll(u, 1, 0), np.roll(u, -1, 0)), np.add(np.roll(u, 1, 1), np.roll(u, -1, 1)));
-        const lap = np.subtract(nb, np.multiply(u, 4));
-        u = np.multiply(np.add(u, np.multiply(lap, a)), mask);
-      }
-      grids.push(snap(u)); maxT.push(np.max(u)); total.push(np.sum(u));
-    }
-    return { frames, n, alpha: a, grids, maxT, total };
-  },
-  figure(r, t, p) {
-    const n = r.n, g = r.grids[t], z = [];
-    for (let i = 0; i < n; i++) z.push(Array.from(g.subarray(i * n, (i + 1) * n)));
-    const ax = { range: [-0.5, n - 0.5], showticklabels: false, ticks: "", showgrid: false, zeroline: false };
-    return {
-      // 🌡️ The range stays fixed across frames. More stops near the cold edge make the last few degrees visible.
-      data: [{ type: "heatmap", z, zmin: 0, zmax: p.hot,
-        colorscale: [[0, "#D6EAF8"], [0.01, "#A7D2F0"], [0.03, "#5A9DD8"], [0.1, "#2166AC"],
-          [0.25, "#38B8C0"], [0.5, "#FDE68A"], [0.75, "#F97316"], [1, "#B91C1C"]],
-        colorbar: { title: { text: "℃" } } }],
-      layout: {
-        xaxis: { ...ax, title: { text: "🧱 金属板" }, constrain: "domain" },
-        yaxis: { ...ax, scaleanchor: "x", scaleratio: 1, constrain: "domain" },
-      },
-    };
-  },
-  readout(r, t, p) {
-    return `⏱️ ${t + 1} / ${r.frames}　🔥 最高 ${r.maxT[t].toFixed(1)} ℃　♨️ 熱の合計 ${Math.round(r.total[t])} ℃·マス`;
-  },
-})
-'''}
-ENGINES["orbit"] = {"uses": ('plotly',), "js": r'''
-({
-  compute(p) {
-    const m = [1, 1, p.mass3], G = 1, eps = 0.05, eps2 = eps * eps, dt = 0.002, K = 4, h = dt / K;
-    const F = Math.max(1, Math.min(120, Math.round(p.frames))), S = Math.max(1, Math.round(p.substeps));
-    const M = m[0] + m[1] + m[2], tilt = p.tilt * Math.PI / 180;
-    // 🔺 Lagrange triangle (side 1) in the xy plane, centred on the centre of mass
-    const x = new Float64Array(9), v = new Float64Array(9), a = new Float64Array(9);
-    for (let i = 0; i < 3; i++) {
-      const th = Math.PI / 2 + 2 * Math.PI * i / 3, R = 1 / Math.sqrt(3);
-      x[3 * i] = R * Math.cos(th); x[3 * i + 1] = R * Math.sin(th);
-    }
-    let c = [0, 0, 0];
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) c[k] += m[i] * x[3 * i + k] / M;
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) x[3 * i + k] -= c[k];
-    // 🌀 rigid rotation ω (circular for speed=1), each velocity tipped about its radius by `tilt`
-    const w = Math.sqrt(G * M) * p.speed;
-    for (let i = 0; i < 3; i++) {
-      const rx = x[3 * i], ry = x[3 * i + 1], r = Math.hypot(rx, ry);
-      v[3 * i] = Math.cos(tilt) * -w * ry; v[3 * i + 1] = Math.cos(tilt) * w * rx;
-      v[3 * i + 2] = Math.sin(tilt) * w * r * (i === 1 ? -1 : 1);
-    }
-    c = [0, 0, 0];
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) c[k] += m[i] * v[3 * i + k] / M;
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) v[3 * i + k] -= c[k];
-    const accel = () => {
-      a.fill(0);
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-        const dx = x[3 * j] - x[3 * i], dy = x[3 * j + 1] - x[3 * i + 1], dz = x[3 * j + 2] - x[3 * i + 2];
-        const r2 = dx * dx + dy * dy + dz * dz + eps2, f = G / (r2 * Math.sqrt(r2));
-        a[3 * i] += f * m[j] * dx; a[3 * i + 1] += f * m[j] * dy; a[3 * i + 2] += f * m[j] * dz;
-        a[3 * j] -= f * m[i] * dx; a[3 * j + 1] -= f * m[i] * dy; a[3 * j + 2] -= f * m[i] * dz;
-      }
-    };
-    const energy = () => {
-      let e = 0;
-      for (let i = 0; i < 3; i++) e += 0.5 * m[i] * (v[3 * i] ** 2 + v[3 * i + 1] ** 2 + v[3 * i + 2] ** 2);
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-        const dx = x[3 * j] - x[3 * i], dy = x[3 * j + 1] - x[3 * i + 1], dz = x[3 * j + 2] - x[3 * i + 2];
-        e -= G * m[i] * m[j] / Math.sqrt(dx * dx + dy * dy + dz * dz + eps2);
-      }
-      return e;
-    };
-    const mom = () => [0, 1, 2].map(k => m[0] * v[k] + m[1] * v[3 + k] + m[2] * v[6 + k]);
-    const pos = new Float64Array(F * 9), E = new Float64Array(F), P = new Float64Array(F * 3);
-    let pScale = 0;
-    for (let i = 0; i < 3; i++) pScale += m[i] * Math.hypot(v[3 * i], v[3 * i + 1], v[3 * i + 2]);
-    const store = f => { pos.set(x, f * 9); E[f] = energy(); P.set(mom(), f * 3); };
-    accel(); store(0);
-    for (let f = 1; f < F; f++) {
-      for (let s = 0; s < S * K; s++) { // 🐸 leapfrog: kick-drift-kick, K micro-steps per step
-        for (let q = 0; q < 9; q++) v[q] += 0.5 * h * a[q];
-        for (let q = 0; q < 9; q++) x[q] += h * v[q];
-        accel();
-        for (let q = 0; q < 9; q++) v[q] += 0.5 * h * a[q];
-      }
-      store(f);
-    }
-    let lo = Infinity, hi = -Infinity;
-    for (let q = 0; q < pos.length; q++) { lo = Math.min(lo, pos[q]); hi = Math.max(hi, pos[q]); }
-    const mid = (lo + hi) / 2, half = (hi - lo) / 2 * 1.08 + 0.08;
-    return { frames: F, pos, E, P, pScale, range: [mid - half, mid + half], dt: dt * S };
-  },
-  figure(r, t) {
-    const col = ['#e4572e', '#2e86de', '#f2c14e'], data = [];
-    for (let i = 0; i < 3; i++) {
-      const X = [], Y = [], Z = [];
-      for (let f = 0; f <= t; f++) { X.push(r.pos[f * 9 + 3 * i]); Y.push(r.pos[f * 9 + 3 * i + 1]); Z.push(r.pos[f * 9 + 3 * i + 2]); }
-      data.push({ type: 'scatter3d', mode: 'lines', x: X, y: Y, z: Z, name: '⭐ 星' + (i + 1), line: { color: col[i], width: 4 }, hoverinfo: 'skip' });
-    }
-    for (let i = 0; i < 3; i++) {
-      const o = t * 9 + 3 * i;
-      data.push({ type: 'scatter3d', mode: 'markers', x: [r.pos[o]], y: [r.pos[o + 1]], z: [r.pos[o + 2]], showlegend: false, marker: { color: col[i], size: 8 } });
-    }
-    const ax = s => ({ range: r.range.slice(), title: { text: s }, autorange: false });
-    return {
-      data,
-      layout: {
-        margin: { l: 0, r: 0, t: 32, b: 0 }, font: { family: 'Meiryo, sans-serif' },
-        title: { text: '🪐 三体の軌道' }, legend: { x: 0, y: 1 },
-        scene: { aspectmode: 'cube', xaxis: ax('x'), yaxis: ax('y'), zaxis: ax('z') },
-      },
-    };
-  },
-  readout(r, t) {
-    const d = Math.abs(r.E[t] - r.E[0]) / Math.abs(r.E[0]) * 100;
-    return `⏱️ ${t + 1} / ${r.frames}　⚖️ ΔE ${d < 0.001 ? d.toExponential(1) : d.toFixed(3)} %`;
-  },
-})
-'''}
-ENGINES["brown"] = {"uses": ('plotly',), "js": r'''
-({
-  compute(p) {
-    const cl = (v, a, b, d) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
-    const N = Math.round(cl(p.particles, 10, 2000, 300));
-    const D = cl(p.D, 0.01, 10, 1);
-    const dt = cl(p.dt, 0.001, 1, 0.05);
-    const F = Math.round(cl(p.frames, 10, 120, 60));
-    let s = Math.round(cl(p.seed, 1, 9999, 11)) >>> 0;
-    const rnd = () => {
-      s = (s + 0x6d2b79f5) >>> 0;
-      let z = s;
-      z = Math.imul(z ^ (z >>> 15), z | 1);
-      z ^= z + Math.imul(z ^ (z >>> 7), z | 61);
-      return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
-    };
-    let spare = null;
-    const gauss = () => {
-      if (spare !== null) { const g = spare; spare = null; return g; }
-      const u = 1 - rnd(), v = rnd();
-      const m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
-      spare = m * Math.sin(a);
-      return m * Math.cos(a);
-    };
-    const step = Math.sqrt(2 * D * dt);
-    const x = new Float64Array(N), y = new Float64Array(N);
-    const px = [], py = [], time = [], msd = [];
-    let lim = 0;
-    for (let f = 0; f < F; f++) {
-      if (f > 0) for (let i = 0; i < N; i++) { x[i] += step * gauss(); y[i] += step * gauss(); }
-      let sq = 0;
-      for (let i = 0; i < N; i++) {
-        sq += x[i] * x[i] + y[i] * y[i];
-        lim = Math.max(lim, Math.abs(x[i]), Math.abs(y[i]));
-      }
-      px.push(Float32Array.from(x)); py.push(Float32Array.from(y));
-      time.push(f * dt); msd.push(sq / N);
-    }
-    const T = (F - 1) * dt;
-    const range = Math.max(4 * Math.sqrt(2 * D * T), lim) * 1.05;
-    const msdMax = Math.max(4 * D * T, ...msd) * 1.1;
-    return { frames: F, N, D, dt, T, px, py, time, msd, range, msdMax };
-  },
-  figure(r, t) {
-    const f = Math.max(0, Math.min(r.frames - 1, t | 0));
-    const R = r.range;
-    const ax = (title, range, domain, extra) => Object.assign({ title: { text: title }, range: [range[0], range[1]], domain, zeroline: false }, extra || {});
-    return {
-      data: [
-        { type: "scatter", mode: "markers", x: Array.from(r.px[f]), y: Array.from(r.py[f]),
-          marker: { size: 4, opacity: 0.6 }, name: "🎲 粒", xaxis: "x", yaxis: "y", showlegend: false },
-        { type: "scatter", mode: "lines", x: r.time.slice(0, f + 1), y: r.msd.slice(0, f + 1),
-          name: "📏 実測", xaxis: "x2", yaxis: "y2" },
-        { type: "scatter", mode: "lines", x: [0, r.T], y: [0, 4 * r.D * r.T],
-          line: { dash: "dash" }, name: "📐 4Dt", xaxis: "x2", yaxis: "y2" },
-      ],
-      layout: {
-        font: { family: "Meiryo, メイリオ, sans-serif" },
-        legend: { x: 0.56, y: 1, bgcolor: "rgba(0,0,0,0)" },
-        xaxis: ax("🎲 x", [-R, R], [0, 0.44]),
-        yaxis: ax("🎲 y", [-R, R], [0, 1], { anchor: "x", scaleanchor: "x", scaleratio: 1 }),
-        xaxis2: ax("⏱️ 時間 t", [0, r.T], [0.56, 1], { anchor: "y2" }),
-        yaxis2: ax("📏 MSD", [0, r.msdMax], [0, 1], { anchor: "x2" }),
-      },
-    };
-  },
-  readout(r, t) {
-    const f = Math.max(0, Math.min(r.frames - 1, t | 0));
-    const tt = r.time[f], g = (v) => (Math.abs(v) >= 100 ? v.toFixed(1) : v.toPrecision(3));
-    return `🎞️ ${f + 1} / ${r.frames}　⏱️ t ${g(tt)}　📏 MSD ${g(r.msd[f])}　📐 4Dt ${g(4 * r.D * tt)}`;
-  },
-})
-'''}
-ENGINES["forest"] = {"uses": ('canvas', 'gifenc'), "js": r'''
-({
-  compute(p) {
-    const n = Math.round(p.size), N = n * n, F = Math.max(1, Math.min(120, Math.round(p.frames)));
-    let s = Math.round(p.seed) >>> 0;
-    const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    let cur = new Uint8Array(N);
-    for (let i = 0; i < N; i++) cur[i] = rnd() < p.density ? 1 : 0;
-    cur[(n >> 1) * n + (n >> 1)] = 2;
-    const grids = [], trees = [], fires = [];
-    const count = (g) => { let a = 0, b = 0; for (let i = 0; i < N; i++) { if (g[i] === 1) a++; else if (g[i] === 2) b++; } trees.push(a); fires.push(b); };
-    grids.push(cur); count(cur);
-    for (let f = 1; f < F; f++) {
-      const nx = new Uint8Array(N);
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-        const i = y * n + x, c = cur[i], r = rnd();
-        if (c === 2) nx[i] = 0;
-        else if (c === 1) {
-          const lit = (x > 0 && cur[i - 1] === 2) || (x < n - 1 && cur[i + 1] === 2) ||
-                      (y > 0 && cur[i - n] === 2) || (y < n - 1 && cur[i + n] === 2);
-          nx[i] = lit || r < p.lightning ? 2 : 1;
-        } else nx[i] = r < p.grow ? 1 : 0;
-      }
-      cur = nx; grids.push(cur); count(cur);
-    }
-    return { frames: F, n, grids, trees, fires };
-  },
-  pixels(r, t) {
-    return { width: r.n, height: r.n, palette: [[48, 36, 24], [40, 152, 64], [248, 136, 24]], index: r.grids[t] };
-  },
-  readout(r, t) {
-    return `🎞️ ${t + 1} / ${r.frames}　🌲 ${r.trees[t]} マス　🔥 ${r.fires[t]} マス`;
-  }
-})
-'''}
-ENGINES["beat"] = {"uses": ('plotly', 'tone'), "js": r'''
-({
-  compute(p) {
-    const f1 = +p.f1, f2 = +p.f2;
-    const seconds = Math.max(0.05, +p.seconds);
-    const win = Math.min(Math.max(0.01, +p.window), seconds);
-    const frames = Math.min(120, Math.max(1, Math.round(+p.frames)));
-    const sr = Math.min(40000, Math.floor(19999 / seconds));
-    const n = Math.floor(seconds * sr) + 1;
-    const t = new Float64Array(n), s = new Float64Array(n), env = new Float64Array(n);
-    const w1 = 2 * Math.PI * f1, w2 = 2 * Math.PI * f2, wd = Math.PI * (f1 - f2);
-    for (let i = 0; i < n; i++) {
-      const x = i / sr;
-      t[i] = x;
-      s[i] = Math.cos(w1 * x) + Math.cos(w2 * x);
-      env[i] = 2 * Math.abs(Math.cos(wd * x));
-    }
-    const starts = Array.from({ length: frames }, (_, k) => (frames > 1 ? k * (seconds - win) / (frames - 1) : 0));
-    return { f1, f2, seconds, win, frames, sr, t, s, env, starts, df: Math.abs(f1 - f2) };
-  },
-  figure(r, k, p) {
-    const a = r.starts[k], b = a + r.win;
-    const i0 = Math.max(0, Math.floor(a * r.sr)), i1 = Math.min(r.t.length - 1, Math.ceil(b * r.sr));
-    const buckets = 800, step = Math.max(1, Math.ceil((i1 - i0 + 1) / buckets));
-    const x = [], y = [], ex = [], eu = [], ed = [];
-    for (let i = i0; i <= i1; i += step) {
-      const j1 = Math.min(i1, i + step - 1);
-      let lo = i, hi = i;
-      for (let j = i; j <= j1; j++) {
-        if (r.s[j] < r.s[lo]) lo = j;
-        if (r.s[j] > r.s[hi]) hi = j;
-      }
-      for (const j of lo < hi ? [lo, hi] : lo > hi ? [hi, lo] : [lo]) { x.push(r.t[j]); y.push(r.s[j]); }
-      ex.push(r.t[i]); eu.push(r.env[i]); ed.push(-r.env[i]);
-    }
-    ex.push(r.t[i1]); eu.push(r.env[i1]); ed.push(-r.env[i1]);
-    const dash = { width: 1.5, dash: "dash", color: "#d62728" };
-    return {
-      data: [
-        { x, y, type: "scatter", mode: "lines", name: "🔊 合成音", line: { width: 1, color: "#1f77b4" } },
-        { x: ex, y: eu, type: "scatter", mode: "lines", name: "〰️ 包絡線", line: dash },
-        { x: ex, y: ed, type: "scatter", mode: "lines", name: "〰️ 包絡線", line: dash, showlegend: false },
-      ],
-      layout: {
-        font: { family: "Meiryo, sans-serif" },
-        xaxis: { range: [a, b], title: { text: "⏱️ 時間 (秒)" } },
-        yaxis: { range: [-2.2, 2.2], title: { text: "🔊 振幅" } },
-        legend: { orientation: "h", x: 0, y: 1 },
-      },
-    };
-  },
-  readout(r, k) {
-    const a = r.starts[k].toFixed(2);
-    if (r.df === 0) return `⏱️ ${a} 秒〜　🔊 うなりなし（同じ音）`;
-    return `⏱️ ${a} 秒〜　🔊 うなり ${+r.df.toFixed(2)} 回/秒（周期 ${(1 / r.df).toFixed(3)} 秒）`;
-  },
-  sound(r) {
-    return { notes: [{ freq: r.f1, seconds: r.seconds }, { freq: r.f2, seconds: r.seconds }] };
-  },
-})
-'''}
+
+# 🧮 The formulas a manuscript writes: arithmetic, these functions, and readings of the model's run (READINGS).
+FUNCTIONS = {"sqrt": math.sqrt, "ln": math.log, "log10": math.log10, "exp": math.exp, "sin": math.sin, "cos": math.cos,
+             "abs": abs, "min": min, "max": max, "floor": math.floor, "ceil": math.ceil}
+OPERATORS = {ast.Add: (1, "+", lambda a, b: a + b), ast.Sub: (1, "−", lambda a, b: a - b), ast.Mult: (2, "×", lambda a, b: a * b),
+             ast.Div: (2, "÷", lambda a, b: a / b if b else math.nan), ast.Pow: (4, "^", lambda a, b: a ** b)}
+READINGS = {"peak": "{0}の最大", "trough": "{0}の最小", "when_peak": "{0}が最大になる時", "first": "{0}の最初の値", "last": "{0}の最後の値", "at": "{1} のときの{0}",
+            "crossing": "{0}が {1} になる時", "gap": "{0}と {1} の差の最大", "result": "{0}"}
+SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ"}
+
+
+class _Units(ast.NodeTransformer):
+    """📏 A number written with its unit, as the manuscripts' equations do (60*'min/h'): the unit is only said, never converted."""
+
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        if isinstance(node.op, ast.Mult) and isinstance(node.right, ast.Constant) and type(node.right.value) is str:
+            number = node.left.right if isinstance(node.left, ast.BinOp) else node.left
+            if not isinstance(number, ast.Constant) or type(number.value) not in (int, float):
+                raise ValueError(f"📏 a unit follows its number: {ast.unparse(node)}")
+            number.kind = node.right.value
+            return node.left
+        return node
+
+
+@functools.lru_cache(maxsize=None)
+def _tree(text):
+    return _Units().visit(ast.parse(str(text), mode="eval").body)
+
+
+def number(text, names, run=None):
+    """🧮 One formula's value: names, numbers, + - * / **, FUNCTIONS and, with a ``run``, its READINGS. Nothing else is Python here."""
+    def walk(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.Name) and (node.id in names or node.id == "pi"):
+            return names.get(node.id, math.pi)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -walk(node.operand)
+        if isinstance(node, ast.BinOp) and type(node.op) in OPERATORS:
+            return OPERATORS[type(node.op)][2](walk(node.left), walk(node.right))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            if node.func.id in FUNCTIONS:
+                values = [walk(arg) for arg in node.args]
+                try:
+                    return FUNCTIONS[node.func.id](*values)
+                except (ValueError, OverflowError):   # ln of nothing, a power past counting: no value here, shown as —
+                    return math.nan
+            if node.func.id in READINGS and run is not None:
+                return run.read(node.func.id, [ast.unparse(arg) for arg in node.args], names)
+        raise ValueError(f"🧮 a formula takes numbers, names, + - * / ** and {', '.join([*FUNCTIONS, *READINGS])}: {text}")
+    return walk(_tree(text))
+
+
+def figures_of(value):
+    """🔢 Four significant figures as a reader writes them: 12,345 / 0.0867 / 1.4×10⁻¹³."""
+    if not math.isfinite(value):
+        return "—"
+    if value == 0 or 1e-3 <= abs(value) < 1e7:
+        digits = max(0, 3 - math.floor(math.log10(abs(value)))) if value else 0
+        text = f"{value:,.{min(digits, 6)}f}".replace("-", "−")
+        return text.rstrip("0").rstrip(".") if "." in text else text
+    mantissa, power = f"{value:.2e}".replace("-", "−", value < 0).split("e")
+    return f"{mantissa}×10{str(int(power)).translate(str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'))}"
+
+
+def _constant(value):
+    """A number the manuscript writes, as it writes it (273.15, not 273.1)."""
+    if value == 0 or 1e-3 <= abs(value) < 1e7:
+        return f"{value:,}"
+    mantissa, power = f"{value:e}".split("e")
+    return f"{mantissa.rstrip('0').rstrip('.')}×10{str(int(power)).translate(str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'))}"
+
+
+def written(text, said, lines=None):
+    """✍️ A formula as it is read, each name through ``said`` (its symbol, or its number and unit) and each line a READING takes by its
+    label: 体重 ÷ (身長 ÷ 100)²."""
+    lines = {ast.unparse(_tree(key)): label for key, label in (lines or {}).items()}
+
+    def walk(node, above=0):
+        if isinstance(node, ast.Constant):
+            word = _constant(node.value) + (f" {node.kind}" if node.kind else "")
+            return f"({word})" if above == 5 and node.kind else word
+        if isinstance(node, ast.Name):
+            word = "π" if node.id == "pi" else said(node.id)
+            return f"({word})" if above == 5 and " " in word or above > 1 and word.startswith("−") else word
+        if isinstance(node, ast.UnaryOp):
+            return f"−{walk(node.operand, 3)}" if above < 3 else f"(−{walk(node.operand, 3)})"
+        if isinstance(node, ast.BinOp):
+            level, sign, _ = OPERATORS[type(node.op)]
+            if level == 4:
+                power = walk(node.right)
+                return walk(node.left, 5) + ({"2": "²", "3": "³"}.get(power) or (f"^({power})" if " " in power or "−" in power else f"^{power}"))
+            line = f"{walk(node.left, level)} {sign} {walk(node.right, level + 1)}"
+            return f"({line})" if above > level else line
+        name = node.func.id
+        args = [lines.get(ast.unparse(arg)) or walk(arg) for arg in node.args] if name in READINGS else [walk(arg) for arg in node.args]
+        if name in READINGS:
+            return f"「{READINGS[name].format(*args)}」"
+        if name == "abs":
+            return f"|{args[0]}|"
+        return f"√{args[0]}" if name == "sqrt" and " " not in args[0] else f"{SPOKEN.get(name, name)}({', '.join(args)})"
+    return walk(_tree(text))
+
+
+class Run:
+    """🌊 One answer to read: the rows along ``x`` (the model's samples, or the swept values) and the model's other results."""
+
+    def __init__(self, x, rows, results):
+        self.x, self.rows, self.results = x, rows, results
+
+    def column(self, text, names):
+        return [number(text, {**names, **row}) for row in self.rows]
+
+    def read(self, name, args, names):
+        if name == "result":
+            return math.nan if self.results[args[0]] is None else self.results[args[0]]
+        along, line = self.column(self.x, names), self.column(args[0], names)
+        if name in ("peak", "when_peak"):
+            top = max(range(len(line)), key=line.__getitem__)
+            return line[top] if name == "peak" else along[top]
+        if name == "trough":
+            return min(line)
+        if name in ("first", "last"):
+            return line[0 if name == "first" else -1]
+        if name == "gap":
+            return max(abs(a - b) for a, b in zip(line, self.column(args[1], names), strict=True))
+        # ``at`` reads the line at an x, ``crossing`` the x where the line first meets a level: both between two rows, by a straight line
+        want, base, other = number(args[1], names), *((along, line) if name == "at" else (line, along))
+        for a, b, p, q in zip(base, base[1:], other, other[1:]):
+            if min(a, b) <= want <= max(a, b):
+                return p if a == b else p + (q - p) * (want - a) / (b - a)
+        return math.nan   # it never gets there
+
+
+def _drawing():
+    """📈 DRAgoWing: the build's pinned one, or the room's beside this file."""
+    if (ROOT / "vendor/dragowing/dragowing.py").is_file():
+        return _rich()._dragowing()
+    return importlib.import_module("dragowing")
+
+
+def conditions(spec, given=None):
+    """⚙️ The quantities used: each of ``params`` as written or as given, held inside its range."""
+    given, used = given or {}, {}
+    for row in spec["params"]:
+        value = given.get(row["name"], row["value"])
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"⚙️ {row['name']} is a number")
+        used[row["name"]] = min(row["max"], max(row["min"], value))
+        if all(type(row[key]) is int for key in ("value", "min", "max", "step")):
+            used[row["name"]] = round(used[row["name"]])
+    return used
+
+
+def worked(spec, given=None):
+    """🧮 One topic worked out: ``(names, run)``. ``values`` go in order, each able to use those above it; the model runs when a value
+    first reads it, so ``args`` may use the values above that point. Without a model the values are swept over the quantity ``x``."""
+    names, model, x = conditions(spec, given), spec.get("model"), spec["x"]["key"]
+    values, held = spec.get("values", []), []
+
+    class Later:
+        def read(self, *asked):
+            return run().read(*asked)
+
+    def run():
+        if held:
+            return held[0]
+        if model:
+            module, _, function = model.partition(".")
+            if not re.fullmatch(r"[a-z0-9_]+", module) or not re.fullmatch(r"simulate_[a-z0-9_]+", function):
+                raise ValueError(f"🌊 model names one fluidlib module and its simulate_ function: {model}")
+            args = {key: number(value[1:], names) if type(value) is str and value.startswith("=") else value
+                    for key, value in spec.get("args", {}).items()}   # "=…" is a formula, as in a spreadsheet; the rest goes as written
+            answer = getattr(importlib.import_module(f"fluidlib.{module}"), function)(**args)
+            held.append(Run(x, answer["samples"], answer))
+        else:
+            row = next(row for row in spec["params"] if row["name"] == x)
+            count = round((row["max"] - row["min"]) / row["step"])
+            points = [row["min"] + row["step"] * i for i in range(count + 1)] if count <= 240 else [
+                row["min"] + (row["max"] - row["min"]) * i / 120 for i in range(121)]
+            held.append(Run(x, [_steps(spec, {**names, x: point}) for point in points], {}))
+        return held[0]
+
+    for row in values:
+        names[row["name"]] = number(row["formula"], names, Later())
+    return names, run()
+
+
+def _steps(spec, names):
+    """🧮 The ``values`` once more, for one point of a sweep."""
+    for row in spec["values"]:
+        names[row["name"]] = number(row["formula"], names)
+    return names
+
+
+def _short(values):
+    """Five significant figures for the drawing; a value that does not exist leaves a gap."""
+    return [float(f"{value:.5g}") if math.isfinite(value) else None for value in values]
+
+
+def line_figures(spec, names, run, before=None):
+    """📈 The lines along ``x``, one figure per unit, with the run before this one dotted under it, then ``phase`` (one line against another)."""
+    draw, x, figures = _drawing(), spec["x"], []
+    runs = [(names, run, "", "solid")] + ([(*before, "前回・", "dot")] if before else [])
+    axis = lambda label, unit: {"label": label, "unit": unit or "", "type": "continuous"}
+    lines = {row["key"]: row for row in spec["lines"]}
+
+    def add(title, x_axis, y_axis, series, slider=False):
+        figure = draw.multi_series_figure(series, axes={"x": x_axis, "y": y_axis})
+        figure["layout"].update(margin={"l": 64, "r": 16, "t": 16, "b": 48}, legend={"orientation": "h", "x": 0, "y": 1, "yanchor": "bottom"},
+                                showlegend=len(series) > 1)
+        if slider:   # ↔️ the time shown is moved by its range, not by buttons
+            figure["layout"]["xaxis"]["rangeslider"] = {"visible": True, "thickness": 0.12}
+        figures.append({"title": title, "figure": figure})
+
+    colors = draw.SERIES_COLORS
+    for unit in dict.fromkeys(row.get("unit", "") for row in lines.values()):
+        group, series = [row for row in lines.values() if row.get("unit", "") == unit], []
+        for had, one, prefix, dash in reversed(runs):
+            for index, row in enumerate(group):
+                series.append({"x": _short(one.column(x["key"], had)), "y": _short(one.column(row["key"], had)), "name": prefix + row["label"],
+                               "color": colors[index % len(colors)], "dash": dash})
+        if not spec.get("model"):   # 📍 where the conditions stand on the swept line
+            for index, row in enumerate(group):
+                series.append({"x": _short([names[x["key"]]]), "y": _short([number(row["key"], names)]), "name": f"📍 いまの{row['label']}",
+                               "mode": "markers", "color": colors[index % len(colors)]})
+        label = group[0]["label"] if len(group) == 1 else spec.get("y") or "・".join(row["label"] for row in group)
+        add(f"{x['label']}と{label}", axis(x["label"], x.get("unit")), axis(label, unit), series, bool(spec.get("model")))
+    if "phase" in spec:
+        across, up = (lines[key] for key in spec["phase"])
+        add(f"{across['label']}と{up['label']}", axis(across["label"], across.get("unit")), axis(up["label"], up.get("unit")),
+            [{"x": _short(one.column(across["key"], had)), "y": _short(one.column(up["key"], had)), "name": prefix + up["label"],
+              "color": colors[0], "dash": dash} for had, one, prefix, dash in reversed(runs)])
+    return figures
+
+
+def _frames(figure, frames, labels, title):
+    """🎞️ Plotly's own frames and slider: the page moves through time with no code of its own."""
+    figure["frames"] = [{"name": str(index), **frame} for index, frame in enumerate(frames)]
+    step = lambda index, label: {"method": "animate", "label": label, "args": [
+        [str(index)], {"mode": "immediate", "frame": {"duration": 0, "redraw": True}, "transition": {"duration": 0}}]}
+    figure["layout"]["sliders"] = [{"active": len(frames) - 1, "currentvalue": {"prefix": title + " "}, "pad": {"t": 48, "b": 8},
+                                    "steps": [step(index, label) for index, label in enumerate(labels)]}]
+    return figure
+
+
+def picture(spec, names, run):
+    """🗺️ What the model looked like at each moment (``view``): a ``map`` of its cells, a ``cloud`` of points or 3D ``paths``."""
+    view, x, results = spec["view"], spec["x"], run.results
+    labels = [f"{figures_of(value)} {x.get('unit', '')}".strip() for value in run.column(x["key"], names)]
+    layout = {"margin": {"l": 56, "r": 16, "t": 16, "b": 40}}
+    if view["kind"] == "map":
+        frames, colors = results["frames"], view["colors"]
+        rows, columns = len(frames[0]), len(frames[0][0])
+        side = number(view.get("side", columns), names) / columns
+        axis = {"label": view["across"], "unit": view.get("across_unit", ""), "type": "continuous"}
+        figure = _drawing().matrix_figure([side * (i + 0.5) for i in range(columns)], [side * (i + 0.5) for i in range(rows)], frames[-1],
+                                          axes={"x": axis, "y": axis}, colorbar_title=view["label"])
+        low, high = colors[0]["at"], number(str(colors[-1]["at"]), names)
+        share = [(number(str(row["at"]), names) - low) / (high - low) for row in colors]
+        stops, trace = [[at, row["color"]] for at, row in zip(share, colors)], figure["data"][0]
+        if "label" in colors[0]:   # 🟩 named states, not a scale: one flat color each
+            count = len(colors)
+            stops = [[(index + edge) / count, row["color"]] for index, row in enumerate(colors) for edge in (0, 1)]
+            low, high = low - 0.5, high + 0.5
+            trace.setdefault("colorbar", {}).update(tickvals=[row["at"] for row in colors], ticktext=[row["label"] for row in colors])
+        trace.update(zmin=low, zmax=high, zauto=False, colorscale=stops)
+        figure["layout"].update(layout)
+        figure["layout"]["yaxis"].update(scaleanchor="x", scaleratio=1, constrain="domain")
+        figure["layout"]["xaxis"].update(constrain="domain")
+        frames = [{"data": [{"z": frame}], "traces": [0]} for frame in frames]
+    elif view["kind"] == "cloud":
+        frames, reach = results["frames"], number(view["reach"], names, run)
+        axis = {"title": {"text": f"{view['across']} (<b>{view['across_unit']}</b>)"}, "range": [-reach, reach], "constrain": "domain"}
+        figure = {"data": [{"type": "scatter", "mode": "markers", "x": frames[-1]["x"], "y": frames[-1]["y"],
+                            "marker": {"size": 5, "opacity": 0.6, "color": _drawing().SERIES_COLORS[0]}}],
+                  "layout": {**layout, "xaxis": axis, "yaxis": {**axis, "scaleanchor": "x", "scaleratio": 1}}}
+        frames = [{"data": [{"x": frame["x"], "y": frame["y"]}], "traces": [0]} for frame in frames]
+    elif view["kind"] == "paths":
+        paths = [[_short(run.column(name + str(k), names)) for name in "xyz"] for k in (1, 2, 3)]
+        colors, reach = _drawing().SERIES_COLORS, max(abs(v) for path in paths for line in path for v in line) * 1.08
+        axis = {"range": [-reach, reach]}
+        dot = lambda path, at: dict(zip("xyz", ([line[at]] for line in path)))
+        figure = {"data": [{"type": "scatter3d", "mode": "lines", **dict(zip("xyz", path)), "name": f"⭐ 星{k + 1}", "hoverinfo": "skip",
+                            "line": {"color": colors[k], "width": 4}} for k, path in enumerate(paths)]
+                  + [{"type": "scatter3d", "mode": "markers", **dot(path, -1), "showlegend": False, "marker": {"color": colors[k], "size": 6}}
+                     for k, path in enumerate(paths)],
+                  "layout": {"margin": {"l": 0, "r": 0, "t": 8, "b": 8}, "legend": {"x": 0, "y": 1},
+                             "scene": {"aspectmode": "cube", "xaxis": axis, "yaxis": axis, "zaxis": axis}}}
+        frames = [{"data": [dot(path, at) for path in paths], "traces": [3, 4, 5]} for at in range(len(run.rows))]
+    else:
+        raise ValueError(f"🗺️ view.kind is map, cloud or paths: {view['kind']}")
+    return {"title": view["title"], "figure": _frames(figure, frames, labels, x["label"])}
+
+
+def _unit(unit, tag=True):
+    """🖍️ A unit after its number, marked as in a sentence (Markdown's ``.md-unit``): 1/h is said /h."""
+    unit = (unit or "").removeprefix("1") if (unit or "").startswith("1/") else unit
+    return "" if not unit else f' <span class="md-unit">{html.escape(unit)}</span>' if tag else f" {unit}"
+
+
+def calculation_html(spec, names, run):
+    """🧮 The calculation beside the picture: each value's formula, the same formula with its numbers and units, and what it comes to."""
+    rows = {row["name"]: row for row in [*spec["params"], *spec.get("values", [])]}
+    lines = {row["key"]: row["label"] for row in spec["lines"]} | spec.get("counted", {})   # 🔢 what a result(name) is, in words
+    symbol = lambda name: name
+    # 🔤 k_e as k with a small e, once the words are escaped
+    shown = lambda text: re.sub(r"([^\W_]+)_([^\W_]+)", r"\1<sub>\2</sub>", html.escape(text))
+
+    def filled(name):
+        return figures_of(names[name]) + _unit(rows[name].get("unit"), tag=False) if name in rows else name
+
+    def steps(row):
+        plain, put = (written(row["formula"], said, lines) for said in (symbol, filled))
+        return f'<span class="pocket-formula">{shown(row["name"])} = {shown(plain)}</span>' + (
+            f'<br><span class="pocket-filled">= {html.escape(put)}</span>' if put != plain else "")
+
+    last = spec["values"][-1]["name"]
+    body = "".join(
+        f'<tr{" data-result" if row["name"] == last else ""}><th scope="row">{html.escape(row["label"])}</th><td>{steps(row)}</td>'
+        f'<td><strong>{html.escape(figures_of(names[row["name"]]))}</strong>{_unit(row.get("unit"))}</td></tr>' for row in spec["values"])
+    check = spec.get("check")
+    proof = (f'<p class="pocket-check">🔎 {html.escape(check["label"])}: <strong>{html.escape(figures_of(number(check["formula"], names, run)))}</strong>'
+             f'{_unit(check.get("unit"))}</p>') if check else ""
+    return (f'<div class="pocket-scroll" tabindex="0" role="group" aria-label="🧮 計算"><table class="pocket-values"><thead><tr><th scope="col">量</th>'
+            f'<th scope="col">式と代入</th><th scope="col">結果</th></tr></thead><tbody>{body}</tbody></table></div>{proof}')
+
+
+def evaluate(spec, given=None, before=None):
+    """🪄 One topic's answer: the conditions used, its figures (the picture first) and its calculation. ``before`` is the last conditions,
+    drawn dotted under these. The build writes the first answer; the page asks this same function in its Python room."""
+    names, run = worked(spec, given)
+    earlier = worked(spec, before) if before and conditions(spec, before) != conditions(spec, given) else None
+    figures = [picture(spec, names, run)] if "view" in spec else []
+    return {"params": conditions(spec, given), "figures": figures + line_figures(spec, names, run, earlier),
+            "html": calculation_html(spec, names, run)}
+
+
+def csv_text(spec, given=None):
+    """💾 The lines as CSV: x, then each line, every head with its unit."""
+    names, run = worked(spec, given)
+    rows = [{"key": spec["x"]["key"], "label": spec["x"]["label"], "unit": spec["x"].get("unit")}, *spec["lines"]]
+    head = ",".join('"' + (row["label"] + (f' ({row["unit"]})' if row.get("unit") else "")).replace('"', '""') + '"' for row in rows)
+    return "\r\n".join([head, *(",".join(map(repr, line)) for line in zip(*(run.column(row["key"], names) for row in rows)))]) + "\r\n"
+
+
+def gif_base64(spec, given=None):
+    """🎞️ A ``map`` view as DRAgoWing's GIF (Base64): the manuscript's colors, 32 steps of them where they are a scale."""
+    names, run = worked(spec, given)
+    colors, frames = spec["view"]["colors"], run.results["frames"]
+    stops = [(number(str(row["at"]), names), tuple(int(row["color"][k:k + 2], 16) for k in (1, 3, 5))) for row in colors]
+    low, high = stops[0][0], stops[-1][0]
+    count = len(colors) if "label" in colors[0] else 32
+
+    def color(value):
+        (a, p), (b, q) = next(pair for pair in zip(stops, stops[1:]) if value <= pair[1][0] or pair[1] is stops[-1])
+        return tuple(round(x + (y - x) * (value - a) / (b - a)) for x, y in zip(p, q))
+    palette = tuple(color(low + (high - low) * k / (count - 1)) for k in range(count))
+    index = [bytes(min(count - 1, max(0, round((value - low) / (high - low) * (count - 1)))) for row in reversed(frame) for value in row) for frame in frames]
+    side = len(frames[0])
+    gif = _drawing()._dragolib("dragolib.gif").encode_gif(index, width=side, height=side, delay_cs=10, palette=palette, scale=max(1, 256 // side), diff=True)
+    return base64.b64encode(gif).decode()
+
 SCRIPT = r"""
 const words = input.words, root = document.querySelector("[data-pocket]");
-let disposed = false;
+let disposed = false, room, calls = Promise.resolve();
 const loaded = {};
-const lib = name => loaded[name] ??= load(name);
+const lib = name => loaded[name] ??= load(name).catch(error => { delete loaded[name]; throw error; });   // a module that did not come is asked for again
 const cards = [...root.querySelectorAll("[data-sim]")];
 const picker = document.getElementById("simulation-case");
 const navigation = document.querySelector("[data-pocket-navigation]");
@@ -386,6 +444,7 @@ function syncNavigation() {
   for (const button of categoryButtons) button.setAttribute("aria-pressed", String(button.dataset.pickCategory === group.dataset.experimentGroup));
   for (const candidate of groups) candidate.hidden = candidate !== group;
   for (const button of experimentButtons) button.setAttribute("aria-pressed", String(button === active));
+  group.scrollTo({left: active.offsetLeft - group.offsetLeft - 16});
 }
 function chooseExperiment(value) {
   if (picker.value === value) return;
@@ -394,9 +453,6 @@ function chooseExperiment(value) {
   picker.dispatchEvent(new Event("change", {bubbles:true}));
 }
 for (const button of experimentButtons) button.addEventListener("click", () => chooseExperiment(button.dataset.pickExperiment));
-for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) {
-  button.addEventListener("click", () => chooseExperiment(button.dataset.quizOpenCase));
-}
 for (const button of categoryButtons) button.addEventListener("click", () => {
   const group = groups.find(group => group.dataset.experimentGroup === button.dataset.pickCategory);
   if (!group || !group.hidden) return;
@@ -410,118 +466,173 @@ document.querySelector("[data-simulation-library]")?.addEventListener("click", e
   chooseExperiment(key);
   document.querySelector(`[data-library-case="${key}"]`).scrollIntoView();
 });
-picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
-syncNavigation();
 // One authored design, bound by PSWB over the already-mounted live workshop controls.
 let disposeDesign = null;
 lib("records").then(({bindDesignPresets}) => {
   if (!disposed) disposeDesign = bindDesignPresets(root.closest("main"), input.design, {chromeKey:"simulation-design", view:"simulation"});
 }).catch(() => {});
-const urls = new Set();
-function params(card) {
-  return Object.fromEntries([...card.querySelectorAll("[data-param]")].map(el => [el.dataset.param, Number(el.value)]));
-}
-async function show(card, state) {
-  const {engine, result, p} = state, t = Number(card.querySelector("[data-t]").value);
-  const view = card.querySelector(".pocket-view");
-  if (engine.figure) {
-    const plotly = await lib("plotly");
+const say = (card, text) => { card.querySelector("[role=status]").textContent = text; };
+const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
+const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
+const put = (card, given) => { for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param]; };
+// 🐍 the build's own function (scripts/pocket_lab.py) in MAKIMONO's room, one call at a time
+const ask = (card, name, ...args) => calls = calls.catch(() => {}).then(async () => {
+  const {pythonRoom} = await lib("room");
+  room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
+  try {
+    if (!room.ready) { say(card, words.booting); await room.boot(); }
+    return JSON.parse(await room.call("invoke_json", ["pocket_lab", name, JSON.stringify({args})]));
+  } catch (error) { if (!room.ready) room = undefined; throw error; }
+});
+async function draw(card, answer) {
+  card.querySelector("[data-calculation]").innerHTML = answer.html;   // our own page's Python, every word in it escaped there
+  const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
+  for (const [index, view] of views.entries()) {
     if (disposed) return;
-    // 📐 Every figure's base: its engine's name keeps the zoom across frames (uirevision), and the lab's margin unless it sets one (🪐 orbit's 3D scene).
-    const figure = engine.figure(result, t, p);
-    figure.layout = {uirevision: card.dataset.sim, margin: {l: 48, r: 16, t: 16, b: 40}, ...figure.layout};
-    await plotly.renderFigure(view, figure, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+    const {figure} = answer.figures[index];
+    // 📐 the topic's name keeps the reader's zoom from one answer to the next (uirevision)
+    await plotly.renderFigure(view, {data: figure.data, layout: {uirevision: card.dataset.sim, ...figure.layout}}, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+    if (figure.frames) await plotly.default.addFrames(view, figure.frames);   // same names each time: the new frames take the old ones' place
     // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it
     for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
-  } else {
-    const frame = engine.pixels(result, t, p), context = view.getContext("2d");
-    view.width = frame.width; view.height = frame.height;
-    const image = context.createImageData(frame.width, frame.height);
-    frame.index.forEach((k, i) => { const [r, g, b] = frame.palette[k]; image.data.set([r, g, b, 255], i * 4); });
-    context.putImageData(image, 0, 0);
   }
-  card.querySelector("[data-readout]").textContent = engine.readout(result, t, p);
 }
-async function gif(card, state, link) {
-  const {GIFEncoder} = await lib("gifenc");
-  const {engine, result, p} = state, encoder = GIFEncoder();
-  for (let t = 0; t < result.frames; t++) {
-    const frame = engine.pixels(result, t, p);
-    encoder.writeFrame(frame.index, frame.width, frame.height, {palette: frame.palette, delay: 100});
-  }
-  encoder.finish();
-  if (link.href) { URL.revokeObjectURL(link.href); urls.delete(link.href); }
-  link.href = URL.createObjectURL(new Blob([encoder.bytes()], {type: "image/gif"}));
-  urls.add(link.href);
-  link.hidden = false;
+const earlier = card => (document.documentElement.dataset.uiOff || "").split(" ").includes("simulation-before") ? null : card.pocket.before;   // 🔘 on unless switched off
+async function open(card) {   // 📖 the build's answer for the manuscript's own conditions: the first figures need no Python
+  if (card.pocket) return card.pocket.first;
+  card.pocket = {turn: 0};
+  return card.pocket.first = (async () => {
+    try {
+      const {spec, answer} = await (await fetch(card.dataset.answer)).json();
+      Object.assign(card.pocket, {spec, shown: answer.params});
+      if (!card.pocket.turn) await draw(card, answer);
+    } catch (error) {   // no figures here: the calculation still answers
+      if (!card.pocket.spec) card.pocket = undefined;
+      if (!disposed) say(card, words.unavailable);
+    }
+  })();
 }
-async function run(card) {
-  const engine = engines[card.dataset.sim], status = card.querySelector("[role=status]");
-  const range = card.querySelector("[data-t]"), save = card.querySelector("[data-gif]");
-  status.textContent = words.running;
+async function run(card, given = params(card)) {
+  await open(card);
+  const state = card.pocket;
+  if (!state || Object.values(given).some(value => !Number.isFinite(value))) return;
+  const turn = ++state.turn;
+  say(card, words.running);
   try {
-    const p = params(card), result = engine.compute(p, {np: engine.uses.includes("np") ? await lib("np") : undefined});
-    if (disposed) return;
-    const state = card.pocket = {engine, result, p};
-    range.max = result.frames - 1;
-    range.value = result.frames - 1;
-    if (card.hidden) card.querySelector("[data-readout]").textContent = engine.readout(result, result.frames - 1, p);
-    else await show(card, state);
-    if (save) await gif(card, state, save);
-    if (!disposed) status.textContent = words.done;
-  } catch (error) {
-    if (!disposed) status.textContent = words.unavailable;
-  }
+    if (JSON.stringify(given) !== JSON.stringify(state.shown)) state.before = state.shown;
+    const answer = await ask(card, "evaluate", state.spec, given, earlier(card));
+    if (disposed || turn !== state.turn) return;   // a later condition is on its way
+    state.shown = answer.params;
+    if (!card.contains(document.activeElement)) put(card, answer.params);
+    await draw(card, answer);
+    say(card, words.done);
+  } catch (error) { if (!disposed && turn === state.turn) say(card, words.unavailable); }
+}
+async function save(card, name, type, extension) {
+  await open(card);
+  try {
+    const held = await ask(card, name, card.pocket.spec, params(card));
+    const bytes = extension === "gif" ? Uint8Array.from(atob(held), one => one.charCodeAt(0)) : "\ufeff" + held;   // Excel reads the mark as UTF-8
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes], {type}));
+    link.download = `${card.dataset.sim}.${extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    say(card, words.done);
+  } catch (error) { say(card, words.unavailable); }
 }
 for (const card of cards) {
-  card.querySelector("[data-run]").addEventListener("click", () => run(card));
-  card.querySelector("[data-t]").addEventListener("input", () => card.pocket && show(card, card.pocket));
-  card.querySelector("[data-play]")?.addEventListener("click", async () => {
-    if (!card.pocket) return;
-    const Tone = await lib("tone");
+  let waiting;
+  card.addEventListener("input", event => {
+    const name = event.target.dataset?.param;
+    if (!name) return;
+    for (const el of card.querySelectorAll("[data-param]")) if (el !== event.target && el.dataset.param === name) el.value = event.target.value;
+    clearTimeout(waiting);
+    waiting = setTimeout(() => run(card), 250);
+  });
+  card.querySelector("[data-reset]").addEventListener("click", () => {
+    for (const el of card.querySelectorAll("[data-param]")) el.value = el.defaultValue;
+    run(card);
+  });
+  card.querySelector("[data-csv]").addEventListener("click", () => save(card, "csv_text", "text/csv", "csv"));
+  card.querySelector("[data-gif]")?.addEventListener("click", () => save(card, "gif_base64", "image/gif", "gif"));
+  card.querySelector("[data-play]")?.addEventListener("click", async event => {
+    const Tone = await lib("tone"), held = params(card);
     await Tone.start();
-    const {notes} = card.pocket.engine.sound(card.pocket.result, card.pocket.p);
-    for (const note of notes) new Tone.Synth({volume: -12}).toDestination().triggerAttackRelease(note.freq, note.seconds);
+    for (const name of event.target.closest("[data-play]").dataset.play.split(" ")) new Tone.Synth({volume: -12}).toDestination().triggerAttackRelease(held[name], 2);
   });
 }
+// 📝 A question's 開く goes to its topic with the question's own numbers in it.
+for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case]")) button.addEventListener("click", () => {
+  const card = cards.find(card => card.dataset.sim === button.dataset.quizOpenCase), given = JSON.parse(button.dataset.quizOpenParams);
+  chooseExperiment(button.dataset.quizOpenCase);
+  if (card && Object.keys(given).length) { put(card, given); run(card); }
+  document.querySelector(`[data-library-of][data-library-case="${button.dataset.quizOpenCase}"]`).scrollIntoView();
+});
+const current = () => cards.filter(card => card.dataset.sim === picker.value);
+// the switch shows the topic after this listener: a figure is drawn into a place that already has its width
+const drawVisible = () => setTimeout(() => { if (!disposed) current().forEach(open); });
+picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
+const toggled = event => { if (event.detail?.key === "simulation-before") current().filter(card => card.pocket?.before).forEach(card => run(card)); };
+document.addEventListener("ui-chrome-action", toggled);
 const shown = root.closest("[data-ui-view]") ?? root;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 function leave(event) {
   if (event.detail?.name === "simulation" || shown.isConnected) return;
   disposed = true;
-  urls.forEach(url => URL.revokeObjectURL(url));
-  if (loaded.plotly) loaded.plotly.then(plotly => cards.forEach(card => plotly.purge(card.querySelector(".pocket-view"))));
+  if (loaded.plotly) loaded.plotly.then(plotly => root.querySelectorAll("[data-figure]").forEach(view => plotly.purge(view)));
   document.removeEventListener("ui-chrome-view", leave);
+  document.removeEventListener("ui-chrome-action", toggled);
   disposeDesign?.();
 }
 document.addEventListener("ui-chrome-view", leave);
-async function drawVisible() {
-  if (disposed) return;
-  for (const card of cards) {
-    if (!card.pocket) continue;
-    if (card.hidden) card.querySelector("[data-readout]").textContent = card.pocket.engine.readout(card.pocket.result, Number(card.querySelector("[data-t]").value), card.pocket.p);
-    else await show(card, card.pocket);
-  }
-}
-cards.forEach(run);
+syncNavigation();
+if (cards.length) drawVisible(); else picker.dispatchEvent(new Event("change", {bubbles:true}));
 """
 
 
 def _rich():
-    return runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+    from scripts.cli_support import rich_markdown   # 📝 the site's rich Markdown, one per process (#622)
+    return rich_markdown
 
 
-def lab(text=None, rich=None):
-    """🪄 The manuscript's simulations: its ``sims`` rows (the id is the engine), each with its ``library`` line and ``params`` rows, and the app's words."""
-    rich = rich or _rich()
-    text = rich["read"](SOURCE) if text is None else text
-    title, words, _ = rich["app_words"](text, TOOL)
-    data = rich["app_data"](text, TOOL)
-    sims = [{**sim, "text": next((row["note"] for row in data["library"] if row["case"] == sim["id"]), ""),
-             "params": [row for row in data.get("params", []) if row["sim"] == sim["id"]]} for sim in data.get("sims", [])]
-    unknown = [sim["id"] for sim in sims if sim["id"] not in ENGINES]
-    if unknown or len({sim["id"] for sim in sims}) != len(sims):
-        raise ValueError(f"🪄 app: {TOOL} names known engines, each sim once: {unknown}")
-    return title, words, sims
+def topics(text=None):
+    """🪄 The manuscript's topics, in order: each ``## `` section holding an ``estimate:`` fence as ``{id, title, prose, spec}``."""
+    rich, found = _rich(), []
+    text = rich.read(SOURCE) if text is None else text
+    for section in rich.estimate_sections(text):
+        title, _, body = section.partition("\n")
+        spec = dict(rich.toon_values(section, "estimate")[0])
+        found.append({"id": spec["id"], "title": title[3:].strip(), "spec": spec,
+                      "prose": rich._sub_outside_examples(rich.TOON_FENCE, lambda fence: "" if fence[1].startswith("estimate:") else fence[0], body).strip()})
+    if len({topic["id"] for topic in found}) != len(found):
+        raise ValueError("🪄 each topic has its own id")
+    return found
+
+
+def lab(text=None):
+    """🪄 The manuscript's title, the app's words and its topics."""
+    rich = _rich()
+    text = rich.read(SOURCE) if text is None else text
+    title, words, _ = rich.app_words(text, TOOL)
+    return title, words, topics(text)
+
+
+def python_sources():
+    """🐍 The room's files: this file, DRAgoWing, and the FFSS modules the topics' models import."""
+    from importlib.resources import files
+    ffss, held, wanted = files("fluidlib"), {}, {"__init__.py"} | {topic["spec"]["model"].partition(".")[0] + ".py" for topic in topics() if "model" in topic["spec"]}
+    while wanted:
+        name = wanted.pop()
+        held[name] = (ffss / name).read_text(encoding="utf-8")
+        for module in re.findall(r"^\s*from (?:fluidlib)?\.?([a-z0-9_]*) import ([^\n]+)", held[name], re.M):
+            for one in ([module[0]] if module[0] else re.findall(r"[a-z0-9_]+", module[1])):
+                if (ffss / f"{one}.py").is_file() and f"{one}.py" not in held:
+                    wanted.add(f"{one}.py")
+    drawing = {name: path for name, path in _rich()._room_paths().items() if name.startswith(("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/"))}
+    return {"pocket_lab.py": Path(__file__).read_text(encoding="utf-8"), "cli_args.py": drawing["vendor/cli_args/cli_args.py"].read_text(encoding="utf-8"),
+            "makimono_pyodide.py": (files("pswlib") / "makimono_pyodide.py").read_text(encoding="utf-8"),
+            **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
+            **{f"fluidlib/{name}": text for name, text in sorted(held.items())}}
 
 
 def category_rows(data, options):
@@ -541,9 +652,9 @@ def category_rows(data, options):
                  for key, label in names.items())
 
 
-def quiz_payload(rich):
+def quiz_payload():
     """FFSS validates and generates this fixed TOON; the host only reads its UI projection."""
-    document = rich["_toon"]().parse_toon((ROOT / "vendor/quiz-ui.toon").read_text(encoding="utf-8"))
+    document = _rich()._toon().parse_toon((ROOT / "vendor/quiz-ui.toon").read_text(encoding="utf-8"))
     if set(document) != {"ffss_quiz_ui"}:
         raise ValueError("expected a generated FFSS quiz UI document")
     payload = document["ffss_quiz_ui"]
@@ -584,7 +695,7 @@ def quiz_spec(payload):
     return {"id": payload["id"], "title": payload["title"], "questions": questions}
 
 
-def quiz_parts(ui, rich, payload, case_ids):
+def quiz_parts(ui, payload, cases):
     """Reuse the PSWB renderer and enrich its explanation slots with source conditions."""
     parts = ui.component_parts("quiz", quiz_spec(payload))
     marker = '<div data-quiz-explain-slot>'
@@ -593,43 +704,32 @@ def quiz_parts(ui, rich, payload, case_ids):
         raise ValueError("PSWB quiz explanation slots differ from the FFSS questions")
     extras = []
     for item in payload["items"]:
-        opened = item.get("open", {})
-        conditions = opened.get("params", {})
-        extra = ""
-        if item.get("model"):
-            extra += '<p>モデル: <code>' + html.escape(item["model"]) + '</code></p>'
-        if conditions:
-            extra += '<p>原典の参照条件: <code>' + html.escape(json.dumps(conditions, ensure_ascii=False)) + '</code></p>'
-        # The existing library picker selects actual cases. It does not claim to apply arbitrary model parameters.
-        if opened.get("case") in case_ids:
-            case = html.escape(opened["case"], quote=True)
-            extra += f'<button type="button" class="ui-button" data-quiz-open-case="{case}">関連解説を開く</button>'
-        if "circuit" in opened:
-            extra += rich["render_fragment"](rich["toon_fence"]("ffss", opened["circuit"]), build_time={}, ffss_all_axes=True)
+        case, given = item.get("open", {}).get("case", item.get("case")), item.get("open", {}).get("params", item.get("conditions", {}))
+        given = {cases[case]["asked"][name]: value for name, value in given.items()} if given and case in cases else {}
+        extra = '<p>モデル: <code>' + html.escape(item["model"]) + '</code></p>' if item.get("model") else ""
+        if case in cases:   # 🪄 its topic, with the question's own numbers in it
+            extra += (f'<button type="button" class="ui-button" data-quiz-open-case="{html.escape(case, quote=True)}" '
+                      f'data-quiz-open-params="{html.escape(json.dumps(given, ensure_ascii=False), quote=True)}">🪄 この条件で図と計算を開く</button>')
         extras.append(extra)
     parts["html"] = fragments[0] + "".join(marker + extra + fragment for extra, fragment in zip(extras, fragments[1:]))
     return parts
 
 
-def case_options(sims, rich, text):
-    """The existing app and library are the single authority for the picker choices."""
-    _, words, _ = lab(text, rich)
-    payload = quiz_payload(rich)
-    return [*((sim["id"], sim["title"]) for sim in sims),
-            *((key, label) for key, label, _ in rich["simulation_cases"](text=text)),
-            (payload["id"], words["quiz"])]
+def case_options(text):
+    """The manuscript's topics, its written sections and notes, then the quiz: the single authority for the picker's choices."""
+    _, words, found = lab(text)
+    return [*((topic["id"], topic["title"]) for topic in found),
+            *((key, label) for key, label, _ in _rich().simulation_cases(text=text)),
+            (quiz_payload()["id"], words["quiz"])]
 
 
 def project_graded_categories(written, graded):
     """Only stage_gradation calls this on a derived manuscript. Validate the original before projecting its library."""
     rich = _rich()
-    data = rich["app_data"](written, TOOL)
-    _, _, sims = lab(written, rich)
-    category_rows(data, case_options(sims, rich, written))
-    _, _, graded_sims = lab(graded, rich)
-    options = case_options(graded_sims, rich, graded)
-    keep = dict(options)
-    current = rich["app_data"](graded, TOOL)
+    data = rich.app_data(written, TOOL)
+    category_rows(data, case_options(written))
+    options = case_options(graded)
+    keep, current = dict(options), rich.app_data(graded, TOOL)
     rows = [row for row in data["library"] if row["case"] in keep]
     if rows == current["library"]:
         category_rows(current, options)
@@ -637,8 +737,8 @@ def project_graded_categories(written, graded):
     fields = {row["category"] for row in rows}
     current.update(library=rows, categories={key: label for key, label in data["categories"].items() if key in fields})
     category_rows(current, options)
-    fence, = rich["_app_fences"](graded, TOOL)
-    body = "```toon\napp: simulation\n" + rich["_toon"]().dump_toon(current).rstrip() + "\n```\n"
+    fence, = rich._app_fences(graded, TOOL)
+    body = "```toon\napp: simulation\n" + rich._toon().dump_toon(current).rstrip() + "\n```\n"
     return graded.replace(fence[0], body, 1)
 
 
@@ -660,76 +760,75 @@ def _navigator(ui, categories, words, selected):
             f'<h3>{html.escape(words["experiments"])}</h3>{groups}</nav>')
 
 
-def _card(ui, sim, words, shown=True):
+def _card(ui, topic, words, answer, note, shown=True):
     esc = lambda value: html.escape(str(value), quote=True)
-    uses = ENGINES[sim["id"]]["uses"]
-    inputs = "".join(f'<label><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span><input class="ui-input" type="number" data-param="{esc(row["name"])}" '
-                     f'value="{esc(row["value"])}" min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}"></label>'
-                     for row in sim["params"])
-    canvas = "canvas" in uses
-    view = (f'<canvas class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></canvas>' if canvas else
-            f'<div class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></div>')
-    extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
-             if canvas else "") + (f'<button type="button" class="ui-button" data-play{ui.design_label_attrs(words["play"])}>{esc(words["play"])}</button>' if "tone" in uses else "")
-    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" '
-            f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
-            f'<h2{ui.design_label_attrs(sim["title"])}>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
+    spec, said = topic["spec"], lambda name: f'<h3{ui.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
+    button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{ui.design_label_attrs(words[name])}>{esc(words[name])}</button>'
+    inputs = "".join(
+        f'<label><span><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span>{_unit(row.get("unit"))}</span>'
+        + "".join(f'<input {"class=" + chr(34) + "ui-input" + chr(34) + " " if kind == "number" else ""}type="{kind}" data-param="{esc(row["name"])}" value="{esc(row["value"])}" '
+                  f'min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}" aria-label="{esc(row["label"])}{"" if kind == "number" else " ↔️"}">'
+                  for kind in ("number", "range")) + "</label>" for row in spec["params"])
+    figures = _rich().figure_strip([
+        (f'<p class="pocket-figure-title">📈 {esc(one["title"])}</p><div class="pocket-view" data-figure role="img" aria-label="{esc(topic["title"])}: {esc(one["title"])}"></div>', "pocket-figure")
+        for one in answer["figures"]])
+    saved = lambda name: button(name, f'data-{name} data-chrome-io="{esc(words[name])}"')   # 💾 the header's save menu lists the topic's own
+    extra = ((saved("gif") if spec.get("view", {}).get("kind") == "map" else "")
+             + (button("play", f'data-play="{esc(" ".join(spec["play"]))}"') if "play" in spec else ""))
+    return (f'<section class="ui-card" data-sim="{esc(topic["id"])}" data-answer="./{TOOL}/{esc(topic["id"])}.json" '
+            f'data-library-of="simulation-case" data-library-case="{esc(topic["id"])}"{"" if shown else " hidden"}>'
+            f'<h2{ui.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
+            f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
-            f'<h3{ui.design_label_attrs(words["conditions"])}>{esc(words["conditions"])}</h3>'
-            f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run{ui.design_label_attrs(words["run"])}>{esc(words["run"])}</button>{extra}</div>'
-            f'<p class="ui-studio-status" role="status" aria-live="polite">{esc(words["running"])}</p></div>'
-            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation"><h3{ui.design_label_attrs(words["observation"])}>{esc(words["observation"])}</h3>{view}'
-            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output></div></div>'
-            f'</section>')
-
-
-def engines_source():
-    """The engines the page uses, as one JS object (Node's tests evaluate the same text)."""
-    return "{" + ",".join(f"{name}:Object.assign({engine['js']},{{uses:{json.dumps(list(engine['uses']))}}})"
-                          for name, engine in ENGINES.items()) + "}"
+            f'{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
+            f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}</div>'
+            f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div>'
+            f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{figures}'
+            f'{said("calculation")}<div data-calculation>{answer["html"]}</div></div></div></section>')
 
 
 def pocket_panel(ui):
-    """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider.
-    📚 The pull-down at its top shows one at a time: each simulation, then each circuit and note of the library
-    (``rich_markdown.simulation_cases``, drawn below the cards by ``around_app``)."""
-    entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
-    rich = _rich()
-    text = rich["read"](SOURCE)
-    title, words, sims = lab(text, rich)
-    lead = html.escape(words["lead"], quote=False)
-    options = case_options(sims, rich, text)
-    data = rich["app_data"](text, TOOL)
-    groups = category_rows(data, options)
-    design = rich["app_design"](ui, text, TOOL, rich["app_layout"](text, TOOL, "workspace")["workspace"], movable=("conditions",),
-                                variables=("--ui-pocket-space", "--ui-pocket-card"))
+    """🪄 The panel (a card per topic, one shown at a time by the 📚 pull-down) and what it fetches: each topic's fence with the
+    build's answer for the manuscript's own conditions, and the Python room that answers the reader's."""
+    from scripts.cli_support import load_module
+    from scripts.math_replay import physical_replay
+    import markdown as md
+    rich, entry = _rich(), load_module("browser_entry", "vendor/browser_entry.py")
+    text = rich.read(SOURCE)
+    title, words, found = lab(text)
+    options, data = case_options(text), rich.app_data(text, TOOL)
+    groups, library = category_rows(data, options), data["library"]
+    notes = {row["case"]: row["note"] for row in library}
+    answers = {topic["id"]: evaluate(topic["spec"]) for topic in found}
+    design = rich.app_design(ui, text, TOOL, rich.app_layout(text, TOOL, "workspace")["workspace"], movable=("conditions",),
+                             variables=("--ui-pocket-space", "--ui-pocket-card"))
     chooser = design["chooser"].replace('data-ui-draft="', 'data-ui-draft="portfolio-', 1)   # 💾 the name visitors' saved choice is under
-    library = data["library"]   # 🔰 the app fence's first library row is the experiment the page opens on
-    selected = str(library[0]["case"])
-    if selected not in {sim["id"] for sim in sims}:
-        raise ValueError(f"🪄 the opened experiment {selected} is one of the cards")
-    picker = rich["library_picker"](ui, options, id="simulation-case", library=library)
-    navigator = _navigator(ui, groups, words, selected)
-    payload = quiz_payload(rich)
-    part = quiz_parts(ui, rich, payload, {key for key, _ in options if key != payload["id"]})
+    selected = str(library[0]["case"])   # 🔰 the app fence's first library row is the topic the page opens on
+    picker = rich.library_picker(ui, options, id="simulation-case", library=library)
+    payload = quiz_payload()
+    part = quiz_parts(ui, payload, {topic["id"]: topic["spec"] for topic in found})
     quiz = (f'<section class="ui-card pocket-quiz" data-simulation-slot="quiz" data-library-of="simulation-case" '
             f'data-library-case="{html.escape(payload["id"], quote=True)}" hidden>'
             f'<h2{ui.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
             f'<p>{html.escape(words["quiz_lead"])}</p>'
             f'<p>{html.escape(payload.get("note", ""))}</p>'
             f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
-            f'<div data-quiz-mount>{part["html"]}</div>'
-            f'<p>{html.escape(words["quiz_notes"])}</p></section>')
-    from scripts.math_replay import physical_replay
-    body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead ui-studio-lead">{lead}</p>{picker}<div class="ui-studio-row">{chooser}</div>{navigator}'   # one h1 (#620); picker then the shared control row
-            '<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
-            + "".join(_card(ui, sim, words, shown=sim["id"] == selected) for sim in sims)
+            f'<div data-quiz-mount>{part["html"]}</div></section>')
+    body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1>'
+            f'<p class="pocket-lead ui-studio-lead">{html.escape(words["lead"], quote=False)}</p>{picker}<div class="ui-studio-row">{chooser}</div>'
+            f'{_navigator(ui, groups, words, selected)}<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
+            + "".join(_card(ui, topic, words, answers[topic["id"]], notes[topic["id"]], shown=topic["id"] == selected) for topic in found)
             + f'</div>{quiz}' + physical_replay(words)
             + f'<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
-    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words, "design": design["data"]},
-                                   consts={"engines": entry["JSExpr"](engines_source())})
-    chrome = ui.chrome_rows_script({"settings": design["settings"]})
+    rooms = rich.room_bundles(python_sources(), ROOM)
+    script = entry.entry_module(MODULES, SCRIPT, data={
+        "words": words, "design": design["data"], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
+        "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]})
+    chrome = ui.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
+    fragment = "".join(rich.render_fragment(topic["prose"], build_time={}) for topic in found)
     page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
-                              css=ui.bundled_css() + CSS + design["css"] + rich["LIBRARY_PICKER_CSS"])
+                              css=ui.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     page = ui.add_part(page, {"css": part["css"], "js": part["js"]})
-    return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})
+    return {"tools/#simulation": ui.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),
+            **{f"tools/{TOOL}/{topic['id']}.json": json.dumps({"spec": topic["spec"], "answer": answers[topic["id"]]}, ensure_ascii=False,
+                                                              allow_nan=False, separators=(",", ":")) for topic in found}}

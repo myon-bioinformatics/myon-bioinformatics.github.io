@@ -7,14 +7,14 @@ import pytest
 
 from scripts.cli_support import rich_markdown as RICH
 
-GATHER = "```toon\ngather:\n  kind: ffss\n```\n"
+TOPIC = "## 🧪 Topic\n\nprose\n\n```toon\nestimate:\n  id: one\n```\n\n"
 
 
-def test_a_gather_fence_shown_in_a_longer_example_stays_and_a_used_one_still_leaves():
-    shown = "````markdown\n" + GATHER + "````\n"
-    text = "intro\n\n" + shown + "\n" + GATHER + "after\n"
-    assert RICH.picked_out(text, "simulation") == "intro\n\n" + shown + "\nafter\n"
-    assert RICH.picked_out("a\n\n" + GATHER + "b\n", "simulation") == "a\n\nb\n"
+def test_a_topic_leaves_the_manuscript_for_its_card_and_one_shown_in_an_example_stays():
+    shown = "## How\n\n````markdown\n" + TOPIC + "````\n\n"
+    text = "intro\n\n" + TOPIC + shown + "## ✍️ Write\n\nx\n\n## After\n\ny\n"
+    assert RICH.estimate_sections(text) == [TOPIC]
+    assert RICH.picked_out(text, "simulation") == "intro\n\n" + shown + "## After\n\ny\n"
     assert RICH.picked_out(text, "motion") == text
 
 

@@ -1,6 +1,9 @@
 """🌐 The published site: portal links, the tools screen and the lab publication."""
 
+import base64
+import csv
 import html
+import io
 import importlib.util
 import json
 from collections import Counter
@@ -222,7 +225,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
-    assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
+    assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
                                  'python/room.json', 'python/look.json', 'python/unit.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
@@ -248,7 +251,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'cli_args.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'ascii_artist.py', 'cli_args.py', 'fluidlib/__init__.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
@@ -1640,6 +1643,20 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     for name in ("etch-sketch", "tetris-board", "pixel-toy"):
         assert f'id="{name}" data-ui-view' in shell and shell_panel(name)
         assert not (SITE / f"tools/{name}/index.html").exists()
+
+
+def test_stick_scene_projects_the_locked_aoi_record():
+    import hashlib
+    from scripts.pixel_toy import stick_scene
+    fragment, css = stick_scene()
+    raw = (ROOT / "vendor/stick-scene-replay.md").read_bytes()
+    assert f'data-stick-source-sha="{hashlib.sha256(raw).hexdigest()}"' in fragment
+    assert "棒人間工房" in fragment and fragment.count("data-frame=") == 5
+    assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
+    assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
+    panel = shell_panel("pixel-toy")
+    assert 'id="pixel-toy-random"' in panel and 'id="stick-scene"' in panel
+    assert panel.count('class="ui-preview"') == 1
 
 
 def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
@@ -5510,7 +5527,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', PAGES.CHAT_SOURCES]
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', PAGES.CHAT_SOURCES]
     sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     from tautolib import embedded_sources
@@ -5538,7 +5555,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': ['python/toon.json', 'python/words.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -6090,7 +6107,8 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     source_pocket = SITE_READ("docs/site.md#simulation")
     (app,) = rich._app_fences(source_pocket, "simulation")                   # 🧪 the app runs in the page, not in the prose
-    pocket = rich.gathered_markdown(source_pocket[:app.start()] + source_pocket[app.end():], notes)
+    prose = rich.picked_out(source_pocket[:app.start()] + source_pocket[app.end():], "simulation")   # 🪄 and its topics are its cards
+    pocket = prose + "".join("\n\n" + rich.toon_fence("ffss", value) for _, _, text in notes for value in rich.toon_values(text, "ffss"))
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
@@ -6581,10 +6599,9 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     with_circuits = [(label, path, text) for label, path, text in notes if rich.toon_values(text, "ffss")]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
-    shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
-    own = rich.toon_values(SITE_READ('docs/site.md#simulation'), "ffss")
-    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
-    assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
+    shown = rich.gathered_markdown('# 🪄 推定・推移工房\n\n```toon\ngather:\n  kind: ffss\n```\n', notes)
+    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == 2
+    assert shown.startswith('# 🪄 推定・推移工房\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.toon_values(text, "ffss")]
     charts = [rich._toon().parse_toon(rich.TOON_FENCE.search(markdown)[1])['multi-series']
               for markdown in drawn]
@@ -6760,7 +6777,8 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     panel = shell_panel('simulation')
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2 s', 'RC = 8 s'):
         assert label in panel, label
-    assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
+    from scripts import pocket_lab as lab
+    assert panel.count('data-sim=') == len(lab.topics()) >= 35 and 'plotly.js' in panel and 'async-task.js' in panel
 
 
 def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_regions():
@@ -6769,7 +6787,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     from scripts import pocket_lab as lab
 
     rich = lab._rich()
-    spec = rich["app_designs"](ui, SITE_READ(lab.SOURCE), lab.TOOL)
+    spec = rich.app_designs(ui, SITE_READ(lab.SOURCE), lab.TOOL)
     vocabulary = dict(regions=("conditions", "observation"), movable=("conditions",), variables=("--ui-pocket-space", "--ui-pocket-card"))
     design = ui.validate_design_presets(spec, **vocabulary)
     designs = design["presets"]
@@ -6779,24 +6797,22 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
         ('textual', 'words', ['observation', 'conditions']),
         ('compact', 'words', ['conditions', 'observation']),
     ]
-    panel = lab.pocket_panel(ui)
+    panel, count = lab.pocket_panel(ui)['tools/#simulation'], len(lab.topics())
     assert panel.count('data-ui-draft="portfolio-simulation-design"') == 1
     assert panel.count('id="simulation-design-choice"') == 1
-    assert panel.count('data-ui-design-workspace') == 5  # only five real wrappers; controller is the provider
-    assert panel.count('data-ui-design-region="conditions" data-ui-design-movable') == panel.count('data-ui-design-region="observation"') == 5
-    assert panel.count('data-sim=') == 5 and panel.count('data-gif download="forest.gif"') == 1
+    assert panel.count('data-ui-design-workspace') == count  # one real wrapper a topic; the controller is the provider's
+    assert panel.count('data-ui-design-region="conditions" data-ui-design-movable') == panel.count('data-ui-design-region="observation"') == count
     assert '[data-ui-design-scope="simulation"][data-ui-design="iconic"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
     assert '[data-ui-design-scope="simulation"][data-ui-design="textual"]{--ui-pocket-space:14px;--ui-pocket-card:16rem}' in panel
     assert '[data-ui-design-scope="simulation"][data-ui-design="compact"]{--ui-pocket-space:8px;--ui-pocket-card:16rem}' in panel
-    assert 'input[type=number]{width:12ch;min-width:12ch' in panel
-    assert '.pocket-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}' in panel
     assert '[data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace' in panel
     assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
-    assert design["movable"] == ["conditions"]  # no canvas, Plotly host, range or results are moved
+    assert design["movable"] == ["conditions"]  # no figure or calculation is moved
 
     settings = ui.chrome_rows_of(panel)['settings']
-    assert [(row['key'], row['options']) for row in settings] == [('simulation-design', [
+    assert [(row['key'], row['options']) for row in settings if 'options' in row] == [('simulation-design', [
         {'value': row['id'], 'label': row['label']} for row in designs])]
+    assert [(row['key'], row['on']) for row in settings if 'on' in row] == [('simulation-before', True)]   # 🔘 the last figure stays, dotted
     assert 'data-ui-design-iconic="🌊 物理・工学" data-ui-design-words="物理・工学" aria-label="🌊 物理・工学"' in panel
     assert 'data-ui-design-words="長い名前の実験"' in ui.design_label_attrs('長い名前の実験')
     for changed in ('missing-region', 'duplicate-region', 'unknown-labels', 'css-injection', 'foreign-var', 'bad-default'):
@@ -6823,9 +6839,9 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
 
     rich = lab._rich()
     text = SITE_READ(lab.SOURCE)
-    data = rich["app_data"](text, lab.TOOL)
-    _, words, sims = lab.lab(text, rich)
-    options = lab.case_options(sims, rich, text)
+    data = rich.app_data(text, lab.TOOL)
+    _, words, found = lab.lab(text)
+    options = lab.case_options(text)
     groups = lab.category_rows(data, options)
     from collections import Counter
     authored = [row["case"] for row in data["library"]]
@@ -6845,9 +6861,10 @@ def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_b
     assert re.findall(r'data-pick-experiment="([a-z0-9-]+)" aria-pressed="true"', panel) == ['heat']
     assert re.findall(r'data-experiment-group="([a-z-]+)"(?! hidden)', panel) == ['physics']
     assert panel.count('id="simulation-case"') == 1
-    assert panel.count(f'>{words["conditions"]}</h3>') == panel.count(f'>{words["observation"]}</h3>') == len(sims)
-    # Forest still hands the exact original GIF output to the shared save menu.
-    assert 'data-gif download="forest.gif" data-chrome-io=' in panel
+    assert panel.count(f'>{words["conditions"]}</h3>') == panel.count(f'>{words["observation"]}</h3>') == panel.count(f'>{words["calculation"]}</h3>') == len(found)
+    # 💾 every topic hands its lines to the shared save menu, and the ones drawn as a map their GIF too
+    assert panel.count('data-csv data-chrome-io=') == len(found)
+    assert panel.count('data-gif data-chrome-io=') == sum(topic["spec"].get("view", {}).get("kind") == "map" for topic in found) == 2
     for mutation in ('missing', 'duplicate', 'unknown', 'empty', 'no-category'):
         broken = copy.deepcopy(data)
         rows = broken['library']
@@ -6869,31 +6886,29 @@ def test_pocket_graded_categories_project_only_explicit_derivatives():
     from scripts import pocket_lab as lab
     rich = lab._rich()
     text = SITE_READ(lab.SOURCE)
-    original = rich["app_data"](text, lab.TOOL)
-    _, _, sims = lab.lab(text, rich)
-    full = lab.case_options(sims, rich, text)
-    for level in rich["GRADATION"]:
-        graded = rich["gradation"](text, level)
+    original = rich.app_data(text, lab.TOOL)
+    full = lab.case_options(text)
+    for level in rich.GRADATION:
+        graded = rich.gradation(text, level)
         projected = lab.project_graded_categories(text, graded)
-        current = rich["app_data"](projected, lab.TOOL)
-        options = lab.case_options(sims, rich, projected)
+        current = rich.app_data(projected, lab.TOOL)
+        options = lab.case_options(projected)
         groups = lab.category_rows(current, options)
         assert dict(pair for _, _, cases in groups for pair in cases) == dict(options)
         assert all(cases for _, _, cases in groups)
         assert {k:v for k,v in current.items() if k not in ("categories", "library")} == {k:v for k,v in original.items() if k not in ("categories", "library")}
         if level == "bare":
-            assert len(options) < len(full)
-            assert all(not key.startswith("circuit-") for key, _ in options)
+            assert len(options) == len(full) - len(lab.topics(text)) - 1   # no topic and no ✍️ section: the notes and the quiz stay
             # A hand-authored broken short manuscript is not implicitly a projection.
             with pytest.raises(ValueError, match="unknown"):
                 lab.category_rows(original, options)
         else:
             assert options == full
             assert projected == graded
-    # Canonical unknown circuit ID must fail even when a derivative would have removed it.
-    bad = text.replace("circuit-1", "circuit-999", 1)
+    # Canonical unknown topic ID must fail even when a derivative would have removed it.
+    bad = text.replace("id: reversible", "id: no-such-topic", 1)
     with pytest.raises(ValueError, match="unknown"):
-        lab.project_graded_categories(bad, rich["gradation"](bad, "bare"))
+        lab.project_graded_categories(bad, rich.gradation(bad, "bare"))
 
 
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
@@ -6959,88 +6974,108 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     """🧰 The handbook is a library manuscript, not a separate tool; 🪄 keeps its manuscript around
-    its app: the notes' figures are gathered above and below the simulations that run in the page."""
+    its app: its topics are the app's cards, the notes' figures open below them."""
     front, rich = _front(), _front()._rich_markdown()
     cards = {tool['id']: tool for tool in front.portal_tools()}
     assert "handbook" not in cards and rich.SOURCE in rich.preset_documents()
     card = cards['simulation']
     assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
-    assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
+    assert card['from'] == ('FluidFullSpeedSimulation', 'DRAgoWing', 'MAKIMONO', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
-    page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
-    assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
+    from scripts import pocket_lab as lab
+    made, found = PAGES._named(card['make'])(ui), lab.topics()
+    page = rich.around_app(ui, made['tools/#simulation'], card['source'], card['id'])
+    assert '<title>🪄 推定・推移工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-    assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    assert 'id="simulation-case"' in page and '<option value="how-to-write"' in page
     assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page
-    # 📚 one pull-down at the page's top: each simulation, then the library; only the first simulation shows
+    # 📚 one pull-down at the page's top: each topic, then the library; only the first topic shows
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
     assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
     assert 'data-library-case="pharmacist-exam-quiz"' in page
     assert page.count('data-quiz-kind=') == 3
-    assert 'Henderson–Hasselbalch' in page and 'data-quiz-open-case="pharmacist-exam-formulas"' in page
+    assert 'Henderson–Hasselbalch' in page
+    # 🪄 a question opens its topic with its own numbers, under the names that topic gives them
+    specs = {topic['id']: topic['spec'] for topic in found}
+    opened = {case: json.loads(html.unescape(given)) for case, given in re.findall(r'data-quiz-open-case="([a-z-]+)" data-quiz-open-params="([^"]*)"', page)}
+    assert opened == {'dilution': {'C1': 10, 'V1': 5, 'V2': 25}, 'oral-dose': {'T': 8}, 'buffer-ph': {}}
+    assert all(set(given) <= {row['name'] for row in specs[case]['params']} for case, given in opened.items())
+    assert lab.worked(specs['dilution'], opened['dilution'])[0]['C2'] == 2   # the question's answer
     assert '臨床的な妥当性は未検証' in page
-    from scripts import pocket_lab as lab
     assert lab.quiz_source_href() in page and 'FFSS 正規クイズ資料' in page
     assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
-    assert page.count('class="ffss-experiment"') >= 6
-    assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
+    assert page.count('class="ffss-experiment"') == page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 2   # the notes' circuits
     assert 'data-ui-tabs' not in page
-    assert 'data-ui-coach-target="#simulation .ffss-state"' in page
+    assert 'data-ui-coach-target="[data-sim]:not([hidden]) .pocket-values"' in page
+    # 📦 each topic's first answer and the room that gives the next ones are files the page fetches when it needs them
+    assert {f"tools/simulation/{topic['id']}.json" for topic in found} | {'tools/simulation/python.json'} <= set(made)
+    assert re.findall(r'data-answer="\./simulation/([a-z0-9-]+)\.json"', page) == [topic['id'] for topic in found]
 
 
-def test_the_pocket_engines_run_in_node():
-    """🪄 Each engine is pure: Node runs its frames from the manuscript's numbers, every frame finite and drawable, and its
-    physics holds (the orbit keeps its energy, the walkers spread as 4Dt, burnt trees do not regrow without growth)."""
-    import shutil
-    if not shutil.which('node'):
-        pytest.skip('node is not installed')
+def test_every_topic_answers_any_condition_its_sliders_reach_with_a_figure_and_its_calculation():
+    """🪄 One picture and one calculation for each topic, from the manuscript's own numbers and from numbers drawn anywhere in the sliders' ranges:
+    the result row is there, every line is drawable, and the last conditions come back dotted under the new ones."""
+    import random
     from scripts import pocket_lab as lab
-    _, words, sims = lab.lab()
-    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript', 'quiz', 'quiz_lead', 'quiz_notes'}
-    defaults = {sim['id']: {row['name']: row['value'] for row in sim['params']} for sim in sims}
-    js = ('const engines = ' + lab.engines_source() + ';'
-          'const cases = JSON.parse(require("node:fs").readFileSync(0, "utf8")); const out = {};'
-          'for (const [name, p] of Object.entries(cases)) { const e = engines[name]; if (e.uses.includes("np")) continue;'
-          '  const r = e.compute(p, {}); const last = r.frames - 1;'
-          '  const drawn = e.figure ? JSON.stringify(e.figure(r, last, p)) : e.pixels(r, last, p);'
-          '  out[name] = {frames: r.frames, readout: e.readout(r, last, p), ok: e.figure ? !/NaN|Infinity/.test(drawn)'
-          '    : drawn.index.length === drawn.width * drawn.height && drawn.index.every(k => k < drawn.palette.length),'
-          '    sound: e.sound ? e.sound(r, p).notes.length : 0}; }'
-          'console.log(JSON.stringify(out));')
-    run = subprocess.run(['node', '-e', js], input=json.dumps(defaults), text=True, capture_output=True, check=True)
-    out = json.loads(run.stdout)
-    assert set(out) == {'orbit', 'brown', 'forest', 'beat'}
-    for name, got in out.items():
-        assert got['ok'] and got['readout'] and 1 <= got['frames'] <= 120, name
-    assert out['beat']['sound'] == 2 and out['orbit']['frames'] == 120
-    panel = lab.pocket_panel(__import__('pysaiyanweboo'))
-    assert panel.count('data-sim=') == len(sims) == 5 and 'data-gif' in panel and 'data-play' in panel
+    rng = random.Random()
+    for topic in lab.topics():
+        spec = topic['spec']
+        assert topic['prose'] and {'id', 'x', 'params', 'lines', 'values'} <= set(spec), topic['id']
+        assert all(row['min'] <= row['value'] <= row['max'] and row['step'] > 0 and re.match(r'\W', row['label']) for row in spec['params']), topic['id']
+        own = lab.conditions(spec)
+        drawn = {row['name']: row['min'] + row['step'] * rng.randint(0, round((row['max'] - row['min']) / row['step'])) for row in spec['params']}
+        first, second = lab.evaluate(spec), lab.evaluate(spec, drawn, own)
+        json.dumps([first, second], allow_nan=False)
+        assert first['params'] == own and [one['title'] for one in first['figures']] == [one['title'] for one in second['figures']], topic['id']
+        for answer in (first, second):
+            assert answer['html'].count('data-result') == 1 and answer['html'].count('<tr') == 1 + len(spec['values']), topic['id']
+            assert ('pocket-check' in answer['html']) == ('check' in spec), topic['id']
+        dotted = [trace['name'] for one in second['figures'] for trace in one['figure']['data'] if trace.get('line', {}).get('dash') == 'dot']
+        assert bool(dotted) == (second['params'] != own) and all(name.startswith('前回・') for name in dotted), topic['id']
+        if 'view' in spec:   # 🎞️ time is one slider over Plotly's own frames
+            figure = first['figures'][0]['figure']
+            assert [step['args'][0][0] for step in figure['layout']['sliders'][0]['steps']] == [frame['name'] for frame in figure['frames']], topic['id']
+        assert all('rangeslider' in one['figure']['layout']['xaxis'] for one in first['figures'] if 'model' in spec and one['title'].startswith(spec['x']['label'] + 'と')), topic['id']
+        table = list(csv.reader(io.StringIO(lab.csv_text(spec, drawn))))
+        assert len(table[0]) == 1 + len(spec['lines']) and len(table) > 3 and all(len(row) == len(table[0]) for row in table), topic['id']
 
 
-
-def test_heat_palette_keeps_temperature_values_and_fixed_range():
-    """Plotly's heat-only palette preserves the supplied grid and initial temperature at every frame."""
-    if not shutil.which('node'):
-        pytest.skip('node is not installed')
+def test_a_formula_is_arithmetic_said_with_its_numbers_and_units():
+    """🧮 What a manuscript's formula may hold, how it is written out, and that nothing else of Python runs there."""
     from scripts import pocket_lab as lab
-    js = ('const heat = (' + lab.engines_source() + ').heat;'
-          'const out = []; for (const hot of [10, 100, 1000]) {'
-          'const r = {n: 2, grids: [Float64Array.of(0, hot, 0, hot), Float64Array.of(0, hot * .02, 0, hot * .01)]};'
-          'out.push([hot, ...[0, 1].map(t => heat.figure(r, t, {hot}).data[0])]);}'
-          'console.log(JSON.stringify(out));')
-    out = json.loads(subprocess.run(['node', '-e', js], text=True, capture_output=True, check=True).stdout)
-    for hot, first, last in out:
-        assert first['z'] == [[0, hot], [0, hot]]
-        assert last['z'] == [[0, hot * .02], [0, hot * .01]]
-        assert first['zmin'] == last['zmin'] == 0 and first['zmax'] == last['zmax'] == hot
-        assert first['colorbar']['title']['text'] == last['colorbar']['title']['text'] == '℃'
-        scale = first['colorscale']
-        assert scale == last['colorscale']
-        assert scale[0] == [0, '#D6EAF8'] and scale[-1] == [1, '#B91C1C']
-        stops = [fraction for fraction, _ in scale]
-        assert all(a < b for a, b in zip(stops, stops[1:])) and stops[1:3] == [.01, .03]
+    names = {'体重': 60, '身長': 170, 'k_e': -.5}
+    assert lab.number("体重/(身長/(100*'cm/m'))**2", names) == pytest.approx(60 / 1.7 ** 2)
+    said = lambda name: {'体重': '60 kg', '身長': '170 cm', 'k_e': '−0.5 /h'}[name]
+    assert lab.written("体重/(身長/(100*'cm/m'))**2", said) == '60 kg ÷ (170 cm ÷ 100 cm/m)²'
+    assert lab.written('3*k_e + sqrt(2)', said) == '3 × (−0.5 /h) + √2'
+    assert [lab.figures_of(value) for value in (0, 12345.6, .0866434, -273.15, 1.4e-13, float('nan'))] == ['0', '12,346', '0.08664', '−273.1', '1.40×10⁻¹³', '—']
+    assert lab.number('1/0', {}) != lab.number('1/0', {}) and lab.number('ln(0)', {}) != 0   # no value: the screen shows —
+    for refused in ("__import__('os')", 'names', '(1).real', '[1][0]', '体重 if 1 else 2', "体重*'kg'", 'peak(体重)'):
+        with pytest.raises(ValueError):
+            lab.number(refused, names)
+    with pytest.raises(ValueError, match='model'):
+        lab.worked({'x': {'key': 't'}, 'params': [], 'lines': [], 'values': [], 'model': 'os.system'})
+
+
+def test_the_page_room_answers_as_the_build_does(tmp_path):
+    """🐍 The files the page's room gets are enough on their own (no checkout, no site-packages): the same answer, CSV and GIF as the build's."""
+    from scripts import pocket_lab as lab
+    for file, text in lab.python_sources().items():
+        (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / file).write_text(text, encoding='utf-8')
+    specs = {topic['id']: topic['spec'] for topic in lab.topics()}
+    asked = [('heat', {'D': .5}, None), ('queue', {'届く': 9}, {'届く': 6}), ('altitude', {}, None), ('orbit', {'v': .9}, {}), ('brown', {}, None), ('dilution', {}, None)]
+    run = subprocess.run([sys.executable, '-I', '-S', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room\n'
+                          'asked = json.load(sys.stdin); call = lambda name, *args: json.loads(room.invoke_json("pocket_lab", name, json.dumps({"args": args})))\n'
+                          'print(json.dumps([[call("evaluate", *one) for one in asked], call("csv_text", asked[1][0]), call("gif_base64", asked[0][0])]))', str(tmp_path)],
+                         input=json.dumps([[specs[key], given, before] for key, given, before in asked]), text=True, capture_output=True, cwd=tmp_path)
+    assert run.returncode == 0, run.stderr[-2000:]
+    answers, table, gif = json.loads(run.stdout)
+    assert answers == json.loads(json.dumps([lab.evaluate(specs[key], given, before) for key, given, before in asked]))
+    assert table == lab.csv_text(specs['queue']) and gif == lab.gif_base64(specs['heat'])
+    assert base64.b64decode(gif)[:10] == b'GIF89a' + (256).to_bytes(2, 'little') * 2
 
 
 def test_a_manuscript_says_its_own_help_for_the_side():
@@ -7147,30 +7182,13 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         rich.gradation(written, 'more-than-everything')
 
 
-def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
-    """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,
-    and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
-    rich = _front()._rich_markdown()
-    own = rich.toon_values(SITE_READ('docs/site.md#simulation'), "ffss")
-    assert [block['node_labels'][block['observe']] for block in own] == ['血液', '核種B', '寒い部屋', '大気']
-    for block in own:
-        run = rich._ffss_engine().simulate_cases({k: v for k, v in block.items() if k != 'checkpoints'})
-        assert all(case['conservation_error_q'] == 0 for case in run['cases'])
-        shapes = {(round(max(case['y']), 1), round(case['y'][-1], 1)) for case in run['cases']}
-        assert len(shapes) == len(run['cases'])
-
-
-def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monkeypatch):
+def test_pocket_checkpoint_tables_use_the_notes_circuits_fixed_provider_once(monkeypatch):
     from math import exp
     rich = _front()._rich_markdown()
-    source = SITE_READ('docs/site.md#simulation')
     notes = [(title, path, SITE_READ(path)) for path, title in rich.simulation_entries()]
-    (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
-    all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
+    all_exhibits = rich.gathered_markdown('# 🧪\n\n```toon\ngather:\n  kind: ffss\n```\n', notes)
     blocks = rich.toon_values(all_exhibits, "ffss")
-    assert [b['checkpoints'] for b in blocks] == [
-        [2, 6, 12], [4, 12, 24], [4, 12, 24], [2, 10, 40], [1, 3, 6], [1, 2, 10],
-    ]
+    assert [b['checkpoints'] for b in blocks] == [[1, 3, 6], [1, 2, 10]]
     engine = rich._ffss_engine()
     views = engine.case_views
     calls = []
@@ -7193,7 +7211,7 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     assert 'ms' in charts[0][1] and 'µC' in scaled
     assert f"| 2 | {100 * exp(-1):.6g} |" in scaled
     assert "計算ステップ" in rich.render_terminal(all_exhibits, color=False, width=100)
-    assert rich.render_fragment(all_exhibits, build_time={}).count("総量の誤差（整数単位）") == 6
+    assert rich.render_fragment(all_exhibits, build_time={}).count("総量の誤差（整数単位）") == 2
 
 
 @pytest.mark.parametrize("steps", [[], [True], [1.0], [2, 1], [1, 1], [-1], [11], "2"])

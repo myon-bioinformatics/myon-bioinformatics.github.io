@@ -98,6 +98,11 @@ wheels = [
 ]
 
 [[package]]
+name = "fluid-full-speed-simulation"
+version = "0.1.0"
+source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#dfb10d60380d934d47586edf4f49abb94401c014" }
+
+[[package]]
 name = "gh-identity-dev"
 version = "0.0.0"
 source = { git = "https://github.com/myon-bioinformatics/gh_identity?branch=main#94d4e3bea793482522ad88be41dd4c409ae4c75d" }
@@ -241,6 +246,7 @@ browser = [
     { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
+    { name = "fluid-full-speed-simulation" },
     { name = "gh-identity-dev" },
     { name = "md-market" },
     { name = "one-launch-numerous-modules" },
@@ -260,6 +266,7 @@ pages = [
     { name = "ascii-artist-dev" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
+    { name = "fluid-full-speed-simulation" },
     { name = "gh-identity-dev" },
     { name = "md-market" },
     { name = "one-launch-numerous-modules" },
@@ -271,6 +278,7 @@ preview = [
     { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
+    { name = "fluid-full-speed-simulation" },
     { name = "gh-identity-dev" },
     { name = "md-market" },
     { name = "one-launch-numerous-modules" },
@@ -282,6 +290,7 @@ samples = [
     { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
+    { name = "fluid-full-speed-simulation" },
     { name = "gh-identity-dev" },
     { name = "md-market" },
     { name = "one-launch-numerous-modules" },
@@ -298,6 +307,7 @@ test = [
     { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
+    { name = "fluid-full-speed-simulation" },
     { name = "gh-identity-dev" },
     { name = "md-market" },
     { name = "one-launch-numerous-modules" },
@@ -316,6 +326,7 @@ browser = [
     { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
+    { name = "fluid-full-speed-simulation", git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
@@ -335,6 +346,7 @@ pages = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
+    { name = "fluid-full-speed-simulation", git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
@@ -346,6 +358,7 @@ preview = [
     { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
+    { name = "fluid-full-speed-simulation", git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
@@ -357,6 +370,7 @@ samples = [
     { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
+    { name = "fluid-full-speed-simulation", git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
@@ -371,6 +385,7 @@ test = [
     { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
+    { name = "fluid-full-speed-simulation", git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },

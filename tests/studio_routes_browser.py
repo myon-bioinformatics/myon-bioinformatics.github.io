@@ -1490,105 +1490,63 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium, width):
-    """🪄 tools/#simulation: every card computes and draws with MAKIMONO's delivered modules (Plotly, numpy-ts, gifenc); the time
-    slider redraws the frame, 🌲🔥 gets a GIF to save, and the page does not scroll sideways."""
+def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, width):
+    """🪄 tools/#simulation: the build's answers are drawn by MAKIMONO's Plotly with no Python; a moved condition is answered by the page's own
+    Python room, the last figure staying dotted under the new one; 🎞️ time is Plotly's slider, 💾 the header saves the lines and the map."""
     origin = os.environ["STUDIO_ORIGIN"]
-    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules = [], []
+        errors, asked = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("request", lambda request: modules.append(request.url.rpartition("/")[2]) if "/vendor/" in request.url else None)
+        page.on("request", lambda request: asked.append(request.url.rpartition("/")[2]))
         page.goto(f"{origin}/tools/#simulation")
-        cards = page.locator("[data-sim]")
-        expect(cards).to_have_count(5, timeout=30000)
-        for index in range(5):
-            expect(cards.nth(index).locator("[role=status]")).to_contain_text("✅", timeout=60000)
-            expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
-        assert {"plotly.js", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
         heat = page.locator('[data-sim="heat"]')
-        from io import BytesIO
-        from PIL import Image
-        readout = heat.locator("[data-readout]")
-        view = heat.locator(".pocket-view")
-        slider = heat.locator("[data-t]")
-        def frame_pixels(frame):
-            slider.fill(str(frame))
-            expect(readout).to_contain_text(f"{frame + 1} / 60")
-            trace = view.evaluate("g => ({z:g.data[0].z, min:g.data[0].zmin, max:g.data[0].zmax})")
-            assert [trace["min"], trace["max"]] == [0, 100]
-            values = [v for row in trace["z"] for v in row]
-            # Plotly's actual raster, not just the color names in the source.
-            href = view.locator(".hm image").get_attribute("href")
-            raster = Image.open(BytesIO(base64.b64decode(href.split(",", 1)[1]))).convert("RGBA")
-            assert raster.size == (32, 32)
-            cold, center = raster.getpixel((0, 0)), raster.getpixel((16, 16))
-            assert cold == (214, 234, 248, 255)
-            return center, max(values), sum(values)
-        # The actual NumPy / Plotly modules only ship in the Pages artifact.
-        # Test the compact whole desk there, in the same 2 widths × 2 themes
-        # as the existing independent heat raster and numerical checks.
-        root = page.locator('#simulation main[data-ui-design]')
-        settings = page.locator('#tools-chrome [data-menu="settings"]')
-        def choose_design(design):
-            if not settings.evaluate("el=>el.open"):
-                settings.locator(":scope > summary").click()
-            settings.locator('[data-chrome-choice="simulation-design"]').select_option(design)
-            expect(root).to_have_attribute("data-ui-design", design)
-            expect(root.locator("#simulation-design-choice")).to_have_value(design)
-            if settings.evaluate("el=>el.open"):
-                settings.locator(":scope > summary").click()
-        expect(root).to_have_attribute("data-ui-design", "iconic")
-        expect(root.locator("#simulation-design-choice")).to_be_hidden()
-        expect(readout).to_contain_text("60 / 60")
-        snapshot = readout.inner_text()
-        page.evaluate("""() => {const card=document.querySelector('[data-sim=heat]');
-          window.pocketHeatBefore={card, state:card.pocket, view:card.querySelector('.pocket-view'),
-            range:card.querySelector('[data-t]'), input:card.querySelector('[data-param=hot]')};}""")
-        for theme in ("github-like", "terminal"):
-            page.locator("[data-ui-theme-switch]").first.evaluate(
-                "(el, theme) => { el.value = theme; el.dispatchEvent(new Event('change', {bubbles:true})); }", theme)
-            expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
-            center, peak, total = frame_pixels(0)
-            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
-            center, peak, total = frame_pixels(59)
-            assert peak == pytest.approx(2.5803623521904226) and total == pytest.approx(956.0381019030166)
-            # The late frame must not collapse to an almost uniform cold color.
-            assert sum(abs(a - b) for a, b in zip(center[:3], (214, 234, 248))) > 100
-            iconic_end = (center, peak, total)
-            choose_design("compact")
-            assert heat.locator(".ui-studio-row").evaluate("el => getComputedStyle(el).display") == "grid"
-            controls = heat.locator(".pocket-conditions").bounding_box()
-            observation = heat.locator(".pocket-observation").bounding_box()
-            if width == 1280:
-                assert observation["x"] >= controls["x"] + controls["width"] - 1
-                assert abs(observation["y"] - controls["y"]) < 2
-            else:
-                assert observation["y"] >= controls["y"] + controls["height"] - 1
-            expect(heat.locator("[data-param]:visible")).to_have_count(5)
-            expect(heat.locator("[data-run]")).to_be_visible()
-            expect(slider).to_be_visible()
-            heat.locator("[data-param]").first.focus()
-            page.keyboard.press("Tab")
-            expect(heat.locator("[data-param]").nth(1)).to_be_focused()
-            first_input = heat.locator("[data-param]").first.bounding_box()
-            second_input = heat.locator("[data-param]").nth(1).bounding_box()
-            assert first_input["height"] >= 44 and second_input["height"] >= 44
-            assert second_input["x"] > first_input["x"] and abs(first_input["y"] - second_input["y"]) < 2
-            assert page.evaluate("""() => {const old=window.pocketHeatBefore,card=document.querySelector('[data-sim=heat]');
-              return old.card===card && old.state===card.pocket && old.view===card.querySelector('.pocket-view') &&
-                old.range===card.querySelector('[data-t]') && old.input===card.querySelector('[data-param=hot]');}""")
-            expect(readout).to_have_text(snapshot)
-            expect(heat.locator("[data-param=hot]")).to_have_value("100")
-            expect(slider).to_have_value("59")
-            center, peak, total = frame_pixels(0)
-            expect(readout).to_contain_text("100.0 ℃")
-            assert center == (185, 28, 28, 255) and peak == 100 and total == 1600
-            assert frame_pixels(59) == iconic_end
-            expect(readout).to_have_text(snapshot)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-            choose_design("iconic")
-            expect(readout).to_have_text(snapshot)
+        view = heat.locator("[data-figure]").first
+        expect(heat.locator("[data-figure].js-plotly-plot")).to_have_count(3, timeout=30000)
+        assert "plotly.js" in asked and "heat.json" in asked and "pyodide.mjs" not in asked
+        trace = lambda: view.evaluate("g => ({peak: Math.max(...g.data[0].z.flat()), min: g.data[0].zmin, max: g.data[0].zmax})")
+        first = trace()
+        assert first["min"] == 0 and first["max"] == 100 and 0 < first["peak"] < 1        # 🌡️ 120 s: nearly cold, on the same scale
+        view.evaluate("async g => { const {method, args} = g.layout.sliders[0].steps[0]; await (await import('./vendor/plotly.js')).default[method](g, ...args); }")
+        page.wait_for_function("() => Math.max(...document.querySelector('[data-sim=heat] [data-figure]').data[0].z.flat()) === 100")
+
+        def answered(card, name, value):
+            card.locator(f"input[type=number][data-param='{name}']").fill(value)
+            expect(card.locator("[role=status]")).to_contain_text("✅", timeout=90000)
+        answered(heat, "T0", "200")
+        page.wait_for_function("() => document.querySelector('[data-sim=heat] [data-figure]').data[0].zmax === 200")
+        assert "pyodide.mjs" in asked and "python.json" in asked
+        lines = heat.locator("[data-figure]").nth(1)
+        assert lines.evaluate("g => g.data.map(one => one.line.dash)") == ["dot", "dot", "solid", "solid"]
+        assert lines.evaluate("g => Math.max(...g.data[2].y)") == 200 and "はじめの温度" in heat.inner_text()
+
+        choose_library(page, "simulation-case", "dilution")
+        dilution = page.locator('[data-sim="dilution"]')
+        expect(dilution.locator("[data-figure].js-plotly-plot")).to_have_count(1)
+        answered(dilution, "V2", "50")
+        expect(dilution.locator("[data-result]")).to_contain_text("50 mg ÷ 50 mL")
+        expect(dilution.locator("[data-result] strong")).to_have_text("1")
+        assert dilution.locator("[data-figure]").evaluate("g => g.data.at(-1).x[0]") == 50   # 📍
+
+        def saved(row):
+            menu = page.locator('#tools-chrome [data-menu="save"]')
+            if not menu.evaluate("el => el.open"):
+                menu.locator(":scope > summary").click()
+            with page.expect_download(timeout=60000) as got:
+                menu.get_by_role("button", name=row, exact=True).click()
+            return got.value.suggested_filename, Path(got.value.path()).read_bytes()
+        name, table = saved("💾 CSV")
+        assert name == "dilution.csv" and table.decode("utf-8-sig").splitlines()[0] == '"うすめたあとの量 (mL)","できる濃度 (mg/mL)"'
+        choose_library(page, "simulation-case", "forest")
+        expect(page.locator('[data-sim="forest"] [data-figure].js-plotly-plot')).to_have_count(2)
+        name, gif = saved("💾 GIF")
+        assert name == "forest.gif" and gif.startswith(b"GIF89a") and len(gif) > 10_000
+
+        choose_library(page, "simulation-case", "orbit")
+        expect(page.locator('[data-sim="orbit"] .gl-container').first).to_be_attached(timeout=30000)
+        # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
+        assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
+        assert page.locator("#scene").count() == 0
         ising = page.locator("#simulation-ising-replay")
         assert not ising.evaluate("el=>el.open")
         ising.locator("> summary").click()
@@ -1596,13 +1554,6 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         expect(ising.locator(".markdown-card").last).to_contain_text("試行 32")
         expect(ising.locator('a[href="#pyramid-math-replay"]')).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        ising.locator("> summary").click()
-        gif = page.locator('[data-sim="forest"] [data-gif]')
-        assert gif.get_attribute("href").startswith("blob:")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
-        assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
-        assert page.locator("#simulation [data-sim] .gl-container").count() >= 1 and page.locator("#scene").count() == 0
         assert not errors, errors
 
 
@@ -4285,6 +4236,10 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
             expect(scroll.locator('[data-equation-review="verified"]')).to_have_count(equations)
             expect(scroll.locator('details[data-example="true"]')).to_have_count(count)
             expect(scroll.locator('details[data-example="true"][open]')).to_have_count(0)
+            charts = {"thin-lens-imaging": 2, "arrhenius-ramp": 3, "bernoulli-streamline": 1}
+            expect(scroll.locator("figure.dragowing-figure")).to_have_count(charts[key])
+            expect(scroll.get_by_text("検算済みの観測図と対応する値")).to_be_visible()
+            expect(scroll.locator("table").last).to_contain_text("条件")
             example = scroll.locator('details[data-example="true"]').first
             expect(example.locator("p").first).not_to_be_visible()
             example.locator("summary").click()
@@ -4431,3 +4386,139 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         assert page.url.endswith("#pyramid-math-replay")
         expect(math).to_have_attribute("data-math-source-sha", source)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromium, width, scheme):
+    """Keep the existing pixel-toy entry, native selection and font-sized local pan."""
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#pixel-toy").ok
+        stick = page.locator("#stick-scene")
+        expect(stick).to_be_visible()
+        expect(page.locator("#pixel-toy-random")).to_be_visible()
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        choice = stick.locator("[data-choice]")
+        expect(stick.locator("fieldset")).to_be_enabled()
+        fit = stick.locator("#stick-fit")
+        expect(fit).not_to_be_checked()
+        observations = []
+        for index in range(5):
+            choice.select_option(str(index))
+            frame = stick.locator("[data-frame]:visible")
+            expect(frame).to_have_count(1)
+            expect(stick.locator("[data-status]")).to_have_text(frame.get_attribute("data-label"))
+            figure = frame.locator("figure.dragowing-figure")
+            svg = figure.locator("svg")
+            expect(svg).to_be_visible()
+            svg.scroll_into_view_if_needed()
+            receipt = horizontal_scroll_checkpoint(figure, require_scroll=width == 320)
+            assert receipt["ok"], receipt
+            details = svg.evaluate("""s=>{
+                const t=[...s.querySelectorAll('text')];
+                return {width:s.getBoundingClientRect().width, scale:s.getScreenCTM().a,
+                    labels:t.map(e=>e.textContent), fontSizes:t.map(e=>parseFloat(getComputedStyle(e).fontSize)),
+                    fontPixels:t.map(e=>parseFloat(getComputedStyle(e).fontSize)*Math.abs(s.getScreenCTM().a))};
+            }""")
+            assert details["width"] >= 699 and details["scale"] >= 0.99
+            assert max(details["fontPixels"]) >= 13.9
+            if index == 0:
+                assert any("-14.0°" in name for name in details["labels"])
+                assert any("166.0°" in name for name in details["labels"])
+            if index == 4:
+                assert all(any(label in name for name in details["labels"]) for label in
+                           ("視覚：眼", "聴覚：耳", "嗅覚：鼻", "味覚：舌", "触覚：皮膚"))
+            fit.check()
+            fitted = svg.evaluate("""s=>({
+                width:s.getBoundingClientRect().width, viewport:s.closest('figure').clientWidth,
+                extent:s.closest('figure').scrollWidth, scale:s.getScreenCTM().a})""")
+            assert fitted["extent"] <= fitted["viewport"] + 1, fitted
+            assert fitted["width"] <= fitted["viewport"] + 1, fitted
+            if width == 320:
+                assert fitted["scale"] < details["scale"]
+            fit.uncheck()
+            assert abs(svg.bounding_box()["width"] - details["width"]) < 1
+            observations.append({"frame": index, "detail": details, "fit": fitted, "btk": receipt})
+        stick.locator("[data-export]").click()
+        expect(stick.locator("[data-spell-status]")).to_have_text("保存済み")
+        choice.select_option("0")
+        stick.locator("[data-import]").click()
+        expect(choice).to_have_value("4")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("location.hash='pixel-toy'")
+        expect(stick).to_be_visible()
+        expect(choice).to_have_value("4")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        assert not errors, errors
+        if os.environ.get("STICK_BROWSER_EVIDENCE"):
+            output = Path(os.environ["STICK_BROWSER_EVIDENCE"])
+            output.mkdir(parents=True, exist_ok=True)
+            scene = stick.locator("[data-frame]:visible figure")
+            for index, name in ((0, "stage"), (4, "senses")):
+                choice.select_option(str(index))
+                scene.evaluate("e=>e.scrollLeft=0")
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-left.png"))
+                scene.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-right.png"))
+                fit.check()
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-fit.png"))
+                fit.uncheck()
+            (output / f"stick-{width}-{scheme}.json").write_text(
+                json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
+    """The three validated projections keep equal-size figures and readable table cells."""
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#simulation").ok
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        for key, count in (("thin-lens-imaging", 2), ("bernoulli-streamline", 1), ("arrhenius-ramp", 3)):
+            choose_library(page, "simulation-case", key)
+            projection = page.locator(f'[data-library-case="{key}"] [data-estimate-transition]')
+            expect(projection).to_be_visible()
+            row = projection.locator('[data-ui-scroll="row"]')
+            table = projection.locator('[data-ui-scroll="table"]')
+            expect(row.locator('figure.dragowing-figure')).to_have_count(count)
+            expect(table.locator('table')).to_have_count(1)
+            for region in (row, table):
+                region.scroll_into_view_if_needed()
+                receipt = horizontal_scroll_checkpoint(region, require_scroll=width == 320)
+                assert receipt["ok"], receipt
+            bounds = row.evaluate("""r=>({content:r.scrollWidth,viewport:r.clientWidth,
+                last:Math.max(...Array.from(r.querySelectorAll("figure"),f=>
+                f.getBoundingClientRect().right-r.getBoundingClientRect().left+r.scrollLeft)),
+                widths:Array.from(r.querySelectorAll('figure svg'),s=>s.getBoundingClientRect().width)})""")
+            assert bounds["last"] <= bounds["content"] + 2, bounds
+            assert len(bounds["widths"]) == count and min(bounds["widths"]) >= 300, bounds
+            assert table.locator("th").first.evaluate("e=>getComputedStyle(e).whiteSpace") == "nowrap"
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            if os.environ.get("ESTIMATE_BROWSER_EVIDENCE"):
+                output = Path(os.environ["ESTIMATE_BROWSER_EVIDENCE"])
+                output.mkdir(parents=True, exist_ok=True)
+                for kind, region in (("figures", row), ("table", table)):
+                    region.evaluate("e=>e.scrollLeft=0")
+                    region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-left.png"))
+                    region.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                    region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-right.png"))
+        assert not errors, errors
