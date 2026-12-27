@@ -1,6 +1,7 @@
 """Regression tests for Rich Markdown science notes in docs/."""
 
 import base64
+import random
 import re
 import struct
 from pathlib import Path
@@ -97,6 +98,49 @@ def _aoi(expression, **given):
     answer = rich_markdown._equation_unitcalc().answer(expression.format_map(given))
     assert answer["ok"], (expression, answer)
     return float(Fraction(answer["mid"]))
+
+
+def test_a_formula_is_drawn_with_the_structure_it_is_computed_with():
+    """🎲 One spelling, two readers: what Ironmate draws, put back on one line, is the same quantity to Aoi's unitcalc as what was typed.
+    Fractions, negative powers in every spelling, signs, ×10ⁿ and units; a spelling one of them refuses is refused by both."""
+    from ironlib.mathml import formula_line, mathml_text
+    unitcalc, rng = rich_markdown._equation_unitcalc(), random.Random(20261227)
+    small = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
+
+    def number(units):
+        a, n = rng.randint(1, 9), rng.randint(-3, 3)
+        shown = rng.choice((str(a), f"{a}.{rng.randint(0, 99):02d}", f"{a}e{n}", f"{a}×10^{n}", f"{a}.5×10{str(n).translate(small)}", f"{a},{rng.randint(0, 999):03d}"))
+        return shown + (rng.choice(("", ' "s"', ' "m"^2', ' "kg"/"m"^3', '"m"*"s"^-2')) if units else "")
+
+    def expression(depth, units):
+        if not depth or rng.random() < .15:
+            return number(units)
+        one, kind = expression(depth - 1, units), rng.random()
+        if kind < .55:
+            return one + rng.choice(("*", " / ", "/", "×", "·", "÷") if units else ("*", "/", " + ", "-", "×", "÷", "−")) + expression(depth - 1, units)
+        if kind < .65:
+            return rng.choice(("(%s)", "-%s")) % one
+        power = rng.randint(-3, 3)
+        return f"({one})" + rng.choice((f"^{power}", f"^({power})", f"**{power}", str(power).translate(small), f"^-({abs(power)}/1)"))
+
+    def quantity(line):
+        try:
+            value = unitcalc.evaluate(line.replace('"', ""), unitcalc.Reg())[0]
+        except unitcalc.CalcError as error:   # a zero below, or a value past the calculator's size
+            return type(error)
+        return value.m, value.d
+
+    said = 0
+    for turn in range(1200):
+        source = expression(rng.randint(1, 4), turn % 2)
+        drawn = mathml_text(formula_line(source, rich_markdown.is_unit))
+        assert quantity(source) == quantity(drawn), (source, drawn)
+        said += isinstance(quantity(source), tuple)
+    assert said > 1100
+    for refused in ("2^3^2", "1/", "2^", "1.2.3"):
+        with pytest.raises(ValueError):
+            formula_line(refused)
+        assert isinstance(quantity(refused), type), refused
 
 
 def _as_shown(shown, value):
@@ -1248,11 +1292,13 @@ def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
         lambda r:r.update(equation="T/K=t+273.15", examples=[]),
     ):
         bad(change)
-    # Even an exact identity is refused if the presentation changes a
-    # digit or interprets e-notation as a variable.
     fixed = next(r for r in records if not r["symbols"])
-    for expr in ("0.10000000000000000001=0.10000000000000000001", "1e-5=0.00001", "1*m=1*s", "1=2"):
+    for expr in ("1*m=1*s", "1=2"):
         bad(lambda r,e=expr:r.update(equation=e),fixed)
+    # Every digit is drawn as written, and 1e-5 as the number it is.
+    for expr, drawn in (("0.10000000000000000001=0.10000000000000000001", "<mn>0.10000000000000000001</mn>"), ("1e-5=0.00001", "<msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup>")):
+        output = rich_markdown.render_fragment(rich_markdown.toon_fence("checked-equation", fixed | {"equation": expr}), build_time={})
+        assert 'data-equation-review="verified"' in output and drawn in output
 
 
 def test_a_calculation_is_one_toon_part_for_any_manuscript_in_html_and_in_a_terminal():

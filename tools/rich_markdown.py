@@ -1102,8 +1102,7 @@ def _equation_math(tokens, specs):
     For direct products in a fraction, identical unit factors may cancel.
     No cancellation across sums, powers or general expressions.
     """
-    from ironlib.mathml import formula, parse_formula_line
-    from xml.etree import ElementTree as ET
+    from ironlib.mathml import formula, mathml_text, parse_formula_line
 
     source = "".join(t if k != "i" or t in specs or t == "sqrt" else '"' + t + '"' for k,t in tokens)
     spec = parse_formula_line(source, is_unit)
@@ -1128,11 +1127,10 @@ def _equation_math(tokens, specs):
                         node["frac"][1] = {"strike": denominator}
     cancel(spec)
     rendered = formula(spec)
-    # Ironmate's handwritten notation may round decimals or interpret
-    # exponent spellings differently; reject if a displayed number changed.
-    raw = [t for k,t in tokens if k == "n"]
-    shown = [n.text for n in ET.fromstring(rendered).iter() if n.tag.rsplit("}",1)[-1] == "mn"]
+    # The drawing, put back on one line, is read by the calculator that checked the equation: reject if a displayed number changed.
     uc = _equation_unitcalc()
+    raw = [t for k,t in tokens if k == "n"]
+    shown = [t for k,t in uc.tokenize(mathml_text(rendered).replace("~~", "")) if k == "n"]
     if [uc.F(t) for t in raw] != [uc.F(t) for t in shown]:
         raise ValueError("数値を丸めず描画できない")
     roles = {symbol:i for i,symbol in enumerate(specs)}
