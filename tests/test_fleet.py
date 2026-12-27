@@ -20,7 +20,7 @@ PARENT_HANDOFF_PIN = "main"  # 🔁 own sources follow main
 PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
-PARENT_EVIDENCE_COMMIT_PIN = "de703cc2c1dbd71c867763f06432689febf183bf"  # 🔒 reviewed write-capable provider
+PARENT_EVIDENCE_COMMIT_PIN = "f90b444383dd8c2570d36f949285f28020bba322"  # 🔒 reviewed write-capable provider (waits out a late read-back)
 PARENT_JS_ADOPTION_PIN = "3387c52996e65bc8919a8f9015b790625b592f79 # 📌 canonical JS adoption retry (#837)"  # 📌 reviewed diagnostics provider
 
 

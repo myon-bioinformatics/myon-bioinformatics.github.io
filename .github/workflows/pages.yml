@@ -354,7 +354,7 @@ jobs:
     if: github.event_name != 'pull_request' && needs.build.outputs.worlds_sample != ''
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@f90b444383dd8c2570d36f949285f28020bba322
     with:
       artifact: ${{ format('tools-sample-worlds-{0}', github.run_attempt) }}
       files: docs/evidence/tools-sample-worlds.gif=worlds.gif
