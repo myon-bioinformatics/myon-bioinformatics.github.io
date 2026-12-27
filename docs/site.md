@@ -14002,7 +14002,7 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
-キー・BPM・曲順を決め、トラックに音を書いて鳴らす作曲の工房です。下の 🎧 試聴するでは、4 種の試験音を無加工・LPF・HPF・BPF で聴き比べられます。
+キー・BPM・曲順を決め、トラックに音を度数（I〜VII）で入れて鳴らす作曲の工房です。キーを変える（◀ ▶ で半音ずつ）と、曲ごと移調します。下の 🎧 試聴するでは、4 種の試験音を無加工・LPF・HPF・BPF で聴き比べられます。
 
 ⚙️ 画面デザインで標準と編集優先を切り替えられます。変わるのはトラックと試聴カードの幅・間隔・文字ラベルだけで、入力、再生、録音、保存形式は共通です。
 
@@ -14016,6 +14016,10 @@ words:
   _basics:
     song_title: Tone.js で作曲する
     song_key: キー
+    song_transpose:
+      _: 移調（半音）
+      down: 半音下へ移調（キーを変える）
+      up: 半音上へ移調（キーを変える）
     song_bpm: BPM
     song_order: 曲順
     song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
@@ -14031,7 +14035,7 @@ words:
     studio_no_timeline: "タイムラインを表示できません: "
     song_timeout: 音源の起動がタイムアウトしました。
     song_cannot_play: "試聴できません: "
-    song_empty: トラックに音を入れてください（例 C4 E4 G4）。
+    song_empty: トラックに音を入れてください（✍️ 入力をオンにして鍵盤か数字キーで）。
     song_check_input: 入力を確認してください。
     song_all_muted: ミュートを解除してください。
     song_no_python: "⚠️ 🐍 Python を読み込めません: "
@@ -14055,7 +14059,20 @@ words:
     song_track_default: トラック {n}
     song_name_of: {name} の名前
     song_voice_of: {name} の音色
-    song_text_of: {name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）
+    song_notes:
+      of: {name} の音
+      empty: ✍️ 入力で音を足す
+      full: 1 つのパートは 256 音までです。
+      lost: 🥁 この音色にない {count} 音を外しました。
+    song_rest: ⏸ 休符
+    song_part:
+      _: パート
+      title: パートの名前（曲順に書く名前。空ならパート分けなし）
+      of: {name} のパート
+      name_of: {name} のパートの名前
+      add: パートを追加
+      remove: このパートを削除
+      taken: パートの名前は、トラックの中で重ならないように付けてください。
     song_chords_title: コードを1音ずつ鳴らす
     song_chords_of: {name} をコードとして鳴らす
     song_loop_title: 曲の長さまで繰り返す
@@ -14064,20 +14081,29 @@ words:
     song_solo_of: {name} をソロで再生する
     song_mute_title: このトラックをミュートする
     song_mute_of: {name} をミュートする
-    song_transpose: トランスポーズ（半音）
-    song_transpose_of: {name} のトランスポーズ（半音）
-    song_apply: 選択中トラックのトランスポーズを譜面テキストへ反映
-    song_no_transpose: トランスポーズが 0 です。
-    song_transposing: ⏳ 🐍 譜面を移調中…
-    song_transposed: "{track}: {sign}{semitones} 半音を譜面へ反映しました。"
-    song_cannot_transpose: "移調できません: "
+    song_track_octave:
+      _: オクターブ移動（−2〜+2）
+      of: {name} のオクターブ移動
+    song_degrees_now: 📥 以前の曲を度数の表に直しました（キー {key}）。
+    song_kit:
+      _: 🥁 キットの音
+      none: 🥁 このキットにその音はありません。
   _keyboard:
-    song_keypad: 🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
-    song_backspace: ⌫ 最後の音を消す
+    song_keypad:
+      _: 🎹 鍵盤
+      title: 鳴らして、押した音を度数で、最後に触れたトラックの終わりに足す
+    song_ending:
+      _: コード
+      title: 🎹 コードのトラックで、押した度数に付ける形（7・m7 など）
+    song_endings: m、7、m7、maj7、6、sus2、sus4、add9、dim、aug
+    song_on:
+      _: on
+      title: 🎹 コードの低音（I on III のように、コードの下で鳴る度数）
+    song_backspace: ⌫ 選んだ音（なければ最後の音）を消す
     song_octave: オクターブ
     song_unit: 音の長さ
     song_stamp: ✍️ 入力
-    song_stamp_title: 押した音をトラックに足す
+    song_stamp_title: 鍵盤を開き、押した音を度数でトラックに足す
     song_credit: "🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
   _pc_keys:
     song_pc:
@@ -14095,11 +14121,12 @@ words:
     song_bound: ✅ {code} → {note} を割り当てました。
   _syntax:
     song_syntax:
-      _: ❓ 記法
-      title: トラック記法の説明を開く
-      heading: ✍️ トラック記法
-      notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
-      more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
+      _: ❓ 音の入れ方
+      title: 音の入れ方と、曲に残る形の説明を開く
+      heading: ✍️ 音の入れ方
+      notes: ✍️ 入力をオンにして、鍵盤・`I`〜`vii` のボタン・数字キーで、最後に触れたトラックに音を足します。音は札で並び、札を押して選ぶと ⌫ でその音を消せます。
+      more: 曲に残るのは、キーと、音ごとの行（`degree` 度数・`octave` オクターブ・`value` 音の長さ 1 2 4 8 16）です。音名（C4 など）は残しません。札に触れると、いまのキーで鳴る音名が出ます。
+      kit: 🥁 ドラムの行は `sound`（キットの 1〜9 番目の音）、💿 効果音は C の度数で読みます。どちらもキーを変えても同じ音です。
   _pads:
     song_channel: チャネル
     song_pad:
@@ -14121,7 +14148,11 @@ words:
     song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
     song_sample_use: 🎹 録音音で弾く
     song_sample_title: 録音した音を鍵盤で鳴らす
-    song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。
+    song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。➕ でトラックにもなります。
+    song_sample_track: ➕ 録音をトラックに追加
+    song_sample_name: 🎙 録音 {n}
+    song_sample_added: {name} を追加しました（{pad}）。録音はこのブラウザに残ります。
+    song_sample_missing: ⚠️ {name} の録音はこのブラウザにないので、{voice} で鳴ります。
     song_no_sampler: ⚠️ このブラウザでは録音サンプラーを使えません。
     song_cannot_record: "⚠️ 録音できません: "
     song_cannot_convert: "⚠️ 録音を変換できません: "
@@ -14228,12 +14259,13 @@ notes[5]{mark,value,label}:
   ♩,4,四分音符
   ♪,8,八分音符
   ♬,16,十六分音符
-pc_keys[6]{keys,does}:
-  1〜7,🎵 度数（1＝キーの音）
-  8 9,⤴️ 1・2 の1オクターブ上
-  "0",⏸ 休符 null
+pc_keys[7]{keys,does}:
+  1〜7,🎵 度数 I〜VII（1＝キーの音。🥁 はキットの 1〜7 番目）
+  8 9,⤴️ I・II の1オクターブ上（🥁 は 8・9 番目）
+  "0",⏸ 休符
+  ⌫ Backspace,⌫ 選んだ音（なければ最後の音）を消す
   ⇧ Shift + 1〜9,♭ 半音下げ
-  ⇧ Shift + ← →,⭕ キーを五度圏の隣へ
+  ⇧ Shift + ← →,⭕ キーを五度圏の隣へ（曲ごと移調）
   ⇧ Shift + ↑ ↓,🎚 オクターブ
 pads[5]{id,label}:
   all,すべて
@@ -14251,34 +14283,71 @@ song:
   key: C
   bpm: 120
   order: Aメロ サビ サビ
-  tracks[4]{id,name,voice,chords,loop,text}:
-    melody,🎤 メロディ,piano,no,no,C4 E4 G4 C5
-    chords,🎹 コード,guitar,yes,no,"Aメロ = I V vi IV\nサビ = IV V I I"
-    rhythm,🥁 リズム,drums,no,yes,C2♩ F♯2♩ D2♩ F♯2♩
-    sfx,💿 効果音,scratch,no,no,""
+  tracks[4]:
+    - id: melody
+      name: 🎤 メロディ
+      voice: piano
+      notes[4]{degree,octave,value}:
+        I,0,8
+        III,0,8
+        V,0,8
+        I,1,8
+    - id: chords
+      name: 🎹 コード
+      voice: guitar
+      chords: yes
+      parts[2]:
+        - name: Aメロ
+          notes[4]{degree,octave,value}:
+            I,0,8
+            V,0,8
+            vi,0,8
+            IV,0,8
+        - name: サビ
+          notes[4]{degree,octave,value}:
+            IV,0,8
+            V,0,8
+            I,0,8
+            I,0,8
+    - id: rhythm
+      name: 🥁 リズム
+      voice: drums
+      loop: yes
+      notes[4]{sound,value}:
+        1,4
+        3,4
+        2,4
+        3,4
+    - id: sfx
+      name: 💿 効果音
+      voice: scratch
+      notes[0]:
 ```
 
 ## ❓ 使い方
 
-いつも見えているのは、曲の土台・トラック・鍵盤です。🎛 🎨 📝 などは折りたたみで、名前を押すと開きます。
+いつも見えているのは、曲の土台とトラックです。🎹 鍵盤・🎛・🎨・📝 などは折りたたみで、名前を押すと開きます。
 
 | 操作 | できること |
 | --- | --- |
 | キー・BPM・曲順 | 曲の土台を決める |
+| キーの ◀ ▶ | 半音ずつ移調する（C の ▶ は D♭）。音の行はそのままで、鳴る音と数字キー 1〜9 の音階がキーに付いていく |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
-| トラックの欄 | 音名（C4 E4 G4）・度数（I V vi IV）・休符（null）を空白で区切って書く。書き方は ❓ 記法に |
-| トラックのスイッチ | 🎚 半音の移調、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎧 ソロ、🔇 ミュート、➖ 削除 |
-| 🎚→✍️ | 最後に触れたトラックの 🎚 を、譜面の文字に書き込む |
-| 🎹 鍵盤 | 押すと鳴る。オクターブと音の長さを選び、⌫ で最後の音を消す |
+| トラックの音 | 札の並び。度数（I〜VII）、0 でないときの小さなオクターブの数字、長さの音符。札を押して選ぶと ⌫ でその音だけ消せる。札に触れると、いまのキーで鳴る音名が出る |
+| パート | 名前の欄にパート名（曲順に書く名前）を入れ、➕ で次のパートを足す。➖ でそのパートを消す。名前がなければパート分けなし |
+| トラックのスイッチ | 🎚 オクターブ移動（−2〜+2）、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎧 ソロ、🔇 ミュート、➖ 削除 |
+| ✍️ 入力 | オンにすると 🎹 鍵盤が開き、鍵盤・数字キーの音が最後に触れたトラック（枠が付く）へ度数で足される |
+| 🎹 鍵盤 | 押すと鳴る。オクターブと音の長さを選び、I〜vii・null（休符）のボタンでも足せる。🎹 コードのトラックでは「コード」で 7・m7 など、「on」で低音（I on III）を付ける。⌫ で音を消す |
+| 🥁 と 💿 | ドラムはキットの 1〜9 番目の音、効果音は C の度数。キーを変えても同じ音 |
 | 🎛 キー割当 | 好きな PC キーを鍵盤（C〜B）に割り当てる |
 | 🎛 仮想パッド | 1024 のパッド（波形・楽器・ドラム・効果音）から音を選んで鳴らし、チャネル（トラック）に割り当てる |
-| ⏺ 録音 | 🎛 仮想パッドの中。2 秒まで録った音を鍵盤で弾き、選んだパッドに登録する |
+| ⏺ 録音 | 🎛 仮想パッドの中。2 秒まで録った音を鍵盤で弾き、選んだパッドに登録する。➕ 録音をトラックに追加で、その録音が鳴るトラックができる（録音はこのブラウザに残り、TOON にはパッドの番号だけが残る） |
 | 🎨 トラックの見た目 | 🌐 全体かトラックを選び、色・フォント・サイズ・太字・斜体を変える。変えないところは 🌐 全体を引き継ぐ |
 | 📝 歌詞メモ | 曲と一緒に残すメモ。再生では歌わない |
 | 🔊 サウンド＆マイクテスト | 左右・スイープの出力と、マイクの入力レベルを確かめる |
 | 👂 聴覚器 | 鳴らした音やマイクの音を、蝸牛モデルの 16 帯域で見る |
 | 💥 効果音 | ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（🎬 動画工房の 💿 効果音で 📂 できる） |
-| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る |
+| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る。音は 1 音 1 行（度数・オクターブ・長さ）の表で、音名は残さない。以前の曲（音名や文字で書いたもの）は、開くときに一度だけこの表へ直る |
 
 曲は丸ごと1つの下書きとして、このブラウザに残ります。
 
@@ -14292,7 +14361,7 @@ blocks[1]:
     label: 曲を作る順
     items[7]{art,title,note,href}:
       🎼,曲の土台,キー・BPM・曲順,"#song-key"
-      🎹,音を入れる,鍵盤で鳴らしてトラックに足す,"#song-keys"
+      🎹,音を入れる,✍️ 入力をオンにして鍵盤や数字キーで足す,"#song-keys-fold"
       🎛,音を選ぶ,仮想パッドをチャネルに割り当てる,"#song-pads"
       🎨,見た目,トラックの色・フォント・サイズ,"#song-look"
       📝,歌詞メモ,曲と一緒に残す,"#song-lyrics-fold"
@@ -14302,17 +14371,18 @@ blocks[1]:
 
 ### ✏️ 原稿で変えられるところ
 
-- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。
+- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。音は 1 音 1 行で、`notes[n]{degree,octave,value}:` の下に `I,0,8`（度数・度数の位置からのオクターブ・長さ 1 2 4 8 16。休符は `null`、付点は `dots` の列、コードの低音は `on` の列で、使う表にだけ書く）。パート分けは `parts[n]:` に `name` と `notes`、🥁 ドラムは `{sound,value}`（キットの何番目の音か）。
 - 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 
 ## 💡 ヒント
 
 ```toon
-hints[5]{target,title,text}:
+hints[6]{target,title,text}:
   "#song-order",曲順,パートの名前を並べると、その順に再生します。
+  "#song-key",⭕ キー,曲は度数（I〜VII）で残るので、キーを変えると曲ごと移調します。隣の ◀ ▶ は半音ずつです。
   "#song-play",▶ 再生,書いた曲をこのキーと BPM で鳴らします。
-  "#song-key-stamp",✍️ 入力,オンのあいだは、押した音がそのままトラックに書き足されます。
-  "#song-pc-keys",⌨️ PC鍵盤,数字キーの 1 がキーの音です。0 で休符、Shift と組み合わせると半音下げやオクターブの切り替えになります。
+  "#song-key-stamp",✍️ 入力,オンにすると 🎹 鍵盤が開き、押した音が度数の札でトラックに足されます。
+  "#song-pc-keys",⌨️ PC鍵盤,数字キーの 1 がキーの音（I）です。0 で休符、Shift と組み合わせると半音下げやキー・オクターブの切り替えになります。
   "[data-xy-panel]",🎛 XY パッド,開いてパッドに触れて動かすと、音階を弾いたりフィルタをかけたりできます。
 ```
 

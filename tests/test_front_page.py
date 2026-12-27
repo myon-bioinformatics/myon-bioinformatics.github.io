@@ -894,7 +894,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 @pytest.mark.parametrize("tool,targets", (
-    ("listen-compose", ["song-key", "song-keys", "song-pads", "song-look", "song-lyrics-fold", "song-play"]),
+    ("listen-compose", ["song-key", "song-keys-fold", "song-pads", "song-look", "song-lyrics-fold", "song-play"]),
     ("molecule", ["molecule-id", "molecule-measure", "molecule-links"]),
     ("judgment", ["search-text", "search-concept-extract", "search-evidence", "search-place", "search-accuracy", "search-toon-button"]),
 ))
@@ -4157,6 +4157,7 @@ def _music_keyboard_checkpoint(surface):
     from scripts.publish_composition import OCTAVE
     from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
 
+    surface.locator("#song-keys-fold").evaluate("fold => { fold.open = true; }")   # 🗂️ the keypad is folded until ✍️ 入力 or its summary opens it
     piano = surface.locator("#song-keys > .listen-piano")
     expect(piano).to_have_count(1)
     expect(piano).to_be_visible()
@@ -4529,7 +4530,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     page.locator("#song-pad-assign").click()
     first = page.locator("[data-song-track]").first
     expect(first).to_have_attribute("data-track-pad", "0")
-    first.locator("[data-track-text]").focus()
+    first.locator("[data-track-name]").focus()
     # A registered pad still plays its own stored buffer.
     page.evaluate("window.padAuditionNodes.length = 0")
     page.locator("#song-pad-preview").click()
@@ -4931,6 +4932,7 @@ def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(pag
     page.goto("/tools/#listen-compose")
     editor = page.locator("#listen-compose [data-music-editor]")
     editor.locator("[data-cochlea-panel] > summary").click()
+    editor.locator("#song-keys-fold > summary").click()   # 🗂️ 🎹 the keypad (its octave is the demo tone's) is a fold
     editor.locator("#song-octave").select_option("4")
     canvas = editor.locator("#song-cochlea-canvas")
     before = canvas.evaluate("el => el.toDataURL()")
