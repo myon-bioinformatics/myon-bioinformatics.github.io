@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[22]{id,in,title,text,text_en,from}:
+tools[23]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -218,10 +218,11 @@ tools[22]{id,in,title,text,text_en,from}:
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
   pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
+  stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -241,6 +242,7 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
   pixel-toy,Virtual puzzle,Puzzle virtuel,Puzle virtual,Quebra-cabeça virtual,لغز افتراضي,虚拟拼图,Виртуальная головоломка,Teka-teki virtual,Virtuelles Puzzle,Fumbo pepe
+  stick-studio,Stick figure studio,Atelier de personnages,Taller de figuras,Estúdio de figuras,ورشة الشخصيات,火柴人工坊,Мастерская фигурок,Studio figur,Werkstatt für Strichfiguren,Studio ya michoro
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
@@ -14959,6 +14961,47 @@ graph:
 hints[2]{target,title,text}:
   "#pixel-toy-shape",🧩 お手本とカード,最初は色よりも外側の形を見比べる。
   "#pixel-toy-picture",🖼️ 絵の一致,最後は色と形と模様をすべて見比べる。
+```
+
+---
+
+# 🧍 棒人間工房
+
+舞台の段取りを、演者・観客・進行係それぞれの立場から確認する。すべての人物は同じ感覚器の条件を持つと仮定する。視線・移動・発声・動作・照明の合図を変えて、視野と音の強さの違いを練習する。
+
+数値と図は同じAoiの定義を使い、SSISの球面拡散モデルとDRAWの描画を使う。視野は練習用の模式条件、音は自由音場の音の強さレベルである。実際の聴覚、注意や理解、遮蔽・反射は予測しない。自分の視線は自分で選ぶ。以前の[姿勢・五感の模式図](#pixel-toy)も参照できる。
+
+```toon
+app: stick-studio
+words:
+  role: 体験する人物
+  step: 段取り
+  view: 視野と向き
+  movement: 立ち位置と目線
+  left: 左へ
+  right: 右へ
+  forward: 奥へ
+  back: 手前へ
+  turn_left: 左に45°向く
+  turn_right: 右に45°向く
+  focus: 合図へ視線を向ける
+  reset: 最初から
+  position: 現在の位置
+  actor: 相手
+  distance: 距離
+  relative: 視線からの角度
+  inside: 視野内
+  outside: 視野外
+  unknown: 未算出
+  sound: 音の強さレベル
+  source: 発声元
+  no_source: 視覚の合図（音源なし）
+  self: 自分の声（未算出）
+  too_near: 近すぎるため未算出
+  booting: 計算室を準備中
+  failed: 操作できませんでした。範囲内の移動・別の合図を選んでください。
+  ready: 計算・図の更新完了
+  original: 正規の場面定義
 ```
 
 ---

@@ -1,0 +1,157 @@
+"""The rehearsal UI only: Aoi computes the state and DRAW draws it."""
+import base64
+import html
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = "stick-studio"
+ROOM = "tools/python/stick.json"
+
+SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+const root = document.getElementById("stick-studio-panel");
+const cfg = JSON.parse(root.querySelector("#stick-studio-config").textContent);
+const $ = id => root.querySelector("#stick-studio-" + id);
+const controls = [...root.querySelectorAll("[data-stick-control]")];
+let state = cfg.initial, result = cfg.result, room, busy = false;
+const val = (v,n=1) => v === null ? cfg.words.unknown : Number(v).toFixed(n);
+const role = id => state.actors.find(a => a.id === id)?.role ?? cfg.words.unknown;
+const draw = got => {
+  result = got; state = got.state;
+  $("role").value = state.selected; $("step").value = String(state.step);
+  const current = state.actors.find(a => a.id === state.selected);
+  $("position").textContent = current.role + ": (" + val(current.x_m) + ", " + val(current.y_m) + ") m / " + val(current.heading_deg) + "°";
+  $("cue").textContent = got.step.cue;
+  $("reply").textContent = got.step.reply;
+  $("focus-name").textContent = got.attention.role;
+  $("focus").disabled = !got.attention.can_turn;
+  $("scene").src = "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(got.svg), b => String.fromCharCode(b)).join(""));
+  $("scene").alt = current.role + " / " + got.step.cue;
+  $("rows").replaceChildren(...got.view.map(v => {
+    const tr = document.createElement("tr");
+    tr.dataset.actor = v.actor; tr.dataset.visible = String(v.in_view);
+    for (const label of [v.role, val(v.distance_m,2)+" m", v.relative_deg === null ? cfg.words.unknown : val(v.relative_deg)+"°",
+      v.in_view === null ? cfg.words.unknown : cfg.words[v.in_view ? "inside" : "outside"]]) {
+      const td = document.createElement("td"); td.textContent = label; tr.append(td);
+    }
+    return tr;
+  }));
+  $("sound").textContent = got.sound.status === "estimated" ?
+    role(got.sound.speaker) + " / " + val(got.sound.distance_m,2) + " m / " + val(got.sound.level_db) + " dB" :
+    cfg.words[got.sound.status];
+  $("sound").dataset.status = got.sound.status;
+  root.dataset.step = String(state.step);
+  root.dataset.selected = state.selected;
+};
+async function act(action, reset = false) {
+  if (busy) return;
+  busy = true; controls.forEach(c => c.disabled = true);
+  try {
+    $("status").textContent = cfg.words.booting;
+    room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module:"makimono_pyodide"});
+    if (!room.ready) await room.boot();
+    const got = JSON.parse(await room.call("invoke_json", ["stick_layout","render_experience",
+      JSON.stringify({args: [reset ? cfg.initial : state, action]})]));
+    draw(got);
+    $("status").textContent = cfg.words.ready;
+  } catch(error) {
+    $("role").value = state.selected; $("step").value = String(state.step);
+    $("status").textContent = cfg.words.failed;
+  } finally {
+    busy = false; controls.forEach(c => c.disabled = false); $("focus").disabled = !result.attention.can_turn;
+  }
+}
+$("role").addEventListener("change", () => act({kind:"select",id:$("role").value}));
+$("step").addEventListener("change", () => act({kind:"step",index:Number($("step").value)}));
+root.addEventListener("click", ev => {
+  const button = ev.target.closest("[data-stick-action]");
+  if (!button) return;
+  if (button.dataset.stickAction === "reset") return act(null,true);
+  act(JSON.parse(button.dataset.stickAction));
+});
+"""
+
+CSS = """#stick-studio-panel{min-width:0}
+#stick-studio-panel .stick-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#stick-studio-panel .stick-controls>*{min-width:0;max-width:100%}
+#stick-studio-panel select{font:inherit;max-width:100%}
+#stick-studio-panel .ui-button{min-height:44px}
+#stick-studio-scene{display:block;width:100%;height:auto;max-width:760px;margin:auto}
+#stick-studio-panel .stick-table{overflow-x:auto}
+#stick-studio-panel table{width:100%;border-collapse:collapse}
+#stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
+#stick-studio-panel [data-visible=true]{font-weight:600}
+"""
+
+def python_sources():
+    from scripts.cli_support import rich_markdown as rich
+    drawing = {name: path for name, path in rich._room_paths().items() if name.startswith(
+        ("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/", "vendor/ssislib/"))}
+    return {**{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
+            "cli_args.py": Path(drawing["vendor/cli_args/cli_args.py"]).read_text(encoding="utf-8"),
+            "makimono_pyodide.py": Path(rich._room_paths()["makimono_pyodide.py"]).read_text(encoding="utf-8"),
+            "stick_layout.py": (ROOT / "vendor/stick_layout.py").read_text(encoding="utf-8"),
+            **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
+               for name in ("__init__.py", "vacuum_validation.py", "sound_intensity_reference.py")}}
+
+def initial_result():
+    from scripts.cli_support import rich_markdown as rich
+    if str(ROOT / "vendor") not in sys.path:
+        sys.path.insert(0, str(ROOT / "vendor"))
+    model = rich._module("stick_layout", ROOT / "vendor/stick_layout.py")
+    source = (ROOT / "vendor/stick-experience.md").read_text(encoding="utf-8")
+    state = model.experience_state(rich.toon_block(source, "expected Aoi experience TOON")["experience"])
+    got = model.project_experience(state)
+    draw = rich._dragowing()
+    got["svg"] = draw.figure_svg(draw.spatial_figure(**got["spatial"])).decode("utf-8")
+    return got
+
+def stick_panel(ui):
+    from scripts.cli_support import rich_markdown as rich
+    title, words, _ = rich.app_words(rich.read("docs/site.md#stick-studio"), TOOL)
+    e = lambda value: html.escape(str(value), quote=True)
+    w = lambda key: e(words[key])
+    got = initial_result()
+    state = got["state"]
+    def opt(value, label, selected):
+        return f'<option value="{e(value)}"{" selected" if value == selected else ""}>{e(label)}</option>'
+    def button(key, act):
+        action = act if isinstance(act,str) else json.dumps(act,separators=(",",":"))
+        return f'<button type="button" class="ui-button" id="stick-studio-{key}" data-stick-control data-stick-action="{e(action)}">{w(key)}</button>'
+    def move(x=0,y=0,t=0):
+        return dict(kind="move",dx_m=x,dy_m=y,turn_deg=t)
+    roles = "".join(opt(a["id"],a["role"],state["selected"]) for a in state["actors"])
+    steps = "".join(opt(i,f'{i+1}. {s["cue"]}',state["step"]) for i,s in enumerate(state["steps"]))
+    current = next(a for a in state["actors"] if a["id"] == state["selected"])
+    image = base64.b64encode(got["svg"].encode()).decode()
+    rows = "".join(f'<tr data-actor="{e(v["actor"])}" data-visible="{str(v["in_view"]).lower()}"><td>{e(v["role"])}</td>'
+                   f'<td>{v["distance_m"]:.2f} m</td><td>{v["relative_deg"]:.1f}°</td><td>{w("inside" if v["in_view"] else "outside")}</td></tr>' for v in got["view"])
+    sound = got["sound"]
+    speaker = next(a["role"] for a in state["actors"] if a["id"] == sound["speaker"])
+    lock = json.loads((ROOT / "vendor.lock.json").read_text())["files"]
+    entry, = [r for r in lock if r["destination"] == "vendor/stick-experience.md"]
+    link = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
+    body = (f'<main class="ui-page" id="stick-studio-panel" data-step="0" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
+            f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select id="stick-studio-role" data-stick-control>{roles}</select>'
+            f'<label for="stick-studio-step">{w("step")}</label><select id="stick-studio-step" data-stick-control>{steps}</select></div>'
+            f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
+            f'<p>{w("position")}: <output id="stick-studio-position">{e(current["role"])}: ({current["x_m"]:.1f}, {current["y_m"]:.1f}) m / {current["heading_deg"]:.1f}°</output></p>'
+            f'<img id="stick-studio-scene" src="data:image/svg+xml;base64,{image}" alt="{e(current["role"])} / {e(got["step"]["cue"])}">'
+            f'<h2>{w("movement")}</h2><div class="stick-controls">'
+            + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
+            + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
+            + f'</div><p>{w("focus")}: <output id="stick-studio-focus-name">{e(got["attention"]["role"])}</output></p></section>'
+            f'<section class="ui-card"><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
+            f'<tbody id="stick-studio-rows">{rows}</tbody></table></div><h2>{w("sound")}</h2>'
+            f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{e(speaker)} / {sound["distance_m"]:.2f} m / {sound["level_db"]:.1f} dB</output></section>'
+            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a> / <a href="#pixel-toy">姿勢と五感の模式図</a></p>'
+            f'<noscript>{w("noscript")}</noscript></main>')
+    rooms = rich.room_bundles(python_sources(), ROOM)
+    cfg = json.dumps(dict(initial=state,result={k:v for k,v in got.items() if k not in ("svg","spatial")},
+                          pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                          sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
+                     ensure_ascii=False).replace("</","<\\/")
+    page = ui.render_document(title=title, css=ui.bundled_css()+CSS,
+        trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+ui.module_script(SCRIPT))
+    return {"tools/#stick-studio":page, **rich.room_files(rooms)}
