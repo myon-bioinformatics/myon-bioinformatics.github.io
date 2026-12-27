@@ -11194,7 +11194,7 @@ panel:
 | `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
 | `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで） |
-| └ `symbols` の1行 | `symbol`・`value`（数だけ。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
+| └ `symbols` の1行 | `symbol`・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
 | └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う名前）、`label`、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
