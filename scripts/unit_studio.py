@@ -228,7 +228,7 @@ def unit_panel(ui) -> dict[str, str]:
     page = ui.render_document(
         title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": said["steps"], "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button
+        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": rich.emoji_sign("switch.steps"), "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
         + ui.module_script(SCRIPT))
     page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

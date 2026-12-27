@@ -2674,6 +2674,27 @@ def _emoji_moods():
     return moods, moods.table(_toon().parse_toon)
 
 
+@functools.cache
+def _emoji_signs():
+    """🪧 TaxOntOy's emoji signs from vendor/taxolib (pinned in vendor.lock.json): what an emoji stands for on a control, written
+    once as ``name: emoji words``. Its module and its table, read with the pinned TOON codec."""
+    signs = _module("rich_markdown_emoji_signs", ROOT / "vendor/taxolib/emoji_signs.py")
+    return signs, signs.table(_toon().parse_toon)
+
+
+def emoji_sign(name, labels="both", lang="ja"):
+    """🪧 What a control of the sign ``name`` (``switch.warm``) shows: its emoji, its words or both. The pages take a control's
+    emoji and words from here, so a test reads the control back to the same name (``emoji_sign_name``)."""
+    signs, table = _emoji_signs()
+    return signs.show(name, table, labels, lang)
+
+
+def emoji_sign_name(shown, area=None):
+    """🪧 The sign a shown text stands for (an emoji, its words, or both): the way back from ``emoji_sign``."""
+    signs, table = _emoji_signs()
+    return signs.name_of(shown, table, area)
+
+
 def _emoji_for(word):
     """💭 The face of a feeling or scene word (a ``face`` block's ``mood``): TaxOntOy's best match, by spelling, reading or stem."""
     moods, table = _emoji_moods()

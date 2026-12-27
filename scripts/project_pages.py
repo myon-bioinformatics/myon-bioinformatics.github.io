@@ -249,10 +249,6 @@ def oss_doors(*outputs: str) -> tuple[dict, ...]:
     return tuple({'label': f"📜 {row['name'].rpartition('/')[2]}"[:40], 'href': row['href']} for row in oss(*names))   # 🐙 the name and its GitHub page
 
 
-WARM_SWITCH = '先に温める'       # the header's 🔘 switch for 💬's models; 🔔 says how the warm-up stands
-SI_SWITCH = 'SI 基本単位での値'   # the header's 🔘 switch, as docs/site.md's words say it in 🌐's languages
-
-
 def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
                doors: tuple[dict, ...] | None = None, oss: tuple[dict, ...] = ()) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
@@ -267,8 +263,9 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [_front_module().about()],
-            'settings': [{'label': '🧭 ' + SI_SWITCH, 'key': 'si', 'on': True},
-                         {'label': '🔥 ' + WARM_SWITCH, 'key': 'warm', 'on': False}],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
+            # 🪧 their emoji and words are TaxOntOy's signs (switch.si, switch.warm); docs/site.md's words say them in 🌐's languages
+            'settings': [{'label': _rich().emoji_sign('switch.si'), 'key': 'si', 'on': True},
+                         {'label': _rich().emoji_sign('switch.warm'), 'key': 'warm', 'on': False}],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}, **({'doors': list(oss)} if oss else {})}
 
 
