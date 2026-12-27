@@ -261,7 +261,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
     # 🖍️ The document marks the units in what a renderer drew (Markdown's mark_units_in_html), so the drawing is compared without the marks.
     bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
-                               re.sub(r'<(span|tspan) class="md-unit"[^>]*>(.*?)</\1>', r'\2',
+                               re.sub(r'<(span class="md-unit"|tspan font-weight="bold")>(.*?)</(?:span|tspan)>', r'\2',
                                       re.sub(r'<style>.*?</style>', '', text, flags=re.S)))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them

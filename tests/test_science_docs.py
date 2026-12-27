@@ -17,7 +17,7 @@ FIGURES = ("ascii-figure", "dragowing-figure", "toon")
 
 def unmarked(html):
     """🖍️ The same HTML without the marks a unit carries (the span or tspan around it, the SI note after it): what was drawn."""
-    return re.sub(r'<small class="md-unit-si">.*?</small>', '', re.sub(r'<(span|tspan) class="md-unit"[^>]*>(.*?)</\1>', r'\2', html))
+    return re.sub(r'<small class="md-unit-si">.*?</small>', '', re.sub(r'<(span class="md-unit"|tspan font-weight="bold")>(.*?)</(?:span|tspan)>', r'\2', html))
 
 
 def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resolve() -> None:
