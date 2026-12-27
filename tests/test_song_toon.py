@@ -80,6 +80,8 @@ def test_one_line_of_notes_needs_no_track():
     assert (track["name"], track["voice"], track["chords"], track["notes"]) == ("ドミ", "piano", False, [
         {"degree": "I", "octave": 4, "note_value": 4}, {"degree": "III", "octave": 4, "note_value": 8}])
     assert read_document(write_document(read_document(text))) == read_document(text)
+    [beat] = read_document("song:\n  key: C\n  bpm: 120\n  notes[2]{sound,note_value}:\n    kick,4\n    null,4\n")["tracks"]
+    assert (beat["voice"], beat["notes"][0]) == ("drums", {"sound": "kick", "note_value": 4})   # 🥁 opened in the studio, it plays on the kit
     table = song_markdown(parse_toon(text)["song"])
     assert "**ドミ**" in table and "キー D♭（octave 4 の I は D♭4）、♩ = 60（1 拍 1 s）" in table
     assert "| 音 | 高さ | 周波数 | 長さ | 始まり | 鳴る時間 |" in table

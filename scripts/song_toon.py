@@ -489,7 +489,8 @@ def read_song(payload, kits=None) -> dict:
     key = flat_key(key)
     rows = song.get("tracks")
     if rows is None and ("notes" in song or "parts" in song):   # one line of notes, written without a track: its one track
-        rows = [{"id": "notes", "name": song.get("title") or "🎼", "voice": song.get("voice", "piano"),
+        drums = _is_drums(note for part in _parts(song) for note in part["notes"])
+        rows = [{"id": "notes", "name": song.get("title") or "🎼", "voice": song.get("voice") or ("drums" if drums else "piano"),
                  **{name: song[name] for name in ("chords", "notes", "parts") if name in song}}]
     if not isinstance(rows, list) or not 1 <= len(rows) <= 16:
         raise ValueError("provide 1..16 tracks")
