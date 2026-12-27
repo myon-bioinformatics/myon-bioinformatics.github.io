@@ -34,7 +34,8 @@ def test_an_older_song_with_typed_text_opens_as_rows():
     assert (melody["octave"], said(melody["notes"])) == (1, [("I", 0, 8), ("III", 0, 8), ("V", 0, 8), ("♭VII", -1, 4)])
     assert (low["octave"], said(low["notes"])) == (0, [("VI", -1, 8), ("VI", -1, 8), (None, 0, 8), ("VII", -1, 8), ("VII", -1, 8)])
     assert [(part["name"], said(part["notes"])) for part in chords["parts"]] == [
-        ("A", [("I", 0, 8), ("VIm", -1, 8), ("IV/VI", -1, 8), ("V7", -1, 8)]), ("B", [("I", 0, 8), ("V", 0, 8)])]
+        ("A", [("I", 0, 8), ("VIm", -1, 8), ("IV", -1, 8), ("V7", -1, 8)]), ("B", [("I", 0, 8), ("V", 0, 8)])]
+    assert [row["on"] for row in chords["parts"][0]["notes"]] == [None, None, "VI", None] and "on" not in chords["parts"][1]["notes"][0]   # C/E: IV on VI
     assert said(rhythm["notes"]) == [(1, None, 4), (3, None, 4), (2, None, 4)] and said(sfx["notes"]) == [("I", 0, 8), ("III", 0, 8)]
     assert all("transpose" not in track and "text" not in track for track in song["tracks"])
     text = write_document(song)

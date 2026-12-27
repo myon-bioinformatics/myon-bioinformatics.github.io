@@ -31,7 +31,8 @@
             3,4
 
 - ``degree``: a degree of the song's key, ``I``…``VII`` with ``♭`` / ``♯`` before it for a note off the scale; on a chord track
-  any chord SSIS reads on a degree (``vi``, ``I7``, ``I/III``); ``null`` is a rest.
+  any chord SSIS reads on a degree (``vi``, ``I7``, ``IVmaj7``); ``null`` is a rest.
+- ``on``: a chord's bass, the degree it stands on (``I`` on ``III``: degree ``I``, on ``III``); a column only where a chord has one.
 - ``octave``: whole octaves from where SSIS puts the degree (0: from middle C upward; 1 an octave up; −1 down).
 - ``value``: the note value as its denominator, 1 2 4 8 16 (a whole … a sixteenth note); ``dots`` (1 or 2, a column only
   where a note has them) lengthens it as a dotted note.
@@ -42,6 +43,11 @@ What an older song wrote as text (``C4 E4``, ``I V vi``, ``サビ = …`` lines,
 turned into these rows once, where it is opened (:func:`degrees`). All pitch and chord arithmetic is SSIS's ``note_plan``:
 :func:`note_plan` here writes the rows as SSIS's tokens and adds 12 per ``octave`` to SSIS's own result (SSIS's ``note_plan``
 could take an octave per degree itself one day; nothing here waits for it).
+
+♻️ The rows stand on their own: every function here takes and gives plain rows, keys and numbers (no page, no site words), so
+another tool can keep, read and plan such songs: :func:`note_plan` / :func:`track_plan` (rows → a timed score),
+:func:`row_token` (a row as SSIS reads it), :func:`row_label` (a row as a short label), :func:`midi_row` (a pitch → a row),
+:func:`text_rows` (typed text → rows), :func:`degrees` (a whole older song → rows), :func:`read_document` / :func:`write_document`.
 """
 from __future__ import annotations
 
@@ -118,8 +124,39 @@ def _placed(midi: int, key: str) -> tuple[str, int]:
     return degree_names(key)[above], octave
 
 
+def midi_row(midi: int, key: str = "C", kit=None) -> dict | None:
+    """🎹 A pitch (a MIDI number) as the row that keeps it: ``{degree, octave}`` of ``key``; for a drum kit (``kit``: its sounds'
+    MIDI numbers in order) ``{sound}``, or None where the kit has no such sound; for a single recording (an empty ``kit``) its
+    degree in C. The note value is the caller's to add."""
+    if type(midi) is not int or not 0 <= midi <= 127:
+        raise ValueError("midi must be an integer from 0 to 127")
+    if kit:
+        return {"sound": kit.index(midi) + 1} if midi in kit else None
+    return dict(zip(("degree", "octave"), _placed(midi, "C" if kit is not None else key)))
+
+
+def row_token(row: dict, chords: bool = False, kit=None) -> str:
+    """A row as the token SSIS's ``note_plan`` reads (``I♩``, ``I7/III♪``, ``null♪``; a kit's sound as that sound's note name),
+    its ``octave`` left out: SSIS has no octave for a degree, so :func:`note_plan` adds it to SSIS's result."""
+    row, signal = _note(row, chords, kit), _ssis()
+    pitch = row.get("degree") if not kit else None if row["sound"] is None else signal.pitch(signal.note_frequency(kit[row["sound"] - 1]))["note"]
+    return (pitch or "null") + ("/" + row["on"] if pitch and row.get("on") else "") + _MARKS[row["value"]] + "".join(
+        _MARKS[row["value"] * 2 ** (dot + 1)] for dot in range(row["dots"]))
+
+
+def row_label(row: dict) -> str:
+    """A row as a short label for a reader, whatever shows it: its degree (``I on III`` with a bass; ``🥁3`` a kit's third sound;
+    ``⏸`` a rest), its octave when it is not 0 (``+1``, ``−1``), its note value as a note mark and a ``·`` per dot: ``I+1♩``."""
+    kit = [None] * 128 if isinstance(row, dict) and "sound" in row else None
+    row = _note(row, True, kit)
+    name = ("⏸" if row["sound"] is None else f"🥁{row['sound']}") if kit else "⏸" if row["degree"] is None else row["degree"] + (" on " + row["on"] if row.get("on") else "")
+    octave = row.get("octave", 0)
+    return name + (f"{'+' if octave > 0 else '−'}{abs(octave)}" if octave else "") + _MARKS[row["value"]] + "·" * row["dots"]
+
+
 def _note(row, chords: bool, kit) -> dict:
-    """One row, checked: ``{degree, octave, value, dots}``, or ``{sound, value, dots}`` for a kit."""
+    """One row, checked: ``{degree, octave, value, dots}`` (and ``on`` where a chord has a bass), or ``{sound, value, dots}`` for a
+    kit. A chord that carries its bass in ``degree`` (``I/III``, as an earlier original wrote it) is split into the two fields."""
     if not isinstance(row, dict):
         raise ValueError("each note must be a row of named fields")
     value, dots = row.get("value", 8), row.get("dots", 0)
@@ -132,13 +169,17 @@ def _note(row, chords: bool, kit) -> dict:
         if "degree" in row or (sound is not None and (type(sound) is not int or not 1 <= sound <= len(kit))):
             raise ValueError(f"sound must be 1 to {len(kit)} (this kit's sounds) or null: {row.get('degree', sound)!r}")
         return {"sound": sound, "value": value, "dots": dots}
-    degree, octave = row.get("degree"), row.get("octave", 0)
+    degree, octave, bass = row.get("degree"), row.get("octave", 0), row.get("on")
+    if chords and isinstance(degree, str) and "/" in degree and bass is None:
+        degree, _, bass = degree.partition("/")
+    if bass is not None and not (chords and isinstance(degree, str) and isinstance(bass, str) and _DEGREE.fullmatch(bass)):
+        raise ValueError(f"on must be the degree a chord stands on (I to VII, ♭ or ♯ before it): {bass!r}")
     if "sound" in row or (degree is not None and not (isinstance(degree, str) and _DEGREE.match(degree) and (chords or _DEGREE.fullmatch(degree))
-                                                    and not re.search(r"\s", degree))):
+                                                    and not re.search(r"[\s/]", degree))):
         raise ValueError(f"degree must be {'a chord on ' if chords else ''}I to VII (♭ or ♯ before it) or null: {row.get('sound', degree)!r}")
     if type(octave) is not int or not -5 <= octave <= 5:
         raise ValueError(f"octave must be a whole number from -5 to 5: {octave!r}")
-    return {"degree": degree, "octave": octave, "value": value, "dots": dots}
+    return {"degree": degree, "octave": octave, "value": value, "dots": dots, **({} if bass is None else {"on": bass})}
 
 
 def note_plan(notes, bpm=120, key="C", transpose=0, chords=False, kit=None):
@@ -158,12 +199,12 @@ def note_plan(notes, bpm=120, key="C", transpose=0, chords=False, kit=None):
     texts, shifts = [], []
     for part in parts:
         tokens = []
-        for row in (_note(row, chords, kit) for row in part):
-            pitch = row.get("degree") if not kit else None if row["sound"] is None else name(kit[row["sound"] - 1])
-            token = (pitch or "null") + _MARKS[row["value"]] + "".join(_MARKS[row["value"] * 2 ** (dot + 1)] for dot in range(row["dots"]))
+        for row in part:
+            token, row = row_token(row, chords, kit), _note(row, chords, kit)
+            sounds = row.get("degree") is not None or row.get("sound") is not None
             # 🎹 a chord sounds several tones: SSIS says how many, so each takes its row's octave
-            count = len(signal.note_plan(token, key=key, chords=True)) if chords and pitch else 1
-            shifts += [12 * row.get("octave", 0) if pitch else 0] * count
+            count = len(signal.note_plan(token, key=key, chords=True)) if chords and sounds else 1
+            shifts += [12 * row.get("octave", 0) if sounds else 0] * count
             tokens.append(token)
         texts.append(" ".join(tokens))
     plan = signal.note_plan(texts if parts is notes else texts[0], bpm, 8, key, 0, chords)
@@ -215,15 +256,18 @@ def track_plan(track: dict, key="C", bpm=120, order="", kit=None, moved=True, ti
 
 
 def _rows(notes, chords: bool, kit) -> list[dict]:
-    """Rows as an original keeps them: one table, ``dots`` a column only where a note has them."""
+    """Rows as an original keeps them: one table, ``dots`` a column only where a note has them, ``on`` only where a chord has a bass."""
     rows = [_note(row, chords, kit) for row in notes]
-    dotted = any(row["dots"] for row in rows)
-    return [{name: value for name, value in row.items() if name != "dots" or dotted} for row in rows]
+    dotted, based = any(row["dots"] for row in rows), any("on" in row for row in rows)
+    return [{name: value for name, value in ({**row, "on": row.get("on")} if based and "degree" in row else row).items()
+             if name != "dots" or dotted} for row in rows]
 
 
-def _older_rows(text: str, key: str, chords: bool, kit, shift: int) -> list[dict]:
-    """📥 The tokens an older song typed (note names, degrees, chord names, ``null``, each with note marks), as rows; ``shift``
-    moves them by that many semitones first (its transposition, where that was not whole octaves)."""
+def text_rows(text: str, key: str = "C", chords: bool = False, kit=None, shift: int = 0) -> list[dict]:
+    """📥 Typed tokens as rows: note names (``C4``), degrees (``♭III``), with ``chords`` chord names and chords on a degree
+    (``Am7``, ``I7``, a bass as ``C/E``, ``I/III`` or ``I on III``), ``null``, each with SSIS's note marks (♬ ♪ ♩ 🎵 🎶, none: an
+    eighth), separated by spaces or commas. A note name becomes its degree and octave in ``key``; for a ``kit`` (see
+    :func:`note_plan`) its sound. ``shift`` moves everything by that many semitones first (an older song's transposition)."""
     signal, typed, tokens = _ssis(), [token for token in re.split(r"[\s,]+", text.replace("\ufe0e", "").replace("\ufe0f", "")) if token], []
     while typed:                                             # SSIS's "I on III" is "I/III"
         token = typed.pop(0)
@@ -267,11 +311,11 @@ def _older_rows(text: str, key: str, chords: bool, kit, shift: int) -> list[dict
                 roman = re.fullmatch(r"([♭b♯#]?)([IViv]+)" + (ending if chords else ""), head)
                 signal.note_plan(pitch, key=key, chords=chords)   # SSIS says whether it reads it
                 (degree, octave), tail = moved(roman, shift), roman[3] if chords else ""
+            row = {"degree": degree + tail, "octave": octave, **row}
             if slash:                                        # the bass: a pitch class under the root, so no octave of its own
                 low = re.fullmatch(r"[A-G][#b♯♭]?", bass)
-                tail += "/" + (degree_names(key)[(signal.note_number(bass) + shift - _root("I", key)) % 12] if low
-                               else moved(re.fullmatch(r"([♭b♯#]?)([IViv]+)", bass), shift)[0])
-            row = {"degree": degree + tail, "octave": octave, **row}
+                row["on"] = (degree_names(key)[(signal.note_number(bass) + shift - _root("I", key)) % 12] if low
+                             else moved(re.fullmatch(r"([♭b♯#]?)([IViv]+)", bass), shift)[0])
         rows.append(row)
     return rows
 
@@ -305,7 +349,7 @@ def degrees(score: dict, kits=None) -> dict:
             track |= kept
         elif isinstance(text, str) and text.strip():
             track.pop("notes", None)
-            read = lambda body: _older_rows(_queryu().repeat_text(body), key, chords, kit, shift)   # noqa: E731
+            read = lambda body: text_rows(_queryu().repeat_text(body), key, chords, kit, shift)   # noqa: E731
             lines = [line for line in text.split("\n") if line.strip()]
             if any("=" in line for line in lines):
                 named = [re.fullmatch(r"\s*([^\s=]+)\s*=\s*([^=]+)", line) for line in lines]
@@ -315,7 +359,7 @@ def degrees(score: dict, kits=None) -> dict:
             else:
                 track["notes"] = read(text)
         elif isinstance(notes, list) and notes and all(isinstance(note, dict) and "note" in note for note in notes):   # MusicXML's notes
-            track["notes"] = [part for note in notes for part in _older_rows(note["note"] or "null", key, False, kit, shift)
+            track["notes"] = [part for note in notes for part in text_rows(note["note"] or "null", key, False, kit, shift)
                               if not part.update(value=note.get("value", 8))]
         elif text is not None and not isinstance(text, str):
             raise ValueError("track text must be a string")

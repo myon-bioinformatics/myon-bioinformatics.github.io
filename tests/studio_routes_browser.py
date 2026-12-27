@@ -2858,7 +2858,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             open_song(page, [typed if other == index else "" for other in range(4)], said=said)
 
         expect(voice.first).to_be_visible()
-        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["piano", "guitar", "drums", "scratch"]
+        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["piano", "guitar", "drums", "scratch"]   # 🎛 each track starts on its own voice
         only(0, "A4 C5")
         editor.locator("#song-bpm").fill("120")
         play.click()
@@ -2882,6 +2882,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
                                ["sawtooth", "🪚 sawtooth"], ["guitar", "🎸 guitar"]]
         assert all(entry in offered for entry in (["piano", "🎹 piano"], ["drums", "🥁 drums"], ["scratch", "💿 scratch"],
                                                   ["dog", "🐕 dog"], ["rooster", "🐓 rooster"])) and len(offered) >= 28
+        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["sine", "guitar", "drums", "scratch"]   # the opened song's voices (only() put sine on the first)
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
           o.plucks = [];
@@ -2991,10 +2992,14 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-ending").select_option("7")
         stamp("vi")
         editor.locator("#song-ending").select_option("")
-        assert (chips(track.nth(1)), heard(track.nth(1))) == (["I♪", "vi7♪"], ["C", "Am7"])
+        editor.locator("#song-on").select_option("III")         # 🎹 a bass the chord stands on: its own field, shown as "I on III"
+        stamp("I")
+        editor.locator("#song-on").select_option("")
+        assert (chips(track.nth(1)), heard(track.nth(1))) == (["I♪", "vi7♪", "I on III♪"], ["C", "Am7", "C/E"])
         track.nth(1).locator("[data-note-index]").first.click()  # ⌫ takes the chosen chip, then the last
         erase.click()
-        assert chips(track.nth(1)) == ["vi7♪"]
+        assert chips(track.nth(1)) == ["vi7♪", "I on III♪"]
+        erase.click()
         erase.click()
         erase.click()
         assert chips(track.nth(1)) == [] and part.input_value() == "A"
@@ -3018,7 +3023,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             "D#3", "C4", "E4", "G4", "F4", "A4", "C5", "D4", "F4", "A4", "G4", "A#4", "D5"]
         editor.locator("#song-stop").click()
         open_song(page, ("", "A = I7 Vm C/E", "", ""))            # 📥 a chord name comes in as its degree in the key of that moment (C): I/III
-        assert chips(track.nth(1)) == ["I7♪", "Vm♪", "I/III♪"]
+        assert chips(track.nth(1)) == ["I7♪", "Vm♪", "I on III♪"]   # the bass in its own field
         editor.locator("#song-key").select_option("Am")          # a minor key: its own scale (I is A; the bass III is C)
         assert heard(track.nth(1)) == ["A7", "Em", "A/C"]
         page.evaluate("audioTiming.calls = []")

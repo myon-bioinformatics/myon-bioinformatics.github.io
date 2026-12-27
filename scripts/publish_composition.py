@@ -152,6 +152,8 @@ def editor_html():
         for row in DATA["notes"]) + f"""</select></label>
       <label title="{w("song_ending_title")}">{w("song_ending")} <select class="ui-input" id="song-ending"><option value="">—</option>""" + "".join(
         f"<option>{escape(ending)}</option>" for ending in WORDS["song_endings"].split("、")) + f"""</select></label>
+      <label title="{w("song_on_title")}">{w("song_on")} <select class="ui-input" id="song-on" translate="no"><option value="">—</option>""" + "".join(
+        f"<option>{degree}</option>" for degree in _beside("song_toon").degree_names("C")) + f"""</select></label>
     </div>
   </details>
   <div id="song-syntax-help" popover class="ui-panel">
@@ -1564,14 +1566,17 @@ if (editor) {
     if (at == null) return note.degree;
     const moved = (note.octave ?? 0) + octaveOf(box), octave = 4 + Math.floor(at / 12) + moved;   // a chord says only how many octaves it was moved
     if (!box.querySelector("[data-track-chords]").checked) return pitch(at) + octave;
-    const ending = /^[^\/]*/u.exec(match[3])[0];                             // SSIS: a lower-case degree is minor where the ending leaves the third open
-    const minor = match[2] === match[2].toLowerCase() && ["", "6", "7", "add9", "add11"].includes(ending);
-    return pitch(at) + (minor ? "m" : "") + match[3].replace(/\/([♭♯]?)([IViv]+)/u,
-      (all, mark, roman) => above(mark, roman) == null ? all : "/" + pitch(above(mark, roman))) + (moved ? ` (${moved > 0 ? "+" : "−"}${Math.abs(moved)})` : "");
+    const minor = match[2] === match[2].toLowerCase() && ["", "6", "7", "add9", "add11"].includes(match[3]);   // SSIS: a lower-case degree is minor where the ending leaves the third open
+    const bass = /^([♭♯]?)([IViv]+)$/u.exec(note.on ?? ""), under = bass && above(bass[1], bass[2]);
+    return pitch(at) + (minor ? "m" : "") + match[3] + (under == null ? "" : "/" + pitch(under)) + (moved ? ` (${moved > 0 ? "+" : "−"}${Math.abs(moved)})` : "");
   };
   // 🎼 A track's notes as chips, drawn from its rows: the degree (a kit: 🥁 and which sound; a rest: ⏸), a small octave
   // number when it is not 0, and the note value as its mark. A chip chosen (aria-pressed) is the one ⌫ takes.
-  const markOf = note => ($("song-unit").querySelector(`[data-value="${note.value}"]`)?.value ?? "") + "·".repeat(note.dots ?? 0);
+  // 🏷 A chip's words are song_toon's row_label, said here so a chip is drawn before Python is there (a test holds the two together).
+  const MARKS = """ + json.dumps({str(row["value"]): row["mark"] for row in DATA["notes"]}, ensure_ascii=False) + r""";
+  const labelOf = note => [
+    "sound" in note ? (note.sound === null ? "⏸" : "🥁" + note.sound) : note.degree == null ? "⏸" : note.degree + (note.on ? " on " + note.on : ""),
+    note.octave ? (note.octave > 0 ? "+" : "−") + Math.abs(note.octave) : "", (MARKS[note.value] ?? "") + "·".repeat(note.dots ?? 0)];
   const drawNotes = box => {
     const state = scoreOf(box), part = state.parts[state.at = Math.min(state.at, state.parts.length - 1)];
     const select = box.querySelector("[data-track-part]");
@@ -1585,9 +1590,10 @@ if (editor) {
       const chip = Object.assign(document.createElement("button"), {type: "button", className: "listen-note", title: heard(note, box)});
       chip.dataset.noteIndex = index;
       chip.setAttribute("aria-pressed", String(state.picked === index));
-      chip.append("sound" in note ? (note.sound === null ? "⏸" : "🥁" + note.sound) : note.degree ?? "⏸");
-      if (note.octave) chip.append(Object.assign(document.createElement("sup"), {textContent: (note.octave > 0 ? "+" : "−") + Math.abs(note.octave)}));
-      chip.append(markOf(note));
+      const [name, octave, mark] = labelOf(note);
+      chip.append(name);
+      if (octave) chip.append(Object.assign(document.createElement("sup"), {textContent: octave}));
+      chip.append(mark);
       return chip;
     }));
   };
@@ -1609,7 +1615,9 @@ if (editor) {
     edited(current);
   };
   const rest = () => add(kitOf(voiceOf(current))?.length ? {sound: null} : {degree: null, octave: 0});
-  const chord = degree => current.querySelector("[data-track-chords]").checked ? degree + $("song-ending").value : degree;   // 🎹 a chord track takes the chosen ending
+  // 🎹 a chord track takes the chosen ending and, where one is chosen, the bass the chord stands on (its own field: on)
+  const chord = degree => !current.querySelector("[data-track-chords]").checked ? {degree}
+    : {degree: degree + $("song-ending").value, ...($("song-on").value ? {on: $("song-on").value} : {})};
   // 🎹 A pitch sounds on the track's voice and, while ✍️ 入力 is on, is added as the row it is in the key (a kit: as the
   // sound it is in the kit). The answer is that row, or null where a kit has no such sound.
   const enter = midi => {
@@ -1617,7 +1625,7 @@ if (editor) {
     playKey(PITCHES[midi % 12], Math.floor(midi / 12) - 1, 12 * octaveOf(box), voiceOf(box) || "triangle");
     const row = rowOf(midi, box);
     if (row === null) $("song-status").textContent = words.song_kit_none;
-    else if ($("song-key-stamp").checked) add("degree" in row ? {...row, degree: chord(row.degree)} : row);
+    else if ($("song-key-stamp").checked) add("degree" in row ? {...row, ...chord(row.degree)} : row);
     return row;
   };
   // 🎹 A key (button) in the chosen octave; a degree button as it is on a chord track (lower case is a minor chord), else a
@@ -1628,7 +1636,7 @@ if (editor) {
     if (!token) return erase();
     if (token === "null") return rest();
     if (kit?.length) return add({sound: ROMAN.indexOf(token.toUpperCase()) + 1});
-    add({degree: current.querySelector("[data-track-chords]").checked ? chord(token) : token.toUpperCase(), octave: octave - 4});
+    add({...(current.querySelector("[data-track-chords]").checked ? chord(token) : {degree: token.toUpperCase()}), octave: octave - 4});
   };
   $("song-keys").addEventListener("click", ({target}) => {
     const key = target.closest("button");
