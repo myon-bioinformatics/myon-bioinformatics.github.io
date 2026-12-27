@@ -5835,7 +5835,10 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
     assert plain.startswith("端末\n══")
-    assert "┌─ toon" not in plain and "┌─ mathml" not in plain, plain
+    # ✍ a :::samples card repeats a drawn fence as written, under its own "── n / N ✍ toon ──" line; no other source is left
+    cards = re.split(r"^(?=── \d+ / \d+ )", plain, flags=re.M)
+    assert not any("┌─ toon" in card for card in cards if " ✍ " not in card.split("\n", 1)[0]) and "┌─ mathml" not in plain, plain
+    assert any("┌─ toon" in card for card in cards)
     assert "📊 " in plain and "担当  myon" in plain and "字幕の一行" in plain
     assert "| 条件 |" not in plain and "│ 条件" in plain   # the circuit's table is drawn, not left as pipes
     assert "── ⏱️ 0 ──" in plain and "\x1b[" not in plain

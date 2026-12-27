@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 759712,
-  "sha256": "948318874c307d6fadf5546407f3e53d3984ac2d7f1e304d09ece4edc1bb09bd",
+  "bytes": 759318,
+  "sha256": "48435a354699bc4751ba0d7962f717416f2ad36ac44b280572f42984ba057e5f",
   "frames": 31,
   "canvas": "720x512",
   "browser": "chromium 159.0.8154.6",
@@ -19,21 +19,21 @@
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
     "web_ui": "27ac266f4ed4f05e4fc15458563bd9ac854f6ce1",
-    "bytes": 759712,
+    "bytes": 759318,
     "frames": 31,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
     "stored": 31,
     "merged": 0,
-    "buckets": 28644,
+    "buckets": 28568,
     "overBudget": false,
-    "encodeMs": 1019,
+    "encodeMs": 913,
     "images": 31,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 31.8
+    "capture_s": 30.2
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 31,
-    "png_bytes": 3333472,
+    "png_bytes": 3358597,
     "identical": 0,
     "patches": 0,
     "calls": 8,
-    "sent_bytes": 4444668,
-    "gif_bytes": 759712
+    "sent_bytes": 4478164,
+    "gif_bytes": 759318
   },
   "mapped": [],
   "summary": {
