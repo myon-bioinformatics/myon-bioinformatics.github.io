@@ -1621,9 +1621,9 @@ def test_guide_demo_stored_labels_are_non_empty_and_unique():
 def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     """A new toy uses canonical SVG and quiz; the group changes only the shelf."""
     import copy
-    from pswlib.pixel_grid import pixel_grid_svg
     from scripts.pixel_toy import puzzle_records
     rich = PAGES._rich()
+    pixel_grid_svg = rich._dragowing().static_svg().pixel_grid_svg
     data = rich.app_data(SITE_READ("docs/site.md#pixel-toy"), "pixel-toy")
     records = puzzle_records(data)
     assert [(r["id"], r["answer"]) for r in records] == [
@@ -2630,7 +2630,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
     screen = PAGES.whole_screen(SITE)                  # 🔗 no page adds a menu of its own: the front page's links are 🐦's
-    assert all('>🔗</summary>' not in text for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
+    assert all(not re.search(r'<details\b[^>]*\bdata-menu="links"[^>]*>', text) for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
 
 
@@ -5983,7 +5983,8 @@ def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
     for path in ("index.html", PAGES.SHELL_PAGE):
         page = (SITE / path).read_text(encoding="utf-8")
         header = page.split('<nav class="ui-world-tools">', 1)[1].split("</nav>", 1)[0]
-        assert header.count(">🔔</summary>") == 1
+        from pswlib.chrome_icons import icon_html
+        assert header.count(icon_html("🔔") + "</summary>") == 1
         assert "ui-search-bell" not in page
         for link in published[path].get("links", []):
             assert f'href="{link["href"]}"' in header and link["label"] in header
@@ -6009,7 +6010,9 @@ def test_a_tool_page_board_reads_its_card():
     assert signs.keeper('🔥', table) == 'world.fire' and signs.keeper('🧭', table) == 'world.radar' and signs.confusable(table) == {}
     for row in site['settings']:
         name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
-        assert row['icon'] == signs.icon(name, table) and row['icon']['schema'] == 'ironmate-pixel-grid/1' and row['icon']['width'] == 8
+        grid = signs.icon(name, table)
+        assert grid['schema'] == 'ironmate-pixel-grid/1' and grid['width'] == 8
+        assert row['icon'] == rich._dragowing().static_svg().icon_svg(grid)
         assert row['label'] == rich.emoji_sign(name) == f"{found['emoji']} {found['word']}"
         assert {rich.emoji_sign_name(shown, 'switch') for shown in (row['label'], found['emoji'], found['word'], found['en'])} == {name}
         assert site['words'][found['word']][0] == found['en']
