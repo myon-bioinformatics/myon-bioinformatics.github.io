@@ -685,7 +685,7 @@ def test_the_music_workshop_writes_its_shared_hints_and_examples(blueprobe):
     view = 'section#listen-compose '
     [lyrics] = tree.css(view + '#song-lyrics')
     assert (lyrics.attributes['placeholder'], lyrics.text()) == ('歌詞をメモ（任意・再生には使いません）', '')
-    assert tree.css(view + '[data-track-text]')[-1].attributes['placeholder'] == '例：C4♩ null♩'
+    assert tree.css(view + '[data-track-text]')[-1].attributes['placeholder'] == '例：I♩ null♩'
     assert [node.attributes['value'] for node in tree.css(view + '#song-order')] == ['Aメロ サビ サビ']
     assert 'tonejs-instruments' in tree.css(view + '[data-music-editor] a')[0].attributes['title']
 

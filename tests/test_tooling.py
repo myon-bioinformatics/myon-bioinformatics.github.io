@@ -1173,8 +1173,8 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
 
 
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):
-    """🎵 Tracks play together: QueRyu orders a track's parts, SSIS gives pitch and time, Ironmate keeps the song as MusicXML
-    (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
+    """🎵 Tracks play together: QueRyu orders a track's parts, SSIS gives pitch and time (through song_toon, which reads the
+    degrees a song keeps), Ironmate keeps the song as MusicXML (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js, python_sources
 
@@ -1195,10 +1195,12 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'id: id || ("track-" + index)' in player
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: ["./python.json"].map(source => new URL(source, import.meta.url).href)' in player
     assert 'sources: ["../python/toon.json", "python.json"].map(' in audition_js('https://runtime.example/pyodide/', ('../python/toon.json', 'python.json'))
-    assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
-                                        'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
-    # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the
-    # track moved as a whole), then Ironmate's MusicXML, which opens as typed
+    assert [call in player for call in ('python("song_toon", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
+                                        'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ',
+                                        'python("song_toon", "degree_text", ', 'python("song_toon", "degrees", ')] == [True] * 6
+    assert 'python("ssislib.signal", "note_plan"' not in player and "transpose_text" not in player   # 🎼 no note name is planned or kept
+    # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows through
+    # song_toon (the track an octave up), then Ironmate's MusicXML, which opens as typed; a file with note names comes in as degrees
     sources = python_sources(ROOT)
     assert {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py',
             'song_toon.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/__init__.py'} <= set(sources)
@@ -1207,26 +1209,31 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room;"
-             " assert json.loads(room.invoke_json('queryu', 'repeat_text', json.dumps({'args': ['(C4 E4)*2 G4']}))) == 'C4 E4 C4 E4 G4';"
+             " assert json.loads(room.invoke_json('queryu', 'repeat_text', json.dumps({'args': ['(I III,)*2 V']}))) == 'I III, I III, V';"
              " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = (vi)*1', '(B A)*1']}));"
              " print(rows); parts = [' '.join(tokens) for _, *tokens in json.loads(rows)];"
-             " song = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 2, True]})); print(song);"
-             " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4♩ null E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
-             " track = {'name': '🎤', 'voice': 'piano', 'transpose': 2, 'chords': False, 'text': 'C4♩ null E♭4 V', 'notes': json.loads(melody)};"
+             " song = room.invoke_json('song_toon', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 12, True, None]})); print(song);"
+             " melody = room.invoke_json('song_toon', 'note_plan', json.dumps({'args': [\"II,♩ null IV, V\", 120, 8, 'B♭', 0, False, None]})); print(melody);"
+             " track = {'name': '🎤', 'voice': 'piano', 'transpose': 12, 'chords': False, 'text': \"II,♩ null IV, V\", 'notes': json.loads(melody)};"
              " text = room.invoke_json('ironlib.music_xml', 'write_score', json.dumps({'args': [{'key': 'B♭', 'bpm': 120, 'order': 'B A', 'lyrics': '', 'tracks': [track]}]}));"
-             " print(room.invoke_json('ironlib.music_xml', 'read_score', json.dumps({'args': [json.loads(text)]})))")
+             " opened = room.invoke_json('ironlib.music_xml', 'read_score', json.dumps({'args': [json.loads(text)]})); print(opened);"
+             " plain = json.loads(opened); plain['tracks'] = [{**row, 'text': ' '.join(note['note'] or 'null' for note in row['notes'])} for row in plain['tracks']];"
+             " print(room.invoke_json('song_toon', 'degrees', json.dumps({'args': [plain, {}]})))")
     ran = subprocess.run([sys.executable, '-S', '-c', asked, str(tmp_path)], capture_output=True, text=True, timeout=120)
-    parts, song, melody, opened = map(json.loads, ran.stdout.splitlines())
+    assert ran.returncode == 0, ran.stderr
+    parts, song, melody, opened, door = map(json.loads, ran.stdout.splitlines())
     assert parts == [['B', 'vi'], ['A', 'I', 'V']]
-    assert [(note['note'], note['part'], note['start_us']) for note in song][2:5] == [('E6', 0, 500000), ('C5', 1, 750000), ('E5', 1, 1000000)]   # A's I in B♭ (B♭4), the track up 2: C5
+    assert [(note['note'], note['part'], note['start_us']) for note in song][2:5] == [('D7', 0, 500000), ('A#5', 1, 750000), ('D6', 1, 1000000)]   # A's I in B♭ (B♭4), the track an octave up: B♭5
     assert [(note['note'], note['start_us'], note['duration_us']) for note in melody] == [
-        ('C4', 0, 500000), (None, 500000, 250000), ('Eb4', 750000, 250000), ('F5', 1000000, 250000)]
+        ('C4', 0, 500000), (None, 500000, 250000), ('D#4', 750000, 250000), ('F5', 1000000, 250000)]   # II, is C4 and IV, is E♭4 in B♭
     assert (opened['key'], opened['bpm'], opened['order']) == ('B♭', 120, 'B A')
-    assert [(row['voice'], row['transpose'], row['chords'], row['text']) for row in opened['tracks']] == [('piano', 2, False, 'C4♩ null E♭4 V')]
-    assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
+    assert [(row['voice'], row['transpose'], row['chords'], row['text']) for row in opened['tracks']] == [('piano', 12, False, "II,♩ null IV, V")]
+    assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('D#4', 8), ('F5', 8)]
+    assert [(row['octave'], row['text'], 'transpose' in row) for row in door['tracks']] == [(1, "II, null IV, V", False)]   # 📥 note names in, degrees kept
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
-    # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
-    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ', b'data-song-appearance-host')] == [4, 4, 4, 4, 4, 1]
+    # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), octave, 🎶, text and the line that shows how it sounds; one stamp pad for all
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-octave ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ', b'data-song-appearance-host', b' data-track-sounds ')] == [4, 4, 4, 4, 4, 1, 4]
+    assert b'data-track-transpose' not in lab and b'song-transpose-apply' not in lab
     assert b'<div class="listen-grid" data-song-tracks role="group"' in lab
 
     assert lab.count(b' data-track-loop checked aria-label="\xf0\x9f\xa5\x81') == 1 and lab.count(b' data-track-loop ') == 4   # 🔁 the rhythm loops to start with (the manuscript's song)

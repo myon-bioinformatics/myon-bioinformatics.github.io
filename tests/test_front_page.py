@@ -894,7 +894,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 @pytest.mark.parametrize("tool,targets", (
-    ("listen-compose", ["song-key", "song-keys", "song-pads", "song-look", "song-lyrics-fold", "song-play"]),
+    ("listen-compose", ["song-key", "song-keys-fold", "song-pads", "song-look", "song-lyrics-fold", "song-play"]),
     ("molecule", ["molecule-id", "molecule-measure", "molecule-links"]),
     ("judgment", ["search-text", "search-concept-extract", "search-evidence", "search-place", "search-accuracy", "search-toon-button"]),
 ))
@@ -4157,6 +4157,7 @@ def _music_keyboard_checkpoint(surface):
     from scripts.publish_composition import OCTAVE
     from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
 
+    surface.locator("#song-keys-fold").evaluate("fold => { fold.open = true; }")   # 🗂️ the keypad is folded until ✍️ 入力 or its summary opens it
     piano = surface.locator("#song-keys > .listen-piano")
     expect(piano).to_have_count(1)
     expect(piano).to_be_visible()
