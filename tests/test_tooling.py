@@ -838,7 +838,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
         'vendor/ironlib/json_structure.py',                                                    # 📜 Ironmate's TOON reader/writer (🧊 🎬 originals)
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
-        *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
+        *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))), 'scripts/osaka_guide.py',
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
         'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').rglob('*.md'))),        # 🪞 every manuscript the honesty page counts TOON fences in (its 見本以外 column)
@@ -864,7 +864,10 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     assert json.loads((output / assets.ASSET_RECEIPT).read_text())['commit'] == assets.pinned_commit()
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
-        assert not (root / name).exists()                         # refresh rewrites manuscript-derived content only
+        if name in ('docs/world-guide.md', 'docs/osaka-guide.md'):
+            assert (root / name).read_bytes() == data  # Git Markdown readme links remain generated snapshots
+        else:
+            assert not (root / name).exists()                     # refresh rewrites manuscript-derived content only
         if '#' in name:                                           # 🧰 published inside tools/index.html
             continue
         assert (output / name).read_bytes() == data
