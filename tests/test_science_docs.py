@@ -1425,6 +1425,11 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     assert not [node["id"] for node in nodes.values() if node["type"] in described and "key" not in node]
     assert nodes["Unit:mg/min"]["names"] and edges["Unit:mg/min", "hasDimension"] == ["Dimension:kg·s⁻¹"]
     assert edges["agent-terms-glossary/Callback", "tagged"] == ["Tag:呼ぶ", "Tag:出来事"] and edges["Feeling:笑顔", "shownBy"]
+    signs, vocabulary = rich._emoji_signs()   # 🪧 every sign, and the emoji it shares with a repository, a tool or a face
+    for name in (f"{area}.{key}" for area, keys in vocabulary["signs"].items() for key in keys):
+        sign = signs.sign(name, vocabulary)
+        assert (nodes[f"Sign:{name}"]["name"], edges[f"Sign:{name}", "shownAs"]) == (sign["word"], [f'Emoji:{sign["emoji"]}'])
+    assert {edge["source"].partition(":")[0] for edge in graph["edges"] if edge["target"] == "Emoji:🎨"} >= {"Sign", "Repository", "Tool"}
     assert {ident.partition("/")[0] for ident in nodes if nodes[ident]["type"] == "Task"} == {"osaka-guide", "world-guide"}
     assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}
 

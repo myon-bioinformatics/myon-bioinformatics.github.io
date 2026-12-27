@@ -1,4 +1,13 @@
 schema: taxontoy-emoji-signs/1
+graph:
+  nodes[2]{table,id,type,name,key}:
+    signs,name,Sign,word,true
+    kinds,name,SignKind,word,true
+  edges[4]{table,column,relation,type}:
+    signs,emoji,shownAs,Emoji
+    signs,area,inArea,Area
+    signs,kind,isA,SignKind
+    kinds,emoji,shownAs,Emoji
 signs:
   world:
     fire: 🔥 火
