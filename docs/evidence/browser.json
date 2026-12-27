@@ -1,9 +1,9 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 759507,
-  "sha256": "c4ab808385cc71ff7f6630331359e5a87fe8d60a1683b33eed6c63bcfaad5e2e",
-  "frames": 31,
+  "bytes": 810718,
+  "sha256": "bb34d27879ed352fce5c9f51173f368358bb94e8c89b11429b559aec505bcedb",
+  "frames": 35,
   "canvas": "720x512",
   "browser": "chromium 161.0.8219.4",
   "executable": {
@@ -18,22 +18,22 @@
   },
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
-    "web_ui": "eeb2d2433d7ba63cf1d2e1c59e07476857452423",
-    "bytes": 759507,
-    "frames": 31,
+    "web_ui": "ba6ea1410dd3c0203ee6b26a354936543d428d90",
+    "bytes": 810718,
+    "frames": 35,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
-    "stored": 31,
+    "stored": 35,
     "merged": 0,
-    "buckets": 28637,
+    "buckets": 29101,
     "overBudget": false,
-    "encodeMs": 1523,
-    "images": 31,
+    "encodeMs": 756,
+    "images": 35,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 32.5
+    "capture_s": 28.2
   },
   "limits": {
     "colors": 255,
@@ -42,13 +42,13 @@
     "last_hold_ms": 2000
   },
   "transfer": {
-    "screenshots": 31,
-    "png_bytes": 3350680,
+    "screenshots": 35,
+    "png_bytes": 3765030,
     "identical": 0,
     "patches": 0,
     "calls": 8,
-    "sent_bytes": 4467612,
-    "gif_bytes": 759507
+    "sent_bytes": 5020080,
+    "gif_bytes": 810718
   },
   "mapped": [],
   "summary": {
@@ -130,6 +130,8 @@
       "url": "/tools/index.html#maps",
       "viewport": "1280x800",
       "steps": [
+        "🔲 #map-reference [data-route-map]",
+        "click #map-legacy > summary",
         "select #map [data-place] → nagoya-station",
         "click #map input[name=map-preset][value='350']",
         "click #map [data-pin]",
@@ -139,7 +141,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo eeb2d2433d7ba63cf1d2e1c59e07476857452423",
+      "generator": "pysaiyanweboo ba6ea1410dd3c0203ee6b26a354936543d428d90",
       "overlay": null
     },
     {
@@ -151,7 +153,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo eeb2d2433d7ba63cf1d2e1c59e07476857452423",
+      "generator": "pysaiyanweboo ba6ea1410dd3c0203ee6b26a354936543d428d90",
       "overlay": null
     },
     {
@@ -163,7 +165,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo eeb2d2433d7ba63cf1d2e1c59e07476857452423",
+      "generator": "pysaiyanweboo ba6ea1410dd3c0203ee6b26a354936543d428d90",
       "overlay": null
     },
     {
@@ -171,6 +173,8 @@
       "url": "/tools/index.html#maps",
       "viewport": "392x848",
       "steps": [
+        "🔲 #map-reference [data-route-map]",
+        "click #map-legacy > summary",
         "select #map [data-place] → nagoya-station",
         "click #map [data-pin]"
       ],
@@ -178,7 +182,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo eeb2d2433d7ba63cf1d2e1c59e07476857452423",
+      "generator": "pysaiyanweboo ba6ea1410dd3c0203ee6b26a354936543d428d90",
       "overlay": null
     }
   ],
