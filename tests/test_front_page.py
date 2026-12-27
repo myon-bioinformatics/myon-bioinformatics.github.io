@@ -611,10 +611,8 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         assert image.locator("text").first.evaluate("e => getComputedStyle(e).fill") == inherited["color"]
         svg_page = page.context.new_page()
         try:
-            # 🖍️ a unit in a label is the same label in bold (Markdown's mark_units_in_html, DRAgoWing's axes unit): the size and
-            #    the color the observer reads are the label's, so it reads the label as one run of text
             svg_page.set_content('<body style="margin:0;background:{background};color:{color};color-scheme:{scheme}">'.format_map(inherited)
-                                 + re.sub(r'<tspan font-weight="bold">([^<]*)</tspan>', r'\1', image.evaluate("e => e.outerHTML")))
+                                 + image.evaluate("e => e.outerHTML"))
             selectors = svg_page.locator("svg > text").evaluate_all(
                 "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
                 list(labels))
@@ -864,7 +862,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     tanks = article.locator("img.rich-studio-image[alt*='供給槽'][alt*='回収槽']")
     expect(tanks).to_be_visible()
     expect(tanks).to_have_js_property("naturalWidth", 380)
-    expect(article.locator(".ui-stats").filter(has_text="84 = 56 + 28")).to_be_visible()
+    expect(article.locator(".ui-stats").filter(has_text="84台 = 56台 + 28台")).to_be_visible()
     # 🏷️ the chooser is a real filter: a field leaves its rows, and a row opens that document in the editor
     chooser = article.locator(".ui-filter").filter(has_text="分野から文書を選ぶ")
     expect(chooser.locator("li").filter(visible=True)).to_have_count(8)
@@ -2776,7 +2774,10 @@ def test_link_chain_round_trip_in_render_market(page):
     expect(strip.locator("li").last).to_be_in_viewport()
     headers = [f"step {i} · {i * 110} ms" for i in range(len(path))]
     assert strip.locator("li b").all_text_contents() == headers
-    assert strip.locator("li span:not(.md-unit)").all_text_contents() == [   # 🖍️ a unit's own span is inside the heading, not a reading
+    # The unit in the header is its own nested span; coordinate values are
+    # the direct children emitted by DRAW. Both contracts remain observable.
+    assert strip.locator("li > b .md-unit").all_text_contents() == ["ms"] * len(path)
+    assert strip.locator("li > span").all_text_contents() == [
         f"#{n}　{x}, {y}" for f in frames for n, (x, y) in enumerate(f["nodes"])]
     caption = page.locator("figcaption").inner_text()
     for width in (24, 80):
@@ -3099,7 +3100,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(late.locator(".ffss-axis").first).to_be_visible()
     expect(late.locator(".ffss-state")).to_be_visible()
     comparison = late.get_by_role("table").filter(has_text="計算ステップ")
-    expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
+    expect(comparison.get_by_role("cell", name="RC = 8 s", exact=True)).to_have_count(3)
     assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # Only the design preference is kept by PSWB. A reload uses the same design for the default existing experiment.
@@ -3201,7 +3202,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     note = (ROOT / "docs/first-order-relaxation.md").read_text(encoding="utf-8")
     fence = re.search(r"^```toon\nffss:\n.*?^```$", note, re.M | re.S).group(0)
-    edited = fence.replace("RC = 8", "RC = 8（編集）").replace("t_end: 10", "t_end: 12")
+    edited = fence.replace("RC = 8 s", "RC = 8 s（編集）").replace("t_end: 10", "t_end: 12")
     assert edited != fence
     manuscript = "# 放電の回路（編集）\n\n" + edited + "\n\n---\n\n## 次のページ\n"
     source = edit_manuscript(page)
@@ -3211,7 +3212,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         # The same condition appears once in the summary and once per checkpoint.
         # Identify the tables by their headers, not by a positional/global cell.
         summary = scope.get_by_role("table").filter(has_text="総量の誤差（整数単位）")
-        label = "RC = 8（編集）"
+        label = "RC = 8 s（編集）"
         expect(summary.get_by_role("cell", name=label, exact=True)).to_be_visible(timeout=180000)
         comparison = scope.get_by_role("table").filter(has_text="計算ステップ")
         rows = comparison.get_by_role("row").filter(has_text=label)
@@ -3227,7 +3228,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(live.locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
-    edited_case = live.locator("figure.aa-term", has_text="RC = 8（編集）")         # 🖥️ every tank and link, stepped by hand
+    edited_case = live.locator("figure.aa-term", has_text="RC = 8 s（編集）")         # 🖥️ every tank and link, stepped by hand
     def scroll_to_final_frame(case):
         strip = case.locator(".aa-term-frames")
         expect(strip).to_have_attribute("tabindex", "0")
@@ -3266,7 +3267,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         expect(sections.nth(0).locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
         assert exported.locator("code.language-toon").count() == 0
         frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
-        saved_case = sections.nth(0).locator("figure.aa-term", has_text="RC = 8（編集）")
+        saved_case = sections.nth(0).locator("figure.aa-term", has_text="RC = 8 s（編集）")
         scroll_to_final_frame(saved_case)
         frames.append((exported.screenshot(), "🖥️ 💾 HTML でもスクリプトなしでコマ送り", True))
         encoder = page.context.new_page()

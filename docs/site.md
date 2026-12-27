@@ -1500,14 +1500,14 @@ Table: 今月の数字
 数字の付いた単位のあとには、SI 基本単位で書いた値が小さく付きます（`60 km/h` → 60 km/h（≈ 16.667 m·s⁻¹））。もう基本単位だけで書いてある単位（`kg`・`m/s`）と、数え方（`円`・`回/分`・`%`）には付きません。丸めたときだけ `≈` が付きます。かっこの中の単位・数式・図のラベルには付きません。付けたくない所は `` `60 km/h` `` とコードで書きます。図の中の単位（軸名や札の `5 kg`）は、太字になるだけです。
 
 ````markdown
-体重 50 kg に 10 mL/kg を投与すると 500 mL です。速さ [m/s] は 60 km/h で 16.7 になります。
+体重 50 kg に 10 mL/kg を投与すると 500 mL です。60 km/h の速さ [m/s] は約 16.7 m/s です。
 
 ```toon
 "投与量" = 50*"kg" * 10*"mL/kg" = 500*"mL"
 ```
 ````
 
-体重 50 kg に 10 mL/kg を投与すると 500 mL です。速さ [m/s] は 60 km/h で 16.7 になります。
+体重 50 kg に 10 mL/kg を投与すると 500 mL です。60 km/h の速さ [m/s] は約 16.7 m/s です。
 
 ```toon
 "投与量" = 50*"kg" * 10*"mL/kg" = 500*"mL"
@@ -3438,18 +3438,18 @@ diagram:
 ```toon
 blocks[4]:
   - type: progress
-    label: 流入 6台/秒（上限10）
+    label: 流入 6台/秒（上限 10台/秒）
     value: 6
     maximum: 10
   - type: progress
-    label: 通過上限 4台/秒（上限10）
+    label: 通過上限 4台/秒（上限 10台/秒）
     value: 4
     maximum: 10
   - type: stats
     items[3]:
       - [3]: 滞留,28台,14秒後
-      - [3]: 通過率,約67%,56 ÷ 84
-      - [3]: 台数保存,84台,84 = 56 + 28
+      - [3]: 通過率,約67%,56台 ÷ 84台
+      - [3]: 台数保存,84台,84台 = 56台 + 28台
   - type: badges
     items[1]{text,status}:
       滞留あり,fail
@@ -3859,7 +3859,7 @@ pie:
   sort: true
   annotations[1]{x,y,text}:
     0.5,0.5,10時間
-  title: 時間の割合
+  title: 時間の内訳（時間）
 ```
 :::
 
@@ -4050,8 +4050,8 @@ gif-series:
       x[5]: 0,1,2,3,4
       y[5]: 0,3,4,3,0
   title: 投げたボールの軌道
-  x_title: 距離
-  y_title: 高さ
+  x_title: 距離 (m)
+  y_title: 高さ (m)
   width: 320
   height: 184
   frames: 12
@@ -4140,7 +4140,7 @@ grid-height:
 :::samples 見本（1）
 ```toon
 sankey:
-  title: 燃料 100 の行き先（%）
+  title: 燃料 100% の行き先（%）
   colors:
     燃料: "#636e72"
     煙突: "#d63031"
@@ -5245,7 +5245,7 @@ blocks[1]:
       🎵,音楽工房,作曲,"#listen-compose"
 ```
 ---
-`media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
+`media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000マイクロ秒）です。
 
 ```toon
 blocks[1]:
@@ -5316,7 +5316,7 @@ blocks[1]:
           - type: tool-screen
             pattern: inbox
             items[1]{id,title,meta,by}:
-              i1,"外注費 80,000",図の作成,鈴木
+              i1,"外注費 80,000円",図の作成,鈴木
       - label: dashboard 数字のタイル
         blocks[1]:
           - type: tool-screen
@@ -5450,7 +5450,7 @@ onto:
 
 #### `scene`：レイヤーを重ねて1枚の絵を描く
 
-`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64 px）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
 
 :::samples 見本（1）
 ```toon
@@ -5757,12 +5757,12 @@ panel:
 | `hypothesis` | `title`・`phenomenon`・`variables`・`axes`（`x` と `y`） | `substance`、`arguments`、`conditions`、`criterion` |
 | └ `variables`・`arguments` の1件 | `id`・`label` | `unit`、`value`（`arguments` だけ） |
 | `preview` | `revision`・`frames`（1〜32、1件は `label` と `screen`） | `layout`（`standard`・`handheld`）、`seed`、`direction`、`slider`、`choices`、`buttons`（4つまで、1件は `action`・`label`）、`spell` |
-| `scene` | `width`・`height`（64〜4096、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
-| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360、既定 0）、`opacity`（0〜1、既定 1）、`mono` |
-| └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
-| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64） |
+| `scene` | `width`・`height`（64〜4096 px、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
+| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360 度、既定 0 度）、`opacity`（0〜1、既定 1）、`mono` |
+| └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512 px）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
+| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64 px） |
 | └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
-| └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
+| └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64 px）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28 px）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
 | `ffss` | 回路と条件（🪄 4次元ポケットシミュレーションの見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
 | `onto` | `nodes`・`edges` | `title`、`caption`、`focus`、`depth`（既定 1）、`direction`（`both`・`in`・`out`）、`relations` |
@@ -6004,7 +6004,7 @@ words:
   url: 地図URLから読み取る（任意。短縮URLは展開しません）
   use: URLから座標を入力
   valid: 有効な座標です。
-  bad_point: 緯度は−90〜90、経度は−180〜180の数値を入力してください。
+  bad_point: 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。
   bad_url: URLから座標を読み取れませんでした。
   tolerance: 範囲
   r0: 指定なし（地点のみ）
@@ -6646,7 +6646,7 @@ words:
   voice_remote: ブラウザの外部サービス
   remove_track: トラックを削除
   export_note: 🔊 読み上げは音声として 💾 WebM に入ります。注釈は動画の追加トラックです。
-  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。読み上げは工房の声で音声になります。注釈はタイムラインの追加トラックです。
+  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 と書くと、表示・読み上げの区間を 1200 ms に指定できます。読み上げは工房の声で音声になります。注釈はタイムラインの追加トラックです。
   preparing_speech: 🗣️ 読み上げを音声にしています…
   sound: 🔊 サウンド
   speech: 🗣️ 読み上げ
@@ -6870,12 +6870,12 @@ sims[5]{id,title}:
 params[26]{sim,name,label,value,min,max,step}:
   heat,n,🔲 格子数,32,16,64,8
   heat,alpha,💧 拡散数,0.2,0.01,0.25,0.01
-  heat,hot,🔥 初期温度,100,10,1000,10
+  heat,hot,🔥 初期温度(℃),100,10,1000,10
   heat,frames,🎞️ コマ数,60,10,120,10
   heat,substeps,⏩ 刻み/コマ,4,1,16,1
   orbit,mass3,⭐ 星3の質量,1,0.1,3,0.1
   orbit,speed,🚀 初速倍率,1,0.5,1.5,0.05
-  orbit,tilt,📐 傾き°,10,0,45,5
+  orbit,tilt,📐 傾き(°),10,0,45,5
   orbit,frames,🎞️ コマ数,120,10,120,10
   orbit,substeps,🐸 刻み/コマ,40,1,100,1
   brown,particles,🟣 粒の数,300,10,2000,10
@@ -6942,7 +6942,7 @@ library[30]{case,category,note}:
 
 飲んだ薬は腸から血へ吸収され、腎臓から出ていきます。吸収が速いと山は高く早く、遅いと低く長く続きます。出口が細いと、同じ量でも血の中に長く残ります。
 
-初期量100はすべて腸に置き、血液と排泄は0から始めます。吸収の時定数2・排泄の時定数6を基準に、各条件で弁の開きだけを変えます。ステップ2・6・12で血中量を比べると、吸収が遅い条件と排泄が遅い条件の違いを追えます。服薬量の判断には使えません。
+初期量 100（モデル量）はすべて腸に置き、血液と排泄は 0（モデル量）から始めます。吸収の時定数 2・排泄の時定数 6（モデル進行座標）を基準に、各条件で弁の開きだけを変えます。ステップ2・6・12で血中量を比べると、吸収が遅い条件と排泄が遅い条件の違いを追えます。服薬量の判断には使えません。
 
 ```toon
 ffss:
@@ -6977,7 +6977,7 @@ ffss:
 
 放射性核種Aは崩壊して核種Bとなり、Bも崩壊して安定核種となります。Aの半減期がBより長い条件では、十分に進むとBの減少がAに追随します。Bの半減期を長くするとBがたまり、山の位置も変わります。化学の逐次反応 A → B → C も、同じ回路で表せます。
 
-A=100、B=0、安定核種=0から出発し、基準の時定数は両方4です。ステップ4・12・24でBを比べてください。Bの量だけでは崩壊した総量は分からないので、「状態と移送」で安定核種も確認します。
+A=100、B=0、安定核種=0（どれもモデル量）から出発し、基準の時定数は両方 4（モデル進行座標）です。ステップ4・12・24でBを比べてください。Bの量だけでは崩壊した総量は分からないので、「状態と移送」で安定核種も確認します。
 
 ```toon
 ffss:
@@ -7012,7 +7012,7 @@ ffss:
 
 暖かい部屋の熱は壁を通って寒い部屋へ、寒い部屋からも同じように戻ります。行き来がつり合うと2つの部屋は同じ温度になります。窓が開いていると、熱は外へ逃げ続けます。
 
-横軸は暖かい部屋、縦軸は寒い部屋の熱量です。右下の (100, 0) から左へたどってください。窓を閉めたままなら、2つの値の和は常に 100 kJ です。窓を開けると、この直線からどちらに外れるでしょうか。「モデル進行座標」の図では、壁の厚さによる移動の速さの違いも見えます。
+横軸は暖かい部屋、縦軸は寒い部屋の熱量です。右下の (100 kJ, 0 kJ) から左へたどってください。窓を閉めたままなら、2つの値の和は常に 100 kJ です。窓を開けると、この直線からどちらに外れるでしょうか。「モデル進行座標」の図では、壁の厚さによる移動の速さの違いも見えます。
 
 初期状態と刻み幅を揃え、ステップ4・12・24で寒い部屋の熱量を比べます。窓を開けた条件で室内の熱が減っても、回路上では外気の槽へ移っています。室内2槽の和と、外気も含めた全体の誤差を区別します。
 
@@ -7056,7 +7056,7 @@ ffss:
 
 大気に増えた二酸化炭素は、表層の海へ溶け込み、ゆっくり深海へ沈みます。表層と大気はすぐにつり合うので、大気に残る量だけでなく、炭素が表層と深海のどちらにあるかも確認します。
 
-大気100、表層と深海0から始め、ステップ2・10・40を比べます。溶け込みを弱める条件は初期に、沈み込みを弱める条件はあとから違いが見えます。回路内での移送を表す例で、将来の大気濃度を予測するモデルではありません。
+大気 100、表層と深海 0（どれもモデル量）から始め、ステップ2・10・40を比べます。溶け込みを弱める条件は初期に、沈み込みを弱める条件はあとから違いが見えます。回路内での移送を表す例で、将来の大気濃度を予測するモデルではありません。
 
 ```toon
 ffss:
