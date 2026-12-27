@@ -45,7 +45,7 @@ def _panel(ui, app, make, regions=("head", "stage", "controls")):
     title, words, _ = rich.app_words(manuscript, app)
     panel_id = app + "-panel"
     design = rich.app_design(ui, manuscript, app, list(regions),
-                                movable=() if app == "etch-sketch" else ("controls",),
+                                movable=() if app in ("etch-sketch", "rotation-studio") else ("controls",),
                                 variables=("--ui-game-control-gap", "--ui-game-control-padding", "--ui-game-status-size"))
     body = (
         f'<main class="ui-page" id="{panel_id}"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'

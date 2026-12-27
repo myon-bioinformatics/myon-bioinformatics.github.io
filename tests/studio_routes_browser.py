@@ -1692,7 +1692,9 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         settings.locator(":scope > summary").click()
         names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
-        assert len(names) == len(set(names)) == 18, names
+        from scripts.front_page import portal_tools
+        declared = {tool["id"] for tool in portal_tools()}
+        assert set(names) == declared and len(names) == len(declared), names
         for name in names:
             row = {"view": name, "width": width, "theme": theme, "ok": False}
             start_errors = len(errors)
@@ -1980,6 +1982,61 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 demo.locator(".es-shake").click()
                 assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
             assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromium, request, width, scheme):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 850}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#rotation-studio")
+        demo = page.locator("#rotation-studio-demo")
+        art = demo.locator("[data-rotor-art]")
+        play = demo.locator("[data-rotor-play]")
+        expect(demo).to_have_attribute("data-rotor-sample", "0")
+        assert art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes().length") == 61
+        assert art.evaluate("a=>a.getAnimations()[0].playState") == "paused"
+        expect(demo.locator('[data-rotor-value=energy]')).to_have_text("0.0018")
+        play.click()
+        page.wait_for_function("document.querySelector('[data-rotor-art]').getAnimations()[0].currentTime>80")
+        play.click()
+        expect(play).to_have_attribute("aria-pressed", "false")
+        before = art.evaluate("a=>a.getAnimations()[0].currentTime")
+        page.wait_for_timeout(100)
+        assert art.evaluate("a=>a.getAnimations()[0].currentTime") == before
+        demo.locator("[data-rotor-shape]").select_option("spinner")
+        expect(demo.locator("[data-rotor-spinner]")).to_be_visible()
+        expect(demo.locator("[data-rotor-ball]")).to_be_hidden()
+        demo.locator("[data-rotor-drag]").select_option("fast")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator('[data-rotor-value=time]')).to_have_text("3")
+        assert float(demo.locator('[data-rotor-value=loss]').inner_text()) > .00388
+        demo.locator("[data-rotor-restart]").click()
+        expect(demo).to_have_attribute("data-rotor-sample", "0")
+        demo.locator("[data-rotor-custom]").fill("<猫>")
+        expect(demo.locator("[data-rotor-shape]")).to_have_value("custom")
+        expect(demo.locator("[data-rotor-text]")).to_have_text("<猫>")
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X9Z0AAAAASUVORK5CYII=")
+        demo.locator("[data-rotor-file]").set_input_files({"name":"sample.png","mimeType":"image/png","buffer":png})
+        expect(demo.locator("[data-rotor-image]")).to_be_visible()
+        assert demo.locator("[data-rotor-image]").evaluate("e=>e.naturalWidth") == 1
+        assert demo.locator("[data-rotor-image]").get_attribute("src").startswith("blob:")
+        demo.locator("[data-rotor-custom]").fill("★")
+        expect(demo.locator("[data-rotor-image]")).to_be_hidden()
+        comparison = page.locator("#rotation-comparisons")
+        comparison.locator("> summary").click()
+        assert comparison.locator("svg").count() >= 6
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        play.click()
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current === 'home'")
+        page.evaluate("location.hash='rotation-studio'")
+        expect(demo).to_be_visible()
+        expect(play).to_have_attribute("aria-pressed", "false")
+        assert not errors, errors
 
 
 @pytest.mark.parametrize("width", [320, 1280])

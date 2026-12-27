@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[19]{id,in,title,text,text_en,from}:
+tools[20]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -216,9 +216,10 @@ tools[19]{id,in,title,text,text_en,from}:
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
   tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[20]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -236,6 +237,7 @@ names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
 words[4]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -7765,6 +7767,77 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
+```
+
+---
+
+# 🌀 回転工房
+
+鉄球・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末の中だけで開く。
+
+- 鉄球：一様な球の仮定（0.10 kg・半径 0.025 m）、スピナー：3点質量の仮定（各 0.02 kg・中心軸から 0.03 m）。任意の外観は慣性モーメント 0.00005 kg m² の仮定である。いずれも実物を測った値ではない。
+- 固定軸・初期角速度 12 rad/s・観測時間 3 s。線形抵抗の係数 b と慣性モーメント I について、I dω/dt = −bω。運動エネルギー E(t) = Iω(t)²/2。b/I の4条件（0、0.001、0.4、2 s⁻¹）の損失 E(0)−E(t) を比較する。
+- b = 0 の理想模型では外部から仕事を取り出さない限り回転とエネルギーは一定。b > 0 なら抵抗が小さくても減衰する。真空だけで軸受・接触・磁気などの損失はゼロにならない。無限に仕事を得る装置や実機を証明するものではない。
+
+正規の計算は [SSIS](https://github.com/myon-bioinformatics/SciSeqInfSuites) の閉形式と [FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の RK4。[Aoi の結合記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md) を同じ時刻で再生する。角度は既存 [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の表示部品、グラフは [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の系列描画を使う。別の計算器や時計はない。
+
+```toon
+app: rotation-studio
+layout[3]: head,stage,controls
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,1rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+words:
+  shape: 🔸 回転する物体
+  drag: 🧪 抵抗の条件
+  play: ⏯️ 再生・停止
+  restart: ↩️ 最初に戻る
+  scrub: 🎞️ 記録時刻
+  controls: 🎛️ 操作
+  ball: 鉄球（一様な球の仮定）
+  spinner: ハンドスピナー（3点質量の仮定）
+  custom: 任意の外観（慣性は仮定）
+  ideal: 理想・抵抗ゼロ
+  near: ゼロに近い正の抵抗
+  damped: 正の抵抗
+  fast: 強い正の抵抗
+  image: 📂 端末内の画像（PNG、JPEG、WebP）
+  text: 🔤 任意の文字・絵文字
+  invalid: 画像を開けません。PNG・JPEG・WebP（2 MiB、1600万画素以下）を選んでください。
+  note: 3秒間の検証記録を再生する。数値は選択・一時停止・終了時点の記録。
+  unsupported: 再生に対応していません。記録時刻を選ぶと静止表示できます。
+  inertia: 慣性モーメント
+  drag_b: 抵抗係数
+  time: 観測時刻
+  angle: 回転角
+  omega: 角速度
+  energy: 回転エネルギー
+  loss: 散逸エネルギー
+  power: 瞬時散逸率
+  comparisons: 📈 同じ物体で抵抗を比べる
+  time_axis: 時刻 [s]
+  energy_axis: 回転エネルギー [J]
+  loss_axis: 散逸エネルギー [J]
+```
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 🔸 回転する物体 | 球・スピナー・任意の外観を選択する |
+| 🧪 抵抗の条件 | 理想ゼロ、近い正値、正値、強い正値を比較する |
+| ⏯️ 再生・停止 | 同じ観測を再生し、停止時は直前の観測点を表示する |
+| 🎞️ 記録時刻 | 既存の観測点から選ぶ |
+| 📂 画像・🔤 文字 | 外観だけを変更する。慣性は仮定の値のままで、外部に送信しない |
+| 📈 同じ物体で抵抗を比べる | 各抵抗の運動エネルギーと散逸を同じ時刻のグラフで比較する |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#rotation-studio-demo [data-rotor-art]",🌀 回転,外観の向きが変わる。無抵抗は理想模型。
+  "#rotation-studio-demo [data-rotor-drag]",🧪 抵抗,正の抵抗では運動エネルギーが散逸する。
+  "#rotation-comparisons",📈 観測記録,同じ物体で4つの抵抗条件を比較する。
 ```
 
 ---

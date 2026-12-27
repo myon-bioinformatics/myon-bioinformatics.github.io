@@ -94,7 +94,7 @@ def test_every_view_of_the_screen_has_one_h1():
     page = PAGES.whole_screen(SITE)
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
-    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'rotation-studio', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
         if view[1] not in made:
             continue
@@ -131,6 +131,25 @@ def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
         ids = Counter(re.findall(r'\sid="([^"]+)"', written))
         assert ids and not [key for key, count in ids.items() if count > 1], name
 
+
+
+def test_rotation_replay_uses_same_locked_aoi_records_and_draw():
+    from scripts.rotation_lab import read_record
+    record = read_record()
+    panel = shell_panel("rotation-studio")
+    assert panel.count('id="rotation-studio-demo"') == 1
+    assert 'id="rotation-comparisons"' in panel and '端末内の画像' in panel
+    projected = json.loads(re.search(r'<script type="application/json" data-rotor-record>(.*?)</script>', panel, re.S)[1])["data"]
+    for model in record["models"]:
+        for case in model["cases"]:
+            shown = projected[model["assumptions"]["id"]][case["id"]]
+            assert shown["rows"] == case["rows"]
+            assert shown["drag_b"] == case["drag_b"]
+    assert sum(len(c["rows"]) for m in record["models"] for c in m["cases"]) == 732
+    # DRAW renders all six views from the very same samples.
+    charts = panel.split('id="rotation-comparisons"', 1)[1]
+    assert charts.count('class="dragowing-figure') >= 6
+    assert not (SITE / "tools/rotation-studio/index.html").exists()
 
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
@@ -1908,7 +1927,9 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 18 and len(front.PORTAL) == 18
+    declared_tools = {row["id"] for row in front.manuscript(ROOT)["tools"]} - {"documents"}
+    assert {tool["id"] for tool in tools} == declared_tools and len(tools) == len(declared_tools)
+    assert len(front.PORTAL) == len(declared_tools) and "rotation-studio" in declared_tools
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert "文書生成工房" in holders[0]["words"] and "Better than Word" not in holders[0]["words"] and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
