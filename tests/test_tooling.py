@@ -843,6 +843,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
         'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py', 'scripts/sort_wave_lab.py',                                                               # 🎬 the video & GIF workshop panel
+        'vendor/ssislib/math_primitives.py', 'vendor/ssislib/vacuum_validation.py',  # 🧮 the workshop's exact divided differences
         'vendor/speech/openjtalk-wasm-wrapper.source', 'vendor/speech/openjtalk-wasm.wasm', 'vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz',
         'vendor/speech/mei_normal.htsvoice', 'vendor/speech/LICENSE.openjtalkjs', 'vendor/speech/LICENSE.hts_engine',
         'vendor/speech/LICENSE.mei_normal.htsvoice', 'vendor/speech/COPYING.open_jtalk_dic', 'vendor/speech/NOTICE',                         # 🗣️ narration audio the workshop publishes
@@ -853,6 +854,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
         'vendor/taxolib/emoji_signs.py', 'vendor/taxolib/emoji-signs.toon', 'vendor/taxolib/fluentui-system-icons-LICENSE',   # 🪧 TaxOntOy's emoji signs (the switches' emoji and words)
+        'vendor/emoji_names.toon',                                                              # 🔤 QueRyu's emoji names (the knowledge graph)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
