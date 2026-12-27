@@ -7637,7 +7637,30 @@ words:
   sweep: 🌊 完了の波
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
+  graph_open: 🕸️ グラフ探索（Dijkstra）
+  graph_help: 矢印の重みは非負の辺コストです。緑の節点は確定、橙の辺は調べた辺です。横に送ると実際の探索を1コマずつ追えます。
+  graph_initial: 初期状態
+  graph_settle: "{node} を確定（距離 {cost}）"
+  graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
+  graph_relax_yes: "{source} → {target} の距離を {candidate} に更新"
+  graph_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
+  graph_unknown: 未到達
+  graph_parent: 先行ノード
+  graph_result: "終点 {goal} の最短距離：{cost}"
+graph_replay:
+  start: S
+  goal: G
+  nodes[5]: S,A,B,G,Z
+  edges[6]{source,relation,target,weight}:
+    S,heavy,A,9
+    S,light,A,4
+    S,link,B,1
+    B,link,A,1
+    B,link,G,3
+    A,link,G,2
 ```
+
+グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra が実際に記録した確定・緩和・古いキュー項目を、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
 
@@ -7757,6 +7780,8 @@ design[2]{id,label,labels,search-gap,search-cards}:
   standard,標準（アイコン）,iconic,12px,16px
   compact,コンパクト（文字ラベル）,words,8px,12px
 words:
+  ask_check: 🧪 端末メモリ観測・計画の参考検査
+  ask_check_note: 端末のメモリ観測とPSWBの汎用計画（仮のモデル名）を検査します。表示される2048は汎用計画の参考値で、実際の /ask の経路ではありません。実チャットの軽量経路の選択・推論・実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
   paste: 📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text: テキスト
   placeholder: 質問または判断したい文章
