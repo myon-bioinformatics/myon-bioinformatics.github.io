@@ -1289,7 +1289,6 @@ if (editor) {
   });
   const xyPad = $("song-xy-pad");
   if (xyPad) {
-    const KEY_ROOTS = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
     const drawXy = (nx, ny) => {
       const ctx = xyPad.getContext("2d"), w = xyPad.width, h = xyPad.height;
       ctx.fillStyle = "#0d1117";
@@ -1334,15 +1333,11 @@ if (editor) {
         $("song-xy-status").textContent = `🎛 LPF ${Math.round(cutoff)} Hz / Q ${q.toFixed(1)}`;
         return;
       }
-      const keyVal = $("song-key")?.value || "C";
-      const minor = keyVal.endsWith("m");
-      const root = KEY_ROOTS[minor ? keyVal.slice(0, -1) : keyVal] ?? 0;
-      const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
       const step = Math.min(13, Math.floor(nx * 14));
       const box = stamped?.closest("[data-song-track]");
       const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
       const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
-      const semi = root + scale[step % 7];   // 🎼 from C: 12 and more is the next octave's note, in the sound and in what is shown
+      const semi = NUMBER_ROW[$("song-key").value][0][step % 7];   // 🎼 from C, the ⌨️ row's scale: 12 and more is the next octave's note, in the sound and in what is shown
       const octave = Number($("song-octave").value) + Math.floor(step / 7) + Math.floor(semi / 12);
       const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi % 12);
       const yCut = 400 * (15 ** ny);

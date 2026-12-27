@@ -293,24 +293,29 @@ class AoiFormulaTests(unittest.TestCase):
         for hz, step in zip(listen.CHORD_HZ, (0, 4, 7), strict=True):
             self.same(hz, f"{listen.SINE_HZ} Hz * 2^({step}/12) -> Hz")
 
-    def test_the_xy_pad_shows_the_octave_it_sounds(self):
-        """🎼 Two octaves of every key's scale, in Node: the shown name and octave are the note root + scale + 12 per 7 steps."""
+    def test_the_xy_pad_plays_and_shows_every_keys_scale(self):
+        """🎼 Two octaves of each key the page offers (♯ minors too), in Node: the note is the key's own tonic + scale + 12 per 7 steps."""
         import json
         import shutil
         import subprocess
         if not shutil.which("node"):
             self.skipTest("node is not installed")
         js = music.audition_js("https://runtime.example/pyodide/")
-        body = js[js.index("      const semi = root + scale["):js.index("      const yCut = ")]
+        body = js[js.index("      const semi = NUMBER_ROW["):js.index("      const yCut = ")]
         self.assertIn("playKey(note, octave, transpose, voice)", js)
         self.assertIn("🎹 ${note}${octave} /", js)
-        got = json.loads(subprocess.run(["node", "-e", re.search(r"const SEMITONES = .+?;", js)[0] + "const $ = () => ({value: 4}), out = [];"
-            "for (let root = 0; root < 12; root++) for (const scale of [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10]])"
-            " for (let step = 0; step < 14; step++) {" + body +
-            "out.push([12 * (octave + 1) + SEMITONES[note], 60 + root + scale[step % 7] + 12 * Math.floor(step / 7)]);}"
-            "console.log(JSON.stringify(out))"], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(len(got), 12 * 2 * 14)
-        self.assertEqual([shown for shown, _ in got], [sounds for _, sounds in got])
+        got = json.loads(subprocess.run(["node", "-e", re.search(r"const SEMITONES = .+?;", js)[0] + re.search(r"const NUMBER_ROW = .+?;", js)[0]
+            + "let key; const $ = id => ({value: id === 'song-key' ? key : 4}), out = {};"
+            "for (key of Object.keys(NUMBER_ROW)) { out[key] = []; for (let step = 0; step < 14; step++) {" + body +
+            "out[key].push(12 * (octave + 1) + SEMITONES[note]);}} console.log(JSON.stringify(out))"],
+            capture_output=True, text=True, check=True).stdout)
+        letters, marks = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}, {"♯": 1, "♭": -1}   # the names read by hand, not by SSIS
+        keys = [key for _, names in music.KEYS for key in names.split()]
+        self.assertEqual(sorted(got), sorted(keys))
+        for key in keys:
+            tonic = letters[key[0]] + marks.get(key[1:2], 0)
+            scale = (0, 2, 3, 5, 7, 8, 10) if key.endswith("m") else (0, 2, 4, 5, 7, 9, 11)
+            self.assertEqual(got[key], [60 + tonic + 12 * octave + above for octave in (0, 1) for above in scale], key)
 
     def test_a_note_mark_lasts_its_value_at_the_songs_tempo(self):
         for row in music.DATA["notes"]:
