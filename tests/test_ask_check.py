@@ -18,9 +18,14 @@ PROMPT_TOKENS = 1349
 RESERVE_TOKENS = 256
 
 
-def test_ask_check_page_is_published_verbatim_with_all_items():
-    page = (ROOT / 'ask-check.html').read_text(encoding='utf-8')
-    assert "'ask-check.html'" in (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
+def test_ask_check_is_in_existing_judgment_view_with_all_items():
+    from scripts.search_tool import ASK_CHECK_JS, search_panel
+    import pysaiyanweboo as ui
+    page = search_panel(ui)
+    assert 'id="ask-check"' in page
+    assert not (ROOT / 'ask-check.html').exists()
+    assert "'ask-check.html'" not in (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
+    page = ASK_CHECK_JS
     for item in ('navigator.deviceMemory', 'performance.memory', 'deviceMemoryGb()',
                  'plan()', 'n_ctx', 'fail closed'):
         assert item in page, item

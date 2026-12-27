@@ -76,7 +76,6 @@ DRAGON_ASSETS = (DRAGON_PNG_ASSET, DRAGON_GRID_ASSET)
 # Files served verbatim. The generators write every other public file to the output tree.
 PUBLIC_SOURCE_FILES = (
     '.nojekyll',
-    'ask-check.html',   # 🧪 /ask 実機判定: 開くだけでメモリ観測API欠如時の計画を合否表示（モデルは読まない）
     'api/repos.json',
     'api/honesty.json',
     'assets/brand/favicon-16x16.png',

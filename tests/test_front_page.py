@@ -3166,6 +3166,23 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
     _assert_figure_strip(page, strip, 3)
 
 
+def test_ask_device_check_is_reachable_in_the_existing_judgment_view(page):
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto("/tools/#ask-check")
+    check = page.locator("#ask-check")
+    expect(check).to_be_visible()
+    expect(check).to_have_attribute("open", "")
+    expect(check.locator("[data-ask-check-summary]")).to_have_text(re.compile("項目(?:合格|不合格)"))
+    replay = check.locator("tbody tr").filter(has_text="【再現】")
+    expect(replay).to_have_count(4)
+    for row in replay.all():
+        expect(row).to_contain_text("✅ 合格")
+    expect(check.locator("tbody")).to_contain_text("lite 計画")
+    assert not any(".gguf" in url.lower() or ".safetensors" in url.lower() for url in requests)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
