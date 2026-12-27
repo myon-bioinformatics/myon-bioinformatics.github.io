@@ -482,6 +482,8 @@ calculation:
 
 表に書いた記号は、同じ綴りの単位より優先します（上の `T` は温度で、テスラではありません）。取り違えないよう、記号の前後の掛け算は `*` で書きます。`unit` の列はいつも単位で、`results` では見せる単位になります。前の行の記号は、丸める前の値のまま次の行で使えます。計算できない行には ❌ と理由が出ます。式の書き方と使える単位は 📐 単位付き算出工房と同じで、工房の見本もこの部品で書いてあります。
 
+🕸️ `graph: true` を足すと、どの量からどの量が求まるかの図が表の下に付きます。書き足すのはこの1行だけです。サイトの計算は、この書き足しがなくても1つの知識グラフにまとまり、[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon) と [Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl) で公開しています。同じ `V` でも、原稿が違えば別の量のままです。
+
 ```toon
 x_1/2
 ```
@@ -10365,8 +10367,8 @@ blocks[1]:
 
 ノードと関係を表で書きます。ONTO が id の重なりと行き先のない関係を確かめ、通ったものを ascii_artist のカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
 
-::::details 見本と書き方（8）
-:::samples 見本（8）
+::::details 見本と書き方（9）
+:::samples 見本（9）
 ```toon
 onto:
   title: りんごの知識グラフ
@@ -10519,6 +10521,27 @@ onto:
       relation: writes
     - source: agenda
       target: room
+```
+---
+いま使っている表をそのまま図にするときは、`nodes` と `edges` を書き直さず、`graph` に「どの列が何か」を1回だけ書きます。表に行を足せば、図にも増えます。線にしなかった列（下の `price`）は、ノードの中身として残ります。
+
+```toon
+onto:
+  title: 買い物の表から
+  graph:
+    nodes[2]{table,id,type,name}:
+      shops,code,Shop,name
+      foods,code,Food,name
+    edges[2]{table,column,relation,type}:
+      foods,shop,sold_at,Shop
+      foods,nutrient,contains,Nutrient
+  shops[2]{code,name}:
+    s1,駅前の八百屋
+    s2,角の商店
+  foods[3]{code,name,price,shop,nutrient}:
+    f1,りんご,150,s1,ビタミンC
+    f2,みかん,80,s1,ビタミンC
+    f3,牛乳,230,s2,カルシウム
 ```
 :::
 ::::
@@ -11194,7 +11217,7 @@ panel:
 | キーなし（数式） | 式を1行 | |
 | `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
-| `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで） |
+| `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで）、`graph`（`true` で、量のつながりの図を表の下に描く。既定 `false`） |
 | └ `symbols` の1行 | `symbol`・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
 | └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う名前）、`label`、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
@@ -11214,7 +11237,8 @@ panel:
 | └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`（どちらも `#RRGGBB` か `none`）・`strokeWidth`（0〜64 px）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（1〜512 px、既定 28）、`headPlacement`（`tip`・`middle`、既定 `tip`）、`headStyle`（`triangle`・`beginner`、既定 `triangle`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
 | `ffss` | 回路と条件（🪄 4次元ポケットシミュレーションの見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
-| `onto` | `nodes`・`edges` | `title`、`caption`、`focus`（id を1つか、id の並び）、`depth`（0 以上、既定 1）、`direction`（`both`・`in`・`out`、既定 `both`）、`relations`（`depth`・`direction`・`relations` は `focus` と一緒に） |
+| `onto` | `nodes`・`edges`、または `graph` とそこに書いた表 | `title`、`caption`、`focus`（id を1つか、id の並び）、`depth`（0 以上、既定 1）、`direction`（`both`・`in`・`out`、既定 `both`）、`relations`（`depth`・`direction`・`relations` は `focus` と一緒に） |
+| └ `graph` | `nodes`（1行は `table` 表の名前・`id` 主語になる列・`type` 型・`name` 名前の列） | `edges`（1行は `table`・`column` 目的語の列・`relation` 関係・`type` 行き先の型。`nodes` にある型なら表の行へ、ない型なら同じ値を1つのノードにまとめて線を引く） |
 | └ `nodes` の1件 | `id` | `name`、`type` |
 | └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
@@ -12410,6 +12434,21 @@ categories:
   systems: 🧠 情報・流れ
   probability: 🎲 確率・統計
   study: 📚 資格・学習
+graph:
+  type: Topic
+  name: title
+  nodes[3]{table,id,type,name}:
+    params,name,Quantity,label
+    values,name,Quantity,label
+    readings,name,Reading,label
+  edges[7]{table,column,relation,type}:
+    "",category,category,Category
+    "",model,model,Model
+    params,unit,measuredIn,Unit
+    values,unit,measuredIn,Unit
+    readings,unit,measuredIn,Unit
+    values,uses,uses,Quantity
+    values,reads,uses,Reading
 library[56]{case,category,note}:
   heat,physics,熱が広がって縁から逃げる様子を色で見て、冷める速さを式で見積もる
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
@@ -13988,6 +14027,8 @@ args:
 | 💾 | 画面の 💾 から保存する。CSV は図の線の数値、GIF は板の図の動き |
 
 計算は FFSS のシミュレーターを、このページの中の Python で動かしています。入れた数はどこにも送りません。数値はモデルの出力で、実測ではありません。
+
+35題材の条件・式・値は、解説ノートの計算といっしょに知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
 ## 💡 ヒント
 

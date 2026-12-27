@@ -1195,7 +1195,7 @@ def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
         with pytest.raises(ValueError):
             rich_markdown.render_fragment(refused, build_time={})
     handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
-    assert handbook.count("```toon\nonto:") == 8 and "| `onto` |" in handbook
+    assert handbook.count("```toon\nonto:") == 9 and "| `onto` |" in handbook
 
 
 def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -> None:
@@ -1334,10 +1334,10 @@ def test_a_calculation_is_one_toon_part_for_any_manuscript_in_html_and_in_a_term
     assert {"docs/site.md#handbook", "ac-transmission"} <= set(placed)
     studio = rich.app_data(rich.read("docs/site.md#unit-studio"), "unit-studio")["calculation"]
     for value in [studio, *(value for values in placed.values() for value in values)]:
-        assert all(row["ok"] for row in unitcalc.calculate(value)["results"]), value.get("title")
+        assert all(row["ok"] for row in unitcalc.calculate(rich._calculation(value))["results"]), value.get("title")
     # ⚡ the note's hand-written switch says the numbers its table works out (P, R, V are the note's symbols here, not units)
     note, = placed["ac-transmission"]
-    got = [row["shown"] for row in unitcalc.calculate(note)["results"]]
+    got = [row["shown"] for row in unitcalc.calculate(rich._calculation(note))["results"]]
     assert got == ["= 10 A", "= 200 W", "= 800 W", "= 1 A", "= 2 W", "= 998 W", "= 100"]
     assert all(answer.removeprefix("= ") in documents["ac-transmission"].split("calculation:")[0] for answer in got[:6])
     fence = rich.toon_fence("calculation", note)
@@ -1356,6 +1356,65 @@ def test_a_calculation_is_one_toon_part_for_any_manuscript_in_html_and_in_a_term
         assert f"<td><code>{text.replace('>', '&gt;')}</code></td><td>{answer}</td>" in page and re.search(rf"│ {re.escape(text)} +│ {re.escape(answer)} ", terminal), text
     with pytest.raises(ValueError, match="results は 1〜32 行"):      # a table of the wrong shape stops the build with its reason
         rich.render_fragment(rich.toon_fence("calculation", {"results": []}), build_time={})
+
+
+def test_the_tables_the_site_draws_are_its_knowledge_graph_with_nothing_registered_twice():
+    """🕸️ The published graph is read from the ``calculation`` tables and 🪄's topics themselves: each quantity, value, unit and use in it is
+    the manuscript's, the Turtle says the same as the TOON, and a letter two manuscripts share stays two quantities."""
+    from collections import Counter, defaultdict
+    from ontautology_shared._onto import ontology
+    from rdflib import Graph
+    from scripts import pocket_lab, project_pages
+    from scripts.cli_support import rich_markdown as rich, toon
+    published = {path.rpartition(".")[2]: data.decode("utf-8") for path, data in project_pages.knowledge_documents().items()}
+    graph = toon.parse_toon(published["toon"])
+    nodes, edges = {node["id"]: node for node in graph["nodes"]}, defaultdict(set)
+    for edge in graph["edges"]:
+        edges[edge["source"], edge["relation"]].add(edge["target"])
+    # ⚡ the note's rows come back from the graph as they are written (no row of them says it is in a graph)
+    note, = rich.toon_values({key: text for key, _, text in rich.simulation_cases()}["ac-transmission"], "calculation")
+    own = {node["symbol"]: ident for ident, node in nodes.items() if ident.startswith("ac-transmission/") and node.get("symbol")}
+    for row in [*note["symbols"], *(row for row in note["results"] if row["symbol"])]:
+        node = nodes[own[row["symbol"]]]
+        assert (node["name"], node.get("expression")) == (row["label"], row.get("expression")) and edges[node["id"], "measuredIn"] == {"Unit:" + row["unit"]}
+        assert edges[node["id"], "uses"] == {own[name] for name in own if re.search(rf"\b{name}\b", row.get("expression", ""))}
+    # 🪄 each topic with its field, its model and every condition and value in the manuscript's order
+    topics = pocket_lab.topics(rich.read("docs/site.md#simulation"))
+    for topic in topics:
+        spec, ident = topic["spec"], f'simulation/{topic["id"]}'
+        assert nodes[ident]["name"] == topic["title"] and edges[ident, "model"] == ({f'Model:{spec["model"]}'} if "model" in spec else set())
+        for row in (*spec["params"], *spec["values"]):
+            node = nodes[f'{ident}/{row["name"]}']
+            assert node["name"] == row["label"] and node.get("formula") == row.get("formula") and edges[node["id"], "partOf"] == {ident}
+        assert all(edges[f'{ident}/{row["name"]}', "uses"] for row in spec["values"] if re.search(r"[a-z]", re.sub(r"\b(pi|sqrt|exp|ln|log10)\b", "", row["formula"])))
+    assert Counter(node["type"] for node in graph["nodes"])["Topic"] == len(topics)
+    # 🔑 the key comes last: a symbol alone names several quantities, with its manuscript it names one
+    letters = [{"symbol": node.get("symbol") or ident.rpartition("/")[2], "place": ident.rpartition("/")[0]} for ident, node in nodes.items() if node["type"] == "Quantity"]
+    assert ontology.identity(letters, [["symbol"], ["symbol", "place"]])["key"] == ["symbol", "place"]
+    # 🐢 the same statements, read by an RDF library
+    said = ontology.typed_graph(Graph().parse(data=published["ttl"], format="turtle"))
+    order = lambda rows: sorted(repr(sorted((key, value) for key, value in row.items() if value is not None)) for row in rows)
+    assert order(said["nodes"]) == order(graph["nodes"]) and order(said["edges"]) == order(graph["edges"])
+
+
+def test_a_calculation_and_an_onto_table_draw_their_own_graph_on_the_page_and_in_a_terminal():
+    """🕸️ ``graph: true`` draws what leads to what under the table, and ``onto`` reads any table once ``graph`` says what its columns are."""
+    from scripts.cli_support import rich_markdown as rich
+    note, = rich.toon_values({key: text for key, _, text in rich.simulation_cases()}["ac-transmission"], "calculation")
+    assert note["graph"] is True
+    fence, plain = rich.toon_fence("calculation", note), rich.toon_fence("calculation", {key: value for key, value in note.items() if key != "graph"})
+    page, terminal = rich.render_fragment(fence, build_time={}), rich.render_terminal(fence, color=False, width=80)
+    table = rich.render_fragment(plain, build_time={})
+    assert "data-diagram-node" not in table and page.startswith(table.rstrip()[:200]) and terminal.startswith(rich.render_terminal(plain, color=False, width=80).rstrip())
+    assert re.findall(r'data-diagram-node="([^"]+)"', page)[:4] == ["P", "R", "V_1", "V_2"] and "rich-fence-error" not in page
+    assert "送る電力 ↓\nそのままの電圧 ↓\n100 V のときの電流\n   I_1 = 10 A" in terminal
+    with pytest.raises(ValueError, match="graph is true or false"):
+        rich.render_fragment(rich.toon_fence("calculation", {**note, "graph": "yes"}), build_time={})
+    shop = next(value for value in rich.toon_values(rich.preset_documents()["docs/site.md#handbook"], "onto") if "graph" in value)
+    page = rich.render_fragment(rich.toon_fence("onto", shop), build_time={})
+    assert set(re.findall(r'data-diagram-node="([^"]+)"', page)) == {"s1", "s2", "f1", "f2", "f3", "Nutrient:ビタミンC", "Nutrient:カルシウム"}
+    with pytest.raises(ValueError, match="graph names no table called extra"):
+        rich.render_fragment(rich.toon_fence("onto", {**shop, "extra": []}), build_time={})
 
 
 def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():

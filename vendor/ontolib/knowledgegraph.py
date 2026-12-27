@@ -1,11 +1,13 @@
 """Inspect and search directed graphs supplied by callers (Mermaid drawing: ontolib/relation_mermaid.py, DRAgoWing's)."""
 import base64
+import hashlib
+import json
 import math
 import re
 import unicodedata
 from collections import Counter
 
-__all__ = ["text_grams", "vector_index", "search", "pack_vector", "unpack_vector", "numeric_index"]
+__all__ = ["text_grams", "vector_index", "search", "pack_vector", "unpack_vector", "numeric_index", "record_graph", "record_from_graph"]
 
 
 # 🧮 Vectors for a graph's nodes, so a word finds its node: one lexical index (any host, no model) and, when a host has
@@ -154,6 +156,234 @@ def build_graph(nodes, edges, *, schema=None):
             raise ValueError("schema must be a nonempty string")
         graph["schema"] = schema
     return graph
+
+
+def record_graph(value, *, source):
+    """Project a parsed JSON/TOON definition as a reversible, source-scoped graph.
+
+    Source contains a nonempty id and SHA-256 of the author's original bytes.
+    Field names, array positions, scalar types and values are structural facts;
+    this projection infers no domain relation or physical observation. The same
+    parsed value remains suitable for the owning implementation's validator.
+    """
+    if (not isinstance(source, dict) or not isinstance(source.get("id"), str)
+            or not source["id"] or not isinstance(source.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", source["sha256"])):
+        raise ValueError("source needs an id and SHA-256 of the original bytes")
+    # Preserve the entire source reference, but refuse non-JSON metadata.
+    source = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
+    identity = json.dumps([source["id"], source["sha256"]], ensure_ascii=False, separators=(",", ":"))
+    root = "record:" + hashlib.sha256(identity.encode("utf-8")).hexdigest() + "#"
+    nodes, edges, active = [], [], set()
+    types = {dict: "Object", list: "Array", str: "String", int: "Integer",
+             float: "Number", bool: "Boolean", type(None): "Null"}
+
+    def visit(item, pointer, name):
+        kind = types.get(type(item))
+        if kind is None or (type(item) is float and not math.isfinite(item)):
+            raise ValueError("record graph needs a finite JSON value")
+        identifier = root + pointer
+        node = {"id": identifier, "type": kind, "name": name, "pointer": pointer}
+        nodes.append(node)
+        if type(item) not in (dict, list):
+            # TOON can write whole-valued floats such as 6.0 as the integer 6.
+            # Store the finite Number's round-trippable spelling under its explicit type.
+            node["value"] = repr(item) if type(item) is float else item
+            return identifier
+        if id(item) in active:
+            raise ValueError("record graph does not accept cyclic records")
+        active.add(id(item))
+        try:
+            children = item.items() if type(item) is dict else enumerate(item)
+            for position, (key, child) in enumerate(children):
+                if type(item) is dict and type(key) is not str:
+                    raise ValueError("record field names must be strings")
+                escaped = str(key).replace("~", "~0").replace("/", "~1")
+                target = visit(child, pointer + "/" + escaped, str(key))
+                edge = {"source": identifier, "target": target,
+                        "kind": "hasField" if type(item) is dict else "hasItem",
+                        "position": position}
+                if type(item) is dict:
+                    edge["key"] = key
+                edges.append(edge)
+        finally:
+            active.remove(id(item))
+        return identifier
+
+    visit(value, "", "root")
+    result = build_graph(nodes, edges, schema="kg-record-graph/1")
+    model = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return dict(result, root=root, source=source, record_sha256=hashlib.sha256(model.encode("utf-8")).hexdigest())
+
+
+def record_from_graph(graph):
+    """Recover the parsed record from a complete structural projection, not a graph slice.
+
+    Reject dangling, altered, cyclic, ambiguous or incomplete data by validating
+    the graph and comparing the canonical reprojection, including scalar types,
+    field order and source identity. Original bytes remain the author's file.
+    """
+    if not isinstance(graph, dict) or graph.get("schema") != "kg-record-graph/1":
+        raise ValueError("expected kg-record-graph/1")
+    checked = _graph_copy(graph)
+    nodes = {node["id"]: node for node in checked["nodes"]}
+    children = {}
+    for edge in checked["edges"]:
+        if edge["source"] not in nodes or edge["target"] not in nodes:
+            raise ValueError("dangling record graph edge")
+        if type(edge.get("position")) is not int or edge["position"] < 0:
+            raise ValueError("invalid record graph position")
+        children.setdefault(edge["source"], []).append(edge)
+    seen = set()
+
+    def restore(identifier):
+        if identifier not in nodes or identifier in seen:
+            raise ValueError("missing or repeated record graph node")
+        seen.add(identifier)
+        node = nodes[identifier]
+        items = sorted(children.get(identifier, ()), key=lambda edge: edge["position"])
+        if [edge["position"] for edge in items] != list(range(len(items))):
+            raise ValueError("record graph positions must be consecutive")
+        if node.get("type") == "Object":
+            if any(edge.get("kind") != "hasField" or type(edge.get("key")) is not str for edge in items):
+                raise ValueError("invalid record object edge")
+            if len({edge["key"] for edge in items}) != len(items):
+                raise ValueError("duplicate record field")
+            return {edge["key"]: restore(edge["target"]) for edge in items}
+        if node.get("type") == "Array":
+            if any(edge.get("kind") != "hasItem" for edge in items):
+                raise ValueError("invalid record array edge")
+            return [restore(edge["target"]) for edge in items]
+        if items or "value" not in node:
+            raise ValueError("invalid record scalar node")
+        if node.get("type") == "Number":
+            try:
+                if not isinstance(node["value"], str):
+                    raise ValueError("record Number needs its exact spelling")
+                value = float(node["value"])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("invalid record Number") from exc
+            if not math.isfinite(value) or repr(value) != node["value"]:
+                raise ValueError("record Number is not canonical and finite")
+            return value
+        return node["value"]
+
+    if not isinstance(checked.get("root"), str):
+        raise ValueError("record graph requires a root id")
+    value = restore(checked["root"])
+    rebuilt = record_graph(value, source=checked.get("source"))
+    canonical = lambda obj: json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False)
+    if seen != set(nodes) or canonical(rebuilt) != canonical(checked):
+        raise ValueError("record graph is incomplete or differs from the canonical projection")
+    return value
+
+
+def table_graph(data, shape=None, *, scope=""):
+    """🗂️ Read a definition's own tables as a graph, so its facts are written once and never again for the graph.
+
+    ``shape`` (default: the definition's own ``graph`` entry) says, once per kind of definition, what its columns are::
+
+        graph:
+          type: Calculation
+          name: title
+          nodes[2]{table,id,type,name}:
+            symbols,symbol,Quantity,label
+            results,symbol,Quantity,label
+          edges[3]{table,column,relation,type}:
+            results,uses,uses,Quantity
+            symbols,unit,unit,Unit
+            results,unit,unit,Unit
+
+    ``nodes``: each row of ``table`` is a node; ``id`` and ``name`` are its columns and ``type`` is the type itself (left empty, the
+    row's own ``type`` column). ``edges``: a cell of ``column`` (one value or a list) points from its row to a ``type`` that ``nodes``
+    lists, by that row's id, or to any other type, by the value itself: that node is made once and shared. An empty ``table`` is the
+    definition's own top level. With ``type``, the definition is a node too and each row is ``partOf`` it. A table is a list of rows,
+    or a mapping whose keys are the column ``key`` (and a plain value the column ``value``). Every other plain cell stays an attribute
+    under its column's name; an empty cell is one that was not written, and nested parts are left to the definition.
+
+    🔑 A row's id is a handle: ``scope/`` and the cell, or the table and row number when the cell is empty. The same symbol in two
+    definitions stays two nodes; whether they are one is settled last, by ``ontology.identity``. ``record_graph`` is the other reading:
+    every field in its place, reversible, and without a word about what the columns mean.
+    """
+    shape = data.get("graph") if shape is None else shape
+    if (not isinstance(shape, dict) or set(shape) - {"type", "name", "nodes", "edges"} or not (shape.get("type") or shape.get("nodes"))):
+        raise ValueError("a table graph's shape takes nodes, edges, and type and name for the definition itself")
+    places, pointers = shape.get("nodes") or [], shape.get("edges") or []
+    for rows, columns, needed in ((places, "table id type name", {"table", "id"}), (pointers, "table column relation type", {"column", "relation", "type"})):
+        if any(not isinstance(row, dict) or set(row) - set(columns.split()) or any(not row.get(key) for key in needed) for row in rows):
+            raise ValueError(f"a row of a table graph's shape takes {columns} and needs {', '.join(sorted(needed))}")
+    tables = {row["table"] for row in places} | ({""} if shape.get("type") else set())
+    if stray := {row.get("table") or "" for row in pointers} - tables:
+        raise ValueError(f"edges leave from a table that is no node: {', '.join(sorted(stray)) or 'the definition itself'}")
+    blank = lambda cell: cell is None or cell == "" or cell == []
+    plain = lambda cell: not isinstance(cell, dict) and not (isinstance(cell, list) and any(isinstance(item, (dict, list)) for item in cell))
+    prefix = f"{scope}/" if scope else ""
+    nodes, edges, written, known = [], [], {}, {}
+
+    def rows_of(table):
+        rows = data.get(table) or []
+        if isinstance(rows, dict):
+            rows = [{"key": key, **(row if isinstance(row, dict) else {"value": row})} for key, row in rows.items()]
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise ValueError(f"{table} is not a table of rows")
+        return rows
+
+    def add(identity, row, table, kind, column, name, handle=None):
+        pointing = [edge for edge in pointers if (edge.get("table") or "") == table]
+        node = {"id": identity, "type": kind, **({"name": str(row[name])} if name and not blank(row.get(name)) else {})}
+        for key, cell in row.items():
+            if blank(cell) or not plain(cell) or key in (name, *(edge["column"] for edge in pointing)) or key == column in ("id", "name"):
+                continue   # said already: as the node's name, by an edge or in its id
+            if key in ("id", "name") or key == "type" and cell != kind:
+                raise ValueError(f"{table or 'the definition'}: the column {key} needs its place in the shape")
+            node[key] = cell
+        if identity in written:
+            raise ValueError(f"{identity} is listed twice")
+        nodes.append(node)
+        if handle is not None:
+            known.setdefault(kind, {})[handle] = identity
+        written[identity] = (row, table, pointing)
+
+    record = None
+    if shape.get("type"):
+        record = scope or str(data.get("id") or shape["type"])
+        add(record, data, "", shape["type"], "id", shape.get("name"))
+    for place in places:
+        for number, row in enumerate(rows_of(place["table"]), 1):
+            kind, cell = place.get("type") or row.get("type"), row.get(place["id"])
+            if not isinstance(kind, str) or not kind:
+                raise ValueError(f"{place['table']} row {number} has no type")
+            empty = blank(cell)
+            identity = prefix + (f"{place['table']}-{number}" if empty else str(cell))
+            add(identity, row, place["table"], kind, place["id"], place.get("name"), None if empty else str(cell))
+            if record is not None:
+                edges.append({"source": identity, "relation": "partOf", "target": record})
+    local, shared = {place.get("type") for place in places} | set(known), {}
+    for identity, (row, table, pointing) in written.items():
+        for edge in pointing:
+            cell, kind = row.get(edge["column"]), edge["type"]
+            if not plain(cell):
+                raise ValueError(f"{table} {edge['column']} points with plain values")
+            for value in () if blank(cell) else cell if isinstance(cell, list) else [cell]:
+                target = known.get(kind, {}).get(str(value))
+                if target is None and kind in local:
+                    raise ValueError(f"{identity} {edge['relation']} {value}: no {kind} has that id")
+                if target is None:
+                    target = f"{kind}:{value}"
+                    shared.setdefault(target, {"id": target, "type": kind, "name": str(value)})
+                edges.append({"source": identity, "relation": edge["relation"], "target": target})
+    return build_graph([*nodes, *shared.values()], edges)
+
+
+def join_graphs(graphs):
+    """🧩 Several graphs as one: a node they share is kept once and must say the same everywhere. Nothing is matched by name."""
+    nodes, edges = {}, []
+    for graph in graphs:
+        for node in graph["nodes"]:
+            if nodes.setdefault(node["id"], node) != node:
+                raise ValueError(f"{node['id']} differs between the graphs")
+        edges.extend(graph["edges"])
+    return build_graph(list(nodes.values()), edges)
 
 
 def concept_view(graph):
@@ -412,4 +642,4 @@ def perturb_graph(graph, *, mode="remove-edge", edge_index=0):
     return data
 
 
-__all__ += ["build_graph", "concept_view", "concept_memberships", "slice_graph", "mask_graph", "rotate_graph", "perturb_graph"]
+__all__ += ["build_graph", "table_graph", "join_graphs", "concept_view", "concept_memberships", "slice_graph", "mask_graph", "rotate_graph", "perturb_graph"]

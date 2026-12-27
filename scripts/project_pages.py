@@ -2407,6 +2407,25 @@ def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
     return documents
 
 
+def knowledge_documents() -> dict[str, bytes]:
+    """🕸️ Every calculation the site publishes as one graph, TOON and 🐢 Turtle: the notes' and 📐's ``calculation`` tables (Aoi works them
+    out) and 🪄's topics, each read from the tables it is drawn from (ONTO's ``table_graph``). Nothing is written for the graph, and the
+    same symbol in two manuscripts stays two quantities."""
+    from ontautology_shared._onto.ontology import turtle
+    from scripts import pocket_lab
+    from scripts.cli_support import rich_markdown as rich
+
+    placed = rich.preset_documents() | {key: text for key, _, text in rich.simulation_cases()}
+    found = {name: rich.toon_values(text, 'calculation') for name, text in placed.items()}
+    found['unit-studio'] = [rich.app_data(rich.read('docs/site.md#unit-studio'), 'unit-studio')['calculation']]
+    graphs = rich._onto_graphs()
+    parts = [rich.calculation_graph(value, rich.page_key(name) + (f'/{index}' if len(values) > 1 else ''))
+             for name, values in found.items() for index, value in enumerate(values, 1)]
+    parts += [graphs.table_graph(record, scope=f'simulation/{name}') for name, record in pocket_lab.definitions().items()]
+    graph = graphs.join_graphs(parts)
+    return {'docs/knowledge-graph.toon': toon.dump_toon(graph).encode('utf-8'), 'docs/knowledge-graph.ttl': turtle(graph).encode('utf-8')}
+
+
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL / TOON paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
@@ -3154,7 +3173,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
-    return {**result, **pages, **{path: data for path, data in guide_documents(root).items() if path.endswith(".toon")}}
+    return {**result, **pages, **{path: data for path, data in guide_documents(root).items() if path.endswith(".toon")}, **knowledge_documents()}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
