@@ -14551,7 +14551,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。ソートはブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `pyramid_sort_wave_ffss.run_experiment()`（280本・seed 42）が並べ替えの途中経過（チェックポイント）を記録し、画面はそれを再生する。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pyramid_sort_wave.pyramid_sort_wave_html()` が組み立て、このサイトは両方を置くだけで、ソートの実装を持たない。
+280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。ソートはブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)（280本・乱数シード 42）が並べ替えの途中経過（チェックポイント）を記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ソートの実装を持たない。
 
 ```toon
 app: pyramid-sort-wave
@@ -14650,7 +14650,7 @@ hints[2]{target,title,text}:
 
 # 🧱 テトリス風盤面
 
-記録したミノが1行ずつ落ち、固定し、そろった行が消える。最後まで進むと、同じ記録を最初から繰り返す。盤面の規則はブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `tetris_board_ffss.record_playback()` が落下・固定・消去のコマを記録し、画面はそれを再生する。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.tetris_board.tetris_board_html()` が組み立て、このサイトは両方を置くだけで、ミノや消去の実装を持たない。
+記録したミノが1行ずつ落ち、固定し、そろった行が消える。最後まで進むと、同じ記録を最初から繰り返す。盤面の規則はブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) が落下・固定・消去のコマを記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ミノや消去の実装を持たない。
 
 ```toon
 app: tetris-board
@@ -14688,7 +14688,7 @@ hints[2]{target,title,text}:
 
 # ✏️ バーチャル・マジックスケッチ
 
-左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.etch_sketch_ui.etch_sketch_html()` が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
+左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
 
 ```toon
 app: etch-sketch
