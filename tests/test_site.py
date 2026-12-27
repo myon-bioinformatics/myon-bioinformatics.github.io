@@ -2775,10 +2775,14 @@ const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = valu
   status(value, progress) { status.textContent = value; status.progress = progress; },
   warm(offer) { this.offer = offer; }, bubble(role, payload) { this.lastBubble = payload.text; }};   // 🔥 offered, never taken here
 const choice = Object.assign(new EventTarget(), {value:"ask"}), examples = Object.assign(new EventTarget(), {replaceChildren(){}}),
-  detail = {}, insert = new EventTarget(), privacy = {}, autoWarmSwitch = Object.assign(new EventTarget(), {checked:false,nextElementSibling:{}});
+  detail = {}, insert = new EventTarget(), privacy = {};
+// 🔘 the header's switch "warm": what the page says is in effect (ui-chrome-switch), a press as the header sends it, 🔔 what it is told
+const heard = {}, told = [], bell = [];
+const autoWarmSwitch = {get checked() { return told.at(-1) === "on"; },
+  press(value) { heard["ui-chrome-action"]({detail: {key: "warm", value}}); }};
 const picker = {querySelector: selector => ({"#chat-command-choice":choice,"#chat-command-example":examples,
   "[data-chat-command-detail]":detail,"[data-chat-command-insert]":insert,
-  "#chat-auto-warm":autoWarmSwitch,"[data-chat-model-privacy]":privacy})[selector]};
+  "[data-chat-model-privacy]":privacy})[selector]};
 globalThis.Option = class {constructor(text,value){this.text=text;this.value=value}};
 const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input :
   selector === "[data-chat-command-picker]" ? picker : status,
@@ -2788,7 +2792,10 @@ globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
 const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model", lite: "lite"}, nli: "vendor/pswb/js/nli-judge.js", sources: "chat/sources.json", index: "../media/chat/index.json", commands: {ask:{args:"TEXT", does:"ask", examples:["/ask x"]}}, base: "../media/chat/"};
 globalThis.document = {
-  documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
+  documentElement: {dataset: {}}, addEventListener(type, listener) { heard[type] = listener; }, querySelectorAll: () => [], getElementById: () => null,
+  createElement: () => ({dataset: {}}),
+  dispatchEvent(event) { if (event.type === "ui-chrome-switch" && event.detail.key === "warm") told.push(event.detail.value);
+    if (event.type === "ui-operation") bell.push([event.detail.id, event.detail.dataset.uiOperation, event.detail.dataset.uiOperationEn, event.detail.dataset.uiOperationState]); },
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
 };
 const settled = () => new Promise(resolve => setImmediate(resolve));
@@ -2799,16 +2806,15 @@ assert.match(privacy.textContent, /推論サーバーへ送信しません/);
 let confirms = 0;
 globalThis.confirm = () => { confirms++; return false; };
 chat.busy = true;
-autoWarmSwitch.checked = true;
-autoWarmSwitch.dispatchEvent(new Event("change"));
+autoWarmSwitch.press("on");
 assert.equal(autoWarmSwitch.checked, false);
 assert.equal(confirms, 0);
 assert.match(chat.lastBubble, /処理中はモデルの自動準備を開始できません/);
 chat.busy = false;
-autoWarmSwitch.checked = true;
-autoWarmSwitch.dispatchEvent(new Event("change"));
+autoWarmSwitch.press("on");
 assert.equal(confirms, 1); // idle retries the actual consent, not a latched autoStarted flag
 assert.equal(autoWarmSwitch.checked, false);
+assert.deepEqual(bell, []); // nothing was started, so 🔔 was told nothing
 assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
 assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
 assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);
@@ -5911,7 +5917,7 @@ def test_a_tool_page_board_reads_its_card():
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
-    assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}] and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
+    assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
     rich = _front()._rich_markdown()
     assert rich.UNIT_SI_SWITCH_CSS == ':root[data-ui-off~="si"] .md-unit-si{display:none}'
     converted = rich.render_fragment("時速 60 km/h", build_time={})

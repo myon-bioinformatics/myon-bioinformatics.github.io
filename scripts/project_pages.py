@@ -247,6 +247,7 @@ def oss_doors(*outputs: str) -> tuple[dict, ...]:
     return tuple({'label': f"📜 {row['name'].rpartition('/')[2]}"[:40], 'href': row['href']} for row in oss(*names))   # 🐙 the name and its GitHub page
 
 
+WARM_SWITCH = '先に温める'       # the header's 🔘 switch for 💬's models; 🔔 says how the warm-up stands
 SI_SWITCH = 'SI 基本単位での値'   # the header's 🔘 switch, as docs/site.md's words say it in 🌐's languages
 
 
@@ -264,7 +265,8 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [_front_module().about()],
-            'settings': [{'label': '🧭 ' + SI_SWITCH, 'key': 'si', 'on': True}],                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
+            'settings': [{'label': '🧭 ' + SI_SWITCH, 'key': 'si', 'on': True},
+                         {'label': '🔥 ' + WARM_SWITCH, 'key': 'warm', 'on': False}],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}, **({'doors': list(oss)} if oss else {})}
 
 
@@ -1876,9 +1878,16 @@ const offerText = {ja:offer.ja+(frugal?slow.ja:""), en:offer.en+(frugal?slow.en:
 const warmKey = "portfolio-warm-v1:"+JSON.stringify([uncertain?"lite":dual?"full":"judge",cfg.runtime.wllama,uncertain?liteUrl:normalRuntime.model,new URL(cfg.nli,location.href).pathname]);
 const readWarm = () => {try{return localStorage.getItem(warmKey)}catch{return null}};
 const saveWarm = state => {try{if(state)localStorage.setItem(warmKey,state);else localStorage.removeItem(warmKey)}catch{}};
-const autoWarmSwitch = picker.querySelector("#chat-auto-warm");
+// 🔘 🔥 先に温める is a switch under the header's 🔘 button (the site's row "warm"): this page says what is in effect
+// (ui-chrome-switch: consent and a finished first load decide it, not the press alone) and hears a press (ui-chrome-action).
+let warmOn = false;
+const autoWarmSwitch = {get checked(){return warmOn}, set checked(on){warmOn = !!on;
+  document.dispatchEvent(new CustomEvent("ui-chrome-switch",{detail:{key:"warm",value:warmOn?"on":"off"}}))}};
+// 🔔 The bell says how the warm-up stands (doing, done, failed): one fixed label, no model name or address.
+const warmOperation = Object.assign(document.createElement("span"),{id:"chat-warm-operation"});
+const tellWarm = state => {Object.assign(warmOperation.dataset,{uiOperation:"🔥 先に温める",uiOperationEn:"🔥 Warm up ahead",uiOperationState:state});
+  document.dispatchEvent(new CustomEvent("ui-operation",{detail:warmOperation}))};
 const refreshWarmLabels = () => {
-  autoWarmSwitch.nextElementSibling.textContent = say("script_warm_switch");
   picker.querySelector("[data-chat-model-privacy]").textContent = say("script_warm_privacy");
 };
 refreshWarmLabels(); document.addEventListener("ui-lang", refreshWarmLabels);
@@ -1897,6 +1906,7 @@ async function runWarm(){
     judgeWarming = true;
     autoWarmSwitch.checked = true;
     saveWarm("pending");
+    tellWarm("doing");
     let succeeded = false;
     const epoch = generation, trial = uncertain && unknownMemory();
     const live = () => epoch === generation;
@@ -1931,6 +1941,7 @@ async function runWarm(){
     } finally {
       judgeWarming = false;
       if (!live()) return; // a crashed/interrupted first load leaves "pending" rather than auto-reloading
+      tellWarm(succeeded ? "done" : "failed");
       if (succeeded && autoWarmSwitch.checked) saveWarm("ready");
       else {saveWarm(""); autoWarmSwitch.checked = false;}
     }
@@ -1945,7 +1956,9 @@ const autoWarm = () => {
 if (!autoWarmAllowed()) chat.warm({ask:offerText,
   ...(uncertain ? {yes: {ja:"🔥 両方温める", en:"🔥 Warm both"}} : {}),
   run:runWarm});
-autoWarmSwitch.addEventListener("change",()=>{
+document.addEventListener("ui-chrome-action",event=>{
+  if (event.detail?.key !== "warm") return;
+  warmOn = event.detail.value === "on";
   if (!autoWarmSwitch.checked) {saveWarm("");return;}
   if (warmBusy()) {deferWarm();return;}
   if (!globalThis.confirm(offerText[lang()==="ja"?"ja":"en"])) {autoWarmSwitch.checked=false;saveWarm("");return;}
@@ -2199,7 +2212,6 @@ def chat_command_options(ui) -> str:
             + '<p class="ui-muted" data-chat-command-detail></p>'
             + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
             + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button>'
-            + ui.switch_html(words["script_warm_switch"], id="chat-auto-warm")
             + f'<p class="ui-muted" data-chat-model-privacy>{html.escape(words["script_warm_privacy"])}</p></details>')
 
 
