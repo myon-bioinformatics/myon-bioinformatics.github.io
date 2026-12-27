@@ -206,7 +206,7 @@ tools[19]{id,in,title,text,text_en,from}:
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。,"Exact arithmetic with units, dimension checks, and the units SSIS and FFSS use.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original.",MAKIMONO PySaiyanWeBoo
-  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations.",PySaiyanWeBoo
+  maps,"",📍 地図・座標生成工房,2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。,"Draw a north-up reference line between two coordinates with bearings and optional known landmarks.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
@@ -226,7 +226,7 @@ names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
   unit-studio,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
   model-studio,3D studio,Atelier 3D,Taller 3D,Estúdio 3D,استوديو ثلاثي الأبعاد,3D 工坊,3D-студия,Studio 3D,3D-Werkstatt,Studio ya 3D
-  maps,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
+  maps,Map & coordinate studio,Atelier carte et coordonnées,Taller de mapas y coordenadas,Estúdio de mapas e coordenadas,ورشة الخرائط والإحداثيات,地图与坐标工坊,Мастерская карт и координат,Studio peta dan koordinat,Karten- und Koordinatenwerkstatt,Studio ya ramani na kuratibu
   worlds,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   chat,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   motion,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
@@ -5882,7 +5882,7 @@ checklist:
 動く道具の原稿は、こう書きます（📍 地図の例）。
 
 ````markdown
-# 📍 地図URL・座標ピン留め
+# 📍 地図・座標生成工房
 
 実在の緯度・経度から地図の URL を作ります。
 
@@ -5981,9 +5981,9 @@ hints[4]{target,title,text}:
 
 ---
 
-# 📍 地図URL・座標ピン留め
+# 📍 地図・座標生成工房
 
-緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留めします。
+始点と終点を選び、北が上の見取図で直線距離・方角を確かめます。直線表示では位置情報へのアクセス、位置の共有や道路の経路案内は行いません。
 
 ```toon
 app: maps
@@ -6053,25 +6053,63 @@ places[8]{id,label,lat,lon}:
   kyoto-station,京都駅,34.985849,135.758767
   osaka-station,大阪駅,34.702485,135.495951
   hakata-station,博多駅,33.589728,130.420727
-tokyo: この地点の地図URL・座標ピン留め
+route:
+  title: 🧭 直線と方角
+  lead: 地点名候補を選ぶか、緯度・経度または地図URLを入力します。現在地は取得しません。
+  start: 始点
+  end: 終点
+  observer: 周囲の既知地点から見る（任意）
+  landmarks: 目印候補
+  clear: クリア
+  swap: 始点と終点を入れ替える
+  show: 表示
+  corridor: 直線の周囲を検索
+  none: 目印なし
+  no_catalog: 公開地点の原本がありません。
+  no_match: この範囲内に原本の目印候補はありません。
+  source: サイト原稿の代表地点とパラレル東京の駅の近似座標のみ。全公共施設を網羅する検索ではありません。
+  no_point: 代表地点名か緯度・経度を入力してください。外部の地名検索は行いません。
+  ambiguous: 同じ文字を含む地点が複数あります。候補から正確な地点名を選びます。
+  degenerate: 同一点・対蹠点・極点を含む組合せでは方角を定められません。
+  forward: 始点→終点
+  reverse: 終点→始点
+  to_end: 既知地点→終点
+  from_end: 終点→既知地点
+  offset: 直線からのずれ
+  left: 左側
+  right: 右側
+  on: 直線上
+  before: 始点より前の延長上
+  after: 終点より先の延長上
+  between: 始点と終点の間
+  unknown: 方角未定義
+  legend: 北が上の見取図。Aは始点、Bは終点、Cは選んだ既知地点、数字は目印候補です。
+  notice: 地球を球とみなす大円の距離・真北基準の初期方位です。道路や交差点、障害物、施設への立入りは調べず、歩行・運転の経路案内ではありません。
+  choose: 目印を既知地点として選ぶ
+  north: 北
+  directions: "北,北東,東,南東,南,南西,西,北西"
+  legacy: 座標の詳細・ピン留め・外部地図（任意）
+tokyo: この地点の地図・座標生成工房
 ```
 
-代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。範囲 URL は地図に見せる広さの指定で、地図の上に円や四角を描くものではありません。🗼 パラレル東京の各地点からも、その場所の座標でこの地図を開けます。
+代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。直線の周囲から既存の駅などを最大3件、近い順に選び、始点からの順序で表示します。該当しなければ無理に表示しません。観測点を手で入力するか目印から選べば、終点への方角・終点からの逆方角・直線からの左右のずれが分かります。位置情報や地図タイルの通信はありません。🗼 パラレル東京の各地点からも、その場所を始点にできます。従来の座標形式・ピン留め、外部地図のリンクは任意の折りたたみに分離しています。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
 | ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
-| 📍 地点 | 緯度・経度・地点名を打つ。よく使う地点は代表地点のプルダウンから選ぶ |
+| 🧭 始点・終点 | 地点候補・緯度経度の2地点から方角と直線距離を表示し、入れ替えもできる |
+| 目印・既知地点 | 直線の周囲を原本の範囲内で探す。任意の既知地点から終点への方角と直線からのずれを確認する |
+| 📍 座標の詳細 | 折りたたみを開いて地点の各形式、範囲・ピン留めを使う |
 | 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
 | URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
 | 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
-| 📤 共有 | サイドの ⋯ に地点リンク、Google・Apple の URL、共有テキスト、地点の共有が並ぶ |
+| 📤 共有・外部地図 | 座標の詳細を開いたときだけ従来の任意操作が使える |
 
-### 地点から共有する
+### 座標の詳細を使う（任意）
 
-上から順に進めます。› の行は、押すとその欄へ移ります。
+座標の詳細を開いて上から順に進めます。› の行は、押すとその欄へ移ります。
 
 ```toon
 blocks[1]:

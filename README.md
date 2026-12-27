@@ -115,7 +115,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
 | 📐 単位付き算出工房 | 単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#unit-studio) |
 | 🧊 3D工房 | 頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#model-studio) |
-| 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
+| 📍 地図・座標生成工房 | 2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
@@ -474,9 +474,9 @@ uv run --locked --only-group browser python tests/world_browser.py -v           
 
 📖 [教室・土地・実在の場所](docs/world-classroom.md) · [動き](docs/world-motion.md) · [共有掲示板](docs/world-shared-board.md)。PySaiyanWeBoo から移しました（同じページを描きます）。
 
-### 📍 地図URL・座標ピン留め
+### 📍 地図・座標生成工房
 
-🧰 Tools → **📍 地図URL・座標ピン留め** (`tools/#maps`) で、緯度・経度からApple MapsとGoogle MapsのURLを生成できます。地図URLからの座標入力、端末内のピン保存・解除、地点リンクのコピー、端末の共有メニューに対応します。共有先は保存操作なしで同じ座標を開けます。ピンはブラウザごとの保存で、端末間では同期しません。保存やコピーが許可されていない場合は画面に表示します。
+🧰 Tools → **📍 地図・座標生成工房** (`tools/#maps`) では既知の2地点を手で選び、北が上の直線見取図・距離・方角を表示します。原稿の代表地点とパラレル東京の駅から直線周辺の目印を最大3件表示し、選んだ既知地点から終点の方角と左右のずれを確かめられます。直線参考図であり道路経路・現位置取得・位置共有はありません。従来の地図URL、端末内ピン保存、共有は任意の折りたたみで保持します。
 
 ![📍 地図ツール: 神田を選んで 350 m の範囲を作り、📌 ピン留めは読み直しても残り、🗼 パラレル東京の対応地点と行き来する（Chromium 392×872）](docs/evidence/maps.gif)
 

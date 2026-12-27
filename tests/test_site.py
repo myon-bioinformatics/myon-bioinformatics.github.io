@@ -1870,7 +1870,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len(hrefs) == len(set(hrefs)) and hrefs == [card["links"][0][1] for card in front.PORTAL]
     cards = front.tool_consoles(frozenset({"tools/motion", "tools/molecule", "tools/maps", "motion", "tools/no-such-tool"}))
     assert sum("src" in console for console in cards) == 3
-    assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
+    assert {"title": "地図・座標生成工房", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
     consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 one console, including the world sample
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
     assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
@@ -2418,11 +2418,11 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.wait_for_selector('#door[data-door_ready]')
                     foot, select = page.locator('.ui-door-foot').bounding_box(), page.locator('.ui-door-foot [data-door-select]')
                     assert (foot['x'], foot['width'], round(foot['y'] + foot['height'])) == (0, width, height) and foot['height'] <= 64, foot
-                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '📍 地図URL・座標ピン留め'
+                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '📍 地図・座標生成工房'
                     visible = page.evaluate("[...document.querySelectorAll('.ui-door-foot .ui-door *')].filter(e => e.offsetParent && e.tagName !== 'OPTION' && e.getBoundingClientRect().width > 1).map(e => e.tagName)")
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
-                    assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
+                    assert page.evaluate(rows)[:2] == [['📍📍 地図・座標生成工房', '#maps'], ['🧭 直線と方角', '#maps-part-1']]   # ☰ the open tool, then its sections
                     names = page.evaluate(whole)
                     assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
                     assert '🪐 仮想・拡張エリア' in names['rows'] and not any('パラレル東京' in row for row in names['rows'])

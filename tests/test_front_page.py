@@ -4827,7 +4827,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(page.locator("html")).to_have_attribute("lang", "ja")
                 expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
                 expect(page.locator("#intro")).to_have_count(0)
-                expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図URL・座標ピン留め")
+                expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図・座標生成工房")
                 expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("すべて")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
