@@ -283,7 +283,7 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
     lab, specs = _estimates()
     rng = random.Random()
     # 📏 how far each topic's own ``check`` may be from 0, for any conditions its sliders reach
-    exact = {"decay-chain": 1e-5, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
+    exact = {"decay-chain": 1e-6, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
              "planet-temperature": .5, "altitude": 1e-6, "titration": 1e-9, "queue": 1e-9, "resonance": 1e-3, "rocket": 6}
     for topic, limit in exact.items():
         for _ in range(4):
@@ -319,6 +319,46 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
         given["f2"] = given["f1"] + rng.randint(3, 20)
         names, run = lab.worked(specs["beat"], given)
         assert run.results["counted_hz"] == pytest.approx(names["fb"], abs=1.1), given
+
+
+def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() -> None:
+    """The actual pinned FFSS model agrees with the independent closed form at every displayed sample."""
+    import math
+    from itertools import product
+
+    lab, specs = _estimates()
+    spec = specs["decay-chain"]
+    assert spec["args"]["sample_count"] == 241
+    # Include the previously failing conditions, fast/slow corners, the equal-rate limit, and interior values.
+    cases = set(product((1, 2, 6, 48, 66, 100), (.5, 1, 3, 6, 47.5, 48), (12, 96, 180, 240)))
+    cases.update((half, half, 240) for half in (1, 2, 6, 24, 48))
+    cases.add((1, 3, 180))
+    for ta, tb, end in sorted(cases):
+        names, run = lab.worked(spec, {"T_A": ta, "T_B": tb, "t_end": end})
+        ka, kb = math.log(2) / ta, math.log(2) / tb
+        assert len(run.rows) == 241 and run.rows[0]["t"] == 0
+        for i, row in enumerate(run.rows):
+            t = row["t"]
+            assert t == pytest.approx(i * end / 240, abs=1e-10)
+            a = 100 * math.exp(-ka * t)
+            if ka == kb:
+                b = 100 * ka * t * math.exp(-ka * t)
+            else:
+                # Use a stable form anchored at the slower decay; expm1 avoids near-equal cancellation.
+                b = 100 * ka * math.exp(-min(ka, kb) * t) * (-math.expm1(-abs(kb-ka)*t)) / abs(kb-ka)
+            c = 100 - a - b
+            assert all(abs(row[key] - expected) <= 1e-6 for key, expected in zip(("a", "b", "c"), (a, b, c))), (ta, tb, end, i, row)
+            assert sum(row[key] for key in ("a", "b", "c")) == pytest.approx(100, rel=0, abs=1e-8)
+        if ka != kb:
+            assert lab.number(spec["check"]["formula"], names, run) <= 1e-6, (ta, tb, end)
+
+    # A figure and CSV actually use the same 241 observations, not all integration steps.
+    given = {"T_A": 1, "T_B": .5, "t_end": 240}
+    answer = lab.evaluate(spec, given)
+    figure, = answer["figures"]
+    traces = figure["figure"]["data"]
+    assert len(traces) == 3 and all(len(trace["x"]) == len(trace["y"]) == 241 for trace in traces)
+    assert len(lab.csv_text(spec, given).splitlines()) == 242
 
 
 def test_the_workshops_models_no_longer_change_when_their_steps_are_halved() -> None:
