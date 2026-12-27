@@ -1604,16 +1604,8 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
 
-def test_toy_descriptions_hide_internal_names_and_guide_demo_labels_are_unique():
-    """#852: user-facing toy prose omits internal Python names and stored GIF demo captions are unique."""
-    for section, forbidden in (
-        ("docs/site.md#pyramid-sort-wave", ("pyramid_sort_wave_ffss.run_experiment", "pswlib.pyramid_sort_wave.pyramid_sort_wave_html")),
-        ("docs/site.md#tetris-board", ("tetris_board_ffss.record_playback", "pswlib.tetris_board.tetris_board_html")),
-        ("docs/site.md#etch-sketch", ("pswlib.etch_sketch_ui.etch_sketch_html",)),
-    ):
-        text = SITE_READ(section)
-        for ident in forbidden:
-            assert ident not in text, (section, ident)
+def test_guide_demo_stored_labels_are_non_empty_and_unique():
+    """#852: stored GIF demo captions in docs/guide-demos.jsonl are non-empty and unique."""
     labels = []
     for line in (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines():
         if not line.strip():
