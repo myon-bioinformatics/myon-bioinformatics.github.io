@@ -31,13 +31,11 @@ def test_the_simulation_library_notes_keep_their_titles_as_h2():
     assert "<h1" not in library and library.count("<h2") >= len(RICH.simulation_entries())
 
 
-def test_the_footnote_styles_survive_an_upstream_spacing_change_and_a_sheet_without_them():
+def test_the_footnote_styles_come_directly_from_markdown_footnote_stylesheet():
     fragment = RICH.render_fragment("脚注つき[^1]\n\n[^1]: 補足\n", build_time={})
-    today = RICH.notation_css(fragment, md)
-    assert today.startswith(".footnotes {")
-    spaced = SimpleNamespace(default_stylesheet=lambda: md.default_stylesheet().replace(".footnotes {", ".footnotes{"))
-    assert RICH.notation_css(fragment, spaced).startswith(".footnotes{")
-    assert RICH.notation_css(fragment, SimpleNamespace(default_stylesheet=lambda: "body {}")) == RICH.FOOTNOTE_THEME_CSS
+    assert RICH.notation_css(fragment, md) == md.footnote_stylesheet() + RICH.FOOTNOTE_THEME_CSS
+    custom = SimpleNamespace(footnote_stylesheet=lambda: ".footnotes{color:inherit}")
+    assert RICH.notation_css(fragment, custom) == ".footnotes{color:inherit}" + RICH.FOOTNOTE_THEME_CSS
 
 
 def test_a_saved_text_file_is_named_as_a_file_name_any_system_takes():

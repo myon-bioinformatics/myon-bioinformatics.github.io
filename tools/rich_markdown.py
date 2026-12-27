@@ -192,7 +192,6 @@ body{margin:0;padding:1rem}
 # Alerts and footnotes are drawn by markdown; its stylesheet is added only when the drawn HTML has them, so a document without
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
-FOOTNOTE_RULE = re.compile(r"\.footnotes\s*\{")
 SPAN_MARK = ' class="md-'  # 🖍️ a span ([文]{赤}) or a unit, in a sentence or in a formula: Markdown's stylesheet has its colors
 FIGURE_MARK = "<figure><im"  # a figure that opens with its image: the image_figures / captions markup
 ALERT_THEME_CSS = (
@@ -242,10 +241,7 @@ def notation_css(fragment, markdown, typed=False):
     if 'class="markdown-cards' in fragment:   # ▦ :::cards — a row of cards to swap sideways
         css += markdown.cards_stylesheet()
     if FOOTNOTE_MARK in fragment:
-        footnotes = markdown.default_stylesheet()
-        # 🦶 from the footnote rules on, however the upstream sheet spaces ``.footnotes {``; a sheet without them adds none
-        start = FOOTNOTE_RULE.search(footnotes)
-        css += (footnotes[start.start():] if start else "") + FOOTNOTE_THEME_CSS
+        css += markdown.footnote_stylesheet() + FOOTNOTE_THEME_CSS
     if typed or SPAN_MARK in fragment:
         css += markdown.span_stylesheet()
     if typed or 'class="md-unit-si"' in fragment:
