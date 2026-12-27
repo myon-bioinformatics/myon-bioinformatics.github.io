@@ -1469,6 +1469,11 @@ def _colorbar_title(title):
     return title.strip()
 
 
+def _axis_title_text(layout, key):
+    """An axis title as plain words, for a reading or a terminal: the declared unit's emphasis is the drawing's."""
+    return re.sub(r"</?b>", "", layout[key + "axis"]["title"]["text"])
+
+
 def _apply_axes(spec, axes):
     """Resolve declared axes once for Plotly, SVG and terminal consumers."""
     if axes is None:
@@ -1486,7 +1491,8 @@ def _apply_axes(spec, axes):
         if (not isinstance(label, str) or not label.strip() or not isinstance(unit, str)
                 or type(axis.get("reverse", False)) is not bool):
             raise ValueError("invalid axis label, unit or direction")
-        title = label.strip() + (f" ({unit.strip()})" if unit.strip() else "")
+        # 🖍️ the declared unit stands out from the label (plotly's own <b>; the static SVG draws the same run bold)
+        title = label.strip() + (f" (<b>{unit.strip()}</b>)" if unit.strip() else "")
         out = {"title": {"text": title}}
         values = [v for trace in spec["data"] for v in trace[key] if v is not None]
         if matrix and len(values) != len(spec["data"][0][key]):
@@ -4339,7 +4345,7 @@ def _gif_highlight_notes(spec):
 def _chain_readings(spec):
     layout = spec["layout"]
     gif = layout["meta"]["gif"]
-    axes = [layout[a + "axis"]["title"]["text"] or a for a in ("x", "y")]
+    axes = [_axis_title_text(layout, a) or a for a in ("x", "y")]
     interval = gif["delay_cs"] * 10
     readings = [(f"step {step} · {i * interval} ms", points) for i, (step, points)
                 in enumerate(zip(gif["steps"], gif["frames"], strict=True))]
@@ -4618,7 +4624,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
 
     if args.get("axes"):
         for key in ("x", "y"):
-            args[key + "_title"] = spec["layout"][key + "axis"]["title"]["text"]
+            args[key + "_title"] = _axis_title_text(spec["layout"], key)
 
     def cells(text):
         if ascii_artist is not None:
