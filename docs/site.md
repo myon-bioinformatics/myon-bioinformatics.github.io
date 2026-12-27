@@ -244,7 +244,8 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
-words[4]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[5]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  SI 基本単位での値,Value in SI base units,Valeur en unités de base SI,Valor en unidades básicas del SI,Valor em unidades de base do SI,القيمة بوحدات النظام الدولي الأساسية,以 SI 基本单位表示的值,Значение в основных единицах СИ,Nilai dalam satuan dasar SI,Wert in SI-Basiseinheiten,Thamani katika vipimo vya msingi vya SI
   開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
@@ -1503,7 +1504,7 @@ Table: 今月の数字
 
 数字のあと・かっこの中・日本語の文の中にある単位は、何も書かなくても色と太字が付きます。数式は `" "` で囲んだ単位だけが目立ち、項目名はそのままです。
 
-数字の付いた単位のあとには、SI 基本単位で書いた値が小さく付きます（`60 km/h` → 60 km/h（≈ 16.667 m·s⁻¹））。もう基本単位だけで書いてある単位（`kg`・`m/s`）と、数え方（`円`・`回/分`・`%`）には付きません。綴りが同じで意味が複数ある単位（`pt`・`M`・`C`・`F`）にも付きません（太字にはなります。`mol/L`・`℃` と書けば付きます）。何の量かを書けば付きます: `[12 pt]{単位=長さ}` → [12 pt]{単位=長さ}、`[3 a]{単位=m²}` → [3 a]{単位=m²}、`[25 C]{単位=電気}` → [25 C]{単位=電気}。`=` のあとは分野・量の名前（`長さ`・`印刷`・`濃度`・`化学`・`時間`・`面積`・`温度`・`電気`）か、SI 基本単位での形（`m`・`s`・`K`・`mol/m³`）です。丸めたときだけ `≈` が付きます。かっこの中の単位・数式・図のラベルには付きません。付けたくない所は `` `60 km/h` `` とコードで書きます。図の中の単位（軸名や札の `5 kg`）は、太字になるだけです。
+数字の付いた単位のあとには、SI 基本単位で書いた値が小さく付きます（`60 km/h` → 60 km/h（≈ 16.667 m·s⁻¹））。もう基本単位だけで書いてある単位（`kg`・`m/s`）と、数え方（`円`・`回/分`・`%`）には付きません。綴りが同じで意味が複数ある単位（`pt`・`M`・`C`・`F`）にも付きません（太字にはなります。`mol/L`・`℃` と書けば付きます）。何の量かを書けば付きます: `[12 pt]{単位=長さ}` → [12 pt]{単位=長さ}、`[3 a]{単位=m²}` → [3 a]{単位=m²}、`[25 C]{単位=電気}` → [25 C]{単位=電気}。`=` のあとは分野・量の名前（`長さ`・`印刷`・`濃度`・`化学`・`時間`・`面積`・`温度`・`電気`）か、SI 基本単位での形（`m`・`s`・`K`・`mol/m³`）です。丸めたときだけ `≈` が付きます。共通ヘッダーの ⚙️ にある 🧭 のスイッチをオフにすると、この値は全ページで隠れます（太字の強調は残ります）。かっこの中の単位・数式・図のラベルには付きません。付けたくない所は `` `60 km/h` `` とコードで書きます。図の中の単位（軸名や札の `5 kg`）は、太字になるだけです。
 
 ````markdown
 体重 50 kg に 10 mL/kg を投与すると 500 mL です。60 km/h の速さ [m/s] は約 16.7 m/s です。
@@ -11851,7 +11852,7 @@ examples[13]{label,premise,expression,expect}:
 | `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
 | `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
 | `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む（SciSeqInfSuites・FluidFullSpeedSimulation の命名） |
-| 🪜 途中式 | 近似が入ったところの途中式を足す |
+| ⚙️ の 🪜 途中式 | オンにすると、近似が入ったところの途中式を足す（共通ヘッダーの ⚙️ にあるスイッチ） |
 
 定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。°C と °F は倍率だけでは換算できないので受け付けません。
 
