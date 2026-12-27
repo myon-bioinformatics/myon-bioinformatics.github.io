@@ -431,7 +431,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 - **原稿**：[`docs/site.md#simulation`](docs/site.md#simulation)。題材1つが `## ` の1節で、`estimate:` の TOON が条件・図の線・計算の式を持ちます。題材を足す・直すのは原稿だけで、モデルを新しく書くときだけ FFSS に足します。
 - **計算**：FluidFullSpeedSimulation の `fluidlib`（`model:` が指す関数）と、`estimate:` の式です。`scripts/pocket_lab.py` がビルドで原稿の条件の答えを作り、条件を動かしたときは同じ Python がページの中（Pyodide）で答えます。
 - **図**：DRAgoWing が作る Plotly の図で、時間はスライダーか x 軸の範囲で動かします。
-- **知識グラフ**：題材の表と、ノート・📐 の `calculation`、道具・リポジトリ・用語・単位・顔文字などの表は、そのまま1つのグラフになります（`docs/knowledge-graph.toon` と Turtle の `docs/knowledge-graph.ttl`。ビルドで作り、git には置きません）。どの列が何かは、表のある原稿の `graph:`（計算なら Aoi の `calculate`）に1回だけ書いてあります。グラフのためのデータは別に作りません。表をまたいで同じものをまとめるのは、`key` と宣言した列だけです。
+- **知識グラフ**：題材の表と、ノート・📐 の `calculation`、道具・リポジトリ・用語・単位・顔文字・操作の絵文字などの表は、そのまま1つのグラフになります（`docs/knowledge-graph.toon` と Turtle の `docs/knowledge-graph.ttl`。ビルドで作り、git には置きません）。どの列が何かは、表のある原稿の `graph:`（計算なら Aoi の `calculate`）に1回だけ書いてあります。グラフのためのデータは別に作りません。表をまたいで同じものをまとめるのは、`key` と宣言した列だけです。
 - **検算**：`tests/test_science_docs.py` が、厳密解・保存則・刻みを半分にした計算・Aoi の単位計算と突き合わせます。
 
 ### 🎵 音楽工房

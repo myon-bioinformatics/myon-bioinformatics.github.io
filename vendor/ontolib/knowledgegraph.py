@@ -353,20 +353,18 @@ def table_graph(data, shape=None, *, scope=""):
         node = {"id": identity, "type": kind, **({"name": str(row[name])} if name and not blank(row.get(name)) else {})}
         for title, cell in row.items():
             if (blank(cell) or not plain(cell) or title in (name, *(edge["column"] for edge in pointing))
-                    or title == column and (key or column in ("id", "name"))):
+                    or title == column and (key or column in ("id", "name", "key"))):
                 continue   # said already: as the node's name, by an edge or in its id
-            if title in ("id", "name") or key and title == "key" or title == "type" and cell != kind:
+            if title in ("id", "name", "key") or title == "type" and cell != kind:
                 raise ValueError(f"{table or 'the definition'}: the column {title} needs its place in the shape")
             node[title] = cell
+        if key:
+            node["key"] = [f"{table}.{column}"]
         said = nodes.setdefault(identity, node)
         if said is not node:
             if not key or "key" not in said:
                 raise ValueError(f"{identity} is listed twice")
-            if other := [title for title in node if title in said and said[title] != node[title]]:
-                raise ValueError(f"{identity} is described twice, with another {other[0]} in {table}")
-            said.update(node)
-        if key:
-            said["key"] = list(dict.fromkeys([*said.get("key", ()), f"{table}.{column}"]))
+            _add_up(said, node, table)
         if handle is not None:
             known.setdefault(kind, {})[handle] = identity
         written.append((identity, row, table, pointing))
@@ -412,19 +410,36 @@ def table_graph(data, shape=None, *, scope=""):
     return build_graph([*nodes.values(), *shared.values()], list(edges.values()))
 
 
+def _add_up(said, node, where):
+    """🗝️ What two rows with one key say of the thing, in ``said``: every cell of both, the columns that made them one, and no
+    contradiction. A name that is only the key's own text gives way to a written one."""
+    own = said["id"].partition(":")[2]
+    said["key"] = list(dict.fromkeys([*said["key"], *node["key"]]))
+    node = {title: cell for title, cell in node.items() if title != "key" and not (title == "name" and cell == own)}
+    if other := [title for title in node if title in said and said[title] != node[title] and not (title == "name" and said[title] == own)]:
+        raise ValueError(f"{said['id']} is described twice, with another {other[0]} in {where}")
+    said.update(node)
+
+
 def join_graphs(graphs):
     """🧩 Several graphs as one: a node they share is kept once and must say the same everywhere. Nothing is matched by name.
 
-    A node that is only pointed at (``type:value`` and no more, as ``table_graph`` makes it) gives way to the one that describes it."""
+    A node that is only pointed at (``type:value`` and no more, as ``table_graph`` makes it) gives way to the one that describes it.
+    🗝️ Nodes that ``table_graph`` made by the same ``key`` add up, as the rows of one definition's tables do: each keeps what the other
+    does not say, a contradiction is refused, and ``key`` lists the columns of both."""
     nodes, edges = {}, []
     pointed = lambda node: node == {"id": f"{node.get('type')}:{node.get('name')}", "type": node.get("type"), "name": node.get("name")}
+    keyed = lambda node: isinstance(node.get("key"), list) and node["id"].startswith(f"{node.get('type')}:")
     for graph in graphs:
         for node in graph["nodes"]:
             said = nodes.setdefault(node["id"], node)
             if pointed(said):
                 nodes[node["id"]] = node
             elif said != node and not pointed(node):
-                raise ValueError(f"{node['id']} differs between the graphs")
+                if not (keyed(said) and keyed(node)):
+                    raise ValueError(f"{node['id']} differs between the graphs")
+                nodes[node["id"]] = said = {**said}   # a graph that was given stays as it was
+                _add_up(said, node, "another graph")
         edges.extend(graph["edges"])
     return build_graph(list(nodes.values()), edges)
 

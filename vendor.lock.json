@@ -598,7 +598,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
+      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
       "source": "LICENSE",
       "destination": "vendor/onto-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -607,16 +607,16 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
+      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
-      "blob_sha": "fb7b2f842f2541793fe1271bd2a3fde872566437",
-      "sha256": "dfd3e602e366d692ce94214f929791bd21cc5e50d9763fa03697ffb6cd068298"
+      "blob_sha": "136807839e6668233070358d6f12125f8eb4d79c",
+      "sha256": "18a5c7e7a1bb4bf9a1c9a9e122d5bf4a2285d99df2ef05c75f142c8187324478"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
+      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
       "source": "onto.py",
       "destination": "vendor/onto.py",
       "blob_sha": "505bc752dd81e21b33eec1e801b4107dec9b1422",
@@ -625,7 +625,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
+      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
       "blob_sha": "d0c6d2f81e209258ed8fb1ba65e7e7e72b73b64c",
@@ -634,7 +634,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "LICENSE",
       "destination": "vendor/taxontoy-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -643,7 +643,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "taxolib/emoji_moods.py",
       "destination": "vendor/taxolib/emoji_moods.py",
       "blob_sha": "c5361bad3bfc1f5ec62f25e7a81966192f18c906",
@@ -652,7 +652,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "taxolib/emoji-moods.toon",
       "destination": "vendor/taxolib/emoji-moods.toon",
       "blob_sha": "edc0fa665feab0ca4c29bdbf7e3d477288a4128e",
@@ -661,25 +661,25 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "taxolib/emoji_signs.py",
       "destination": "vendor/taxolib/emoji_signs.py",
-      "blob_sha": "e3d582ff89fd0fc6de5289f6ff76bfca4daa7e18",
-      "sha256": "9b5831e9d846d6525ad8ae220486e9cb0f9fbb018ed75601a9ece8484bc25f9e"
+      "blob_sha": "13cc3f3ff74a6a19936ca1d8f1e237f0cdc3cd85",
+      "sha256": "a8b5cd69d0bd854b939e9f32870373125b2292b9f2b477f1f624010dcfd1f70f"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "taxolib/emoji-signs.toon",
       "destination": "vendor/taxolib/emoji-signs.toon",
-      "blob_sha": "53a55a939d883d54dd701d48cd50f899ae82e1d6",
-      "sha256": "c6046b6d4b0ba3e3c16cddfa03ce4efabf0ae1a366954457215a33d2b14110c8"
+      "blob_sha": "1c3bdfb384de1654dd8c28a49bbfd68096f61776",
+      "sha256": "83daa1cc14192cf3f8d2090c2d5bc758fb69f350274e37e898dd3b13d252897f"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "commit": "d57b925ab0648b98f2a63fafdfdafc9721f4418b",
       "source": "taxolib/fluentui-system-icons-LICENSE",
       "destination": "vendor/taxolib/fluentui-system-icons-LICENSE",
       "blob_sha": "bc9c36b28f467f7006c4e5f1be4ca0a1a0b895f3",

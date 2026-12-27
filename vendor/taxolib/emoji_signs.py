@@ -44,7 +44,7 @@ import unicodedata
 from pathlib import Path
 
 __all__ = ["SCHEMA", "SOURCE", "LABELS", "GRID", "table", "validate", "sign", "show", "read", "name_of", "shared", "misused", "icon", "PATH", "keeper", "keeps_emoji", "confusable",
-           "VERDICTS", "kind_of", "judge", "edges"]
+           "VERDICTS", "kind_of", "judge", "edges", "tables"]
 
 SCHEMA = "taxontoy-emoji-signs/1"
 SOURCE = Path(__file__).with_name("emoji-signs.toon")
@@ -102,9 +102,9 @@ def _dots(value):
 
 def validate(document):
     """The errors of an emoji-signs document, in reading order; an empty list means it is sound."""
-    if not isinstance(document, dict) or not {"schema", "signs", "en"} <= set(document) <= {"schema", "signs", "en", "icons", "kinds", "credits"} \
+    if not isinstance(document, dict) or not {"schema", "signs", "en"} <= set(document) <= {"schema", "graph", "signs", "en", "icons", "kinds", "credits"} \
             or document.get("schema") != SCHEMA:
-        return [f"the document has schema {SCHEMA!r}, signs and en (and icons, kinds, credits)"]
+        return [f"the document has schema {SCHEMA!r}, signs and en (and icons, kinds, credits, graph)"]
     signs, english = document["signs"], document["en"]
     if not isinstance(signs, dict) or not signs or not isinstance(english, dict) or not isinstance(document.get("icons", {}), dict) \
             or not isinstance(document.get("kinds", {}), dict):
@@ -346,6 +346,21 @@ def edges(document):
         if broad:
             found.append({"kind": "narrower", "source": broad["name"], "target": entry["name"]})
     return found
+
+
+def tables(document):
+    """The vocabulary as plain rows, with the document's ``graph``: what ONTO's ``table_graph`` reads as a knowledge graph.
+
+    ``signs``: name, area, emoji, word, en, ``also`` (its other words) and the ``kind`` its emoji has. ``kinds``: name, emoji, word
+    and ``cues``. The line ``name: emoji words`` stays the one place a sign is written; these rows are only its reading."""
+    signs, kinds = [], []
+    for entry in _all(document):
+        broad, short = kind_of(entry["emoji"], document), entry["name"].partition(".")[2]
+        also = _words(document["signs"][entry["area"]][short].partition(" ")[2])[1:] + _words(document["en"][entry["area"]][short])[1:]
+        signs.append({**{key: entry[key] for key in ("name", "area", "emoji", "word", "en")}, "also": also, "kind": broad["name"] if broad else ""})
+    for value in document.get("kinds", {}).values():
+        kinds.append(kind_of(_split(value)[0], document))
+    return {"signs": signs, "kinds": kinds, "graph": document.get("graph")}
 
 
 def misused(shown, document, area=None):

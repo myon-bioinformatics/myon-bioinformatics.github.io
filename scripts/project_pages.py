@@ -2410,7 +2410,7 @@ def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
 def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = None) -> dict[str, bytes]:
     """🕸️ The site's own tables as one graph, TOON and 🐢 Turtle. Each is read where it is written, by the ``graph:`` that says once what
     its columns are (ONTO's ``table_graph``): the tools and the repositories they are made from, each tool's samples, the notes with
-    their calculations, equations and terms, 🪄's topics, the units in use, the faces' moods, and the worlds' guides. Nothing is
+    their calculations, equations and terms, 🪄's topics, the units in use, the faces' moods, the controls' emoji signs, and the worlds' guides. Nothing is
     written for the graph. What two tables say of one thing meets only on a column declared as its ``key``, and the node keeps that
     column's name; the same symbol in two manuscripts stays two quantities."""
     from ontautology_shared._onto.ontology import turtle
@@ -2478,6 +2478,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     read({'units': [{**row, 'unit': shown(row['unit'])} for row in units['units']]}, units['graph'])
     read(icons, icons['graph'], 'icons')
     read(moods, moods['graph'])
+    signs, table = rich._emoji_signs()
+    keep(graphs.table_graph(signs.tables(table)))   # 🪧 what an emoji stands for on a control: the same emoji as a mood's or a repository's
     for path, data in (guides or guide_documents(root)).items():   # 🗺️ already graphs, made from the worlds' own tables
         if path.endswith('.toon'):
             guide, scope = toon.parse_toon(data.decode('utf-8')), Path(path).stem
