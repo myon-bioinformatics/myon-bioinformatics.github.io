@@ -21,6 +21,16 @@ def clip(page, shown=True, menu=CLIP):
     return page.locator(menu)
 
 
+
+def open_legacy(page):
+    """Explicitly reveal the optional old point formats/pins panel."""
+    panel = page.locator("#map-legacy")
+    expect(panel).to_be_visible()
+    if panel.get_attribute("open") is None:
+        panel.locator(":scope > summary").click()
+    expect(page.locator("#map")).to_be_visible()
+
+
 def formats(page):
     """The part's "all formats" list as {label: text} (it sits in a closed <details>)."""
     return page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#map [data-out] dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]))")
@@ -28,6 +38,61 @@ def formats(page):
 
 def radio(page, value):
     return page.locator(f'{MAP}input[type="radio"][value="{value}"]')
+
+
+
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(1280,"github-like")])
+def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, browser, width, theme):
+    from test_front_page import choose, COLOURS
+
+    page = browser.new_page(viewport={"width":width,"height":900})
+    errors, external = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda request: external.append(request.url) if not request.url.startswith(site[1]) else None)
+    page.route("https://**", lambda route: route.abort())
+    page.add_init_script("""window.locationCalls=0;window.shareCalls=0;
+       for(const name of ["getCurrentPosition","watchPosition"]) navigator.geolocation[name]=()=>{window.locationCalls++;throw Error("location requested")};
+       Object.defineProperty(navigator,"share",{configurable:true,value:async()=>{window.shareCalls++}})""")
+    try:
+        page.goto(site[1]+"/tools/#maps")
+        expect(page.locator("[data-route-result]")).to_be_visible()
+        choose(page, COLOURS, theme)
+        clip(page, False, '#tools-chrome [data-menu="settings"]')
+        expect(page.locator("#map-legacy")).not_to_have_attribute("open","")
+        expect(page.locator("#map")).to_be_hidden()
+        expect(clip(page, menu=SHARE).locator("[data-chrome-share-action]")).to_have_count(0)
+        clip(page, False, SHARE)
+        expect(page.locator("[data-route-summary]")).to_contain_text("1.84 km / 南西 205.6°")
+        expect(page.locator("[data-route-summary]")).to_contain_text("北東 25.6°")
+        expect(page.locator("[data-route-landmarks] li")).to_have_count(3)
+        expect(page.locator("[data-route-landmarks] li").first).to_contain_text("有楽町駅")
+        expect(page.locator("[data-route-marker]")).to_have_count(5)
+        page.locator("[data-route-pick]").select_option("tokyo-yurakucho")
+        expect(page.locator("[data-route-observation]")).to_contain_text("32.5 m / 右側")
+        expect(page.locator("[data-observation-line]")).to_have_count(1)
+        expect(page.locator("[data-route-marker]")).to_have_count(5)
+        page.locator("[data-route-swap]").click()
+        expect(page.locator("[data-route-summary]")).to_contain_text("A: 新橋駅")
+        page.locator("[data-route-start]").fill("91,139")
+        page.locator("[data-route-show]").click()
+        expect(page.locator("[data-route-result]")).to_be_hidden()
+        expect(page.locator("[data-route-marker]")).to_have_count(0)
+        page.locator("[data-route-start]").fill("0,179")
+        page.locator("[data-route-end]").fill("0,-179")
+        page.locator("[data-route-show]").click()
+        expect(page.locator("[data-route-summary]")).to_contain_text("222.39 km / 東 90.0°")
+        expect(page.locator("[data-route-landmark-status]")).to_contain_text("目印候補はありません")
+        expect(page.locator("[data-route-marker]")).to_have_count(2)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("[window.locationCalls,window.shareCalls]")==[0,0]
+        assert not errors
+        # New coordinate panel does not fetch arbitrary map tiles or a place lookup. The shell's pre-existing
+        # model/static imports can be requested independently; verify no map or geocoding provider receives inputs.
+        assert not [url for url in external if any(x in url.lower() for x in ("maps.apple", "google.com/maps", "openstreetmap", "overpass", "geocod", "nominatim"))]
+        open_legacy(page)
+        expect(clip(page, menu=SHARE).locator("[data-chrome-share-action]")).to_have_count(1)
+    finally:
+        page.close()
 
 
 def test_map_links_pins_and_share_with_gif(site, browser):
@@ -47,8 +112,9 @@ def test_map_links_pins_and_share_with_gif(site, browser):
 
     try:
         page.goto(site[1] + '/tools/#maps')
-        expect(page).to_have_title('📍 地図URL・座標ピン留め')
-        expect(page.get_by_role('heading', level=1)).to_have_text('📍 地図URL・座標ピン留め')
+        open_legacy(page)
+        expect(page).to_have_title('📍 地図・座標生成工房')
+        expect(page.get_by_role('heading', level=1)).to_have_text('📍 地図・座標生成工房')
         expect(page.locator(MAP + '[data-place] option')).to_have_count(9)       # 自分で入力 and the manuscript's 8 places, no Parallel Tokyo
         native_place = page.locator(MAP + '[data-place]')
         expect(native_place).to_have_value('tokyo-station')
@@ -89,6 +155,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         assert parse_qs(urlsplit(shared).query)['lat'] == ['35.170915']
         assert parse_qs(urlsplit(shared).query)['radius_m'] == ['350']
         page.reload()
+        open_legacy(page)
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('名古屋駅')
         page.locator(MAP + '[data-pins-list] button').first.click()
         expect(page.locator(MAP + '[data-name]')).to_have_value('名古屋駅')
@@ -123,6 +190,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         assert payload['url'] == shared
         page.get_by_role('button', name='解除: 名古屋駅').click()
         page.reload()
+        open_legacy(page)
         expect(page.locator(MAP + '[data-pins-list]')).to_have_text('ピンはまだありません。')
         assert errors == []
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -154,6 +222,7 @@ def test_invalid_coordinates_clear_stale_links(site, browser, lat, lon):
     page = browser.new_page()
     try:
         page.goto(site[1] + '/tools/#maps')
+        open_legacy(page)
         page.locator(MAP + '[data-lat]').fill(lat)
         page.locator(MAP + '[data-lon]').fill(lon)
         expect(page.locator(MAP + '[data-status]')).to_have_text('緯度は−90〜90度、経度は−180〜180度の数値を入力してください。')
@@ -172,6 +241,7 @@ def test_maps_compact_workspace_and_single_share_menu(site, browser, theme, widt
     page = browser.new_page(viewport={'width': width, 'height': 800})
     try:
         page.goto(site[1] + '/tools/#maps')
+        open_legacy(page)
         choose(page, COLOURS, theme)
         expect(page.locator('body')).to_have_attribute('data-ui-theme', theme)
         clip(page, False, '#tools-chrome [data-menu="settings"]')
@@ -206,6 +276,7 @@ def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
             Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}});
             Object.defineProperty(navigator,'share',{value:undefined});''')
         page.goto(site[1] + '/tools/?lat=0&lon=0&name=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E#maps')
+        open_legacy(page)
         expect(page.locator(MAP + '[data-lat]')).to_have_value('0')
         page.locator(MAP + '[data-pin]').click()
         expect(page.locator(MAP + '[data-pin-storage]')).to_contain_text('保存できません')
@@ -252,6 +323,7 @@ def test_invalid_radius_clears_range_and_disables_pin(site, browser, radius):
     page = browser.new_page()
     try:
         page.goto(site[1] + '/tools/#maps')
+        open_legacy(page)
         assert '範囲データ（JSON）' in formats(page)
         radio(page, 'custom').check()
         page.locator(MAP + '[data-radius]').fill(radius)
@@ -268,6 +340,7 @@ def test_range_handles_date_line_and_pole(site, browser, lat, lon, radius, wraps
     page = browser.new_page()
     try:
         page.goto(site[1] + f'/tools/?lat={lat}&lon={lon}&radius_m={radius}#maps')
+        open_legacy(page)
         expect(page.locator(MAP + '[data-nearby]')).to_be_hidden()                 # no place inside: no list
         shown = formats(page)
         area = json.loads(shown['範囲データ（JSON）'])
@@ -284,6 +357,7 @@ def test_nearby_lists_the_representative_places_inside_the_radius(site, browser)
     page = browser.new_page()
     try:
         page.goto(site[1] + '/tools/?lat=35.17&lon=136.88&name=中心&radius_m=1000#maps')
+        open_legacy(page)
         expect(page.locator(MAP + '[data-place]')).to_have_value('')               # an arbitrary centre, not a place of the list
         near = page.locator(MAP + '[data-nearby-list]')
         expect(near).to_contain_text('名古屋駅')
@@ -305,7 +379,8 @@ def test_a_tokyo_sheet_opens_the_map_at_its_coordinates(site, browser):
         sheet = page.locator('#cities-spot-tokyo-kanda')
         expect(sheet).to_be_visible()
         expect(page.locator('#worlds .map-point-link')).to_have_count(21)
-        sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
+        sheet.get_by_role('link', name='この地点の地図・座標生成工房').click()
+        open_legacy(page)
         expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
         expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
         expect(page.locator(MAP + '[data-place]')).to_have_value('')               # 神田 is not one of the map's own places
@@ -328,15 +403,19 @@ def test_maps_place_select_follows_the_live_point_apart_from_the_static_attribut
     page = browser.new_page()
     try:
         page.goto(site[1] + '/tools/#maps')
+        open_legacy(page)
         assert _place_choice(page) == {'value': 'tokyo-station', 'text': '東京駅',
                                        'attr': ['tokyo-station'], 'chosen': ['tokyo-station']}
         page.goto(site[1] + '/tools/?lat=35.170915&lon=136.881537&name=名古屋駅#maps')
+        open_legacy(page)
         assert _place_choice(page) == {'value': 'nagoya-station', 'text': '名古屋駅',
                                        'attr': ['tokyo-station'], 'chosen': ['nagoya-station']}
         page.goto(site[1] + '/tools/?lat=35.17&lon=136.88&name=中心#maps')
+        open_legacy(page)
         assert _place_choice(page) == {'value': '', 'text': '自分で入力',
                                        'attr': ['tokyo-station'], 'chosen': ['']}
         page.goto(site[1] + '/tools/#maps')
+        open_legacy(page)
         page.locator(MAP + '[data-lat]').fill('35.000000')
         page.locator(MAP + '[data-lon]').fill('135.000000')
         assert _place_choice(page) == {'value': '', 'text': '自分で入力',
@@ -344,6 +423,7 @@ def test_maps_place_select_follows_the_live_point_apart_from_the_static_attribut
         page.locator(MAP + '[data-place]').select_option('osaka-station')
         page.locator(MAP + '[data-pin]').click()
         page.reload()
+        open_legacy(page)
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('大阪駅')
         assert _place_choice(page)['value'] == 'tokyo-station'                     # reload starts at the manuscript point again
         page.locator(MAP + '[data-pins-list] button').first.click()
@@ -410,6 +490,7 @@ def test_maps_design_preserves_live_place_and_pin(site, browser, width, theme):
     page = context.new_page()
     try:
         page.goto(site[1] + "/tools/#maps")
+        open_legacy(page)
         choose(page, COLOURS, theme)
         clip(page, False, '#tools-chrome [data-menu="settings"]')
         root = page.locator('[data-ui-design-scope="maps"]')
@@ -450,6 +531,7 @@ def test_maps_design_preserves_live_place_and_pin(site, browser, width, theme):
         shared = page.evaluate("navigator.clipboard.readText()")
         assert parse_qs(urlsplit(shared).query)["radius_m"] == ["350"]
         page.reload()
+        open_legacy(page)
         expect(root).to_have_attribute("data-ui-design", "reading")
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text("名古屋駅")
         page.locator(MAP + '[data-pins-list] button').first.click()
@@ -489,7 +571,8 @@ def test_world_design_switch_keeps_city_and_sheet(site, browser, width, theme):
               old.player===old.shell.player && old.city===document.querySelector('#cities-map') &&
               old.sheet===document.querySelector('#cities-spot-tokyo-kanda');}""")
             assert page.locator('[data-player-stats]').text_content() == before
-        sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
+        sheet.get_by_role('link', name='この地点の地図・座標生成工房').click()
+        open_legacy(page)
         expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
         expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
     finally:

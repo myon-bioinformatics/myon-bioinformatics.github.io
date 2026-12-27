@@ -1588,6 +1588,14 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             choose_design("iconic")
             expect(readout).to_have_text(snapshot)
+        ising = page.locator("#simulation-ising-replay")
+        assert not ising.evaluate("el=>el.open")
+        ising.locator("> summary").click()
+        expect(ising.locator(".markdown-card")).to_have_count(32)
+        expect(ising.locator(".markdown-card").last).to_contain_text("試行 32")
+        expect(ising.locator('a[href="#pyramid-math-replay"]')).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        ising.locator("> summary").click()
         gif = page.locator('[data-sim="forest"] [data-gif]')
         assert gif.get_attribute("href").startswith("blob:")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -1664,6 +1672,98 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
         assert not errors, errors
 
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width,theme", [(320, "modern"), (320, "github-like"), (1280, "modern"), (1280, "github-like")])
+def test_virtual_toys_group_uses_existing_quiz_and_preserves_old_routes(staged_chromium, width, theme):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#home")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator(":scope > summary").click()
+        entry = page.locator('#home a[href="#etch-sketch"]')
+        expect(entry).to_contain_text("バーチャル玩具")
+        entry.click()
+        expect(page.locator("#etch-sketch-demo")).to_be_visible()
+        group = page.locator('[data-ui-view-group="etch-sketch"]')
+        expect(group).to_be_visible()
+        group.locator('[data-ui-nav="pixel-toy"]').click()
+        view = page.locator('#pixel-toy')
+        expect(view).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+        random_puzzle = view.locator("#pixel-toy-random")
+        expect(random_puzzle).to_have_attribute("data-random-mounted", "", timeout=30000)
+        expect(view.locator("[data-quiz-mounted]")).to_have_count(5)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        external = []
+        page.on("request", lambda request: external.append(request.url) if not request.url.startswith(origin + "/") else None)
+
+        # The random drawing is stable during play and retry. Infer the answer
+        # independently from the rendered rectangles, not data-quiz-answer.
+        def visible_shape(svg):
+            return svg.evaluate("""el => [...el.querySelectorAll("rect")].map(r=>[r.getAttribute("x"),r.getAttribute("y")].join(":")).sort().join(",")""")
+
+        def drawn_puzzle():
+            target = visible_shape(random_puzzle.locator("[data-random-target] svg"))
+            choices = [visible_shape(random_puzzle.locator(f'svg[data-pixel-toy-choice="{letter}"]')) for letter in "ABC"]
+            assert len(set(choices)) == 3 and choices.count(target) == 1
+            return target, choices
+
+        first_target, first_choices = drawn_puzzle()
+        answer = first_choices.index(first_target)
+        quiz = random_puzzle.locator("[data-ui-quiz]")
+        card = quiz.locator(".ui-quiz-card")
+        wrong = (answer + 1) % 3
+        card.locator(f'svg[data-pixel-toy-choice="{chr(65 + wrong)}"]').click()
+        card.locator("[data-quiz-submit]").click()
+        expect(card).to_have_attribute("data-quiz-state", "wrong")
+        card.locator("[data-quiz-submit]").click()
+        quiz.locator("[data-quiz-retry]").click()
+        assert drawn_puzzle() == (first_target, first_choices)
+        card.locator(f'svg[data-pixel-toy-choice="{chr(65 + answer)}"]').click()
+        card.locator("[data-quiz-submit]").click()
+        expect(card).to_have_attribute("data-quiz-state", "correct")
+        random_puzzle.locator("[data-random-new]").click()
+        new_target, new_choices = drawn_puzzle()
+        assert new_target != first_target
+        expect(card.locator("input:checked")).to_have_count(0)
+        expect(card.locator("[data-quiz-feedback]")).to_be_hidden()
+
+        for key, answer in (("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)):
+            puzzle = view.locator(f"#pixel-toy-{key}")
+            expect(puzzle.locator("svg[data-pixel-toy-choice]")).to_have_count(3)
+            quiz = puzzle.locator("[data-ui-quiz]")
+            card = quiz.locator(".ui-quiz-card")
+            wrong = (answer + 1) % 3
+            quiz.locator("[data-quiz-hint]").click()
+            expect(quiz.locator('[data-quiz-hint-text="1"]')).to_be_visible()
+            card.locator(f'svg[data-pixel-toy-choice="{chr(65 + wrong)}"]').click()
+            expect(card.locator(f'input[value="{wrong}"]')).to_be_checked()
+            card.locator("[data-quiz-submit]").click()
+            expect(card).to_have_attribute("data-quiz-state", "wrong")
+            card.locator("[data-quiz-submit]").click()
+            expect(quiz.locator("[data-quiz-summary]")).to_be_visible()
+            quiz.locator("[data-quiz-retry]").click()
+            card.locator(f'svg[data-pixel-toy-choice="{chr(65 + answer)}"]').click()
+            expect(card.locator(f'input[value="{answer}"]')).to_be_checked()
+            card.locator("[data-quiz-submit]").click()
+            expect(card).to_have_attribute("data-quiz-state", "correct")
+            expect(card.locator("[data-quiz-feedback]")).to_have_text("正解")
+        assert not external, external  # The toy needs no remote resources during play.
+        group.locator('[data-ui-nav="tetris-board"]').click()
+        expect(page.locator("#tetris-board-demo")).to_be_visible()
+        group.locator('[data-ui-nav="etch-sketch"]').click()
+        expect(page.locator("#etch-sketch-demo")).to_be_visible()
+        group.locator('[data-ui-nav="pixel-toy"]').click()
+        expect(random_puzzle).to_be_visible()
+        assert drawn_puzzle() == (new_target, new_choices)
+        assert not errors, errors
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width,theme", [(390, "modern"), (1280, "github-like")])
 def test_switching_tools_audits_all_workshops(molecule_chromium, request, width, theme):
@@ -1692,7 +1792,8 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         settings.locator(":scope > summary").click()
         names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
-        assert len(names) == len(set(names)) == 18, names
+        from scripts.front_page import portal_tools
+        assert len(names) == len(set(names)) and set(names) == {tool["id"] for tool in portal_tools()}, names
         for name in names:
             row = {"view": name, "width": width, "theme": theme, "ok": False}
             start_errors = len(errors)
@@ -1967,6 +2068,14 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 expect(cards.first).to_be_in_viewport()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 graph.locator("> summary").click()
+                math = root.locator("#pyramid-math-replay")
+                assert not math.evaluate("el=>el.open")
+                math.locator("> summary").click()
+                expect(math.locator(".markdown-card")).to_have_count(75)
+                expect(math.locator(".markdown-card").last).to_contain_text("32.")
+                expect(math.locator('a[href="#simulation-ising-replay"]')).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                math.locator("> summary").click()
                 expect(canvas).to_be_visible()
                 assert canvas.evaluate("el=>el===window.demoDesignCanvas")
                 expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
@@ -1980,6 +2089,86 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 demo.locator(".es-shake").click()
                 assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
             assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromium, request, width, scheme):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 850}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#rotation-studio")
+        demo = page.locator("#rotation-studio-demo")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        theme = "github-like" if scheme == "light" else "terminal"
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator("> summary").click()
+        assert demo.locator(".rotor-controls").evaluate("e=>e.getBoundingClientRect().top") < demo.locator(".rotor-stage").evaluate("e=>e.getBoundingClientRect().top")
+        art = demo.locator("[data-rotor-art]")
+        play = demo.locator("[data-rotor-play]")
+        expect(demo).to_have_attribute("data-rotor-sample", "0")
+        expect(demo.locator('[data-rotor-shape] option[value="ball"]')).to_have_text("球（鉄球・中実球の仮定）")
+        assert art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes().length") == 61
+        assert art.evaluate("a=>a.getAnimations()[0].playState") == "paused"
+        expect(demo.locator('[data-rotor-value=energy]')).to_have_text("0.0018")
+        play.click()
+        page.wait_for_function("document.querySelector('[data-rotor-art]').getAnimations()[0].currentTime>80")
+        play.click()
+        expect(play).to_have_attribute("aria-pressed", "false")
+        before = art.evaluate("a=>a.getAnimations()[0].currentTime")
+        page.wait_for_timeout(100)
+        assert art.evaluate("a=>a.getAnimations()[0].currentTime") == before
+        demo.locator("[data-rotor-shape]").select_option("spinner")
+        expect(demo.locator("[data-rotor-spinner]")).to_be_visible()
+        expect(demo.locator("[data-rotor-ball]")).to_be_hidden()
+        demo.locator("[data-rotor-drag]").select_option("fast")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=60;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator('[data-rotor-value=time]')).to_have_text("3")
+        assert float(demo.locator('[data-rotor-value=loss]').inner_text()) > .00388
+        demo.locator("[data-rotor-restart]").click()
+        expect(demo).to_have_attribute("data-rotor-sample", "0")
+        appearance = demo.locator("[data-rotor-appearance]")
+        assert not appearance.evaluate("d=>d.open")
+        appearance.locator("> summary").click()
+        demo.locator("[data-rotor-custom]").fill("<猫>")
+        expect(demo.locator("[data-rotor-shape]")).to_have_value("custom")
+        expect(demo.locator("[data-rotor-text]")).to_have_text("<猫>")
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X9Z0AAAAASUVORK5CYII=")
+        demo.locator("[data-rotor-file]").set_input_files({"name":"sample.png","mimeType":"image/png","buffer":png})
+        expect(demo.locator("[data-rotor-image]")).to_be_visible()
+        assert demo.locator("[data-rotor-image]").evaluate("e=>e.naturalWidth") == 1
+        assert demo.locator("[data-rotor-image]").get_attribute("src").startswith("blob:")
+        demo.locator("[data-rotor-custom]").fill("★")
+        expect(demo.locator("[data-rotor-image]")).to_be_hidden()
+        demo.locator("[data-rotor-drag]").select_option("near")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        ordinary = demo.locator("dl dd").all_text_contents()
+        frames = art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes()")
+        demo.locator("[data-rotor-shape]").select_option("golden")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator("[data-rotor-golden]")).to_be_visible()
+        expect(demo.locator("[data-rotor-golden-note]")).to_contain_text("黄金比")
+        assert demo.locator("dl dd").all_text_contents() == ordinary
+        assert art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes()") == frames
+        assert float(demo.locator('[data-rotor-value=loss]').inner_text()) > 0
+        demo.locator("[data-rotor-drag]").select_option("ideal")
+        demo.locator("[data-rotor-step]").evaluate("e=>{e.value=20;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        expect(demo.locator('[data-rotor-value=loss]')).to_have_text("0")
+        comparison = page.locator("#rotation-comparisons")
+        comparison.locator("> summary").click()
+        assert comparison.locator("svg").count() >= 6
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        play.click()
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current === 'home'")
+        page.evaluate("location.hash='rotation-studio'")
+        expect(demo).to_be_visible()
+        expect(play).to_have_attribute("aria-pressed", "false")
+        assert not errors, errors
 
 
 @pytest.mark.parametrize("width", [320, 1280])
@@ -4024,3 +4213,33 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("getComputedStyle(document.querySelector('#unit-studio-units .md-unit')).fontWeight") == "700"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
+    """Both views reach the same pinned calculation without inventing a page."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math = page.locator("#pyramid-math-replay")
+        expect(math).to_be_visible()
+        math.locator("> summary").click()
+        expect(math.locator(".markdown-card")).to_have_count(75)
+        expect(math.locator(".markdown-card").last).to_contain_text("32.")
+        source = math.get_attribute("data-math-source-sha")
+        assert source and re.fullmatch(r"[0-9a-f]{64}", source)
+        math.locator('a[href="#simulation-ising-replay"]').click()
+        physics = page.locator("#simulation-ising-replay")
+        expect(physics).to_be_visible()
+        assert page.url.endswith("#simulation-ising-replay")
+        expect(physics).to_have_attribute("data-math-source-sha", source)
+        if not physics.evaluate("e => e.open"):
+            physics.locator("> summary").click()
+        expect(physics.locator(".markdown-card")).to_have_count(32)
+        expect(physics.locator(".markdown-card").last).to_contain_text("試行 32")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        physics.locator('a[href="#pyramid-math-replay"]').click()
+        expect(math).to_be_visible()
+        assert page.url.endswith("#pyramid-math-replay")
+        expect(math).to_have_attribute("data-math-source-sha", source)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")

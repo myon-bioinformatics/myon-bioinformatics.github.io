@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[19]{id,in,title,text,text_en,from}:
+tools[22]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -206,7 +206,7 @@ tools[19]{id,in,title,text,text_en,from}:
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。,"Exact arithmetic with units, dimension checks, and the units SSIS and FFSS use.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original.",MAKIMONO PySaiyanWeBoo
-  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations.",PySaiyanWeBoo
+  maps,"",📍 地図・座標生成工房,2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。,"Draw a north-up reference line between two coordinates with bearings and optional known landmarks.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
@@ -214,11 +214,14 @@ tools[19]{id,in,title,text,text_en,from}:
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
-  tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
+  etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
+  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,"Match a fresh random shape or a pattern from pixel pictures.",PySaiyanWeBoo
+  rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -226,7 +229,7 @@ names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
   unit-studio,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
   model-studio,3D studio,Atelier 3D,Taller 3D,Estúdio 3D,استوديو ثلاثي الأبعاد,3D 工坊,3D-студия,Studio 3D,3D-Werkstatt,Studio ya 3D
-  maps,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
+  maps,Map & coordinate studio,Atelier carte et coordonnées,Taller de mapas y coordenadas,Estúdio de mapas e coordenadas,ورشة الخرائط والإحداثيات,地图与坐标工坊,Мастерская карт и координат,Studio peta dan koordinat,Karten- und Koordinatenwerkstatt,Studio ya ramani na kuratibu
   worlds,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   chat,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   motion,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
@@ -236,6 +239,9 @@ names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
+  pixel-toy,Virtual puzzle,Puzzle virtuel,Puzle virtual,Quebra-cabeça virtual,لغز افتراضي,虚拟拼图,Виртуальная головоломка,Teka-teki virtual,Virtuelles Puzzle,Fumbo pepe
+  rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
 words[4]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -5884,7 +5890,7 @@ checklist:
 動く道具の原稿は、こう書きます（📍 地図の例）。
 
 ````markdown
-# 📍 地図URL・座標ピン留め
+# 📍 地図・座標生成工房
 
 実在の緯度・経度から地図の URL を作ります。
 
@@ -5983,9 +5989,9 @@ hints[4]{target,title,text}:
 
 ---
 
-# 📍 地図URL・座標ピン留め
+# 📍 地図・座標生成工房
 
-緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留めします。
+始点と終点を選び、北が上の見取図で直線距離・方角を確かめます。直線表示では位置情報へのアクセス、位置の共有や道路の経路案内は行いません。
 
 ```toon
 app: maps
@@ -6055,25 +6061,63 @@ places[8]{id,label,lat,lon}:
   kyoto-station,京都駅,34.985849,135.758767
   osaka-station,大阪駅,34.702485,135.495951
   hakata-station,博多駅,33.589728,130.420727
-tokyo: この地点の地図URL・座標ピン留め
+route:
+  title: 🧭 直線と方角
+  lead: 地点名候補を選ぶか、緯度・経度または地図URLを入力します。現在地は取得しません。
+  start: 始点
+  end: 終点
+  observer: 周囲の既知地点から見る（任意）
+  landmarks: 目印候補
+  clear: クリア
+  swap: 始点と終点を入れ替える
+  show: 表示
+  corridor: 直線の周囲を検索
+  none: 目印なし
+  no_catalog: 公開地点の原本がありません。
+  no_match: この範囲内に原本の目印候補はありません。
+  source: サイト原稿の代表地点とパラレル東京の駅の近似座標のみ。全公共施設を網羅する検索ではありません。
+  no_point: 代表地点名か緯度・経度を入力してください。外部の地名検索は行いません。
+  ambiguous: 同じ文字を含む地点が複数あります。候補から正確な地点名を選びます。
+  degenerate: 同一点・対蹠点・極点を含む組合せでは方角を定められません。
+  forward: 始点→終点
+  reverse: 終点→始点
+  to_end: 既知地点→終点
+  from_end: 終点→既知地点
+  offset: 直線からのずれ
+  left: 左側
+  right: 右側
+  on: 直線上
+  before: 始点より前の延長上
+  after: 終点より先の延長上
+  between: 始点と終点の間
+  unknown: 方角未定義
+  legend: 北が上の見取図。Aは始点、Bは終点、Cは選んだ既知地点、数字は目印候補です。
+  notice: 地球を球とみなす大円の距離・真北基準の初期方位です。道路や交差点、障害物、施設への立入りは調べず、歩行・運転の経路案内ではありません。
+  choose: 目印を既知地点として選ぶ
+  north: 北
+  directions: "北,北東,東,南東,南,南西,西,北西"
+  legacy: 座標の詳細・ピン留め・外部地図（任意）
+tokyo: この地点の地図・座標生成工房
 ```
 
-代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。範囲 URL は地図に見せる広さの指定で、地図の上に円や四角を描くものではありません。🗼 パラレル東京の各地点からも、その場所の座標でこの地図を開けます。
+代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。直線の周囲から既存の駅などを最大3件、近い順に選び、始点からの順序で表示します。該当しなければ無理に表示しません。観測点を手で入力するか目印から選べば、終点への方角・終点からの逆方角・直線からの左右のずれが分かります。位置情報や地図タイルの通信はありません。🗼 パラレル東京の各地点からも、その場所を始点にできます。従来の座標形式・ピン留め、外部地図のリンクは任意の折りたたみに分離しています。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
 | ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
-| 📍 地点 | 緯度・経度・地点名を打つ。よく使う地点は代表地点のプルダウンから選ぶ |
+| 🧭 始点・終点 | 地点候補・緯度経度の2地点から方角と直線距離を表示し、入れ替えもできる |
+| 目印・既知地点 | 直線の周囲を原本の範囲内で探す。任意の既知地点から終点への方角と直線からのずれを確認する |
+| 📍 座標の詳細 | 折りたたみを開いて地点の各形式、範囲・ピン留めを使う |
 | 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
 | URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
 | 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
-| 📤 共有 | サイドの ⋯ に地点リンク、Google・Apple の URL、共有テキスト、地点の共有が並ぶ |
+| 📤 共有・外部地図 | 座標の詳細を開いたときだけ従来の任意操作が使える |
 
-### 地点から共有する
+### 座標の詳細を使う（任意）
 
-上から順に進めます。› の行は、押すとその欄へ移ります。
+座標の詳細を開いて上から順に進めます。› の行は、押すとその欄へ移ります。
 
 ```toon
 blocks[1]:
@@ -6154,7 +6198,7 @@ hints[4]{target,title,text}:
 
 # 📄 PDF工房
 
-様式を選び、枠線のみか枠＋様式かを決めて、氏名と住所を記入します。記入した値はプレビューにすぐ出ます。未入力の欄は印刷で空欄のままです。この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。
+最初は「文書事例集・記入フォーム」を開きます。値を記入すると、学習用の帳票にすぐ反映されます。未入力の欄は印刷で空欄のままです。📚 から座標付き様式を選び、枠線のみか枠＋様式かを決めて記入することもできます。この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。
 
 ## 規定
 
@@ -6171,6 +6215,7 @@ layout:
   page[3]: library,workspace,original
   workspace[2]: form,preview
 library[8]{case,note}:
+  library,事例集の変数に値を入れて帳票に仕上げる
   geometry,原本の枠線に項目名と記入値を重ねて印刷できる
   kantei,鑑定申請書の2頁を枠線と様式で表示する
   toroku,登録申請書の2頁を表示する（一部の図形は省略）
@@ -6178,7 +6223,6 @@ library[8]{case,note}:
   jusho,住所変更届出書の1頁を表示・印刷する
   naiyo,内容変更事項届出書の1頁を表示・印刷する
   shoyusha,所有者変更届出書の2頁を表示する（一部の図形は省略）
-  library,事例集の変数に値を入れて帳票に仕上げる
 design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（記入・アイコン）,iconic,0px,2fr
   review,横並び（PC・文字ラベル）,words,24px,2fr
@@ -6853,6 +6897,18 @@ words:
   quiz: 📝 クイズ
   quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
   quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
+  ising_open: 🧲 統計物理・1次元イジング鎖（記録済み例題）
+  ising_help: 物理量と単位を持つ現象の表示です。原本の物理値・試行記録を再計算せず、既存部品で描画します。
+  ising_premise: "前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J、シード {seed}、{steps} 試行。"
+  ising_limit_note: 無限鎖の熱力学極限の参照値と有限4スピンの記録は別の模型です。温度とエネルギーの単位を保ちます。
+  ising_energy: 無限鎖の1スピン当たり平均エネルギー
+  ising_free: 無限鎖の1スピン当たり自由エネルギー
+  ising_trace_note: 固定温度の有限鎖の短い試行記録です。棄却を含め全ステップを表示します。平衡値や物理時間ではありません。
+  ising_magnetization: 1スピン当たり磁化（無次元）
+  ising_total_energy: 有限鎖の全エネルギー
+  ising_attempt: 試行
+  ising_states: スピン配置・エネルギー・磁化
+  ising_algorithm_link: 🔺 同じ原記録の累積・受理手順を見る
 categories:
   physics: 🌊 物理・工学
   chemistry: 🧪 化学
@@ -7649,6 +7705,33 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  math_open: 🧮 数学の演算手順と収束
+  math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
+  math_sum: 総和 Σ
+  math_product: 総積 Π
+  math_initial: 初期値
+  math_term: "項 {term}"
+  math_value: 累積値
+  math_step: 項数
+  math_matrix: 行列の低ランク近似
+  math_matrix_source: 原本（置き換えない）
+  math_rank: "ランク {rank}"
+  math_within: 予算内
+  math_exceeds: 予算超過（原本は維持）
+  math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
+  math_limit: 極限への数値的な収束
+  math_limit_note: (1+1/n)ⁿ の有限標本が e に近づく様子です。極限の証明ではありません。
+  math_limit_error: e との絶対誤差
+  math_partition: 分配関数の総和（有限鎖）
+  math_partition_note: "例題前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みは無次元です。"
+  math_weight: Boltzmann重み
+  math_bonds: 1状態の結合重みの積
+  math_metropolis: Metropolis法の提案・受理・棄却
+  math_metropolis_note: 固定温度の短い試行記録です。平衡推定や物理秒を表しません。
+  math_accept: 受理
+  math_reject: 棄却
+  math_after: 試行後の状態
+  math_physical_link: 🪄 同じ原記録の物理量を見る
 graph_replay:
   start: S
   goal: G
@@ -7767,6 +7850,166 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
+```
+
+---
+
+# 🧩 バーチャルパズル
+
+一期一会の形を端末内で作るパズル。最初に開いたときと「新しい問題」で、つながったドットの形をランダムに作る。お手本と同じ向き・同じ形のカードを探す。画素数は同じである。新しい問題は直前とは別の形になるが、過去や別の端末を含めてすべて異なることは保証しない。この遊びの形・乱数・履歴は保存しない。
+
+カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
+
+絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` と `pixel_grid_svg()` で生成し、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+
+```toon
+app: pixel-toy
+words:
+  random_title: 一期一会のかたち
+  random_new: 🆕 新しい問題
+  random_ready: お手本と同じ向き・形を選んでね。
+  random_loading: 形を作っています。
+  random_error: 形を作れませんでした。再度開いてください。
+  random_noscript: ランダム問題には JavaScript が必要です。下の固定問題は原本を読めます。
+  random_question: お手本と同じ向き・形はどれ？
+  random_hint: ドットの数はすべて同じ。つながり方を見てね。
+  random_explain: お手本とカードの向き、塗られたセルの位置が一致する。
+  random_correct: "正解:"
+  random_row: 行
+  random_card_a: かたち A
+  random_card_b: かたち B
+  random_card_c: かたち C
+  target: お手本
+  answer: どのカードかな？
+  explain_shape: 色や模様が異なっても、塗られたセルの位置が一致する。
+  explain_palette: 形や模様が異なっても、同じ色表を使っている。
+  explain_pattern: 同じ形で、色番号の配置が一致する。
+  explain_picture: セルごとの色（RGBA）がすべて一致する。
+  hint_shape: 外側の形をよく見てね。
+  hint_palette: 色の系統に注目してね。
+  hint_pattern: 枠や影の位置を見てね。
+  hint_picture: 色・形・模様の全部を見てね。
+shapes[5]{id,label}:
+  triangle,三角
+  circle,丸
+  diamond,ひし形
+  cloud,雲
+  rock,石
+palettes[4]{id,label}:
+  C01,草色
+  C02,水色
+  C09,金色
+  C10,桜色
+effects[4]{id,label}:
+  normal,単色
+  shadow,影
+  highlight,光
+  outline,ふちどり
+puzzles[4]{id,criterion,question,mask,palette,effect}:
+  shape,shape,同じ形はどれ？,triangle,C01,normal
+  palette,palette,同じ色合いはどれ？,circle,C02,normal
+  pattern,pattern,同じ模様はどれ？,diamond,C09,outline
+  picture,picture,まったく同じ絵はどれ？,cloud,C10,shadow
+choices[12]{puzzle,mask,palette,effect}:
+  shape,circle,C01,normal
+  shape,triangle,C10,outline
+  shape,diamond,C02,normal
+  palette,diamond,C09,normal
+  palette,rock,C01,normal
+  palette,triangle,C02,normal
+  pattern,diamond,C02,outline
+  pattern,diamond,C09,normal
+  pattern,diamond,C10,shadow
+  picture,rock,C10,shadow
+  picture,cloud,C10,normal
+  picture,cloud,C10,shadow
+```
+
+## ❓ 使い方
+
+最初はその場で作った形を見比べる。「新しい問題」で別の形に進む。お手本の絵の横や下に並ぶ A・B・C の絵に触れて一つ選び「結果」を押す。答えが違っていても、ヒントや解説を見て「もう一度」遊べる。見分けるときの着眼点は問題によって違うため、カードに添えた形と色合いと模様の言葉も使える。
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#pixel-toy-shape",🧩 お手本とカード,最初は色よりも外側の形を見比べる。
+  "#pixel-toy-picture",🖼️ 絵の一致,最後は色と形と模様をすべて見比べる。
+```
+
+---
+
+# 🌀 回転工房
+
+球（鉄球）・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末の中だけで開く。
+
+- 球（鉄球）：一様な中実球の仮定（0.10 kg・半径 0.025 m）、スピナー：3点質量の仮定（各 0.02 kg・中心軸から 0.03 m）。任意の外観は慣性モーメント 0.00005 kg m² の仮定である。いずれも実物を測った値ではない。
+- 固定軸・初期角速度 12 rad/s・観測時間 3 s。線形抵抗の係数 b と慣性モーメント I について、I dω/dt = −bω。運動エネルギー E(t) = Iω(t)²/2。b/I の4条件（0、0.001、0.4、2 s⁻¹）の損失 E(0)−E(t) を比較する。
+- b = 0 の理想模型では外部から仕事を取り出さない限り回転とエネルギーは一定。b > 0 なら抵抗が小さくても減衰する。真空だけで軸受・接触・磁気などの損失はゼロにならない。無限に仕事を得る装置や実機を証明するものではない。
+- 黄金比 φ=(1+√5)/2≈1.618 は外観の比であり、抵抗が消える条件ではない。任意の外観と黄金長方形を同じ I・初期角速度・b で切り替えると、観測値が一致する。理想無抵抗での向きは θ(t) mod 2π、周期 T=2π/12=π/6≈0.523599 s。検証記録は有限の3秒間であり、無限時間を観測したわけではない。
+
+正規の計算は [SSIS](https://github.com/myon-bioinformatics/SciSeqInfSuites) の閉形式と [FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の RK4。[Aoi の結合記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md) を同じ時刻で再生する。角度は既存 [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の表示部品、グラフは [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の系列描画を使う。別の計算器や時計はない。
+
+```toon
+app: rotation-studio
+layout[3]: head,controls,stage
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,1rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+words:
+  shape: 🔸 回転する物体
+  drag: 🧪 抵抗の条件
+  play: ⏯️ 再生・停止
+  restart: ↩️ 最初に戻る
+  scrub: 🎞️ 記録時刻
+  controls: 🎛️ 操作
+  ball: 球（鉄球・中実球の仮定）
+  spinner: ハンドスピナー（3点質量の仮定）
+  custom: 任意の外観（慣性は仮定）
+  golden: 黄金比の長方形（同じ慣性の仮定）
+  golden_note: 黄金比は外観だけを変える。任意の外観と慣性・初期角速度・抵抗が同じなので、損失も同じになる。
+  ideal: 理想・抵抗ゼロ
+  near: ゼロに近い正の抵抗
+  damped: 正の抵抗
+  fast: 強い正の抵抗
+  image: 📂 端末内の画像（PNG、JPEG、WebP）
+  appearance: 🎨 任意の外観・仮定の慣性
+  text: 🔤 任意の文字・絵文字
+  invalid: 画像を開けません。PNG・JPEG・WebP（2 MiB、1600万画素以下）を選んでください。
+  note: 3秒間の検証記録を再生する。数値は選択・一時停止・終了時点の記録。
+  unsupported: 再生に対応していません。記録時刻を選ぶと静止表示できます。
+  inertia: 慣性モーメント
+  drag_b: 抵抗係数
+  time: 観測時刻
+  angle: 回転角
+  omega: 角速度
+  energy: 回転エネルギー
+  loss: 散逸エネルギー
+  power: 瞬時散逸率
+  comparisons: 📈 同じ物体で抵抗を比べる
+  time_axis: 時刻 [s]
+  energy_axis: 回転エネルギー [J]
+  loss_axis: 散逸エネルギー [J]
+```
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 🔸 回転する物体 | 球・スピナー・任意の外観・黄金比の長方形を選択する |
+| 🧪 抵抗の条件 | 理想ゼロ、近い正値、正値、強い正値を比較する |
+| ⏯️ 再生・停止 | 同じ観測を再生し、停止時は直前の観測点を表示する |
+| 🎞️ 記録時刻 | 既存の観測点から選ぶ |
+| 📂 画像・🔤 文字 | 外観だけを変更する。慣性は仮定の値のままで、外部に送信しない |
+| 📈 同じ物体で抵抗を比べる | 各抵抗の運動エネルギーと散逸を同じ時刻のグラフで比較する |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#rotation-studio-demo [data-rotor-art]",🌀 回転,外観の向きが変わる。無抵抗は理想模型。
+  "#rotation-studio-demo [data-rotor-drag]",🧪 抵抗,正の抵抗では運動エネルギーが散逸する。
+  "#rotation-comparisons",📈 観測記録,同じ物体で4つの抵抗条件を比較する。
 ```
 
 ---

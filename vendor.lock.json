@@ -702,6 +702,24 @@
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "296944f47e853a21e88748a119aeab8540d6a959",
+      "source": "research/math_replay.md",
+      "destination": "vendor/math-replay.md",
+      "blob_sha": "5df67dab8d00f26b3fa8a9b9a598d817a6dc9b6d",
+      "sha256": "a4be849bfe8127a544f9041f502a9055a86d487ebd099484a423632071d5c1be"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "0015a8f1eab1df9d4c1f57c973844517ebccc931",
+      "source": "research/rotor_replay.md",
+      "destination": "vendor/rotor-replay.md",
+      "blob_sha": "1ab616e870e496d003569bc3da48416721c35e43",
+      "sha256": "6746ce4e1ec46c1039f8f8118f7efffbce28de1d5254928bf711405c22ea2bb7"
     }
   ]
 }
