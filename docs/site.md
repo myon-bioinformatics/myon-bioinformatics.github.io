@@ -7783,7 +7783,7 @@ hints[3]{target,title,text}:
 
 ```toon
 app: rotation-studio
-layout[3]: head,stage,controls
+layout[3]: head,controls,stage
 design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
   standard,A · 標準,iconic,0.75rem,0.45rem,1rem
   compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
@@ -7802,6 +7802,7 @@ words:
   damped: 正の抵抗
   fast: 強い正の抵抗
   image: 📂 端末内の画像（PNG、JPEG、WebP）
+  appearance: 🎨 任意の外観・仮定の慣性
   text: 🔤 任意の文字・絵文字
   invalid: 画像を開けません。PNG・JPEG・WebP（2 MiB、1600万画素以下）を選んでください。
   note: 3秒間の検証記録を再生する。数値は選択・一時停止・終了時点の記録。

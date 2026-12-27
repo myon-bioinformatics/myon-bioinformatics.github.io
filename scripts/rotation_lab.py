@@ -52,4 +52,4 @@ def rotation_panel(ui):
         return (rotor_replay_html(title=title, element_id="rotation-studio-demo", record=record,
                                   design=True, show_title=False, words={k: v for k, v in words.items() if k not in chart_words})
                 + comparisons(record, words))
-    return _panel(ui, "rotation-studio", make)
+    return _panel(ui, "rotation-studio", make, ("head", "controls", "stage"))

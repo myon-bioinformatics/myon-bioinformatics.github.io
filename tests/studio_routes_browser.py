@@ -1994,6 +1994,13 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{origin}/tools/#rotation-studio")
         demo = page.locator("#rotation-studio-demo")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator("> summary").click()
+        theme = "github-like" if scheme == "light" else "terminal"
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator("> summary").click()
+        assert demo.locator(".rotor-controls").evaluate("e=>e.getBoundingClientRect().top") < demo.locator(".rotor-stage").evaluate("e=>e.getBoundingClientRect().top")
         art = demo.locator("[data-rotor-art]")
         play = demo.locator("[data-rotor-play]")
         expect(demo).to_have_attribute("data-rotor-sample", "0")
@@ -2016,6 +2023,9 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         assert float(demo.locator('[data-rotor-value=loss]').inner_text()) > .00388
         demo.locator("[data-rotor-restart]").click()
         expect(demo).to_have_attribute("data-rotor-sample", "0")
+        appearance = demo.locator("[data-rotor-appearance]")
+        assert not appearance.evaluate("d=>d.open")
+        appearance.locator("> summary").click()
         demo.locator("[data-rotor-custom]").fill("<猫>")
         expect(demo.locator("[data-rotor-shape]")).to_have_value("custom")
         expect(demo.locator("[data-rotor-text]")).to_have_text("<猫>")
