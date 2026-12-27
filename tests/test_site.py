@@ -1831,15 +1831,12 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     maps_tool = PAGES.load_module('map_tool_selected', 'scripts/map_tool.py')
     twin = [{'id': 'first-twin', 'label': '先', 'lat': 35.681236, 'lon': 139.767125},
             {'id': 'second-twin', 'label': '後', 'lat': 35.681236, 'lon': 139.767125}]
-    marked = maps_tool.coordinates_markup(ui, maps_tool.map_spec(twin))
+    marked = ui.coordinates_html(maps_tool.map_spec(twin))
     assert '<option value="first-twin" selected>' in marked and marked.count(' selected') == 1
-    unmatched = maps_tool.coordinates_markup(ui, {**maps_tool.map_spec(), 'point': {'lat': 0, 'lon': 0, 'label': 'なし'}})
+    unmatched = ui.coordinates_html({**maps_tool.map_spec(), 'point': {'lat': 0, 'lon': 0, 'label': 'なし'}})
     assert ' selected' not in re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', unmatched).group(0)
-    class AlreadySelected:
-        fixed = staticmethod(ui.fixed)
-        def coordinates_html(self, spec):
-            return ui.coordinates_html(spec).replace('<option value="tokyo-station">', '<option value="tokyo-station" selected>', 1)
-    assert maps_tool.coordinates_markup(AlreadySelected()).count(' selected') == 1   # retireable once PSWB emits selected
+    canonical = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', ui.coordinates_html(maps_tool.map_spec()))
+    assert canonical and place.group(0) == canonical.group(0)  # exact canonical selector; no Portfolio repair
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
