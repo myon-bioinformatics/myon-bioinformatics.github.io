@@ -12818,6 +12818,8 @@ k = ln(2)/T
 t_"山" = ln(k_B/k_A)/(k_B - k_A)
 ```
 
+半減期が等しいときは上式の分母が 0 になるため、式の欄は — となります。その場合も数値積分は行い、解析上の極限は娘の量が 100 k t exp(−k t)、山の時刻が 1/k です。図は 241 観測点を保ち、積分だけを 9600 分割します。
+
 ```toon
 estimate:
   id: decay-chain
@@ -12827,7 +12829,7 @@ estimate:
     a0: 100
     k_ab: =k_A
     k_bc: =k_B
-    steps: 2400
+    steps: 9600
     sample_count: 241
   x:
     key: t
