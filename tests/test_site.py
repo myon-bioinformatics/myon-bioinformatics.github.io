@@ -146,7 +146,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 14 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, three formula lines, and three in a sentence
+    assert article.count("<math ") == 15 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, four formula lines, and three in a sentence
     assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 3   # ∑ the inline ones carry no block
     assert ('<pre class="shiki' in article, article.count('<msqrt>') == 2) == (summoned, summoned)   # (one more is the `math` tree's own sqrt)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
@@ -447,13 +447,13 @@ def test_rich_markdown_room_draws_a_toon_ascii_figure_with_its_one_codec(monkeyp
 NOTATION_SAMPLE = (
     "# 記法\n\n"
     "| 項目 | 数値 | 備考 |\n|:--|--:|:-:|\n| 長い項目名 | 1234567890 | 中央 |\nTable: 整列した表\n\n"
-    "[とても長いバッジの名前]{.badge .info} [低]{.accent}\n\n"
+    "[とても長いバッジの名前]{札 青} [低]{紫 太字} 5 kg\n\n"
     "{漢字|かんじ}と x^2^ と H~2~O と ++Ctrl+S++ と ==強調==\n\n"
     "*[HTML]: HyperText Markup Language\n\nHTML を書く。\n\n"
     "![図の代替文](figure.png)\nFigure: 図の説明\n"
 )
 NOTATION_MARKERS = (
-    'style="text-align:right"', 'style="text-align:center"', "<caption>", 'class="md-badge md-tone-info"', 'class="md-tone md-tone-accent"',
+    'style="text-align:right"', 'style="text-align:center"', "<caption>", 'class="md-badge md-tone-info"', 'class="md-tone-accent md-bold"', '5 <span class="md-unit">kg</span>',
     "<ruby>", "<sup>", "<sub>", "<kbd>", "<mark>", '<abbr title="HyperText Markup Language">HTML</abbr>',
     '<figure><img src="figure.png"', "<figcaption>",
 )
@@ -468,11 +468,11 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     """📝 The build, the editing room and its paged HTML draw the opt-in notations alike: one set, every notation present."""
     rich = _front()._rich_markdown()
     _room_of(rich, monkeypatch)
-    assert set(rich.NOTATION_OPTIONS) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
-                                          'image_figures', 'ruby', 'captions', 'inline_math'}
-    assert all(value is True for name, value in rich.NOTATION_OPTIONS.items() if name != 'inline_math')
-    assert rich.NOTATION_OPTIONS['inline_math'] is rich.inline_formula   # ∑ $...$ in a sentence: Ironmate's inline MathML
-    assert 'caption_labels' not in rich.NOTATION_OPTIONS  # the provider's own 表／図 labels are the site's Japanese
+    options = rich.notation_options()
+    assert set(options) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
+                            'image_figures', 'ruby', 'captions', 'inline_math', 'units'}   # no caption_labels: the provider's 表／図 are Japanese
+    assert all(value is True for name, value in options.items() if name not in ('inline_math', 'units'))
+    assert options['units'] is rich.is_unit and '<math' in options['inline_math']('v = 2')   # 📐 Aoi's words, ∑ Ironmate's inline MathML
     drawn = {
         'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, heading_ids=True, blocks=False),
         'build plain': rich.render_fragment(NOTATION_SAMPLE, build_time={}, blocks=False),
@@ -494,7 +494,7 @@ def test_rich_markdown_notation_output_is_static_and_escaped(monkeypatch):
 
     rich = _front()._rich_markdown()
     _room_of(rich, monkeypatch)
-    hostile = ('[<img src=x onerror=alert(1)>]{.badge}\n\n![a](f.png)\nFigure: <img src=x onerror=alert(2)>\n\n'
+    hostile = ('[<img src=x onerror=alert(1)>]{札}\n\n![a](f.png)\nFigure: <img src=x onerror=alert(2)>\n\n'
                '*[X]: <img src=x onerror=alert(3)>\n\nX\n\n{<b>|<i>}\n\n<div onclick=alert(4)>raw</div>\n')
     for place, shown in {'plain': rich.render_fragment(hostile, build_time={}, blocks=False),
                          'room paged': rich.preview(hostile, paged=True)}.items():

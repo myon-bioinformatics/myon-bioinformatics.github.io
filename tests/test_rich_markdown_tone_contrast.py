@@ -16,14 +16,16 @@ from scripts.cli_support import rich_markdown as RICH
 ROOT = Path(__file__).resolve().parents[1]
 AA = 4.5
 MARGIN = 5.0  # what each declared color keeps on the theme palettes themselves: the room for a tinted ground (an alert) and for the next palette
+# (light, dark) of each word, as the pinned Markdown's stylesheet declares them; "unit" is the look of 5 kg
+COLORS = {tone or "unit": pair for tone, *pair in re.findall(r"\.md-(?:tone-(\w+)|unit) \{ --md-tone: light-dark\((#\w+), (#\w+)\)", md.span_stylesheet())}
 TONES = ("neutral", "accent", "info", "success", "warning", "danger")
 THEMES = (*ui.THEMES, *ui.CANDIDATE_THEMES, ui.AUTO_THEME)  # every theme the pinned PySaiyanWeBoo offers the editing page's theme switch
 SCHEMES = ("light", "dark")  # the browser's preference: `auto` and `terminal` follow it, and a page with no theme of its own does
 
 
 
-BADGES = " ".join(f"[{tone}]{{.badge .{tone}}}" for tone in TONES) + " [plain]{.badge}"
-TONED = " ".join(f"[{tone}]{{.{tone}}}" for tone in TONES)
+BADGES = " ".join(f"[{tone}]{{札 {tone}}}" for tone in TONES) + " [plain]{札}"
+TONED = " ".join(f"[{tone}]{{{tone}}}" for tone in TONES) + " 5 kg"
 SOURCE = (
     "# 色\n\n" + BADGES + "\n\n" + TONED + "\n\n"
     "| 項目 | 値 |\n|:--|--:|\n| " + BADGES + " | " + TONED + " |\n\n"
@@ -32,7 +34,7 @@ SOURCE = (
     "> [!WARNING]\n> " + BADGES + " " + TONED + "\n"
 )
 CONTEXTS = {"p", "td", "blockquote", "alert"}
-ELEMENTS = len(re.findall(r"\{\.", SOURCE))  # every badge and tone the source types
+ELEMENTS = len(re.findall(r"\{|5 kg", SOURCE))  # every badge, tone and unit the source types
 
 MEASURE = """themes => {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
@@ -48,7 +50,7 @@ MEASURE = """themes => {
     document.body.dataset.uiTheme = theme;
     paint(getComputedStyle(probe).backgroundColor);
     const ground = read();
-    for (const el of document.querySelectorAll('#rich-markdown-document .md-tone, #rich-markdown-document .md-badge')) {
+    for (const el of document.querySelectorAll('#rich-markdown-document :is([class*="md-tone-"], .md-badge, .md-unit)')) {
       const chain = []; let opaque = 1, image = false;
       for (let up = el; up; up = up.parentElement) {
         const style = getComputedStyle(up);
@@ -59,7 +61,7 @@ MEASURE = """themes => {
       const bg = read(); paint(getComputedStyle(el).color); const text = read();
       const own = getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)';
       const context = el.closest('.markdown-alert') ? 'alert' : el.closest('blockquote') ? 'blockquote' : el.closest('td') ? 'td' : 'p';
-      const name = [...el.classList].find(c => c.startsWith('md-tone-'))?.slice(8) ?? 'none';
+      const name = [...el.classList].find(c => c.startsWith('md-tone-'))?.slice(8) ?? (el.classList.contains('md-unit') ? 'unit' : 'none');
       rows.push({theme, kind: el.classList.contains('md-badge') ? 'badge' : 'tone', tone: name, context, ratio: ratio(text, bg),
                  text, bg, own, flat: opaque === 1 && !image});
     }
@@ -129,7 +131,7 @@ def test_a_missing_browser_fails_where_ci_requires_it_and_skips_elsewhere(monkey
 
 def _check(rows, themes):
     assert len(rows) == len(themes) * ELEMENTS, (len(rows), len(themes), ELEMENTS)  # every badge and tone of every theme was measured
-    assert {row["context"] for row in rows} == CONTEXTS and {row["tone"] for row in rows} == {*TONES, "none"}
+    assert {row["context"] for row in rows} == CONTEXTS and {row["tone"] for row in rows} == {*TONES, "unit", "none"}
     assert {row["kind"] for row in rows} == {"badge", "tone"} and all(row["flat"] for row in rows)  # no image or fading under the text
     return [row for row in rows if row["ratio"] < AA]
 
@@ -149,26 +151,17 @@ def test_every_tone_reads_at_aa_on_every_theme_in_chromium(monkeypatch, tmp_path
     failing = _check(rows, THEMES)
     assert failing == [], [(r["theme"], r["context"], r["kind"], r["tone"], round(r["ratio"], 2)) for r in failing][:12]
     assert min(row["ratio"] for row in rows) >= AA
-    # Each text is the declared color of its tone for the theme's ground (a plain badge is neutral), so the six tones stay six colors.
+    # Each text is the declared color of its tone for the theme's ground (a plain badge is neutral), so they stay apart.
     for row in rows:
         tone = "neutral" if row["tone"] == "none" else row["tone"]
-        assert row["text"] == _rgb(RICH.SPAN_TONES[tone][_dark(row["theme"], scheme)]), (row["theme"], row["kind"], row["tone"], row["text"])
-
-
-def test_the_check_can_fail_without_the_theme_colors_in_chromium(monkeypatch, tmp_path):
-    """The provider's own colors, fixed for a light ground, do not reach AA on the pale themes: the measurement sees it."""
-    bare = _page(monkeypatch, tmp_path).replace(RICH.SPAN_THEME_CSS, "")
-    assert RICH.SPAN_THEME_CSS not in bare and md.span_stylesheet() in bare
-    failing = _check(_measured(bare, THEMES, "dark"), THEMES)
-    assert {row["theme"] for row in failing} >= {"green", "blue", "red"}
-    assert min(row["ratio"] for row in failing) < AA
+        assert row["text"] == _rgb(COLORS[tone][_dark(row["theme"], scheme)]), (row["theme"], row["kind"], row["tone"], row["text"])
 
 
 def test_the_paged_export_has_no_theme_and_reads_at_aa_in_chromium(monkeypatch, tmp_path):
     """The exported HTML carries the page's own stylesheet but no theme: it is light even where the browser prefers dark."""
     page = _page(monkeypatch, tmp_path)
     config = json.loads(re.search(r'id="rich-markdown-config">(.*?)</script>', RICH.panel(ui)["tools/#better-than-word"], re.S)[1])
-    assert RICH.SPAN_THEME_CSS in config["paged_css"] and page
+    assert md.span_stylesheet() in config["paged_css"] and page
     document = ('<!doctype html><html><head><meta charset="utf-8"><style>' + config["paged_css"] + '</style></head><body><article id="rich-markdown-document">'
                 + RICH.preview(SOURCE, paged=True) + "</article></body></html>")
     assert "data-ui-theme" not in document
@@ -190,27 +183,34 @@ def _palettes():
 
 def test_the_declared_tone_pairs_read_at_aa_on_each_themes_own_grounds():
     """No browser: each (light, dark) pair keeps 5:1, above AA, against the background and panel of every theme (chosen by its own color-scheme)."""
-    assert set(re.findall(r"\.md-tone-(\w+)\s*\{", md.span_stylesheet())) == set(RICH.SPAN_TONES) == set(TONES)  # the provider's tones are the ones overridden
+    assert set(COLORS) == {*TONES, "unit"}
     palettes = _palettes()
     assert set(palettes) == set(THEMES) - {ui.AUTO_THEME}
     for theme, tokens in palettes.items():
         dark = ui._luminance(tokens["--ui-bg"]) < 0.18
-        for tone, colors in RICH.SPAN_TONES.items():
+        for tone, colors in COLORS.items():
             for ground in (tokens["--ui-bg"], tokens["--ui-panel"]):
                 assert ui.contrast_ratio(colors[dark], ground) >= MARGIN, (theme, tone, colors[dark], ground)
     # The fixed-palette table above has the default terminal ground; the provider also
     # exposes both adaptive palettes. Check the declared light and dark colors separately.
     for theme in (ui.AUTO_THEME, "terminal"):
         for scheme, tokens in ui.auto_theme_tokens(theme).items():
-            for tone, colors in RICH.SPAN_TONES.items():
+            for tone, colors in COLORS.items():
                 for ground in (tokens["--ui-bg"], tokens["--ui-panel"]):
                     assert ui.contrast_ratio(colors[scheme == "dark"], ground) >= MARGIN, (theme, scheme, tone, ground)
 
 
-def test_the_theme_colors_follow_the_provider_stylesheet_and_leave_other_documents_alone():
-    css = RICH.notation_css(RICH.render_fragment("[注意]{.badge .warning}\n", build_time={}), md)
-    assert css == md.span_stylesheet() + RICH.SPAN_THEME_CSS  # after the provider's own, so it wins at equal weight
-    assert RICH.SPAN_THEME_CSS.startswith(".md-tone,.md-badge{--md-tone:light-dark(") and RICH.SPAN_THEME_CSS.count("light-dark(") == len(TONES) + 1
-    assert RICH.notation_css(RICH.render_fragment("通常の本文\n", build_time={}), md) == ""
-    assert all(re.fullmatch(r"#[0-9a-f]{6}", color) for pair in RICH.SPAN_TONES.values() for color in pair)
-    assert all(len({colors[ground] for colors in RICH.SPAN_TONES.values()}) == len(TONES) for ground in (0, 1))  # six tones, six colors on each ground
+def test_the_check_can_fail_with_the_light_colors_alone_in_chromium(monkeypatch, tmp_path):
+    """The light half of each pair alone does not reach AA on the dark themes: the measurement sees it."""
+    css = md.span_stylesheet()
+    light = re.sub(r"light-dark\((#\w+), #\w+\)", r"\1", css)
+    page = _page(monkeypatch, tmp_path)
+    assert css in page and light != css
+    assert min(row["ratio"] for row in _check(_measured(page.replace(css, light), THEMES, "dark"), THEMES)) < AA
+
+
+def test_the_stylesheet_comes_only_with_a_marked_text_and_its_colors_are_told_apart():
+    draw = lambda text: RICH.notation_css(RICH.render_fragment(text, build_time={}), md)
+    assert draw("[注意]{札 黄}\n") == draw("水 5 kg\n") == draw('```toon\n5*"kg"\n```\n') == md.span_stylesheet()
+    assert draw("通常の本文\n") == draw('```toon\n5*"個"\n```\n') == ""
+    assert all(len({pair[ground] for pair in COLORS.values()}) == len(COLORS) for ground in (0, 1))   # seven looks, seven colors on each ground

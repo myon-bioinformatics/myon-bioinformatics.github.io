@@ -193,39 +193,29 @@ body{margin:0;padding:1rem}
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
 FOOTNOTE_RULE = re.compile(r"\.footnotes\s*\{")
-SPAN_MARKS = ('class="md-tone', 'class="md-badge')
+SPAN_MARK = ' class="md-'  # 🖍️ a span ([文]{赤}) or a unit, in a sentence or in a formula: Markdown's stylesheet has its colors
 FIGURE_MARK = "<figure><im"  # a figure that opens with its image: the image_figures / captions markup
 ALERT_THEME_CSS = (
     ".markdown-alert[data-alert-flavor]{background:color-mix(in srgb,currentColor 6%,transparent);min-width:0;overflow-wrap:anywhere}"
 )
 FOOTNOTE_THEME_CSS = ".footnotes{border-top-color:var(--ui-border,#d0d7de);overflow-wrap:anywhere}"
 
-# A badge or a tone is text in its own color, so that color has to read on whatever the page's theme paints under it. The provider's
-# stylesheet gives one color per tone, chosen for a light ground (4.2:1 on the pale themes, 3:1 on the dark ones). Each tone here is
-# (light-ground color, dark-ground color), each 5:1 on its theme's grounds (WCAG AA is 4.5:1); light-dark() follows the page's
-# color-scheme (PySaiyanWeBoo sets it for every theme, and a page with none, such as the paged export, is light). The rules come after
-# the provider's and the default rule before the tone rules, since equal weight is decided by order. A browser without light-dark()
-# ignores the declaration and keeps the provider's color. tests/test_rich_markdown_tone_contrast.py measures it in Chromium.
-SPAN_TONES = {"neutral": ("#57606a", "#9ea7b0"), "accent": ("#6639ba", "#bf9bff"), "info": ("#0550ae", "#6cb6ff"),
-              "success": ("#116329", "#4cc260"), "warning": ("#7d4e00", "#e3b341"), "danger": ("#a40e26", "#ff8a80")}
-SPAN_THEME_CSS = (".md-tone,.md-badge{--md-tone:light-dark(%s,%s)}" % SPAN_TONES["neutral"]
-                  + "".join(".md-tone-%s{--md-tone:light-dark(%s,%s)}" % (name, *colors) for name, colors in SPAN_TONES.items()))
-
 # A captioned image keeps to the page width (the image's own size would push a 320px screen sideways) and its caption wraps.
 FIGURE_THEME_CSS = "figure:has(>figcaption)>img{display:block;max-width:100%;height:auto}figure>figcaption{overflow-wrap:anywhere}"
 
-# The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes,
-# so the build, the editor and the paged HTML draw the same document. Their markup needs no script or animation.
-def inline_formula(source):
-    """∑ A formula written inside a sentence (``$...$``), as Ironmate's inline MathML: ``$v_sep = gT/2$``, ``$kg/m^3$``, and
-    the TeX spellings people type by habit (``\\frac{1}{2}``). What Ironmate refuses stays as written."""
-    from ironlib.mathml import formula_inline
-
-    return formula_inline(source)
+def is_unit(text):
+    """📐 Whether a written text is a unit (``mL/kg``, ``m²``, ``回/min``): Aoi's vocabulary, asked by Markdown for sentences and by
+    Ironmate for formulas, so a manuscript writes ``5 kg`` or ``5*"kg"`` and the unit stands out by itself."""
+    return _equation_unitcalc().is_unit(text)
 
 
-NOTATION_OPTIONS = {"table_alignment": True, "bracketed_spans": True, "inline_marks": True, "abbreviations": True,
-                    "image_figures": True, "ruby": True, "captions": True, "inline_math": inline_formula}
+def notation_options():
+    """The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes, so the
+    build, the editor and the paged HTML draw the same document. What a sentence reads (``[文]{赤}``, ``==印==``, ruby, ``$…$``, units) is
+    RenderMarket's own set, which the page blocks and the terminal share."""
+    from pswlib import render_market as market
+
+    return {"table_alignment": True, "abbreviations": True, "image_figures": True, "captions": True, **market.prose_options(is_unit)}
 
 
 def notation_css(fragment, markdown, typed=False):
@@ -242,8 +232,8 @@ def notation_css(fragment, markdown, typed=False):
         # 🦶 from the footnote rules on, however the upstream sheet spaces ``.footnotes {``; a sheet without them adds none
         start = FOOTNOTE_RULE.search(footnotes)
         css += (footnotes[start.start():] if start else "") + FOOTNOTE_THEME_CSS
-    if typed or any(mark in fragment for mark in SPAN_MARKS):
-        css += markdown.span_stylesheet() + SPAN_THEME_CSS
+    if typed or SPAN_MARK in fragment:
+        css += markdown.span_stylesheet()
     if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
     if typed or 'class="reviewed-equation"' in fragment:
@@ -809,7 +799,7 @@ def document_html(text, fence_renderers=None):
     import markdown as md
 
     return md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
-                               fence_renderers=fence_renderers, definition_lists=True, **NOTATION_OPTIONS)
+                               fence_renderers=fence_renderers, definition_lists=True, **notation_options())
 
 
 @functools.cache
@@ -1100,7 +1090,7 @@ def _equation_math(tokens, specs):
     from xml.etree import ElementTree as ET
 
     source = "".join(t if k != "i" or t in specs or t == "sqrt" else '"' + t + '"' for k,t in tokens)
-    spec = parse_formula_line(source)
+    spec = parse_formula_line(source, is_unit)
     def cancel(node):
         if isinstance(node, list):
             for child in node:
@@ -1111,11 +1101,11 @@ def _equation_math(tokens, specs):
             if "frac" in node:
                 numerator, denominator = node["frac"]
                 if (isinstance(numerator, dict) and set(numerator) == {"row"}
-                        and isinstance(denominator, dict) and set(denominator) == {"text"}):
+                        and isinstance(denominator, dict) and set(denominator) <= {"text", "unit"}):
                     row = numerator["row"]
                     if (len(row) >= 3 and len(row) % 2 and
                             all(x == {"op": "×"} for x in row[1::2]) and
-                            all(not isinstance(x, dict) or set(x) == {"text"} for x in row[::2]) and
+                            all(not isinstance(x, dict) or set(x) <= {"text", "unit"} for x in row[::2]) and
                             denominator in row[::2]):
                         idx = next(i for i in range(0,len(row),2) if row[i] == denominator)
                         row[idx] = {"strike": row[idx]}
@@ -1160,11 +1150,13 @@ def _reviewed_equation(value, *, terminal=False):
         if row.get("minimum") is None:
             return ""
         return "、下限 " + ("> " if row.get("exclusive") else "≥ ") + esc(row["minimum"])
-    rows = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(r["label"])} [{esc(r["unit"] if r["unit"] != "1" else "無次元")}]{domain(r)}</li>'
+    def unit(name):   # the same mark a unit has in a sentence
+        return f'<span class="md-unit">{esc(name)}</span>'
+    rows = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(r["label"])} [{unit(r["unit"]) if r["unit"] != "1" else "無次元"}]{domain(r)}</li>'
                    for i,(s,r) in enumerate(specs.items()))
     example_cards = []
     for (item,_,dim), markup in zip((x for x in cases if x[0] is not None), example_math):
-        values = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(item["values"][s])} {esc(r["unit"] if r["unit"] != "1" else "（無次元）")}</li>'
+        values = "".join(f'<li><span class="eq-symbol eq-symbol-{i}">{esc(s)}</span>：{esc(item["values"][s])} {unit(r["unit"]) if r["unit"] != "1" else "（無次元）"}</li>'
                          for i,(s,r) in enumerate(specs.items()))
         example_cards.append(f'<details class="equation-example" data-example="true"><summary>例題・検算を開く（{esc(item["label"])}）</summary>'
                              f'<p><strong>前提：</strong>{esc(item["premise"])}</p><ul class="equation-variables">{values}</ul>'
@@ -1184,7 +1176,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
 
     def ffss(value):
         def render(source):
-            return md.markdown_to_html(source, fence_renderers=composed)
+            return md.markdown_to_html(source, fence_renderers=composed, **notation_options())
 
         if not ffss_all_axes:
             return render(ffss_markdown(value))
@@ -1199,7 +1191,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
                 f'<p class="ffss-view-label"><strong>状態と移送</strong></p>{render(screens)}</div></div>')
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
-        return md.markdown_to_html(hints_markdown(rows))
+        return md.markdown_to_html(hints_markdown(rows), **notation_options())
 
     def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
         return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
@@ -1215,7 +1207,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-        kinds=kinds, moods=_emoji_for,
+        kinds=kinds, moods=_emoji_for, units=is_unit,
     ))
     return composed
 
@@ -1265,7 +1257,7 @@ def preview(text, languages=(), paged=False):
     if not paged:
         return document_html(text, renderers)
     return _search_links(paged_fragment(text, lambda page: md.markdown_to_html(
-        page, raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS)))
+        page, raw_html=False, fence_renderers=renderers, **notation_options())))
 
 
 def _search_links(markup):
@@ -1642,7 +1634,7 @@ def layer(kind, text):
     if kind == "blocks":
         return json.dumps(md.markdown_to_blocks(text), ensure_ascii=False, indent=2)
     if kind in ("html", "outline"):
-        made = md.markdown_to_html(text, raw_html=False, **NOTATION_OPTIONS)
+        made = md.markdown_to_html(text, raw_html=False, **notation_options())
         if kind == "html":
             return made
         outline = _Outline()
@@ -1783,7 +1775,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if heading_ids:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **NOTATION_OPTIONS)
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **notation_options())
 
 
 def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
@@ -1794,14 +1786,14 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     import markdown as md
     from pswlib import render_market as market
 
-    composed = {}
+    composed, prose = {}, market.prose_options(is_unit, terminal=True)
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
-        return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
+        return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def hints(rows):   # 💡 the same table as in the editor
-        return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, inline_math=market.inline_math_text)
+        return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, **prose)
     def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
-        return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
+        return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def illustration(name, value):
         try:
             return "\n".join(alt for _, alt in _studio_slides(_studio_scenes(name, value)))
@@ -1810,9 +1802,9 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
         kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), **_studio_renderers(md, illustration)},
-        color=color, width=width, moods=_emoji_for,
+        color=color, width=width, moods=_emoji_for, units=is_unit,
     ))
-    return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, inline_math=market.inline_math_text)
+    return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, **prose)
 
 
 def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字なし）", *, values=()):
