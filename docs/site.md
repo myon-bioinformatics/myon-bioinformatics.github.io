@@ -7752,8 +7752,8 @@ design[2]{id,label,labels,search-gap,search-cards}:
   standard,標準（アイコン）,iconic,12px,16px
   compact,コンパクト（文字ラベル）,words,8px,12px
 words:
-  ask_check: 🧪 /ask 実機判定
-  ask_check_note: メモリ観測APIが無い環境でも読み込み計画が判定できるかを確認します。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
+  ask_check: 🧪 端末メモリ観測・計画の参考検査
+  ask_check_note: 端末のメモリ観測とPSWBの汎用計画（仮のモデル名）を検査します。表示される2048は汎用計画の参考値で、実際の /ask の経路ではありません。実チャットの軽量経路の選択・推論・実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
   paste: 📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text: テキスト
   placeholder: 質問または判断したい文章

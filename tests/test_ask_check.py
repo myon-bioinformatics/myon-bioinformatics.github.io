@@ -1,4 +1,4 @@
-"""🧪 /ask 実機判定ページと、実機なしで同じ制約を再現するテスト。
+"""🧪 端末メモリ観測・汎用PSWB計画の参考検査。実際の /ask 経路・推論は対象外。
 
 2026-12-21 の iPhone Safari 監査の罠を固定する: navigator.deviceMemory /
 performance.memory が無い環境で plan() が level "none" になり、lite が無いと
@@ -25,7 +25,11 @@ def test_ask_check_is_in_existing_judgment_view_with_all_items():
     assert 'id="ask-check"' in page
     assert not (ROOT / 'ask-check.html').exists()
     assert "'ask-check.html'" not in (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
+    assert "実際の /ask の経路ではありません" in page
+    assert "実iPhoneでの動作は未検証" in page
     page = ASK_CHECK_JS
+    assert "汎用計画の n_ctx が通常プロンプト参考長＋余白を収める" in page
+    assert "参考検査" in page
     for item in ('navigator.deviceMemory', 'performance.memory', 'deviceMemoryGb()',
                  'plan()', 'n_ctx', 'fail closed'):
         assert item in page, item
@@ -55,7 +59,7 @@ const runtime = {{wllama: "", model: "model", lite: "lite"}};
 const plan = createLocalModel(runtime, {{memory: () => gb}}).plan();
 assert.equal(plan.level, "none");
 assert.equal(plan.model, "lite");
-assert.ok(plan.n_ctx >= PROMPT + RESERVE, `lite n_ctx ${{plan.n_ctx}} must hold the /ask prompt`);
+assert.ok(plan.n_ctx >= PROMPT + RESERVE, `lite n_ctx ${{plan.n_ctx}} must hold the normal prompt reference length`);
 // lite が無いと未観測では読み込まない（例外ではなく計画として返る）
 const noLite = createLocalModel({{wllama: "", model: "model"}}, {{memory: () => gb}}).plan();
 assert.equal(noLite.model, null);

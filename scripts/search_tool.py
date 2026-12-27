@@ -621,7 +621,7 @@ ASK_CHECK_JS = r"""
 async function checkAskDevice(diagnostic) {
 
 
-// /ask の通常プロンプト長（scripts/project_pages.py の注記と2026-12-21監査の実測値）
+// 通常プロンプトの参考長（scripts/project_pages.py の注記と2026-12-21監査の実測値）。実チャットの経路はここでは判定しない。
 const PROMPT_TOKENS = 1349;
 const RESERVE_TOKENS = 256; // 生成上限ぶんの余白
 const rows = [];
@@ -642,17 +642,17 @@ try {
   add("deviceMemoryGb() が例外なく値を返す", true, show(gb),
       "両API非対応なら undefined（未観測）。数値なら GB");
 
-  // 実機の観測値そのままで計画する（lite あり = 現在の /ask）
+  // 実機の観測値でPSWBの汎用計画を検査する。仮のモデル名であり実際の /ask の設定ではない。
   const runtime = {wllama: "", model: "model", lite: "lite"};
   const plan = createLocalModel(runtime).plan();
-  add("plan() が最後まで返る（lite あり）", !!plan,
+  add("汎用 plan() が最後まで返る（lite あり）", !!plan,
       `level=${plan.level}, gb=${show(plan.gb)}, n_ctx=${plan.n_ctx}, model=${plan.model}`,
       "メモリ未観測なら level=none で lite を選ぶこと");
   if (gb === undefined) {
-    add("メモリ未観測時に lite を選ぶ", plan.level === "none" && plan.model === "lite",
+    add("汎用計画がメモリ未観測時に lite を選ぶ", plan.level === "none" && plan.model === "lite",
         `level=${plan.level}, model=${plan.model}`, "level=none, model=lite");
   }
-  add("n_ctx が /ask プロンプト＋余白を収める", plan.n_ctx >= PROMPT_TOKENS + RESERVE_TOKENS,
+  add("汎用計画の n_ctx が通常プロンプト参考長＋余白を収める", plan.n_ctx >= PROMPT_TOKENS + RESERVE_TOKENS,
       `n_ctx=${plan.n_ctx}, プロンプト約${PROMPT_TOKENS} + 余白${RESERVE_TOKENS} = ${PROMPT_TOKENS + RESERVE_TOKENS}`,
       `n_ctx >= ${PROMPT_TOKENS + RESERVE_TOKENS}（1024では収まらない）`);
 
@@ -662,7 +662,7 @@ try {
   add("【再現】両API欠如で deviceMemoryGb() が undefined", gbAbsent === undefined,
       show(gbAbsent), "undefined（未観測を不足と誤判定しない）");
   const planAbsent = createLocalModel(runtime, {memory: () => gbAbsent}).plan();
-  add("【再現】両API欠如でも lite 計画が返る",
+  add("【再現】両API欠如でも汎用 lite 計画が返る",
       planAbsent.level === "none" && planAbsent.model === "lite" && planAbsent.n_ctx >= PROMPT_TOKENS + RESERVE_TOKENS,
       `level=${planAbsent.level}, n_ctx=${planAbsent.n_ctx}, model=${planAbsent.model}`,
       `level=none, model=lite, n_ctx >= ${PROMPT_TOKENS + RESERVE_TOKENS}`);
@@ -674,7 +674,7 @@ try {
   add("【再現】lean で通常重み保持時は n_ctx 半減を検出できる",
       planLean.n_ctx === 1024 && planLean.n_ctx < PROMPT_TOKENS,
       `level=${planLean.level}, n_ctx=${planLean.n_ctx}, プロンプト約${PROMPT_TOKENS}`,
-      "n_ctx=1024 < プロンプト長（/ask 側で案内へ回す条件）");
+      "n_ctx=1024 < 通常プロンプト参考長");
 } catch (error) {
   add("判定が最後まで完了する", false, String(error?.message ?? error), "例外なく全項目を表示");
 }
@@ -693,7 +693,7 @@ body.replaceChildren(...rows.map(r => {
 }));
 const failed = rows.filter(r => !r.ok).length;
 diagnostic.querySelector("[data-ask-check-summary]").textContent =
-  failed === 0 ? `✅ 全${rows.length}項目合格` : `❌ ${failed}/${rows.length}項目不合格`;
+  failed === 0 ? `✅ 参考検査 全${rows.length}項目合格` : `❌ 参考検査 ${failed}/${rows.length}項目不合格`;
 }
 const askDiagnostic = document.getElementById("ask-check");
 if (askDiagnostic) {

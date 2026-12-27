@@ -3179,6 +3179,9 @@ def test_ask_device_check_is_reachable_in_the_existing_judgment_view(page):
     for row in replay.all():
         expect(row).to_contain_text("✅ 合格")
     expect(check.locator("tbody")).to_contain_text("lite 計画")
+    expect(check).to_contain_text("実際の /ask の経路ではありません")
+    expect(check).to_contain_text("実iPhoneでの動作は未検証")
+    expect(check.locator("[data-ask-check-summary]")).to_contain_text("参考検査")
     assert not any(".gguf" in url.lower() or ".safetensors" in url.lower() for url in requests)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
