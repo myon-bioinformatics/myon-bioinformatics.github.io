@@ -1462,6 +1462,35 @@ def test_graph_replay_uses_onto_events_and_existing_cards():
     assert "S: 0" in cards[-1] and "G: 4" in cards[-1] and "先行ノード" in cards[-1]
 
 
+def test_math_replay_and_ising_share_the_verified_aoi_original():
+    from scripts.math_replay import read_record
+    original, sha, href = read_record()
+    assert original["schema"] == "aoi-math-replay/1"
+    math_panel = shell_panel("pyramid-sort-wave")
+    physical_panel = shell_panel("simulation")
+    def section(page, identifier):
+        return page.split(f'<details id="{identifier}" data-math-source-sha="{sha}">',1)[1].split("</details>",1)[0]
+    math = section(math_panel, "pyramid-math-replay")
+    phys = section(physical_panel, "simulation-ising-replay")
+    assert href in math and href in phys
+    assert 'href="#simulation-ising-replay"' in math and 'href="#pyramid-math-replay"' in phys
+    expected_cards = (sum(len(c["rows"]) for c in original["cumulative"])
+                      + len(original["matrix"]["rows"]) + 1
+                      + len(original["limit"]["rows"]) + len(original["ising"]["finite_partition"]["rows"])
+                      + len(original["ising"]["finite_partition"]["bond_product_example"]["rows"])
+                      + len(original["ising"]["metropolis"]["rows"]))
+    assert math.count('class="markdown-card"') == expected_cards == 75
+    assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
+    assert math.count("<svg") == 7 and phys.count("<svg") == 4
+    assert "予算超過" in math and "原本（置き換えない）" in math and "極限の証明ではありません" in math
+    assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
+    assert "300" in phys and "K" in phys and "10^-21 J" in phys
+    assert "平衡値や物理時間ではありません" in phys
+    for token in ("受理", "棄却", "ΔE", "J"):
+        assert token in math
+    assert 'id="pyramid-sort-wave-demo"' in math_panel and 'id="simulation-case"' in physical_panel
+
+
 def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
     FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""

@@ -6851,6 +6851,18 @@ words:
   quiz: 📝 クイズ
   quiz_lead: 資格・学習の式と各分野の解説を見たあと、ここで確認問題を解けます。
   quiz_notes: 関連解説を開くと既存のライブラリ選択に移ります。原典の参照条件は解説欄に表示します。
+  ising_open: 🧲 統計物理・1次元イジング鎖（記録済み例題）
+  ising_help: 物理量と単位を持つ現象の表示です。原本の物理値・試行記録を再計算せず、既存部品で描画します。
+  ising_premise: "前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J、シード {seed}、{steps} 試行。"
+  ising_limit_note: 無限鎖の熱力学極限の参照値と有限4スピンの記録は別の模型です。温度とエネルギーの単位を保ちます。
+  ising_energy: 無限鎖の1スピン当たり平均エネルギー
+  ising_free: 無限鎖の1スピン当たり自由エネルギー
+  ising_trace_note: 固定温度の有限鎖の短い試行記録です。棄却を含め全ステップを表示します。平衡値や物理時間ではありません。
+  ising_magnetization: 1スピン当たり磁化（無次元）
+  ising_total_energy: 有限鎖の全エネルギー
+  ising_attempt: 試行
+  ising_states: スピン配置・エネルギー・磁化
+  ising_algorithm_link: 🔺 同じ原記録の累積・受理手順を見る
 categories:
   physics: 🌊 物理・工学
   chemistry: 🧪 化学
@@ -7647,6 +7659,33 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  math_open: 🧮 数学の演算手順と収束
+  math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
+  math_sum: 総和 Σ
+  math_product: 総積 Π
+  math_initial: 初期値
+  math_term: "項 {term}"
+  math_value: 累積値
+  math_step: 項数
+  math_matrix: 行列の低ランク近似
+  math_matrix_source: 原本（置き換えない）
+  math_rank: "ランク {rank}"
+  math_within: 予算内
+  math_exceeds: 予算超過（原本は維持）
+  math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
+  math_limit: 極限への数値的な収束
+  math_limit_note: (1+1/n)ⁿ の有限標本が e に近づく様子です。極限の証明ではありません。
+  math_limit_error: e との絶対誤差
+  math_partition: 分配関数の総和（有限鎖）
+  math_partition_note: "例題前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みは無次元です。"
+  math_weight: Boltzmann重み
+  math_bonds: 1状態の結合重みの積
+  math_metropolis: Metropolis法の提案・受理・棄却
+  math_metropolis_note: 固定温度の短い試行記録です。平衡推定や物理秒を表しません。
+  math_accept: 受理
+  math_reject: 棄却
+  math_after: 試行後の状態
+  math_physical_link: 🪄 同じ原記録の物理量を見る
 graph_replay:
   start: S
   goal: G
