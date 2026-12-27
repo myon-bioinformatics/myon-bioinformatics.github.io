@@ -236,6 +236,8 @@ def _ipow(x, p, d):
     if not x.r:
         if (max(x.m.numerator.bit_length(), x.m.denominator.bit_length()) - 1) * abs(p) > MAX_VALUE_BITS:
             raise DomainError("冪の結果が大きすぎる")
+        if p < 0 and not x.m:
+            raise ZeroDivisionError('0 で割る')
         return Q(x.m ** p, Z, d, x.n)
     res, b, k = Q(F(1), Z, DIM0, x.n), (x if p >= 0 else _inv(x)), abs(p)
     while k:                                  # 二乗の繰り返し（指数のビットを下から見る）
@@ -2076,8 +2078,9 @@ def calculate(value):
     for row in symbols:
         row = _row(row, ('symbol', 'value'), ('symbol', 'label', 'value', 'unit'), 'symbols')
         number, unit = plain(row['value']).strip(), row.get('unit', '1')
-        if not re.fullmatch('[-+]?%s' % _NUM, number):
-            raise ValueError('symbols の value は数（単位は unit の列、計算は results）: %s' % row['value'])
+        if not re.fullmatch('[-+]?%s(?:/%s)?' % (_NUM, _NUM), number):
+            raise ValueError('symbols の value は数か分数（単位は unit の列、計算は results）: %s' % row['value'])
+        number = '(%s)' % number if '/' in number else number          # 1/3 m は 1 ÷ (3 m) なので、分数は括弧でまとめる
         try:
             text = number if unit == '1' else '%s %s' % (number, unit)
             try:
