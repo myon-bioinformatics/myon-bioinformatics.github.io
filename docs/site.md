@@ -11806,13 +11806,20 @@ hints[4]{target,title,text}:
 
 # 📐 単位付き算出工房
 
-単位つきの式を、丸めずに計算します。見本は前提付きカードを開いたときだけ表示します。次元が合わない足し算や換算は止まり、有限の桁で表せない分は δ として残します。計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。
+単位つきの電卓です。式を打つか、キーを押して ▶ で計算します。
+
+- 🔒 **内部の値** は SI 基本単位での厳密な値で、丸めません。
+- 👀 **見せる値** の単位は `mg ▾` を押すと替わります。替わるのは表示だけなので、kg → g → mg → kg と戻しても同じ数字です。
+- 🧭 次元が合わない計算は止まります。書き方があいまいなときは 💡 で書き直しを出します。
+- 🐺 測定値や、国で値が違う単位は、式をコピーして Wolfram|Alpha を開きます。
+
+計算は Aoi の unitcalc がこのページの中（Pyodide）で行い、入力は端末の外へ出ません。🐺 で開いた先に自分で貼り付けたときだけ、Wolfram|Alpha に渡ります。見本は前提付きカードを開いたときだけ表示します。
 
 ⚙️ 画面デザインで標準と、答えを大きく・間隔を広くする読みやすさ優先を切り替えられます。式・答え・単位の一覧は共通です。
 
 ```toon
 app: unit-studio
-layout[2]: answer,units
+layout[3]: answer,keys,units
 design[2]{id,label,labels,unit-gap,unit-answer-size}:
   standard,標準（アイコン・コンパクト）,iconic,8px,16px
   reading,読みやすさ優先（大きな答え・広めの間隔）,words,16px,24px
@@ -11820,6 +11827,16 @@ words:
   expression: 式か名前
   placeholder: 単位つきの式・等式を入力
   run: 計算
+  erase: 1文字消す
+  clear: 全部消す
+  keys: キー
+  prefix: 🔁 見せる単位
+  tries: 💡 書き直し
+  wolfram: 式をコピーして Wolfram|Alpha を開く
+  copied: 📋 式をコピーしました。開いた Wolfram|Alpha の欄に貼り付けてください。
+  not_copied: ⚠️ コピーできませんでした。式を選んで自分でコピーしてください。
+  asked: 🐺 Wolfram|Alpha に聞く例
+  asked_note: 測定値や物質の性質など、この電卓の表に無いものです。押すと Wolfram|Alpha の結果が新しい画面で開きます。
   steps: 🪜 途中式
   answer: 答え
   examples: 見本
@@ -11830,7 +11847,27 @@ words:
   unknown: （表にない）
   booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
   failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
-examples[13]{label,premise,expression,expect}:
+pad[5]: 7 8 9 ÷ ( ),4 5 6 × ^ √(,1 2 3 − ⁻¹ π,0 . ×10^ + → ;,C ⌫ / · % =
+drawers[5]{icon,label,keys}:
+  🔁,接頭語,k m µ n p h d c M G T
+  📏,SI の単位,m kg g s A K mol cd Hz N Pa J W C V Ω F S Wb T H lm lx Bq Gy Sv kat rad sr °C
+  🧪,SI 以外の単位,L mL min h d eV cal Wh atm bar mmHg M ° ‰ ppm t ha in ft lb °F
+  📌,定数,R_gas N_A k_B h_P c_0 q_e F_Far g_n T_0
+  ƒ,関数,exp( ln( log10( log2( sin( cos( tan( asin( acos( atan(
+wolfram[7]{label,question}:
+  電子の質量,electron mass in kg
+  1 u は何 kg,1 atomic mass unit in kg
+  重力定数,gravitational constant
+  ブドウ糖 100 mg/dL は何 mmol/L,100 mg/dL glucose to mmol/L
+  エタノールの密度,density of ethanol at 20 degrees Celsius
+  英ガロンと米ガロン,1 UK gallon to US gallons
+  20 dB は何倍,20 decibels to power ratio
+examples[18]{label,premise,expression,expect}:
+  モル体積,0℃・1 atmの理想気体の値を丸めて22.4とする。,22.4 L×mol^-1 -> m^3/mol,exact
+  オームの法則,電流2 A・抵抗3 kΩと決めて電圧を求める。,I = 2 A; R = 3 kΩ; V = I*R,exact
+  質量の接頭語,5 mgを1 mLに溶かす。答えの単位は▾で替えられる。,5 mg / 1 mL -> mg/mL,exact
+  温度の換算,体温36.5℃をケルビンで表す。,36.5 °C -> K,exact
+  反応の速さの因子,活性化エネルギー50 kJ/mol・25℃を仮定する。,exp(-50 kJ/mol / (R_gas * 298.15 K)),interval
   電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
   平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
   気体定数,SI定義値を別の単位へ換算する。表示だけを丸める。,"R_gas -> L*atm/(mol*K)",rounded
@@ -11856,16 +11893,22 @@ examples[13]{label,premise,expression,expect}:
 | `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
 | `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
 | `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む（SciSeqInfSuites・FluidFullSpeedSimulation の命名） |
+| `L/mol`・`L×mol^-1`・`L✖️mol⁻¹`・`L mol^-1` | どれも同じ単位。全角・`㎏`・`^(-1)`・`1.5×10³` も読む |
+| `I = 2 A; R = 3 ohm; V = I*R` | 値に名前を付けて続ける。`I` のような量の記号は、先に値を決めて使う |
+| `25 °C -> °F`・`30 °C - 20 °C` | 温度。内部は K で、差も K で出る |
+| `exp( ln( log10( log2( sin( cos( tan(` | 中は単位のない数だけ。角は `30°` か rad |
 | 🔘 の 🪜 途中式 | オンにすると、近似が入ったところの途中式を足す（共通ヘッダーの 🔘 にあるスイッチ） |
 
-定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。°C と °F は倍率だけでは換算できないので受け付けません。
+定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算せず、💡 で書き直しを出します。
 
 ## 💡 ヒント
 
 ```toon
-hints[4]{target,title,text}:
+hints[6]{target,title,text}:
   "#unit-studio-expr",式か名前,単位つきの式を書いて ▶ か Enter。-> の後ろに出したい単位を書きます。
-  "#unit-studio-out",答え,= は厳密、≈ は切った値で、δ が切った分です。🧭 は SI 基本単位での次元です。
+  "#unit-studio-shown",👀 見せる値,単位の ▾ で接頭語だけを替えます。内部の値は変わりません。
+  "#unit-studio-out",🔒 内部の値,SI 基本単位での値です。= は厳密、≈ は切った値で、δ が切った分です。🧭 は次元です。
+  "#unit-studio-keys",キー,打ちにくい記号・単位・定数を、カーソルの位置に入れます。
   ".unit-studio-chips",見本,押すとその式を計算します。
   "#unit-studio-units",🔎 使われている単位,3 つのリポジトリが名前に書いている単位の一覧です。
 ```

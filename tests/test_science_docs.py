@@ -576,7 +576,7 @@ def test_every_exam_formula_balances_in_aoi_s_unit_calculation() -> None:
     reg = uc.Reg()
     for counted in ("錠", "滴", "回", "人", "歳", "円", "単位", "月"):
         reg.add_dim(counted)
-    for unit, meaning in (("日", "1 d"), ("人時", "1 人 * 1 h"), ("Bq", "1 / (1 s)"), ("Osm", "1 mol")):
+    for unit, meaning in (("日", "1 d"), ("人時", "1 人 * 1 h"), ("Osm", "1 mol")):
         reg.define(unit, uc.evaluate(meaning, reg)[0], prefixable=unit == "Osm")
     atom = r"(?:[mμk]?g|[md]?L|[ck]?m|h|min|s|日|月|m?mol|m?Eq|mOsm|mmHg|kcal|Bq|℃|%|仕事|人時|[錠滴回人歳円]|単位)"
     unit = re.compile(rf"\(?[\d.]*{atom}\)?(?:²|⁻¹)?(?:[/·]\(?[\d.]*{atom}\)?²?)*\)?")
