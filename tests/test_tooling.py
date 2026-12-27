@@ -864,10 +864,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     assert json.loads((output / assets.ASSET_RECEIPT).read_text())['commit'] == assets.pinned_commit()
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
-        if name in ('docs/world-guide.md', 'docs/osaka-guide.md'):
-            assert (root / name).read_bytes() == data  # Git Markdown readme links remain generated snapshots
-        else:
-            assert not (root / name).exists()                     # refresh rewrites manuscript-derived content only
+        assert not (root / name).exists()                         # refresh rewrites manuscript-derived content only
         if '#' in name:                                           # 🧰 published inside tools/index.html
             continue
         assert (output / name).read_bytes() == data

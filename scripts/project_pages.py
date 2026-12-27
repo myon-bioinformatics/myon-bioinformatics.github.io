@@ -86,6 +86,8 @@ PUBLIC_SOURCE_FILES = (
     'docs/evidence/browser.json',
     'docs/evidence/chat.gif',
     'docs/evidence/home-screen.gif',
+    'docs/osaka-guide.md',
+    'docs/world-guide.md',
     'favicon.ico',
     'license',
     'manifest.webmanifest',
@@ -3131,7 +3133,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
-    return {**result, **pages, **guide_documents(root)}
+    return {**result, **pages, **{path: data for path, data in guide_documents(root).items() if path.endswith(".toon")}}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
