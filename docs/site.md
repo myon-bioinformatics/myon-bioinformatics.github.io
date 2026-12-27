@@ -12818,7 +12818,21 @@ k = ln(2)/T
 t_"山" = ln(k_B/k_A)/(k_B - k_A)
 ```
 
-半減期が等しいときは上式の分母が 0 になるため、式の欄は — となります。その場合も数値積分は行い、解析上の極限は娘の量が 100 k t exp(−k t)、山の時刻が 1/k です。図は 241 観測点を保ち、積分だけを 9600 分割します。
+上式は半減期が等しいとき 0/0 になりますが、SSIS の連続な対数差商と指数差商を使い、等しい場合も近接する場合も解析値を求めます。共通の崩壊定数を k とすると、娘の量は次の通りです。
+
+```toon
+B = 100*k*t*e^(-k*t)
+```
+
+```toon
+t_"山" = 1/k
+```
+
+```toon
+B_"max" = 100*e^(-k_B*t_"山")
+```
+
+半減期がともに 6 h なら最大時刻は約 8.65617 h、最大量は約 36.78794% です。式は全時間の最大、図は指定した観測範囲内の 241 点での最大を表します。積分は 9600 分割です。
 
 ```toon
 estimate:
@@ -12844,15 +12858,16 @@ estimate:
     b,娘の核種,%
     c,その先の核種,%
   y: はじめの親を100とした量
-  values[5]{name,label,formula,unit}:
+  values[6]{name,label,formula,unit}:
     k_A,親の崩壊定数,ln(2)/T_A,1/h
     k_B,娘の崩壊定数,ln(2)/T_B,1/h
-    t_山,娘が最も多い時刻（式）,ln(k_B/k_A)/(k_B - k_A),h
-    t_図,娘が最も多い時刻（図）,when_peak(b),h
-    B_max,娘の最大の量,peak(b),%
+    t_山,娘が最も多い時刻（式・全時間）,"log_ratio_over_diff(k_B, k_A)",h
+    t_図,娘が最も多い時刻（図・観測範囲内）,when_peak(b),h
+    B_図,娘の最大の量（図・観測範囲内）,peak(b),%
+    B_max,娘の最大の量（式・全時間）,100*exp(-k_B*t_山),%
   check:
     label: 娘の厳密解との差の最大
-    formula: "gap(b, 100*k_A/(k_B - k_A)*(exp(-k_A*t) - exp(-k_B*t)))"
+    formula: "gap(b, 100*k_A*exp_diff_ratio(k_A, k_B, t))"
     unit: %
 ```
 
@@ -13135,6 +13150,8 @@ t_"max" = ln(k_a/k_e)/(k_a - k_e)
 C_"max" = D/V*e^(-k_e*t_"max")
 ```
 
+放射性崩壊の系列と同じ一方向の3槽模型です。吸収と消失の速さが等しい場合も、SSIS の連続な差商で計算します。共通の速さ k では濃度は D/V × k t exp(−k t)、最高濃度の時刻は 1/k、最高濃度は D/(V e) です。式は全時間、図は観測範囲内の最大値です。図の 241 観測点は維持し、速い吸収・長い観測時間でも精度を保つため積分は 9600 分割です。
+
 ```toon
 estimate:
   id: oral-dose
@@ -13144,7 +13161,7 @@ estimate:
     a0: =D
     k_ab: =k_a
     k_bc: =k_e
-    steps: 4800
+    steps: 9600
     sample_count: 241
   x:
     key: t
@@ -13163,13 +13180,13 @@ estimate:
   y: 薬の量
   values[5]{name,label,formula,unit}:
     k_e,消失の速さ,ln(2)/T,1/h
-    t_max,最高濃度の時刻（式）,ln(k_a/k_e)/(k_a - k_e),h
+    t_max,最高濃度の時刻（式・全時間）,"log_ratio_over_diff(k_a, k_e)",h
     AUC,濃度と時間の面積,D/(V*k_e),mg·h/L
-    C_図,最高濃度（図）,peak(b/V),mg/L
-    C_max,最高濃度（式）,D/V*exp(-k_e*t_max),mg/L
+    C_図,最高濃度（図・観測範囲内）,peak(b/V),mg/L
+    C_max,最高濃度（式・全時間）,D/V*exp(-k_e*t_max),mg/L
   check:
     label: 厳密解との差の最大
-    formula: "gap(b/V, D*k_a/(V*(k_a - k_e))*(exp(-k_e*t) - exp(-k_a*t)))"
+    formula: "gap(b/V, D/V*k_a*exp_diff_ratio(k_a, k_e, t))"
     unit: mg/L
   asked:
     half_life_h: T

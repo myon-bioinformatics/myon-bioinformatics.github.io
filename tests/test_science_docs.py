@@ -3,6 +3,7 @@
 import base64
 import json
 import random
+import math
 import re
 import struct
 from pathlib import Path
@@ -281,7 +282,7 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
     where there is one, what is conserved is conserved, and the number read off the figure is the number the formula gives."""
     import random
     lab, specs = _estimates()
-    rng = random.Random()
+    rng = random.Random(944)
     # 📏 how far each topic's own ``check`` may be from 0, for any conditions its sliders reach
     exact = {"decay-chain": 1e-6, "two-rooms": 1e-9, "reversible": 1e-6, "oral-dose": 1e-5, "enzyme": 1e-9, "epidemic": 1e-6, "carbon": 1e-9,
              "planet-temperature": .5, "altitude": 1e-6, "titration": 1e-9, "queue": 1e-9, "resonance": 1e-3, "rocket": 6}
@@ -290,8 +291,8 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
             given = _drawn_conditions(specs[topic], rng)
             names, run = lab.worked(specs[topic], given)
             off = lab.number(specs[topic]["check"]["formula"], names, run)
-            # two equal rates have no such closed form (the screen shows —)
-            assert off <= limit or off != off and len({round(names.get(k, i), 12) for i, k in enumerate(("k_A", "k_B", "k_a", "k_e"))}) < 4, (topic, given, off)
+            # A missing/non-finite error bound is never a successful check.
+            assert math.isfinite(off) and 0 <= off <= limit, (topic, given, off)
     # 📈 read off the figure, and from the formula: a sample step apart at most
     pairs = {"decay-chain": ("t_図", "t_山", lambda n: n["t_end"] / 240), "enzyme": ("t_図", "t_半", lambda n: n["t_end"] / 100),
              "oral-dose": ("C_図", "C_max", lambda n: .02 * n["C_max"]), "altitude": ("P_図", "P_h", lambda n: .1), "selection": ("p1_図", "p1", lambda n: 1e-9),
@@ -300,7 +301,19 @@ def test_the_workshops_figures_agree_with_their_exact_solutions_and_laws() -> No
         for _ in range(6):
             given = _drawn_conditions(specs[topic], rng)
             names, _ = lab.worked(specs[topic], given)
-            if names[read] == names[read] and names[formula] == names[formula] and (topic != "decay-chain" or names["t_山"] < names["t_end"]):
+            if topic == "neuron" and names["押し上げ"] <= 15:
+                # The threshold is never reached; no finite inter-spike period exists.
+                assert math.isnan(names[formula]) and names[read] == 0, (topic, given, names)
+                continue
+            assert math.isfinite(names[formula]), (topic, given, names)
+            if topic == "enzyme" and names["t_半"] > names["t_end"]:
+                # No crossing exists in the recorded interval; only this reading may be absent.
+                assert math.isnan(names[read]), (topic, given, names)
+            elif topic == "decay-chain" and names["t_山"] > names["t_end"]:
+                # A sampled maximum still exists, at the right endpoint.
+                assert names[read] == pytest.approx(names["t_end"])
+            else:
+                assert math.isfinite(names[read]), (topic, given, names)
                 assert abs(names[read] - names[formula]) <= step(names) + 1e-9, (topic, given, names[read], names[formula])
     # 📦 the first dropped parcel comes at the step the formula names
     for _ in range(20):
@@ -349,8 +362,9 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
             c = 100 - a - b
             assert all(abs(row[key] - expected) <= 1e-6 for key, expected in zip(("a", "b", "c"), (a, b, c))), (ta, tb, end, i, row)
             assert sum(row[key] for key in ("a", "b", "c")) == pytest.approx(100, rel=0, abs=1e-8)
-        if ka != kb:
-            assert lab.number(spec["check"]["formula"], names, run) <= 1e-6, (ta, tb, end)
+        off = lab.number(spec["check"]["formula"], names, run)
+        assert math.isfinite(off) and 0 <= off <= 1e-6, (ta, tb, end)
+        assert math.isfinite(names["t_山"]) and math.isfinite(names["B_max"])
 
     # A figure and CSV actually use the same 241 observations, not all integration steps.
     given = {"T_A": 1, "T_B": .5, "t_end": 240}
@@ -359,6 +373,143 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
     traces = figure["figure"]["data"]
     assert len(traces) == 3 and all(len(trace["x"]) == len(trace["y"]) == 241 for trace in traces)
     assert len(lab.csv_text(spec, given).splitlines()) == 242
+
+
+
+def test_serial_transfer_analytic_peaks_and_curves_are_continuous_at_equal_rates() -> None:
+    """SSIS divided differences, FFSS RK4 and the manuscript agree with an independent 80-digit reference."""
+    from decimal import Decimal, localcontext
+    from itertools import product
+    from io import StringIO
+    from xml.etree import ElementTree
+    import csv
+
+    lab, specs = _estimates()
+    cases = (
+        ("decay-chain", {"T_A": 6, "T_B": half, "t_end": 96})
+        for half in (6, math.nextafter(6., 0.), math.nextafter(6., math.inf), 6*(1-1e-10), 6*(1+1e-10),
+                     6*(1-1e-6), 6*(1+1e-6), 1, 48)
+    )
+    cases = list(cases) + [("decay-chain", {"T_A": 48, "T_B": 48, "t_end": 12})]
+    k = math.log(2)
+    cases += [("oral-dose", {"T": 1, "k_a": rate, "t_end": 96})
+              for rate in (k, math.nextafter(k, 0.), math.nextafter(k, math.inf), k*(1-1e-10), k*(1+1e-10),
+                           k*(1-1e-6), k*(1+1e-6), .3, 5)]
+    # Previously the fast-absorption, high-concentration corner exceeded the stated 1e-5 bound.
+    cases += [("oral-dose", {"D": 500, "V": 5, "k_a": rate, "T": half, "t_end": end})
+              for rate, half, end in product((.3, 5), (1, 24), (12, 96))]
+
+    with localcontext() as context:
+        context.prec = 80
+        for topic, given in cases:
+            spec = specs[topic]
+            names, run = lab.worked(spec, given)
+            decay = topic == "decay-chain"
+            ka, kb = (names["k_A"], names["k_B"]) if decay else (names["k_a"], names["k_e"])
+            initial, volume = (100, 1) if decay else (names["D"], names["V"])
+            a, b = map(Decimal.from_float, (ka, kb))
+            # Decimal evaluates the textbook difference directly; it does not share SSIS's Taylor/expm1 method.
+            peak_t = 1/a if a == b else (b/a).ln()/(b-a)
+            peak_y = Decimal(initial)/Decimal(volume)*(-b*peak_t).exp()
+            t_key, y_key = ("t_山", "B_max") if decay else ("t_max", "C_max")
+            assert names[t_key] == pytest.approx(float(peak_t), rel=2e-13, abs=0)
+            assert names[y_key] == pytest.approx(float(peak_y), rel=2e-13, abs=0)
+            assert math.isfinite(names[t_key]) and math.isfinite(names[y_key])
+            limit = 1e-6 if decay else 1e-5
+            exact = []
+            for row in run.rows:
+                t = Decimal.from_float(row["t"])
+                parent = Decimal(initial)*(-a*t).exp()
+                daughter = Decimal(initial)*a*(t*(-a*t).exp() if a == b else ((-a*t).exp()-(-b*t).exp())/(b-a))
+                exact.append(float(daughter/Decimal(volume)))
+                assert row["a"] + row["b"] + row["c"] == pytest.approx(initial, abs=1e-8, rel=0)
+                assert row["a"] == pytest.approx(float(parent), abs=limit*volume, rel=0)
+                assert row["b"]/volume == pytest.approx(exact[-1], abs=limit, rel=0)
+                assert row["c"] == pytest.approx(float(Decimal(initial)-parent-daughter), abs=2*limit*volume, rel=0)
+            assert len(run.rows) == 241
+            off = lab.number(spec["check"]["formula"], names, run)
+            assert math.isfinite(off) and 0 <= off <= limit, (topic, given, off)
+            sampled = names["B_図" if decay else "C_図"]
+            assert sampled == pytest.approx(max(exact), abs=limit, rel=0)
+            assert sampled <= names[y_key] + limit
+            if decay:
+                if names[t_key] > names["t_end"]:
+                    assert names["t_図"] == pytest.approx(names["t_end"])
+                else:
+                    assert abs(names["t_図"]-names[t_key]) <= names["t_end"]/240
+            if decay and given == {"T_A": 6, "T_B": 6, "t_end": 96}:
+                assert names[t_key] == pytest.approx(8.65617024533378)
+                assert names[y_key] == pytest.approx(36.78794411714423)
+                assert _aoi(f"1/({ka!r}/h) -> h") == pytest.approx(names[t_key])
+                assert _aoi("100/2.718281828459045") == pytest.approx(names[y_key])
+            if not decay:
+                assert _aoi(f"{initial} mg/({volume} L*({kb!r}/h)) -> mg*h/L") == pytest.approx(names["AUC"])
+
+            # DRAW receives identical RK4 samples; its five-significant-digit projection is explicit.
+            answer = lab.evaluate(spec, given)
+            assert "—" not in answer["html"] and "対数差商（連続）" in answer["html"]
+            json.dumps(answer, allow_nan=False)
+            # The same DRAW figure must also serialize into a valid scriptless SVG.
+            for item in answer["figures"]:
+                svg = lab._drawing().figure_themed_svg(item["figure"], label=item["title"])
+                root = ElementTree.fromstring(svg)
+                assert root.tag.rsplit("}", 1)[-1] == "svg" and root.get("viewBox")
+                assert root.get("aria-label") == item["title"] and "NaN" not in svg
+            traces = [trace for item in answer["figures"] for trace in item["figure"]["data"]]
+            assert len(traces) == 3 and all(len(trace["x"]) == len(trace["y"]) == 241 for trace in traces)
+            label = spec["lines"][1 if decay else 0]["label"]
+            trace, = [trace for trace in traces if trace["name"] == label]
+            assert trace["y"] == lab._short([row["b"]/volume for row in run.rows])
+            assert trace["x"] == lab._short([row["t"] for row in run.rows])
+            table = list(csv.reader(StringIO(lab.csv_text(spec, given))))
+            assert len(table) == 242
+            assert [float(row[2 if decay else 1]) for row in table[1:]] == [row["b"]/volume for row in run.rows]
+
+
+def test_workshop_gap_never_hides_nonfinite_samples_and_only_missing_readings_are_nan() -> None:
+    lab, specs = _estimates()
+    for topic, parameter in (("decay-chain", "T_A"), ("oral-dose", "k_a")):
+        for invalid in (math.nan, math.inf, -math.inf, True, "6"):
+            with pytest.raises(ValueError):
+                lab.worked(specs[topic], {parameter: invalid})
+    for bad in (math.nan, math.inf, -math.inf):
+        for at in range(3):
+            rows = [{"t": i, "b": 1.0, "expected": 1.0} for i in range(3)]
+            rows[at]["expected"] = bad
+            run = lab.Run("t", rows, {})
+            assert math.isnan(lab.number("gap(b, expected)", {}, run))
+    run = lab.Run("t", [{"t": 0, "b": 0}, {"t": 1, "b": 1}], {"missing": None})
+    assert lab.number("gap(b, t)", {}, run) == 0
+    assert math.isnan(lab.number("crossing(b, 2)", {}, run))
+    assert math.isnan(lab.number("at(b, 2)", {}, run))
+    assert math.isnan(lab.number("result(missing)", {}, run))
+    assert lab.figures_of(math.nan) == "—"
+    assert lab._short([math.nan]) == [None]
+    for expression in ("log_ratio_over_diff(0, 1)", "log_ratio_over_diff(-1, 1)", "exp_diff_ratio(1, 1, -1)"):
+        assert math.isnan(lab.number(expression, {}))
+
+
+def test_workshop_room_ships_the_exact_locked_ssis_primitives(tmp_path) -> None:
+    import subprocess
+    import sys
+
+    lab, specs = _estimates()
+    sources = lab.python_sources()
+    for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py"):
+        assert sources[f"ssislib/{name}"] == (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
+    for name, source in sources.items():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source, encoding="utf-8")
+    # Fresh interpreter with only the shipped room sources, not the checkout or installed FFSS/SSIS.
+    for topic, given in (("decay-chain", {"T_A": 6, "T_B": 6}), ("oral-dose", {"T": 1, "k_a": math.log(2)})):
+        spec = specs[topic]
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); "
+                "from makimono_pyodide import invoke_json; "
+                "print(invoke_json('pocket_lab', 'evaluate', sys.stdin.read()))")
+        result = subprocess.check_output([sys.executable, "-I", "-S", "-c", code, str(tmp_path)],
+                                         input=json.dumps({"args": [spec, given]}), text=True, encoding="utf-8")
+        assert json.loads(result) == lab.evaluate(spec, given)
 
 
 def test_the_workshops_models_no_longer_change_when_their_steps_are_halved() -> None:
