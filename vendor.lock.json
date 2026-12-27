@@ -634,7 +634,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "commit": "be016b3efd2cf2c4d1f3d1ca03c7b365b13a7394",
       "source": "LICENSE",
       "destination": "vendor/taxontoy-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -643,7 +643,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "commit": "be016b3efd2cf2c4d1f3d1ca03c7b365b13a7394",
       "source": "taxolib/emoji_moods.py",
       "destination": "vendor/taxolib/emoji_moods.py",
       "blob_sha": "e59b64b4495ed62d77d7443816d71e183b950d24",
@@ -652,11 +652,29 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "2de4d31c8ac723ba0e61dea6586875dc83d19e94",
+      "commit": "be016b3efd2cf2c4d1f3d1ca03c7b365b13a7394",
       "source": "taxolib/emoji-moods.toon",
       "destination": "vendor/taxolib/emoji-moods.toon",
       "blob_sha": "a6025cd5967c288e695e9011848c037e3d6eb438",
       "sha256": "8b1dad0c90396f693703d1244e54cb64de9f29ca076a04c988615bb2cd4f445e"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "be016b3efd2cf2c4d1f3d1ca03c7b365b13a7394",
+      "source": "taxolib/emoji_signs.py",
+      "destination": "vendor/taxolib/emoji_signs.py",
+      "blob_sha": "29daa5817c8349c89560b10cb92de6eb985739a2",
+      "sha256": "576807a9a36aaba7e63023be748944aa59f0d469803d7885c846471fb343ef23"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "be016b3efd2cf2c4d1f3d1ca03c7b365b13a7394",
+      "source": "taxolib/emoji-signs.toon",
+      "destination": "vendor/taxolib/emoji-signs.toon",
+      "blob_sha": "a7ac748e5efda41304c01f2206bb4fd442e19b59",
+      "sha256": "77edf90978782f1bc2b9f92f25eb5246f03eb7190b83c0dd56d12c2ae6dca3a9"
     },
     {
       "repository": "myon-bioinformatics/Aoi",

@@ -11841,7 +11841,6 @@ words:
   not_copied: ⚠️ コピーできませんでした。式を選んで自分でコピーしてください。
   asked: 🐺 Wolfram|Alpha に聞く例
   asked_note: 測定値や物質の性質など、この電卓の表に無いものです。押すと Wolfram|Alpha の結果が新しい画面で開きます。
-  steps: 🪜 途中式
   answer: 答え
   examples: 見本
   units: 🔎 使われている単位
