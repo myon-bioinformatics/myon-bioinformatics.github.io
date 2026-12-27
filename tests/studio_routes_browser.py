@@ -76,7 +76,7 @@ def studio_origin(tmp_path_factory):
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
     site = tmp_path_factory.mktemp("portfolio-studios")
-    ironmate = root / ".test-deps/ironmate-studio"
+    ironmate = root / ".test-deps/Ironmate"
     sha = subprocess.check_output(["git", "-C", str(ironmate), "rev-parse", "HEAD"], text=True).strip()
     repository = "myon-bioinformatics/Ironmate"
     receipt = pages.collect_tools(site, {repository: ironmate}, {repository: sha})   # 🧰 the tools first: the screen takes them in
@@ -529,7 +529,7 @@ def test_slide_editor_alternate_toon_layout_preserves_native_actions(browser, tm
         "deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert source != changed
     output = tmp_path / "studio"
-    publisher.publish(root / ".test-deps/ironmate-studio", output, manuscript=changed)
+    publisher.publish(root / ".test-deps/Ironmate", output, manuscript=changed)
     with serve_static(output) as origin:
         page = _page(browser, origin, mobile=mobile)
         try:
