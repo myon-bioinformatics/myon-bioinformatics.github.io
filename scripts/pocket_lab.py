@@ -609,6 +609,34 @@ def topics(text=None):
     return found
 
 
+def definitions(text=None):
+    """🕸️ Each topic as the record its graph is read from: the fence's own ``params`` and ``values``, what the model's run gives them
+    (``readings``), which of them a formula reads (taken from the same tree ``number`` walks), and the library row's field. What the
+    columns are is said once, in the manuscript's ``graph:`` beside ``library:``; no topic writes anything for it."""
+    rich = _rich()
+    text = rich.read(SOURCE) if text is None else text
+    data, found, shown = rich.app_data(text, TOOL), {}, rich._equation_unitcalc().shown_unit   # 📏 one spelling of a unit, as in a calculation
+    measured = lambda row: {**row, "unit": shown(row.get("unit") or "")}
+    rows = {row["case"]: row for row in data["library"]}
+    for topic in topics(text):
+        spec, row = topic["spec"], rows[topic["id"]]
+        own = {one["name"] for one in (*spec["params"], *spec["values"])}
+        labels = {line["key"]: line for line in spec["lines"] if line["key"].isidentifier() and line["key"] not in own} if "model" in spec else {}
+        values = []
+        for value in spec["values"]:
+            nodes = list(ast.walk(_tree(value["formula"])))
+            called = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
+            names = dict.fromkeys(node.id for node in sorted((node for node in nodes if isinstance(node, ast.Name)), key=lambda node: node.col_offset)
+                                  if id(node) not in called and node.id != "pi")   # as written, left to right
+            values.append({**measured(value), "uses": [name for name in names if name in own], "reads": [name for name in names if name not in own]})
+        read = dict.fromkeys([*labels, *(name for value in values for name in value["reads"])])
+        found[topic["id"]] = {"title": topic["title"], "note": row["note"], "category": data["categories"][row["category"]], "model": spec.get("model"),
+                              "params": [measured(row) for row in spec["params"]], "values": values, "graph": data["graph"],
+                              "readings": [{"name": name, "label": labels[name]["label"], "unit": shown(labels[name].get("unit") or "")} if name in labels
+                                           else {"name": name, "label": spec.get("counted", {}).get(name)} for name in read]}
+    return found
+
+
 def lab(text=None):
     """🪄 The manuscript's title, the app's words and its topics."""
     rich = _rich()

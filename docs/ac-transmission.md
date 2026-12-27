@@ -73,12 +73,13 @@ blocks[1]:
           🏠,届く電力,800 W
 ```
 
-上の数字は、次の表の式から計算しています。
+上の数字は、次の表の式から計算しています。表の下の図は、同じ表から描いたつながりです。
 
 ```toon
 calculation:
   title: 送電電圧と損失
   condition: 抵抗だけの送電線とみなす。
+  graph: true
   symbols[4]{symbol,label,value,unit}:
     P,送る電力,1000,W
     R,送電線の抵抗,2,Ω

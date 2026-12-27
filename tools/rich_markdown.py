@@ -1183,8 +1183,37 @@ def _reviewed_equation(value, *, terminal=False):
 
 def calculation_markdown(value):
     """🧮 One ``calculation`` value as Markdown: Aoi's unitcalc works the rows out exactly and writes the table, so any manuscript
-    holds a calculation (its symbols, expressions and units) and both the HTML and the terminal draw the same answers."""
-    return _equation_unitcalc().calculation_markdown(value)
+    holds a calculation (its symbols, expressions and units) and both the HTML and the terminal draw the same answers.
+    🕸️ With ``graph: true`` the same rows are also drawn as what leads to what, under the table."""
+    drawn = isinstance(value, dict) and value.get("graph", False)
+    if type(drawn) is not bool:
+        raise ValueError("🧮 graph is true or false")
+    return _equation_unitcalc().calculation_markdown(_calculation(value)) + ("\n" + _calculation_diagram(value) if drawn else "")
+
+
+def _calculation(value):   # 🧮 what Aoi works out: the value without the page's own ``graph``
+    return {key: item for key, item in value.items() if key != "graph"} if isinstance(value, dict) else value
+
+
+def calculation_graph(value, scope=""):
+    """🕸️ One ``calculation`` value as a graph, with nothing written for it: Aoi's answer says what each column is, ONTO reads it so."""
+    return _onto_graphs().table_graph(_equation_unitcalc().calculate(_calculation(value)), scope=scope)
+
+
+def _calculation_diagram(value):
+    """🕸️ The quantities of one calculation, an arrow from each to what is worked out from it."""
+    graph = calculation_graph(value)
+    shown = {node["id"]: node for node in graph["nodes"] if node["type"] in ("Quantity", "Constant")}
+    used = [{"source": edge["target"], "target": edge["source"]} for edge in graph["edges"] if edge["relation"] == "uses"]
+    unit = {edge["source"]: edge["target"].partition(":")[2] for edge in graph["edges"] if edge["relation"] == "measuredIn"}
+    joined = {end for edge in used for end in edge.values()}
+
+    def answer(ident, node):
+        said = node.get("shown") or (f'= {node["value"]} {unit.get(ident, "")}'.rstrip() if "value" in node else "")
+        return f'{node.get("symbol", "")} {said}'.strip()
+    return onto_markdown({"title": f'{value.get("title") or "計算"}のつながり', "caption": "矢印は、求めるもとの量から、求まる量へ向きます。",
+                          "nodes": [{"id": ident, "name": node.get("name") or node.get("symbol") or node.get("expression"), "type": answer(ident, node)}
+                                    for ident, node in shown.items() if ident in joined], "edges": used})
 
 
 def _calculation_notations(options):   # the table has its own 🔒 SI column, so nothing is written after a unit in it (a fence inherits the page's unit_si)
@@ -1216,8 +1245,8 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows), **notation_options())
 
-    def calculation(value):   # 🧮 Aoi's answers, as a Markdown table
-        return md.markdown_to_html(calculation_markdown(value), **_calculation_notations(notation_options()))
+    def calculation(value):   # 🧮 Aoi's answers, as a Markdown table (and, when asked, ascii_artist's diagram of them)
+        return md.markdown_to_html(calculation_markdown(value), fence_renderers=composed, **_calculation_notations(notation_options()))
 
     def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
         return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
@@ -1816,8 +1845,8 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def hints(rows):   # 💡 the same table as in the editor
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, **prose)
-    def calculation(value):   # 🧮 the same table as in the HTML
-        return md.markdown_to_terminal(calculation_markdown(value), color=color, width=width, **_calculation_notations(prose))
+    def calculation(value):   # 🧮 the same table (and diagram) as in the HTML
+        return md.markdown_to_terminal(calculation_markdown(value), color=color, width=width, fence_renderers=composed, **_calculation_notations(prose))
     def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
         return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def illustration(name, value):
@@ -2729,11 +2758,19 @@ def _onto_graphs():
 def onto_markdown(value):
     """🕸️ One ``onto`` value as Markdown＋TOON. ONTO checks the typed graph (unique ids, no dangling edge) and, with
     ``focus``, keeps that node's neighbourhood (``slice_graph``); ascii_artist draws what is left as its card ``diagram``.
-    Nothing is inferred here: a node's card is its name and type, an edge's label its relation, in the order written."""
-    if not isinstance(value, dict) or set(value) - {"title", "caption", "nodes", "edges", "focus", "depth", "direction", "relations"}:
-        raise ValueError("🕸️ onto takes title, caption, nodes, edges, focus, depth, direction and relations")
-    graphs = _onto_graphs()
-    graph = graphs.build_graph(value.get("nodes"), value.get("edges"))
+    Nothing is inferred here: a node's card is its name and type, an edge's label its relation, in the order written.
+    🗂️ With ``graph``, which says what the columns are, the value's own tables are read as the graph instead of ``nodes`` and ``edges``."""
+    said = {"title", "caption", "nodes", "edges", "focus", "depth", "direction", "relations"}
+    graphs, tables = _onto_graphs(), isinstance(value, dict) and "graph" in value
+    if not isinstance(value, dict) or not tables and set(value) - said:
+        raise ValueError("🕸️ onto takes title, caption, nodes, edges, focus, depth, direction and relations, or graph and the tables it names")
+    if tables:
+        named = {row.get("table") for row in (value["graph"] or {}).get("nodes") or []}
+        if stray := set(value) - (said - {"nodes", "edges"}) - named - {"graph"}:
+            raise ValueError(f"🕸️ graph names no table called {', '.join(sorted(stray))}")
+        graph = graphs.table_graph({key: item for key, item in value.items() if key in named}, value["graph"])
+    else:
+        graph = graphs.build_graph(value.get("nodes"), value.get("edges"))
     if set(value) & {"depth", "direction", "relations"} and "focus" not in value:
         raise ValueError("🕸️ depth, direction and relations narrow the graph around focus")
     if "focus" in value:

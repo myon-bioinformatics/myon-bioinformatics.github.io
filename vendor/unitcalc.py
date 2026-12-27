@@ -504,6 +504,7 @@ CONSTS = [
     ('q_e', F('1.602176634e-19'), dict(A=1, s=1)), ('g_n', F('9.80665'), dict(m=1, s=-2)),
     ('T_0', F('273.15'), dict(K=1)),                              # 0 °C の定義（温度の値。差ではない）
 ]
+PHYSICAL = {name for name, *_ in CONSTS} | {'R_gas', 'F_Far'}
 SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi', 'ℓ': 'L'}
 AFFINE = ('degC', '°C', '℃', 'degF', '°F', '℉')
 _ZERO = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}   # 目盛 1 つの K と、絶対零度までの目盛の数
@@ -534,7 +535,7 @@ def sup(n):
 def shown_unit(label):
     """📐 A unit as people read it: ``kg/m^3`` → ``kg/m³``, ``s^-2`` → ``s⁻²``. Only whole-number powers change, and the
     result is still a unit this module reads back; the machine record keeps the unit as written."""
-    label = {'pct': '%', 'permil': '‰', 'deg': '°', 'angstrom': 'Å'}.get(label, label).replace('*', '·')
+    label = {'pct': '%', 'permil': '‰', 'deg': '°', 'angstrom': 'Å'}.get(label, label).replace('*', '·').replace('℃', '°C').replace('℉', '°F')
     label = re.sub(r'\bdeg([CF])\b', r'°\1', re.sub(r'(?<![^\W\d_])([a-zA-Zµμ]?)ohm\b', r'\1Ω', label))
     return re.sub(r'\^(-?\d+)(?!\.?\d)', lambda m: sup(m.group(1)), label)
 
@@ -633,7 +634,7 @@ class Reg:
 
     def near(s, name):
         """読めなかった綴りに近い書き方（3 つまで）: 大文字小文字の違い → 続けて書いた積 → 1、2 文字の打ち間違い。"""
-        known = [x for x in s.t if x not in ('R_gas', 'F_Far', 'pi') and x not in {c for c, *_ in CONSTS}]
+        known = [x for x in s.t if x not in PHYSICAL and x != 'pi']
         known += [p + x for x in known if s.t[x][1] for p in PREFIX if len(p + x) > 1 and abs(PREFIX[p]) < 27 and p not in ('\u00b5', '\u03bc')]
         known = [x for x in dict.fromkeys(known) if x != name]
         halves = [(name[:i], name[i:]) for i in range(1, len(name))]
@@ -662,13 +663,13 @@ def is_unit(label):
     names = [x and x[1] for x in atoms]
     if None in names or not any(names):
         return False
-    reg, constants = Reg(), {name for name, *_ in CONSTS} | {'R_gas', 'F_Far'}
+    reg = Reg()
 
     def known(name):
         if not name or name in COUNTED or name in AFFINE:
             return True
         try:
-            return name not in _WORDS | constants and bool(reg.unit(name))
+            return name not in _WORDS | PHYSICAL and bool(reg.unit(name))
         except UnitError:
             return False
     return all(map(known, names))
@@ -1197,7 +1198,7 @@ def _written_unit(text, reg):
         if kind == 'i':
             word = reg.spoken(word) or word
             word = re.sub(r'^(.*[ms])([2-4])$', r'\1^\2', word)
-            if word in FUNCS or word in ('R_gas', 'F_Far', 'pi') or any(word == name for name, *_ in CONSTS):
+            if word in FUNCS or word in PHYSICAL or word == 'pi':
                 return ''
         if (kind == 'i' or word == '(') and (before[0] != 'o' or before[1] == ')'):
             label += '*'
@@ -2028,7 +2029,9 @@ def calculate(value):
     symbols は値の決まった記号、results は上から順に計算する式（必須）。前の行の symbol は次の行で使える。表に書いた記号は、式の中では
     同じ綴りの単位（T はテスラ）より優先し、掛け算は * で書く。単位の列はいつも単位。title・condition・digits（有効桁）・counts（円・個の
     ように数えるだけの単位）は省ける。results の expect は書き手の見込み（_outcome の語）で、違えばその行の ok が偽になる。
-    戻り値は {title, condition, symbols, results}。results の行は書いた列に ok・kind・shown（見せる値）・si・delta・error を足したもの。
+    戻り値は {title, condition, symbols, results, graph}。results の行は書いた列に ok・kind・shown（見せる値）・si・delta・error を足したもの。
+    🕸️ 行の uses（式に出た表の記号）・constants（式に出た物理定数）・shown_unit（見せる単位）と graph（どの列が何か）で、ONTO の
+    knowledgegraph.table_graph が答えをそのままグラフとして読む。原稿にグラフ用の項目は書かない。
     計算できない行は止めずに error で返し、表の形の誤りは ValueError。"""
     if not isinstance(value, dict) or set(value) - set(_CALC_KEYS):
         raise ValueError('calculation の項目は %s' % '・'.join(_CALC_KEYS))
@@ -2040,7 +2043,12 @@ def calculate(value):
     texts = {k: value.get(k) or '' for k in ('title', 'condition')}
     if any(not isinstance(v, str) or len(v) > 1024 for v in texts.values()) or not isinstance(counts, list) or len(counts) > 8 or any(not isinstance(c, str) for c in counts):
         raise ValueError('title・condition は文字、counts は単位の並び（8 つまで）')
-    reg, names, out = Reg(), {}, {**texts, 'symbols': [], 'results': []}
+    reg, names, said, out = Reg(), {}, {}, {**texts, 'symbols': [], 'results': []}
+    out['graph'] = {'type': 'Calculation', 'name': 'title',
+                    'nodes': [{'table': table, 'id': 'symbol', 'type': 'Quantity', 'name': 'label'} for table in ('symbols', 'results')],
+                    'edges': [{'table': 'results', 'column': 'uses', 'relation': 'uses', 'type': 'Quantity'},
+                              {'table': 'results', 'column': 'constants', 'relation': 'uses', 'type': 'Constant'},
+                              *({'table': table, 'column': 'shown_unit', 'relation': 'measuredIn', 'type': 'Unit'} for table in ('symbols', 'results'))]}
 
     def named(symbol, q=None):                              # 記号は、単位とぶつからない別の綴りで表に入れる
         key = plain(symbol)
@@ -2048,7 +2056,7 @@ def calculate(value):
             raise ValueError('記号は文字で始まる 1 語: %s' % symbol)
         if key in names:
             raise ValueError('記号が重複: %s' % symbol)
-        names[key] = '_sym%d' % len(names)
+        names[key], said[key] = '_sym%d' % len(names), symbol
         if q is not None:
             reg.t[names[key]] = (q, False)
 
@@ -2099,7 +2107,7 @@ def calculate(value):
         except CalcError as e:
             raise ValueError('symbols の %s: %s' % (row['symbol'], e)) from None
         named(row['symbol'], q)
-        out['symbols'].append({**row, 'si': si})
+        out['symbols'].append({**row, 'si': si, 'shown_unit': '' if unit == '1' else shown_unit(unit)})
     for row in rows:
         row = _row(row, ('expression',), _ROW_KEYS, 'results')
         text, unit = row['expression'], row.get('unit')
@@ -2121,7 +2129,10 @@ def calculate(value):
         except CalcError as e:
             got = {'ok': False, 'error': str(e)}
         kind = _outcome(got)
-        done = {**row, 'kind': kind, 'ok': kind == row['expect'] if 'expect' in row else kind not in ('rejected', 'unequal'), 'shown': '', 'si': '', 'delta': ''}
+        words = dict.fromkeys(w for part in re.split('[;；]', text) for k, w in tokenize(part) if k == 'i') if got['ok'] else ()
+        done = {**row, 'kind': kind, 'ok': kind == row['expect'] if 'expect' in row else kind not in ('rejected', 'unequal'), 'shown': '', 'si': '', 'delta': '',
+                'uses': [said[w] for w in words if w in said], 'constants': [w for w in words if w in PHYSICAL and w not in said],
+                'shown_unit': shown_unit(got.get('unit') or '')}
         if kind == 'rejected':
             done['error'] = got['error']
         elif kind == 'name':
