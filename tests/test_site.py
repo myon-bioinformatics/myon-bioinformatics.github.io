@@ -1535,8 +1535,9 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     for record in records:
         assert f'id="pixel-toy-{record["id"]}"' in panel
         assert f'data-quiz-answer="{record["answer"]}"' in panel
-        for grid in (record["target"], *record["choices"]):
-            assert pixel_grid_svg(grid, 6) in panel
+        assert pixel_grid_svg(record["target"], 6) in panel
+        for i, grid in enumerate(record["choices"]):
+            assert pixel_grid_svg(grid, 6).replace("<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{chr(65 + i)}" ', 1) in panel
     # The exact rendered choices, not handwritten answer numbers, must yield one answer.
     bad = copy.deepcopy(data)
     bad["choices"][0].update(mask="triangle", palette="C09")

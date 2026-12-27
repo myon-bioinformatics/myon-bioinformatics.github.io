@@ -12,13 +12,20 @@ from pswlib import pixel_grid
 APP = "pixel-toy"
 SIZE = 16
 CSS = """
-#pixel-toy-panel .pixel-toy-choices {
+#pixel-toy-panel .ui-quiz fieldset {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px
 }
+#pixel-toy-panel .ui-quiz fieldset>:not(.ui-quiz-choice) {grid-column:1/-1}
+#pixel-toy-panel .ui-quiz-choice {
+  display:grid;justify-items:center;align-content:start;text-align:center;
+  min-width:0;border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:8px 4px
+}
+#pixel-toy-panel .ui-quiz-choice:has(input:checked) {outline:2px solid var(--ui-accent);outline-offset:-2px}
+#pixel-toy-panel .ui-quiz-choice span {overflow-wrap:anywhere}
 #pixel-toy-panel figure {margin:0;text-align:center;min-width:0}
-#pixel-toy-panel figure svg {display:block;max-width:100%;height:auto;margin-inline:auto}
+#pixel-toy-panel svg {display:block;max-width:100%;height:auto;margin-inline:auto}
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
-#pixel-toy-panel .pixel-toy-target {margin-block:8px 16px}
+#pixel-toy-panel .pixel-toy-target {margin-block:8px}
 """
 
 
@@ -72,11 +79,27 @@ def puzzle_records(data):
     return records
 
 
-def _picture(grid, label, caption, *, choice=None):
-    """Only layout and text surround the provider SVG; no image or CSS generator here."""
-    attr = ' class="pixel-toy-target"' if choice is None else f' data-pixel-toy-choice="{choice}"'
-    return (f"<figure{attr}><div aria-hidden=\"true\">{pixel_grid.pixel_grid_svg(grid, 6)}</div>"
+def _target_picture(grid, label, caption):
+    """Only layout and text surround the provider SVG; no image generator here."""
+    return (f'<figure class="pixel-toy-target"><div aria-hidden="true">{pixel_grid.pixel_grid_svg(grid, 6)}</div>'
             f"<figcaption><strong>{html.escape(caption)}</strong><br>{html.escape(label)}</figcaption></figure>")
+
+
+def _picture_choices(quiz, record):
+    """Attach the provider drawings to its own native radio labels.
+
+    Keep exactly one text span per label; the existing quiz uses those spans
+    when it explains the right answer. No synthetic click or grading handler.
+    """
+    for i, (grid, text) in enumerate(zip(record["choices"], record["choice_labels"], strict=True)):
+        letter = chr(65 + i)
+        marker = f"<span>{letter}. {html.escape(text)}</span>"
+        if quiz.count(marker) != 1:
+            raise ValueError("PSWB quiz choice label changed")
+        svg = pixel_grid.pixel_grid_svg(grid, 6).replace(
+            "<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{letter}" ', 1)
+        quiz = quiz.replace(marker, svg + marker, 1)
+    return quiz
 
 
 def pixel_toy_panel(ui):
@@ -98,12 +121,9 @@ def pixel_toy_panel(ui):
             quiz = component["html"]
         else:
             quiz = ui.quiz_html(spec)
-        options = "".join(_picture(grid, label, chr(65 + i), choice=chr(65 + i))
-                          for i, (grid, label) in enumerate(zip(record["choices"], record["choice_labels"], strict=True)))
-        sections.append(f'<section class="ui-card" id="pixel-toy-{key}"><h2>{html.escape(record["question"])}</h2>'
-                        + _picture(record["target"], record["target_label"], words["target"])
-                        + f'<div class="pixel-toy-choices" role="group" aria-label="{html.escape(words["choose"], quote=True)}">'
-                        + options + "</div>" + quiz + "</section>")
+        sections.append(f'<section class="ui-card" id="pixel-toy-{key}">'
+                        + _target_picture(record["target"], record["target_label"], words["target"])
+                        + _picture_choices(quiz, record) + "</section>")
     assert component is not None
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
     page = ui.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS)
