@@ -146,9 +146,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 15 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, four formula lines, and three in a sentence
-    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 3   # ∑ the inline ones carry no block
-    assert ('<pre class="shiki' in article, article.count('<msqrt>') == 2) == (summoned, summoned)   # (one more is the `math` tree's own sqrt)
+    assert article.count("<math ") == 25 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, four formula lines, and three in a sentence
+    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 4   # ∑ the inline ones carry no block
+    assert ('<pre class="shiki' in article) == summoned and article.count('<msqrt>') == 2 + summoned   # (two are `math` trees' own sqrt)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f'<h4 id="{title}">{title}</h4>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
@@ -2159,9 +2159,10 @@ def test_the_honesty_page_says_what_this_build_measured():
     written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
     written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
     blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
-    assert rows[0] == ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1)), rows
-    assert sorted(rows[1:]) == sorted([('caption', '0'), ('text-art', '0'), ('math', '8'), ('scene', '0'), ('hypothesis', '0'),
-                                       ('region-breakdown', '0'), ('blocks', str(blocks))]), rows
+    hints = ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1))
+    # 📗 the handbook's pattern cards are many short samples, so which kinds sit at the bottom moves with them: what is held is
+    # that 💡 hints (written on every tool page) and `blocks` (written outside the handbook) are there with their real counts
+    assert len(rows) == 8 and hints in rows and ('blocks', str(blocks)) in rows, rows
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
@@ -5836,7 +5837,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
     assert plain.startswith("端末\n══")
     # ✍ a :::samples card repeats a drawn fence as written, under its own "── n / N ✍ toon ──" line; no other source is left
-    cards = re.split(r"^(?=── \d+ / \d+ )", plain, flags=re.M)
+    cards = re.split(r"^(?= *── \d+ / \d+ )", plain, flags=re.M)                # indented when the row sits in a fold
     assert not any("┌─ toon" in card for card in cards if " ✍ " not in card.split("\n", 1)[0]) and "┌─ mathml" not in plain, plain
     assert any("┌─ toon" in card for card in cards)
     assert "📊 " in plain and "担当  myon" in plain and "字幕の一行" in plain
