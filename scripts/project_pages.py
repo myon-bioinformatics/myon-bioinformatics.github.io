@@ -306,6 +306,15 @@ skipContent.addEventListener('click',()=>{
  target.focus();
  target.scrollIntoView({block:'start'});
 });
+// 🗂️ A jump (❓ a manual's card, a #link) to a fold, or to a field inside closed folds, opens them and lands there: what the
+// browser's own fragment navigation does for a target inside <details>, said here for the fold itself and for every engine.
+addEventListener('hashchange',()=>{
+ let target=null;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}
+ let fold=target?.closest('[data-ui-view] details:not([open])');
+ if(!fold)return;
+ for(;fold;fold=fold.parentElement.closest('[data-ui-view] details:not([open])'))fold.open=true;
+ target.scrollIntoView();
+});
 """
 
 # 🔔 The tools retain work/abort ownership. The header projects PSWB native busy
@@ -2695,6 +2704,13 @@ def simplex_cells_document(page: str, source: str) -> str:
     for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
+    # 🗂️ the data and colour settings fold under their own heading (closed: 🧮 the cells and 🌡️ the figure are what is read first);
+    # the form stays in the page, so the figure still draws from its values and a draft still comes back
+    settings = re.search(r'(<section class="ui-panel" aria-labelledby="input-heading">\s*)(<h2 id="input-heading">[^<]*</h2>)(.*?)(</section>)', page, re.S)
+    if not settings:
+        raise ValueError('DRAgoWing settings layout changed: cannot assemble simplex-cells')
+    page = (page[:settings.start()] + f'{settings[1]}<details id="heatmap-settings"><summary>{settings[2]}</summary>{settings[3]}</details>{settings[4]}'
+            + page[settings.end():])
     # Only complete text-only presentation labels change. DRAW's controls,
     # formula/paint state, keyboard navigation and export scripts stay intact.
     summary = f'<summary>{escape(words["cells"])}</summary>'
@@ -2710,6 +2726,10 @@ def simplex_cells_document(page: str, source: str) -> str:
                         '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
                         # 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it (#810)
                         '#paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}'
+                        # 🗂️ the folded settings' heading reads as their summary; 📊 the four tiles stay small beside the figure
+                        '#heatmap-settings>summary{cursor:pointer}#input-heading{display:inline;margin:0}'
+                        '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#stats .ui-stat{margin:0;padding:8px}'
+                        '#stats .ui-stat-value{font-size:24px;line-height:32px}'
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
     # may be detached. The shared provider owns the one design preference.

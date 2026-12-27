@@ -1714,7 +1714,8 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
                 '  <label class="ui-layout-switch">テーマ <select data-ui-theme-switch><option value="modern" selected>🎨 modern</option>'
                 '</select></label></header>'
-                '<section><form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
+                '<section class="ui-panel" aria-labelledby="input-heading"><h2 id="input-heading">データ入力</h2>'
+                '<form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
                 '</form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
@@ -1745,6 +1746,11 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
     assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
     assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
+    # 🗂️ the settings fold (closed) under their own heading; the form stays whole inside, and 📊 the tiles are two small columns
+    assert ('<section class="ui-panel" aria-labelledby="input-heading"><details id="heatmap-settings"><summary>'
+            '<h2 id="input-heading">🌈 データ入力と配色</h2></summary><form id="heatmap-form">') in actual
+    assert '</form></details></section>' in actual and '<details id="heatmap-settings" open' not in actual
+    assert '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}' in actual
     assert '<script type="module">const literal="上の入力欄";</script>' in actual
     assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
     assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
@@ -1770,6 +1776,8 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
         PAGES.simplex_cells_document("<main></main>", source)
     with pytest.raises(ValueError, match="preview layout changed"):
         PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
+    with pytest.raises(ValueError, match="settings layout changed"):
+        PAGES.simplex_cells_document(fragment.replace(' aria-labelledby="input-heading"', ''), source)
     with pytest.raises(ValueError, match="header or library changed"):
         PAGES.simplex_cells_document(fragment.replace('const DEFAULT_SOURCE', 'const SOURCE'), source)
     if "simplex-cells" in MADE:
@@ -1823,6 +1831,24 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     judgment = PAGES.load_module('search_tool', 'scripts/search_tool.py')   # ⚖️ its script says only what its manuscript words
     assert set(re.findall(r'cfg\.words\.(\w+)', judgment.SEARCH_JS)) | {'keep', 'strike', 'drop'} <= set(judgment.WORDS)
     assert rich.app_words('# t\n\n```toon\napp: x\nwords:\n  a: b\n```\n', 'x')[1] == {'noscript': 'この工房には JavaScript が必要です。', 'a': 'b'}
+    # 🗂️ words may be grouped, and the page asks for the same flat names: a group joins with _, _: is the group's own word, a
+    # _topic: heading adds nothing; en: follows; a name said twice, an empty group and a _ with no group are refused
+    fence = lambda body: '# t\n\n```toon\napp: x\n' + body + '```\n'
+    flat = fence('words:\n  song_key: キー\n  song_pad: パッド\n  song_pad_family: 種類\n  open: 開く\nen:\n  song_pad_family: Kind\n')
+    grouped = fence('words:\n  _basics:\n    song:\n      key: キー\n  _pads:\n    song_pad:\n      _: パッド\n      family: 種類\n'
+                    '  open: 開く\nen:\n  _pads:\n    song_pad:\n      family: Kind\n')
+    assert rich.app_words(grouped, 'x') == rich.app_words(flat, 'x')
+    assert rich.app_words(flat, 'x')[1] == {'noscript': 'この工房には JavaScript が必要です。', 'song_key': 'キー', 'song_pad': 'パッド',
+                                           'song_pad_family': '種類', 'open': '開く', 'song_pad_family_en': 'Kind'}
+    assert rich._toon().parse_toon(rich._toon().dump_toon(rich.app_data(grouped, 'x'))) == rich.app_data(grouped, 'x')   # 📜 TOON keeps the groups
+    for refused in ('words:\n  a: b\n  _t:\n    a: c\n', 'words:\n  a_b: c\n  a:\n    b: d\n', 'words:\n  _: b\n', 'words:\n  _t: b\n',
+                    'words:\n  a:\n    _:\n      b: c\n', 'words:\n  a: b\n  g:\n', 'words:\n  a: ""\n', 'words:\n  a[2]: b,c\n',
+                    'words:\n  a: b\nen:\n  _t:\n    c: d\n'):
+        with pytest.raises(ValueError, match='🧰 app: x'):
+            rich.app_words(fence(refused), 'x')
+    music = rich.app_data(SITE_READ('docs/site.md#listen-compose'), 'listen-compose')['words']   # 🎵 by what the reader touches
+    assert list(music)[:3] == ['_basics', '_play', '_files'] and all(name.startswith('_') for name in music)
+    assert set(music['_cochlea']) == {'song_cochlea', 'song_mic', 'song_no_mic', 'song_peak', 'song_silent', 'song_cannot_analyse'}   # 👂 one group to lift out
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
     assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place
