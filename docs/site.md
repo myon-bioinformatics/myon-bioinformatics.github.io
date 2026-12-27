@@ -3389,7 +3389,7 @@ diagram:
 
 #### `flow`：入力から手順へ流れるカード
 
-入力（`sources`）が手順（`steps`）へ流れる様子をカードで並べます。必ず書くのは `sources`・`steps` です。
+入力（`sources`）が手順（`steps`）へ流れる様子をカードで並べます。必ず書くのは `title`・`sources`・`steps` です。
 
 ::::details 見本と書き方（4）
 :::samples 見本（4）
@@ -3410,7 +3410,7 @@ flow:
 
 `connector` は手順のあいだの矢印で、`down`（下向きだけ）か `both`（行き来する）です。`align` は文字の寄せ方で、`center` か `start` です。
 ---
-いちばん短い形です。`title` と、`title` だけのカードを `sources`・`steps` に並べます。`sources_label`（ターミナルと読み上げで出る素材の見出し）を書かないと、英語の Sources になります。
+いちばん短い形です。`title` と、`title` だけのカードを `sources`・`steps` に並べます。`title` のない図は描かれません。`sources_label`（ターミナルと読み上げで出る素材の見出し）を書かないと「入力」になります。
 
 ```toon
 flow:
@@ -3673,7 +3673,7 @@ grid:
     - [3]: "#fed7aa","#fdba74","#fed7aa"
 ```
 ---
-いちばん短い形です。`matrix` だけを書くと、数字を等幅の文字で並べた図になります。色を付けるには `items` か `colors` を足します。
+いちばん短い形です。`matrix` だけを書くと、数字を等幅の文字で並べた図になります。色を決めるには `items` か `colors` を足します。
 
 ```toon
 grid:
@@ -3751,7 +3751,7 @@ grid:
     - [4]: "#fee2e2","#e5e7eb","#dbeafe","#fecaca"
 ```
 ---
-行と列の名前（`row_labels`・`column_labels`）は片方だけでも書けます。数は `matrix` の行数・列数と同じにします。`items` も `colors` も書かないマスは、薄い灰色1色です。
+行と列の名前（`row_labels`・`column_labels`）は片方だけでも書けます。数は `matrix` の行数・列数と同じにします。`items` も `colors` も書かないマスは、値の小さい順に薄い青から濃い青へ塗り分けられます（全部同じ値なら薄い青）。
 
 ```toon
 grid:
@@ -4672,7 +4672,7 @@ frames:
             selected: 2
 ```
 ---
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon`。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon` など。全部の名前は末尾の表。`faces` と一緒に書きます。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -4736,7 +4736,7 @@ ui-mock:
       trailing: 🎤
 ```
 ---
-`chip` は短い札で、1つずつ左に寄せて上から並びます。`text` は `look` を省くとふつうの本文です。`divider` は `text` を省くと線だけになります。
+`chip` は短い札で、続けて書くと1行に横へ並び、入りきらない分は次の行へ折り返します。`text` は `look` を省くとふつうの本文です。`divider` は `text` を省くと線だけになります。
 
 ```toon
 ui-mock:
@@ -4794,7 +4794,7 @@ ui-mock:
       tone: danger
 ```
 ---
-`statusbar` は `time` だけでも書けます。`appbar` は `title` だけ、`input` は何も添えない空の欄にできます。`theme` を省くと、ページの明暗に合わせた色になります。
+`statusbar` は `time` だけでも書けます。`appbar` は `title` だけ、`input` は何も添えない空の欄にできます。`theme` を省くと、ページの明暗に合わせた色になります（`theme: auto` と書いても同じです）。必ず書く文字（`chip` の `text` など）を空（`""`）にした部品は描かれません。
 
 ```toon
 ui-mock:
@@ -5965,7 +5965,7 @@ text-art:
   caption: 引用符は \" と書く
 ```
 ---
-`branch` は `target` を省くと、分かれるだけの形になります。`charset: ascii` で半角の記号だけになります。`branches` が1つなら、まっすぐな線です。線の位置は半角の字数で決まるので、名前を半角にするとそろいます。
+`branch` は `target` を省くと、分かれるだけの形になります。`charset: ascii` で半角の記号だけになります。`branches` が1つなら、まっすぐな線です。線の位置は文字の幅（全角は半角2つぶん）で決まるので、名前が全角でも半角でもそろいます。
 
 ```toon
 text-art:
@@ -6068,7 +6068,7 @@ diagram-diff:
       review,publish,自動,solid
 ```
 ---
-いちばん短い形です。`title`・`before_label`・`after_label` を省くと、題は Diagram comparison、枠の名前は Before と After になります。
+いちばん短い形です。`title`・`before_label`・`after_label` を省くと、題は「図の比較」、枠の名前は「変更前」と「変更後」になります。
 
 ```toon
 diagram-diff:
@@ -6089,7 +6089,7 @@ diagram-diff:
     edges[0]:
 ```
 ---
-`rows` で置き場所を決めた図どうしでは、中身が同じでも並べ方が変わると、下の説明に placement changed と出ます。ノードの印は付きません。
+前後の両方にあるノードの並べ方（段・順番・入れ子）が変わると、中身が同じでも下の説明に「配置の変更あり」と出ます。ノードの印は付きません。ノードを足したり消したりして段がずれただけなら出ません。
 
 ```toon
 diagram-diff:
@@ -6153,7 +6153,7 @@ diagram-diff:
 
 ### 📈 グラフ（DRAgoWing）
 
-どのグラフにも共通の項目が3つあります。`annotations` は図に重ねる注記で、`x`・`y` は図の中の位置（0〜1）です。`axes` は軸の決まり（`label`・`unit`・`type`、数の軸なら `min`・`max`・`step`、逆向きは `reverse: true`）で、`x_title`・`y_title` の代わりに書きます。`ink` は文字と目盛の色です。
+どのグラフにも書ける項目は `ink`（文字と目盛の色、`#RRGGBB`）だけです。`annotations` は図に重ねる注記で、`x`・`y` は図の中の位置（0〜1）です。`bar`・`stacked-bar`・`pie`・`series`・`multi-series`・`matrix` と、平面の `graph` に書けます。`axes` は軸の決まり（`x` と `y` の両方に `label` と `type`、省ける `unit`、数の軸なら `min`・`max`・`step`、逆向きは `reverse: true`）で、`series`・`multi-series`・`matrix` に `x_title`・`y_title` の代わりに書きます（`gif-chain` は `type: continuous` だけ）。
 
 #### `bar`：棒グラフ
 
@@ -6672,7 +6672,7 @@ matrix:
     0.83,0.75,最多
 ```
 ---
-`matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）で、`reverse: true` は向きを逆にします。
+`matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）の3つだけで（必ず書きます）、`reverse: true` は向きを逆にします。
 
 ```toon
 matrix:
@@ -6771,7 +6771,7 @@ matrix:
 
 #### `multi-series`：折れ線（複数系列）
 
-系列ごとに `mode`（`lines`・`markers`・`lines+markers`）、`color`、`dash`（`dash`・`dot` など）、`point_labels`（点の名前。空の文字は出さない）を書けます。`shapes` は帯などの図形、`axes` は軸の範囲と刻みです。
+系列ごとに `mode`（`lines`・`markers`・`lines+markers`）、`color`（`#RRGGBB`）、`dash`（`dash`・`dot` など）、`point_labels`（点の名前。空の文字は出さない）を書けます。`shapes` は帯などの図形、`axes` は軸の範囲と刻みです。ここにない値や項目を書いた図は描かれません。
 
 ::::details 見本と書き方（7）
 :::samples 見本（7）
@@ -6888,7 +6888,7 @@ multi-series:
       y[6]: 3,null,4,5,4,6
 ```
 ---
-`shapes` の `type` は `rect`（四角）のほか `line`（線）と `circle`（だ円）です。`xref`・`yref` は位置の測り方で、`x`・`y` は軸の値、`x domain`・`y domain` は軸の端から端を 0〜1、`paper` は図全体を 0〜1 とします。線の色・太さ・種類は `line` の下に書きます。
+`shapes` の `type` は `rect`（四角）のほか `line`（線）と `circle`（だ円）です。`xref`・`yref` は位置の測り方で、`x`・`y` は軸の値、`x domain`・`y domain` は軸の端から端を 0〜1、`paper` は図全体を 0〜1 とします。線の色・太さ（0〜16 px）・種類は `line` の下に書きます。`x0`・`x1`・`y0`・`y1` は必ず書き、ほかに `fillcolor`（`#RRGGBB`。`line` には書けません）・`opacity`（0〜1）・`layer`（`above`・`below`）を足せます。図形は 64 個までです。
 
 ```toon
 multi-series:
@@ -7641,7 +7641,7 @@ stacked-bar:
       color: "#d63031"
 ```
 ---
-`barmode: group` を横向き（`orientation` を省く）で書くと、項目ごとに棒が上下に並びます。`value_prefix`・`value_suffix`・`value_format` で整えた数字は、ページの図では棒に出ません。端末で読むときに、棒の横に出ます。
+`barmode: group` を横向き（`orientation` を省く）で書くと、項目ごとに棒が上下に並びます。`value_prefix`・`value_suffix`・`value_format` で整えた数字は、`group` では棒の先に、`stack`・`relative` では区画の真ん中に出ます（文字が入りきらない小さな区画では省かれます）。端末で読むときは、全部の数字が棒の横に出ます。
 
 ```toon
 stacked-bar:
@@ -7711,7 +7711,7 @@ gif-series:
 ```
 ````
 ---
-線を何本も並べるときは `series` に足します。1本ずつ `color` で色を選べます（`cyan`・`amber`・`emerald`・`red`・`violet` の5色。省くと `amber`・`emerald`・`cyan`・`red`・`violet` の順に付きます）。
+線を何本も並べるときは `series` に足します。1本ずつ `color` で色を選べます。名前（`cyan`・`amber`・`emerald`・`red`・`violet`。`yellow`・`green`・`purple` とも書けます）か `#RGB`・`#RRGGBB` で、書いた色のまま描きます（省くと `amber`・`emerald`・`cyan`・`red`・`violet` の順）。ほかの書き方の色や、系列の `mode`・`dash`・`point_labels` を書いた図は描かれません。
 
 ````markdown
 ```toon
@@ -7788,7 +7788,7 @@ gif-series:
 
 #### `gif-chain`：関節つきの鎖が動く GIF
 
-`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。`color` は鎖の色です。
+`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。`color` は鎖の色で、`#RGB`・`#RRGGBB` か色の名前で書きます。
 
 ::::details 見本と書き方（6）
 :::samples 見本（6）
@@ -7880,7 +7880,7 @@ gif-chain:
 ```
 ````
 ---
-`color` は名前で選べます（`cyan`・`amber`・`emerald`・`red`・`violet`）。この5色のほかを書くと水色になります。
+`color` は名前でも選べます（`cyan`・`amber`・`emerald`・`red`・`violet`。`yellow`・`green`・`purple` は `amber`・`emerald`・`violet` と同じ色）。`#RGB`・`#RRGGBB` と名前のほかを書いた図は描かれません。
 
 ````markdown
 ```toon
@@ -8199,7 +8199,7 @@ range-screen:
         outside_typical: []
 ```
 ---
-片側だけの決まりは、ない側を `null` にします。`lower_closed`・`upper_closed` を `false` にすると「その値を含まない」端になります（Plotly を載せたページでは白抜きの丸）。`typical` の決まりは破線です。
+片側だけの決まりは、ない側を `null` にします。`lower_closed`・`upper_closed` を `false` にすると「その値を含まない」端になります（白抜きの丸。含む端は塗った丸）。`typical` の決まりは破線です。
 
 ```toon
 range-screen:
@@ -8221,7 +8221,7 @@ range-screen:
         outside_typical: []
 ```
 ---
-決まりどうしが食い違う記録は `status: conflict` で、題に「conflicting premises」と出ます。`skipped` は使わなかった決まり（`id` と `reason`）で、図の上に並びます。候補の `status` は `rejected`・`outside_reference`・`not_excluded`・`undetermined`・`conflict` の5つです。
+決まりどうしが食い違う記録は `status: conflict` で、題に「conflicting premises」と出ます。`skipped` は使わなかった決まり（`id` と `reason`）で、図の上に並びます。候補の `status` は `rejected`（×）・`outside_reference`（◇）・`not_excluded`（○）・`undetermined`（□）・`conflict`（＋）の5つで、それぞれ別の印で描きます。
 
 ```toon
 range-screen:
@@ -8735,8 +8735,8 @@ structure:
 
 `runs` は色（`tone`）や大きさ（`size`）を変えた文字の並び、`surface` は文字の下地、`position` は上下の位置です。
 
-::::details 見本と書き方（11）
-:::samples 見本（11）
+::::details 見本と書き方（12）
+:::samples 見本（12）
 ```toon
 caption:
   runs[2]:
@@ -8869,7 +8869,7 @@ caption:
   position: bottom
 ```
 ---
-`image` はパスだけでも書けます（説明の文字なしの画像になります）。使えるのはサイト内のパスで、`data:` で始まる埋め込みの画像は敷けません。
+`image` はパスだけでも書けます（説明の文字なしの画像になります）。使えるのはサイト内のパスと、埋め込みの PNG（`data:image/png;base64,…`）です。PNG のほかの `data:` は敷けません。
 
 ````markdown
 ```toon
@@ -8882,6 +8882,17 @@ caption:
   surface: black
 ```
 ````
+---
+埋め込みの PNG は `image` に `data:image/png;base64,…` をそのまま（引用符で囲んで）書きます。画像の場所に左右されないので、どのページでも同じ絵が敷けます。下は 8×4 画素の小さな PNG を枠いっぱいに広げた見本です。
+
+```toon
+caption:
+  text: 夕方の空
+  image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAIAAAA8r+mnAAAAb0lEQVR42gFkAJv/ABQ8bhRKfhRYjhRmnhR0rhSCvhSQzhSe3gAgRm4gVH4gYo4gcJ4gfq4gjL4gms4gqN4ALFBuLF5+LGyOLHqeLIiuLJa+LKTOLLLeADhabjhofjh2jjiEnjiSrjigvjiuzji83mHNKQF8lztfAAAAAElFTkSuQmCC"
+  ratio: "16:9"
+  position: bottom
+  surface: translucent
+```
 :::
 ::::
 
@@ -9385,7 +9396,7 @@ preview:
 
 #### `frame`：枠線・影・背景で中身を強調する（画像の枠も）
 
-囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白です。色は `#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
+囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白です。色は `color` も `background` も `#RGB`・`#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
 
 ::::details 見本と書き方（12）
 :::samples 見本（12）
@@ -10475,7 +10486,7 @@ onto:
 
 #### `scene`：レイヤーを重ねて1枚の絵を描く
 
-`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64 px）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
+`layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は何も書かなければ枠の幅で折り返し（`wrap: false` か `mono: true` で折り返さない）、`bold`・`italic`・`font`（`sans`・`mono`・`sans-serif`・`serif`・`Times New Roman`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と、省ける `xlabels`・`ylabels`（軸の名前）・`labels`・`palette`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64 px）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
 
 ::::details 見本と書き方（15）
 :::samples 見本（15）
@@ -10566,7 +10577,7 @@ scene:
       sampling: pixelated
 ```
 ---
-図形は `rect`（四角）・`ellipse`（だ円）・`triangle`（三角）です。`fill` は中の色、`stroke` は線の色（`none` で塗らない）、`strokeWidth` は線の太さ（0〜64 px）です。同じ項目のレイヤーは表で書けます。
+図形は `rect`（四角）・`ellipse`（だ円）・`triangle`（三角）です。`fill` は中の色、`stroke` は線の色（どちらも `#RRGGBB` か、塗らない `none`）、`strokeWidth` は線の太さ（0〜64 px）です。同じ項目のレイヤーは表で書けます。
 
 ```toon
 scene:
@@ -10593,7 +10604,7 @@ scene:
     c3,rect,240,48,96,96,"#6250D6",none,0,45,0.25
 ```
 ---
-`text` のレイヤーは、何も書かなければ枠の幅（`w`）で折り返します。`wrap: false` で折り返しをやめ、文字の中の `\n` で行を分けます。`bold` は太字、`font` は `sans`（既定）か等幅の `mono`、`fontSize` は 4〜512 px です。
+`text` のレイヤーは、何も書かなければ枠の幅（`w`）で折り返します。`wrap: false` で折り返しをやめ、文字の中の `\n` で行を分けます。`bold` は太字、`italic: true` は斜体、`font` は `sans`（既定）・等幅の `mono`・`sans-serif`・`serif`・`Times New Roman` の5つ、`fontSize` は 4〜512 px です。
 
 ```toon
 scene:
@@ -10606,7 +10617,7 @@ scene:
     t3,text,256,112,208,72,"+---+\n| A |\n+---+",16,"#157047",false,false,mono
 ```
 ---
-`mono: true` は、絵文字や顔文字も `fill` の1色で描きます（スタンプのような見え方）。書かなければ絵文字は元の色のままです。
+`mono: true` は、絵文字や顔文字も `fill` の1色で描きます（スタンプのような見え方）。書かなければ絵文字は元の色のままです。`mono` が効くのは `text` と `image` のレイヤーだけです。
 
 ```toon
 scene:
@@ -10659,7 +10670,7 @@ scene:
     sleep,clock,320,16,128,128,23,15,"#194566","#FFFFFF",2
 ```
 ---
-`heatmap` は `z`（行の並び）を `low`〜`high` の色にします。`null` は欠測で透明、`labels: true` でマスに値を書き、`palette` で色の並び（`#RRGGBB` を 2〜256 個）を決めます。`levels` を省くと色は連続です。
+`heatmap` は `z`（行の並び）を `low`〜`high` の色にします。`null` は欠測で透明、`labels: true` でマスに値を書き、`palette` で色の並び（`#RRGGBB` を 2〜256 個）を決めます。`levels` を省く（または 0）と色は連続です。`xlabels`・`ylabels` は省けて、省いた軸には名前が出ません。
 
 ```toon
 scene:
@@ -10951,7 +10962,7 @@ slides[1]:
 
 ### 📖 項目の一覧（部品ごと・全部）
 
-上の見本に出てこない項目も含め、`toon` で書ける項目を部品ごとに全部並べます。「必ず書く」が欠けたり、ここにない項目を書いたりしたブロックは描かれません。`└` の行は、その並びの1件の中身です。
+上の見本に出てこない項目も含め、`toon` で書ける項目を部品ごとに全部並べます。「必ず書く」が欠けたり、ここにない項目や値を書いたりしたブロックは描かれません（📝 Better than Word では断りの1行と原稿のままの表示になります。サイトの原稿では、`scene`・`slides` は同じ断りの表示になり、ほかの部品はビルドが止まります）。`└` の行は、その並びの1件の中身です。
 
 どの部品にも共通の決まりは3つです。`title` は図の題、`caption` は図の下の説明です。`tone` は色の調子で、`neutral`・`accent`・`info`・`success`・`warning`・`danger` から選びます（`axis` は `accent` なし）。`icon`・`mark`・`glyph` は絵文字1〜2つです。
 
@@ -10960,10 +10971,10 @@ slides[1]:
 :::details 📋 ascii_artist の図の項目
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
-| `flow` | `sources`・`steps` | `title`、`sources_label`、`connector`（`down`・`both`）、`align`（`center`・`start`） |
+| `flow` | `title`・`sources`・`steps`（どちらも1〜8） | `sources_label`（既定 `入力`）、`connector`（`down`・`both`、既定 `down`）、`align`（`center`・`start`、既定 `center`） |
 | └ `sources`・`steps` の1件 | `title` | `note` |
 | `axis` | `title`・`min`・`max`・`rows`（1〜12） | `caption`、`direction`（`ltr`・`rtl`）、`align`（`left`・`center`・`right`）、`ticks`（1〜10）、`tick_labels`（`ticks`+1 個）、`regions`（16まで）、`legend`（12まで） |
-| └ `rows` の1件 | `label` | `segments`（16まで）、`markers`（32まで） |
+| └ `rows` の1件 | `label` と、`segments`（16まで）・`markers`（32まで）の少なくとも片方 | |
 | └ `segments` の1件 | `from`・`to` | `style`（`solid`・`dashed`）、`closed_start`、`closed_end`、`arrow`（`none`・`start`・`end`・`both`）、`tone`、`endpoints` |
 | └ `markers` の1件 | `value` | `label`、`symbol`（`dot`・`ring`・`cross`・`diamond`）、`tone` |
 | └ `regions` の1件 | `from`・`to` | `label`、`style`、`tone` |
@@ -10971,29 +10982,29 @@ slides[1]:
 | `checklist` | `title`・`sections`（1〜12） | `caption`、`align`、`progress`（`true` で進み具合を出す） |
 | └ `sections` の1件 | `heading`・`items`（1〜32、全体で120まで） | |
 | └ `items` の1件 | `label`・`state`（`done`・`doing`・`todo`・`blocked`・`info`） | `note`、`url` |
-| `diagram` | `title`・`nodes`（1〜64）・`edges`（256まで） | `layout`（`layered`・`adjacency`）、`charset`（`unicode`・`ascii`） |
+| `diagram` | `title`・`nodes`（1〜64）・`edges`（256まで。輪と、自分に戻る線は書けない） | `layout`（`layered`・`adjacency`、既定 `layered`）、`charset`（`unicode`・`ascii`、既定 `unicode`） |
 | └ `nodes` の1件 | `id`・`label` | |
 | └ `edges` の1件 | `source`・`target` | |
-| `diagram`（`layout: cards`） | `title`・`nodes`・`edges`・`layout` | `rows`、`connections`（`local`・`lines`）、`appearance`（`cards`・`tinted`・`compact`）、`caption` |
-| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`rows`（入れ子は6段まで）、`step`（1〜999）、`density`（`tiles`） |
+| `diagram`（`layout: cards`） | `title`・`nodes`・`edges`（輪は書けない）・`layout` | `rows`（`rows` を持つノードがあれば必ず書く）、`connections`（`local`・`lines`）、`appearance`（`cards`・`tinted`・`compact`）、`caption` |
+| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`rows`（入れ子は6段まで）、`step`（1〜999）、`density`（`tiles`。`rows` を持つノードだけ） |
 | └ `edges` の1件 | `source`・`target` | `label`、`style`（`solid`・`dashed`）、`tone` |
 | `diagram`（`layout: strip`） | `title`・`nodes`・`rows`・`layout` | `edges`、`caption`、`boxes`（1〜16） |
-| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100）、`threshold`、`display`、`active`、`chosen`、`items`（1〜8） |
-| └ `edges` の1件 | `source`・`target` | `label`、`style`、`tone`、`return`、`limit`（1〜99）、`skip` |
+| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100 の整数。`meter` には必ず書き、ほかには書けない）、`threshold`（0〜100）・`display`（どちらも `meter` だけ）、`active`・`chosen`（1つのノードにはどちらか片方）、`items`（1〜8。`meter` には書けない） |
+| └ `edges` の1件 | `source`・`target` | `label`、`style`、`tone`、`return`・`skip`（1本の線にはどちらか片方）、`limit`（1〜99。`return: true` の線だけ） |
 | └ `boxes` の1件 | `label`・`members`（1〜16） | `tone` |
-| `grid` | `matrix`（長方形、各辺64まで） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
+| `grid` | `matrix`（長方形、各辺64まで。`null` のマスは `items` に `value` が `null` の行があるときだけ） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
 | └ `items` の1件 | `value`・`char`（半角1文字）・`color` | `label`、`note`、`glyph` |
 | `panel` | `title`・`figures`（1〜8、各項目は部品名1つをキーとする。panel の入れ子不可） | `columns`（1〜4）、`formula`、`caption` |
 | `set-relation` | `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） | `caption` |
-| `card-board` | `title`・`cards`（1〜16） | `caption`、`legend`（8まで）、`columns`（1〜4）、`table`、`layout`（`grid`・`rows`）、`numbered`、`tags`（8まで）、`footer`、`groups`（1〜16） |
-| └ `cards` の1件 | `id`・`title`・`lines`（1〜3） | `badge`、`badge_tone`、`diagram`（`layout: strip` のもの）、`ui-mock`、`facts`、`href` |
+| `card-board` | `title`・`cards`（1〜16） | `caption`、`legend`（8まで）、`columns`（1〜4。`layout: rows` では書けない）、`table`、`layout`（`grid`・`rows`、既定 `grid`）、`numbered`、`tags`（8まで）、`footer`、`groups`（1〜16。書くなら全部のカードをどれか1つの組に） |
+| └ `cards` の1件 | `id`・`title`・`lines`（1〜3） | `badge`、`badge_tone`、`diagram`（`layout: strip` のもの）か `ui-mock`（1枚にはどちらか片方）、`facts`（`table` があれば必ず書き、なければ書けない。鍵は `table` の列の `key` と同じ）、`href` |
 | └ `lines` の1件 | `text` | `tone`（`plain`・`warn`・`tip`） |
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
-| └ `table` | `columns`（1〜6、1件は `key`・`label`、省ける `scale` は `text`・`ordinal`） | `title`、`scale`、`row_label` |
+| └ `table` | `columns`（1〜6、1件は `key`・`label`、省ける `scale` は `text`・`ordinal`） | `title`、`scale`（2〜3段階の言葉。`ordinal` の列があれば必ず書き、なければ書けない）、`row_label` |
 | └ `groups` の1件 | `label`・`ids` | |
-| `frames` | `title`・`frames`（2〜8） | `caption`、`numbered`、`tabs`（1〜6、1件は `label`、省ける `active`）、`guide` |
-| └ `frames` の1件 | `label` と、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`terminal`・`ui-mock`・`bento` のどれか1つ | `note`、`duration_ms`、`reply` |
-| `chat-scene` | `title`・`cast`（1〜8）・`messages`（1〜32） | `caption`、`stage`（`none`・`dim_others`・`darken_others`・`gray_others`）、`speaker` |
+| `frames` | `title`・`frames`（2〜8） | `caption`、`numbered`（既定 `true`）、`tabs`（`true` でタブの見た目）、`guide`（`true` で1コマずつ読む手引き。`tabs: true` とは一緒に書けない） |
+| └ `frames` の1件 | `label`（同じ名前が重なってもよい）と、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`terminal`・`ui-mock`・`bento` のどれか1つ | `note`、`duration_ms`（書くなら全部のコマに）、`reply` |
+| `chat-scene` | `title`・`cast`（1〜8）・`messages`（1〜32） | `caption`、`stage`（`none`・`dim_others`・`darken_others`・`gray_others`、既定 `none`）、`speaker`（`cast` の `id`。`stage` が `none` 以外なら必ず書き、`none` なら書けない） |
 | └ `cast` の1件 | `id`（`you` は使えない）・`name` | `icon` |
 | └ `messages` の1件 | `who`・`text` | `side`（`left`・`right`） |
 | `sequence` | `title`・`actors`（2〜5）・`messages`（1〜24） | `caption`、`phases`（8まで、1件は `label`・`from`・`to`） |
@@ -11004,43 +11015,43 @@ slides[1]:
 | └ `spans` の1件 | `from`・`to`・`label` | `tone` |
 | `icon-array` | `title`・`icon`・`total`（1〜200） | `lit`（0〜`total`）、`label`、`caption` |
 | `compare` | `title`・`sides`（ちょうど2つ） | `caption` |
-| └ `sides` の1件 | `label` | `tone`、`verdict`、`body`（`text` か、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` のどれか1つ） |
-| `tree` | `title`・`nodes` | `caption`、`layout`（`list`・`branches`） |
-| └ `nodes` の1件 | `label` | `tag`、`tone`、`note`、`icon`、`children`（深さ6・全体で128まで） |
+| └ `sides` の1件 | `label` | `tone`、`verdict`、`body`（`text`（400字まで）か、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` のどれか1つ） |
+| `tree` | `title`・`nodes` | `caption`、`layout`（`list`・`branches`、既定 `list`） |
+| └ `nodes` の1件 | `label` | `tag`、`tone`（`tag` のある項目だけ。`layout: branches` のいちばん上の項目は `tag` なしでも書ける）、`note`、`icon`、`children`（深さ6・全体で128まで） |
 | `prompt` | `title`・`steps`（1〜12） | `target`、`guard`、`caption` |
-| `terminal` | `title` | `theme`（`auto`・`dark`・`light`・`green`・`amber`・`blue`）、`command`、`body`、`frames`（1〜64）、`log`（40まで）、`status`（8まで）、`legend`（8まで）、`caption`、`tabs` |
-| └ `frames` の1件 | `label`・`lines`（200まで、1件は `text`、省ける `tone`・`strong`） | |
+| `terminal` | `title` | `theme`（`auto`・`dark`・`light`・`green`・`amber`・`blue`）、`command`、`body`（`tree`・`sequence`・`checklist`・`layout: strip` の `diagram` のどれか1つ）、`frames`（1〜64。`body` とは一緒に書けない）、`log`（40まで）、`status`（8まで）、`legend`（8まで）、`caption`、`tabs`（1〜6、1件は `label`、省ける `active`。`active: true` はちょうど1つ） |
+| └ `frames` の1件 | `label`（ほかのコマと重ならない名前）・`lines`（200まで、1件は文字だけか、`text` と省ける `tone`・`strong`） | |
 | └ `log` の1件 | `time`・`actor`・`text` | `tone` |
 | └ `status` の1件 | `key`・`value` | `tone` |
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）、`window_title`（`handheld`・`note`・`plain` では書けない）、`theme`（`light`・`dark`、`note` では書けない） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`、既定 `window`）、`window_title`（`handheld`・`note`・`plain` では書けない）、`theme`（`auto`・`light`・`dark`、既定 `auto`。`note` では書けない） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
-| `bento` | `title`・`cards`（1〜16） | `columns`、`narrow`（中は `columns`）、`layout`（`grid`・`hub`）、`center` |
-| └ `cards` の1件 | `id`・`label` | `tone`、`col_span`、`row_span`、`body`（`diagram`・`checklist`・`ui-mock`・`bits` のどれか1つ） |
-| `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`diagram`・`tree`・`ui-mock` のどれか1つ） | |
-| └ `cards` の1件 | `id`・`label` | `number`、`tag`、`tone`、`done`、`href` |
+| `bento` | `title`・`cards`（1〜16） | `columns`（1〜6、既定 4）、`narrow`（中は `columns`。1〜2 で上の `columns` 以下、既定 1）、`layout`（`grid`・`hub`、既定 `grid`）、`center`（`layout: hub` だけ） |
+| └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
+| `bento`（`layout: hub`） | `title`・`cards`（2〜24）・`layout`・`center`（`terminal`・`tree`・`ui-mock`・`layout: strip` の `diagram` のどれか1つ） | （`columns`・`narrow` は書けない） |
+| └ `cards` の1件 | `id`・`label` | `number`（3字まで）、`tag`、`tone`、`done`、`href` |
 | `text-art` | `art`（`banner`・`box`・`table`・`square`・`triangle`・`diamond`・`json-tree`・`branch`）と、その描き方の項目（下の表） | `title`、`caption` |
-| `diagram-diff` | `before`・`after`（どちらもカードの `diagram`） | `title`、`before_label`、`after_label` |
+| `diagram-diff` | `before`・`after`（どちらも `layout: cards` の `diagram`） | `title`（既定 `図の比較`）、`before_label`（既定 `変更前`）、`after_label`（既定 `変更後`） |
 :::
 
-`ui-mock` の `parts` は、`kind` ごとに書く項目が決まっています。
+`ui-mock` の `parts` は、`kind` ごとに書く項目が決まっています。必ず書く文字を空（`""`）にした部品は描かれません。
 
 :::details 📋 ui-mock の部品の項目
 | `kind` | 必ず書く | 省ける |
 | --- | --- | --- |
 | `text` | `text` | `look`（`muted`・`heading`） |
-| `chip` | `text` | |
+| `chip` | `text` | （続けて書いた札は1行に並び、入りきらなければ折り返す） |
 | `statusbar` | `time` | `icons`（1〜4、各1〜2文字） |
 | `appbar` | `title` | `leading`、`avatar`、`actions`（1〜3、各1〜2文字） |
 | `bubble` | `text` | `side`（`left`・`right`）、`tone`、`reaction`（1〜2文字） |
 | `input` | | `text`、`icon` または `leading`、`trailing`（各1〜2文字） |
-| `buttons` | `items`（1件は `label`、省ける `tone`・`mark`（`cursor`）） | |
-| `menu` | `items` | `selected`（何番目か） |
-| `checklist` | `items`（1件は `text`、省ける `checked`） | |
+| `buttons` | `items`（1〜3。1件は `label`、省ける `tone`・`mark`（`cursor`）） | |
+| `menu` | `items`（1〜6） | `selected`（何番目か。省くと1番目が見出しに出るだけで ✓ は付かない） |
+| `checklist` | `items`（1〜6。1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個。`faces` と一緒に: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`。1〜8 個、`faces` と一緒に）。`art`・線画・`broken` はどれか1つ |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -11065,7 +11076,7 @@ slides[1]:
 | `canvas` | `lines`（1〜8行、各1〜48文字） | `text`、`tone` |
 :::
 
-`grid` は `items` と `colors` を併用できません。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
+`grid` は `items` と `colors` を併用できません。どちらもない数は、`matrix` だけなら数字の文字で並び、`show_values`・`cell_style: blocks`・`row_labels`・`column_labels` のどれかを足すと、小さい値の薄い青から大きい値の濃い青へ塗り分けたマスになります。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
 
 ```toon
 panel:
@@ -11088,46 +11099,52 @@ panel:
 :::details 📋 text-art の描き方の項目
 | `art` | 必ず書く | 省ける |
 | --- | --- | --- |
-| `banner` | `text` | `char`、`spacing`、`fallback`（描けない字の代わり） |
-| `box` | `text` | `padding`、`style`（`single`・`double`・`rounded`・`ascii`・`heavy`）、`align`（`left`・`center`・`right`）、`box_title`、`width`、`shadow` |
-| `table` | `rows`（64行・16列まで） | `headers`、`style`、`align`、`padding` |
-| `square` | `size` | `char` |
-| `triangle` | `height` | `char` |
-| `diamond` | `half_height` | `char` |
-| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`） |
-| `branch` | `root`・`branches` | `target`、`charset` |
+| `banner` | `text` | `char`（既定 `#`）、`spacing`（既定 1）、`fallback`（描けない字の代わり） |
+| `box` | `text` | `padding`（既定 1）、`style`（`single`・`double`・`rounded`・`ascii`・`heavy`、既定 `single`）、`align`（`left`・`center`・`right`、既定 `left`）、`box_title`、`width`、`shadow` |
+| `table` | `rows`（64行・16列まで） | `headers`、`style`（`box` と同じ5つ、既定 `ascii`）、`align`（列ごとの `left`・`right`・`center` か `l`・`r`・`c` の並び、または `lrc` のような1つの文字列。列より短ければ残りは左寄せ）、`padding`（既定 1） |
+| `square` | `size` | `char`（既定 `*`） |
+| `triangle` | `height` | `char`（既定 `*`） |
+| `diamond` | `half_height` | `char`（既定 `*`） |
+| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
+| `branch` | `root`・`branches` | `target`、`charset`（`unicode`・`ascii`、既定 `unicode`。線は文字の幅でそろう） |
 :::
 
 #### 📈 DRAgoWing のグラフ
 
-`annotations` はグラフに重ねる注記、`axes` は軸の設定、`value_format`・`tick_format` は数字の書式（`",.2f"` など）です。どの部品にも `ink`（`#RRGGBB`）を書くと、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。
+`ink`（`#RRGGBB`）はどの部品にも書けて、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。`annotations` はグラフに重ねる注記（64 個まで。1件は 0〜1 の `x`・`y` と 256 字までの `text`）、`axes` は軸の設定（`x` と `y` の両方を書く。1件は `label`・`type`（`category`・`discrete`・`continuous`）、省ける `unit`・`reverse`、数の軸だけ `min`・`max`（2つ一緒に）・`step`。`x_title`・`y_title` とは一緒に書けない）で、どちらも表の行にある部品だけに書けます。`value_format`・`tick_format` は数字の書式で、3桁区切りの `,`、小数の桁数 `.0`〜`.12`、末尾の `f`・`F`・`e`・`E`・`g`・`G`・`d`・`%` の組み合わせ（`",.2f"` など）です。線の種類（`dash`・`edge_dashes`）は `solid`・`dash`・`dot`・`dashdot`・`longdash` です。GIF の色（`gif-series` の系列の `color` と `gif-chain` の `color`）は `#RGB`・`#RRGGBB` か、名前の `cyan`・`amber`（`yellow`）・`emerald`（`green`）・`red`・`violet`（`purple`）で、ほかの色は `#RRGGBB` です。`grid-height`・`xyz`・`structure` と、`dims: 3` の `graph`・`spatial` は立体なので `toon` のフェンスでは描けません（Plotly を載せたページだけ。手引きには原稿だけ載せています）。
 
 :::details 📋 DRAgoWing のグラフの項目
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
-| `bar` | `labels`・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`）、`annotations` |
-| `stacked-bar` | `labels`・`series`（1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`barmode`（`stack`、ほかに `relative`・横に並べる `group`）、`annotations` |
-| `pie` | `labels`・`values` | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`）、`sort`（`false`）、`annotations` |
-| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`）、`x_guides`・`y_guides`（下・中央・上の3つ）、`point_labels`、`axes`、`annotations` |
-| `multi-series` | `series`（1件は `name`・`x`・`y`、省ける `mode`・`color`・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`、`axes`、`annotations` |
-| `gif-series` | `series` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`frames`（24）、`delay_cs`（8）、`smear`（`false`）、`highlights` |
-| `gif-chain` | `frames` | `title`、`x_title`、`y_title`、`width`（360）、`height`（200）、`delay_cs`（8）、`smear`（`false`）、`color`（`#38bdf8`）、`axes` |
-| `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
-| `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
+| `bar` | `labels`（同じ名前は1回だけ）・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`、ほかに `h`）、`annotations` |
+| `stacked-bar` | `labels`（1〜100）・`series`（1〜16。1件は `name`・`values`、省ける `color`） | `title`、`orientation`（`h`、ほかに `v`）、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`（3つとも図の数字に出る）、`barmode`（`stack`、ほかに `relative`・横に並べる `group`。`stack` は負の数を書けない）、`annotations` |
+| `pie` | `labels`・`values`（1〜64。0 以上で合計は正） | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`、ほかに `percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort`（`false`）、`annotations` |
+| `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations` |
+| `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations` |
+| └ `shapes` の1件 | `type`（`rect`・`circle`・`line`）・`x0`・`x1`・`y0`・`y1` | `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`。`line` には書けない）、`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width`（0〜16）・`dash`） |
+| `gif-series` | `series`（1件は2点以上の `x`・`y`、省ける `name`・`color`。ほかの項目は書けない） | `title`、`x_title`、`y_title`、`width`（360、80〜800）、`height`（200、60〜600）、`frames`（24、2〜120）、`delay_cs`（8、1〜65535）、`smear`（`false`）、`highlights`（64まで。1件は `series`・`point`・`style`（`ring`・`box`）・`label`、同じ点には1つ） |
+| `gif-chain` | `frames`（2〜240。1件は節の `[x, y]` を2つ以上並べるか、`step`（0 以上で増える整数）と `nodes`。節の数はどのコマも同じ） | `title`、`x_title`、`y_title`、`width`（360、80〜800）、`height`（200、60〜600）、`delay_cs`（8、1〜65535）、`smear`（`false`）、`color`（`#38bdf8`）、`axes`（`label`・`unit`・`type` だけ、`type` は `continuous`） |
+| `needle` | `value`・`lo`・`hi`（`lo` ＜ `hi`、`value` はその間） | `title`、`unit`、`ticks`（省くと5等分。書くなら 2〜50 個を小さい順に）、`value_format`、`tick_format` |
+| `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title`（`アナログ時計`。`""` で題なし） |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さを固定 `none`・`weak`・`medium`・`strong`、既定 `auto`。2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `none`・`spine`（`spine` と一緒に）・`center`（`center` と一緒に））、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`（16色まで）、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`（辺ごとの線の種類）、`annotations`（2D だけ）、`center`（2D だけ。`positions`・`spine`・`layout` とは一緒に書けない）、`steps`（2D だけ。1〜64、1件は `from`・`to`（1〜16 個）・`text`、省ける `color`）、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列を 1〜16 件、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さ `auto`・`none`・`weak`・`medium`・`strong`、既定 `auto`。`auto` のほかは 2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
-| `waterfall` | `labels`・`values`（1〜64） | `title`、`measures`（`relative`・`absolute`・`total`）、`y_title`、`value_format` |
+| `waterfall` | `labels`・`values`（1〜64。同じ名前は1回だけ） | `title`、`measures`（段ごとに `relative`・`absolute`・`total`）、`y_title`、`value_format` |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
 | `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
 | `contact-distance` | `geometry`（SSIS の `structure-geometry/1`） | |
-| `region-grid` | `overlap`（`conditions` と `regions`） | |
-| `region-breakdown` | `overlap`（`units` と `regions`） | `by`（`team`、ほかに `team_name`・`league`・`season`・`upper_half`）、`keep` |
+| `region-grid` | `overlap`（`conditions` 2〜8 個と、全部の組み合わせの `regions`。読むのは `conditions` の `label` と、`regions` の `bits`・`count`・`name` で、記録のほかの項目は使わない） | |
+| `region-breakdown` | `overlap`（`units` と `regions`。読むのは `units` の色分けに使う列と、`regions` の `bits`・`count`・`unit_index` で、記録のほかの項目は使わない） | `by`（`team`、ほかに `team_name`・`league`・`season`・`upper_half`）、`keep`（7つまで。文字として比べる） |
 | `rank-trajectory` | `rows`（`league`・`team`・`team_name`・`season`・`rank_rf`・`rank_ra`・`upper_half`） | |
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
-| `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
-| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+| `range-screen` | `report`（`unit`・`status`（`ok`・`conflict`）・`active`・`candidates`・`skipped`） | |
+| └ `active` の1件 | `id`・`kind`（`hard`・`typical`）・`unit`・`source`・`lower`・`upper`（ない側は `null`）・`lower_closed`・`upper_closed`（`false` の端は白抜き） | |
+| └ `candidates` の1件 | `value`（数か、`lower`・`upper`・`lower_closed`・`upper_closed` の幅）・`status`（`rejected`・`outside_reference`・`not_excluded`・`undetermined`・`conflict`）・`violated_hard`・`outside_typical` | |
+| └ `skipped` の1件 | `id`・`reason` | |
+| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+| └ `elements` の1件 | `type` と、`line`・`polyline`（2点以上）・`polygon`（3点以上）・`bezier`（2〜16点）は `points`、`circle`・`ellipse`（平面だけ）は `center`・`rx` | `name`、`color`（`#RRGGBB`）、`dash`（`solid`）、`width`（2）、`fill`（平面の `polygon` だけ `true`。平面だけ）、`fillcolor`、`opacity`（0.35）、`closed`（`line`・`polyline`・`bezier`）、`steps`（`bezier` は 24、2〜256。`circle`・`ellipse` は 48、8〜256）、`ry`（省くと `rx`） |
+| └ 点の書き方 | 座標の並び、`anchors` の名前、または `anchor`（名前）と省ける `offset`（ずらす量） | |
 :::
 
 #### 🧱 そのほかの部品
@@ -11136,26 +11153,26 @@ panel:
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | キーなし（数式） | 式を1行 | |
-| `math` | 式の木。節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
+| `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
-| `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`）、`align`（`start`・`center`・`end`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`）、`outline`（`none`・`thin`・`thick`） |
+| `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
-| `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`background`（`#RRGGBB`、透かすなら `#RRGGBBAA`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
+| `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`・`background`（どちらも `#RGB`・`#RRGGBB`、透かすなら `#RRGGBBAA`）、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
 | `montage` | `items`（1〜16） | `title`、`columns`（1〜4、既定 3） |
 | └ `items` の1件 | 部品を1〜3個（部品の名前がキー） | `tag` |
-| `document-block` | `id`・`text` | `label`、`appearance`（`color`・`font`・`size`・`bold`・`italic`） |
-| `hypothesis` | `title`・`phenomenon`・`variables`・`axes`（`x` と `y`） | `substance`、`arguments`、`conditions`、`criterion` |
-| └ `variables`・`arguments` の1件 | `id`・`label` | `unit`、`value`（`arguments` だけ） |
-| `preview` | `revision`・`frames`（1〜32、1件は `label` と `screen`） | `layout`（`standard`・`handheld`）、`seed`、`direction`、`slider`、`choices`、`buttons`（4つまで、1件は `action`・`label`）、`spell` |
-| `scene` | `width`・`height`（64〜4096 px、掛けて 4MP まで）・`layers`（100まで） | `background`（既定 `#FFFFFF`） |
-| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `rotation`（-360〜360 度、既定 0 度）、`opacity`（0〜1、既定 1）、`mono` |
-| └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512 px）・`fill` | `wrap`、`bold`、`font`（`sans`・`mono`） |
+| `document-block` | `id`（半角英字で始め、英数字・`-`・`_` で 64 字まで）・`text` | `label`、`appearance`（`color`（`#RRGGBB`）・`font`（英数字・空白・`-` で 64 字まで）・`size`（1〜512 px、既定 16）・`bold`・`italic`） |
+| `hypothesis` | `title`・`phenomenon`・`variables`・`axes`（`x` と `y` に、`variables` の違う2つの `id`） | `substance`、`arguments`、`conditions`、`criterion`（文はどれも1行で 300 字まで） |
+| └ `variables`・`arguments` の1件 | `id`（2つの並びを通して重ならない）・`label` | `unit`、`value`（`arguments` だけ。数・文字・`true`／`false`） |
+| `preview` | `revision`（200 字まで）・`frames`（1〜32、1件は `label` と `screen`） | `layout`（`standard`・`handheld`）、`seed`（0〜4294967295）、`direction`、`slider`、`choices`、`buttons`（4つまで、1件は `action`（`previous`・`next`・`reset`・`seed` を1回ずつ）・`label`）、`spell`。画面が2枚以上なら、`direction`・`slider`・`choices` か、`previous`・`next`・`seed` のボタンのどれかを残す |
+| `scene` | `width`・`height`（64〜4096 px、掛けて 4MP まで）・`layers`（100まで） | `background`（`#RRGGBB` か `none`、既定 `#FFFFFF`） |
+| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `name`（絵の説明に使う名前）、`rotation`（-360〜360 度、既定 0 度）、`opacity`（0〜1、既定 1）、`mono`（`text` と `image` だけに効く。`image` では `fill` も書く） |
+| └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512 px）・`fill`（`#RRGGBB` か `none`） | `wrap`（省くと枠の幅で折り返す。`false` か `mono: true` で折り返さない）、`bold`、`italic`、`font`（`sans`・`mono`・`sans-serif`・`serif`・`Times New Roman`、既定 `sans`） |
 | └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64 px） |
-| └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`、`levels`、`palette` |
-| └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`・`strokeWidth`（0〜64 px）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（既定 28 px）、`headPlacement`（既定 `tip`）、`headStyle`（`triangle`・`beginner`） |
+| └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`（省いた軸は名前なし）、`labels`（`true` でマスに値）、`levels`（0 で連続、または 2〜256。既定 0）、`palette`（`#RRGGBB` を 2〜256 個） |
+| └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`（どちらも `#RRGGBB` か `none`）・`strokeWidth`（0〜64 px）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（1〜512 px、既定 28）、`headPlacement`（`tip`・`middle`、既定 `tip`）、`headStyle`（`triangle`・`beginner`、既定 `triangle`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
 | `ffss` | 回路と条件（🪄 4次元ポケットシミュレーションの見本の項目） | `checkpoints`、`x_axis`（`time`・`step`） |
-| `onto` | `nodes`・`edges` | `title`、`caption`、`focus`、`depth`（既定 1）、`direction`（`both`・`in`・`out`）、`relations` |
+| `onto` | `nodes`・`edges` | `title`、`caption`、`focus`（id を1つか、id の並び）、`depth`（0 以上、既定 1）、`direction`（`both`・`in`・`out`、既定 `both`）、`relations`（`depth`・`direction`・`relations` は `focus` と一緒に） |
 | └ `nodes` の1件 | `id` | `name`、`type` |
 | └ `edges` の1件 | `source`・`target` | `relation` |
 | `hints` | 💡 の行の並び（`title`・`target`・`text`） | |
@@ -11173,7 +11190,7 @@ panel:
 | `kv` | `rows`（1件は2つの値） | |
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
-| `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
+| `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
 | `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label` |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の短い値）・`href`） | `look` |
 | `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |

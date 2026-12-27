@@ -25,13 +25,29 @@ _PALETTE: tuple[tuple[int, int, int], ...] = (
     (239, 68, 68),    # 15: #ef4444 crimson
 )
 
-_COLOR_MAP = {
-    "#38bdf8": 4, "cyan": 4,
-    "#fbbf24": 5, "amber": 5, "yellow": 5,
-    "#34d399": 6, "emerald": 6, "green": 6,
-    "#f87171": 7, "red": 7,
-    "#a78bfa": 8, "violet": 8, "purple": 8,
-}
+_COLOR_NAMES = {"cyan": 4, "amber": 5, "yellow": 5, "emerald": 6, "green": 6, "red": 7, "violet": 8, "purple": 8}
+
+
+def color_hex(color) -> str:
+    """A GIF colour as #rrggbb: #RGB, #RRGGBB or one of the palette names. Anything else is refused, never replaced."""
+    text = color.lower() if isinstance(color, str) else ""
+    if text in _COLOR_NAMES:
+        return "#%02x%02x%02x" % _PALETTE[_COLOR_NAMES[text]]
+    digits = text[1:]
+    if text[:1] != "#" or len(digits) not in (3, 6) or any(c not in "0123456789abcdef" for c in digits):
+        raise ValueError("GIF color must be #RGB, #RRGGBB or one of " + ", ".join(sorted(_COLOR_NAMES)))
+    return "#" + (digits if len(digits) == 6 else "".join(c * 2 for c in digits))
+
+
+def _color_index(color, palette: list) -> int:
+    """The palette index of a colour, appended after the 16 base colours when it is not one of them."""
+    text = color_hex(color)
+    rgb = tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
+    if rgb not in palette:
+        if len(palette) == 256:
+            raise ValueError("a GIF holds at most 256 colors")
+        palette.append(rgb)
+    return palette.index(rgb)
 
 
 def _lzw_encode(pixels: bytes, min_code_size: int = 4) -> bytes:
@@ -379,6 +395,7 @@ def _prepare_series(series, *, width, height, frames, delay_cs, smear=False):
     all_x: list[float] = []
     all_y: list[float] = []
     default_colors = (5, 6, 4, 7, 8)
+    palette = list(_PALETTE)
     for idx, entry in enumerate(series):
         if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
             raise ValueError("each series entry must have x and y")
@@ -388,8 +405,8 @@ def _prepare_series(series, *, width, height, frames, delay_cs, smear=False):
             raise ValueError("each series must have aligned x and y with >= 2 points")
         if not all(math.isfinite(v) for v in xs + ys):
             raise ValueError("series coordinates must be finite")
-        color_key = str(entry.get("color", "")).lower()
-        color = _COLOR_MAP.get(color_key, default_colors[idx % len(default_colors)])
+        color = (_color_index(entry["color"], palette) if "color" in entry
+                 else default_colors[idx % len(default_colors)])
         parsed.append((xs, ys, color))
         all_x.extend(xs)
         all_y.extend(ys)
@@ -403,7 +420,7 @@ def _prepare_series(series, *, width, height, frames, delay_cs, smear=False):
     if not all(math.isfinite(span) and span > 0 for span in
                (x_max - x_min, y_max - y_min)):
         raise ValueError("series coordinate ranges must have finite positive spans")
-    return parsed, x_min, x_max, y_min, y_max
+    return parsed, x_min, x_max, y_min, y_max, tuple(palette)
 
 
 def _prepare_highlights(highlights, parsed):
@@ -457,7 +474,7 @@ def series_gif_bytes(
     highlights=None,
 ) -> bytes:
     """Rasterize progressive trajectories; highlight only reached source vertices."""
-    parsed, x_min, x_max, y_min, y_max = _prepare_series(
+    parsed, x_min, x_max, y_min, y_max, palette = _prepare_series(
         series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
     marks = _prepare_highlights(highlights, parsed)
@@ -529,7 +546,7 @@ def series_gif_bytes(
                 _draw_highlight(frame, width, height, *projected[i][0][j], mark["style"])
         gif_frames.append(bytes(frame))
 
-    return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0)
+    return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0, palette=palette)
 
 
 def _prepare_chain(frames, *, width, height, delay_cs, smear=False, color="#38bdf8"):
@@ -574,8 +591,9 @@ def _prepare_chain(frames, *, width, height, delay_cs, smear=False, color="#38bd
     y_min, y_max = min(all_y), max(all_y)
     if not (math.isfinite(x_max - x_min) and math.isfinite(y_max - y_min)):
         raise ValueError("chain coordinate span must be finite")
-    color_idx = _COLOR_MAP.get(str(color).lower(), 4)
-    return parsed_frames, steps, x_min, x_max, y_min, y_max, color_idx
+    palette = list(_PALETTE)
+    color_idx = _color_index(color, palette)
+    return parsed_frames, steps, x_min, x_max, y_min, y_max, color_idx, tuple(palette)
 
 
 def chain_gif_bytes(
@@ -589,7 +607,7 @@ def chain_gif_bytes(
     comment: bytes = b"",
 ) -> bytes:
     """Rasterize articulated link-chain / snake-block frames into a looping GIF89a."""
-    parsed_frames, _, x_min, x_max, y_min, y_max, color_idx = _prepare_chain(
+    parsed_frames, _, x_min, x_max, y_min, y_max, color_idx, palette = _prepare_chain(
         frames, width=width, height=height, delay_cs=delay_cs, smear=smear, color=color,
     )
     pad = 20
@@ -638,4 +656,5 @@ def chain_gif_bytes(
                 _draw_dot(frame, width, height, px, py, 2, 10)
         gif_frames.append(bytes(frame))
 
-    return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0, comment=comment)
+    return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0, comment=comment,
+                      palette=palette)

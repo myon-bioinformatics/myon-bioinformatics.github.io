@@ -714,6 +714,7 @@ LINE_COLOR = "#9aa0a6"
 # 図とページで共通。メイリオが無い環境（Mac・iPhone・Linux）では OS 既定の sans-serif になる。
 # メイリオは再配布できないので、フォントファイルは同梱しない。
 FONT = "Meiryo, メイリオ, sans-serif"
+LINE_DASHES = ("solid", "dash", "dot", "dashdot", "longdash")   # every line style a figure accepts
 
 
 
@@ -1501,7 +1502,7 @@ def _apply_axes(spec, axes):
         def numeric(v):
             return type(v) in (int, float) and math.isfinite(v)
 
-        if kind in ("ordinal", "category"):
+        if kind == "category":
             if ({"min", "max", "step"} & axis.keys()
                     or not all(numeric(v) or (isinstance(v, str) and v.strip()) for v in values)):
                 raise ValueError("invalid category axis")
@@ -1533,7 +1534,7 @@ def _apply_axes(spec, axes):
                         raise ValueError("invalid or excessive tick interval")
                     out.update(tick0=low, dtick=step)
         else:
-            raise ValueError("unknown axis type")
+            raise ValueError("axis type must be category, discrete or continuous")
         if axis.get("reverse"):
             if "range" in out:
                 out["range"].reverse()
@@ -1541,6 +1542,63 @@ def _apply_axes(spec, axes):
                 out["autorange"] = "reversed"
         layout[key + "axis"] = out
     layout.setdefault("meta", {})["axes"] = deepcopy(axes)
+
+
+def _series_shapes(shapes, names):
+    """Display-only marks on a cartesian figure, the three static_svg draws: rect, circle (ellipse) and line.
+
+    Each is {type, x0, x1, y0, y1[, xref, yref, fillcolor, opacity, layer, line{color, width, dash}]}. xref is
+    x / "x domain" / paper (yref likewise); a coordinate is a finite number, or on the data axis one of the series'
+    own text values (``names``: {"x": …, "y": …}, a category). Unknown types and fields are refused.
+    """
+    if not isinstance(shapes, (list, tuple)) or len(shapes) > 64:
+        raise ValueError("shapes require at most 64 display marks")
+    out = []
+    for shape in shapes:
+        if (not isinstance(shape, dict) or shape.get("type") not in ("rect", "circle", "line")
+                or not {"type", "x0", "x1", "y0", "y1"} <= set(shape)
+                or set(shape) - {"type", "x0", "x1", "y0", "y1", "xref", "yref", "fillcolor", "opacity", "layer",
+                                 "line"}):
+            raise ValueError("shape needs type rect, circle or line and x0/x1/y0/y1, with optional xref, yref, "
+                             "fillcolor, opacity, layer, line")
+        mark = {"type": shape["type"]}
+        for axis in ("x", "y"):
+            ref = shape.get(axis + "ref", axis)
+            if ref not in (axis, axis + " domain", "paper"):
+                raise ValueError(f"shape {axis}ref must be {axis}, {axis} domain or paper")
+            mark[axis + "ref"] = ref
+            for key in (axis + "0", axis + "1"):
+                value = shape[key]
+                if not (type(value) in (int, float) and math.isfinite(value)
+                        or ref == axis and isinstance(value, str) and value in names[axis]):
+                    raise ValueError("shape coordinates must be finite numbers (or, on a data axis, a name the "
+                                     "series has there)")
+                mark[key] = value
+        if "fillcolor" in shape:
+            if shape["type"] == "line":
+                raise ValueError("a line shape has no fillcolor")
+            mark["fillcolor"] = _figure_color(shape["fillcolor"])
+        if "opacity" in shape:
+            if type(shape["opacity"]) not in (int, float) or not 0 <= shape["opacity"] <= 1:
+                raise ValueError("opacity must be in 0..1")
+            mark["opacity"] = shape["opacity"]
+        if "layer" in shape:
+            if shape["layer"] not in ("above", "below"):
+                raise ValueError("shape layer must be above or below")
+            mark["layer"] = shape["layer"]
+        if "line" in shape:
+            line = shape["line"]
+            if not isinstance(line, dict) or set(line) - {"color", "width", "dash"}:
+                raise ValueError("shape line takes color, width and dash")
+            if "color" in line:
+                line = {**line, "color": _figure_color(line["color"])}
+            if "width" in line and (type(line["width"]) not in (int, float) or not 0 <= line["width"] <= 16):
+                raise ValueError("shape line width must be 0..16 px")
+            if "dash" in line and (not isinstance(line["dash"], str) or line["dash"] not in LINE_DASHES):
+                raise ValueError("unsupported dash style")
+            mark["line"] = dict(line)
+        out.append(mark)
+    return out
 
 
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
@@ -1604,19 +1662,31 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
 
 def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None,
                         annotations=None) -> dict:
-    """Compose series_figure traces on one plane, preserving their order and gaps."""
+    """Compose series_figure traces on one plane, preserving their order and gaps.
+
+    Each entry is {x, y[, name, mode, color, dash, point_labels]}: mode as series_figure (default "lines"),
+    color #RRGGBB, dash solid/dash/dot/dashdot/longdash. shapes are display-only rect/circle/line marks in data
+    coordinates (_series_shapes). Anything else is refused, never drawn as something else.
+    """
     traces = []
+    if not isinstance(series, (list, tuple)):
+        raise ValueError("series must be a list of entries with x and y")
     for entry in series:
-        if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
-            raise ValueError("each series entry must be a mapping with x and y")
+        if (not isinstance(entry, dict) or not {"x", "y"} <= set(entry)
+                or set(entry) - {"x", "y", "name", "mode", "color", "dash", "point_labels"}):
+            raise ValueError("each series entry needs x and y, with optional name, mode, color, dash, point_labels")
+        if not isinstance(entry.get("name", ""), str):
+            raise ValueError("series name must be text")
         spec = series_figure(entry["x"], entry["y"], name=entry.get("name", ""),
                              mode=entry.get("mode", "lines"), title=title, point_labels=entry.get("point_labels"),
                              x_title=x_title, y_title=y_title)
         trace = spec["data"][0]
         line = {}
-        if entry.get("color"):
-            line["color"] = entry["color"]
-        if entry.get("dash"):
+        if "color" in entry:
+            line["color"] = _figure_color(entry["color"])
+        if "dash" in entry:
+            if not isinstance(entry["dash"], str) or entry["dash"] not in LINE_DASHES:
+                raise ValueError("unsupported dash style")
             line["dash"] = entry["dash"]
         if line:
             trace["line"] = line
@@ -1624,8 +1694,11 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
     if not traces:
         raise ValueError("at least one series is required")
     layout = spec["layout"]
+    if shapes is not None:
+        shapes = _series_shapes(shapes, {axis: {v for t in traces for v in t[axis] if isinstance(v, str)}
+                                         for axis in ("x", "y")})
     if shapes:
-        layout["shapes"] = deepcopy(list(shapes))
+        layout["shapes"] = shapes
     spec = {"data": traces, "layout": layout}
     _apply_axes(spec, axes)
     _apply_annotations(spec, annotations)
@@ -1646,8 +1719,16 @@ def gif_series_figure(
     smear=False,
     highlights=None,
 ) -> dict:
-    """🎞️ Animated trajectory with optional ring/box marks on source vertices."""
+    """🎞️ Animated trajectory with optional ring/box marks on source vertices.
+
+    Each series is {x, y[, name, color]}; color is #RGB, #RRGGBB or a palette name (dragolib.gif.color_hex). The GIF
+    draws solid lines with a moving dot only, so a per-series mode, dash or point_labels is refused, not ignored.
+    """
     gif = _dragolib("dragolib.gif")
+    if (not isinstance(series, (list, tuple))
+            or any(not isinstance(entry, dict) or set(entry) - {"x", "y", "name", "color"} for entry in series)):
+        raise ValueError("each GIF series takes x and y, with optional name and color (no mode, dash or point_labels)")
+    series = [{**entry, "color": gif.color_hex(entry["color"])} if "color" in entry else entry for entry in series]
     parsed, *_ = gif._prepare_series(
         series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
@@ -1677,8 +1758,9 @@ def gif_chain_figure(
 ) -> dict:
     """🎞️ Animated articulated link-chain / snake-block figure rendered as a looping GIF89a."""
     gif = _dragolib("dragolib.gif")
-    if not all(isinstance(v, str) for v in (title, x_title, y_title, color)):
-        raise ValueError("chain labels and color must be text")
+    if not all(isinstance(v, str) for v in (title, x_title, y_title)):
+        raise ValueError("chain labels must be text")
+    color = gif.color_hex(color)
     parsed_frames, steps, *_ = gif._prepare_chain(
         frames, width=width, height=height, delay_cs=delay_cs, smear=smear, color=color,
     )
@@ -1852,12 +1934,12 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
                           value_suffix=value_suffix, value_prefix=value_prefix,
                           value_format=value_format)
         trace = spec["data"][0]
-        # The static renderer places text at the end of each bar; on stacked
-        # traces those labels can overlap. Preserve the formatted values in
-        # hover/customdata and let the caller supply a text/metric summary.
-        trace["customdata"] = trace.pop("text")
-        trace.pop("textposition")
-        trace["hovertemplate"] = "%{customdata}<extra>%{fullData.name}</extra>"
+        # 🔢 the formatted value is drawn on every bar. Side by side (group) it stands past the bar's end, as
+        # bar_figure's; stacked, an end label would lie on the next part, so it is centred inside its own part and
+        # left out where that part is too small to hold it (layout.uniformtext below: plotly hides, never shrinks).
+        if barmode != "group":
+            trace.update(textposition="inside", insidetextanchor="middle", textangle=0)
+        trace["hovertemplate"] = "%{text}<extra>%{fullData.name}</extra>"
         trace["marker"] = {"color": color}
         traces.append(trace)
     axis = "x" if orientation == "h" else "y"
@@ -1871,6 +1953,8 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         raise ValueError("stacked total must be finite") from exc
     layout = spec["layout"]
     layout.update(barmode=barmode, showlegend=True)
+    if barmode != "group":
+        layout["uniformtext"] = {"minsize": 12, "mode": "hide"}
     if barmode in ("relative", "group"):
         layout[axis + "axis"]["zeroline"] = True
     if orientation == "h":
@@ -3429,7 +3513,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if edge_dashes is not None and (
             not isinstance(edge_dashes, (list, tuple)) or len(edge_dashes) != len(edges)
             or any(not isinstance(dash, str) or dash not in
-                   ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
+                   LINE_DASHES for dash in edge_dashes)):
         raise ValueError("edge_dashes needs one supported line style per input edge")
     if edge_widths is not None and (
             not isinstance(edge_widths, (list, tuple)) or len(edge_widths) != len(edges)
@@ -3441,7 +3525,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("edge_opacity must be 0..1")
     if text_halo not in (None, "auto", "none", "weak", "medium", "strong") or text_halo not in (None, "auto") and (
             edge_labels is None or dims != 2):
-        raise ValueError("text_halo must be auto, none, weak, medium or strong, with 2D edge_labels")
+        raise ValueError("text_halo must be auto, none, weak, medium or strong (other than auto: with 2D edge_labels)")
     if edge_outline is None and edge_labels is not None and edge_opacity is None and dims == 2:
         edge_outline = "auto"   # 🖍️ labels to read: pale lines, their shape kept by a thin outline in their own hue
     elif edge_outline not in (None, "auto"):
@@ -3470,7 +3554,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if (labels not in ("all", "spine", "center", "none")
             or labels == "spine" and spine is None
             or labels == "center" and center is None):
-        raise ValueError("labels must be all, none, spine with a spine, or center with a center")
+        raise ValueError("labels must be all, none, spine (with a spine) or center (with a center)")
     if spine is not None:
         if positions is not None or layout is not None:
             raise ValueError("positions, spine and layout are mutually exclusive")
@@ -4039,7 +4123,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
                   if isinstance(el, dict) else el for el in elements], dims=dims)
     anchor_map = geometry["anchors"]
 
-    dashes = ("solid", "dash", "dot", "dashdot", "longdash")
+    dashes = LINE_DASHES
     palette = ("#2f81f7", "#d94f3d", "#2c9e6b", "#9b59b6", "#e08e26", "#0b8fa6")
     axes = "xy" if dims == 2 else "xyz"
     traces = []
@@ -4092,8 +4176,11 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
                               else "%{text}<br>(%{x}, %{y}, %{z})<extra></extra>"),
             **{axis: [anchor_map[k][i] for k in keys] for i, axis in enumerate(axes)},
         }
-        if dims == 2 and anchor_labels:
-            anchor_trace["textposition"] = "top center"
+        if dims == 2:
+            # 🏷️ a point on the edge of the plot area keeps its whole marker and name (plotly and static_svg alike)
+            anchor_trace["cliponaxis"] = False
+            if anchor_labels:
+                anchor_trace["textposition"] = "top center"
         traces.append(anchor_trace)
 
     if dims == 2:
@@ -4674,7 +4761,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         horizontal = data[0].get("orientation") == "h"
         labels = [str(v) for v in (data[0]["y"] if horizontal else data[0]["x"])]
         series = [t["x"] if horizontal else t["y"] for t in data]
-        texts = [t.get("text") or t.get("customdata") or [num(v) for v in s] for t, s in zip(data, series)]
+        texts = [t.get("text") or [num(v) for v in s] for t, s in zip(data, series)]
         names = [t.get("name") or "" for t in data]
         label_w = min(max((cells(label) for label in labels), default=0), width // 3)
         scale = max((abs(v) for s in series for v in s), default=0) or 1
