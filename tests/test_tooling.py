@@ -564,6 +564,13 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
     assert 'data-unit-studio-fill="3 kW * 2 h -&gt; kWh" data-unit-studio-run>' in page
+    # 🖍️ a unit looks the same as in a sentence: the list marks every unit and dimension, the page carries Markdown's colors for the mark
+    #    and the answer marks unitcalc's own unit and dimension (never a list of units written here)
+    import markdown as md
+    assert '<span class="md-unit">mmHg</span></button>' in page and '<td><span class="md-unit">u</span></td>' in page
+    assert page.count('<td translate="no"><span class="md-unit">') == sum(bool(row['dim']) for row in record['units'])
+    assert md.span_stylesheet() in page or re.search(r'\.md-unit\s*\{\s*--md-tone', page)
+    assert 'out.replaceChildren("▸ " + text, ...got.lines.flatMap(line => ["\\n", ...marked(line, [got.unit, got.dimensionless ? "" : got.dim])]))' in page
     assert '["./python/room.json", "./python/unit.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
     # ⚙️ 画面デザイン through the shared design presets (the same ⚙️ row as every tool, #808), and a loading line that says what it waits for (#810)
     rows = ui.chrome_rows_of(page)['settings']
