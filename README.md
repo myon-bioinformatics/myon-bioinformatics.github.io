@@ -125,7 +125,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🔺 アルゴリズム可視化工房 | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 | 🧸 バーチャル玩具 | マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites · Aoi | [✏️ バーチャル・マジックスケッチ](https://myon-bioinformatics.github.io/tools/#etch-sketch) · [🧱 テトリス風盤面](https://myon-bioinformatics.github.io/tools/#tetris-board) · [🧩 バーチャルパズル](https://myon-bioinformatics.github.io/tools/#pixel-toy) |
 | 🌀 回転工房 | 鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#rotation-studio) |
-| ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#judgment) |
+| ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#judgment) |
 | 🪞 セルフ正直工房 | 点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#honesty) |
 <!-- /🧰 tools -->
 
