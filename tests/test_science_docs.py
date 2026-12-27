@@ -15,6 +15,11 @@ SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['
 FIGURES = ("ascii-figure", "dragowing-figure", "toon")
 
 
+def unmarked(html):
+    """🖍️ The same HTML without the marks a unit carries (the span or tspan around it, the SI note after it): what was drawn."""
+    return re.sub(r'<small class="md-unit-si">.*?</small>', '', re.sub(r'<(span|tspan) class="md-unit"[^>]*>(.*?)</\1>', r'\2', html))
+
+
 def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resolve() -> None:
     """📚 One check over the catalog, not one test per note: each figure fence is drawn (a TOON fence is named, so a
     typo leaves a code block), the page has no <script>, and each link into this repository points at a file in it."""
@@ -438,7 +443,7 @@ def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() 
         assert all(s["x"] == xs and len(s["y"]) == len(xs) for s in series)
         expected = [tuple(float(v) for v in (x, *(s["y"][i] for s in series)))
                     for i, x in enumerate(xs)]
-        shown = rich_markdown.render_fragment(chart[0], build_time={}, raw_html=True)
+        shown = unmarked(rich_markdown.render_fragment(chart[0], build_time={}, raw_html=True))
         assert "<script" not in shown and 'class="dw-read"' in shown
         cards = re.findall(r"<li><b>([^<]+)</b>(.*?)</li>", shown)
         assert len(cards) == len(expected), args["title"]
@@ -820,7 +825,7 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
     for label in ("中央アバター型", "左寄せチップ型", "かな入力中", "未送信の下書き",
                   "待機・球", "思考・前景の紐", "検索・前景の虫眼鏡", "完了・前景の印",
                   "もこもこ", "配色", "輪つき球"):
-        assert label in terminal and label in html
+        assert label in terminal and label in unmarked(html)
 
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
@@ -847,7 +852,7 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
     assert "03:10" in parent and "data-ui-mine" not in parent and "上のコメントへの返信" in reply and "data-ui-mine" in reply
     terminal = rich_markdown.render_terminal(section, color=False, width=70)
     for label in ("添付候補・架空の観測図", "未送信の下書き", "資料を確認中", "キーボード表示", "下部ナビ表示", "■ 停止", "上のコメントへの返信", "03:10"):
-        assert label in terminal and label in html
+        assert label in terminal and label in unmarked(html)
 
 
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
@@ -887,7 +892,7 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
         assert view == "#better-than-word" and row["text"] in documents[key], row
     terminal = rich_markdown.render_terminal(section, color=False, width=80)
     for label in ("共通輝度波形", "供給槽", "観測槽", "回収槽", "流入 6台/秒", "28台", "約67%", "🔬 科学"):
-        assert label in terminal and label in html
+        assert label in terminal and label in unmarked(html)
 
 
 def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
@@ -1152,7 +1157,7 @@ def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
     shown = "".join(visible.text)
     assert "273.15" in shown
     assert "25 ℃" not in shown and "298.15" not in shown and "7200" not in shown
-    assert "室温を25 ℃と仮定する。" in html
+    assert "室温を25 ℃と仮定する。" in unmarked(html)
     assert '<mi class="eq-symbol eq-symbol-0">T</mi>' in html
     assert '<span class="eq-symbol eq-symbol-0">T</span>' in html
     assert '一般証明ではない' in html and 'data-equation-scope="substitution"' in html

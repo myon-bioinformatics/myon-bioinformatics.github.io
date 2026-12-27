@@ -209,13 +209,21 @@ def is_unit(text):
     return _equation_unitcalc().is_unit(text)
 
 
-def notation_options():
+def unit_si(unit, number):
+    """🧭 What a unit, with the number written before it, is in SI base units (``60 km/h`` → ``≈ 16.667 m·s⁻¹``): Aoi's conversion,
+    asked by Markdown, which writes it small after the unit. ``None`` where there is nothing to add (``kg``, ``回/min``)."""
+    return _equation_unitcalc().si_base(unit, number)
+
+
+def notation_options(si=True):
     """The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes, so the
     build, the editor and the paged HTML draw the same document. What a sentence reads (``[文]{赤}``, ``==印==``, ruby, ``$…$``, units) is
-    RenderMarket's own set, which the page blocks and the terminal share."""
+    RenderMarket's own set, which the page blocks and the terminal share. ``si``: a unit is followed by what it is in SI base units
+    (on unless a caller turns it off)."""
     from pswlib import render_market as market
 
-    return {"table_alignment": True, "abbreviations": True, "image_figures": True, "captions": True, **market.prose_options(is_unit)}
+    return {"table_alignment": True, "abbreviations": True, "image_figures": True, "captions": True,
+            **market.prose_options(is_unit, unit_si=unit_si if si else None)}
 
 
 def notation_css(fragment, markdown, typed=False):
@@ -1207,7 +1215,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-        kinds=kinds, moods=_emoji_for, units=is_unit,
+        kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
     ))
     return composed
 
@@ -1786,7 +1794,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     import markdown as md
     from pswlib import render_market as market
 
-    composed, prose = {}, market.prose_options(is_unit, terminal=True)
+    composed, prose = {}, market.prose_options(is_unit, terminal=True, unit_si=unit_si)
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
@@ -1802,7 +1810,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
         kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), **_studio_renderers(md, illustration)},
-        color=color, width=width, moods=_emoji_for, units=is_unit,
+        color=color, width=width, moods=_emoji_for, units=is_unit, unit_si=unit_si,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, **prose)
 
