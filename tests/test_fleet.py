@@ -517,6 +517,16 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
         assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
     assert "github.run_attempt" not in clipboard
     assert 'node-version: "26.15.1"' in clipboard
+    chromium = clipboard.split("- name: Prepare Chromium for the staged-site checks", 1)[1].split("- name:", 1)[0]
+    assert "if: matrix.browser == 'chromium'" in chromium
+    assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in chromium
+    assert "cli: uv run --locked --only-group browser python -m playwright" in chromium
+    assert "profile: full" in chromium
+    assert 'cache: "true"' in chromium
+    other_engines = clipboard.split("- name: Prepare Firefox or WebKit", 1)[1].split("- name:", 1)[0]
+    assert "if: matrix.browser != 'chromium'" in other_engines
+    assert "pages-clipboard-install" in other_engines
+    assert clipboard.index("Prepare Chromium for the staged-site checks") < clipboard.index("timeout-minutes: 10")
     assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 10")
     assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
 
