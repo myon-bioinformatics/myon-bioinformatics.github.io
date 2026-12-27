@@ -2665,8 +2665,8 @@ def _sub_outside_examples(pattern, fill, text):
 
 
 def _toon_fences(text, kind):
-    """The bodies of a manuscript's ```toon fences headed ``<kind>:``, in order, outside the fences it only shows."""
-    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith(f"{kind}:")]
+    """The bodies of a manuscript's ```toon fences headed ``<kind>:`` or ``<kind>[n]:``, in order, outside the fences it only shows."""
+    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if re.match(rf"{re.escape(kind)}(\[\d+\])?:", body)]
 
 
 def toon_values(text, kind):

@@ -1531,7 +1531,10 @@ def survey(sources, reg):
     base = {b: i for i, b in enumerate(('m', 'kg', 's', 'A', 'K', 'mol', 'cd'))}
     rows.sort(key=lambda r: (base.get(r['unit'], 9), -sum(1 for label in sources if r[label]), r['factor'] != '1',
                              -r['names'], r['unit']))
-    return {'sources': info, 'units': rows}
+    # 🕸️ 列の意味。単位の綴りそのものが鍵なので、ほかの原稿の表が同じ単位で指すノードと1つになる（ONTO の table_graph が読む）
+    return {'sources': info, 'units': rows,
+            'graph': {'nodes': [{'table': 'units', 'id': 'unit', 'type': 'Unit', 'key': True}],
+                      'edges': [{'table': 'units', 'column': 'dim', 'relation': 'hasDimension', 'type': 'Dimension'}]}}
 
 
 # ---- 関数を単位つきで呼ぶ ----------------------------------------------------------------------------------

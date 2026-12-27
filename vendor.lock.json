@@ -598,7 +598,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "41d1400cb9a75762343408e4e7e5077f8abc2f67",
+      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
       "source": "LICENSE",
       "destination": "vendor/onto-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -607,16 +607,16 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "41d1400cb9a75762343408e4e7e5077f8abc2f67",
+      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
-      "blob_sha": "049a1237e6028f830642ad382173758f07944c56",
-      "sha256": "9c1b3e4c689cec50fa7c8bac43164f81b7f246a2cd8b91d8736ba09d8aafe43b"
+      "blob_sha": "fb7b2f842f2541793fe1271bd2a3fde872566437",
+      "sha256": "dfd3e602e366d692ce94214f929791bd21cc5e50d9763fa03697ffb6cd068298"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "41d1400cb9a75762343408e4e7e5077f8abc2f67",
+      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
       "source": "onto.py",
       "destination": "vendor/onto.py",
       "blob_sha": "505bc752dd81e21b33eec1e801b4107dec9b1422",
@@ -625,7 +625,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "41d1400cb9a75762343408e4e7e5077f8abc2f67",
+      "commit": "0c6df5a52db87069e0e24596d5ed63f83059b11d",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
       "blob_sha": "d0c6d2f81e209258ed8fb1ba65e7e7e72b73b64c",
@@ -634,7 +634,7 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "d372e2b2e4700ecdb2c05208c78c8302e71189e2",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
       "source": "LICENSE",
       "destination": "vendor/taxontoy-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -643,20 +643,20 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "d372e2b2e4700ecdb2c05208c78c8302e71189e2",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
       "source": "taxolib/emoji_moods.py",
       "destination": "vendor/taxolib/emoji_moods.py",
-      "blob_sha": "e59b64b4495ed62d77d7443816d71e183b950d24",
-      "sha256": "d948694c763170311e0f19f91cf9f1a56d1720e667bb4646d82ee51fb6a72c6c"
+      "blob_sha": "c5361bad3bfc1f5ec62f25e7a81966192f18c906",
+      "sha256": "9c8028f388dee097418db310e8b93e8f280b330085e9c5dd50d0297b08115259"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "d372e2b2e4700ecdb2c05208c78c8302e71189e2",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
       "source": "taxolib/emoji-moods.toon",
       "destination": "vendor/taxolib/emoji-moods.toon",
-      "blob_sha": "a6025cd5967c288e695e9011848c037e3d6eb438",
-      "sha256": "8b1dad0c90396f693703d1244e54cb64de9f29ca076a04c988615bb2cd4f445e"
+      "blob_sha": "edc0fa665feab0ca4c29bdbf7e3d477288a4128e",
+      "sha256": "a92c08718fd1094f75e96b43332665276c62ed12571cd1296940ffe507a8f643"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
@@ -679,25 +679,25 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
-      "blob_sha": "de141124fd3e9c07e8a22416d373f03269ed1051",
-      "sha256": "28495f31ac82bce4a9c14167164825b9c6d05b83f6eba018b73195ff37613e52"
+      "blob_sha": "d72f70a23e788dbbd541c58b10b53b1280af2139",
+      "sha256": "d2ea4c11064942da85e0fee8462718eb77e5982b04fc928486323b90063b2cbd"
     },
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/unitcalc/units-in-use.toon",
       "destination": "vendor/units-in-use.toon",
-      "blob_sha": "6284c9b5af317950c748b331240085f4313ec0ee",
-      "sha256": "be42f60cd609a80c8721e5b06b85dd88e6de5584cf82cd2a4e8eb6a2225528e1"
+      "blob_sha": "c28e0aee13451f7d9dc3ee8b3e37a3a429c6f3bc",
+      "sha256": "23395875538173e16a6d9f8c82ff0d4f08c152095070766461379ad4ec1de08a"
     },
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "LICENSE",
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -706,7 +706,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/math_replay.md",
       "destination": "vendor/math-replay.md",
       "blob_sha": "5df67dab8d00f26b3fa8a9b9a598d817a6dc9b6d",
@@ -715,7 +715,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/rotor_replay.md",
       "destination": "vendor/rotor-replay.md",
       "blob_sha": "1ab616e870e496d003569bc3da48416721c35e43",
@@ -724,7 +724,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/stick_scene_replay.md",
       "destination": "vendor/stick-scene-replay.md",
       "blob_sha": "5d4bda3ca0f9d18bd59de574dd217a2ef3dc6f03",
@@ -733,7 +733,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "9a96542daa62bdabb988eead4d6b2d57faf7e53f",
+      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
       "source": "research/estimate_transition_scrolls.md",
       "destination": "vendor/estimate-transition-scrolls.md",
       "blob_sha": "a7043bd1ba4b13d034d7e09a15521d18f0999380",
