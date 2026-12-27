@@ -1225,13 +1225,13 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert ran.returncode == 0, ran.stderr
     song, planned, opened, kept, plain = map(json.loads, ran.stdout.splitlines())
     assert song['sections'] == {'labels': ['B', 'A'], 'starts_us': [0, 750000]}
-    assert [(note['note'], note['part'], note['start_us']) for note in song['notes']][2:5] == [('D7', 0, 500000), ('A#5', 1, 750000), ('D6', 1, 1000000)]   # A's I in B♭ (B♭4), the track an octave up: B♭5
+    assert [(note['note'], note['part'], note['start_us']) for note in song['notes']][2:5] == [('D7', 0, 500000), ('Bb5', 1, 750000), ('D6', 1, 1000000)]   # A's I in B♭ (B♭4), the track an octave up: B♭5
     assert [(note['note'], note['start_us'], note['duration_us']) for note in planned['notes']] == [
-        ('C4', 0, 500000), (None, 500000, 250000), ('D#4', 750000, 250000), ('F5', 1000000, 250000)]   # II an octave down is C4, IV an octave down E♭4, in B♭
+        ('C4', 0, 500000), (None, 500000, 250000), ('Eb4', 750000, 250000), ('F5', 1000000, 250000)]   # II an octave down is C4, IV an octave down E♭4, in B♭
     assert planned['sections'] is None and planned['text'].startswith('notes[4]{degree,octave,value}:\n  II,-1,4\n  null,0,8\n')
     assert (opened['key'], opened['bpm'], opened['order']) == ('B♭', 120, 'B A')
     assert [(each['voice'], each['transpose'], each['chords'], each['text']) for each in opened['tracks']] == [('piano', 12, False, planned['text'].strip())]
-    assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('D#4', 8), ('F5', 8)]
+    assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     for door in (kept, plain):   # 📥 with its rows beside the notes, or from the note names alone: the same rows, the track's octave from its transposition
         assert [(each['octave'], 'transpose' in each, 'text' in each) for each in door['tracks']] == [(1, False, False)]
         assert [(note['degree'], note['octave'], note['value']) for note in door['tracks'][0]['notes']] == [('II', -1, 4), (None, 0, 8), ('IV', -1, 8), ('V', 0, 8)]
@@ -1248,9 +1248,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
     assert '<option>D♭</option>'.encode() in lab and b'<option selected>4</option>' in lab
     # ⭕ the keys go round the circle of fifths (each beside its neighbours), then the relative minors; ♬ ♪ ♩ 🎵 🎶 are the note values
-    keys = re.findall(r'<option(?: selected)?>([A-G][♭♯]?m?)</option>', lab.decode())
+    keys = re.findall(r'<option(?: selected)?>([A-G]♭?m?)</option>', lab.decode())
     assert '<option selected>C</option>'.encode() in lab   # 📝 the manuscript's song is in C
-    assert keys == 'C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm'.split()
+    assert keys == 'C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm G♭m D♭m A♭m E♭m B♭m Fm Cm Gm Dm'.split()
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
     assert b'data-track-name' in lab and b'id="song-track-add"' in lab and b'song-save-toon' in lab

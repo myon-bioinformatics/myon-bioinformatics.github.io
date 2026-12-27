@@ -30,7 +30,8 @@
             1,4
             3,4
 
-- ``degree``: a degree of the song's key, ``I``…``VII`` with ``♭`` / ``♯`` before it for a note off the scale; on a chord track
+- ``degree``: a degree of the song's key, ``I``…``VII`` with ``♭`` before it for a note off the scale (one spelling a pitch:
+  there is no ``♯``; a semitone up is the ``♭`` of the degree above); on a chord track
   any chord SSIS reads on a degree (``vi``, ``I7``, ``IVmaj7``); ``null`` is a rest.
 - ``on``: a chord's bass, the degree it stands on (``I`` on ``III``: degree ``I``, on ``III``); a column only where a chord has one.
 - ``octave``: whole octaves from where SSIS puts the degree (0: from middle C upward; 1 an octave up; −1 down).
@@ -39,6 +40,10 @@
 - ``sound``: for a drum kit, which of the kit's sounds, counted from 1. A single recording (an effect) keeps degrees, read in C.
 
 Changing the key moves the song: the rows stay, what they sound follows the key (a kit and a recording do not).
+♭ One spelling a pitch, everywhere: keys are spelled on the flat side (``D♭``, ``G♭m``), a note off the scale is a ``♭`` degree, and
+a note name shown or planned is a flat one (:func:`flat_name`). What arrives with a sharp (``♯IV``, ``F♯m``, ``C#4``) is folded at
+the door: ``♯IV`` is ``♭V``; a major key's ``♯VII`` is ``I`` an octave up; a minor key's raised seventh is ``♭I`` an octave up.
+
 What an older song wrote as text (``C4 E4``, ``I V vi``, ``サビ = …`` lines, ``( … )*2``) or MusicXML gives as note names is
 turned into these rows once, where it is opened (:func:`degrees`). All pitch and chord arithmetic is SSIS's ``note_plan``:
 :func:`note_plan` here writes the rows as SSIS's tokens and adds 12 per ``octave`` to SSIS's own result (SSIS's ``note_plan``
@@ -80,7 +85,8 @@ except ModuleNotFoundError:
 
 _ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
 _MARKS = {16: "♬", 8: "♪", 4: "♩", 2: "🎵", 1: "🎶"}          # a note value as SSIS's note mark
-_DEGREE = re.compile(r"([♭♯]?)([IViv]+)")                      # a degree, as SSIS reads one
+_DEGREE = re.compile(r"(♭?)([IViv]+)")                        # a degree as a song keeps it (SSIS reads a ♯ too; a song has none)
+_FLAT = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}   # ♭ SSIS spells a pitch with a sharp; here it is the flat
 
 
 def _explicit(raw):
@@ -105,15 +111,37 @@ def _root(degree: str, key: str) -> int:
     return _ssis().note_plan(degree, key=key)[0]["midi"]
 
 
+def flat_name(midi: int, flat: str = "b") -> str:
+    """♭ The one name of a MIDI number: SSIS's (``pitch``), its five sharps as flats. ``Db4`` for a machine (SSIS, Tone and
+    MusicXML read ``b``); ``flat="♭"`` gives ``D♭4`` for a reader."""
+    name = _ssis().pitch(_ssis().note_frequency(midi))["note"]
+    return _FLAT.get(name[:2], name[:2]).replace("b", flat) + name[2:] if name[1:2] == "#" else name
+
+
+def flat_key(key: str) -> str:
+    """♭ A key name on the flat side, major or minor as it was: ``C♯`` → ``D♭``, ``F#m`` → ``G♭m``; SSIS says which note it names."""
+    named = re.fullmatch(r"([A-Ga-g][#b♯♭]?)(m?)", key) if isinstance(key, str) else None
+    if not named:
+        raise ValueError(f"invalid key: {key}")
+    return flat_name(60 + _ssis().note_number(named[1]), "♭")[:-1] + named[2]
+
+
+def musicxml_key(key: str) -> str:
+    """The key as Ironmate's MusicXML writer knows it: it lists the minor keys by their fifths and has no G♭m or D♭m, so those two
+    are written as F♯m and C♯m (the same keys; :func:`flat_key` folds them back when the file is opened)."""
+    return {"G♭m": "F♯m", "D♭m": "C♯m"}.get(key, key)
+
+
 @functools.cache
 def degree_names(key: str) -> tuple[str, ...]:
-    """The twelve semitones from ``key``'s own note up, each as a degree: the scale's seven, then ``♭`` of the degree above
-    (``♭III``), then ``♯`` of the one below where no flat reaches (a minor key's ``♯VII``). SSIS says where each degree sounds."""
+    """The twelve semitones from ``key``'s own note up, each as its one degree: the scale's seven, and ``♭`` of the degree above
+    for the rest (``♭III``). A minor key's raised seventh is ``♭I``, the flat of the next octave's ``I`` (:func:`midi_row` counts
+    that octave). SSIS says where each degree sounds."""
     names = [None] * 12
-    for mark in ("", "♭", "♯"):
+    for mark in ("", "♭"):
         for roman in _ROMAN:
-            above = _root(mark + roman, key) - _root("I", key)
-            if 0 <= above < 12 and names[above] is None:
+            above = (_root(mark + roman, key) - _root("I", key)) % 12
+            if names[above] is None:
                 names[above] = mark + roman
     return tuple(names)
 
@@ -121,7 +149,20 @@ def degree_names(key: str) -> tuple[str, ...]:
 def _placed(midi: int, key: str) -> tuple[str, int]:
     """A MIDI number as ``(degree, octave)`` of ``key``."""
     octave, above = divmod(midi - _root("I", key), 12)
-    return degree_names(key)[above], octave
+    degree = degree_names(key)[above]
+    return degree, octave + (_root(degree, key) + 12 * octave != midi)   # ♭I sits under the I of the octave above
+
+
+def _flat(degree: str, key: str, semitones: int = 0) -> tuple[str, int]:
+    """♭ A degree with any accidental (``♯IV``, ``bIII``, ``♭IV``), moved by ``semitones``, as its one spelling and the octaves
+    that carries: (``♭V``, 0); in a major key ``♯VII`` is (``I``, 1) and ``♭IV`` (``III``, 0). Its case stays (a minor chord's)."""
+    mark, roman = re.fullmatch(r"([♭b♯#]?)([IViv]+)", degree).groups()
+    if not mark and not semitones:
+        return degree, 0
+    if roman.upper() not in _ROMAN:
+        raise ValueError(f"invalid note: {degree}")
+    name, octave = _placed(_root({"b": "♭", "#": "♯"}.get(mark, mark) + roman.upper(), key) + semitones, key)
+    return (name if roman == roman.upper() else name.lower()), octave
 
 
 def midi_row(midi: int, key: str = "C", kit=None) -> dict | None:
@@ -139,7 +180,7 @@ def row_token(row: dict, chords: bool = False, kit=None) -> str:
     """A row as the token SSIS's ``note_plan`` reads (``I♩``, ``I7/III♪``, ``null♪``; a kit's sound as that sound's note name),
     its ``octave`` left out: SSIS has no octave for a degree, so :func:`note_plan` adds it to SSIS's result."""
     row, signal = _note(row, chords, kit), _ssis()
-    pitch = row.get("degree") if not kit else None if row["sound"] is None else signal.pitch(signal.note_frequency(kit[row["sound"] - 1]))["note"]
+    pitch = row.get("degree") if not kit else None if row["sound"] is None else flat_name(kit[row["sound"] - 1])
     return (pitch or "null") + ("/" + row["on"] if pitch and row.get("on") else "") + _MARKS[row["value"]] + "".join(
         _MARKS[row["value"] * 2 ** (dot + 1)] for dot in range(row["dots"]))
 
@@ -173,10 +214,10 @@ def _note(row, chords: bool, kit) -> dict:
     if chords and isinstance(degree, str) and "/" in degree and bass is None:
         degree, _, bass = degree.partition("/")
     if bass is not None and not (chords and isinstance(degree, str) and isinstance(bass, str) and _DEGREE.fullmatch(bass)):
-        raise ValueError(f"on must be the degree a chord stands on (I to VII, ♭ or ♯ before it): {bass!r}")
+        raise ValueError(f"on must be the degree a chord stands on (I to VII, ♭ before it): {bass!r}")
     if "sound" in row or (degree is not None and not (isinstance(degree, str) and _DEGREE.match(degree) and (chords or _DEGREE.fullmatch(degree))
                                                     and not re.search(r"[\s/]", degree))):
-        raise ValueError(f"degree must be {'a chord on ' if chords else ''}I to VII (♭ or ♯ before it) or null: {row.get('sound', degree)!r}")
+        raise ValueError(f"degree must be {'a chord on ' if chords else ''}I to VII (♭ before it) or null: {row.get('sound', degree)!r}")
     if type(octave) is not int or not -5 <= octave <= 5:
         raise ValueError(f"octave must be a whole number from -5 to 5: {octave!r}")
     return {"degree": degree, "octave": octave, "value": value, "dots": dots, **({} if bass is None else {"on": bass})}
@@ -195,7 +236,6 @@ def note_plan(notes, bpm=120, key="C", transpose=0, chords=False, kit=None):
     signal, parts = _ssis(), notes if notes and all(isinstance(part, list) for part in notes) else [notes]
     if not isinstance(notes, list) or type(transpose) is not int or not -24 <= transpose <= 24:
         raise ValueError("notes must be rows, and transpose an integer from -24 to 24")
-    name = lambda midi: signal.pitch(signal.note_frequency(midi))["note"]   # noqa: E731
     texts, shifts = [], []
     for part in parts:
         tokens = []
@@ -212,8 +252,9 @@ def note_plan(notes, bpm=120, key="C", transpose=0, chords=False, kit=None):
         if note["midi"] is not None:
             note["midi"] += shift + transpose
             if not 0 <= note["midi"] <= 127:
-                raise ValueError(f"note outside MIDI 0..127: {name(max(0, min(127, note['midi'])))}")
-            note["note"] = name(note["midi"])
+                raise ValueError(f"note outside MIDI 0..127: {flat_name(max(0, min(127, note['midi'])))}")
+        if note["note"] is not None:
+            note["note"] = flat_name(note["midi"])
     return plan
 
 
@@ -274,14 +315,10 @@ def text_rows(text: str, key: str = "C", chords: bool = False, kit=None, shift: 
         tokens.append(f"{tokens.pop()}/{typed.pop(0)}" if token == "on" and tokens and typed else token)
     marks, rows = {mark: 16 // value for value, mark in _MARKS.items()}, []
 
-    def moved(match, semitones):                             # a degree's place in the key, moved: (spelling, octave)
+    def moved(match, semitones):                             # a degree's one spelling in the key, moved: (spelling, octave)
         if match is None:
             raise ValueError(f"{'unsupported chord' if chords else 'invalid note'}: {token}")
-        mark, roman = match[1].replace("b", "♭").replace("#", "♯"), match[2]
-        if not semitones:
-            return mark + roman, 0
-        degree, octave = _placed(_root(mark + roman.upper(), key) + semitones, key)
-        return (degree if roman == roman.upper() else degree.lower()), octave
+        return _flat(match[1] + match[2], key, semitones)
 
     for token in tokens:
         pitch, valued = re.fullmatch(r"(.*?)([♬♪♩🎵🎶]*)", token).groups()
@@ -320,21 +357,38 @@ def text_rows(text: str, key: str = "C", chords: bool = False, kit=None, shift: 
     return rows
 
 
+def _flat_rows(notes, key: str):
+    """♭ Rows as they came (a ``♯`` degree, a bass inside ``degree``) with every degree in its one spelling; the rest is left to :func:`_note`."""
+    rows = []
+    for row in notes if isinstance(notes, list) else ():
+        named = re.fullmatch(r"([♭b♯#]?[IViv]+)([^/]*)(?:/(.+))?", row["degree"]) if isinstance(row, dict) and isinstance(row.get("degree"), str) else None
+        if named:
+            degree, octave = _flat(named[1], key)
+            row = {**row, "degree": degree + named[2], **({"on": named[3]} if named[3] and row.get("on") is None else {})}
+            if octave and type(row.get("octave", 0)) is int:
+                row["octave"] = row.get("octave", 0) + octave
+            if isinstance(row.get("on"), str) and re.fullmatch(r"[♭b♯#]?[IViv]+", row["on"]):
+                row["on"] = _flat(row["on"], key)[0]
+        rows.append(row)
+    return rows if isinstance(notes, list) else notes
+
+
 def degrees(score: dict, kits=None) -> dict:
     """📥 The door every opened song comes through (a TOON original, a draft, MusicXML): each track's notes as rows (module
     docstring) and its ``octave`` (−2…2). An older track's ``text`` (or MusicXML's ``notes`` of note names) is read once:
     ``name = …`` lines become parts, ``( … )*N`` is opened (QueRyu), a note name becomes its degree in the song's key, a kit's
     its sound. Its ``transpose`` (semitones) becomes the octave when it is whole octaves and is otherwise written into the
-    notes. ``kits`` names the unpitched voices: ``{voice: kit}`` (see :func:`note_plan`)."""
+    notes. ♭ The key and every degree come out in their one, flat spelling (``F♯m`` → ``G♭m``, ``♯IV`` → ``♭V``).
+    ``kits`` names the unpitched voices: ``{voice: kit}`` (see :func:`note_plan`)."""
     if not isinstance(score, dict) or not isinstance(score.get("key"), str) or not isinstance(score.get("tracks"), list):
         raise ValueError("song document must be a mapping with a key and tracks")
-    tracks = []
+    tracks, song_key = [], flat_key(score["key"])
     for row in score["tracks"]:
         if not isinstance(row, dict):
             raise ValueError("each track must be a mapping")
         track, moved = {name: value for name, value in row.items() if name not in ("transpose", "text")}, row.get("transpose", 0)
         kit, chords = (kits or {}).get(row.get("voice")), _yes(row.get("chords"))
-        key = "C" if kit is not None and not kit else score["key"]
+        key = "C" if kit is not None and not kit else song_key
         if type(moved) is not int or not -24 <= moved <= 24:
             raise ValueError("transpose must be an integer from -24 to 24")
         if moved and "octave" in row:
@@ -363,8 +417,12 @@ def degrees(score: dict, kits=None) -> dict:
                               if not part.update(value=note.get("value", 8))]
         elif text is not None and not isinstance(text, str):
             raise ValueError("track text must be a string")
+        if "notes" in track:
+            track["notes"] = _flat_rows(track["notes"], key)
+        if isinstance(track.get("parts"), list):
+            track["parts"] = [{**part, "notes": _flat_rows(part.get("notes"), key)} if isinstance(part, dict) else part for part in track["parts"]]
         tracks.append(track)
-    return {**score, "tracks": tracks}
+    return {**score, "key": song_key, "tracks": tracks}
 
 
 def read_document(text: str, kits=None) -> dict:
@@ -390,6 +448,7 @@ def read_song(payload, kits=None) -> dict:
         raise ValueError("key is required")
     if type(bpm) is not int or not 30 <= bpm <= 300:
         raise ValueError("bpm must be an integer from 30 to 300")
+    key = flat_key(key)
     rows = song.get("tracks")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 16:
         raise ValueError("provide 1..16 tracks")

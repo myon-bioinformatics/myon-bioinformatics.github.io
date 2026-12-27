@@ -1222,7 +1222,7 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         keys("Shift+ArrowRight")                                                   # ⭕ C → G: the song moves, its rows stay
         expect(editor.locator("#song-key")).to_have_value("G")
         assert chips(first) == scale + ["⏸♪", "♭III♪", "♭VII♪"]
-        assert heard(first) == ["G4", "A4", "B4", "C5", "D5", "E5", "F♯5", "G5", "⏸ 休符", "A♯4", "F5"]
+        assert heard(first) == ["G4", "A4", "B4", "C5", "D5", "E5", "G♭5", "G5", "⏸ 休符", "B♭4", "F5"]   # ♭ one spelling a pitch, in a sharp key too
         keys("1", "3", "9")
         assert chips(first)[-3:] == ["I♪", "III♪", "II+1♪"] and heard(first)[-3:] == ["G4", "B4", "A5"]
         expect(status).to_have_text("🎵 9 → II +1（A5）")
@@ -2922,11 +2922,11 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         # 🥁 💿 Tracks play together, each on its voice: the drum kit and an effect are Samplers of CC0 / CC BY recordings
         # (FLAC and WAV decode, and sound); the melody's rest is time that passes.
         voice.first.select_option("sine")
-        open_song(page, ("A4♩ null♩ C5♩", "", "C2 F♯2 D2", "null🎵 C4♩"))
+        open_song(page, ("A4♩ null♩ C5♩", "", "C2 F♯2 D2", "null🎵 C4♩"))   # (an older song's F♯2: sharps come in, flats go out)
         # 🥁 a kit keeps which of its sounds (kick, closed hat, snare), 💿 a single recording its degrees read in C: neither follows the key
         assert [chips(track.nth(index)) for index in (0, 2, 3)] == [["VI♩", "⏸♩", "I+1♩"], ["🥁1♪", "🥁3♪", "🥁2♪"], ["⏸🎵", "I♩"]]
         editor.locator("#song-key").select_option("A")
-        assert heard(track.nth(0)) == ["F♯5", "⏸ 休符", "A5"] and heard(track.nth(3)) == ["⏸ 休符", "C4"]
+        assert heard(track.nth(0)) == ["G♭5", "⏸ 休符", "A5"] and heard(track.nth(3)) == ["⏸ 休符", "C4"]
         assert heard(track.nth(2)) == ["🥁 キットの音 1: bass_hard", "🥁 キットの音 3: cymbal_closed", "🥁 キットの音 2: snare_hard"]
         expect(editor.locator("[data-track-octave]").nth(2)).to_be_disabled()   # 🥁 a kit has no octaves
         editor.locator("#song-key").select_option("C")
@@ -2936,7 +2936,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         # 🔁 the rhythm (three eighths) goes round twice, to the end of the longest track that does not loop (1.5 s)
         expect(status).to_have_text("9音を再生します。")
-        assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "F#2", "D2"] * 2 + ["C4"]
+        assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "Gb2", "D2"] * 2 + ["C4"]
         assert timeline.locator("[data-track=rhythm] .ui-media-clip").count() == 6   # 🔁 three eighths, looped twice
         editor.locator("#song-stop").click()
         loops.nth(2).uncheck()
@@ -2946,7 +2946,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         together = page.evaluate("audioTiming.calls")
         assert [(call["note"], call["duration"]) for call in together] == [("A4", 0.5), ("C5", 0.5)]
         assert together[1]["time"] - together[0]["time"] == pytest.approx(1.0)
-        assert page.evaluate("audioTiming.plucks") == [{"note": "C2", "duration": 0.25}, {"note": "F#2", "duration": 0.25},
+        assert page.evaluate("audioTiming.plucks") == [{"note": "C2", "duration": 0.25}, {"note": "Gb2", "duration": 0.25},
                                                        {"note": "D2", "duration": 0.25}, {"note": "C4", "duration": 0.5}]
         page.wait_for_function(sounds, timeout=3000)
         assert timeline.locator("[data-track]").evaluate_all("nodes => nodes.map(n => [n.dataset.track, n.querySelectorAll('.ui-media-clip').length])") == [
@@ -3007,11 +3007,11 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         expect(status).to_have_text("5音を再生します。")
         assert [(call["note"], call["duration"]) for call in page.evaluate("audioTiming.calls")] == [
-            ("C4", 0.25), ("D#4", 0.25), ("G4", 0.25), ("D5", 0.5), ("A5", 0.5)]
+            ("C4", 0.25), ("Eb4", 0.25), ("G4", 0.25), ("D5", 0.5), ("A5", 0.5)]
         editor.locator("#song-stop").click()
         # ⭕ the keys go round the circle of fifths, then the relative minors
         assert editor.locator("#song-key option").all_text_contents() == (
-            "C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm").split()
+            "C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm G♭m D♭m A♭m E♭m B♭m Fm Cm Gm Dm").split()
         # 🎹 numbered chords as the Flutter studio read them: endings, ♭ degrees, a bass after "on" (it sounds first, under the root)
         only(1, "A = I on ♭III, IV, ii, v")
         expect(editor.locator("[data-track-chords]").nth(1)).to_be_checked()
@@ -3020,7 +3020,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         expect(status).to_have_text("13音を再生します。")
         assert [call["note"] for call in page.evaluate("audioTiming.calls")] == [
-            "D#3", "C4", "E4", "G4", "F4", "A4", "C5", "D4", "F4", "A4", "G4", "A#4", "D5"]
+            "Eb3", "C4", "E4", "G4", "F4", "A4", "C5", "D4", "F4", "A4", "G4", "Bb4", "D5"]
         editor.locator("#song-stop").click()
         open_song(page, ("", "A = I7 Vm C/E", "", ""))            # 📥 a chord name comes in as its degree in the key of that moment (C): I/III
         assert chips(track.nth(1)) == ["I7♪", "Vm♪", "I on III♪"]   # the bass in its own field
@@ -3030,14 +3030,14 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         expect(status).to_have_text("11音を再生します。")
         assert [call["note"] for call in page.evaluate("audioTiming.calls")] == [
-            "A4", "C#5", "E5", "G5", "E5", "G5", "B5", "C4", "A4", "C#5", "E5"]
+            "A4", "Db5", "E5", "G5", "E5", "G5", "B5", "C4", "A4", "Db5", "E5"]
         editor.locator("#song-stop").click()
         open_song(page, ("", "A = I", "", ""))
         editor.locator("#song-key").select_option("B♭")
         page.evaluate("audioTiming.calls = []")
         play.click()
         expect(status).to_have_text("3音を再生します。")
-        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["A#4", "D5", "F5"]
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["Bb4", "D5", "F5"]
         editor.locator("#song-stop").click()
         # 🎚 a track moves by whole octaves; the other tracks stay. A note name comes in as its degree and octave (C4 in B♭: II, an octave down)
         editor.locator("[data-track-octave]").nth(1).fill("1")
@@ -3047,16 +3047,16 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         page.evaluate("audioTiming.calls = []")
         play.click()
         expect(status).to_have_text("4音を再生します。")
-        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "A#5", "D6", "F6"]
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "Bb5", "D6", "F6"]
         editor.locator("#song-stop").click()
         # 🎚 a semitone up moves the key (B♭ → B) and the whole song with it; the rows stay
         editor.locator("#song-key-up").click()
         expect(editor.locator("#song-key")).to_have_value("B")
-        assert chips(track.first) == ["II−1♪"] and heard(track.first) == ["C♯4"]
+        assert chips(track.first) == ["II−1♪"] and heard(track.first) == ["D♭4"]
         page.evaluate("audioTiming.calls = []")
         play.click()
         expect(status).to_have_text("4音を再生します。")
-        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C#4", "B5", "D#6", "F#6"]
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["Db4", "B5", "Eb6", "Gb6"]
         editor.locator("#song-stop").click()
         editor.locator("#song-key-down").click()
         expect(editor.locator("#song-key")).to_have_value("B♭")
@@ -3079,7 +3079,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert "<fifths>-2</fifths>" in score and "<transpose><chromatic>12</chromatic></transpose>" in score
         assert '<miscellaneous-field name="text">parts[1]:' in score and "  - name: A\n    notes[1]{degree,octave,value}:\n      I,0,8" in score
         assert '<miscellaneous-field name="chords">yes</miscellaneous-field>' in score and "notes[1]{degree,octave,value}:\n  II,-1,8" in score
-        assert "<instrument-name>drums</instrument-name>" in score and "<step>A</step><alter>1</alter><octave>4</octave>" in score   # I in B♭ (A♯4), before the track's octave
+        assert "<instrument-name>drums</instrument-name>" in score and "<step>B</step><alter>-1</alter><octave>4</octave>" in score   # I in B♭ (B♭4, written flat), before the track's octave
         assert "<step>C</step><octave>4</octave>" in score
         assert '<miscellaneous-field name="loop">yes</miscellaneous-field>' not in score
         editor.locator("[data-track-octave]").nth(1).fill("0")
