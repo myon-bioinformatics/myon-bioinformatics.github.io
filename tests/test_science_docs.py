@@ -1255,6 +1255,35 @@ def test_checked_equation_preset_hides_examples_and_reviews_the_same_math():
         bad(lambda r,e=expr:r.update(equation=e),fixed)
 
 
+def test_a_calculation_is_one_toon_part_for_any_manuscript_in_html_and_in_a_terminal():
+    """🧮 ``calculation`` belongs to no tool: a note, the handbook and 📐's own examples write the same tables, Aoi works them out,
+    and every row the site publishes is what its writer expected."""
+    from scripts.cli_support import rich_markdown as rich
+    unitcalc = rich._equation_unitcalc()
+    documents = rich.preset_documents() | {key: source for key, _, source in rich.simulation_cases()}      # 📝 the notes of the editor and of 🪄
+    placed = {name: rich.toon_values(text, "calculation") for name, text in documents.items()}
+    placed = {name: values for name, values in placed.items() if values}
+    assert {"docs/site.md#handbook", "ac-transmission"} <= set(placed)
+    studio = rich.app_data(rich.read("docs/site.md#unit-studio"), "unit-studio")["calculation"]
+    for value in [studio, *(value for values in placed.values() for value in values)]:
+        assert all(row["ok"] for row in unitcalc.calculate(value)["results"]), value.get("title")
+    # ⚡ the note's hand-written switch says the numbers its table works out (P, R, V are the note's symbols here, not units)
+    note, = placed["ac-transmission"]
+    got = [row["shown"] for row in unitcalc.calculate(note)["results"]]
+    assert got == ["= 10 A", "= 200 W", "= 800 W", "= 1 A", "= 2 W", "= 998 W", "= 100"]
+    assert all(answer.removeprefix("= ") in documents["ac-transmission"].split("calculation:")[0] for answer in got[:6])
+    fence = rich.toon_fence("calculation", note)
+    page, terminal = rich.render_fragment(fence, build_time={}), rich.render_terminal(fence, color=False, width=80)
+    for answer in got:
+        number, _, unit = answer.partition(" ")[2].partition(" ")
+        assert (f'<td>= {number} <span class="md-unit">{unit}</span></td>' if unit else f"<td>= {number}</td>") in page and f"│ {answer} " in terminal
+    assert "md-unit-si" not in page and "= 200 <span class=\"md-unit\">kg·m²·s⁻³</span>" in page      # 🔒 its own column says the SI value, once
+    wrong = rich.render_fragment(rich.toon_fence("calculation", {"results": [{"expression": "6 kWh", "unit": "W"}]}), build_time={})
+    assert "❌" in wrong and "次元が合わない" in wrong and "rich-fence-error" not in wrong
+    with pytest.raises(ValueError, match="results は 1〜32 行"):      # a table of the wrong shape stops the build with its reason
+        rich.render_fragment(rich.toon_fence("calculation", {"results": []}), build_time={})
+
+
 def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
     from copy import deepcopy
     from scripts import unit_studio

@@ -448,6 +448,39 @@ checked-equation:
 
 記号ありの原稿例は、📚「⚗️ 化学と物理の代表的な式」を開いて確認できます。値は引用符を付けた数値、単位なしは `"1"`。値または次元が不一致・判定不能・前提不足・定義域外・数値が描画時に丸められる場合は、数式を表示せず原稿を直す案内を出します。
 
+🧮 単位つきの計算は `calculation` に書くと、答え・切った分 δ・SI 基本単位での値が表になります。`symbols` に値の決まった記号、`results` に上から順に計算する式を並べます。
+
+````markdown
+```toon
+calculation:
+  title: 理想気体の体積
+  condition: 理想気体とみなす。
+  digits: 6
+  symbols[3]{symbol,label,value,unit}:
+    n,物質量,2,mol
+    T,温度,25,°C
+    p,圧力,101325,Pa
+  results[2]{symbol,label,expression,unit}:
+    V,体積,n * R_gas * T / p,L
+    m,モル体積,V / n,L/mol
+```
+````
+
+```toon
+calculation:
+  title: 理想気体の体積
+  condition: 理想気体とみなす。
+  digits: 6
+  symbols[3]{symbol,label,value,unit}:
+    n,物質量,2,mol
+    T,温度,25,°C
+    p,圧力,101325,Pa
+  results[2]{symbol,label,expression,unit}:
+    V,体積,n * R_gas * T / p,L
+    m,モル体積,V / n,L/mol
+```
+
+表に書いた記号は、同じ綴りの単位より優先します（上の `T` は温度で、テスラではありません）。取り違えないよう、記号の前後の掛け算は `*` で書きます。`unit` の列はいつも単位で、`results` では見せる単位になります。前の行の記号は、丸める前の値のまま次の行で使えます。計算できない行には ❌ と理由が出ます。式の書き方と使える単位は 📐 単位付き算出工房と同じで、工房の見本もこの部品で書いてあります。
 
 ```toon
 x_1/2
@@ -11160,6 +11193,9 @@ panel:
 | キーなし（数式） | 式を1行 | |
 | `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
+| `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで） |
+| └ `symbols` の1行 | `symbol`・`value`（数だけ。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
+| └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う名前）、`label`、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
 | `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`・`background`（どちらも `#RGB`・`#RRGGBB`、透かすなら `#RRGGBBAA`）、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64 px）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
@@ -11865,25 +11901,26 @@ wolfram[7]{label,question}:
   エタノールの密度,density of ethanol at 20 degrees Celsius
   英ガロンと米ガロン,1 UK gallon to US gallons
   20 dB は何倍,20 decibels to power ratio
-examples[18]{label,premise,expression,expect}:
-  モル体積,0℃・1 atmの理想気体の値を丸めて22.4とする。,22.4 L×mol^-1 -> m^3/mol,exact
-  オームの法則,電流2 A・抵抗3 kΩと決めて電圧を求める。,I = 2 A; R = 3 kΩ; V = I*R,exact
-  質量の接頭語,5 mgを1 mLに溶かす。答えの単位は▾で替えられる。,5 mg / 1 mL -> mg/mL,exact
-  温度の換算,体温36.5℃をケルビンで表す。,36.5 °C -> K,exact
-  反応の速さの因子,活性化エネルギー50 kJ/mol・25℃を仮定する。,exp(-50 kJ/mol / (R_gas * 298.15 K)),interval
-  電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h -> kWh,exact
-  平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s -> W,rounded
-  気体定数,SI定義値を別の単位へ換算する。表示だけを丸める。,"R_gas -> L*atm/(mol*K)",rounded
-  理想気体のモル体積,理想気体で0℃・1 atmの条件を仮定する。,R_gas * T_0 / 1 atm -> L/mol,rounded
-  角度換算,半回転をラジアンで表す。πの誤差範囲を保持する。,180 deg -> rad,interval
-  平方根,面積2 m²の正方形の辺の長さを求める。,sqrt(2 m^2),interval
-  次元違反の拒否例,電力量だけから時間の指定なしに仕事率は求められない。,6 kWh -> W,rejected
-  等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,equality
-  変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,name
-  圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg -> Pa,exact
-  薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する（Aoi PR4I4）。,1/(1/(0.1 m)-1/(0.3 m)) -> m,exact
-  一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s -> K,exact
-  流線の静圧差,同一高さの理想流線で密度1000 kg/m³・速さ1 m/sから2 m/sを仮定する。損失なし。,(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa,exact
+calculation:
+  results[18]{label,premise,expression,unit,expect}:
+    モル体積,0℃・1 atmの理想気体の値を丸めて22.4とする。,22.4 L×mol^-1,m^3/mol,exact
+    オームの法則,電流2 A・抵抗3 kΩと決めて電圧を求める。,I = 2 A; R = 3 kΩ; V = I*R,"",exact
+    質量の接頭語,5 mgを1 mLに溶かす。答えの単位は▾で替えられる。,5 mg / 1 mL,mg/mL,exact
+    温度の換算,体温36.5℃をケルビンで表す。,36.5 °C,K,exact
+    反応の速さの因子,活性化エネルギー50 kJ/mol・25℃を仮定する。,exp(-50 kJ/mol / (R_gas * 298.15 K)),"",interval
+    電力量,一定の3 kWを2時間使う条件を仮定する。,3 kW * 2 h,kWh,exact
+    平均の仕事率,10 Jの仕事を3秒で行うと仮定する。表示の丸めと厳密分数を区別する。,10 J / 3 s,W,rounded
+    気体定数,SI定義値を別の単位へ換算する。表示だけを丸める。,R_gas,L*atm/(mol*K),rounded
+    理想気体のモル体積,理想気体で0℃・1 atmの条件を仮定する。,R_gas * T_0 / 1 atm,L/mol,rounded
+    角度換算,半回転をラジアンで表す。πの誤差範囲を保持する。,180 deg,rad,interval
+    平方根,面積2 m²の正方形の辺の長さを求める。,sqrt(2 m^2),"",interval
+    次元違反の拒否例,電力量だけから時間の指定なしに仕事率は求められない。,6 kWh,W,rejected
+    等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,"",equality
+    変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,"",name
+    圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg,Pa,exact
+    薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する（Aoi PR4I4）。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
+    一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s,K,exact
+    流線の静圧差,同一高さの理想流線で密度1000 kg/m³・速さ1 m/sから2 m/sを仮定する。損失なし。,(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2,Pa,exact
 ```
 
 ## ❓ 使い方
@@ -11901,6 +11938,7 @@ examples[18]{label,premise,expression,expect}:
 | `25 °C -> °F`・`30 °C - 20 °C` | 温度。内部は K で、差も K で出る |
 | `exp( ln( log10( log2( sin( cos( tan(` | 中は単位のない数だけ。角は `30°` か rad |
 | 🔘 の 🪜 途中式 | オンにすると、近似が入ったところの途中式を足す（共通ヘッダーの 🔘 にあるスイッチ） |
+| 原稿に TOON の `calculation` | 同じ計算を、どの原稿にも表として置ける（この工房の見本も同じ書き方。項目は 📝 文書生成工房の 📗 書き方の手引き） |
 
 定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算せず、💡 で書き直しを出します。
 
