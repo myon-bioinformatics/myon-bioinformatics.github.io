@@ -1822,7 +1822,7 @@ if (editor) {
         const {notes = [], text = ""} = written.find(row => row.id === id) ?? {};
         return {name, voice, chords, loop, transpose: 12 * octave, notes, text};
       });
-      const text = await python("ironlib.music_xml", "write_score", {key: await python("song_toon", "musicxml_key", $("song-key").value), bpm: Number($("song-bpm").value),
+      const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
       const link = Object.assign(document.createElement("a"), {download: "song.musicxml",
