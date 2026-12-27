@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[19]{id,in,title,text,text_en,from}:
+tools[21]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -214,11 +214,13 @@ tools[19]{id,in,title,text,text_en,from}:
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
-  tetris-board,"",🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・かたち合わせを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
+  etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
+  pixel-toy,virtual-toys,🧩 かたち合わせ,ドット絵の色・形・模様を見比べて同じものを探す。,"Match the shapes, palettes and patterns in pixel pictures.",PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[21]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -236,6 +238,8 @@ names[19]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
+  pixel-toy,Shape matching,Jeu des formes,Emparejar formas,Combinar formas,مطابقة الأشكال,形状配对,Сопоставление фигур,Mencocokkan bentuk,Formen zuordnen,Kulinganisha maumbo
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
 words[4]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -7765,6 +7769,76 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
+```
+
+---
+
+# 🧩 かたち合わせ
+
+カードの絵を見比べ、同じ形・色合い・模様・絵を探す小さなバーチャル玩具。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
+
+絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` と `pixel_grid_svg()` で生成し、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+
+```toon
+app: pixel-toy
+words:
+  target: お手本
+  answer: どのカードかな？
+  choose: 選択肢
+  explain_shape: 色や模様が異なっても、塗られたセルの位置が一致する。
+  explain_palette: 形や模様が異なっても、同じ色表を使っている。
+  explain_pattern: 同じ形で、色番号の配置が一致する。
+  explain_picture: セルごとの色（RGBA）がすべて一致する。
+  hint_shape: 外側の形をよく見てね。
+  hint_palette: 色の系統に注目してね。
+  hint_pattern: 枠や影の位置を見てね。
+  hint_picture: 色・形・模様の全部を見てね。
+shapes[5]{id,label}:
+  triangle,三角
+  circle,丸
+  diamond,ひし形
+  cloud,雲
+  rock,石
+palettes[4]{id,label}:
+  C01,草色
+  C02,水色
+  C09,金色
+  C10,桜色
+effects[4]{id,label}:
+  normal,単色
+  shadow,影
+  highlight,光
+  outline,ふちどり
+puzzles[4]{id,criterion,question,mask,palette,effect}:
+  shape,shape,同じ形はどれ？,triangle,C01,normal
+  palette,palette,同じ色合いはどれ？,circle,C02,normal
+  pattern,pattern,同じ模様はどれ？,diamond,C09,outline
+  picture,picture,まったく同じ絵はどれ？,cloud,C10,shadow
+choices[12]{puzzle,mask,palette,effect}:
+  shape,circle,C01,normal
+  shape,triangle,C10,outline
+  shape,diamond,C02,normal
+  palette,diamond,C09,normal
+  palette,rock,C01,normal
+  palette,triangle,C02,normal
+  pattern,diamond,C02,outline
+  pattern,diamond,C09,normal
+  pattern,diamond,C10,shadow
+  picture,rock,C10,shadow
+  picture,cloud,C10,normal
+  picture,cloud,C10,shadow
+```
+
+## ❓ 使い方
+
+お手本の絵の横や下に並ぶ A・B・C のカードから一つ選び「結果」を押す。答えが違っていても、ヒントや解説を見て「もう一度」遊べる。見分けるときの着眼点は問題によって違うため、カードに添えた形と色合いと模様の言葉も使える。
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#pixel-toy-shape",🧩 お手本とカード,最初は色よりも外側の形を見比べる。
+  "#pixel-toy-picture",🖼️ 絵の一致,最後は色と形と模様をすべて見比べる。
 ```
 
 ---

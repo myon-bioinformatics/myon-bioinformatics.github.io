@@ -69,7 +69,9 @@ WIRING = {
  'simulation': {'make': 'scripts/pocket_lab.py:pocket_panel'},
  'pyramid-sort-wave': {'make': 'scripts/sort_wave_lab.py:pyramid_panel'},
  'tetris-board': {'make': 'scripts/sort_wave_lab.py:tetris_panel'},
+ 'virtual-toys': {},
  'etch-sketch': {'make': 'scripts/sort_wave_lab.py:etch_panel'},
+ 'pixel-toy': {'make': 'scripts/pixel_toy.py:pixel_toy_panel'},
  'judgment': {'make': 'scripts/search_tool.py:search_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``names`` or ``words`` row
 

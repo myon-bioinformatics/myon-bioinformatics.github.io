@@ -1664,6 +1664,59 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
         assert not errors, errors
 
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width,theme", [(320, "modern"), (320, "github-like"), (1280, "modern"), (1280, "github-like")])
+def test_virtual_toys_group_uses_existing_quiz_and_preserves_old_routes(staged_chromium, width, theme):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#home")
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        settings.locator(":scope > summary").click()
+        entry = page.locator('#home a[href="#etch-sketch"]')
+        expect(entry).to_contain_text("バーチャル玩具")
+        entry.click()
+        expect(page.locator("#etch-sketch-demo")).to_be_visible()
+        group = page.locator('[data-ui-view-group="etch-sketch"]')
+        expect(group).to_be_visible()
+        group.locator('[data-ui-nav="pixel-toy"]').click()
+        view = page.locator('#pixel-toy')
+        expect(view).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+        expect(view.locator("[data-quiz-mounted]")).to_have_count(4)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        external = []
+        page.on("request", lambda request: external.append(request.url) if not request.url.startswith(origin + "/") else None)
+        for key, answer in (("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)):
+            puzzle = view.locator(f"#pixel-toy-{key}")
+            expect(puzzle.locator("[data-pixel-toy-choice] svg")).to_have_count(3)
+            quiz = puzzle.locator("[data-ui-quiz]")
+            card = quiz.locator(".ui-quiz-card")
+            wrong = (answer + 1) % 3
+            quiz.locator("[data-quiz-hint]").click()
+            expect(quiz.locator('[data-quiz-hint-text="1"]')).to_be_visible()
+            card.locator(f'input[value="{wrong}"]').check()
+            card.locator("[data-quiz-submit]").click()
+            expect(card).to_have_attribute("data-quiz-state", "wrong")
+            card.locator("[data-quiz-submit]").click()
+            expect(quiz.locator("[data-quiz-summary]")).to_be_visible()
+            quiz.locator("[data-quiz-retry]").click()
+            card.locator(f'input[value="{answer}"]').check()
+            card.locator("[data-quiz-submit]").click()
+            expect(card).to_have_attribute("data-quiz-state", "correct")
+            expect(card.locator("[data-quiz-feedback]")).to_have_text("正解")
+        assert not external, external  # The toy needs no remote resources during play.
+        group.locator('[data-ui-nav="tetris-board"]').click()
+        expect(page.locator("#tetris-board-demo")).to_be_visible()
+        group.locator('[data-ui-nav="etch-sketch"]').click()
+        expect(page.locator("#etch-sketch-demo")).to_be_visible()
+        assert not errors, errors
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width,theme", [(390, "modern"), (1280, "github-like")])
 def test_switching_tools_audits_all_workshops(molecule_chromium, request, width, theme):
@@ -1692,7 +1745,8 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         settings.locator(":scope > summary").click()
         names = page.locator("body > section[data-ui-view]").evaluate_all("nodes=>nodes.map(n=>n.id).filter(id=>id!=='home')")
-        assert len(names) == len(set(names)) == 18, names
+        from scripts.front_page import portal_tools
+        assert len(names) == len(set(names)) and set(names) == {tool["id"] for tool in portal_tools()}, names
         for name in names:
             row = {"view": name, "width": width, "theme": theme, "ok": False}
             start_errors = len(errors)

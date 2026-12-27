@@ -1518,6 +1518,45 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
 
+
+def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
+    """A new toy uses canonical SVG and quiz; the group changes only the shelf."""
+    import copy
+    from pswlib.pixel_grid import pixel_grid_svg
+    from scripts.pixel_toy import puzzle_records
+    rich = PAGES._rich()
+    data = rich.app_data(SITE_READ("docs/site.md#pixel-toy"), "pixel-toy")
+    records = puzzle_records(data)
+    assert [(r["id"], r["answer"]) for r in records] == [
+        ("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)]
+    panel = shell_panel("pixel-toy")
+    assert panel.count('data-quiz-kind="choice"') == len(records)
+    assert panel.count('data-pixel-toy-choice=') == 3 * len(records)
+    for record in records:
+        assert f'id="pixel-toy-{record["id"]}"' in panel
+        assert f'data-quiz-answer="{record["answer"]}"' in panel
+        for grid in (record["target"], *record["choices"]):
+            assert pixel_grid_svg(grid, 6) in panel
+    # The exact rendered choices, not handwritten answer numbers, must yield one answer.
+    bad = copy.deepcopy(data)
+    bad["choices"][0].update(mask="triangle", palette="C09")
+    with pytest.raises(ValueError, match="exactly one"):
+        puzzle_records(bad)
+    bad = copy.deepcopy(data)
+    bad["choices"].pop()
+    with pytest.raises(ValueError, match="three choices"):
+        puzzle_records(bad)
+    bad = copy.deepcopy(data)
+    bad["puzzles"][0]["criterion"] = "unknown"
+    with pytest.raises(ValueError, match="unknown matching criterion"):
+        puzzle_records(bad)
+    shell = PAGES.whole_screen(SITE)
+    group = re.search(r'<nav[^>]*data-ui-view-group="etch-sketch".*?</nav>', shell, re.S)
+    assert group and [*re.findall(r'data-ui-nav="([\w-]+)"', group[0])] == ["etch-sketch", "tetris-board", "pixel-toy"]
+    for name in ("etch-sketch", "tetris-board", "pixel-toy"):
+        assert f'id="{name}" data-ui-view' in shell and shell_panel(name)
+        assert not (SITE / f"tools/{name}/index.html").exists()
+
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
@@ -1901,20 +1940,26 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["better-than-word"])]
+        ("documents", ["better-than-word"]),
+        ("virtual-toys", ["etch-sketch", "tetris-board", "pixel-toy"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 18 and len(front.PORTAL) == 18
+    declared = front.manuscript(ROOT)["tools"]
+    assert [tool["id"] for tool in tools] == [row["id"] for row in declared if row["from"]]
+    assert len({tool["id"] for tool in tools}) == len(tools)
+    assert [card["id"] for card in front.PORTAL] == [row["id"] for row in declared if not row["in"]]
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
-    assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
+    assert not {"documents", "virtual-toys"} & {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert "文書生成工房" in holders[0]["words"] and "Better than Word" not in holders[0]["words"] and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    assert rows["etch-sketch"]["label"] == "🧸 バーチャル玩具"
+    assert not {"virtual-toys", "tetris-board", "pixel-toy"} & rows.keys()
     assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
     assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
     assert "テスト結果" not in rows["chat"]["text"] and "MCP" in rows["chat"]["text"]
