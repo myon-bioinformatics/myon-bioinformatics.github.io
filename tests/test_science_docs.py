@@ -970,7 +970,7 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
         assert not set(names) - written, (owner, sorted(set(names) - written))
     shown = "````markdown\n```toon\n{}\n```\n````\n"
     assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
-    page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("# 🪄 シミュレーション工房", 1)[1].split("\n# ", 1)[0]
+    page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("# 🪄 推定・推移工房", 1)[1].split("\n# ", 1)[0]
     assert rich_markdown.toon_values(source, "ffss") == []                                           # 📗 the handbook does not run a circuit
     assert "```toon\nffss:\n" in page and rich_markdown.toon_values(page.split("## ✍️ 書き方", 1)[1], "ffss") == []  # 🪄 the short sample stays a sample
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
