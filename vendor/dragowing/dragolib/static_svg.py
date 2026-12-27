@@ -653,7 +653,8 @@ def _cartesian(svg: _Svg, fig: Figure, box, theme: dict) -> None:
             cat_vals += cats
             val_vals += ends
             val_flag['bars'] = True
-            val_flag['labels'] = val_flag.get('labels') or t.get('text') is not None
+            val_flag['labels'] = val_flag.get('labels') or (t.get('text') is not None
+                                                            and t.get('textposition') != 'inside')
         elif t['type'] == 'heatmap':
             z = t.get('z', [[]])
             for ref, got, keys in ((xr, xs, list(t.get('x', range(len(z[0]) if z else 0)))),
@@ -852,7 +853,14 @@ def _bars(svg: _Svg, t: dict, index: int, ax: _Axis, ay: _Axis, slot: int, count
         prev = (end, mid + width / 2) if horizontal else (mid + width / 2, end)
         if texts is not None:
             label = texts[k] if isinstance(texts, (list, tuple)) else texts
-            if horizontal:
+            if t.get('textposition') == 'inside':
+                # centred in its own part, black or white, whichever contrasts more with the part's colour (WCAG);
+                # a part too small to hold it has none
+                wide, tall = (b - a, width) if horizontal else (width, b - a)
+                if _text_width(label, svg.size) + 8 <= wide and len(_lines(label)) * svg.size * 1.3 <= tall:
+                    x, y = ((a + b) / 2, mid) if horizontal else (mid, (a + b) / 2)
+                    svg.text(x, y, label, color=max(('#ffffff', '#000000'), key=lambda c: _contrast(c, color)))
+            elif horizontal:
                 svg.text(max(a, b) + 4, mid, label, anchor='start')
             else:
                 svg.text(mid, min(a, b) - 8, label)
@@ -922,7 +930,7 @@ def _scatter(svg: _Svg, t: dict, index: int, ax: _Axis, ay: _Axis, theme: dict, 
         marker = t.get('marker', {})
         mc = marker.get('color', color)
         for k, (x, y) in enumerate(pts):
-            _marker(svg, x, y, marker, mc[k] if isinstance(mc, (list, tuple)) else mc)
+            _marker(svg, x, y, marker, mc[k] if isinstance(mc, (list, tuple)) else mc, k)
     if 'text' in mode and t.get('text') is not None:
         texts = t['text'] if isinstance(t['text'], (list, tuple)) else [t['text']] * len(pts)
         below = t.get('textposition', 'top center').startswith('bottom')
@@ -945,17 +953,38 @@ def _scatter(svg: _Svg, t: dict, index: int, ax: _Axis, ay: _Axis, theme: dict, 
         svg.raw('</g>')
 
 
-def _marker(svg: _Svg, x: float, y: float, marker: dict, color: str) -> None:
-    """One marker: circle (default), square or diamond, ``marker.size`` px across."""
+def _contrast(a: str, b: str) -> float:
+    """WCAG 2 contrast ratio of two colours (1..21)."""
+    def lum(color):
+        v = [c / 255 for c in _rgb(color)[:3]]
+        v = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def _marker(svg: _Svg, x: float, y: float, marker: dict, color: str, point: int = 0) -> None:
+    """One marker, ``marker.size`` px across: circle (default), square, diamond, cross or x; ``marker.symbol`` is one
+    name or one per point. A name ending in ``-open`` is drawn hollow (an outline in the colour, as plotly's), so an
+    open and a closed end can be told apart; any other symbol name is a circle."""
     r, symbol = marker.get('size', 6) / 2, marker.get('symbol', 'circle')
+    if isinstance(symbol, (list, tuple)):
+        symbol = symbol[point] if point < len(symbol) else 'circle'
+    symbol, is_open = (symbol[:-5], True) if str(symbol).endswith('-open') else (symbol, False)
+    paint = f'fill="none" stroke="{escape(color)}" stroke-width="1.5"' if is_open else f'fill="{escape(color)}"'
     if symbol == 'square':
-        svg.raw(f'<path d="M{_n(x - r)} {_n(y - r)} h{_n(2 * r)} v{_n(2 * r)} h{_n(-2 * r)} Z" fill="{escape(color)}"/>')
+        svg.raw(f'<path d="M{_n(x - r)} {_n(y - r)} h{_n(2 * r)} v{_n(2 * r)} h{_n(-2 * r)} Z" {paint}/>')
     elif symbol == 'diamond':
         d = r * 1.3
         svg.raw(f'<path d="M{_n(x)} {_n(y - d)} L{_n(x + d)} {_n(y)} L{_n(x)} {_n(y + d)} L{_n(x - d)} {_n(y)} Z" '
-                f'fill="{escape(color)}"/>')
+                f'{paint}/>')
+    elif symbol in ('cross', 'x'):   # two bars, upright (cross) or diagonal (x); too thin to be hollow
+        d = r if symbol == 'cross' else r * 0.8
+        ends = ((0, d), (d, 0)) if symbol == 'cross' else ((d, d), (d, -d))
+        svg.raw(f'<path d="{" ".join(f"M{_n(x - a)} {_n(y - b)} L{_n(x + a)} {_n(y + b)}" for a, b in ends)}" '
+                f'fill="none" stroke="{escape(color)}" stroke-width="{_n(1.5 if is_open else max(2, r / 2))}"/>')
     else:
-        svg.raw(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{_n(r)}" fill="{escape(color)}"/>')
+        svg.raw(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{_n(r)}" {paint}/>')
 
 
 def _heatmap(svg: _Svg, t: dict, ax: _Axis, ay: _Axis) -> None:
