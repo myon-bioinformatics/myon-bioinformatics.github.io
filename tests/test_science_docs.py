@@ -1428,7 +1428,9 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     signs, vocabulary = rich._emoji_signs()   # 🪧 every sign, and the emoji it shares with a repository, a tool or a face
     for name in (f"{area}.{key}" for area, keys in vocabulary["signs"].items() for key in keys):
         sign = signs.sign(name, vocabulary)
-        assert (nodes[f"Sign:{name}"]["name"], edges[f"Sign:{name}", "shownAs"]) == (sign["word"], [f'Emoji:{sign["emoji"]}'])
+        shown = [f'Emoji:{sign["emoji"]}'.replace("\ufe0f", "")]   # ⚙ and ⚙️ are one key, the one QueRyu keeps names under
+        assert (nodes[f"Sign:{name}"]["name"], edges[f"Sign:{name}", "shownAs"]) == (sign["word"], shown)
+    assert not [ident for ident in nodes if "\ufe0f" in ident] and nodes["Emoji:⚙"]["name"] == "⚙\ufe0f"
     assert {edge["source"].partition(":")[0] for edge in graph["edges"] if edge["target"] == "Emoji:🎨"} >= {"Sign", "Repository", "Tool"}
     assert {ident.partition("/")[0] for ident in nodes if nodes[ident]["type"] == "Task"} == {"osaka-guide", "world-guide"}
     assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}

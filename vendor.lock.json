@@ -598,7 +598,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
+      "commit": "f56dab53d2c54d87978e0ab7af170cb08b778720",
       "source": "LICENSE",
       "destination": "vendor/onto-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -607,16 +607,16 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
+      "commit": "f56dab53d2c54d87978e0ab7af170cb08b778720",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
-      "blob_sha": "136807839e6668233070358d6f12125f8eb4d79c",
-      "sha256": "18a5c7e7a1bb4bf9a1c9a9e122d5bf4a2285d99df2ef05c75f142c8187324478"
+      "blob_sha": "ac776c441755719eaca12d149d012b7077e98d0c",
+      "sha256": "8ada9bce8eb3066e76657b0ff5c48ac9152741a51ce38ec04fc402f4171bdbc2"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
+      "commit": "f56dab53d2c54d87978e0ab7af170cb08b778720",
       "source": "onto.py",
       "destination": "vendor/onto.py",
       "blob_sha": "505bc752dd81e21b33eec1e801b4107dec9b1422",
@@ -625,7 +625,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "00869c0da416bd0f19fa0ee6a132b3a6f4f6071a",
+      "commit": "f56dab53d2c54d87978e0ab7af170cb08b778720",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
       "blob_sha": "d0c6d2f81e209258ed8fb1ba65e7e7e72b73b64c",
