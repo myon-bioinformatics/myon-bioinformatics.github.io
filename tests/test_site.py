@@ -1438,6 +1438,30 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
+def test_graph_replay_uses_onto_events_and_existing_cards():
+    panel = shell_panel("pyramid-sort-wave")
+    assert '<details id="pyramid-graph-replay">' in panel
+    fragment = panel.split('<details id="pyramid-graph-replay">', 1)[1].split("</details>", 1)[0]
+    raw = re.search(r'<script type="application/json" data-onto-trace>(.*?)</script>', fragment, re.S)[1]
+    trace = json.loads(raw)
+    assert len(trace["events"]) == 10
+    assert [e["node"] for e in trace["events"] if e["kind"] == "settle"] == ["S", "B", "A", "G"]
+    assert [e["node"] for e in trace["events"] if e["kind"] == "stale"] == ["A"]
+    assert trace["result"]["distance"] == {"S": 0, "A": 2, "B": 1, "G": 4, "Z": None}
+    assert trace["result"]["predecessor"] == {"S": None, "A": "B", "B": "S", "G": "B", "Z": None}
+    assert len(trace["edges"]) == 5
+    assert trace["edges"][0] == {"source": "S", "target": "A", "weight": 4}
+    cards = re.findall(r'<section class="markdown-card"[^>]*>(.*?)</section>', fragment, re.S)
+    assert len(cards) == 11 and all('class="dragowing-figure"' in card for card in cards)
+    assert all("Z: 未到達" in card for card in cards)
+    assert "S: 0" in cards[0] and "A: 未到達" in cards[0]
+    assert "A: 4" in cards[2] and "A: 2" in cards[5]
+    assert "改善なし" in cards[8] and "G: 4" in cards[8]
+    assert "古いキュー項目" in cards[9] and "A: 2" in cards[9]
+    assert "終点 G の最短距離：4.0" in fragment
+    assert "S: 0" in cards[-1] and "G: 4" in cards[-1] and "先行ノード" in cards[-1]
+
+
 def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
     FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
