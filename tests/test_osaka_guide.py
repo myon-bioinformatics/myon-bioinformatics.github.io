@@ -1,4 +1,6 @@
 import copy
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -7,9 +9,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from osaka_guide import build, markdown
-from world import example_data
+from scripts.osaka_guide import build, markdown
+from scripts.world import example_data
 from scripts.cli_support import toon
+from scripts import project_pages
 
 parse_toon = toon.parse_toon
 
@@ -26,7 +29,7 @@ def test_generated_files_match_the_game():
     assert {n["type"] for n in nodes.values()} == {
         "Guide", "Actor", "Task", "State", "Resource", "Goal", "Condition", "Claim", "Evidence"}
     assert sum(n.get("section") == "現場一覧" for n in nodes.values()) == 35
-    assert parse_toon((ROOT/"docs/osaka-guide.toon").read_text(encoding="utf-8")) == graph
+    assert parse_toon(project_pages.guide_documents()["docs/osaka-guide.toon"].decode()) == graph
     assert (ROOT/"docs/osaka-guide.md").read_text(encoding="utf-8") == markdown(graph)
 
 
@@ -68,11 +71,11 @@ def test_unreachable_and_unknown_are_distinct():
 
 
 def test_all_world_guide_covers_every_registered_floor_and_route():
-    from world_guide import build as build_worlds, render
-    from world_shell import SPACES
-    from world import world_validate
+    from scripts.world_guide import build as build_worlds, render
+    from scripts.world_shell import SPACES
+    from scripts.world import world_validate
     graph = build_worlds()
-    assert parse_toon((ROOT / "docs/world-guide.toon").read_text(encoding="utf-8")) == graph
+    assert parse_toon(project_pages.guide_documents()["docs/world-guide.toon"].decode()) == graph
     assert (ROOT / "docs/world-guide.md").read_text(encoding="utf-8") == render(graph)
     scenes = {scene for scene, _ in SPACES.values()}
     expected = {f'{scene}/{f["id"]}' for scene in scenes
@@ -91,9 +94,9 @@ def test_all_world_guide_covers_every_registered_floor_and_route():
 
 
 def test_relic_conditions_and_destinations_are_generated_from_the_world():
-    from world import relic_catalogue, world_validate
-    from world_guide import build as build_worlds
-    from world_shell import SPACES
+    from scripts.world import relic_catalogue, world_validate
+    from scripts.world_guide import build as build_worlds
+    from scripts.world_shell import SPACES
 
     specs = {scene: example_data(scene) for scene, _ in SPACES.values()}
     catalogue = [relic for spec in specs.values() for relic in relic_catalogue(world_validate(spec))]
@@ -122,8 +125,8 @@ def test_relic_conditions_and_destinations_are_generated_from_the_world():
 
 
 def test_city_guide_includes_each_games_quests_and_shop_prices():
-    from world import world_validate
-    from world_guide import build as build_worlds
+    from scripts.world import world_validate
+    from scripts.world_guide import build as build_worlds
 
     spec = world_validate(example_data("cities"))
     graph = build_worlds()
@@ -136,3 +139,72 @@ def test_city_guide_includes_each_games_quests_and_shop_prices():
             uid = "buy/" + item["id"]
             assert (route, uid) in offers
             assert nodes["price/" + uid]["name"] == f'{item["cost"]}{currency}以上'
+
+
+def test_generated_guides_are_indexed_and_validated_not_git_blobs(tmp_path, monkeypatch):
+    documents = project_pages.guide_documents()
+    assert set(documents) == {f"docs/{city}-guide.{ext}" for city in ("osaka", "world") for ext in ("md", "toon")}
+    for path in ("docs/osaka-guide.toon", "docs/world-guide.toon"):
+        assert not (ROOT / path).exists(), "TOON is generated, not double-stored"
+    root = tmp_path / "root"
+    (root / "api").mkdir(parents=True)
+    portfolio = "myon-bioinformatics.github.io"
+    (root / "api/repos.json").write_text(json.dumps({"repos": [{"name": portfolio}]}))
+    # Remote main may be newer than the exact checkout used for this Pages
+    # build, or may still have the previous Git rows during migration.
+    monkeypatch.setattr(project_pages, "guide_documents", lambda root: documents)
+    monkeypatch.setattr(project_pages, "_checkout_commit", lambda root: "a" * 40)
+
+    def tree(repo, commit):
+        assert repo == f"myon-bioinformatics/{portfolio}"
+        return [("docs/osaka-guide.toon", 1), ("other.json", 3)], False
+
+    output = tmp_path / "site"
+    project_pages.record_chat(output, root, head=lambda _: "b" * 40, tree=tree,
+                              raw=lambda *a: pytest.fail(a))
+    index = json.loads((output / "media/chat/index.json").read_text())
+    assert index["commits"][portfolio] == "b" * 40
+    assert index["files"] == [[portfolio, "other.json", 3],
+                              [portfolio, "docs/osaka-guide.toon", len(documents["docs/osaka-guide.toon"])],
+                              [portfolio, "docs/world-guide.toon", len(documents["docs/world-guide.toon"])]]
+    chat = project_pages._chat()
+    monkeypatch.setitem(chat._STATE, "base", "")
+    origin = f"https://{portfolio}/"
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        assert url in {origin + path for path in chat.GUIDE_PATHS}
+        return documents[url.removeprefix(origin)].decode()
+
+    for path in chat.GUIDE_PATHS:
+        data = documents[path]
+        assert index["generated_guides"][path] == {
+            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "source_commit": "a" * 40,
+        }
+        assert origin + path in chat.respond("/find " + Path(path).name, index=index)
+        for target in (portfolio + "/" + path, origin + path):
+            shown = chat.respond("/show " + target, index=index, fetch=fetch)
+            assert origin + path in shown and "aaaaaaa" in shown and "`nodes`" in shown
+        # An integrity failure must not display a different revision's graph.
+        error = chat.respond("/show " + portfolio + "/" + path, index=index,
+                             fetch=lambda _: data.decode() + " ")
+        assert origin + path in error and "ValueError" in error and "`nodes`" not in error
+    calls.clear()
+    answer, links = chat._toon_evidence("osaka-guide.toon nodes", index=index, fetch=fetch)
+    assert links == [(portfolio + "/docs/osaka-guide.toon", origin + "docs/osaka-guide.toon")]
+    assert "nodes" in answer and calls == [origin + "docs/osaka-guide.toon"]
+    calls.clear()
+    answer, links = chat._toon_evidence("world-guide.toon nodes", index=index, fetch=fetch)
+    assert links == [(portfolio + "/docs/world-guide.toon", origin + "docs/world-guide.toon")]
+    assert not calls     # bounded /ask returns its source link and size notice instead
+    assert answer == chat._say('ask_toon_file_large', file=portfolio + "/docs/world-guide.toon")
+    monkeypatch.setitem(chat._STATE, "base", "http://127.0.0.1:8000/media/chat/")
+    def preview_fetch(url):
+        assert url == "http://127.0.0.1:8000/docs/osaka-guide.toon"
+        return documents["docs/osaka-guide.toon"].decode()
+    shown = chat.respond("/show " + portfolio + "/docs/osaka-guide.toon", index=index, fetch=preview_fetch)
+    assert origin + "docs/osaka-guide.toon" in shown and "`nodes`" in shown
+    assert not chat.find(index, ["not-a-guide.toon"])
+    chat.respond("/show https://unknown.example/docs/osaka-guide.toon", index=index,
+                 fetch=lambda url: pytest.fail(url))

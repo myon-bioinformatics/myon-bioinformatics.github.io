@@ -45,7 +45,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 追記・差分・逐次処理をする独立レコード（一覧、観測、ログ、証跡）は、重複する定義を除いたうえで JSONL を優先する。人が直す文章・カードの構造は Markdown＋TOON のままにする。1つの設定文書や公開 API を、拡張子を揃えるためだけに JSONL にしない。既存の公開 JSON が必要なら同じ URL と形式を保ち、正本は二重にしない。
 
-たとえばワールド／大阪のガイド（`docs/world-guide.toon`・`docs/osaka-guide.toon` と同名の `.md`）は、両方ともゲーム仕様からの生成物。グラフは Ironmate の `dump_toon` で TOON に書き、テストは `parse_toon` で読んで生成結果と照合する（ノード・辺・診断の順序と参照もそのまま）。元の証跡と新たな計測を混同しない。
+たとえばワールド／大阪のガイド（`docs/world-guide.toon`・`docs/osaka-guide.toon` と同名の `.md`）は、両方ともゲーム仕様からの生成物。Markdown は既存 GitHub 閲覧リンクのため保持し、TOON は Git へ保存せず [Pages のワールド探索ガイド](https://myon-bioinformatics.github.io/docs/world-guide.toon) と [大阪の捜査手帳](https://myon-bioinformatics.github.io/docs/osaka-guide.toon) として毎回生成する。チャット索引はこの生成グラフのバイト数・SHA-256・生成元コミットを記録し、同じファイル名で検索・閲覧・質問できる。グラフは Ironmate の `dump_toon` で TOON に書き、テストは `parse_toon` で読んで生成結果と照合する（ノード・辺・診断の順序と参照もそのまま）。元の証跡と新たな計測を混同しない。
 
 ## Ownership rules
 
