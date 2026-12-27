@@ -5,12 +5,15 @@ Observations are current nonnegative integer counts keyed by metric (talk:npc-he
 clue, chest, medals, stamina, ...). Omitted observations stay unknown.
 """
 import argparse
+import sys
 from pathlib import Path
 
 from markdown import heading
 from ontautology import check
 from pysaiyanweboo import counter_garden
-from world import detective_clue_profile, example_data, garden_step, world_validate
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.world import detective_clue_profile, example_data, garden_step, world_validate
 from scripts.cli_support import toon   # 📜 Ironmate's TOON reader and writer (world.py puts the repository root on sys.path)
 
 

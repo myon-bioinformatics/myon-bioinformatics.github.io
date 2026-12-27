@@ -1,13 +1,16 @@
 """Generate the all-world guide and its graph with the Portfolio pages dependencies."""
 import argparse
+import sys
 from html import escape
 from pathlib import Path
 
-import world
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts import world
 from markdown import heading
 from ontautology import check
-from world_shell import SPACES, TOKYO_TEAM_WISDOM, TOKYO_REPORT_EXP, dialogue_graph
-from scripts.cli_support import toon   # 📜 Ironmate's TOON writer (world.py puts the repository root on sys.path)
+from scripts.world_shell import SPACES, TOKYO_TEAM_WISDOM, TOKYO_REPORT_EXP, dialogue_graph
+from scripts.cli_support import toon   # 📜 Ironmate's TOON writer
 
 
 def build():
