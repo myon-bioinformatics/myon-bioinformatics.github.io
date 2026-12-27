@@ -1604,6 +1604,19 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
 
+def test_guide_demo_stored_labels_are_non_empty_and_unique():
+    """#852: stored GIF demo captions in docs/guide-demos.jsonl are non-empty and unique."""
+    labels = []
+    for line in (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        for item in row.get("stored") or ():
+            label = str(item.get("label", "")).strip()
+            assert label, (row["repository"], item.get("source"))
+            labels.append(label)
+    assert len(labels) == len(set(labels)), labels
+
 
 def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     """A new toy uses canonical SVG and quiz; the group changes only the shelf."""
