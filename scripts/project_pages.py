@@ -86,6 +86,8 @@ PUBLIC_SOURCE_FILES = (
     'docs/evidence/browser.json',
     'docs/evidence/chat.gif',
     'docs/evidence/home-screen.gif',
+    'docs/osaka-guide.md',
+    'docs/world-guide.md',
     'favicon.ico',
     'license',
     'manifest.webmanifest',
@@ -2384,6 +2386,26 @@ def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
                 'bytes': len(data), 'repository': 'CaChereCyCle', 'commit': commit}
 
 
+def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
+    """Publish both guide formats from the existing game specifications and codecs."""
+    from scripts import osaka_guide, world_guide
+
+    osaka = osaka_guide.build(osaka_guide.example_data("cities"))
+    if osaka["diagnostics"]:
+        raise ValueError("Osaka guide has diagnostics")
+    world = world_guide.build()
+    documents = {}
+    for name, graph, render in (("osaka", osaka, osaka_guide.markdown),
+                                ("world", world, world_guide.render)):
+        stem = f"docs/{name}-guide"
+        markdown = render(graph).encode("utf-8")
+        if (root / (stem + ".md")).read_bytes() != markdown:
+            raise ValueError(f"regenerate the tracked Markdown guide: {stem}.md")
+        documents[stem + ".md"] = markdown
+        documents[stem + ".toon"] = toon.dump_toon(graph).encode("utf-8")
+    return documents
+
+
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL / TOON paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
@@ -2441,6 +2463,19 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         if text and not repo.get('archived'):
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
+    # The two public guide graphs are generated from this checkout, not a remote
+    # Git tree. Replace any old rows rather than offering two copies of a guide.
+    portfolio = 'myon-bioinformatics.github.io'
+    if any(repo['name'] == portfolio and not repo.get('archived') for repo in catalog['repos']):
+        documents = guide_documents(root)
+        guides = {path: data for path, data in documents.items() if path.endswith('.toon')}
+        source_commit = _checkout_commit(root)
+        files[:] = [row for row in files if (row[0] != portfolio or row[1] not in guides)]
+        files.extend([portfolio, path, len(data)] for path, data in guides.items())
+        index['generated_guides'] = {
+            path: {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'source_commit': source_commit}
+            for path, data in guides.items()
+        }
     if lab_commit:
         index['lab_commit'] = lab_commit
     if guide:
@@ -3118,7 +3153,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
-    return {**result, **pages}
+    return {**result, **pages, **{path: data for path, data in guide_documents(root).items() if path.endswith(".toon")}}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -3314,6 +3349,13 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
         record_guide_demos(output, root, local_only=True)
     snapshot = _front_snapshot(root, samples, recorded_guide_demos(output))
+    index_file = output / CHAT / 'index.json'
+    if index_file.is_file():
+        metadata = json.loads(index_file.read_text(encoding='utf-8')).get('generated_guides', {})
+        for path, receipt in metadata.items():
+            data = generated.get(path)
+            if data is None or len(data) != receipt['bytes'] or hashlib.sha256(data).hexdigest() != receipt['sha256']:
+                raise ValueError(f"recorded guide differs from generated output: {path}")
     payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}

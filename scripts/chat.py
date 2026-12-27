@@ -33,7 +33,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 import ascii_artist as aa
 import cli_args
@@ -54,6 +54,9 @@ toon = cli_args.load_vendored('portfolio_toon', _CHAT_SOURCE.parent.parent / 've
                               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('ironlib') / 'json_structure.py')
 
 OWNER = 'myon-bioinformatics'
+PORTFOLIO = 'myon-bioinformatics.github.io'
+GUIDE_PATHS = ('docs/osaka-guide.toon', 'docs/world-guide.toon')
+GUIDE_ORIGIN = f'https://{PORTFOLIO}/'
 MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib.guide', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide (a package's module: with what it imports of its package)
 # 🐍 the page's Python (Pyodide, CPython 3.14, stdlib only), 🤖 llama.cpp in WebAssembly (wllama; WebGPU when the browser has it)
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
@@ -600,7 +603,19 @@ def _size(size: int) -> str:
     return f'{size} B' if size < 1024 else f'{size / 1024:.1f} KB' if size < 1024 ** 2 else f'{size / 1024 ** 2:.1f} MB'
 
 
+def _generated_guide(index: dict, name: str, path: str):
+    return (name == PORTFOLIO and index.get('owner', OWNER) == OWNER and path in GUIDE_PATHS
+            and path in index.get('generated_guides', {}))
+
+
 def _file_links(index: dict, name: str, path: str) -> dict[str, str]:
+    if _generated_guide(index, name, path):
+        url = GUIDE_ORIGIN + path
+        # Read the same staged site's assets in the browser preview or in
+        # production. The base comes from the existing room configuration,
+        # never from the index; the public link stays canonical.
+        base = _STATE['base']
+        return {'blob': url, 'raw': urljoin(base, '../../' + path) if base else url}
     return cli_args.github_links(f'{index.get("owner", OWNER)}/{name}', ref=index["commits"].get(name, "HEAD"), path=path)
 
 
@@ -685,7 +700,10 @@ def _records(records: list) -> str:
 def show_reply(index: dict | None, target: str, fetch=None) -> str:
     if not index or 'files' not in index:
         return WORDS['find_no_index']
-    target = re.sub(r'^https://github\.com/[^/]+/', '', target.strip()).replace('/blob/', '/', 1)
+    target = target.strip()
+    if target.startswith(GUIDE_ORIGIN) and target[len(GUIDE_ORIGIN):] in GUIDE_PATHS:
+        target = PORTFOLIO + '/' + target[len(GUIDE_ORIGIN):]
+    target = re.sub(r'^https://github\.com/[^/]+/', '', target).replace('/blob/', '/', 1)
     name, _, path = target.partition('/')
     rows = {(n.lower(), p): (n, p, s) for n, p, s in index['files']}
     found = rows.get((name.lower(), path))
@@ -702,6 +720,14 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
     commit = index["commits"].get(name, "HEAD")
     try:
         text = (fetch or _STATE['fetch'] or _fetch)(links['raw'])
+        if _generated_guide(index, name, path):
+            receipt = index['generated_guides'][path]
+            commit = receipt['source_commit']
+            data = text.encode('utf-8')
+            if (not re.fullmatch(r'[0-9a-f]{40}', commit) or type(receipt['bytes']) is not int
+                    or receipt['bytes'] != size or len(data) != size
+                    or hashlib.sha256(data).hexdigest() != receipt['sha256']):
+                raise ValueError('generated guide receipt mismatch')
     except Exception as exc:
         return _say('show_unreadable', error=type(exc).__name__, link=links['blob'])
     return '\n\n'.join([f'### 👀 [{name}/{path}]({links["blob"]})',
