@@ -4932,6 +4932,7 @@ def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(pag
     page.goto("/tools/#listen-compose")
     editor = page.locator("#listen-compose [data-music-editor]")
     editor.locator("[data-cochlea-panel] > summary").click()
+    editor.locator("#song-keys-fold > summary").click()
     editor.locator("#song-octave").select_option("4")
     canvas = editor.locator("#song-cochlea-canvas")
     before = canvas.evaluate("el => el.toDataURL()")

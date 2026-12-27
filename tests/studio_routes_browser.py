@@ -2858,6 +2858,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             open_song(page, [typed if other == index else "" for other in range(4)], said=said)
 
         expect(voice.first).to_be_visible()
+        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["piano", "guitar", "drums", "scratch"]
         only(0, "A4 C5")
         editor.locator("#song-bpm").fill("120")
         play.click()
@@ -2881,7 +2882,6 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
                                ["sawtooth", "🪚 sawtooth"], ["guitar", "🎸 guitar"]]
         assert all(entry in offered for entry in (["piano", "🎹 piano"], ["drums", "🥁 drums"], ["scratch", "💿 scratch"],
                                                   ["dog", "🐕 dog"], ["rooster", "🐓 rooster"])) and len(offered) >= 28
-        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["piano", "guitar", "drums", "scratch"]
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
           o.plucks = [];
