@@ -4322,6 +4322,48 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert not errors, errors
 
 @pytest.mark.parametrize("width", [320, 1280])
+def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_chromium, request, width):
+    """📐 The keys type, Aoi's unitcalc answers in the page's room, the pull-down changes the preview only, and 🐺 copies the question."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(f"{origin}/tools/#unit-studio").ok
+        field, shown, inside = (page.locator("#unit-studio-" + name) for name in ("expr", "shown", "out"))
+        key = lambda name: page.locator(f'#unit-studio-keys [data-unit-studio-key="{name}"]')
+        for name in ("2", "2", ".", "4", "L", "×", "mol", "⁻¹"):
+            key(name).click()
+        expect(field).to_have_value("22.4L×mol⁻¹")
+        page.locator("#unit-studio-run").click()
+        expect(inside).to_contain_text("🔒 = 0.0224 m³·mol⁻¹", timeout=120_000)      # the room starts once (Pyodide)
+        expect(shown).to_contain_text("= 22.4")
+        field.fill("22.4 L✖️kol^-1")
+        field.press("Enter")
+        expect(shown).to_contain_text("未知の単位: kol")
+        page.locator("#unit-studio-tries button").first.click()                       # 💡 a rewrite is offered, not guessed
+        expect(field).to_have_value("22.4 L✖️mol^-1")
+        expect(inside).to_contain_text("🔒 = 0.0224 m³·mol⁻¹")
+        field.fill("5 mg/mL")                                                        # ⌨️ the preview follows the typing once the room is up
+        expect(inside).to_contain_text("🔒 = 5 kg·m⁻³")
+        for unit, number in (("kg", "5×10⁻⁶"), ("g", "0.005"), ("µg", "5000"), ("mg", "5")):
+            shown.locator("select").first.select_option(unit)
+            expect(shown).to_contain_text(re.compile(rf"^= {re.escape(number)} "))
+            expect(shown.locator("select").first).to_have_value(unit)
+            expect(inside).to_contain_text("🔒 = 5 kg·m⁻³")
+        field.fill("I = 2 A; R = 3 kΩ; V = I*R")
+        field.press("Enter")
+        expect(shown).to_contain_text("= 6000")
+        page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => { window.copied = text; }}, configurable: true})")
+        page.evaluate("document.querySelector('#unit-studio-wolfram').addEventListener('click', event => event.preventDefault())")   # the test stays here
+        page.locator("#unit-studio-wolfram").click()
+        expect(page.locator("#unit-studio-status")).to_contain_text("コピーしました")
+        assert page.evaluate("window.copied") == "I = 2 A, R = 3 kΩ, V = I * R"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
     """Both views reach the same pinned calculation without inventing a page."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")

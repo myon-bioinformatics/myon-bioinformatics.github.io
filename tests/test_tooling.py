@@ -1,6 +1,7 @@
 """🧰 Tooling: the module loader, callable entrypoints, the generated PySaiyanWeBoo assets and the repos API builder (fleet contracts: test_fleet.py)."""
 
 import hashlib
+import html
 import json
 import re
 import shutil
@@ -570,7 +571,26 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert '<span class="md-unit">mmHg</span></button>' in page and '<td><span class="md-unit">u</span></td>' in page
     assert page.count('<td translate="no"><span class="md-unit">') == sum(bool(row['dim']) for row in record['units'])
     assert md.span_stylesheet() in page or re.search(r'\.md-unit\s*\{\s*--md-tone', page)
-    assert 'out.replaceChildren("▸ " + text, ...got.lines.flatMap(line => ["\\n", ...marked(line, [got.unit, got.dimensionless ? "" : got.dim])]))' in page
+    assert 'const dim = got.dimensionless ? "" : got.dim;' in page and '...marked(line, [got.unit, dim])' in page
+    # 🔁 the prefix pull-downs and 💡 the rewrites are unitcalc's own (parts, try); the page asks for another unit and never scales a number
+    assert 'kwargs: {steps: steps(), unit}' in page and 'got.parts.map(prefix)' in page and '(got.try ?? []).map(' in page
+    # ⌨️ the keys are the manuscript's, and each one is something unitcalc reads where it belongs
+    from scripts.cli_support import rich_markdown as rich
+    data = rich.app_data(rich.read('docs/site.md#unit-studio'), 'unit-studio')
+    keys = [k for row in data['pad'] for k in str(row).split()] + [k for row in data['drawers'] for k in str(row['keys']).split()]
+    assert [html.unescape(k) for k in re.findall(r'data-unit-studio-key="([^"]*)"', page)] == keys
+    unitcalc = rich._equation_unitcalc()
+    for row in data['drawers']:
+        for name in str(row['keys']).split():
+            probe = {'接頭語': f'1 {name}m', '関数': f'{name}0.5)'}.get(row['label'], f'1 {name}' if row['label'] != '定数' else name)
+            assert unitcalc.answer(probe)['ok'], probe
+    # 🐺 Wolfram|Alpha: MAKIMONO's registered addresses only; the visitor's input is copied, never put in an address, and no key is here
+    wolfram = rich._module('makimono_wolfram', ROOT / 'vendor/wolfram.py')
+    home = re.search(r'<a [^>]*id="unit-studio-wolfram"[^>]*>', page)[0]
+    assert f'href="{wolfram.SITE}"' in home and 'rel="noopener noreferrer"' in home and 'navigator.clipboard?.writeText' in page
+    links = re.findall(r'href="(https://www\.wolframalpha\.com/input[^"]*)"', page)
+    assert links == [html.escape(wolfram.read('link', {'query': row['question']})['url'], quote=True) for row in data['wolfram']] and links
+    assert 'api.wolframalpha.com' not in page and 'appid' not in page.lower()
     assert '["./python/room.json", "./python/unit.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
     # ⚙️ 画面デザイン through the shared design presets (the same ⚙️ row as every tool, #808), and a loading line that says what it waits for (#810)
     rows = ui.chrome_rows_of(page)['settings']
@@ -580,7 +600,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert rows[1:] == [{'label': '🪜 途中式', 'key': 'steps', 'on': False}] and 'unit-studio-steps' not in page and 'type="checkbox"' not in page
     assert 'document.documentElement.dataset.uiOn || "").split(" ").includes("steps")' in page and 'event.detail?.key === "steps"' in page
     assert 'data-ui-design-scope="unit-studio" data-ui-design="standard"' in page and 'bindDesignPresets' in page
-    assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'units']
+    assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'units']
     booting = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])['words']['booting']
     assert booting.startswith('⏳ 🐍 ') and 'Pyodide' in booting and len(booting) > len('⏳ 🐍 ') + 8
     sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
@@ -597,6 +617,12 @@ assert exact['ok'] and exact['exact'] and exact['shown'] == '6' and exact['dim']
 assert cut['ok'] and cut['delta'] != '0' and len(cut['lines']) > 3
 assert wrong['ok'] is False and wrong['lines'][0].startswith('❌')
 assert name['unit'] == 'J/(kg*K)' and name['dim'] == 'm²·s⁻²·K⁻¹'
+# what was missing: ✖️ and a negative power, a current, and a prefix that changes the preview only
+for text in ('22.4 L/mol', '22.4 L×mol^-1', '22.4 L✖️mol^-1', '22.4 L mol⁻¹'):
+    assert ask(text)['si'] == {'mid': '14/625', 'rad': '0', 'unit': 'm³·mol⁻¹', 'text': '= 0.0224'}, text
+assert ask('5 A')['ok'] and ask('I = 2 A; R = 3 ohm; I*R -> V')['shown'] == '6' and ask('5 I')['try'] == ['5 A']
+seen = [ask('5 mg/mL', unit=u) for u in ('mg/mL', 'kg/mL', 'g/mL', 'µg/mL', 'mg/mL')]
+assert len({json.dumps(got['si']) for got in seen}) == 1 and [seen[0]['shown'], seen[2]['shown'], seen[-1]['shown']] == ['5', '0.005', '5']
 """
     done = subprocess.run([sys.executable, '-I', '-c', code, str(tmp_path)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr[-600:]
@@ -831,7 +857,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
-        'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon',            # 📐 Aoi's unit calculator and its record of the units in use
+        'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)

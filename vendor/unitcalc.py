@@ -26,6 +26,8 @@
   65 = 入力の誤り（構文・未知の単位・次元違反・0 での割り算など）  66 = 式がない  70 = 内部の不変条件が破れた
 """
 import argparse
+import copy
+import difflib
 import functools
 import json
 import math
@@ -34,6 +36,7 @@ import re
 import statistics
 import sys
 import time
+import unicodedata
 import urllib.parse
 from fractions import Fraction as F
 
@@ -61,7 +64,11 @@ class ParseError(CalcError):
 
 
 class UnitError(CalcError):
-    pass
+    """単位として読めない名前。name は読めなかった綴り、hints は代わりに書ける形（answer が 1 つずつ確かめて返す）。"""
+
+    def __init__(self, text, name='', hints=()):
+        CalcError.__init__(self, text)
+        self.name, self.hints = name, tuple(hints)
 
 
 class DomainError(CalcError):
@@ -290,9 +297,9 @@ def _root(x, q):
     return Q(-m if neg else m, r, d, _nn(x.n, (note,)))
 
 
-def _pi():
+def _pi(sh=None):
     """π の誤差球。Machin の式 16·atan(1/5) − 4·atan(1/239) を整数の割り算だけで足し、切り捨てた分を半径に数える。"""
-    sh = PREC + 16
+    sh = sh or PREC + 16
 
     def atan_inv(x):
         t = total = (1 << sh) // x
@@ -309,6 +316,138 @@ def _pi():
     return Q(F(16 * a - 4 * b, 1 << sh), F(16 * ea + 4 * eb, 1 << sh), DIM0, (note,))
 
 
+# ---- 指数・対数・三角関数（誤差球。float は使わない） ---------------------------------------------------------
+def _trim(x, bits):
+    """中心を有効 bits ビットに切り、切った分を半径に足す（続く計算で分母が膨らまないように）。半径は外向きに丸める。"""
+    def cut(v, n, up):
+        if not v:
+            return v
+        sh = n - (abs(v.numerator).bit_length() - v.denominator.bit_length())
+        whole = (v * F(2) ** sh).__floor__()
+        return F(whole + up) * F(2) ** -sh
+    m = cut(x.m, bits, 0)
+    return Q(m, cut(x.r + abs(x.m - m), 16, 1), x.d, x.n)
+
+
+def _series(x, terms, bits):
+    """Σ terms[k]·x^k を Horner の順に、誤差球のまま足す。"""
+    total = Q(terms[-1])
+    for c in reversed(terms[:-1]):
+        total = _trim(total * x + c, bits)
+    return total
+
+
+def _bare(x, name):
+    if x.d != DIM0:
+        raise CalcError('🧭 %s の中は単位のない数だけ（比にするか、-> で単位をそろえて割る）' % name)
+    return Q(x.m, x.r)
+
+
+def _exp(x):
+    """e^x。x を 2^k で割って小さくし、級数（剰余 ≤ 2|t|^N/N!）のあと k 回 2 乗する。"""
+    x = _bare(x, 'exp')
+    if abs(x.m) + x.r > 2000:
+        raise DomainError('exp の中が大きすぎる（±2000 まで）')
+    if not x.m and not x.r:
+        return Q(F(1))
+    k = max(0, 4 + math.ceil(abs(x.m) + x.r).bit_length())
+    bits, n = PREC + 32 + k, 1
+    t = _trim(x / (1 << k), bits)
+    top = abs(t.m) + t.r
+    while 2 * top ** n * F(2) ** bits > math.factorial(n):
+        n += 1
+    y = _series(t, [F(1, math.factorial(i)) for i in range(n)], bits)
+    y.r += 2 * top ** n / math.factorial(n)
+    for _ in range(k):
+        y = _trim(y * y, bits)
+    return Q(y.m, y.r, DIM0, ('exp: (x/2^%d) の級数 %d 項を足し、%d 回 2 乗した（剰余は δ に含む）' % (k, n, k),))
+
+
+def _atanh2(z, bits):
+    """2·atanh(z) = ln((1+z)/(1−z))（|z| < 1/2）。剰余 ≤ 4|z|^(2n+1)。"""
+    top, n = abs(z.m) + z.r, 1
+    while 4 * top ** (2 * n + 1) * F(2) ** bits > 1:
+        n += 1
+    y = z * 2 * _series(_trim(z * z, bits), [F(1, 2 * i + 1) for i in range(n)], bits)
+    y.r += 4 * top ** (2 * n + 1)
+    return y
+
+
+def _ln(x):
+    """自然対数。x = f·2^e（f は 1 の近く）に分け、ln x = 2·atanh((f−1)/(f+1)) + e·ln 2。"""
+    x = _bare(x, 'ln')
+    if x.m - x.r <= 0:
+        raise DomainError('ln・log10・log2 の中は正の数だけ')
+    if x.m == 1 and not x.r:
+        return Q(F(0))
+    bits = PREC + 32
+    e = x.m.numerator.bit_length() - x.m.denominator.bit_length()
+    f = _trim(x / F(2) ** e, bits)
+    if f.m > F(4, 3):
+        e, f = e + 1, f / 2
+    y = _atanh2((f - 1) / (f + 1), bits) + _atanh2(Q(F(1, 3)), bits) * e
+    y = _trim(y, bits)
+    return Q(y.m, y.r, DIM0, ('ln: x = f·2^%d、2·atanh((f−1)/(f+1)) + %d·ln 2 の級数（剰余は δ に含む）' % (e, e),))
+
+
+def _log(base):
+    def log(x):
+        x = _bare(x, 'log%d' % base)
+        if not x.r and x.m > 0:                             # ちょうど base の整数乗なら厳密
+            e = round(math.log(x.m.numerator, base) - math.log(x.m.denominator, base))
+            if F(base) ** e == x.m:
+                return Q(F(e))
+        y = _ln(x)
+        return Q(*(lambda q: (q.m, q.r))(y / _ln(Q(F(base)))), DIM0, y.n + ('log%d(x) = ln x / ln %d' % (base, base),))
+    return log
+
+
+def _sincos(x, name):
+    """(sin x, cos x)。π/2 の整数倍を引いて |y| ≤ 0.8 にしてから級数で足す。"""
+    x = _bare(x, name)
+    if abs(x.m) > 10 ** 6:
+        raise DomainError('%s の中が大きすぎる（±10^6 rad まで）' % name)
+    bits, half = PREC + 32, _pi(PREC + 56) / 2           # 10^6 rad を引いても桁が残るように
+    k = round(x.m / half.m)
+    y = _trim(x - half * k, bits)
+    top, n = abs(y.m) + y.r, 1
+    while top ** (2 * n) * F(2) ** bits > math.factorial(2 * n):
+        n += 1
+    y2, rest = _trim(y * y, bits), top ** (2 * n) / math.factorial(2 * n)
+    c = _series(y2, [F((-1) ** i, math.factorial(2 * i)) for i in range(n)], bits)
+    s = y * _series(y2, [F((-1) ** i, math.factorial(2 * i + 1)) for i in range(n)], bits)
+    note = ('%s: π/2 の %d 倍を引き、級数 %d 項を足した（剰余は δ に含む）' % (name, k, n),)
+    s, c = Q(s.m, s.r + rest, DIM0, note), Q(c.m, c.r + rest, DIM0, note)
+    return ((s, c), (c, -s), (-s, -c), (-c, s))[k % 4]
+
+
+def _atan(x):
+    """atan。x/(1+√(1+x²)) を 3 回かけて小さくし（1 回ごとに角が半分）、級数で足して 8 倍する。"""
+    x, bits = _bare(x, 'atan'), PREC + 32
+    if not x.m and not x.r:
+        return Q(F(0))
+    for _ in range(3):
+        x = _trim(x / (_root(x * x + 1, 2) + 1), bits)
+    top, n = abs(x.m) + x.r, 1
+    while top ** (2 * n + 1) * F(2) ** bits > 1:
+        n += 1
+    y = _trim(x * _series(_trim(x * x, bits), [F((-1) ** i, 2 * i + 1) for i in range(n)], bits), bits)
+    return Q(y.m * 8, (y.r + top ** (2 * n + 1)) * 8, DIM0, ('atan: 角を 1/8 にして級数 %d 項、8 倍した（剰余は δ に含む）' % n,))
+
+
+def _asin(x):
+    x = _bare(x, 'asin')
+    if abs(x.m) - x.r > 1:
+        raise DomainError('asin・acos の中は −1 から 1 まで')
+    return _atan(x / (_root(1 - x * x, 2) + 1)) * 2
+
+
+FUNCS = {'sqrt': lambda x: x ** F(1, 2), 'cbrt': lambda x: x ** F(1, 3), 'exp': _exp, 'ln': _ln, 'log10': _log(10), 'log2': _log(2),
+         'sin': lambda x: _sincos(x, 'sin')[0], 'cos': lambda x: _sincos(x, 'cos')[1],
+         'tan': lambda x: (lambda sc: sc[0] / sc[1])(_sincos(x, 'tan')),
+         'asin': _asin, 'acos': lambda x: _pi() / 2 - _asin(x), 'atan': _atan}
+
+
 class Eq:
     """左辺 = 右辺（式の形だけ。次元と値の確認は run が行う）。"""
     __slots__ = ('l', 'r')
@@ -319,10 +458,11 @@ class Eq:
 
 # ---- 単位表 ----------------------------------------------------------------------------------------------
 BASE = ['kg', 'm', 's', 'A', 'K', 'mol', 'cd']
-PREFIX = {'y': F(1, 10 ** 24), 'z': F(1, 10 ** 21), 'a': F(1, 10 ** 18), 'f': F(1, 10 ** 15), 'p': F(1, 10 ** 12),
-          'n': F(1, 10 ** 9), '\u00b5': F(1, 10 ** 6), '\u03bc': F(1, 10 ** 6), 'u': F(1, 10 ** 6), 'm': F(1, 10 ** 3), 'c': F(1, 10 ** 2),
-          'd': F(1, 10), 'da': F(10), 'h': F(100), 'k': F(10 ** 3), 'M': F(10 ** 6), 'G': F(10 ** 9),
-          'T': F(10 ** 12), 'P': F(10 ** 15), 'E': F(10 ** 18), 'Z': F(10 ** 21), 'Y': F(10 ** 24)}
+# 接頭語は 10 の整数乗の指数で持つ（k = 10^3、m = 10^-3）。係数と混ぜないので、kg → g → mg → kg と替えても値は動かない
+PREFIX = {'Q': 30, 'R': 27, 'Y': 24, 'Z': 21, 'E': 18, 'P': 15, 'T': 12, 'G': 9, 'M': 6, 'k': 3, 'h': 2, 'da': 1, 'd': -1, 'c': -2,
+          'm': -3, '\u00b5': -6, '\u03bc': -6, 'u': -6, 'n': -9, 'p': -12, 'f': -15, 'a': -18, 'z': -21, 'y': -24, 'r': -27, 'q': -30}
+# 2022 年の 4 つ（Q R r q）は、2 文字の記号（RT, qt, RC …）と紛れない単位にだけ付ける
+_NEW_PREFIX_ON = frozenset(('m', 'g', 's', 'J', 'W', 'Hz', 'Pa', 'eV', 'mol'))
 _J, _PA = dict(kg=1, m=2, s=-2), dict(kg=1, m=-1, s=-2)
 # (記号, SI 組立値に対する倍率, 基本単位の指数, 接頭辞を付けられるか)。倍率はすべて厳密な定義値
 TABLE = [
@@ -333,6 +473,8 @@ TABLE = [
     ('ohm', 1, dict(kg=1, m=2, s=-3, A=-2), 1), ('S', 1, dict(kg=-1, m=-2, s=3, A=2), 1),
     ('Wb', 1, dict(kg=1, m=2, s=-2, A=-1), 1), ('T', 1, dict(kg=1, s=-2, A=-1), 1),
     ('H', 1, dict(kg=1, m=2, s=-2, A=-2), 1), ('Hz', 1, dict(s=-1), 1), ('rad', 1, {}, 1), ('sr', 1, {}, 1),
+    ('lm', 1, dict(cd=1), 1), ('lx', 1, dict(cd=1, m=-2), 1), ('Bq', 1, dict(s=-1), 1), ('Gy', 1, dict(m=2, s=-2), 1),
+    ('Sv', 1, dict(m=2, s=-2), 1), ('kat', 1, dict(mol=1, s=-1), 1),   # ここまでで SI の固有名の組立単位 22 個（°C は AFFINE）
     ('L', F(1, 1000), dict(m=3), 1), ('t', 1000, dict(kg=1), 1), ('eV', F('1.602176634e-19'), _J, 1),
     ('cal', F('4.184'), _J, 1), ('Wh', 3600, _J, 1), ('bar', 100000, _PA, 1), ('atm', 101325, _PA, 0),
     ('Torr', F(101325, 760), _PA, 0), ('mmHg', F('133.322387415'), _PA, 0), ('pct', F(1, 100), {}, 0),
@@ -343,6 +485,15 @@ TABLE = [
     # SSIS・FFSS の名前に出る単位（--survey で数えた）。yr はユリウス年（両方とも 365.25 d で計算している）
     ('angstrom', F(1, 10 ** 10), dict(m=1), 0), ('M', 1000, dict(mol=1, m=-3), 1), ('Eq', 1, dict(mol=1), 1),
     ('yr', 31557600, dict(s=1), 0),
+    # よく書かれる SI 以外の単位（定義値が 1 つに決まるものだけ。gal や hp のように国で違うものは _UNSETTLED）
+    ('ha', 10000, dict(m=2), 0), ('acre', F('4046.8564224'), dict(m=2), 0), ('mph', F('0.44704'), dict(m=1, s=-1), 0),
+    ('au', 149597870700, dict(m=1), 0), ('ly', 9460730472580800, dict(m=1), 0), ('nmi', 1852, dict(m=1), 0),
+    ('kn', F(1852, 3600), dict(m=1, s=-1), 0), ('cc', F(1, 10 ** 6), dict(m=3), 0), ('oz', F('0.45359237') / 16, dict(kg=1), 0),
+    ('kgf', F('9.80665'), dict(kg=1, m=1, s=-2), 0), ('lbf', F('0.45359237') * F('9.80665'), dict(kg=1, m=1, s=-2), 0),
+    ('dyn', F(1, 10 ** 5), dict(kg=1, m=1, s=-2), 0), ('psi', F('0.45359237') * F('9.80665') / F('0.0254') ** 2, _PA, 0),
+    ('erg', F(1, 10 ** 7), _J, 0), ('VA', 1, dict(kg=1, m=2, s=-3), 1), ('Ah', 3600, dict(A=1, s=1), 1),
+    ('cP', F(1, 1000), dict(kg=1, m=-1, s=-1), 0), ('cSt', F(1, 10 ** 6), dict(m=2, s=-1), 0), ('Ci', 37 * 10 ** 9, dict(s=-1), 1),
+    ('permil', F(1, 1000), {}, 0), ('ppb', F(1, 10 ** 9), {}, 0),
 ]
 # SI 2019 の定義値（厳密）。名前は単位と衝突しないよう添字つき。R_gas と F_Far は定義値の積で、これも厳密
 CONSTS = [
@@ -351,8 +502,25 @@ CONSTS = [
     ('q_e', F('1.602176634e-19'), dict(A=1, s=1)), ('g_n', F('9.80665'), dict(m=1, s=-2)),
     ('T_0', F('273.15'), dict(K=1)),                              # 0 °C の定義（温度の値。差ではない）
 ]
-SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi'}
+SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi', 'ℓ': 'L'}
 AFFINE = ('degC', '°C', '℃', 'degF', '°F', '℉')
+_ZERO = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}   # 目盛 1 つの K と、絶対零度までの目盛の数
+# 式の中でだけ単位として読む語（文の中の語を単位と見なさないよう、is_unit では使わない）
+_SPOKEN = {word: symbol for symbol, *words in map(str.split, '''m meter metre メートル|g gram グラム|s second sec 秒|A ampere amp アンペア|K kelvin ケルビン
+|mol mole モル|cd candela カンデラ|N newton ニュートン|Pa pascal パスカル|J joule ジュール|W watt ワット|C coulomb クーロン|V volt ボルト|F farad ファラド
+|ohm オーム|S siemens ジーメンス|T tesla テスラ|Wb weber ウェーバ|H henry ヘンリー|Hz hertz ヘルツ|L liter litre リットル|rad radian ラジアン|deg degree
+|min minute 分|h hour hr 時間|d day 日|in inch インチ|ft foot feet フィート|mi mile マイル|lb pound ポンド|pct percent パーセント'''.split('|')) for word in words}
+_SPOKEN_PREFIX = dict(kilo='k', キロ='k', milli='m', ミリ='m', centi='c', センチ='c', micro='u', マイクロ='u', nano='n', ナノ='n', mega='M', メガ='M',
+                      giga='G', ギガ='G', hecto='h', ヘクト='h', deci='d', デシ='d', pico='p', ピコ='p')
+# 量の記号（イタリックで書く側）→ 意味と、その SI 単位。単位の記号と綴りが同じもの（m, V, T …）は単位として読むので載せない
+_SYMBOLS = dict(I=('電流', 'A'), R=('電気抵抗', 'ohm'), Q=('電気量・熱量', 'C'), U=('電圧・内部エネルギー', 'V'), E=('エネルギー', 'J'), P=('圧力・仕事率', 'Pa'),
+                n=('物質量', 'mol'), v=('速さ', 'm/s'), r=('半径', 'm'), x=('位置', 'm'), f=('振動数', 'Hz'), q=('電荷', 'C'), c=('濃度', 'mol/L'),
+                I_v=('光度', 'cd'), ρ=('密度', 'kg/m^3'), λ=('波長', 'm'), ω=('角速度', 'rad/s'), η=('粘度', 'Pa*s'))
+# 値が 1 つに決まらない単位: 理由と、書き直し方
+_UNSETTLED = dict(gal=('米ガロンと英ガロンで値が違う', '3.785411784 L', '4.54609 L'), hp=('英馬力と仏馬力で値が違う', '550 ft*lbf/s', '75 kgf*m/s'),
+                  BTU=('定義がいくつもある', '1055.05585262 J'), Da=('測定値で、誤差がある',), u=('測定値で、誤差がある',), amu=('測定値で、誤差がある',),
+                  dB=('比の対数で、何の比かで値が変わる（10*log10(…) と書く）',), Np=('比の対数（ln(…) と書く）',), log=('底が決まらない（log10・ln・log2 と書く）',),
+                  rpm=('回転数（1/min）か角速度（2*pi rad/min）か決まらない', '1/min', '2*pi rad/min'))
 ALIAS_ORDER = ('J', 'N', 'Pa', 'W', 'C', 'V', 'F', 'ohm', 'S', 'Wb', 'T', 'H', 'Hz')   # 次元の呼び名（同じ次元は先勝ち）
 SUP = str.maketrans('0123456789-', '⁰¹²³⁴⁵⁶⁷⁸⁹⁻')
 
@@ -364,6 +532,8 @@ def sup(n):
 def shown_unit(label):
     """📐 A unit as people read it: ``kg/m^3`` → ``kg/m³``, ``s^-2`` → ``s⁻²``. Only whole-number powers change, and the
     result is still a unit this module reads back; the machine record keeps the unit as written."""
+    label = {'pct': '%', 'permil': '‰', 'deg': '°', 'angstrom': 'Å'}.get(label, label).replace('*', '·')
+    label = re.sub(r'\bdeg([CF])\b', r'°\1', re.sub(r'(?<![^\W\d_])([a-zA-Zµμ]?)ohm\b', r'\1Ω', label))
     return re.sub(r'\^(-?\d+)(?!\.?\d)', lambda m: sup(m.group(1)), label)
 
 
@@ -381,6 +551,7 @@ class Reg:
         s.t['F_Far'] = (s.t['N_A'][0] * s.t['q_e'][0], False)
         s.t['pi'] = (_pi(), False)                          # 無理数なので誤差球。deg = π/180 rad も同じ球に載る
         s.t['deg'] = (s.t['pi'][0] / 180, False)
+        s.t['arcmin'], s.t['arcsec'] = (s.t['deg'][0] / 60, False), (s.t['deg'][0] / 3600, False)
         s.alias = {}
         for sym in ALIAS_ORDER:
             s.alias.setdefault(s.t[sym][0].d, sym)
@@ -419,12 +590,56 @@ class Reg:
         if name in s.t:
             return s.t[name][0]
         for n in (2, 1):                                   # 'da' を 'd' より先に見る
-            p, rest = name[:n], name[n:]
-            if p in PREFIX and rest in s.t and s.t[rest][1]:
-                return Q(PREFIX[p]) * s.t[rest][0]
+            p, rest = name[:n], SYN.get(name[n:], name[n:])    # ml, kΩ
+            if p in PREFIX and rest in s.t and s.t[rest][1] and (abs(PREFIX[p]) < 27 or rest in _NEW_PREFIX_ON):
+                return Q(F(10) ** PREFIX[p]) * s.t[rest][0]
         if name in AFFINE:
-            raise UnitError('%s は原点がずれる単位（倍率だけでは換算できない）。差は K で書く' % name)
-        raise UnitError('未知の単位: %s' % name)
+            raise UnitError('%s は原点がずれる単位（倍率だけでは換算できない）。差は K で書く' % name, name, ('K',))
+        if name in _SYMBOLS:
+            raise UnitError('%s は量の記号（%s）。値を先に決める: %s = 1 %s; …' % (name, _SYMBOLS[name][0], name, _SYMBOLS[name][1]), name, (_SYMBOLS[name][1],))
+        if name in _UNSETTLED:
+            raise UnitError('%s は%s' % (name, _UNSETTLED[name][0]), name, _UNSETTLED[name][1:])
+        raise UnitError('未知の単位: %s' % name, name)
+
+    def read(s, name):
+        """式の中の名前を単位にする: 記号（unit）のほか、m2・cm3・s2 のような冪つきの綴りと、語（kilogram、ミリリットル、分）。"""
+        try:
+            return s.unit(name)
+        except UnitError:
+            powered = re.fullmatch(r'(\w*[ms])([2-4])', name)
+            spoken = s.spoken(name)
+            try:
+                if powered and s.unit(powered[1]).d in (s.dim(m=1), s.dim(s=1)):
+                    return s.unit(powered[1]) ** int(powered[2])
+                if spoken:
+                    return s.unit(spoken)
+            except UnitError:
+                pass
+            raise
+
+    def spoken(s, name):
+        """語で書いた単位の記号（kilograms → kg、ミリリットル → mL）。なければ ''。"""
+        word = name.lower()
+        for word in (word, word[:-1] if len(word) > 3 and word.endswith('s') else word):
+            if word in _SPOKEN:
+                return _SPOKEN[word]
+            for head, prefix in _SPOKEN_PREFIX.items():
+                rest = _SPOKEN.get(word.removeprefix(head)) if word.startswith(head) else None
+                if rest and s.t[rest][1]:
+                    return prefix + rest
+        return ''
+
+    def near(s, name):
+        """読めなかった綴りに近い書き方（3 つまで）: 大文字小文字の違い → 続けて書いた積 → 1、2 文字の打ち間違い。"""
+        known = [x for x in s.t if x not in ('R_gas', 'F_Far', 'pi') and x not in {c for c, *_ in CONSTS}]
+        known += [p + x for x in known if s.t[x][1] for p in PREFIX if len(p + x) > 1 and abs(PREFIX[p]) < 27 and p not in ('\u00b5', '\u03bc')]
+        known = [x for x in dict.fromkeys(known) if x != name]
+        halves = [(name[:i], name[i:]) for i in range(1, len(name))]
+        twice = [q + rest[len(p):] for p2, rest in halves for p in PREFIX for q in PREFIX                    # kkg → Mg（接頭語は 1 つだけ）
+                 if p2 in PREFIX and rest.startswith(p) and rest[len(p):] in s.t and s.t[rest[len(p):]][1] and PREFIX[q] == PREFIX[p2] + PREFIX[p]]
+        sure = twice + [x for x in known if x.lower() == name.lower()] + ['%s*%s' % h for h in halves if len(name) < 7 and h[0] in known and h[1] in known]
+        close = sorted(difflib.get_close_matches(name, known, 9, 0.6), key=lambda x: (x not in s.t, abs(len(x) - len(name))))
+        return tuple(dict.fromkeys(sure or close[:2]))[:3]
 
     def dim_str(s, d):
         parts = [s.names[i] + (sup(e) if e != 1 else '') for i, e in enumerate(d_unpack(d)) if e and i < len(s.names)]
@@ -432,8 +647,8 @@ class Reg:
 
 
 # 換算の表には載せない（次元を決めない）が、数のあとに単位として書く語。病院・介護・算数の式に出る数え方と、割合・角度の記号
-COUNTED = frozenset(('円', '人', '歳', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Bq', 'Osm', 'mOsm'))
-_WORDS = frozenset(('in', 'as', 'am', 'at', 'pm', 'pH', 'pi'))   # 単位としても読めるが、文ではまず英語の語・pH・円周率
+COUNTED = frozenset(('円', '人', '歳', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Osm', 'mOsm'))
+_WORDS = frozenset(('in', 'as', 'am', 'at', 'pm', 'pH', 'pi', 'cc', 'au', 'ha', 'kn', 'ly', 'VA', 'Ah'))   # 単位としても読めるが、文ではまず英語の語・略語・円周率
 
 
 @functools.lru_cache(maxsize=None)
@@ -494,7 +709,7 @@ def si_base(label, number=None, kind=None, sig=5):
     if not is_unit(label) and len(chosen) != 1:
         return None
     spelled = chosen[0] if len(chosen) == 1 else re.sub(r'\^[-−]', '^-', label.replace('⋅', '·'))
-    affine = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}.get(
+    affine = _ZERO.get(
         {'°C': 'degC', '℃': 'degC', '°F': 'degF', '℉': 'degF'}.get(spelled, spelled))
     atoms = {x[1] for x in (re.fullmatch(r'(?:\d+(?:\.\d+)?)?([^\d⁰¹²³⁴-⁹⁻^]*).*', part) for part in
                             re.split(r'[/·*]', re.sub(r'[()]', '', label.replace('⋅', '·')))) if x and x[1]}   # 書かれた綴りの側（選んだ意味の側ではない）
@@ -528,22 +743,41 @@ def si_base(label, number=None, kind=None, sig=5):
 
 
 # ---- 構文 ------------------------------------------------------------------------------------------------
-_TOK = re.compile(r'\s*(?:(?P<n>\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?P<i>[^\W\d][\w°]*)'
+_TOK = re.compile(r'\s*(?:(?P<n>\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?P<i>[^\W\d]\w*)'
                   r'|(?P<o>->|//|==|[-+*/^%(),=]))')
 _SUPD = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹', '0123456789')
-FUNCS = {'sqrt': F(1, 2), 'cbrt': F(1, 3)}
+_MARKS = str.maketrans({**dict.fromkeys('−‐‑‒–—➖', '-'), **dict.fromkeys('÷➗∕⁄', '/'), **dict.fromkeys('→⇒➡➔', '->'), **dict.fromkeys('{[', '('),
+                        **dict.fromkeys('}]', ')'), '➕': '+', '🟰': '=', '\ufe0e': None, '\ufe0f': None, '℃': '°C', '℉': '°F'})
+_TIMES = '×✕✖⨯'
+_NUM = r'\d+(?:\.\d+)?(?:[eE][+-]?\d+)?'
+
+
+def plain(text):
+    """✍️ 同じ意味の書き方を 1 つにそろえる（計算はしない）。全角と ㎏・㎡・㎖、× ✖️ ・ ∙ と ÷ ➗、− – ➖、上付きの指数、** と ^{…} と [ ]、
+    1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2。"""
+    text = ''.join(unicodedata.normalize('NFKC', ch) if '！' <= ch <= 'ﾟ' or '㌀' <= ch <= '㏿' or ch == '\u212a' else ch for ch in text).translate(_MARKS)
+    text = re.sub('([⁻⁺]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)', lambda m: '^' + ('-' if m[1] == '⁻' else '') + m[2].translate(_SUPD), text).replace('**', '^')
+    text = re.sub(r'(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])', lambda m: m[0].replace(',', ''), text)
+    text = re.sub(r'\^\s*\(\s*([-+]?\d+)\s*\)', r'^\1', re.sub(r'(?<=[^\W\d_])\.(?=[^\W\d_])', '*', text))
+    text = re.sub(r'(?<![\w.^])(?<!\^[-+])(\d+(?:\.\d+)?)\s*[xX%s]\s*10\s*\^\s*(?:\(\s*([-+]?\d+)\s*\)|([-+]?\d+))(?![\d.]|\s*\^)' % _TIMES,
+                  lambda m: '%se%s' % (m[1], m[2] or m[3]), text)
+    if not re.search(r'(?<!\w)[xX]\s*=', text):            # x という名前の値を決めていなければ、間の x は掛け算
+        text = re.sub(r'(?<=[\w)])\s+[xX]\s+(?=[\w(])|(?<=\d)[xX](?=\d)', '*', text)
+    text = re.sub('[%s·⋅•∙・∗]' % _TIMES, '*', text)
+    text = re.sub(r'(?<=\d)%(?=\s*(?:$|[-+*/),;=]))|%(?=\s*(?:$|[*/),;=]|->))', ' pct', text).replace('‰', ' permil')
+    text = re.sub(r'°\s*([CF])(?!\w)', r' deg\1', text).replace('°', ' deg ').replace('′', ' arcmin').replace('″', ' arcsec')
+    return re.sub(r'√\s*(%s)' % _NUM, r'sqrt(\1)', text).replace('√', 'sqrt')
 
 
 def tokenize(text):
     if len(text) > MAX_EXPR_CHARS:
         raise ParseError("式が長すぎる")
+    text = plain(text)
     depth = 0
     for ch in text:
         depth += (ch == "(") - (ch == ")")
         if depth > MAX_NESTING:
             raise ParseError("括弧が深すぎる")
-    text = text.translate({ord('×'): '*', ord('·'): '*', ord('⋅'): '*', ord('÷'): '/', ord('−'): '-', ord('→'): '->'})
-    text = re.sub('(⁻?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)', lambda m: '^' + ('-' if m.group(1) else '') + m.group(2).translate(_SUPD), text)
     out, pos = [], 0
     while text[pos:].strip():
         m = _TOK.match(text, pos)
@@ -576,7 +810,7 @@ class Parser:
         if s.peek()[1] in ('=', '=='):
             s.take()
             x = Eq(x, s.expr())
-        elif s.peek()[1] in ('->', 'to'):
+        elif s.peek()[1] in ('->', 'to') or s.peek()[1] == 'in' and s.peek(1)[0] == 'i':   # 5 kg in g（inch は前の数と一緒に読み終えている）
             s.take()
             a = s.i
             if s.peek()[0] != 'i':
@@ -599,7 +833,10 @@ class Parser:
         x = s.factor()
         while s.peek()[1] in ('*', '/', '//', '%'):
             op = s.take()[1]
-            y = s.factor()
+            bare = op != '*' and s.peek()[0] == 'i' and s.peek()[1] not in FUNCS
+            y = s.unit_term() if bare else s.factor()       # 1/mol*K も J/mol*K と同じく左から順に (1/mol)·K
+            if bare and s.touching():
+                raise s.unclear()
             x = x * y if op == '*' else x / y if op == '/' else x // y if op == '//' else x % y
         return x
 
@@ -611,7 +848,7 @@ class Parser:
         x = s.atom()
         if s.peek()[1] == '^':
             s.take()
-            x = x ** s.exponent()
+            x = s.then_unit(x ** s.exponent())              # 10^3 m
         return x
 
     def exponent(s):
@@ -649,7 +886,7 @@ class Parser:
                 s.take()
                 x = s.expr()
                 s.want(')')
-                return s.then_unit(x ** FUNCS[v])
+                return s.then_unit(FUNCS[v](x))
             return s.unit_chain()
         if v == '(':
             s.take()
@@ -660,19 +897,43 @@ class Parser:
 
     def then_unit(s, x):
         """無次元の値（数・括弧・関数の結果）の直後に単位名が続けば、その単位を掛ける。"""
-        if x.d == DIM0 and s.peek()[0] == 'i' and s.peek()[1] != 'to':
+        if x.d == DIM0 and (s.peek()[0] == 'i' and s.peek()[1] != 'to' or s.touching()):
             return x * s.unit_chain()
         return x
 
+    def touching(s):
+        """次が、記号なしで続く単位（J K⁻¹ mol⁻¹、5 (m/s)）か。SI の書き方では空白も積。"""
+        k, v = s.peek()
+        if v == '(':
+            k, v = s.peek(1)
+        return k == 'i' and v not in FUNCS and v not in ('to', 'in')
+
+    def unclear(s):
+        return ParseError('割り算のあとの空白は、どこまでが分母か決まらない。J/(mol*K) か J/mol*K と書く')
+
     def unit_chain(s):
         """単位名 [^冪] (* | /) 単位名 ...。演算子の次が単位名（または単位名で始まる括弧）のときだけ続く。
+        空白だけで続けても積（J K^-1 mol^-1）。ただし割り算のあとの空白（J/mol K）は 2 通りに読めるので断る。
         '10 m / 2 s' や '10 m / (2 s)' は数で始まるので 10 m と 2 s に分かれ、'J/(mol*K)' は 1 つの単位になる。"""
-        u = s.unit_term()
-        while s.peek()[1] in ('*', '/') and s.unit_next():
-            op = s.take()[1]
-            v = s.unit_term()
-            u = u * v if op == '*' else u / v
-        return u
+        u, divided = s.unit_term(), False
+        while True:
+            if s.peek()[1] in ('*', '/') and s.unit_next():
+                at, op = s.i, s.take()[1]
+                try:
+                    v = s.unit_term()
+                except ParseError:
+                    if s.t[at + 1][1] != '(':
+                        raise
+                    s.i = at                                 # kJ/mol / (R_gas * 298 K): 括弧の中が単位だけでなければ、式の割り算に任せる
+                    return u
+                u = u * v if op == '*' else u / v
+                divided = divided or op == '/'
+            elif not s.touching():
+                return u
+            elif divided:
+                raise s.unclear()
+            else:
+                u = u * s.unit_term()
 
     def unit_next(s):
         k, v = s.peek(1)
@@ -686,7 +947,9 @@ class Parser:
             u = s.unit_chain()
             s.want(')')
         elif k == 'i':
-            u = s.reg.unit(v)
+            if v == 'in' and s.peek()[0] == 'i' and s.peek()[1] not in ('in', 'to'):
+                raise ParseError('in はインチ。換算は -> か to で書く')
+            u = s.reg.read(v)
         else:
             raise ParseError('単位名が必要')
         if s.peek()[1] == '^':
@@ -695,16 +958,95 @@ class Parser:
         return u
 
 
+_LET = re.compile(r'\s*([^\W\d]\w*)\s*=(?!=)(.*)', re.S)
+_TEMP = re.compile(r'(?<![\w.])(%s)\s*(deg[CF])(?!\w)' % _NUM)
+
+
+def _kelvin(text):
+    """🌡 25 °C を 298.15 K（絶対温度）に書き直す。原点がずれる目盛なので、式の中で使えるのは
+    「T」「T ± 差」「T − T」だけ（足し合わせた °C や、係数を掛けた °C は値が決まらない）。"""
+    sides = re.split(r'(->|=)', text)
+    for i, side in enumerate(sides):
+        found = list(_TEMP.finditer(side))
+        if not found:
+            continue
+        lone = re.fullmatch(r'\s*[-+]?\s*', side[:found[0].start()])
+        gap = side[found[0].end():]
+        if not lone or not re.match(r'\s*(?:$|[-+]|to\b|in\b)', gap) or len(found) > 1 and (
+                len(found) > 2 or not re.fullmatch(r'\s*-\s*', side[found[0].end():found[1].start()]) or side[found[1].end():].strip()):
+            raise UnitError('°C・°F は 0 の位置がずれる目盛。式の中では K で書く', found[-1][2])
+        if len(found) > 1 and re.match(r'\s*deg[CF]\s*$', ''.join(sides[i + 2:i + 3])):
+            raise CalcError('温度の差は K で書く（°C にすると 273.15 ずれる）')
+        minus = '-' in side[:found[0].start()]
+
+        def absolute(m):
+            size, zero = _ZERO[m[2]]
+            value = (F(m[1]) * (-1 if minus and m.start() == found[0].start() else 1) + zero) * size
+            if value < 0:
+                raise DomainError('絶対零度より低い温度')
+            return '(%s) K' % value
+        sides[i] = _TEMP.sub(absolute, side)[len(lone[0]):]        # 先頭の符号は絶対温度に数えた
+    return ''.join(sides)
+
+
 def evaluate(text, reg):
-    """式を評価する。戻り値は (量, 目標の単位 Q か None, 目標の表記)。"""
+    """式を評価する。戻り値は (量, 目標の単位 Q か None, 目標の表記)。
+
+    I = 2 A; R = 3 ohm; I*R -> V のように ; で区切ると、前の行で決めた名前を後ろで使える。最後が「まだない名前 = 式」ならその値。
+    単位や定数と同じ綴り（m, V, T, c_0 …）は値の名前にできない。reg は書き換えない。"""
+    if len(text) > MAX_EXPR_CHARS:
+        raise ParseError("式が長すぎる")
     try:
-        return Parser(text, reg).stmt()
+        *lets, last = re.split(r'[;；\n]', text.rstrip(';； \n'))
+        if lets:
+            reg = copy.copy(reg)
+            reg.t = dict(reg.t)
+        names = set()
+        for line in lets:
+            let = _LET.fullmatch(plain(line))
+            if not let:
+                raise ParseError('; の前は 名前 = 式 で書く: %s' % line.strip())
+            x, tgt, _ = _one(let[2], reg)
+            if isinstance(x, Eq):
+                raise ParseError('; の前は 名前 = 式 で書く: %s' % line.strip())
+            if tgt is not None and x.d != tgt.d:
+                raise CalcError('🧭 %s: %s ≠ %s' % (let[1], reg.dim_str(x.d), reg.dim_str(tgt.d)))
+            try:
+                reg.unit(let[1])
+            except UnitError:
+                reg.t[let[1]] = (x, False)
+                names.add(let[1])
+                continue
+            raise CalcError('%s は単位か定数の名前、または決めたばかりの名前なので、値の名前にできない（%s_1 のように書く）' % (let[1], let[1]))
+        let = _LET.fullmatch(plain(last))
+        if let and lets and let[1] not in names:             # V = I*R: 値を決めた式の最後では、左辺は答えの名前（電圧 V であって 1 V ではない）
+            last = let[2]
+        elif let:
+            try:
+                reg.read(let[1])
+            except UnitError:
+                last = let[2]
+        return _one(last, reg)
     except DimError as e:
         raise CalcError('🧭 %s ≠ %s  (%s)' % (reg.dim_str(e.a), reg.dim_str(e.b), e.op)) from None
     except ZeroDivisionError as e:
         raise CalcError(str(e)) from None
     except RecursionError:
         raise ParseError("式の入れ子が深すぎる") from None
+
+
+def _one(text, reg):
+    """; のない式 1 つ。-> °C・°F は、K での値から 0 °C・0 °F の分を引いて返す（run が内部の値に戻す）。"""
+    text = _kelvin(plain(text))
+    scale = re.search(r'(?:->|\bto\b|\bin\b)\s*(deg[CF])\s*$', text)
+    if not scale:
+        return Parser(text, reg).stmt()
+    size, zero = _ZERO[scale[1]]
+    x, _, _ = Parser(text[:scale.start()], reg).stmt()
+    kelvin = reg.unit('K')
+    if isinstance(x, Eq) or x.d != kelvin.d:
+        raise CalcError('🧭 出力の次元が合わない: 結果 %s ≠ 単位 K' % ('等式' if isinstance(x, Eq) else reg.dim_str(x.d)))
+    return x - Q(zero * size, Z, kelvin.d), Q(size, Z, kelvin.d), scale[1]
 
 
 # ---- 出力 ------------------------------------------------------------------------------------------------
@@ -795,7 +1137,9 @@ def render(x, label, sig, steps):
             shown, text = F(0), '0'
         else:
             sg = -1 if x.m < 0 else 1
-            q, s, _ = _cut(abs(x.m), n_ok)
+            q, s, frac = _cut(abs(x.m), n_ok)
+            q += frac * 2 >= 1                                # 範囲の中心は四捨五入（sin 30° は 0.4999… でなく 0.5000…）
+            q, s = (q // 10, s - 1) if q == 10 ** n_ok else (q, s)
             shown, text = sg * q * F(10) ** -s, ('-' if sg < 0 else '') + _fmt(q, s, False)
         lo, hi = x.m - x.r - shown, x.m + x.r - shown
         lines.append('≈ %s %s' % (text, label))
@@ -831,28 +1175,131 @@ def _run_eq(e, text, reg, sig, steps):
     return lines, rec
 
 
-def run(text, reg, sig=15, steps=False):
-    """1 つの式を計算して (行, 辞書) を返す。入力の誤りは CalcError。"""
+def _written_unit(text, reg):
+    """数と単位だけの入力（22.4 L×mol^-1）なら、書かれた単位の表記（L*mol^-1）。計算のある式・定数・°C なら ''。"""
+    if re.search(r'[;；\n]', text):
+        return ''
+    toks = tokenize(text)
+    toks = toks[1:] if toks and toks[0][1] in ('-', '+') else toks
+    if len(toks) < 2 or toks[0][0] != 'n' or toks[1][0] != 'i' and toks[1][1] != '(':
+        return ''
+    label, before = '', ('o', '(')
+    for i, (kind, word) in enumerate(toks[1:], 1):
+        if kind == 'n' and before[1] not in ('^', '-') or word in ('-', '+') and before[1] != '^' or word in ('%', '//', '=', '==', ',', '->', 'to'):
+            return ''
+        if kind == 'i':
+            word = reg.spoken(word) or word
+            word = re.sub(r'^(.*[ms])([2-4])$', r'\1^\2', word)
+            if word in FUNCS or word in ('R_gas', 'F_Far', 'pi') or any(word == name for name, *_ in CONSTS):
+                return ''
+        if (kind == 'i' or word == '(') and (before[0] != 'o' or before[1] == ')'):
+            label += '*'
+        label, before = label + word, (kind, word)
+    return re.sub(r'^\(([^()]*)\)$', r'\1', label)
+
+
+def _scientific(v):
+    """厳密な値を (印, 係数×10ⁿ) で書く。有限の小数で書けない値（10/3）と 60 桁を超える値は ≈ で 15 桁（厳密な分数は si の mid）。"""
+    if not v:
+        return '=', '0'
+    d, places = v.denominator, 0
+    while d % 10 in (0, 2, 4, 5, 6, 8) and places <= 60:
+        places, d = places + 1, d // math.gcd(d, 10)
+    exact = d == 1
+    q, s, rest = _cut(abs(v), max(1, _e10(abs(v)) + 1 + places) if exact and _e10(abs(v)) + places < 60 else 15)
+    text, power = str(q).rstrip('0'), len(str(q)) - 1 - s
+    shown = _fmt(q, s, True) if -4 <= power < 6 else text[0] + ('.' + text[1:] if len(text) > 1 else '') + '×10' + sup(power)
+    return '≈' if rest else '=', ('-' if v < 0 else '') + shown
+
+
+def prefix_choices(label, reg):
+    """🔁 単位の表記を、そのままの文字と {name, choices} に分ける。choices は同じ単位に付けられる接頭語つきの綴り（大きい順）。
+    表示の単位を替えるための一覧で、替えても値は内部の量から計算し直す（answer の unit に渡す）。"""
+    label, out, pos = shown_unit(label), [], 0
+    for m in re.finditer(r'(?<!°)[^\W\d⁰¹²³⁴-⁹]+', label):      # °C の C はクーロンではない
+        name, root = SYN.get(m[0], m[0]), None
+        if name in reg.t:                                       # ft（フィート）を f+t と読まない
+            root = name if reg.t[name][1] else None
+        else:
+            tails = ((name[:i], SYN.get(name[i:], name[i:])) for i in (2, 1))
+            root, name = next(((tail, head + tail) for head, tail in tails if head in PREFIX and tail in _prefixable(reg)), (None, name))
+        choices = []
+        if root:
+            for p, e in [('', 0), *PREFIX.items()]:
+                if p in ('u', '\u03bc'):
+                    continue                                    # µ は 1 つにそろえる
+                try:
+                    same = reg.unit(p + root)
+                except UnitError:
+                    continue
+                if same.d == reg.unit(root).d and same.m == F(10) ** e * reg.unit(root).m:   # f+t の綴りはフィートなので出さない
+                    choices.append((e, p + root))
+            name = '\u00b5' + root if name in ('u' + root, '\u03bc' + root) and name != root else name
+        if m.start() > pos:
+            out.append(label[pos:m.start()])
+        out.append({'name': shown_unit(name), 'choices': [shown_unit(c) for _, c in sorted(choices, reverse=True)]} if len(choices) > 1 else m[0])
+        pos = m.end()
+    return out + ([label[pos:]] if label[pos:] else [])
+
+
+def _prefixable(reg):
+    return {name for name, (_, pre) in reg.t.items() if pre}
+
+
+def run(text, reg, sig=15, steps=False, unit=None):
+    """1 つの式を計算して (行, 辞書) を返す。入力の誤りは CalcError。
+
+    内部の値（x: SI 基本単位での厳密な量）と、見せる値（x ÷ 見せる単位）を分ける。unit は見せる単位だけを替えるもので、
+    式の -> より優先し、毎回 x から割り直す。だから kg → g → mg → kg と何度替えても元の値に戻る。
+    見せる単位は、unit → 式の -> → 入力が数と単位だけならその単位 → 固有名の単位（J, W …）→ SI 基本単位の形、の順に決まる。"""
     x, tgt, label = evaluate(text, reg)
     if isinstance(x, Eq):
         return _run_eq(x, text, reg, sig, steps)
-    if tgt is not None:
+    if tgt is not None and x.d != tgt.d:
+        raise CalcError('🧭 出力の次元が合わない: 結果 %s ≠ 単位 %s' % (reg.dim_str(x.d), reg.dim_str(tgt.d)))
+    inside = x + Q(_ZERO[label][1] * _ZERO[label][0], Z, x.d) if label in _ZERO else x        # °C の表示でも、内部は K
+    asked = unit if unit is not None else _written_unit(text, reg) if tgt is None else None
+    if asked:
+        asked = plain(asked).strip()
+        size, zero = _ZERO.get(asked, (None, 0))
+        tgt, label = Q(size, Z, reg.unit('K').d) if size else evaluate(asked, reg)[0], asked
+        x = inside - Q(zero * size, Z, tgt.d) if size and inside.d == tgt.d else inside
         if x.d != tgt.d:
             raise CalcError('🧭 出力の次元が合わない: 結果 %s ≠ 単位 %s' % (reg.dim_str(x.d), reg.dim_str(tgt.d)))
+    dstr = reg.dim_str(x.d)
+    if tgt is not None:
         v = x / tgt
-        dstr = reg.dim_str(x.d)
     else:
-        v, dstr = Q(x.m, x.r, DIM0, x.n), reg.dim_str(x.d)
+        v = Q(x.m, x.r, DIM0, x.n)
         label = reg.alias.get(x.d) or ('' if x.d == DIM0 else dstr)
     lines, rec = render(v, label, sig, steps)
     free = x.d == DIM0
+    mark, text_ = _scientific(inside.m)
+    si = {'mid': _fs(inside.m), 'rad': _fs(inside.r), 'unit': '' if free else dstr, 'text': '%s %s' % ('≈' if inside.r else mark, text_)}
+    plain_si = tgt is None and label == dstr or tgt is not None and tgt.m == 1 and set(re.findall(r'[^\W\d⁰¹²³⁴-⁹]+', label)) <= set(BASE)
+    if not free and not plain_si:
+        lines.append('🔒 %s %s' % (si['text'], dstr))
     lines.append('🧭 %s ✅' % dstr + ('（単位なし）' if free else ''))
     if steps:
         lines.extend('🪜 ' + n for n in x.n)
-    rec.update(ok=True, expr=text, dim=dstr, dimensionless=free)
+    rec.update(ok=True, expr=text, dim=dstr, dimensionless=free, si=si, parts=prefix_choices(label, reg))
     if rec['exact'] and F(rec['mid']) != v.m:
         raise AssertionError('内部の不変条件: mid が値と一致しない')
     return lines, rec
+
+
+_ENGLISH = {'c_0': 'speed of light', 'h_P': 'Planck constant', 'k_B': 'Boltzmann constant', 'N_A': 'Avogadro constant', 'q_e': 'elementary charge',
+            'g_n': 'standard gravity', 'T_0': '273.15 K', 'R_gas': 'molar gas constant', 'F_Far': 'Faraday constant', 'pct': 'percent',
+            'degC': 'degrees Celsius', 'degF': 'degrees Fahrenheit', 'Eq': 'mol', 'ohm': 'ohms', '->': 'to'}
+
+
+def in_english(text):
+    """🌐 同じ式を、unitcalc の記号を知らない計算サービスに渡せる英語の綴りで書いた文字（R_gas → molar gas constant、-> → to）。"""
+    words = []
+    for kind, word in tokenize(text.replace(';', ' , ').replace('；', ' , ')):
+        words.append(_ENGLISH.get(word, word))
+    text = re.sub(r'\s*\^\s*(-?)\s*', r'^\1', ' '.join(words))
+    return re.sub(r'\(\s+', '(', re.sub(r'\s+([),])', r'\1', text))
 
 
 # ---- 名前の単位 ------------------------------------------------------------------------------------------
@@ -1363,11 +1810,13 @@ def _name_line(name, reg):
     return ['🏷 %s → %s  🧭 %s' % (name, hit[0], dim or '表にない単位')], rec
 
 
-def answer(text, digits=15, steps=False):
+def answer(text, digits=15, steps=False, unit=None):
     """1 つの入力に答える。ブラウザ（Pyodide）や Node から、main を通さず関数名で呼ぶための入口。
 
     末尾に単位のある名前（length_m）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
-    例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。"""
+    例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。
+    unit は見せる単位だけを替える（'mg/mL' など。parts の綴りをつないだ文字）。内部の値は 'si'（SI 基本単位での厳密な値）。
+    誤りには 'try'（書き直した式。どれも計算できることを確かめたもの）、どちらにも 'ask'（ほかの計算サービスに渡す英語の綴り）が付く。"""
     expr = text.strip() if isinstance(text, str) else ''
     try:
         if not isinstance(text, str):
@@ -1376,6 +1825,8 @@ def answer(text, digits=15, steps=False):
             raise CalcError('digits は 1..1000 の整数が必要')
         if type(steps) is not bool:
             raise CalcError('steps は真偽値が必要')
+        if unit is not None and (not isinstance(unit, str) or not unit.strip()):
+            raise CalcError('unit は単位の文字列が必要')
         text = expr
         if not text:
             raise CalcError('式がない')
@@ -1385,10 +1836,42 @@ def answer(text, digits=15, steps=False):
             named = named and not reg.unit(text)
         except UnitError:
             pass
-        lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps)
+        lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps, unit)
     except CalcError as e:
-        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e)}
+        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e), 'try': _rewrites(expr, e)}
+    try:
+        rec['ask'] = in_english(expr)
+    except CalcError:
+        rec['ask'] = expr
     return {**rec, 'lines': lines}
+
+
+def _rewrites(text, error):
+    """💡 誤りになった式の書き直し方（3 つまで）。計算して通るものだけを返し、かわりに計算はしない（読み替えは人が選ぶ）。"""
+    if not text or len(text) > 1024:
+        return []
+    reg, tries, glued = Reg(), [], re.sub(r'(?<=[^\W\d_])[-−‐–](?=\d(?![\d.]))', '^-', text)
+    if isinstance(error, UnitError) and error.name:
+        spot = r'(?<![^\W\d])%s(?!\w)' % re.escape(error.name)
+        if error.name in _SYMBOLS and not re.search(r'\d\s*' + spot, text):       # V = I*R: 記号の値を 1 ずつ置いて、次元を見られる形にする
+            names = [n for n in _SYMBOLS if re.search(r'(?<!\w)%s(?!\w)' % n, text)]
+            tries.append('; '.join(['%s = 1 %s' % (n, _SYMBOLS[n][1]) for n in names] + [text]))
+        for hint in error.hints or reg.near(error.name):
+            tries += [re.sub(spot, lambda m: ('*(%s)' if re.search(r'\d\s*$', text[:m.start()]) else '(%s)') % hint if hint[0].isdigit() else hint, base)
+                      for base in dict.fromkeys((text, glued))]
+        if error.name in AFFINE:
+            tries.insert(0, re.sub(r'(?<=[/*(])\s*degC(?!\w)', 'K', plain(text)))                              # J/(kg·°C) = J/(kg·K)
+            tries.insert(0, _TEMP.sub(lambda m: '(%s K)' % _fmt(*_cut((F(m[1]) + _ZERO[m[2]][1]) * _ZERO[m[2]][0], 15)[:2], True), plain(text)))
+    tries += [glued, re.sub(r'(/[^\W\d]\w*(?:\^-?\d)?)\s+(?=[^\W\d])', r'\1/', text)]   # L mol-1、J/mol K（→ J/mol/K）
+    good = []
+    for line in dict.fromkeys(tries):
+        try:
+            if line != text and len(good) < 3:
+                run(line, reg)
+                good.append(line)
+        except (CalcError, ZeroDivisionError):
+            pass
+    return good
 
 
 
