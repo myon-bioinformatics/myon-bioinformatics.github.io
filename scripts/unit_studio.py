@@ -31,7 +31,7 @@ const marked = (line, units) => {
     return unit;
   });
 };
-// 🪜 途中式 is the header's switch (⚙️, a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
+// 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
 const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
 const answer = async () => {
   const text = input.value.trim();
@@ -140,7 +140,7 @@ def unit_panel(ui) -> dict[str, str]:
     page = ui.render_document(
         title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": said["steps"], "key": "steps", "on": False}]})   # 🔘 🪜 in the header's ⚙️
+        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": said["steps"], "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button
         + ui.module_script(SCRIPT))
     page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

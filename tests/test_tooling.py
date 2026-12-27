@@ -576,7 +576,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     rows = ui.chrome_rows_of(page)['settings']
     assert [(row['label'], row['key'], [o['value'] for o in row['options']]) for row in rows[:1]] == [
         ('画面デザイン', 'unit-studio-design', ['standard', 'reading'])]
-    # 🔘 🪜 途中式 is on or off, so it is a switch of the shared header's ⚙️ (off to start), not a control of the page
+    # 🔘 🪜 途中式 is on or off, so it is a switch under the shared header's 🔘 button (off to start), not a control of the page
     assert rows[1:] == [{'label': '🪜 途中式', 'key': 'steps', 'on': False}] and 'unit-studio-steps' not in page and 'type="checkbox"' not in page
     assert 'document.documentElement.dataset.uiOn || "").split(" ").includes("steps")' in page and 'event.detail?.key === "steps"' in page
     assert 'data-ui-design-scope="unit-studio" data-ui-design="standard"' in page and 'bindDesignPresets' in page

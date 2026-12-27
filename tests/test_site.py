@@ -5910,7 +5910,7 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
-    # 🔘 every page's ⚙️ has the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
+    # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
     assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}] and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
     rich = _front()._rich_markdown()
     assert rich.UNIT_SI_SWITCH_CSS == ':root[data-ui-off~="si"] .md-unit-si{display:none}'

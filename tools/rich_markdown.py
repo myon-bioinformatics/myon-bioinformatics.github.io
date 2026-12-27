@@ -228,7 +228,7 @@ def notation_options(si=True):
             **market.prose_options(is_unit, unit_si=unit_si if si else None)}
 
 
-# 🧭 ⚙️'s switch "si" (the site header's, kept by PySaiyanWeBoo's chrome and said on <html>): off hides what unit_si wrote after a unit
+# 🧭 The switch "si" under the header's 🔘 button (the site's, kept by PySaiyanWeBoo's chrome and said on <html>): off hides what unit_si wrote after a unit
 UNIT_SI_SWITCH_CSS = ':root[data-ui-off~="si"] .md-unit-si{display:none}'
 
 
