@@ -2004,6 +2004,7 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         art = demo.locator("[data-rotor-art]")
         play = demo.locator("[data-rotor-play]")
         expect(demo).to_have_attribute("data-rotor-sample", "0")
+        expect(demo.locator('[data-rotor-shape] option[value="ball"]')).to_have_text("球（鉄球・中実球の仮定）")
         assert art.evaluate("a=>a.getAnimations()[0].effect.getKeyframes().length") == 61
         assert art.evaluate("a=>a.getAnimations()[0].playState") == "paused"
         expect(demo.locator('[data-rotor-value=energy]')).to_have_text("0.0018")
