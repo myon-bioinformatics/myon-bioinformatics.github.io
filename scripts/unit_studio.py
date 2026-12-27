@@ -17,11 +17,17 @@ SOURCES = "tools/python/unit.json"   # 🐍 fetched when the room starts (the fi
 # 🐍 MAKIMONO's room (PySaiyanWeBoo's async-task.js) calls unitcalc.answer(text, steps, unit); the page keeps no arithmetic.
 #    🔒 The value stays inside unitcalc; the 🔁 prefix pull-downs only ask for the same value in another unit.
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+import {copyText} from "./vendor/pswb/js/ui.js";
 const cfg = JSON.parse(document.querySelector("#unit-studio-config").textContent);
 const home = document.getElementById("unit-studio-expr").closest("main") ?? document;
 const $ = id => home.querySelector("#unit-studio-" + id);
 const input = $("expr"), shown = $("shown"), out = $("out"), tries = $("tries"), status = $("status"), run = $("run");
 let room, last, turn = 0, timer;
+const clearResult = () => {
+  last = undefined;
+  shown.replaceChildren(); out.replaceChildren(); tries.replaceChildren();
+  delete shown.dataset.ok;
+};
 const make = (tag, set) => Object.assign(document.createElement(tag), set);
 // 🖍️ the answer's unit and dimension (unitcalc's own strings) get the mark a unit has in a sentence; the rest stays text
 const marked = (line, units) => {
@@ -36,6 +42,7 @@ const prefix = (part, index) => {                      // 🔁 mg ▾: the same 
   pick.setAttribute("aria-label", cfg.words.prefix + " " + part.name);
   pick.append(...part.choices.map(name => new Option(name, name, name === part.name, name === part.name)));
   pick.addEventListener("change", () => {
+    if (!last || last.expr !== input.value.trim()) return;
     const unit = last.parts.map((p, i) => typeof p === "string" ? p : i === index ? pick.value : p.name).join("");
     answer({unit, focus: index});
   });
@@ -60,41 +67,52 @@ const draw = (got, focus) => {
 // 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
 const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
 const answer = async ({unit = null, focus, live = false} = {}) => {
+  clearTimeout(timer);
   const text = input.value.trim(), mine = ++turn;
-  if (!text) return;
+  if (!text) { clearResult(); status.textContent = ""; run.disabled = false; return; }
   if (!live) run.disabled = true;
   try {
     room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
     if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
     const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
       JSON.stringify({args: [text], kwargs: {steps: steps(), unit}})]));
-    if (mine === turn && (got.ok || !live)) draw(got, focus);      // ⌨️ half-typed input never shows an error
+    if (mine !== turn) return;
+    if (got.ok || !live) draw(got, focus);      // ⌨️ half-typed input never shows an error
+    else clearResult();                       // but never display a different expression's answer
     status.textContent = "";
   } catch (error) {
+    if (mine !== turn) return;
     room = undefined;
-    shown.textContent = out.textContent = "";
+    clearResult();
     status.textContent = cfg.words.failed;
   } finally {
-    run.disabled = false;
+    if (mine === turn) run.disabled = false;
   }
 };
-const typed = () => { clearTimeout(timer); if (room?.ready) timer = setTimeout(() => answer({live: true}), 200); };
+const typed = () => {
+  clearTimeout(timer);
+  ++turn;                                  // invalidate asynchronous answers as soon as the input changes
+  clearResult();
+  status.textContent = ""; run.disabled = false;
+  if (input.value.trim() && room?.ready) timer = setTimeout(() => answer({live: true}), 200);
+};
 run.addEventListener("click", () => answer());
 document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "steps") answer(); });
 input.addEventListener("input", typed);
-input.addEventListener("keydown", event => { if (event.key === "Enter") { clearTimeout(timer); answer(); } });
+input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { clearTimeout(timer); answer(); } });
 $("wolfram").addEventListener("click", () => {           // 🐺 copied inside the press; the link itself opens the site
   const text = input.value.trim();
-  if (text) navigator.clipboard?.writeText(last?.expr === text ? last.ask : text).then(
+  if (text) copyText(last?.expr === text ? last.ask : text).then(
     () => { status.textContent = cfg.words.copied; }, () => { status.textContent = cfg.words.not_copied; });
 });
 $("keys").addEventListener("pointerdown", event => { if (event.target.closest("[data-unit-studio-key]")) event.preventDefault(); });   // 📱 the phone keyboard stays as it is
 home.addEventListener("click", event => {
-  const key = event.target.closest("[data-unit-studio-key]")?.dataset.unitStudioKey;
+  const button = event.target.closest("[data-unit-studio-key]");
+  const key = button?.dataset.unitStudioKey;
   if (key === "=") return answer();
   if (key) {
     const [from, to] = [input.selectionStart, input.selectionEnd];
-    if (key === "C") input.value = "";
+    if (key === "C" && button.closest(".unit-studio-pad")) input.value = "";
     else if (key === "⌫") input.setRangeText("", from === to ? Math.max(0, from - 1) : from, to, "end");
     else input.setRangeText(key, from, to, "end");
     return typed();
@@ -102,7 +120,7 @@ home.addEventListener("click", event => {
   const pick = event.target.closest("[data-unit-studio-fill]");
   if (!pick) return;
   input.value = pick.dataset.unitStudioFill;
-  input.focus();
+  typed(); input.focus();
   if (pick.dataset.unitStudioRun !== undefined) answer();
 });
 """

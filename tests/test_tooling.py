@@ -587,7 +587,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     # 🐺 Wolfram|Alpha: MAKIMONO's registered addresses only; the visitor's input is copied, never put in an address, and no key is here
     wolfram = rich._module('makimono_wolfram', ROOT / 'vendor/wolfram.py')
     home = re.search(r'<a [^>]*id="unit-studio-wolfram"[^>]*>', page)[0]
-    assert f'href="{wolfram.SITE}"' in home and 'rel="noopener noreferrer"' in home and 'navigator.clipboard?.writeText' in page
+    assert f'href="{wolfram.SITE}"' in home and 'rel="noopener noreferrer"' in home and 'copyText(last?.expr === text ? last.ask : text)' in page
     links = re.findall(r'href="(https://www\.wolframalpha\.com/input[^"]*)"', page)
     assert links == [html.escape(wolfram.read('link', {'query': row['question']})['url'], quote=True) for row in data['wolfram']] and links
     assert 'api.wolframalpha.com' not in page and 'appid' not in page.lower()

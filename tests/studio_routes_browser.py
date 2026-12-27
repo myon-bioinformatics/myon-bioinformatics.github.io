@@ -4321,8 +4321,8 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
-@pytest.mark.parametrize("width", [320, 1280])
-def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_chromium, request, width):
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_chromium, request, width,theme):
     """📐 The keys type, Aoi's unitcalc answers in the page's room, the pull-down changes the preview only, and 🐺 copies the question."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
@@ -4330,6 +4330,10 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(f"{origin}/tools/#unit-studio").ok
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
         field, shown, inside = (page.locator("#unit-studio-" + name) for name in ("expr", "shown", "out"))
         key = lambda name: page.locator(f'#unit-studio-keys [data-unit-studio-key="{name}"]')
         for name in ("2", "2", ".", "4", "L", "×", "mol", "⁻¹"):
@@ -4359,6 +4363,34 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
         page.locator("#unit-studio-wolfram").click()
         expect(page.locator("#unit-studio-status")).to_contain_text("コピーしました")
         assert page.evaluate("window.copied") == "I = 2 A, R = 3 kΩ, V = I * R"
+        # Clearing or partially editing must invalidate the previous result,
+        # even during the live-preview debounce or after a rejected live input.
+        field.fill("3 m +")
+        expect(shown).to_have_text("")
+        expect(inside).to_have_text("")
+        expect(shown.locator("select")).to_have_count(0)
+        page.wait_for_timeout(300)                 # cross the existing 200 ms live-preview boundary
+        expect(shown).to_have_text("")
+        field.press("Enter")
+        expect(shown).to_have_attribute("data-ok", "false")
+        field.fill("1 kg")
+        field.press("Enter")
+        expect(shown).to_contain_text("= 1")
+        page.locator('.unit-studio-pad [data-unit-studio-key="C"]').click()
+        expect(field).to_have_value("")
+        expect(shown).to_have_text("")
+        expect(inside).to_have_text("")
+        expect(shown.locator("select")).to_have_count(0)
+        field.fill("2 ")
+        page.locator('.unit-studio-row [data-unit-studio-key="C"]').click()
+        expect(field).to_have_value("2 C")
+        field.press("Enter")
+        expect(shown).to_contain_text("= 2")
+        field.fill("25 °C -> °F")
+        field.press("Enter")
+        expect(shown).to_contain_text("77")
+        expect(inside).to_contain_text("298.15 K")
+        assert page.locator("#unit-studio-wolfram").get_attribute("href") == "https://www.wolframalpha.com/"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
