@@ -747,10 +747,13 @@ hint(document.querySelector('[data-ui-chrome]')?.lang ?? 'ja');
 """
 
 
-def _module(name, path):
-    """A module by its file: nothing is installed, and nothing is looked up by name."""
-    spec = importlib.util.spec_from_file_location(name, path)
+def _module(name, path, *, package_dir=None):
+    """A module or package by its file: nothing is installed, and nothing is looked up by name."""
+    locations = [str(package_dir)] if package_dir is not None else None
+    spec = importlib.util.spec_from_file_location(name, path, submodule_search_locations=locations)
     module = importlib.util.module_from_spec(spec)
+    if package_dir is not None:
+        sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -1703,11 +1706,7 @@ def summoned():
     @functools.cache
     def node():
         if "makimonolib" not in sys.modules:
-            spec = importlib.util.spec_from_file_location(
-                "makimonolib", package / "__init__.py", submodule_search_locations=[str(package)]
-            )
-            sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(sys.modules["makimonolib"])
+            _module("makimonolib", package / "__init__.py", package_dir=package)
         return importlib.import_module("makimonolib.esm").call_node
 
     @functools.cache
@@ -1741,7 +1740,9 @@ def figure_strips(fragment):
     do ascii_artist's 🖥️ terminals and frame lists, which already step sideways inside themselves (a strip in a strip
     would catch every swipe)."""
     spans, depth = [], 0
-    for tag in re.finditer(r"<(/?)figure\b[^>]*>", fragment):
+    for tag in _heading_tags(fragment):
+        if tag[2].lower() != "figure":
+            continue
         if not tag[1]:
             depth += 1
             if depth == 1:

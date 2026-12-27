@@ -80,3 +80,38 @@ def test_the_mock_stylesheet_leaves_the_manual_only_as_its_own_style_element():
     fragment = RICH.render_fragment(shown.split("\n", 1)[1], build_time={}).strip()
     if embedded in fragment:   # the example shows the text escaped, so nothing to move
         pytest.fail("a code example kept a raw style element")
+
+
+def test_figure_strips_ignores_figures_in_code_and_comments_and_skips_nested_strips():
+    markup = (
+        '<figure class="demo">one</figure>\n<figure class="demo">two</figure>'
+        '<!-- <figure class="demo">c1</figure><figure class="demo">c2</figure> -->'
+        '<pre><code><figure class="demo">p1</figure><figure class="demo">p2</figure></code></pre>'
+        '<figure class="aa-term">t1</figure>\n<figure class="aa-term">t2</figure>'
+    )
+    out = RICH.figure_strips(markup)
+    assert out.count('class="ui-shelf-row"') == 1
+    assert '<li><figure class="demo">one</figure></li><li><figure class="demo">two</figure></li>' in out
+    assert '<!-- <figure class="demo">c1</figure><figure class="demo">c2</figure> -->' in out
+    assert '<pre><code><figure class="demo">p1</figure><figure class="demo">p2</figure></code></pre>' in out
+    assert '<figure class="aa-term">t1</figure>\n<figure class="aa-term">t2</figure>' in out
+
+
+def test_module_loads_package_dir_and_registers_submodule_imports(tmp_path, monkeypatch):
+    import importlib
+    import sys
+
+    pkg = tmp_path / "tmp_pkg_867"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (pkg / "sub.py").write_text("from . import VALUE\nDOUBLE = VALUE * 2\n", encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "tmp_pkg_867", raising=False)
+    monkeypatch.delitem(sys.modules, "tmp_pkg_867.sub", raising=False)
+    try:
+        loaded = RICH._module("tmp_pkg_867", pkg / "__init__.py", package_dir=pkg)
+        assert sys.modules["tmp_pkg_867"] is loaded
+        assert importlib.import_module("tmp_pkg_867.sub").DOUBLE == 2
+    finally:
+        sys.modules.pop("tmp_pkg_867.sub", None)
+        sys.modules.pop("tmp_pkg_867", None)
+
