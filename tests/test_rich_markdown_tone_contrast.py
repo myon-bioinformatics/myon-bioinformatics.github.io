@@ -151,10 +151,10 @@ def test_every_tone_reads_at_aa_on_every_theme_in_chromium(monkeypatch, tmp_path
     failing = _check(rows, THEMES)
     assert failing == [], [(r["theme"], r["context"], r["kind"], r["tone"], round(r["ratio"], 2)) for r in failing][:12]
     assert min(row["ratio"] for row in rows) >= AA
-    # Each text is the declared color of its tone for the theme's ground (a plain badge is neutral), so they stay apart.
+    # Each text is the declared color of its tone for the theme's ground (a plain badge keeps the text's own), so they stay apart.
     for row in rows:
-        tone = "neutral" if row["tone"] == "none" else row["tone"]
-        assert row["text"] == _rgb(COLORS[tone][_dark(row["theme"], scheme)]), (row["theme"], row["kind"], row["tone"], row["text"])
+        if row["tone"] != "none":
+            assert row["text"] == _rgb(COLORS[row["tone"]][_dark(row["theme"], scheme)]), (row["theme"], row["kind"], row["tone"], row["text"])
 
 
 def test_the_paged_export_has_no_theme_and_reads_at_aa_in_chromium(monkeypatch, tmp_path):
