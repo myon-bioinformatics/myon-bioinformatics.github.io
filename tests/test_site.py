@@ -3311,7 +3311,12 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         picker.locator('summary').click()
                         sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_contain_text("キャッシュ不足・削除・版更新時は再取得")
                         sync_api.expect(picker.locator('[data-chat-model-privacy]')).to_be_visible()
-                        picker.locator('#chat-auto-warm').uncheck()
+                        # 🔘 the switch is the header's (its 🔘 button), on after the first finished warm-up; its press is the
+                        # switch's own click, sent from the page so the open 💬 drawer (one header menu at a time) stays open
+                        header_switch = page.locator('.ui-chrome [data-menu="switches"] [data-chrome-switch="warm"]')
+                        assert picker.locator('#chat-auto-warm').count() == 0 and header_switch.is_checked()
+                        header_switch.evaluate("node => node.click()")
+                        assert not header_switch.is_checked()
                         assert page.evaluate("k=>localStorage.getItem(k)", key) is None
                         page.reload()
                         sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)
