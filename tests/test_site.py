@@ -5987,17 +5987,20 @@ def test_a_tool_page_board_reads_its_card():
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
-    assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
+    assert [{k: row[k] for k in ('label', 'key', 'on')} for row in site['settings']] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
     rich = _front()._rich_markdown()
     # 🪧 each switch is one of TaxOntOy's signs: its label reads back to switch.<key> from the emoji, the words or both, and
     # the site's English word is the sign's
     signs, table = rich._emoji_signs()
+    assert [(row['key'], 'icon' in row) for row in site['settings']] == [('si', True), ('warm', True)]   # 🧭 and 🔥 are the virtual world's: these show their own dot art
+    assert signs.keeper('🔥', table) == 'world.fire' and signs.keeper('🧭', table) == 'world.radar' and signs.confusable(table) == {}
     for row in site['settings']:
         name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
+        assert row['icon'] == signs.icon(name, table) and row['icon']['schema'] == 'ironmate-pixel-grid/1' and row['icon']['width'] == 8
         assert row['label'] == rich.emoji_sign(name) == f"{found['emoji']} {found['word']}"
         assert {rich.emoji_sign_name(shown, 'switch') for shown in (row['label'], found['emoji'], found['word'], found['en'])} == {name}
         assert site['words'][found['word']][0] == found['en']
-    assert signs.shared(table) == {} and signs.misused(['🔥 熱波', row['label']], table) == [{'text': '🔥 熱波', 'emoji': '🔥', 'names': ['switch.warm']}]
+    assert signs.misused(['🔥 熱波', row['label']], table, 'switch') == [{'text': '🔥 熱波', 'emoji': '🔥', 'names': ['switch.warm']}]
     assert rich.UNIT_SI_SWITCH_CSS == ':root[data-ui-off~="si"] .md-unit-si{display:none}'
     converted = rich.render_fragment("時速 60 km/h", build_time={})
     assert 'class="md-unit-si"' in converted

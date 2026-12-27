@@ -7,6 +7,16 @@ under an area (``switch`` → ``warm: 🔥 先に温める``), with the same nam
 each belong to one sign, so a control is read back to its name from any of the
 three; an emoji that appears in several areas is listed by ``shared``.
 
+Emoji are few, so meanings collide. A sign may also have an icon of its own
+under ``icons``: a small square of dots written on one line as its colours, then
+its rows (``f97316 fde047|...1....|..11....|…``: ``.`` is empty, ``1`` the first
+colour). ``icon`` gives it as a pixel grid (``ironmate-pixel-grid/1``, the dot
+art PySaiyanWeBoo's ``pixel_grid_svg`` draws). Of the signs that share an emoji,
+the first in the table keeps it (``keeper``): areas are written in priority
+order, the virtual world's first, since it took its emoji first. The others
+show their icon (``keeps_emoji`` says which), and ``confusable`` lists those
+that have none to tell them apart by shape or colour.
+
 This module validates that table and goes between the name, the emoji and the
 words; which controls a page has, and how they are drawn, belong to whoever
 draws them. TOON is read by the caller's decoder (``toon_format.decode``):
@@ -18,12 +28,14 @@ import re
 import unicodedata
 from pathlib import Path
 
-__all__ = ["SCHEMA", "SOURCE", "LABELS", "table", "validate", "sign", "show", "read", "name_of", "shared", "misused"]
+__all__ = ["SCHEMA", "SOURCE", "LABELS", "GRID", "table", "validate", "sign", "show", "read", "name_of", "shared", "misused", "icon", "keeper", "keeps_emoji", "confusable"]
 
 SCHEMA = "taxontoy-emoji-signs/1"
 SOURCE = Path(__file__).with_name("emoji-signs.toon")
 LABELS = ("emoji", "words", "both")
+GRID = "ironmate-pixel-grid/1"   # the dot art an icon is given as: Ironmate's pixel grid, drawn by whoever draws
 _NAME = re.compile(r"[a-z][a-z0-9-]*")
+_ICON = re.compile(r"[0-9a-f]{6}(?: [0-9a-f]{6}){0,8}(?:\|[.1-9]{8,16}){8,16}")
 
 
 def _fold(text):
@@ -47,13 +59,25 @@ def _split(value):
     return emoji, words
 
 
+def _dots(value):
+    """An icon's (colours, rows), or None when it is not colours and a square of 8 to 16 dots that uses every colour."""
+    if not isinstance(value, str) or not _ICON.fullmatch(value):
+        return None
+    colours, *rows = value.split("|")
+    colours, used = colours.split(" "), {mark for row in rows for mark in row} - {"."}
+    if any(len(row) != len(rows) for row in rows) or used != {str(at + 1) for at in range(len(colours))}:
+        return None
+    return colours, rows
+
+
 def validate(document):
     """The errors of an emoji-signs document, in reading order; an empty list means it is sound."""
-    if not isinstance(document, dict) or set(document) != {"schema", "signs", "en"} or document.get("schema") != SCHEMA:
-        return [f"the document has schema {SCHEMA!r}, signs and en"]
+    if not isinstance(document, dict) or not {"schema", "signs", "en"} <= set(document) <= {"schema", "signs", "en", "icons"} \
+            or document.get("schema") != SCHEMA:
+        return [f"the document has schema {SCHEMA!r}, signs and en (and icons)"]
     signs, english = document["signs"], document["en"]
-    if not isinstance(signs, dict) or not signs or not isinstance(english, dict):
-        return ["signs and en are areas of names"]
+    if not isinstance(signs, dict) or not signs or not isinstance(english, dict) or not isinstance(document.get("icons", {}), dict):
+        return ["signs, en and icons are areas of names"]
     errors = []
     for area, names in signs.items():
         if not isinstance(area, str) or not _NAME.fullmatch(area) or not isinstance(names, dict) or not names:
@@ -85,6 +109,20 @@ def validate(document):
     for area in english:
         if area not in signs:
             errors.append(f"en.{area} has no signs.{area}")
+    drawn = {}
+    for area, names in document.get("icons", {}).items():
+        if not isinstance(names, dict) or not names:
+            errors.append(f"icons.{area} has at least one name")
+            continue
+        for name, value in names.items():
+            where = f"icons.{area}.{name}"
+            if not isinstance(signs.get(area), dict) or name not in signs[area]:
+                errors.append(f"{where} has no signs.{area}.{name}")
+            if _dots(value) is None:
+                errors.append(f"{where} is its colours (rrggbb), then a square of 8 to 16 rows of . and 1-9 that uses each colour")
+            elif value in drawn:
+                errors.append(f"{where} repeats the icon of {drawn[value]}")          # an icon is one sign's
+            drawn.setdefault(value, f"{area}.{name}")
     return errors
 
 
@@ -157,6 +195,46 @@ def shared(document):
     for entry in _all(document):
         by.setdefault(_mark(entry["emoji"]), (entry["emoji"], []))[1].append(entry["name"])
     return {emoji: names for emoji, names in by.values() if len(names) > 1}
+
+
+def icon(name, document):
+    """A sign's own icon as a pixel grid (``GRID``: width, height, colors ``#RRGGBBAA`` with 0 transparent, pixels), or None
+    when it has none. The dots are the table's; drawing them (an SVG, a PNG) is the drawer's."""
+    found = sign(name, document)
+    dots = _dots(document.get("icons", {}).get(found["area"], {}).get(name.partition(".")[2]))
+    if dots is None:
+        return None
+    colours, rows = dots
+    return {"schema": GRID, "width": len(rows), "height": len(rows), "colors": ["#00000000", *(f"#{colour}ff" for colour in colours)],
+            "pixels": [[0 if mark == "." else int(mark) for mark in row] for row in rows]}
+
+
+def keeper(emoji, document):
+    """The sign that keeps an emoji: the first in the table that has it (areas are in priority order, the virtual world's
+    first). An emoji no sign has is refused."""
+    names = read(emoji, document) if isinstance(emoji, str) and emoji.strip() and _split(emoji.strip() + " x") else []
+    if not names:
+        raise ValueError(f"{emoji!r} is no sign's emoji")
+    return names[0]
+
+
+def keeps_emoji(name, document):
+    """Whether a sign shows its emoji as it is: it shares it with no one, or it is the emoji's keeper. The others show their icon."""
+    return keeper(sign(name, document)["emoji"], document) == name
+
+
+def confusable(document):
+    """Signs that share an emoji and cannot be told apart: {emoji: [names that neither keep it nor have an icon]}, in table order.
+
+    An emoji's keeper shows the emoji; every other sign that has it needs an icon of its own (``validate`` keeps each icon one
+    sign's, so two icons differ in shape or colour). An empty dict means every shared emoji is settled.
+    """
+    left = {}
+    for emoji, names in shared(document).items():
+        bare = [name for name in names[1:] if icon(name, document) is None]
+        if bare:
+            left[emoji] = bare
+    return left
 
 
 def misused(shown, document, area=None):

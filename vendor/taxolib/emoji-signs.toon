@@ -1,5 +1,9 @@
 schema: taxontoy-emoji-signs/1
 signs:
+  world:
+    fire: 🔥 火
+    radar: 🧭 行き先の方角
+    resonance: 🔗 異界共鳴
   header:
     home: 🏠 ホーム
     favorites: ⭐ お気に入り
@@ -40,7 +44,21 @@ signs:
     clear: 🧹 消去
     close: ✖ 閉じる
     search: 🔎 検索
+  tool:
+    judge: ⚖️ 判定
+  quantity:
+    heat: 🔥 熱
+    weight: ⚖️ 重さ
+  chemistry:
+    bond: 🔗 結合
+    equilibrium: ⚖️ 平衡
+  error:
+    clue: 🧭 エラーの手がかり
 en:
+  world:
+    fire: Fire
+    radar: Way to the goal
+    resonance: Resonance
   header:
     home: Home
     favorites: Favorites
@@ -81,3 +99,29 @@ en:
     clear: Clear
     close: Close
     search: Search
+  tool:
+    judge: Judge
+  quantity:
+    heat: Heat
+    weight: Weight
+  chemistry:
+    bond: Bond
+    equilibrium: Equilibrium
+  error:
+    clue: Error clue
+icons:
+  header:
+    links: 2563eb 38bdf8|.1111...|1....1..|1..2222.|1.2..1.2|.1211..2|..2....2|...2222.|........
+  switch:
+    si: 0d9488 dc2626 94a3b8|..1111..|.1....1.|1...2..1|1..22..1|1..33..1|1..3...1|.1....1.|..1111..
+    warm: f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111..
+  tool:
+    judge: 64748b eab308|...11...|11111111|1..11..1|222..222|.2.11.2.|...11...|..1111..|.111111.
+  quantity:
+    heat: 64748b ef4444|..111...|..1.1...|..1.1...|..121...|..121...|.12221..|.12221..|..111...
+    weight: 64748b cbd5e1|...11...|..1..1..|..1111..|.111111.|.112211.|11122111|11111111|11111111
+  chemistry:
+    bond: 7c3aed ec4899 64748b|........|........|.11...22|11133222|11133222|.11...22|........|........
+    equilibrium: 16a34a 0d9488|........|.....1..|1111111.|........|.2222222|..2.....|........|........
+  error:
+    clue: d97706 1f2937|...11...|..1111..|.112211.|11122111|11122111|.111111.|..1221..|...11...
