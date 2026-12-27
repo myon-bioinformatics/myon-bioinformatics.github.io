@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "4fa6921ed923ca17e63f61d0c5897ba816fd44ac",
+      "commit": "ea91f8a4bfa31eef56e6a32578ca2f069a595585",
       "source": "dragolib/static_svg.py",
       "destination": "vendor/dragowing/dragolib/static_svg.py",
-      "blob_sha": "459238ff1bd68c5616083a0e6870c6de3dd879be",
-      "sha256": "3412b7b6b4474f64b3be8d65546457166fa8efe44533f008ea9ef2316a999092"
+      "blob_sha": "299d8a95ef51a7e73487d920ece451a017dc6cfa",
+      "sha256": "1435a26b775c10b0a790d985b250ae4b0abf96090f65240348d451872f24c0a0"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
@@ -661,20 +661,29 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "d372e2b2e4700ecdb2c05208c78c8302e71189e2",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
       "source": "taxolib/emoji_signs.py",
       "destination": "vendor/taxolib/emoji_signs.py",
-      "blob_sha": "2c3df028f483149e764012780ee007e9164a87ae",
-      "sha256": "23ca1bd4ef55f031ca47da6a57e67b1eb5a7338ff5f28cd0c08028765f4ccc43"
+      "blob_sha": "e3d582ff89fd0fc6de5289f6ff76bfca4daa7e18",
+      "sha256": "9b5831e9d846d6525ad8ae220486e9cb0f9fbb018ed75601a9ece8484bc25f9e"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "d372e2b2e4700ecdb2c05208c78c8302e71189e2",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
       "source": "taxolib/emoji-signs.toon",
       "destination": "vendor/taxolib/emoji-signs.toon",
-      "blob_sha": "a463ed09df3c3488920245c0a498e2b4d2c6193b",
-      "sha256": "6fdea65f368d32c52f443f0e9edef1666235da7a0bcacdb5eaccb3789bcc538b"
+      "blob_sha": "53a55a939d883d54dd701d48cd50f899ae82e1d6",
+      "sha256": "c6046b6d4b0ba3e3c16cddfa03ce4efabf0ae1a366954457215a33d2b14110c8"
+    },
+    {
+      "repository": "myon-bioinformatics/TaxOntOy",
+      "ref": "main",
+      "commit": "02a34a20bfb58b34bd003f1d9e6ac9ac25ff9ba6",
+      "source": "taxolib/fluentui-system-icons-LICENSE",
+      "destination": "vendor/taxolib/fluentui-system-icons-LICENSE",
+      "blob_sha": "bc9c36b28f467f7006c4e5f1be4ca0a1a0b895f3",
+      "sha256": "69bc45dc42b9acb96a69823adbc6ae538374e3c0bde169b855b32c48eaaef52f"
     },
     {
       "repository": "myon-bioinformatics/Aoi",

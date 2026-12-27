@@ -557,7 +557,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
-    built = ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views)
+    built = ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views, svg_icons=True)
     built = ui.add_part(built, {'css': _DOOR_FOOT_CLEARANCE_CSS})          # 🚪 sticky foot is 57px; main's 16px pad leaves last controls under it (#830)
     return add_skip_link(built)
 

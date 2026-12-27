@@ -14842,7 +14842,7 @@ hints[3]{target,title,text}:
 
 カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
 
-絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` と `pixel_grid_svg()` で生成し、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` で作り、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `pixel_grid_svg()` で SVG に描き、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
 
 ```toon
 app: pixel-toy

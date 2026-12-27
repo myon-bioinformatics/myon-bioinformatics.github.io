@@ -13,6 +13,10 @@ plotly's "magic underscore" keywords (``line_color=...``). One cartesian plot ar
 ``yaxis``), one Sankey or one Pie per figure; no subplots, 3D, geo, polar, templates or animation. Text uses
 ``FONT`` (Meiryo first) unless ``layout.font.family`` says otherwise. Scope and differences:
 ``docs/static-svg.md``.
+
+Small pictures are drawn here too: ``pixel_grid_svg`` (Ironmate's pixel grid, dot art, a ``<rect>`` a cell) and
+``icon_svg`` (an icon as its owner gives it: that pixel grid, or one filled outline, TaxOntOy's
+``taxontoy-icon-path/1``) at a square size. The shapes are their owners'; drawing them is DRAgoWing's.
 """
 from __future__ import annotations
 
@@ -22,7 +26,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 __all__ = ['Figure', 'Scatter', 'Bar', 'Waterfall', 'Sankey', 'Heatmap', 'Pie', 'graph_objects', 'FONT', 'COLORWAY',
-           'PLOTLY_JS']
+           'PLOTLY_JS', 'PIXEL_GRID', 'ICON_PATH', 'pixel_grid_svg', 'icon_svg']
 
 PLOTLY_JS = '4.1.2'  # plotly.js on the CDN for write_html (v2+ needs an exact version)
 FONT = 'Meiryo, メイリオ, sans-serif'  # Meiryo cannot be bundled; other OSes fall back to sans-serif
@@ -39,6 +43,63 @@ _SCALES = {
              '#b2182b', '#67001f'),
 }
 _KEEP = {'paper_bgcolor', 'plot_bgcolor', 'error_x', 'error_y'}  # attribute names that contain "_"
+
+
+PIXEL_GRID = 'ironmate-pixel-grid/1'   # Ironmate's pixel grid: width, height, colors (#RRGGBBAA) and pixels (rows of colour numbers)
+ICON_PATH = 'taxontoy-icon-path/1'     # one filled outline: the size of its square view box, a fill (#RRGGBB) and SVG path data
+_PATH_DATA = re.compile(r'[MmLlHhVvCcSsQqTtAaZz][0-9MmLlHhVvCcSsQqTtAaZz .,\-]*')
+
+
+def _whole(value, low: int, high: int) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def _cells(grid, width: int, height: int) -> str:
+    """The grid as an SVG ``width`` x ``height`` px: one 1 x 1 ``<rect>`` a cell, fully transparent cells left out."""
+    if not isinstance(grid, dict) or grid.get('schema') != PIXEL_GRID or not _whole(grid.get('width'), 1, 256) \
+            or not _whole(grid.get('height'), 1, 256):
+        raise ValueError(f'a pixel grid is {PIXEL_GRID!r} with 1 to 256 cells a side')
+    colors, pixels = grid.get('colors'), grid.get('pixels')
+    if not isinstance(colors, list) or not colors or any(not isinstance(c, str) or not re.fullmatch(r'#[0-9a-fA-F]{8}', c) for c in colors):
+        raise ValueError('a pixel grid\'s colors are #RRGGBBAA')
+    if not isinstance(pixels, list) or len(pixels) != grid['height'] or any(
+            not isinstance(row, list) or len(row) != grid['width'] or any(not _whole(i, 0, len(colors) - 1) for i in row) for row in pixels):
+        raise ValueError('a pixel grid\'s pixels are height rows of width colour numbers')
+
+    def opacity(color: str) -> str:   # as JavaScript writes the number: 1, 0.5019607843137255
+        text = repr(int(color[7:], 16) / 255)
+        return text[:-2] if text.endswith('.0') else text
+
+    cells = ''.join(f'<rect x="{x}" y="{y}" width="1" height="1" fill="{colors[i][:7]}" fill-opacity="{opacity(colors[i])}"/>'
+                    for y, row in enumerate(pixels) for x, i in enumerate(row) if int(colors[i][7:], 16))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+            f'viewBox="0 0 {grid["width"]} {grid["height"]}" shape-rendering="crispEdges">{cells}</svg>')
+
+
+def pixel_grid_svg(grid, scale=1) -> str:
+    """A pixel grid (``PIXEL_GRID``) as SVG: one 1 x 1 ``<rect>`` a cell (fully transparent cells left out), ``viewBox`` in
+    cells, drawn ``scale`` (1 to 16) times as large with crisp edges. What Ironmate's browser tools write for the same grid."""
+    if not _whole(scale, 1, 16):
+        raise ValueError('a pixel grid is drawn 1 to 16 times as large')
+    if not isinstance(grid, dict) or not _whole(grid.get('width'), 1, 256) or not _whole(grid.get('height'), 1, 256):
+        return _cells(grid, 0, 0)   # raises what is wrong with it
+    return _cells(grid, grid['width'] * scale, grid['height'] * scale)
+
+
+def icon_svg(icon, size=24) -> str:
+    """An icon as SVG, ``size`` px square (8 to 512): one filled outline (``ICON_PATH``: ``size`` of its view box, ``fill``
+    and path data ``d``) or a square pixel grid (``PIXEL_GRID``). The markup is only numbers, colours and path letters."""
+    if not _whole(size, 8, 512):
+        raise ValueError('an icon is drawn 8 to 512 px square')
+    if isinstance(icon, dict) and icon.get('schema') == ICON_PATH:
+        if not _whole(icon.get('size'), 8, 512) or not isinstance(icon.get('fill'), str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', icon['fill']) \
+                or not isinstance(icon.get('d'), str) or not _PATH_DATA.fullmatch(icon['d']):
+            raise ValueError(f'an outline icon is {ICON_PATH!r} with the size of its view box, a fill (#RRGGBB) and SVG path data')
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {icon["size"]} {icon["size"]}">'
+                f'<path d="{icon["d"]}" fill="{icon["fill"]}"/></svg>')
+    if isinstance(icon, dict) and icon.get('schema') == PIXEL_GRID and icon.get('width') != icon.get('height'):
+        raise ValueError('a pixel grid drawn as an icon is square')
+    return _cells(icon, size, size)
 
 
 def _html_json(value) -> str:
