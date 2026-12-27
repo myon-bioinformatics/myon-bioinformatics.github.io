@@ -26,6 +26,7 @@
   65 = 入力の誤り（構文・未知の単位・次元違反・0 での割り算など）  66 = 式がない  70 = 内部の不変条件が破れた
 """
 import argparse
+import functools
 import json
 import math
 import platform
@@ -428,6 +429,32 @@ class Reg:
     def dim_str(s, d):
         parts = [s.names[i] + (sup(e) if e != 1 else '') for i, e in enumerate(d_unpack(d)) if e and i < len(s.names)]
         return '·'.join(parts) or '無次元'
+
+
+# 換算の表には載せない（次元を決めない）が、数のあとに単位として書く語。病院・介護・算数の式に出る数え方と、割合・角度の記号
+COUNTED = frozenset(('円', '人', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Bq', 'Osm', 'mOsm'))
+_WORDS = frozenset(('in', 'as', 'am', 'at', 'pm', 'pH', 'pi'))   # 単位としても読めるが、文ではまず英語の語・pH・円周率
+
+
+@functools.lru_cache(maxsize=None)
+def is_unit(label):
+    """🏷 書かれた文字が単位か（mL/kg, m², mL/min/1.73m², 回/min, ℃）。文や式の中で単位を見分けて強調する側が、語の一覧を
+    持たずに尋ねるための入口。計算には使わない: 数え方（円・人）や % もここでは単位、物理定数の名前（N_A）は単位ではない。"""
+    atoms = [re.fullmatch(r'(?:\d+(?:\.\d+)?)?([^\d⁰¹²³⁴-⁹⁻^]*)(?:\^[-−]?\d+|⁻?[⁰¹²³⁴-⁹]+)?', x) if x else None
+             for x in re.split(r'[/·⋅*]', re.sub(r'[()]', '', label))] if isinstance(label, str) else [None]
+    names = [x and x[1] for x in atoms]
+    if None in names or not any(names):
+        return False
+    reg, constants = Reg(), {name for name, *_ in CONSTS} | {'R_gas', 'F_Far'}
+
+    def known(name):
+        if not name or name in COUNTED or name in AFFINE:
+            return True
+        try:
+            return name not in _WORDS | constants and bool(reg.unit(name))
+        except UnitError:
+            return False
+    return all(map(known, names))
 
 
 # ---- 構文 ------------------------------------------------------------------------------------------------
@@ -1465,64 +1492,68 @@ def main(argv=None, stdin=None):
     if a.survey:
         return _main_survey(a.expr)
     global PREC
+    previous_prec = PREC
     PREC = a.bits
-    reg, code = Reg(), 0
     try:
-        if not 1 <= a.digits <= 1000 or not 1 <= a.bits <= 4096:
-            raise CalcError("digits は 1..1000、bits は 1..4096 が必要")
-        for name in a.dim:
-            reg.add_dim(name)
-        for d in a.define:
-            name, _, text = d.partition('=')
-            x, tgt, _l = evaluate(text, reg)
-            if isinstance(x, Eq):
-                raise CalcError("単位定義には量が必要（等式は使用できない）")
-            if tgt is not None and x.d != tgt.d:
-                raise CalcError("単位定義の出力次元が合わない")
-            reg.define(name.strip(), x)
-    except CalcError as e:
-        print(json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False) if a.json else '❌ %s' % e)
-        return 65
-    if a.sweep:
+        reg, code = Reg(), 0
         try:
-            res = sweep(_load(a.sweep, a.path), reg)
+            if not 1 <= a.digits <= 1000 or not 1 <= a.bits <= 4096:
+                raise CalcError("digits は 1..1000、bits は 1..4096 が必要")
+            for name in a.dim:
+                reg.add_dim(name)
+            for d in a.define:
+                name, _, text = d.partition('=')
+                x, tgt, _l = evaluate(text, reg)
+                if isinstance(x, Eq):
+                    raise CalcError("単位定義には量が必要（等式は使用できない）")
+                if tgt is not None and x.d != tgt.d:
+                    raise CalcError("単位定義の出力次元が合わない")
+                reg.define(name.strip(), x)
         except CalcError as e:
-            print('❌ %s' % e)
+            print(json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False) if a.json else '❌ %s' % e)
             return 65
-        print(json.dumps(res, ensure_ascii=False))
-        return 70 if res['different'] else 0
-    if a.call:
-        exprs = ['%s %s' % (a.call, ' '.join(a.expr))]
-    elif a.names:
-        exprs = list(a.expr)
-    else:
-        exprs = [' '.join(a.expr).strip()] if a.expr else [ln.strip() for ln in (stdin or sys.stdin) if ln.strip() and not ln.lstrip().startswith('#')]
-    exprs = [e for e in exprs if e]
-    if not exprs:
-        print('❌ 式がない')
-        return 66
-    for text in exprs:
-        try:
-            if a.call:
-                bad = [x for x in a.expr if '=' not in x]
-                if bad:
-                    raise CalcError('引数は 名前=式 で書く: %s' % bad[0])
-                lines, rec = call(_load(a.call, a.path), dict(x.split('=', 1) for x in a.expr), reg)
-            elif a.names:
-                lines, rec = _name_line(text, reg)
-            else:
-                lines, rec = run(text, reg, a.digits, a.steps)
-        except CalcError as e:
-            lines, rec, code = ['❌ %s' % e], {'ok': False, 'expr': text, 'error': str(e)}, 65
-        except AssertionError as e:
-            lines, rec, code = ['💥 %s' % e], {'ok': False, 'expr': text, 'error': str(e)}, 70
-        if a.json:
-            print(json.dumps(rec, ensure_ascii=False))
+        if a.sweep:
+            try:
+                res = sweep(_load(a.sweep, a.path), reg)
+            except CalcError as e:
+                print('❌ %s' % e)
+                return 65
+            print(json.dumps(res, ensure_ascii=False))
+            return 70 if res['different'] else 0
+        if a.call:
+            exprs = ['%s %s' % (a.call, ' '.join(a.expr))]
+        elif a.names:
+            exprs = list(a.expr)
         else:
-            if not a.expr and not a.call:
-                print('▸ %s' % text)
-            print('\n'.join(lines))
-    return code
+            exprs = [' '.join(a.expr).strip()] if a.expr else [ln.strip() for ln in (stdin or sys.stdin) if ln.strip() and not ln.lstrip().startswith('#')]
+        exprs = [e for e in exprs if e]
+        if not exprs:
+            print('❌ 式がない')
+            return 66
+        for text in exprs:
+            try:
+                if a.call:
+                    bad = [x for x in a.expr if '=' not in x]
+                    if bad:
+                        raise CalcError('引数は 名前=式 で書く: %s' % bad[0])
+                    lines, rec = call(_load(a.call, a.path), dict(x.split('=', 1) for x in a.expr), reg)
+                elif a.names:
+                    lines, rec = _name_line(text, reg)
+                else:
+                    lines, rec = run(text, reg, a.digits, a.steps)
+            except CalcError as e:
+                lines, rec, code = ['❌ %s' % e], {'ok': False, 'expr': text, 'error': str(e)}, 65
+            except AssertionError as e:
+                lines, rec, code = ['💥 %s' % e], {'ok': False, 'expr': text, 'error': str(e)}, 70
+            if a.json:
+                print(json.dumps(rec, ensure_ascii=False))
+            else:
+                if not a.expr and not a.call:
+                    print('▸ %s' % text)
+                print('\n'.join(lines))
+        return code
+    finally:
+        PREC = previous_prec
 
 
 if __name__ == '__main__':
