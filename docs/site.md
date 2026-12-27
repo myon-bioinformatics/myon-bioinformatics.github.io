@@ -10566,7 +10566,7 @@ scene:
       sampling: pixelated
 ```
 ---
-図形は `rect`（四角）・`ellipse`（だ円）・`triangle`（三角）です。`fill` は中の色、`stroke` は線の色（`none` で塗らない）、`strokeWidth` は線の太さ（0〜64）です。同じ項目のレイヤーは表で書けます。
+図形は `rect`（四角）・`ellipse`（だ円）・`triangle`（三角）です。`fill` は中の色、`stroke` は線の色（`none` で塗らない）、`strokeWidth` は線の太さ（0〜64 px）です。同じ項目のレイヤーは表で書けます。
 
 ```toon
 scene:
@@ -10593,7 +10593,7 @@ scene:
     c3,rect,240,48,96,96,"#6250D6",none,0,45,0.25
 ```
 ---
-`text` のレイヤーは、何も書かなければ枠の幅（`w`）で折り返します。`wrap: false` で折り返しをやめ、文字の中の `\n` で行を分けます。`bold` は太字、`font` は `sans`（既定）か等幅の `mono`、`fontSize` は 4〜512 です。
+`text` のレイヤーは、何も書かなければ枠の幅（`w`）で折り返します。`wrap: false` で折り返しをやめ、文字の中の `\n` で行を分けます。`bold` は太字、`font` は `sans`（既定）か等幅の `mono`、`fontSize` は 4〜512 px です。
 
 ```toon
 scene:
@@ -10619,7 +10619,7 @@ scene:
     s2,text,336,40,136,48,(・∀・),32,"#D05B78",true
 ```
 ---
-`arrow` の矢羽根は、`headStyle` が `triangle`（既定）か `beginner`（🔰）、`headPlacement` が先端の `tip`（既定）か真ん中の `middle`、`headSize` が大きさ（1〜512、既定 28）です。線の色と太さは `stroke`・`strokeWidth` です。
+`arrow` の矢羽根は、`headStyle` が `triangle`（既定）か `beginner`（🔰）、`headPlacement` が先端の `tip`（既定）か真ん中の `middle`、`headSize` が大きさ（1〜512 px、既定 28 px）です。線の色と太さは `stroke`・`strokeWidth` です。
 
 ```toon
 scene:
@@ -10632,7 +10632,7 @@ scene:
     a3,arrow,264,104,192,48,none,"#D59C22",8,32,middle,beginner
 ```
 ---
-矢印の向きは `rotation` で決めます。`headSize` などを省くと、先端に 28 の三角が付きます。`background: none` は背景を塗りません（省くと白）。
+矢印の向きは `rotation` で決めます。`headSize` などを省くと、先端に 28 px の三角が付きます。`background: none` は背景を塗りません（省くと白）。
 
 ```toon
 scene:
@@ -10741,7 +10741,7 @@ scene:
     corner,image,168,16,128,128,"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAJ0lEQVR42mO4Y6QPR79OaMARA5D/HwxIkcBulMaCKATKOwFHVJQAAFWLYXFZx+XdAAAAAElFTkSuQmCC",0,0,0.5,0.5
 ```
 ---
-`blur` はぼかしの強さ（0〜64、0 はなし）です。ぼかしは枠の外へはみ出しません。左から 0・8・32 です。
+`blur` はぼかしの強さ（0〜64 px、0 はなし）です。ぼかしは枠の外へはみ出しません。左から 0・8・32 px です。
 
 ```toon
 scene:
