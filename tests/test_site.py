@@ -1623,7 +1623,7 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     import copy
     from scripts.pixel_toy import puzzle_records
     rich = PAGES._rich()
-    pixel_grid_svg = rich._dragowing().static_svg().pixel_grid_svg   # 🖼️ DRAgoWing draws the grid; PSWB makes and checks it
+    pixel_grid_svg = rich._dragowing().static_svg().pixel_grid_svg
     data = rich.app_data(SITE_READ("docs/site.md#pixel-toy"), "pixel-toy")
     records = puzzle_records(data)
     assert [(r["id"], r["answer"]) for r in records] == [
@@ -2630,7 +2630,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
     screen = PAGES.whole_screen(SITE)                  # 🔗 no page adds a menu of its own: the front page's links are 🐦's
-    assert all('>🔗</summary>' not in text for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
+    assert all(not re.search(r'<details\b[^>]*\bdata-menu="links"[^>]*>', text) for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
 
 
@@ -5983,7 +5983,8 @@ def test_progress_bell_uses_shared_header_and_emoji_states(monkeypatch):
     for path in ("index.html", PAGES.SHELL_PAGE):
         page = (SITE / path).read_text(encoding="utf-8")
         header = page.split('<nav class="ui-world-tools">', 1)[1].split("</nav>", 1)[0]
-        assert header.count(">🔔</summary>") == 1
+        from pswlib.chrome_icons import icon_html
+        assert header.count(icon_html("🔔") + "</summary>") == 1
         assert "ui-search-bell" not in page
         for link in published[path].get("links", []):
             assert f'href="{link["href"]}"' in header and link["label"] in header
@@ -6005,12 +6006,12 @@ def test_a_tool_page_board_reads_its_card():
     # 🪧 each switch is one of TaxOntOy's signs: its label reads back to switch.<key> from the emoji, the words or both, and
     # the site's English word is the sign's
     signs, table = rich._emoji_signs()
-    assert [(row['key'], 'icon' in row) for row in site['settings']] == [('si', True), ('warm', True)]   # 🧭 and 🔥 are the virtual world's: these show their own picture
+    assert [(row['key'], 'icon' in row) for row in site['settings']] == [('si', True), ('warm', True)]   # 🧭 and 🔥 are the virtual world's: these show their own dot art
     assert signs.keeper('🔥', table) == 'world.fire' and signs.keeper('🧭', table) == 'world.radar' and signs.confusable(table) == {}
     for row in site['settings']:
         name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
         shape = signs.icon(name, table)   # 🖼️ TaxOntOy says the shape (an outline from Fluent UI System Icons), DRAgoWing draws it, PSWB places it
-        assert shape['schema'] == 'taxontoy-icon-path/1' and row['icon'] == rich._dragowing().static_svg().icon_svg(shape, 24)
+        assert shape['schema'] == 'taxontoy-icon-path/1' and row['icon'] == rich._dragowing().static_svg().icon_svg(shape)
         assert row['icon'] == f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="{shape["d"]}" fill="{shape["fill"]}"/></svg>'
         assert row['label'] == rich.emoji_sign(name) == f"{found['emoji']} {found['word']}"
         assert {rich.emoji_sign_name(shown, 'switch') for shown in (row['label'], found['emoji'], found['word'], found['en'])} == {name}
