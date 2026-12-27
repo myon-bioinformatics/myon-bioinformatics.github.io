@@ -4040,3 +4040,33 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("getComputedStyle(document.querySelector('#unit-studio-units .md-unit')).fontWeight") == "700"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
+    """Both views reach the same pinned calculation without inventing a page."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math = page.locator("#pyramid-math-replay")
+        expect(math).to_be_visible()
+        math.locator("> summary").click()
+        expect(math.locator(".markdown-card")).to_have_count(75)
+        expect(math.locator(".markdown-card").last).to_contain_text("32.")
+        source = math.get_attribute("data-math-source-sha")
+        assert source and re.fullmatch(r"[0-9a-f]{64}", source)
+        math.locator('a[href="#simulation-ising-replay"]').click()
+        physics = page.locator("#simulation-ising-replay")
+        expect(physics).to_be_visible()
+        assert page.url.endswith("#simulation-ising-replay")
+        expect(physics).to_have_attribute("data-math-source-sha", source)
+        if not physics.evaluate("e => e.open"):
+            physics.locator("> summary").click()
+        expect(physics.locator(".markdown-card")).to_have_count(32)
+        expect(physics.locator(".markdown-card").last).to_contain_text("試行 32")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        physics.locator('a[href="#pyramid-math-replay"]').click()
+        expect(math).to_be_visible()
+        assert page.url.endswith("#pyramid-math-replay")
+        expect(math).to_have_attribute("data-math-source-sha", source)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
