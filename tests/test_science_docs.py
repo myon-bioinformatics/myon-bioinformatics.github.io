@@ -1630,6 +1630,31 @@ def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
     assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}
 
 
+def test_a_song_is_one_toon_part_for_any_manuscript_in_html_and_in_a_terminal():
+    """🎼 ``song`` belongs to no tool: the handbook and 🎵's own opening song write the same tables, both the page and a terminal draw
+    them, and the numbers they show are the pitches and times 🎵 plays (against Aoi's unit calculation, not a second reading)."""
+    from fractions import Fraction
+    from scripts.cli_support import rich_markdown as rich
+    model, unitcalc = rich._song_toon(), rich._equation_unitcalc()
+    note, = rich.toon_values(rich.read("docs/site.md#handbook"), "song")
+    fence = rich.toon_fence("song", note)
+    page, terminal = rich.render_fragment(fence, build_time={}), rich.render_terminal(fence, color=False, width=90)
+    plan, = [model.track_plan(track, note["key"], note["bpm"])["notes"] for track in model.read_song(note)["tracks"]]
+    assert [row["note"] for row in plan] == ["C4", "E4", "G4", None, "C5"]
+    rows = re.findall(r"<tr>(<td>.*?)</tr>", re.sub(r"</?span[^>]*>", "", page))
+    for row, cells in zip(plan, (re.findall(r"<td>(.*?)</td>", line) for line in rows), strict=True):
+        assert cells[4] == f'{row["start_us"] / 1e6:g} s' and cells[5] == f'{row["duration_us"] / 1e6:g} s' and cells[1] == (row["note"] or "")
+        if row["midi"] is not None:
+            shown = unitcalc.answer(f'440 Hz * 2^(({row["midi"]} - 69)/12) -> Hz')
+            assert abs(float(cells[2].removesuffix(" Hz")) - float(Fraction(shown["mid"]))) <= 0.005 and f"│ {cells[2]} " in terminal
+    assert "md-unit-si" not in page and "rich-fence-error" not in page
+    opened = rich.app_data(rich.read("docs/site.md#listen-compose"), "listen-compose")["song"]     # 🎵 the studio's own song, placed in a manuscript
+    page, terminal = rich.render_fragment(rich.toon_fence("song", opened), build_time={}), rich.render_terminal(rich.toon_fence("song", opened), color=False, width=120)
+    assert "<td>vi</td><td>A4 C5 E5</td>" in page and "│ closed_hat │" in terminal
+    with pytest.raises(ValueError, match="note_value must be"):      # the first tables' column is read where a song is opened, not taken for a note without a length
+        rich.render_fragment(rich.toon_fence("song", {"key": "C", "bpm": 120, "notes": [{"degree": "I", "octave": 4}]}), build_time={})
+
+
 def test_a_calculation_and_an_onto_table_draw_their_own_graph_on_the_page_and_in_a_terminal():
     """🕸️ ``graph: true`` draws what leads to what under the table, and ``onto`` reads any table once ``graph`` says what its columns are."""
     from scripts.cli_support import rich_markdown as rich

@@ -531,6 +531,42 @@ calculation:
 
 🗝️ どの列が何かは、表の種類ごとに `graph:` へ1回だけ書いてあります（道具とプロジェクトは 🧰 Tools の表の下、道具ごとの表はその道具の `app:` の中）。`key` を `true` にした列は本当の鍵で、道具の `from` に書いた名前と、リポジトリの表の同じ名前が1つのノードになります。行を足せばグラフも増えます。`hints`・`design`・`layout`・`words`・`names`（翻訳）のような画面のための表と、見本の図の中身は入れていません。
 
+🎼 音符は `song` に書くと、音の高さ（音名と周波数）、長さ、鳴り始める時刻が表になります。1音が1行です。
+
+````markdown
+```toon
+song:
+  title: ドミソド
+  key: C
+  bpm: 120
+  notes[5]{degree,octave,note_value}:
+    I,4,4
+    III,4,4
+    V,4,8
+    null,null,8
+    I,5,2
+```
+````
+
+```toon
+song:
+  title: ドミソド
+  key: C
+  bpm: 120
+  notes[5]{degree,octave,note_value}:
+    I,4,4
+    III,4,4
+    V,4,8
+    null,null,8
+    I,5,2
+```
+
+- **`degree`:** キーの度数 `I`〜`VII`。音階の外の音は前に `♭` を付けます。`null` は休符です。
+- **`octave`:** オクターブの番号。中央のドが `C4` で、キーの音 `I` の高さを数えます。`II`〜`VII` は、同じ番号の `I` のすぐ上です。
+- **`note_value`:** 何分音符か。`4` は4分音符、`8` は8分音符です。`bpm` は1分あたりの4分音符の数です。
+
+`key` を `D♭` に替えると、行はそのままで全部の音が半音上がります。ドラムは `notes[2]{sound,note_value}:` にして `kick`・`snare` のような名前で書きます。何本も重ねる曲は `tracks` に分けます。🎵 音楽工房で開く曲も、💾 TOON で書き出す曲もこの `song` なので、工房と原稿の間でそのまま写せます。
+
 ```toon
 x_1/2
 ```
@@ -11267,6 +11303,11 @@ panel:
 | `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで）、`graph`（`true` で、量のつながりの図を表の下に描く。既定 `false`） |
 | └ `symbols` の1行 | `symbol`・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
 | └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う名前）、`label`、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
+| `song` | `key`（`C`・`D♭`・`Am` など）・`bpm`（30〜300。1分あたりの4分音符の数）と、`notes`・`parts`・`tracks` のどれか1つ | `title`、`chords`（`yes` で `degree` を和音として読み、その音を1つずつ鳴らす。`tracks` では各トラックに書く）、`voice`（工房で鳴らす音色。既定 `piano`）、`order`（`parts` の名前を鳴らす順に並べる。`( … )*2` で繰り返し。省くと書いた順）、`lyrics` |
+| └ `notes` の1行 | `degree`（`I`〜`VII`、前に `♭`、和音なら `vi`・`I7` など。`null` は休符）・`octave`（-1〜9。`I` の高さの番号で、中央のドが `C4`）・`note_value`（1・2・4・8・16） | `dots`（付点の数。1・2）、`on`（和音の低音の度数） |
+| └ ドラムの `notes` の1行 | `sound`（`kick`・`snare`・`closed_hat`・`open_hat`・`low_tom`・`mid_tom`・`high_tom`・`crash`・`cowbell`。`null` は休符）・`note_value` | `dots` |
+| └ `parts` の1件 | `name`・`notes` | |
+| └ `tracks` の1件 | `id`・`name`・`voice`・`notes` か `parts` | `octave_shift`（トラック全体を動かすオクターブ。-2〜2、既定 0）、`chords`、`loop`、`appearance` |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
 | `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`・`background`（どちらも `#RGB`・`#RRGGBB`、透かすなら `#RRGGBBAA`）、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64 px）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
@@ -14244,8 +14285,8 @@ words:
       title: 音の入れ方と、曲に残る形の説明を開く
       heading: ✍️ 音の入れ方
       notes: ✍️ 入力をオンにして、鍵盤・`I`〜`vii` のボタン・数字キーで、最後に触れたトラックに音を足します。音は札で並び、札を押して選ぶと ⌫ でその音を消せます。
-      more: 曲に残るのは、キーと、音ごとの行（`degree` 度数・`octave` オクターブ・`value` 音の長さ 1 2 4 8 16）です。音名（C4 など）は残しません。札に触れると、いまのキーで鳴る音名が出ます。
-      kit: 🥁 ドラムの行は `sound`（キットの 1〜9 番目の音）、💿 効果音は C の度数で読みます。どちらもキーを変えても同じ音です。
+      more: 曲に残るのは、キーと、音ごとの行（`degree` 度数・`octave` オクターブの番号・`note_value` 何分音符か 1 2 4 8 16）です。音名（C4 など）は残しません。札に触れると、いまのキーで鳴る音名が出ます。
+      kit: 🥁 ドラムの行は `sound`（`kick`・`snare` などの名前）、💿 効果音は C の度数で読みます。どちらもキーを変えても同じ音です。
   _pads:
     song_channel: チャネル
     song_pad:
@@ -14406,37 +14447,37 @@ song:
     - id: melody
       name: 🎤 メロディ
       voice: piano
-      notes[4]{degree,octave,value}:
-        I,0,8
-        III,0,8
-        V,0,8
-        I,1,8
+      notes[4]{degree,octave,note_value}:
+        I,4,8
+        III,4,8
+        V,4,8
+        I,5,8
     - id: chords
       name: 🎹 コード
       voice: guitar
       chords: yes
       parts[2]:
         - name: Aメロ
-          notes[4]{degree,octave,value}:
-            I,0,8
-            V,0,8
-            vi,0,8
-            IV,0,8
+          notes[4]{degree,octave,note_value}:
+            I,4,8
+            V,4,8
+            vi,4,8
+            IV,4,8
         - name: サビ
-          notes[4]{degree,octave,value}:
-            IV,0,8
-            V,0,8
-            I,0,8
-            I,0,8
+          notes[4]{degree,octave,note_value}:
+            IV,4,8
+            V,4,8
+            I,4,8
+            I,4,8
     - id: rhythm
       name: 🥁 リズム
       voice: drums
       loop: yes
-      notes[4]{sound,value}:
-        1,4
-        3,4
-        2,4
-        3,4
+      notes[4]{sound,note_value}:
+        kick,4
+        closed_hat,4
+        snare,4
+        closed_hat,4
     - id: sfx
       name: 💿 効果音
       voice: scratch
@@ -14452,12 +14493,12 @@ song:
 | キー・BPM・曲順 | 曲の土台を決める |
 | キーの ◀ ▶ | 半音ずつ移調する（C の ▶ は D♭）。音の行はそのままで、鳴る音と数字キー 1〜9 の音階がキーに付いていく |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
-| トラックの音 | 札の並び。度数（I〜VII。音階の外の音は ♭ を付け、♯ は使わない）、0 でないときの小さなオクターブの数字、長さの音符。札を押して選ぶと ⌫ でその音だけ消せる。札に触れると、いまのキーで鳴る音名が出る |
+| トラックの音 | 札の並び。度数（I〜VII。音階の外の音は ♭ を付け、♯ は使わない）、4 でないときの小さなオクターブの番号、長さの音符。札を押して選ぶと ⌫ でその音だけ消せる。札に触れると、いまのキーで鳴る音名が出る |
 | パート | 名前の欄にパート名（曲順に書く名前）を入れ、➕ で次のパートを足す。➖ でそのパートを消す。名前がなければパート分けなし |
 | トラックのスイッチ | 🎚 オクターブ移動（−2〜+2）、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎧 ソロ、🔇 ミュート、➖ 削除 |
 | ✍️ 入力 | オンにすると 🎹 鍵盤が開き、鍵盤・数字キーの音が最後に触れたトラック（枠が付く）へ度数で足される |
 | 🎹 鍵盤 | 押すと鳴る。オクターブと音の長さを選び、I〜vii・null（休符）のボタンでも足せる。🎹 コードのトラックでは「コード」で 7・m7 など、「on」で低音（I on III）を付ける。⌫ で音を消す |
-| 🥁 と 💿 | ドラムはキットの 1〜9 番目の音、効果音は C の度数。キーを変えても同じ音 |
+| 🥁 と 💿 | ドラムは数字キー 1〜9 がキットの音で、札には `kick`・`snare` などの名前が出る。効果音は C の度数。キーを変えても同じ音 |
 | 🎛 キー割当 | 好きな PC キーを鍵盤（C〜B）に割り当てる |
 | 🎛 仮想パッド | 1024 のパッド（波形・楽器・ドラム・効果音）から音を選んで鳴らし、チャネル（トラック）に割り当てる |
 | ⏺ 録音 | 🎛 仮想パッドの中。2 秒まで録った音を鍵盤で弾き、選んだパッドに登録する。➕ 録音をトラックに追加で、その録音が鳴るトラックができる（録音はこのブラウザに残り、TOON にはパッドの番号だけが残る） |
@@ -14466,7 +14507,7 @@ song:
 | 🔊 サウンド＆マイクテスト | 左右・スイープの出力と、マイクの入力レベルを確かめる |
 | 👂 聴覚器 | 鳴らした音やマイクの音を、蝸牛モデルの 16 帯域で見る |
 | 💥 効果音 | ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（🎬 動画工房の 💿 効果音で 📂 できる） |
-| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る。音は 1 音 1 行（度数・オクターブ・長さ）の表で、音名は残さない。以前の曲（音名や文字で書いたもの）は、開くときに一度だけこの表へ直る |
+| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る。音は 1 音 1 行（度数・オクターブ・長さ）の表で、音名は残さない。以前の曲（音名や文字で書いたもの、`value` の列の表）は、開くときに一度だけこの表へ直る |
 
 曲は丸ごと1つの下書きとして、このブラウザに残ります。
 
@@ -14490,7 +14531,7 @@ blocks[1]:
 
 ### ✏️ 原稿で変えられるところ
 
-- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。音は 1 音 1 行で、`notes[n]{degree,octave,value}:` の下に `I,0,8`（度数・度数の位置からのオクターブ・長さ 1 2 4 8 16。休符は `null`、付点は `dots` の列、コードの低音は `on` の列で、使う表にだけ書く）。パート分けは `parts[n]:` に `name` と `notes`、🥁 ドラムは `{sound,value}`（キットの何番目の音か）。
+- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。どの原稿にも置ける部品で、置くと音の高さと長さの表になります。書き方は 📗 書き方の手引きの `song` にあります。
 - 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 
 ## 💡 ヒント
