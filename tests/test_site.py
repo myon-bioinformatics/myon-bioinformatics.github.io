@@ -2171,17 +2171,18 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), shell)
-    note = PAGES.centrality_note(scores['better-than-word'])
-    markup = PAGES.centrality_markup(scores['better-than-word'], localized=True, initial='ja')
-    assert all(label in note for label in ('次数 ', '近接 ', '調和 ', '媒介 ', 'ページランク ', '固有 '))
     assert scores['better-than-word']['degree'] > min(row['degree'] for row in scores.values())
-    assert f'<a href="#better-than-word">📝 文書生成工房 · {markup}</a>' in home
+    assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
+    assert 'ページランク' not in home
     page_html = (SITE / 'index.html').read_text(encoding='utf-8')
     for card in front.PORTAL:
-        page = card['links'][0][1].partition('#')[2]
-        markup = PAGES.centrality_markup(scores[page], localized=True)
         assert f'<a class="ui-console" href="{card["links"][0][1]}">' in page_html
-        assert f'<small class="ui-console-text">{markup}</small>' in page_html
+    assert '<small class="ui-console-text">' not in page_html
+    panel = shell_panel('honesty')
+    table = panel.split('id="honesty-centrality"', 1)[1].split('</table>', 1)[0]
+    assert all(label in table for label in ('次数', '近接', '調和', '媒介', 'ページランク', '固有'))
+    assert re.findall(r'data-ui-row="([^"]+)"', table) == sorted(scores, key=lambda page: (-scores[page]['degree'], page))
+    assert '利用頻度・人気ではありません' in panel
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
     assert re.search(r'<option value="handbook" selected title="[^"]+">📗 書き方の手引き</option>', shell)   # 📚 the pull-down at the top of 📝, opened on it
@@ -2678,8 +2679,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                         page.wait_for_function(shown + " === '🏠 Tools'")
                         entries = page.locator('#home .ui-view-index a')
                         assert entries.count() == len(PAGES.tools_places())
-                        scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), PAGES.whole_screen(SITE))
-                        assert entries.first.inner_text() == f'📝 文書生成工房 · {PAGES.centrality_note(scores["better-than-word"])}'
+                        assert entries.first.inner_text() == '📝 文書生成工房'
+                        assert entries.filter(has_text='ページランク').count() == 0
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
@@ -3172,6 +3173,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     (390, 'known', False, 'github-like'), (390, 'known', False, 'modern'),
     (1280, 'known', False, 'github-like'), (1280, 'known', False, 'modern'),
     (390, 'unknown', False, 'github-like'), (390, 'low', False, 'github-like'), (390, 'unknown', True, 'github-like'),
+    (390, 'lean', False, 'github-like'), (390, 'lean', False, 'modern'),
 ])
 def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm, theme):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
@@ -3196,18 +3198,19 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
       },
         ask_nli_hypotheses(text){const question = text.replace(/^\\/ask(?:\\s+--(?:no-)?nli)?\\s*/, "");
           return JSON.stringify({question, hypotheses: text.includes("keyword hit") || !text.includes("candidate") && !text.includes("judge fails") ? {} : {none: "No tool is required"}})},
-        ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
-          return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
+        ask_messages: {callKwargs(text, {nli_scores,lite,compact}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
+          return lite || compact ? JSON.stringify([{role:"user",content:compact?text:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return research ? __RESEARCH_HTML__ : '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_unit_reference(text){return text === "/ask ジュールのSI基本単位は？" ? __UNIT_HTML__ : ""},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite,compact}){return research ? __RESEARCH_HTML__ : '<p>'+(compact?'Compact answered':lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
-    });""".replace("__RESEARCH_HTML__", json.dumps(research_html))
+    });""".replace("__RESEARCH_HTML__", json.dumps(research_html)).replace("__UNIT_HTML__", json.dumps(CHAT.ask_unit_reference("/ask ジュールのSI基本単位は？")))
     engine = """export class Wllama {
       async loadModelFromUrl(url, {signal, progressCallback, n_ctx}) {
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
         this.kind = lite ? "lite" : "normal";
         (window.modelEvents ??= []).push("load:"+this.kind);
-        if (lite) (window.liteContexts ??= []).push(n_ctx);
+        if (lite) (window.liteContexts ??= []).push(n_ctx); else (window.normalContexts ??= []).push(n_ctx);
         if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1 && !window.allowNormal) {
           progressCallback({loaded:1,total:1});
           await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -3215,7 +3218,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         await (await fetch(url)).arrayBuffer();
       }
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;(window.modelEvents ??= []).push("exit:"+this.kind);}
-      async createChatCompletion({onData,max_tokens,tools}){if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
+      async createChatCompletion({onData,max_tokens,tools,messages}){if(this.kind === "normal"){window.normalOutputLimit=max_tokens;window.normalTools=!!tools;window.normalMessages=messages}if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
         if(window.failLite) throw new Error("lite generation failed");}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
         if (window.holdResearch && this.kind === "normal" && onData)
@@ -3231,7 +3234,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
-                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5"}[memory]
+                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5", "lean": "2"}[memory]
                 heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
@@ -3305,6 +3308,20 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         sync_api.expect(box).to_have_value("未送信の見本")
                         assert models == model_runtime == judges == []
                     box.fill("")
+                if memory == "lean":
+                    page.evaluate("window.allowNormal=true")
+                    box.fill("/ask ジュールのSI基本単位は？"); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("1 J = 1 kg·m²·s⁻²", exact=True)).to_be_visible(timeout=20000)
+                    assert models == lite_models == judges == []
+                    question = "/ask 短い質問"
+                    box.fill(question); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Compact answered", exact=True)).to_be_visible(timeout=20000)
+                    assert page.evaluate("window.normalContexts") == [1024]
+                    assert page.evaluate("window.normalOutputLimit") == 128
+                    assert not page.evaluate("window.normalTools")
+                    assert page.evaluate("window.normalMessages[0].content") == question
+                    assert models == [CHAT.RUNTIME['model']] and lite_models == judges == []
+                    return
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
                     if memory == "unknown":
@@ -4779,11 +4796,14 @@ def test_chat_manuscript_says_what_the_code_does():
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
     assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
-    assert 'plan.n_ctx < 2048' in script
+    assert 'const compact = plan.n_ctx < 2048' in script
+    assert 'const tools=compact ? null' in script
+    assert 'compact ? 128 : 256' in script
     assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('guide', 'here'))
     assert '/find' not in CHAT.WORDS['script_ask_unavailable']
     assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
-    assert '1349' in CHAT.WORDS['script_ask_context']
+    assert '短縮文脈' in CHAT.WORDS['ask_compact_note']
+    assert 'script_ask_context' not in script
     assert '軽量モデルが指定されていない' in CHAT.WORDS['script_ask_no_lite']
     assert 'words.script_ask_fallback' in script and 'words.script_ask_no_lite' in script
     assert 'liteMissing(error) || (!liteUrl && unknownMemory())' not in script
@@ -5531,7 +5551,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', PAGES.CHAT_SOURCES]
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', 'tools/python/unit.json', PAGES.CHAT_SOURCES]
     sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     from tautolib import embedded_sources
@@ -5542,6 +5562,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
                        'toon-contracts.toon': CHAT.toon.dump_toon(PAGES.toon_contracts()),  # exact provider scope graph projection
+                       'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
@@ -5559,7 +5580,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/unit.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -7385,3 +7406,69 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
         'markdown.py': '4', 'mine.py': '5', 'vendor/copy.py': {'same': 'ironlib/json_structure.py'}}
     assert list(rich.room_bundles({'makimono_pyodide.py': '1'}, 'tools/mine/python.json')) == ['tools/python/room.json']   # nothing of its own left
     assert json.loads(rich.room_files(split)['tools/python/toon.json']) == split['tools/python/toon.json']
+
+
+
+def test_ask_compact_uses_short_context_without_changing_the_question():
+    from unittest.mock import patch
+    question = "ジュールのSI基本単位は？"
+    found = {"repos": ["不要な巨大要約" * 100], "concepts": ["J = kg m² s⁻²"],
+             "files": ["repo/units.py"], "names": ["not-needed"] * 100}
+    with patch.object(CHAT, "grounding", return_value=found), patch.dict(CHAT._STATE, {"route": {"offered": ["find"]}, "calls": [{"ok": True, "call": "find"}]}):
+        messages = json.loads(CHAT.ask_messages("/ask " + question, compact=True))
+        assert messages[-1] == {"role": "user", "content": question}
+        assert "J = kg m² s⁻²" in messages[0]["content"]
+        assert "不要な巨大要約" not in messages[0]["content"] and "not-needed" not in messages[0]["content"]
+        assert len("".join(m["content"] for m in messages).encode("utf-8")) <= 640
+        assert CHAT._STATE["route"] is None and CHAT._STATE["calls"] == []
+        receipt = CHAT.ask_html("答え", 3, 1, compact=True)
+        assert CHAT.WORDS["ask_compact_note"] in receipt and CHAT.RUNTIME["model"].rsplit("/", 1)[-1] in receipt
+        assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] not in receipt
+        longer = "長い質問" * 300
+        assert json.loads(CHAT.ask_messages("/ask " + longer, compact=True))[-1]["content"] == longer
+
+
+
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
+    from btk import serve_static
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with serve_static(SITE) as origin, sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900}, service_workers="block")
+            page.goto(origin + "/index.html")
+            cards = page.locator("#tools a.ui-console")
+            assert cards.count() == len(PAGES._front_module().PORTAL)
+            assert page.locator("#tools .ui-console-text").count() == 0
+            sizes = cards.evaluate_all("els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.y,r.height]})")
+            assert max(y for y, _ in sizes) - min(y for y, _ in sizes) <= 1
+            assert max(h for _, h in sizes) - min(h for _, h in sizes) <= 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.goto(origin + "/tools/#honesty")
+            table = page.locator("#honesty-centrality")
+            sync_api.expect(table).to_be_visible()
+            assert table.locator("a").count() == 0  # report-generated links never affect the measured graph
+            assert table.locator("tbody tr").count() == len(PAGES._front_module().portal_tools()) + 2
+            region = table.locator("xpath=ancestor::*[@data-ui-scroll='table']")
+            assert region.count() == 1
+            dimensions = region.evaluate("el=>({wide:el.scrollWidth>el.clientWidth,scroll:(el.scrollLeft=el.scrollWidth)})")
+            if dimensions["wide"]:
+                assert region.evaluate("el=>el.scrollLeft") > 0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            browser.close()
+
+
+def test_direct_si_unit_reference_is_exact_and_unambiguous():
+    for label, expected in (("ジュール", "1 J = 1 kg·m²·s⁻²"), ("J", "1 J = 1 kg·m²·s⁻²"),
+                            ("ニュートン", "1 N = 1 kg·m·s⁻²"), ("クーロン", "1 C = 1 s·A"), ("kg", "1 kg = 1 kg")):
+        output = CHAT.ask_unit_reference(f"/ask {label}のSI基本単位は？")
+        assert expected in output and "生成モデル未使用" in output
+    for text in ("/ask CのSI基本単位は？", "/ask FのSI基本単位は？", "/ask 何かのSI基本単位は？",
+                 "/ask --lite ジュールのSI基本単位は？", "/ask 1+1のSI基本単位は？",
+                 "/ask ジュールのSI基本単位は？\n次の質問", "/ask ジュールについて詳しく"):
+        assert not CHAT.ask_unit_reference(text)
+    assert PAGES.chat_sources()['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
+    assert 'unitcalc.py' in PAGES.chat_rooms()['tools/python/unit.json']
+    assert 'unitcalc.py' not in PAGES.chat_rooms()[PAGES.CHAT_SOURCES]

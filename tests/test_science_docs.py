@@ -1094,6 +1094,28 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
         "原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>", "🔘 🖥️ 端末での見え方", "▶ 🧱 部品", "https://github.com/search?type=repositories&q="))
 
 
+def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
+    """The provider's optional font aligns mixed cells without changing the copied text."""
+    from html import unescape
+
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    assert "`font`（`mono`・`cell-mono`、省略は従来表示）" in source
+    fixed, = [body for body in rich_markdown.TOON_FENCE.findall(source)
+              if body.startswith("text-art:\n  art: table\n") and "font: cell-mono" in body]
+    baseline = fixed.replace("  font: cell-mono\n", "")
+    explicit = fixed.replace("font: cell-mono", "font: mono")
+    variants = [rich_markdown.render_fragment(f"```toon\n{body}\n```\n", build_time={})
+                for body in (baseline, explicit, fixed)]
+    assert variants[0] == variants[1]
+    pre = [re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)[1] for rendered in variants]
+    literal = lambda body: unescape(re.sub(r"<[^>]+>", "", body))
+    assert literal(pre[0]) == literal(pre[2])
+    assert "長い見出し：本数" in literal(pre[2]) and "12" in literal(pre[2])
+    assert "display:inline-block;width:" not in pre[0]
+    assert "display:inline-block;width:" in pre[2]
+    assert all("rich-fence-error" not in rendered for rendered in variants)
+
+
 def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
     validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a

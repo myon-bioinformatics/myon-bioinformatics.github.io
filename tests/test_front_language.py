@@ -1,4 +1,4 @@
-"""🌐 The English front page names its centrality measures in English, and favorites say they are empty (#834)."""
+"""🌐 The audit page keeps translated centrality labels, and front favorites say they are empty (#834)."""
 import html
 import json
 import runpy
@@ -16,19 +16,13 @@ SCORES = {
 }
 
 
-def test_front_centrality_labels_start_in_english_and_keep_japanese():
-    markup = PAGES["centrality_markup"](SCORES, localized=True)
-    assert ">degree</span>" in markup
-    assert ">次数</span>" not in markup
+def test_audit_centrality_labels_keep_japanese_and_english():
+    markup = PAGES["centrality_table"]({"front": SCORES})
+    assert ">次数</span>" in markup
     texts = html.unescape(markup)
-    assert '"ja": "次数"' in texts
-    assert '"en": "degree"' in texts
-    tools = PAGES["centrality_markup"](SCORES, localized=True, initial="ja")
-    assert ">次数</span>" in tools
-    assert ">degree</span>" not in tools
-    plain = PAGES["centrality_markup"](SCORES)
-    assert "次数 16" in plain
-    assert "data-texts" not in plain
+    assert '"ja": "次数"' in texts and '"en": "degree"' in texts
+    assert "honesty-centrality" in markup and 'data-ui-scroll="table"' in markup
+    assert "利用頻度・人気ではありません" in markup
 
 
 def test_front_favorites_empty_state_is_words_not_a_star():

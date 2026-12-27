@@ -1353,7 +1353,7 @@ def ask_nli_hypotheses(text: str, fetch=None) -> str:
     return json.dumps({'question': question, 'hypotheses': hypotheses}, ensure_ascii=False)
 
 
-def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True, lite: bool = False) -> str:
+def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True, lite: bool = False, compact: bool = False) -> str:
     """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question.
     A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
     ``trace=False`` (🔥 the page reading an /ask's start ahead) leaves the trail, the route and the 🧾 trace as they were."""
@@ -1364,13 +1364,35 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
         _STATE['toon_sources'] = []
         _STATE['toon_excerpt'] = ''
     if _toon_question(question):
-        evidence, sources = _toon_evidence(question, index, fetch, lite=lite)
+        evidence, sources = _toon_evidence(question, index, fetch, lite=lite or compact)
         if trace:
             _STATE['calls'] = []
             _STATE['route'] = {'source': 'toon_reference', 'offered': []}
             _STATE['toon_sources'] = sources
             _STATE['toon_excerpt'] = evidence
+        # Keep the verified excerpt for presentation; fit only the supplementary model input.
+        if compact:
+            budget = max(0, 640 - len(question.encode('utf-8')) - len(WORDS['ask_toon_system'].encode('utf-8')))
+            evidence = evidence.encode('utf-8')[:budget].decode('utf-8', errors='ignore')
         return json.dumps([{'role': 'system', 'content': WORDS['ask_toon_system'] + '\n' + evidence},
+                           {'role': 'user', 'content': question}], ensure_ascii=False)
+    if compact and not lite:
+        # 1024-context normal model: retain the whole question, skip tool schemas and the
+        # fleet-wide catalog, fit only complete relevant records in a small supplemental budget.
+        if trace:
+            _STATE['calls'] = []
+            _STATE['route'] = None
+        system = WORDS['ask_compact_system']
+        found = grounding(question, index, fetch, repos=1, ideas=2)
+        here = _place(place)
+        rows = [*found['concepts'], *found['repos'], *found['files'][:2]]
+        if here.get('title'):
+            rows.append(str(here['title']))
+        for row in rows:
+            addition = "\n- " + row
+            if len((system + addition + question).encode('utf-8')) <= 640:
+                system += addition
+        return json.dumps([{'role': 'system', 'content': system},
                            {'role': 'user', 'content': question}], ensure_ascii=False)
     if lite:
         if trace:
@@ -1445,20 +1467,20 @@ def _answer_cards(*parts) -> str:
 
 
 def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False,
-             nli_skipped: bool = False, lite: bool = False) -> str:
+             nli_skipped: bool = False, lite: bool = False, compact: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
     it wrote any) quoted as 💭, the answer, what produced it and how fast. ``nli_failed`` / ``nli_skipped``: an ``--nli`` whose judge
     could not run, or was not needed because Jev decided alone (no candidates to score), says so above the answer."""
     parts = md.split_reasoning(output)
     thought = '\n'.join(parts['reasoning']).strip()
     reference = (_STATE['route'] or {}).get('source') == 'toon_reference'
-    route = {} if lite or reference else (_STATE['route'] or {})
+    route = {} if lite or compact or reference else (_STATE['route'] or {})
     judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
     trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
              + (' · '.join(f'`{t}`' for t in route['offered']) or WORDS['ask_no_tools']) + '  \n' if route else '')
     if (nli_failed or nli_skipped) and not reference:
         trail += WORDS['ask_nli_failed' if nli_failed else 'ask_nli_skipped'] + '  \n'
-    trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in (() if lite else _STATE['calls']))
+    trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in (() if lite or compact else _STATE['calls']))
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''
     where = '⚡ WebGPU' if webgpu else f'🧮 CPU 🧵{threads}'
@@ -1466,8 +1488,8 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     if reference:
         excerpt = _STATE['toon_excerpt']
         evidence = WORDS['ask_toon_excerpt'] + '\n\n' + _code(excerpt)
-        if lite:
-            evidence = WORDS['ask_lite_toon_note'] + '\n\n' + evidence
+        if lite or compact:
+            evidence = WORDS['ask_lite_toon_note' if lite else 'ask_compact_note'] + '\n\n' + evidence
         # Use native disclosure for a deterministic field classification: the model can contradict its own evidence.
         model_answer = md.markdown_to_html(answer)
         if excerpt.startswith(tuple(WORDS[key].split('{fields}')[0] for key in ('ask_toon_fact', 'ask_toon_contract_fact'))):
@@ -1481,7 +1503,7 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     # Keep the actual route / tools report apart from the model text. A lite note is a
     # mode notice, not a judgment; show it before any trail as before.
     answer_text = ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
-    context = (WORDS['ask_lite_note'] + '  \n\n' if lite else '') + trail
+    context = (WORDS['ask_lite_note' if lite else 'ask_compact_note'] + '  \n\n' if lite or compact else '') + trail
     return _answer_cards(('route', md.markdown_to_html(context) if context else ''),
                          ('answer', md.markdown_to_html(answer_text)),
                          ('receipt', md.markdown_to_html(f'---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')))
@@ -1490,6 +1512,29 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
 def _split_command(text: str) -> tuple[str, str]:
     head, rest = (re.split(r'\s', text[1:], maxsplit=1) + [''])[:2]
     return head, rest
+
+
+def ask_unit_reference(text: str) -> str:
+    """Only direct, unambiguous SI-unit questions use the registered calculator, not generation."""
+    match = re.fullmatch(r"/ask[ \t]+([^\s/?！？?。:：=＋+*^\d]{1,64})[ \t]*の[ \t]*SI[ \t]*基本単位[ \t]*(?:は|とは)(?:何(?:ですか)?)?[?？。]?", (text or "").strip(), re.I)
+    if not match:
+        return ""
+    label = match[1]
+    path = (_CHAT_SOURCE.parent.parent / 'vendor/unitcalc.py' if _CHAT_SOURCE.parent.name == 'scripts'
+            else _CHAT_SOURCE.with_name('unitcalc.py'))
+    calc = cli_args.load_vendored('portfolio_ask_unitcalc', path)
+    # The calculator owns the spoken aliases and refuses ambiguous symbol SI interpretations.
+    spoken = calc.Reg().spoken(label)
+    record = calc.answer('1 ' + label)
+    si = record.get('si') or {}
+    if not record.get('ok') or not record.get('exact') or not si.get('unit') or si.get('rad') != '0':
+        return ""
+    if not spoken and calc.si_base(label) is None and label != si['unit']:
+        return ""  # e.g. C or F alone: the meaning has not been specified
+    # Only actual SI dimensions and the calculator's exact display are used here.
+    _STATE.update(route=None, calls=[], toon_sources=[], toon_excerpt='')
+    return md.markdown_to_html(f"📐 SI基本単位で表すと **1 {record['unit']} {si['text']} {si['unit']}** です。\n\n"
+                               "✅ 単位付き算出工房と同じ [Aoi の単位計算器](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc.py) による結果（生成モデル未使用）。")
 
 
 def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> str:

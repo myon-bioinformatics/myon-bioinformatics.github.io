@@ -1667,7 +1667,7 @@ const python = async (name, args = [], kwargs) => {
   return room.call(name, args, kwargs);
 };
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
-const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
+const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean: half the context, compact prompts and no tool schemas
 let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
 const lightweight = () => {
  if (!liteUrl) throw new Error("🧠 メモリ未観測: 軽量モデルが指定されていません");
@@ -1793,8 +1793,12 @@ function noteColdAsk(reply){
 }
 async function ask(text,reply){
  if (judgeWarming) {reply.text(words.script_lite_wait);return;}
- noteColdAsk(reply);
  const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
+ if (!flag && /SI\s*基本単位/i.test(question)) {
+  const exact = await python("ask_unit_reference", [text]);
+  if (exact) return exact;
+ }
+ noteColdAsk(reply);
  if (flag?.toLowerCase() === "--lite") return askLite(text,question,reply);
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
@@ -1806,22 +1810,22 @@ async function ask(text,reply){
   return askLite(text,question,reply);
  }
  if(!plan.model){reply.text(words.script_ask_unavailable + words.script_ask_fallback + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
- // Full /ask needs ~1349 tokens. A lean plan that kept the full weights at half context (1024) cannot hold that prompt.
- if (plan.n_ctx < 2048) {reply.text(words.script_ask_context + words.script_ask_fallback);return;}
+ // A memory estimate is a load plan, not a reason to reject a short question.
+ const compact = plan.n_ctx < 2048;
  if (liteWarmReady) await releaseLiteSlot();
- const nli = useNli && question ? await judgeAsk(text,reply) : {};
- const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
- const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{
+ const nli = !compact && useNli && question ? await judgeAsk(text,reply) : {};
+ const messages=JSON.parse(await python("ask_messages",[text],{place:place(),compact,...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const tools=compact ? null : {list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{
    reply.text(`🔧 /${name} …`);status({request:"script_tool_running",model:"",gauge:undefined});
    try {return JSON.parse(await python("ask_call",[name,args]));}
    finally {status({request:"script_generation_running"});}
  }};
  status({request:"script_generation_running"});
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
-   if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
+   if(gauge||said.model)status({model:gauge?s:"",gauge})},compact ? 128 : 256,tools).finally(()=>{if(said.model)status({model:""})});
  status({request:"script_answer_running"});
  return python("ask_html",[output,tokens,seconds],
-     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped});
+     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped,compact});
 }
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), 🗒️'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
@@ -2137,6 +2141,7 @@ def chat_sources() -> dict[str, str]:
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
                'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
+               'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
     for name in chat.MODULES:
         if '.' not in name:
@@ -3261,22 +3266,6 @@ def _centrality_number(score: float) -> str:
     return f'{score:.3f}'.rstrip('0').rstrip('.')
 
 
-def centrality_parts(scores: dict[str, float]) -> tuple[str, ...]:
-    betweenness = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.')
-    return (
-        f'次数 {_centrality_number(scores["degree"])}',
-        f'近接 {_centrality_number(scores["closeness"])}',
-        f'調和 {_centrality_number(scores["harmonic"])}',
-        f'媒介 {betweenness}',
-        f'ページランク {_centrality_number(scores["pagerank"])}',
-        f'固有 {_centrality_number(scores["eigenvector"])}',
-    )
-
-
-def centrality_note(scores: dict[str, float]) -> str:
-    return ' · '.join(centrality_parts(scores))
-
-
 CENTRALITY_LABELS = (
     ('degree', '次数', 'degree'),
     ('closeness', '近接', 'closeness'),
@@ -3287,20 +3276,22 @@ CENTRALITY_LABELS = (
 )
 
 
-def centrality_markup(scores: dict[str, float], *, localized: bool = False, initial: str = 'en') -> str:
-    """The same note, with each measure kept whole so a narrow line breaks between measures.
-
-    ``localized``: the English front page shows the English label, and ⚙️'s language switch can put the Japanese one back.
-    """
-    if not localized:
-        return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
-    parts = []
-    for key, ja, en in CENTRALITY_LABELS:
-        number = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.') if key == 'betweenness' else _centrality_number(scores[key])
-        label = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
-        shown = ja if initial == 'ja' else en
-        parts.append(f'<span style="white-space:nowrap"><span data-texts="{label}">{html.escape(shown)}</span> {html.escape(number)}</span>')
-    return ' · '.join(parts)
+def centrality_table(scores: dict[str, dict[str, float]]) -> str:
+    """One audit table, not navigation-card decoration. Order by degree then page ID."""
+    import pysaiyanweboo as ui
+    titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
+    ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
+    headers = ['画面']
+    for _, ja, en in CENTRALITY_LABELS:
+        label = html.escape(json.dumps({'ja': ja, 'en': en}, ensure_ascii=False), quote=True)
+        headers.append(f'<span data-texts="{label}">{html.escape(ja)}</span>')
+    rows = [[titles.get(page, page), *[{'text': (f'{scores[page][key]:.2f}'.rstrip('0').rstrip('.')
+                 if key == 'betweenness' else _centrality_number(scores[page][key])), 'num': True}
+                for key, _, _ in CENTRALITY_LABELS]] for page in ordered]
+    table = ui.table(headers, rows, id='honesty-centrality', row_headers=True, row_ids=ordered, trusted_headers=True,
+                     caption='公開リンクの中心性（次数の降順。同数は画面ID順）')
+    return ('<h2>🔗 公開リンクの中心性</h2><p>画面間の公開リンク構造を測った値です。利用頻度・人気ではありません。</p>'
+            + ui.scroll_html(table, label='公開リンクの中心性', kind='table'))
 
 
 def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
@@ -3312,31 +3303,6 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
         return '<template>' + files[name].decode('utf-8') + '</template>'
 
     return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
-
-
-def bind_page_centrality(front_html: str, tools_html: str, published_html: str | None = None) -> tuple[str, str]:
-    """Write each tool subpage's centrality beside the buttons that open it."""
-    scores = measure_page_centrality(front_html, published_html or tools_html)
-    front = _front_module()
-    for card in front.PORTAL:
-        href = card['links'][0][1]
-        page = href.partition('#')[2]
-        markup = centrality_markup(scores[page], localized=True)
-        tools_markup = centrality_markup(scores[page], localized=True, initial='ja')
-        needle = f'<a class="ui-console" href="{href}">'
-        start = front_html.find(needle)
-        if start < 0:
-            raise ValueError(f'missing tool console for {href}')
-        end = front_html.find('</a>', start)
-        if end < 0 or front_html[end + 4:end + 28].startswith('<small class="ui-console-text"'):
-            raise ValueError(f'tool console text is already bound for {href}')
-        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{markup}</small>' + front_html[end + 4:]
-        old = f'href="#{page}">{html.escape(card["title"])}</a>'
-        new = f'href="#{page}">{html.escape(card["title"])} · {tools_markup}</a>'
-        if old not in tools_html:
-            raise ValueError(f'missing home button for {page}')
-        tools_html = tools_html.replace(old, new, 1)
-    return front_html, tools_html
 
 
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
@@ -3379,10 +3345,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    shell_html = payload[SHELL_PAGE].decode('utf-8')
-    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), shell_html, published_tools_html(shell_html, payload))
-    payload['index.html'] = ui.stamp_page_size(front_html).encode('utf-8')
-    payload[SHELL_PAGE] = ui.stamp_page_size(tools_html).encode('utf-8')
+    payload['index.html'] = ui.stamp_page_size(payload['index.html'].decode('utf-8')).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -3483,6 +3446,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         if HONESTY_SLOT in page:
             raise ValueError('🪞 the honesty page keeps one line for what the build measured')
         return shell
+    scores = measure_page_centrality(payload['index.html'].decode('utf-8'), published_tools_html(page, payload))
+    centrality = centrality_table(scores)
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
     # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
@@ -3535,7 +3500,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                                   used=dict(used), observed=observed, views=views)
         fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
         css = market.fragment_css(fragment, ascii_artist=aa)
-        filled = page.replace(HONESTY_SLOT, fragment, 1)
+        filled = page.replace(HONESTY_SLOT, fragment + centrality, 1)
         return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
 
     filled = page
