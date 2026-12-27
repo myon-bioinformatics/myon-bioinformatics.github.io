@@ -216,10 +216,23 @@ def _n(x: float) -> str:
     return '0' if text in ('-0', '') else text
 
 
+def _runs(part: str) -> list[tuple[str, bool]]:
+    """One line of plotly's markup as (text, bold) runs: ``<b>…</b>`` is bold, an unclosed ``<b>`` to the line's end."""
+    runs, depth = [], 0
+    for piece in re.split(r'(</?b\b[^>]*>)', part, flags=re.I):
+        if re.fullmatch(r'<b\b[^>]*>', piece, re.I):
+            depth += 1
+        elif re.fullmatch(r'</b\b[^>]*>', piece, re.I):
+            depth = max(0, depth - 1)
+        elif (text := unescape(_TAG.sub('', piece))):
+            runs.append((text, depth > 0))
+    return runs
+
+
 def _lines(text) -> list[tuple[str, bool]]:
-    """plotly's text markup: ``<br>`` breaks lines, ``<b>`` makes the line bold, the other markup tags drop
-    (their text stays), entities decode."""
-    return [(unescape(_TAG.sub('', part)), bool(re.search(r'<b>', part, re.I)))
+    """plotly's text markup: ``<br>`` breaks lines, ``<b>`` is bold (the line's flag says all of it is; a part is
+    ``_runs``'s), the other markup tags drop (their text stays), entities decode."""
+    return [(unescape(_TAG.sub('', part)), bool(re.search(r'<b>', part, re.I)) and all(bold for _t, bold in _runs(part)))
             for part in re.split(r'<br\s*/?>', str(text), flags=re.I)]
 
 
@@ -290,6 +303,7 @@ class _Svg:
         (colour, width px) strokes each glyph that wide beneath it, as plotly's ``textfont.shadow`` does around it."""
         size = size or self.size
         lines = _lines(text)
+        parts = re.split(r'<br\s*/?>', str(text), flags=re.I)
         step = size * 1.3
         first = y - (len(lines) - 1) * step * {'top': 0, 'middle': 0.5, 'bottom': 1}[valign] \
             + {'top': size / 2, 'middle': 0, 'bottom': -size / 2}[valign]
@@ -302,9 +316,13 @@ class _Svg:
                                 f'font-family="{escape(family or self.family)}" font-size="{_n(size)}" fill="{escape(halo[0])}" '
                                 f'stroke="{escape(halo[0])}" stroke-width="{_n(halo[1])}" stroke-linejoin="round"{extra}>'
                                 f'{escape(line, quote=False)}</text>')
+            shown = escape(line, quote=False)
+            if not (bold or weight) and any(strong for _t, strong in _runs(parts[k])):   # 🖍️ a part of the line is bold
+                shown = ''.join(f'<tspan font-weight="bold">{escape(run, quote=False)}</tspan>' if strong else escape(run, quote=False)
+                                for run, strong in _runs(parts[k]))
             self.out.append(f'<text x="{_n(x)}" y="{_n(ly)}" text-anchor="{anchor}" dominant-baseline="middle" '
                             f'font-family="{escape(family or self.family)}" font-size="{_n(size)}" '
-                            f'fill="{escape(color or self.ink)}"{extra}>{escape(line, quote=False)}</text>')
+                            f'fill="{escape(color or self.ink)}"{extra}>{shown}</text>')
 
     def raw(self, element: str):
         self.out.append(element)

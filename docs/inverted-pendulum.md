@@ -59,14 +59,14 @@ blocks[1]:
     blocks[1]:
       - type: list
         items[3]{icon,text,value}:
-          📐,終端角度 θ,"0"
-          🛒,終端台車速度 v,"0"
+          📐,終端角度 θ,0 rad
+          🛒,終端台車速度 v,0 m/s
           ✅,加速度面積の正負が相殺し同時停止,""
     off[1]:
       - type: list
         items[3]{icon,text,value}:
-          📐,終端角度 θ,"0"
-          🛒,終端台車速度 v,< 0
+          📐,終端角度 θ,0 rad
+          🛒,終端台車速度 v,< 0 m/s
           ⚠️,棒は立つが台車が左へ動き続ける,""
 ```
 

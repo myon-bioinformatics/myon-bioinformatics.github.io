@@ -432,7 +432,7 @@ class Reg:
 
 
 # 換算の表には載せない（次元を決めない）が、数のあとに単位として書く語。病院・介護・算数の式に出る数え方と、割合・角度の記号
-COUNTED = frozenset(('円', '人', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Bq', 'Osm', 'mOsm'))
+COUNTED = frozenset(('円', '人', '歳', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Bq', 'Osm', 'mOsm'))
 _WORDS = frozenset(('in', 'as', 'am', 'at', 'pm', 'pH', 'pi'))   # 単位としても読めるが、文ではまず英語の語・pH・円周率
 
 
@@ -455,6 +455,54 @@ def is_unit(label):
         except UnitError:
             return False
     return all(map(known, names))
+
+
+_SI_NUMBER = re.compile(r'([-−]?\d+(?:\.\d+)?)(?:\s?×\s?10(?:\^([-−]?\d+)\^?|([⁻⁰¹²³⁴-⁹]+)))?')
+
+
+def si_base(label, number=None, sig=5):
+    """🧭 単位（と、あればその前の数値）を SI 基本単位で書いた文字。km/h → 'm·s⁻¹'、('km/h', '60') → '≈ 16.667 m·s⁻¹'、
+    ('kWh', '3') → '1.08×10⁷ kg·m²·s⁻²'、('℃', '25') → '298.15 K'。文や表で単位のあとに添える側が、換算を持たずに尋ねる入口。
+
+    添えるものがなければ None: もう基本単位だけで書いてある（kg, m/s², kg/m³）、数え方（円・回/min・%）、無次元、単位でない文字。
+    数値が読めないときは単位の形だけを返す。値は厳密に換算し、有効 sig 桁（1..15）に収まらないときだけ四捨五入して ≈ を付ける。
+    10⁶ 以上と 10⁻⁴ 未満は a×10ⁿ で書く。"""
+    if type(sig) is not int or not 1 <= sig <= 15:
+        raise CalcError('sig は 1..15 の整数が必要')
+    if not is_unit(label):
+        return None
+    reg, spelled = Reg(), re.sub(r'\^[-−]', '^-', label.replace('⋅', '·'))
+    affine = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}.get(
+        {'°C': 'degC', '℃': 'degC', '°F': 'degF', '℉': 'degF'}.get(spelled, spelled))
+    atoms = {x[1] for x in (re.fullmatch(r'(?:\d+(?:\.\d+)?)?([^\d⁰¹²³⁴-⁹⁻^]*).*', part) for part in
+                            re.split(r'[/·*]', re.sub(r'[()]', '', spelled))) if x and x[1]}
+    try:
+        if affine:
+            factor, dim = affine[0], reg.unit('K').d
+        elif atoms & set(COUNTED) or atoms & set(AFFINE):
+            return None
+        else:
+            quantity = evaluate(spelled, reg)[0]
+            factor, dim = quantity.m, quantity.d
+    except (CalcError, ZeroDivisionError):
+        return None
+    if dim == DIM0 or (factor == 1 and not affine and atoms <= set(BASE)):
+        return None
+    base, read = reg.dim_str(dim), _SI_NUMBER.fullmatch(number.replace(',', '').strip()) if isinstance(number, str) else None
+    if not read:
+        return base
+    value = F(read[1].replace('−', '-')) * F(10) ** int((read[2] or (read[3] or '0').translate(_SUPD).replace('⁻', '-')).replace('−', '-'))
+    value = (value + affine[1]) * factor if affine else value * factor
+    if value == 0:
+        return '0 ' + base
+    digits, scale, rest = _cut(abs(value), sig)
+    if rest * 2 >= 1:                                     # 四捨五入（切り捨てた残りが半分以上なら上げる）
+        digits += 1
+    text = str(digits).rstrip('0') or '0'
+    power = len(str(digits)) - 1 - scale
+    shown = (text[0] + ('.' + text[1:] if len(text) > 1 else '') + '×10' + sup(power) if not -4 <= power < 6
+             else _fmt(digits, scale, True))
+    return ('≈ ' if rest else '') + ('-' if value < 0 else '') + shown + ' ' + base
 
 
 # ---- 構文 ------------------------------------------------------------------------------------------------
