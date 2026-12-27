@@ -6522,7 +6522,7 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
 
 def test_the_pocket_panel_shows_each_case_on_the_site():
     panel = shell_panel('simulation')
-    for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
+    for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2 s', 'RC = 8 s'):
         assert label in panel, label
     assert panel.count('data-sim=') == 5 and 'plotly.js' in panel and 'gifenc.mjs' in panel
 

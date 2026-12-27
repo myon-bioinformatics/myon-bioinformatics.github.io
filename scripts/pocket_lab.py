@@ -104,7 +104,7 @@ ENGINES["heat"] = {"uses": ('plotly', 'np'), "js": r'''
     };
   },
   readout(r, t, p) {
-    return `⏱️ ${t + 1} / ${r.frames}　🔥 最高 ${r.maxT[t].toFixed(1)} ℃　♨️ 熱の合計 ${Math.round(r.total[t])}`;
+    return `⏱️ ${t + 1} / ${r.frames}　🔥 最高 ${r.maxT[t].toFixed(1)} ℃　♨️ 熱の合計 ${Math.round(r.total[t])} ℃·マス`;
   },
 })
 '''}
@@ -302,7 +302,7 @@ ENGINES["forest"] = {"uses": ('canvas', 'gifenc'), "js": r'''
     return { width: r.n, height: r.n, palette: [[48, 36, 24], [40, 152, 64], [248, 136, 24]], index: r.grids[t] };
   },
   readout(r, t) {
-    return `🎞️ ${t + 1} / ${r.frames}　🌲 ${r.trees[t]}　🔥 ${r.fires[t]}`;
+    return `🎞️ ${t + 1} / ${r.frames}　🌲 ${r.trees[t]} マス　🔥 ${r.fires[t]} マス`;
   }
 })
 '''}
