@@ -274,11 +274,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "b4bc5674834f0ea5e7aa0749f6e9e9e4749674b5",
+      "commit": "68042eeaf29306ef22f73a042cb090935c275086",
       "source": "ironlib/music_xml.py",
       "destination": "vendor/ironlib/music_xml.py",
-      "blob_sha": "eef7bef16bd1ffb627d61e9be5958b2ec6f8c542",
-      "sha256": "3cc7d5fc132b546df7a3984fc8d3141f5332ef1db8c5d2c5d6078bae948890dc"
+      "blob_sha": "4b2f96a95383e87c67b72e6e80350cd0837cefad",
+      "sha256": "3992d24217728ea3273e4b04c9942f7aac6268b3a76b52ca739f4dc9dae2a028"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
