@@ -153,7 +153,7 @@ def editor_html():
       <label title="{w("song_ending_title")}">{w("song_ending")} <select class="ui-input" id="song-ending"><option value="">—</option>""" + "".join(
         f"<option>{escape(ending)}</option>" for ending in WORDS["song_endings"].split("、")) + f"""</select></label>
       <label title="{w("song_on_title")}">{w("song_on")} <select class="ui-input" id="song-on" translate="no"><option value="">—</option>""" + "".join(
-        f"<option>{degree}</option>" for degree in _beside("song_toon").degree_names("C")) + f"""</select></label>
+        f"<option>{degree}</option>" for degree in _song_toon().degree_names("C")) + f"""</select></label>
     </div>
   </details>
   <div id="song-syntax-help" popover class="ui-panel">
@@ -281,9 +281,15 @@ def _signal(root: Path = Path(__file__).resolve().parents[1]):
 
 
 def note_label(midi: int, root: Path = Path(__file__).resolve().parents[1]) -> str:
-    """Sharp note name of a MIDI number, from SSIS (``C#4``), so a pad and a planned note agree."""
-    signal = _signal(root)
-    return signal.pitch(signal.note_frequency(midi))["note"]
+    """♭ The one name of a MIDI number as a reader sees it (``D♭4``: song_toon's ``flat_name``, from SSIS), so a pad, a chip and
+    a planned note agree."""
+    return _song_toon().flat_name(midi, "♭")
+
+
+@functools.cache
+def _song_toon():
+    """🎼 The song model beside this script (scripts/song_toon.py), loaded once."""
+    return _beside("song_toon")
 
 
 def voice_kind(name: str, spec: dict) -> str:
@@ -383,7 +389,7 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
 
 def semitone_keys(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[str]]:
     """🎚 Transposing is moving the key: each song key's neighbours a semitone ``[down, up]``, as the manuscript's ``keys``
-    spell them (C → D♭, not C♯; a major key stays major, a minor one minor). SSIS says which note a key name is."""
+    spell them, on the flat side (C → D♭, Am → B♭m; a major key stays major, a minor one minor). SSIS says which note a key name is."""
     ssis, steps = _signal(root), {}
     for _, names in KEYS:
         at = {ssis.note_number(key.removesuffix("m")): key for key in names.split()}
@@ -529,8 +535,10 @@ const sampleForTrack = trackId => {
   return index === undefined || index === "" ? null : padSamples.get(Number(index)) ?? null;
 };
 const PAD_SLOTS = 1024;
-const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const noteOfMidi = midi => SHARP_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+// ♭ One spelling a pitch, as song_toon's flat_name says it: these for a reader; a plan's own names (Db4) are a machine's.
+const FLAT_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+const noteOfMidi = midi => FLAT_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+const shownNote = name => typeof name === "string" ? name.replace(/^([A-G])b/, "$1♭") : name;
 const midiOfNote = name => {
   const match = /^([A-G])([#b]?)(-?[0-9])$/.exec(name);
   if (!match) return null;
@@ -669,7 +677,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
       playPadSample(note.midi, sample, 0.05 + note.start_us / 1_000_000, Math.max(0.05, note.duration_us / 1_000_000));
     if (timeline) {
       try {
-        const tracks = detail.tracks.map(({id, name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null),
+        const tracks = detail.tracks.map(({id, name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null).map(note => ({...note, note: shownNote(note.note)})),
           {id: id || ("track-" + index), label: name}));
         const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
         if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
@@ -1017,7 +1025,7 @@ if (editor) {
           for (const row of played) {
             if (!row.now) continue;
             const sounding = row.notes.filter(note => note.note != null && note.start_us <= positionUs && positionUs < note.start_us + note.duration_us);
-            row.now.textContent = sounding.length ? [...new Set(sounding.map(note => note.note))].join("+") : "";
+            row.now.textContent = sounding.length ? [...new Set(sounding.map(note => shownNote(note.note)))].join("+") : "";
           }
         },
       } }));
@@ -1237,7 +1245,7 @@ if (editor) {
           if (sampleRequest !== request) return;
           sampledBuffer = buf;
           sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
-          const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
+          const name = noteOfMidi(sampledBaseMidi);
           if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
           if ($("song-sample-track")) $("song-sample-track").disabled = false;
           status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name});
@@ -1324,7 +1332,6 @@ if (editor) {
       if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
     } catch { playWaveKey(midi, "triangle", useTrackSample); }
   };
-  const FLAT_KEYS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const selectedPad = () => soundPads.find(pad => String(pad.index) === $("song-pad")?.value) ?? null;
   const selectedChannel = () => trackBoxes().find(box => box.dataset.trackId === $("song-channel")?.value) ?? trackBoxes()[0];
   syncChannels();
@@ -1340,7 +1347,7 @@ if (editor) {
     const held = padSamples.get(pad.index);
     if (held) playPadSample(pad.midi, held);
     // A pad audition uses its own registered sample or its own voice, never the last focused track or live sampler.
-    else playKey(FLAT_KEYS[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice, false);
+    else playKey(FLAT_NAMES[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice, false);
     $("song-pad-status").textContent = padSamples.has(pad.index) ? `${pad.label} · ${words.song_pad_sample}` : pad.label;
   });
   $("song-pad-register")?.addEventListener("click", async () => {
@@ -1551,7 +1558,8 @@ if (editor) {
     const kit = kitOf(voiceOf(box));
     if (kit?.length) return kit.includes(midi) ? {sound: kit.indexOf(midi) + 1} : null;
     const above = midi - 60 - NUMBER_ROW[keyOf(box)][0][0];
-    return {degree: DEGREES[keyOf(box)][((above % 12) + 12) % 12], octave: Math.floor(above / 12)};
+    const degree = DEGREES[keyOf(box)][((above % 12) + 12) % 12];
+    return {degree, octave: Math.floor(above / 12) + (degree === "♭I" ? 1 : 0)};   // a minor key's raised seventh: ♭ of the I above
   };
   // 👀 What a row sounds in this key, shown as its chip's title and never kept: a note name, a chord name, a kit's sound.
   const heard = (note, box) => {
@@ -1559,15 +1567,14 @@ if (editor) {
     if ("sound" in note) return note.sound === null ? words.song_rest : `${words.song_kit} ${note.sound}: ${kitNames(voice)[note.sound - 1] ?? "?"}`;
     if (note.degree == null) return words.song_rest;
     const above = (mark, roman) => scale && ROMAN.includes(roman.toUpperCase())
-      ? scale[ROMAN.indexOf(roman.toUpperCase())] + ({"♭": -1, "♯": 1}[mark] ?? 0) : null;
-    const sharp = /^(G|D|A|E|B|Em|Bm|F♯m|C♯m|G♯m)$/.test(key);              // shown with the key's own accidentals
-    const pitch = semitones => sharp ? SHARP_NAMES[((semitones % 12) + 12) % 12].replace("#", "♯") : PITCHES[((semitones % 12) + 12) % 12];
-    const match = /^([♭♯]?)([IViv]+)(.*)$/u.exec(note.degree), at = match && above(match[1], match[2]);
+      ? scale[ROMAN.indexOf(roman.toUpperCase())] - (mark ? 1 : 0) : null;
+    const pitch = semitones => FLAT_NAMES[((semitones % 12) + 12) % 12];
+    const match = /^(♭?)([IViv]+)(.*)$/u.exec(note.degree), at = match && above(match[1], match[2]);
     if (at == null) return note.degree;
     const moved = (note.octave ?? 0) + octaveOf(box), octave = 4 + Math.floor(at / 12) + moved;   // a chord says only how many octaves it was moved
     if (!box.querySelector("[data-track-chords]").checked) return pitch(at) + octave;
     const minor = match[2] === match[2].toLowerCase() && ["", "6", "7", "add9", "add11"].includes(match[3]);   // SSIS: a lower-case degree is minor where the ending leaves the third open
-    const bass = /^([♭♯]?)([IViv]+)$/u.exec(note.on ?? ""), under = bass && above(bass[1], bass[2]);
+    const bass = /^(♭?)([IViv]+)$/u.exec(note.on ?? ""), under = bass && above(bass[1], bass[2]);
     return pitch(at) + (minor ? "m" : "") + match[3] + (under == null ? "" : "/" + pitch(under)) + (moved ? ` (${moved > 0 ? "+" : "−"}${Math.abs(moved)})` : "");
   };
   // 🎼 A track's notes as chips, drawn from its rows: the degree (a kit: 🥁 and which sound; a rest: ⏸), a small octave
@@ -1815,7 +1822,7 @@ if (editor) {
         const {notes = [], text = ""} = written.find(row => row.id === id) ?? {};
         return {name, voice, chords, loop, transpose: 12 * octave, notes, text};
       });
-      const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
+      const text = await python("ironlib.music_xml", "write_score", {key: await python("song_toon", "musicxml_key", $("song-key").value), bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
       const link = Object.assign(document.createElement("a"), {download: "song.musicxml",
@@ -1883,9 +1890,10 @@ if (editor) {
     const draft = JSON.parse(readDraft() ?? "null");
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
       applyScore(draft);
-      // 📥 a draft from before rows (its tracks carry "text" and "transpose"): through the same door as an opened file,
+      // 📥 a draft from before rows (its tracks carry "text" and "transpose") or flats: through the same door as an opened file,
       // once, unless the song was touched while Python was starting
-      if (draft.tracks.some(track => track && (Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")))) {
+      if (draft.tracks.some(track => track && (Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")))
+          || /"(key|degree|on)":"[^"]*[♯#]/.test(JSON.stringify(draft))) {   // ♭ or one that still spells a key or a degree with a sharp
         const before = JSON.stringify(scoreDocument());
         voicesLoaded.then(() => python("song_toon", "degrees", draft, kits())).then(score => {
           if (JSON.stringify(scoreDocument()) !== before) return;
