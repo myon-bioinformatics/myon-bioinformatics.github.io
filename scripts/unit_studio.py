@@ -31,6 +31,8 @@ const marked = (line, units) => {
     return unit;
   });
 };
+// 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
+const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
 const answer = async () => {
   const text = input.value.trim();
   if (!text) return;
@@ -39,7 +41,7 @@ const answer = async () => {
     room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
     if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
     const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
-      JSON.stringify({args: [text], kwargs: {steps: $("steps").checked}})]));
+      JSON.stringify({args: [text], kwargs: {steps: steps()}})]));
     out.replaceChildren("▸ " + text, ...got.lines.flatMap(line => ["\n", ...marked(line, [got.unit, got.dimensionless ? "" : got.dim])]));
     out.dataset.ok = String(got.ok);
     status.textContent = "";
@@ -52,6 +54,7 @@ const answer = async () => {
   }
 };
 run.addEventListener("click", answer);
+document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "steps") answer(); });
 input.addEventListener("keydown", event => { if (event.key === "Enter") answer(); });
 home.addEventListener("click", event => {
   const pick = event.target.closest("[data-unit-studio-fill]");
@@ -121,8 +124,7 @@ def unit_panel(ui) -> dict[str, str]:
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
             + design["chooser"] + f'<div class="ui-studio-row"><input type="text" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
-            f'<button type="button" class="ui-button" id="unit-studio-run" aria-label="{said["run"]}">▶</button>'
-            f'<label class="ui-button"><input type="checkbox" id="unit-studio-steps"> {said["steps"]}</label></div>'
+            f'<button type="button" class="ui-button" id="unit-studio-run" aria-label="{said["run"]}">▶</button></div>'
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
             f'<pre id="unit-studio-out" role="status" aria-label="{said["answer"]}" translate="no"></pre>'
@@ -138,6 +140,7 @@ def unit_panel(ui) -> dict[str, str]:
     page = ui.render_document(
         title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(SCRIPT))
+        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": said["steps"], "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button
+        + ui.module_script(SCRIPT))
     page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

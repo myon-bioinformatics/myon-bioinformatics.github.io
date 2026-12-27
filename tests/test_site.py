@@ -2203,7 +2203,7 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
-    assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang"]                     # the chrome keeps ⭐ and 🌐 only
+    assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang", "switches"]         # shared chrome keeps only favorites, language, and declared switches
 
 
 def test_catalog_pages_come_from_has_pages():
@@ -5910,6 +5910,14 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
+    assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}] and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
+    rich = _front()._rich_markdown()
+    assert rich.UNIT_SI_SWITCH_CSS == ':root[data-ui-off~="si"] .md-unit-si{display:none}'
+    converted = rich.render_fragment("時速 60 km/h", build_time={})
+    assert 'class="md-unit-si"' in converted
+    assert rich.UNIT_SI_SWITCH_CSS in rich.notation_css(converted, __import__('markdown'))
+    assert rich.UNIT_SI_SWITCH_CSS not in rich.notation_css('<span class="md-unit">kg</span>', __import__('markdown'))
     assert {'emoji': '🪐', 'label': '仮想・拡張エリア', 'href': '../../tools/#worlds', 'path': ['🧰 Tools']} in site['door']
     assert not any(door['href'].startswith('../../tools/#') and door['href'].partition('#')[2] in PAGES._front_module()._places for door in site['door'])
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'

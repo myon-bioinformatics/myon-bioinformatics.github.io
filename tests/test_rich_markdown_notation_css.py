@@ -42,7 +42,8 @@ def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
             continue
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
         marked = SPAN_CSS if RICH.SPAN_MARK in shown else ""   # 📐 a document with a unit, or a colored word
-        assert RICH.notation_css(shown, md) == marked + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
+        si = RICH.UNIT_SI_SWITCH_CSS if 'class="md-unit-si"' in shown else ""
+        assert RICH.notation_css(shown, md) == marked + si + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
 
 
 def test_nine_slice_uses_the_same_source_in_the_editor_build_export_and_terminal(monkeypatch):
@@ -131,6 +132,18 @@ def test_a_badge_or_a_tone_brings_the_span_stylesheet_once_and_nothing_else(sour
     assert css == SPAN_CSS and ".markdown-alert" not in css and ".footnotes" not in css
 
 
+def test_si_switch_rule_is_only_emitted_for_a_converted_unit_or_the_editor():
+    shown = _drawn("時速 60 km/h と 36 km/h")
+    assert shown.count('class="md-unit-si"') == 2
+    css = RICH.notation_css(shown, md)
+    assert css == SPAN_CSS + RICH.UNIT_SI_SWITCH_CSS
+    for source in (BADGE, TONE, "水 5 kg", 'コードの `60 km/h`'):
+        fragment = _drawn(source)
+        assert 'class="md-unit-si"' not in fragment
+        assert RICH.UNIT_SI_SWITCH_CSS not in RICH.notation_css(fragment, md)
+    assert RICH.notation_css("", md, typed=True).count(RICH.UNIT_SI_SWITCH_CSS) == 1
+
+
 def test_a_captioned_figure_brings_its_width_rule_and_only_then():
     shown = _drawn(FIGURE)
     assert RICH.FIGURE_MARK in shown
@@ -156,10 +169,11 @@ def test_the_editing_page_always_carries_the_span_and_figure_styles_in_the_page_
         assert css.count(SPAN_CSS) == 1 and ".md-tone-warning" in css
         assert css.count(RICH.FIGURE_THEME_CSS) == 1
         assert css.count(RICH.EQUATION_CSS) == 1
+        assert css.count(RICH.UNIT_SI_SWITCH_CSS) == 1
 
 
 def test_typed_styles_are_added_once_beside_the_alert_and_footnote_styles_that_wait_for_the_build():
-    assert RICH.notation_css("", md, typed=True) == SPAN_CSS + RICH.FIGURE_THEME_CSS + RICH.EQUATION_CSS
+    assert RICH.notation_css("", md, typed=True) == SPAN_CSS + RICH.UNIT_SI_SWITCH_CSS + RICH.FIGURE_THEME_CSS + RICH.EQUATION_CSS
     css = RICH.notation_css(_drawn(BADGE + "\n" + FIGURE + "\n" + ALERT), md, typed=True)
     assert css.count(SPAN_CSS) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and css.count(RICH.EQUATION_CSS) == 1 and ".markdown-alert-title {" in css
     assert ".footnotes {" not in css  # alerts and footnotes keep arriving only with a drawing that has them

@@ -228,6 +228,10 @@ def notation_options(si=True):
             **market.prose_options(is_unit, unit_si=unit_si if si else None)}
 
 
+# 🧭 The switch "si" under the header's 🔘 button (the site's, kept by PySaiyanWeBoo's chrome and said on <html>): off hides what unit_si wrote after a unit
+UNIT_SI_SWITCH_CSS = ':root[data-ui-off~="si"] .md-unit-si{display:none}'
+
+
 def notation_css(fragment, markdown, typed=False):
     """The alert, footnote, bracketed-span and captioned-figure styles for the HTML a document drew: empty when it has none.
     ``typed``: the editing page, where a badge, a tone or a captioned figure can be typed into any document (the room draws it
@@ -244,6 +248,8 @@ def notation_css(fragment, markdown, typed=False):
         css += (footnotes[start.start():] if start else "") + FOOTNOTE_THEME_CSS
     if typed or SPAN_MARK in fragment:
         css += markdown.span_stylesheet()
+    if typed or 'class="md-unit-si"' in fragment:
+        css += UNIT_SI_SWITCH_CSS
     if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
     if typed or 'class="reviewed-equation"' in fragment:
