@@ -459,7 +459,18 @@ class DegreeSongTests(unittest.TestCase):
         text = toon.write_document(old)
         self.assertNotRegex(text, "[♯#]")                                                         # 💾 an original has no sharp
         self.assertEqual(toon.read_document(text), song)
-        self.assertEqual((toon.musicxml_key("G♭m"), toon.musicxml_key("D♭m"), toon.musicxml_key("A♭m"), toon.musicxml_key("D♭")), ("F♯m", "C♯m", "A♭m", "D♭"))
+        # 🎼 Ironmate's writer takes the flat-spelled keys as they are (it chooses the signature); opening folds its answer back
+        import sys
+        vendor = str(Path(__file__).resolve().parents[1] / "vendor")
+        sys.path.insert(0, vendor)
+        try:
+            from ironlib import music_xml
+        finally:
+            sys.path.remove(vendor)
+        one = {"name": "a", "voice": "piano", "transpose": 0, "chords": False, "loop": False, "text": "",
+               "notes": [{"note": "C4", "start_us": 0, "duration_us": 500000}]}
+        for key in ("G♭m", "D♭m", "A♭m", "D♭"):
+            self.assertEqual(toon.flat_key(music_xml.read_score(music_xml.write_score({"key": key, "bpm": 120, "tracks": [one]}))["key"]), key)
         self.assertEqual({note["note"] for key in self.KEYS for note in toon.note_plan([toon.midi_row(midi, key) | {"value": 8} for midi in range(60, 72)], key=key)},
                          set("C4 Db4 D4 Eb4 E4 F4 Gb4 G4 Ab4 A4 Bb4 B4".split()))                  # a plan names a pitch one way
 
