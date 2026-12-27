@@ -153,10 +153,10 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert page.count('class="ui-grid ui-stats"') == 4 and page.count('<ul class="ui-list">') == 3 and 'blocks[' not in page
     assert '<progress class="ui-progress-bar" id="honesty-manuscript-tools" max="17" value="1">1 / 17</progress>' in page
     assert '<b class="ui-stat-value">1</b><span class="ui-stat-label">直近 CI の失敗</span><span class="ui-stat-hint">/ 4 回</span>' in page
-    assert '<a class="ui-list-row" href="https://example.test/1"><span>' + html.escape(TRICKY) + '</span><small>Aoi · bug</small></a>' in page
+    assert '<a class="ui-list-row" href="https://example.test/1"><span>' + html.escape(TRICKY, quote=False).replace('`z`', '<code>z</code>') + '</span><small>Aoi · bug</small></a>' in page
     shown = rich.render_terminal(whole, color=False)
     assert re.search(r'^直近 CI の失敗 +1  \(/ 4 回\)$', shown, re.M) and '1 / 17' in shown and 'blocks[' not in shown
-    assert f'{TRICKY} — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 見出し 1、段落 1、' in shown
+    assert TRICKY.replace('`z`', 'z') + ' — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 見出し 1、段落 1、' in shown
 
 
 

@@ -16,7 +16,7 @@ FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
 PAGE = "tools/#better-than-word"
 
 
-SPAN_CSS = md.span_stylesheet() + RICH.SPAN_THEME_CSS  # the provider's badge and tone styles, then the site's per-theme tone colors
+SPAN_CSS = md.span_stylesheet()  # the looks of a word: badge, colors, weight, unit
 
 
 def _drawn(source):
@@ -41,8 +41,8 @@ def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
             assert md.alert_stylesheet() in RICH.notation_css(shown, md)
             continue
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
-        expected = RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""
-        assert RICH.notation_css(shown, md) == expected, path
+        marked = SPAN_CSS if RICH.SPAN_MARK in shown else ""   # 📐 a document with a unit, or a colored word
+        assert RICH.notation_css(shown, md) == marked + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
 
 
 def test_nine_slice_uses_the_same_source_in_the_editor_build_export_and_terminal(monkeypatch):
@@ -119,8 +119,8 @@ def test_the_screen_carries_the_styles_in_the_page_and_in_the_paged_export(monke
         assert (RICH.FOOTNOTE_THEME_CSS in text) is has_footnote
 
 
-BADGE = "[注意]{.badge .warning}\n"
-TONE = "[低]{.accent}\n"
+BADGE = "[注意]{札 黄}\n"
+TONE = "[低]{紫}\n"
 FIGURE = "![図](f.png)\nFigure: 説明\n"
 QUIET = "{漢字|かんじ} H~2~O x^2^ ==強調== ++Ctrl++\n\n| a | b |\n|--:|:-:|\n| 1 | 2 |\nTable: 表\n\n*[HTML]: HyperText\n\nHTML\n"
 
@@ -171,8 +171,8 @@ TYPED = (
     "| 項目 | 数値A | 数値B | 説明（とても長い列の見出しがここに入ります） |\n|:--|--:|:-:|:--|\n"
     "| 長い項目名 supercalifragilisticexpialidocious | 1234567890123 | 0.000123456 | 長い日本語の説明文がここに入ります。折り返しを確かめます。 |\n"
     "Table: 幅の広い表のキャプション（とても長いキャプションが折り返されるかを確かめる文章）\n\n"
-    "[とても長い名前のバッジラベルが折り返されるかを確かめるための非常に長い文字列]{.badge .info} [短い]{.success} "
-    "[VeryLongBadgeLabelWithoutAnySpacesToTestOverflowWrapAnywhereAtNarrowWidths]{.badge .danger} [低]{.accent}\n\n"
+    "[とても長い名前のバッジラベルが折り返されるかを確かめるための非常に長い文字列]{札 青} [短い]{緑} "
+    "[VeryLongBadgeLabelWithoutAnySpacesToTestOverflowWrapAnywhereAtNarrowWidths]{札 赤} [低]{紫}\n\n"
     "{漢字|かんじ}と{長い長い長い長い語|ながいながいながいながいことば}を含む、とても長い日本語の一文がここに入って折り返されます。\n\n"
     "![幅の広い図](wide.svg)\nFigure: 幅1200pxの図の番号付きキャプション\n"
 )

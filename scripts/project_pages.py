@@ -3353,7 +3353,7 @@ def _honesty_toon_kinds(text: str) -> Counter:
         return ''
 
     md.markdown_to_html(text, raw_html=False, definition_lists=True,
-                        fence_renderers={'toon': encounter}, **_rich().NOTATION_OPTIONS)
+                        fence_renderers={'toon': encounter}, **_rich().notation_options())
     return counts
 
 
