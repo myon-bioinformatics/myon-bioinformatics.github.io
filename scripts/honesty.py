@@ -279,7 +279,7 @@ def _views(views: list[dict], dump) -> list[str]:
     out = ['## 🪞 サブページ', '',
            '道具の画面ごとに、公開 HTML から数えた長さと、測った範囲で次に直す候補です。'
            '画素の高さはブラウザで測っていません。見出し・段落・表の行・details・本文の字数を、縦の長さの代わりに数えます。', '',
-           '| 画面 | そのまま | 見出し | 段落 | 表の行 | details | 本文 |',
+           '| 画面 | そのまま | 見出し | 段落 | 表の行 | details | 本文（字） |',
            '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| {_cell(row.get("title") or row["id"])} | {_size(row["bytes"])} | {row["h2"] + row["h3"]} | {row["p"]} | '
             f'{row["tr"]} | {row["details"]} | {row["text"]:,} |' for row in views]
@@ -355,7 +355,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
     out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。'
             + ('右端は docs/ の手引き以外の Markdown 原稿で描画対象となる TOON フェンスの回数です（0 はその範囲で未使用）。' if used is not None else ''), '',
-            '| 種類 | 見本 | 原稿 | 出力 | 倍率 |' + (' 見本以外 |' if used is not None else ''),
+            '| 種類 | 見本（個） | 原稿（字） | 出力（字） | 倍率（倍） |' + (' 見本以外（回） |' if used is not None else ''),
             '| --- | ---: | ---: | ---: | ---: |' + (' ---: |' if used is not None else '')]
     out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |'
             + (f' {used.get(row["kind"], 0)} |' if used is not None else '') for row in least]

@@ -261,7 +261,7 @@ floors[1]:
   the look; on a place point it also puts the spot on the **nearest tile corner** (the four corners of a square are points of the grid too), so a sign takes no
   tile, sits between the stations, two signs never share a corner, and it must touch a tile that can be walked on (the player walks to the tile beside it).
   Signs make small notices: a direction board between the exits, a wooden sign with a `flip` (nogard ⇄ 🐉). A place needs at least one point that is not a sign
-  (the player starts on it). A point is a spot on the tile its position falls on; `meters` (8..2000, default 64) is the ground
+  (the player starts on it). A point is a spot on the tile its position falls on; `meters` (8..2000 m, default 64 m) is the ground
   one tile covers, and the north is up. The player starts at `start` (a point id, default the first point).
 * The map is the points' box plus two tiles all round, or `area: {"center": [lat, lon], "radius": metres}`: the box `tolerance_area` gives (a point outside it
   is an error). The scale and the radius are the ones of the coordinates tool (`EARTH_RADIUS_M`, `parse_coordinate`); the projection is flat, good for a few kilometres.
@@ -348,7 +348,7 @@ A second direction is not built: depth instead of one flat plane, layers at diff
 
 `world_point(rect, at)` takes the centre (`center`), the middle of an edge (`left` `right` `top` `bottom`) or a corner (`top-left` ...) of an object;
 a spot or a person is a rect with no size. `world_direction(a, b, eps=8)` returns the arrow from `a` towards `b` (screen y grows downward, so a target above and to
-the right is ↗️), or 📍 when both axes are within `eps`. It uses an integer slope (5/12, about 22.6°) instead of trigonometry, so Python and the page's `direction`
+the right is ↗️), or 📍 when both axes are within `eps` map units. It uses an integer slope (5/12, about 22.6°) instead of trigonometry, so Python and the page's `direction`
 agree on every input (a Node test compares them on random points). The recorder's
 `cam.zoom("↘️")` uses PySaiyanWeBoo's zoom anchors.
 
@@ -426,7 +426,7 @@ Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, 
 
 ```sh
 PSWB_CHROME=/path/to/chrome python scripts/world.py record media/world --force            # all scenes
-python scripts/world.py record media/world --only keys tap --force --width 400               # some, smaller
+python scripts/world.py record media/world --only keys tap --force --width 400               # some, smaller (400 px wide)
 python scripts/world.py record runs --prefix ci- --suffix=-chrome --timestamp --git-commit # runs/ci-school-pick-chrome-20261108T113412Z-288cbed.gif …
 python scripts/world.py record runs --git-commit --timestamp                               # runs/school-pick-288cbed-20261108T113412Z.gif …
 ```

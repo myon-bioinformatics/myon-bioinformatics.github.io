@@ -842,7 +842,7 @@ const addVisuals = (files, holds = []) => {
       refreshPreview();
     };
     ms.addEventListener("input", refreshPreview);
-    li.append(thumb, name, ms, remove);
+    li.append(thumb, name, ms, "ms", remove);
     $("video-clips").append(li);
     state.visuals.push(item);
   }
@@ -885,7 +885,7 @@ const addSfx = async files => {
       refreshPreview();
     };
     start.addEventListener("input", refreshPreview);
-    li.append(name, start, remove);
+    li.append(name, start, "s", remove);
     $("video-sfx-list").append(li);
     state.sfx.push(item);
   }
