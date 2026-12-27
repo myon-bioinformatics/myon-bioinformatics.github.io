@@ -227,7 +227,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
-    expect(relations).to_have_count(8)   # five relations, then the two that ask a question and one more in the handbook's 🧰 catalogue
+    expect(relations).to_have_count(16)   # five relations, then the two that ask a question, and the 🧰 catalogue's sample and pattern cards
     for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
         expect(item).to_have_attribute("data-set-relation", relation)
         expect(item.locator("svg text")).to_have_text(["A", "B"])
@@ -244,7 +244,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 15 + summoned  # MathML fences, the TOON fraction, the two `math` trees, four formula lines, three in a sentence, optional TeX
+    assert article.locator("math").count() == 25 + summoned  # MathML fences, the TOON fraction, the two `math` trees, four formula lines, three in a sentence, optional TeX
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
@@ -715,12 +715,12 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
     expect(article).to_be_visible()
     later = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="キーボード表示／ステータスバー"]'))
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
+    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 samples and their notation start folded
     deck = later.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "見本") or starts-with(@aria-label, "ほかの書き方・見本")]')
     expect(deck).to_have_count(1)
     expect(deck).to_have_css("overflow-x", "auto")
     later.scroll_into_view_if_needed()
     expect(later).to_be_in_viewport()
-    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 the handbook folds its later samples
     guide = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="会話を表示／ステータスバー"]'))
     expect(guide).to_have_count(1)
     figures = guide.locator(".aa-mock")
@@ -850,12 +850,12 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
         expect(steps.nth(1 - i)).to_be_hidden()
     queue = article.locator("figure.ascii-artist-card-diagram").filter(has_text="流入・滞留・流出のモデル")
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
+    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 samples and their notation start folded
     deck = queue.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "見本") or starts-with(@aria-label, "ほかの書き方・見本")]')
     expect(deck).to_have_count(1)
     expect(deck).to_have_css("overflow-x", "auto")
     queue.scroll_into_view_if_needed()
     expect(queue).to_be_in_viewport()
-    article.locator("details").evaluate_all("folds => folds.forEach(fold => { fold.open = true })")   # 📂 the handbook folds its later samples
     expect(queue).to_have_count(1)
     expect(queue).to_be_visible()
     expect(queue).to_contain_text("28台")

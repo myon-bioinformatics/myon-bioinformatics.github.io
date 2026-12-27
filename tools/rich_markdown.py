@@ -2767,6 +2767,13 @@ GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
 def site_split(text):
     """📄 docs/site.md's pages: the front page, then each page that a ``---`` line (outside code fences) puts before its ``# ``
     title. Splitting it is how a page grows into a file of its own, if it ever needs to."""
+    return list(_site_pages(text))
+
+
+@functools.lru_cache(maxsize=2)
+def _site_pages(text):
+    """The split itself, kept for the text last read: a build reads one page after another from the same manuscript, and
+    a ``---`` line (a card's separator, a rule) only looks ahead to the next line that has text, not over a copy of the rest."""
     pages, fence, lines = [[]], None, text.splitlines(keepends=True)
     for i, line in enumerate(lines):
         mark = re.match(r"(`{3,}|~{3,})", line)
@@ -2775,11 +2782,11 @@ def site_split(text):
         elif fence and re.fullmatch(re.escape(fence[0]) + "{%d,}[ \t]*\n?" % len(fence), line):
             fence = None
         elif fence is None and re.fullmatch(r"---[ \t]*\n", line) and next(
-                (rest for rest in lines[i + 1:] if rest.strip()), "").startswith("# "):
+                (lines[j] for j in range(i + 1, len(lines)) if lines[j].strip()), "").startswith("# "):
             pages.append([])
             continue
         pages[-1].append(line)
-    return ["".join(page).strip("\n") + "\n" for page in pages]
+    return tuple("".join(page).strip("\n") + "\n" for page in pages)
 
 
 def site_join(pages):

@@ -1069,7 +1069,7 @@ def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
         with pytest.raises(ValueError):
             rich_markdown.render_fragment(refused, build_time={})
     handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
-    assert handbook.count("```toon\nonto:") == 2 and "| `onto` |" in handbook
+    assert handbook.count("```toon\nonto:") == 8 and "| `onto` |" in handbook
 
 
 def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -> None:
