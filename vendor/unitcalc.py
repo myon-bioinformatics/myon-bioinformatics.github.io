@@ -460,34 +460,55 @@ def is_unit(label):
 _SI_NUMBER = re.compile(r'([-−]?\d+(?:\.\d+)?)(?:\s?×\s?10(?:\^([-−]?\d+)\^?|([⁻⁰¹²³⁴-⁹]+)))?')
 
 
-def si_base(label, number=None, sig=5):
+# 綴りが同じで意味が複数ある単位: 綴り → {意味が 1 つに決まる書き方: その意味を選ぶ分野・量の名前}。SI 基本単位での形（m, s, K …）でも選べる
+_MEANINGS = {'pt': {'in/72': '長さ 印刷 組版 文字'}, 'M': {'mol/L': '濃度 化学'},
+             'a': {'yr': '時間 年 天文 地質', '100*m^2': '面積 土地 農業'},
+             'C': {'degC': '温度 気温', 'A*s': '電荷 電気'}, 'F': {'degF': '温度 気温', 'C/V': '電気容量 電気'}}
+
+
+def si_base(label, number=None, kind=None, sig=5):
     """🧭 単位（と、あればその前の数値）を SI 基本単位で書いた文字。km/h → 'm·s⁻¹'、('km/h', '60') → '≈ 16.667 m·s⁻¹'、
     ('kWh', '3') → '1.08×10⁷ kg·m²·s⁻²'、('℃', '25') → '298.15 K'。文や表で単位のあとに添える側が、換算を持たずに尋ねる入口。
 
     添えるものがなければ None: もう基本単位だけで書いてある（kg, m/s², kg/m³）、数え方（円・回/min・%）、無次元、単位でない文字、
     綴りが同じで意味が複数あるもの（pt, M, a, C, F。読み違えた値を添えないため。mol/L や ℃ と書けば添える）。
+    kind は書き手が言う「何の量か」: 分野・量の名前（長さ, 印刷, 濃度, 時間, 面積, 温度, 電気 …）か、SI 基本単位での形（m, m², s, K, mol/m³, s·A）。
+    意味が複数ある綴りは kind で 1 つに決まったときだけ添える（('pt', '12', '長さ') → '≈ 0.0042333 m'、('a', '3', 's') → '9.4673×10⁷ s' の形）。
+    ほかの単位では、kind が SI 基本単位での形で、単位の次元と合わないときに None（('km/h', '60', 'm') → None）。
     数値が読めないときは単位の形だけを返す。値は厳密に換算し、有効 sig 桁（1..15）に収まらないときだけ四捨五入して ≈ を付ける。
     10⁶ 以上と 10⁻⁴ 未満は a×10ⁿ で書く。"""
     if type(sig) is not int or not 1 <= sig <= 15:
         raise CalcError('sig は 1..15 の整数が必要')
-    if not is_unit(label):
+    if kind is not None and (not isinstance(kind, str) or not kind.strip()):
+        raise CalcError('kind は分野・量の名前か、SI 基本単位での形の文字が必要')
+    reg, said = Reg(), None
+    if kind is not None:                                  # SI 基本単位での形なら次元、そうでなければ名前
+        try:
+            shape = evaluate(re.sub(r'\^[-−]', '^-', kind.strip().replace('⋅', '·')), reg)[0]
+            said = shape.d if shape.m == 1 else None
+        except (CalcError, ZeroDivisionError):
+            pass
+    chosen = [meaning for meaning, names in _MEANINGS.get(label, {}).items() if kind is not None and (
+        kind.strip() in names.split() or said is not None and said == (
+            reg.unit('K').d if meaning in AFFINE else evaluate(meaning, reg)[0].d))]
+    if not is_unit(label) and len(chosen) != 1:
         return None
-    reg, spelled = Reg(), re.sub(r'\^[-−]', '^-', label.replace('⋅', '·'))
+    spelled = chosen[0] if len(chosen) == 1 else re.sub(r'\^[-−]', '^-', label.replace('⋅', '·'))
     affine = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}.get(
         {'°C': 'degC', '℃': 'degC', '°F': 'degF', '℉': 'degF'}.get(spelled, spelled))
     atoms = {x[1] for x in (re.fullmatch(r'(?:\d+(?:\.\d+)?)?([^\d⁰¹²³⁴-⁹⁻^]*).*', part) for part in
-                            re.split(r'[/·*]', re.sub(r'[()]', '', spelled))) if x and x[1]}
+                            re.split(r'[/·*]', re.sub(r'[()]', '', label.replace('⋅', '·')))) if x and x[1]}   # 書かれた綴りの側（選んだ意味の側ではない）
     try:
         if affine:
             factor, dim = affine[0], reg.unit('K').d
-        elif atoms & set(COUNTED) or atoms & set(AFFINE) or atoms & {'pt', 'M', 'a', 'C', 'F'}:
-            return None          # 綴りが同じで意味が複数ある: pt（文字の大きさ・パイント。表では p+t）、M（mol/L・メガ）、a（年・アール）、C と F（℃ と ℉ の略）
+        elif atoms & set(COUNTED) or atoms & set(AFFINE) or len(chosen) != 1 and atoms & set(_MEANINGS):
+            return None          # 綴りが同じで意味が複数ある（pt は表では p+t、M は mol/L・メガ、a は年・アール、C と F は ℃ と ℉ の略）: kind で決まらなければ添えない
         else:
             quantity = evaluate(spelled, reg)[0]
             factor, dim = quantity.m, quantity.d
     except (CalcError, ZeroDivisionError):
         return None
-    if dim == DIM0 or (factor == 1 and not affine and atoms <= set(BASE)):
+    if dim == DIM0 or (factor == 1 and not affine and atoms <= set(BASE)) or said not in (None, dim):
         return None
     base, read = reg.dim_str(dim), _SI_NUMBER.fullmatch(number.replace(',', '').strip()) if isinstance(number, str) else None
     if not read:

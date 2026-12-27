@@ -209,10 +209,12 @@ def is_unit(text):
     return _equation_unitcalc().is_unit(text)
 
 
-def unit_si(unit, number):
+def unit_si(unit, number, kind=None):
     """🧭 What a unit, with the number written before it, is in SI base units (``60 km/h`` → ``≈ 16.667 m·s⁻¹``): Aoi's conversion,
-    asked by Markdown, which writes it small after the unit. ``None`` where there is nothing to add (``kg``, ``回/min``)."""
-    return _equation_unitcalc().si_base(unit, number)
+    asked by Markdown, which writes it small after the unit. ``None`` where there is nothing to add (``kg``, ``回/min``), and for a
+    spelling with several meanings (``pt``, ``M``, ``a``, ``C``, ``F``) until the writer says the quantity: ``[12 pt]{単位=長さ}``
+    reaches here as ``kind`` (a field or quantity name, or the SI base units it is made of)."""
+    return _equation_unitcalc().si_base(unit, number, kind)
 
 
 def notation_options(si=True):
