@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # file finds it however the caller loaded it (by path, as a script, or as scripts.project_pages).
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts.cli_support import load_module, toon   # 📜 toon: Ironmate's TOON reader and writer
+from scripts.cli_support import load_module, onto_graph, toon   # 📜 toon: Ironmate's TOON reader and writer
 
 
 def _rich() -> ModuleType:
@@ -1144,21 +1144,35 @@ $("figures").addEventListener("keydown", event => {
 });
 $("style").addEventListener("change", paint);
 $("color").addEventListener("change", paint);
+// 🔄 40° a second, one frame at a time: 3Dmol's own spin draws every 25 ms into a canvas the browser never waits for, so on a
+// slow GPU the undrawn frames pile up and 📷 (which reads the canvas back) freezes the page until every one of them is drawn.
+let turning = 0;
+const turn = () => {
+  const gl = viewer.getRenderer().getContext();
+  let last, drawn;
+  const step = now => {
+    turning = requestAnimationFrame(step);
+    if (drawn && gl.clientWaitSync(drawn, 0, 0) === gl.TIMEOUT_EXPIRED) return;
+    if (drawn) gl.deleteSync(drawn);
+    drawn = null;
+    if (view.checkVisibility()) {
+      viewer.rotate((now - (last ?? now)) * 0.04, "y");
+      drawn = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+    }
+    last = now;
+  };
+  turning = requestAnimationFrame(step);
+};
 $("spin").addEventListener("click", () => {
   if (!viewer) return;
   spinning = !spinning;
-  viewer.spin(spinning ? "y" : false);
+  if (spinning) turn(); else cancelAnimationFrame(turning);
   $("spin").setAttribute("aria-pressed", String(spinning));
 });
 $("png").addEventListener("click", () => {
   if (!viewer) return;
-  // The canonical viewer spins every 25 ms; pause its renderer for the synchronous canvas snapshot.
-  // Keep the user's spin choice and resume even if PNG capture throws.
-  const resume = spinning;
-  if (resume) viewer.spin(false);
-  let href;
-  try { href = viewer.pngURI(); }
-  finally { if (resume) viewer.spin("y"); }
+  const href = viewer.pngURI();
   const link = Object.assign(document.createElement("a"), {href, download: "molecule.png"});
   link.click();
 });
@@ -3082,14 +3096,6 @@ def build(output: Path, root: Path = ROOT) -> None:
     _write_site(output, root, generate(root))
 
 
-def _onto_centrality():
-    """ONTO's typed graph and centrality measures, from the locked vendor copies."""
-    onto = load_module('onto', 'vendor/onto.py')
-    sys.modules['onto'] = onto
-    algorithms = load_module('graph_algorithms', 'vendor/ontolib/graph_algorithms.py')
-    return onto.Graph, algorithms
-
-
 def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | None:
     """Map a panel id or hash to a published subpage. World internals stay with worlds."""
     if not token or token in {'home', 'tools'}:
@@ -3162,7 +3168,7 @@ def measure_page_centrality(front_html: str, tools_html: str) -> dict[str, dict[
         if dest and dest != source and source in nodes and dest in nodes:
             edges.add((source, dest))
 
-    Graph, algorithms = _onto_centrality()
+    Graph, algorithms = onto_graph()
     graph = Graph()
     for node in nodes:
         graph.add(node, 'Page')

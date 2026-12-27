@@ -643,11 +643,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "ad6e2012473315d9b75a2d6eaed2e61cf32fd72b",
+      "commit": "cde3c799e889fb04245cc7868356968f62723f6f",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
-      "blob_sha": "84f1694a7dd8145d7fb3d4c66feed7499b2385ad",
-      "sha256": "2b2a098da46830d342dc9f5d429fad5bef0a4555ea00ad2bc555c50544ee0813"
+      "blob_sha": "d0c6d2f81e209258ed8fb1ba65e7e7e72b73b64c",
+      "sha256": "687207de774a7857f6250f744bfbd64ad72c3dc2e18b4c05c36851796d29ca9a"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",

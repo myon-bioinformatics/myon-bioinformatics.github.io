@@ -87,8 +87,8 @@ async function decodeToon(text) {
   try {
     const booted = await toonRoom();
     return booted && JSON.parse(await booted.call("decode", [text]));
-  } catch {
-    throw Error(words.toon_unavailable);
+  } catch (error) {   // 🔎 with the reason: a room that did not start and a line it could not read otherwise look the same
+    throw Error(`${words.toon_unavailable} ⚠️ ${String(error?.message ?? error).trim().split("\n").at(-1)}`);
   }
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];

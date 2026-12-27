@@ -613,42 +613,36 @@ def test_molecule_way_in_and_out_are_header_rows():
     assert ui.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
 
 
-def test_molecule_png_pauses_and_restores_only_the_active_spin():
-    """Exercise the shipped PNG callback against a viewer double; keep actual browser download coverage unchanged."""
+def test_molecule_spin_never_queues_a_frame_before_the_last_is_drawn():
+    """🔄 The shipped spin against a GPU double: no new frame while the last one's fence is open (they piled up and 📷 waited for them
+    all), none while the view is hidden, 40° a second however fast the frames come, and none after the button stops it."""
     if not shutil.which("node"):
         pytest.skip("node is not installed")
-    marker = '$("png").addEventListener("click", () => {'
-    _, callback = assets.MOLECULE_SCRIPT.split(marker)
-    script = marker + callback.split("\n});", 1)[0] + "\n});"
-    harness = r"""
+    start = assets.MOLECULE_SCRIPT.index("let turning = 0;")
+    script = assets.MOLECULE_SCRIPT[start:assets.MOLECULE_SCRIPT.index('$("png")', start)]
+    done = subprocess.run(["node", "-e", r"""
 const assert = require("node:assert/strict");
-let handler, viewer, spinning;
-const $ = () => ({addEventListener: (name, fn) => { assert.equal(name, "click"); handler = fn; }});
-let calls = [];
-const document = {createElement: name => { assert.equal(name, "a"); return {click() {
-    assert.equal(this.href, "data:image/png;base64,test");
-    assert.equal(this.download, "molecule.png");
-    calls.push("download");
-}}}};
-"""
-    cases = r"""
-for (const active of [false, true]) for (const fail of [false, true]) {
-    spinning = active;
-    let running = active;
-    calls = [];
-    viewer = {
-        spin(axis) {running = !!axis; calls.push(axis);},
-        pngURI() {assert.equal(running, false); calls.push("capture");
-            if (fail) throw Error("capture failed");
-            return "data:image/png;base64,test";}
-    };
-    if (fail) assert.throws(handler, /capture failed/); else handler();
-    assert.equal(spinning, active);
-    assert.equal(running, active);
-    assert.deepEqual(calls, [...(active ? [false] : []), "capture", ...(active ? ["y"] : []), ...(fail ? [] : ["download"])]);
-}
-"""
-    done = subprocess.run(["node", "-e", harness + script + cases], capture_output=True, text=True, timeout=10)
+let press, spinning = false, frame = null, seen = true, busy = false, turned = [], open = 0;
+const requestAnimationFrame = fn => { frame = fn; return 7; };
+const cancelAnimationFrame = id => { assert.equal(id, 7); frame = null; };
+const gl = {TIMEOUT_EXPIRED: 1, SYNC_GPU_COMMANDS_COMPLETE: 2, clientWaitSync: () => busy ? 1 : 0, flush() {},
+            fenceSync() { open++; return {}; }, deleteSync() { open--; }};
+const viewer = {getRenderer: () => ({getContext: () => gl}), rotate(angle, axis) { assert.equal(axis, "y"); turned.push(Math.round(angle)); }};
+const view = {checkVisibility: () => seen}, $ = () => ({addEventListener: (_, fn) => { press = fn; }, setAttribute() {}});
+""" + script + r"""
+const at = ms => frame(ms);
+press(); at(0); at(100);
+assert.deepEqual(turned, [0, 4]);                                     // 40 degrees a second
+busy = true; at(200); at(300); at(400);
+assert.deepEqual(turned, [0, 4]); assert.equal(open, 1);              // the last frame is still being drawn
+busy = false; at(600);
+assert.deepEqual(turned, [0, 4, 20]);                                 // and the angle catches up
+seen = false; at(700); at(800); seen = true; at(900);
+assert.deepEqual(turned, [0, 4, 20, 4]); assert.equal(open, 1);
+gl.fenceSync = undefined; at(1000); at(1100);                         // WebGL 1 has no fence
+assert.equal(turned.length, 6); assert.equal(open, 0);
+press(); assert.equal(frame, null); assert.equal(spinning, false);
+"""], capture_output=True, text=True, timeout=10)
     assert done.returncode == 0, done.stderr
 
 
