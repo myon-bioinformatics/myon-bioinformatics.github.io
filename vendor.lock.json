@@ -706,7 +706,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "1372b018f8b78f323dd534005e4e708e74c6c307",
+      "commit": "0015a8f1eab1df9d4c1f57c973844517ebccc931",
       "source": "research/rotor_replay.md",
       "destination": "vendor/rotor-replay.md",
       "blob_sha": "1ab616e870e496d003569bc3da48416721c35e43",
