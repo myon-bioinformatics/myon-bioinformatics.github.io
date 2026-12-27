@@ -220,6 +220,15 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
+      "commit": "a5a8ab643ead0f8c4fb72b5d70c5e9abfcde2480",
+      "source": "makimonolib/wolfram.py",
+      "destination": "vendor/wolfram.py",
+      "blob_sha": "0515c0b7e3052b8903c1318a0d2423fba541c795",
+      "sha256": "abf104f370f36ac960d718f53c19612871aa29b8fcf40961fa4ab27bac4dd803"
+    },
+    {
+      "repository": "myon-bioinformatics/MAKIMONO",
+      "ref": "main",
       "commit": "11e235432428152536a97af83e3835b0e75d034f",
       "source": "LICENSE",
       "destination": "vendor/makimono-LICENSE",
@@ -652,11 +661,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "272e97440fa2abec353c15aaab1423d4d1453a0a",
+      "commit": "086286a3cba761df072a63bf63baef4bf76a3061",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
-      "blob_sha": "3123228a07563c43a528420e763a568a4439fe94",
-      "sha256": "d5a94d79b65ba81c9883c8b07667e78b67cdac27f2e4c12666ab0473595d5c83"
+      "blob_sha": "5ea6996f83e7203c876ef05101af318d6b66d7c5",
+      "sha256": "a7e51ba2896240f390815c6dc6b203b5d9f93d4bbe95b22606aaf0d15b84188b"
     },
     {
       "repository": "myon-bioinformatics/Aoi",
