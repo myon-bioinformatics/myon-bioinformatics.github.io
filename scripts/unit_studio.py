@@ -19,6 +19,18 @@ const home = document.getElementById("unit-studio-expr").closest("main") ?? docu
 const $ = id => home.querySelector("#unit-studio-" + id);
 const input = $("expr"), out = $("out"), status = $("status"), run = $("run");
 let room;
+// 🖍️ the answer's unit and dimension (unitcalc's own strings) get the mark a unit has in a sentence; the rest stays text
+const marked = (line, units) => {
+  const known = units.filter(Boolean).sort((a, b) => b.length - a.length).map(u => u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!known.length) return [line];
+  return line.split(new RegExp("(?<=^|\\s)(" + known.join("|") + ")(?=\\s|$)")).map((part, index) => {
+    if (index % 2 === 0) return part;
+    const unit = document.createElement("span");
+    unit.className = "md-unit";
+    unit.textContent = part;
+    return unit;
+  });
+};
 const answer = async () => {
   const text = input.value.trim();
   if (!text) return;
@@ -28,7 +40,7 @@ const answer = async () => {
     if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
     const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
       JSON.stringify({args: [text], kwargs: {steps: $("steps").checked}})]));
-    out.textContent = "▸ " + text + "\n" + got.lines.join("\n");
+    out.replaceChildren("▸ " + text, ...got.lines.flatMap(line => ["\n", ...marked(line, [got.unit, got.dimensionless ? "" : got.dim])]));
     out.dataset.ok = String(got.ok);
     status.textContent = "";
   } catch (error) {
@@ -52,6 +64,9 @@ home.addEventListener("click", event => {
 # 📐 ⚙️ 画面デザイン (docs/site.md#unit-studio design): only the gap and the answer's size change; the input, answer and list stay.
 CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0;font:inherit;padding:8px}"
        "[data-unit-studio-workspace],[data-unit-studio-workspace]>[data-ui-design-region]{display:grid;gap:var(--ui-unit-gap,8px);min-width:0}"
+       # 📱 the wide unit list scrolls inside its box, never the page: a <details> lays its body out in ::details-content where the
+       #    browser has it, and as direct children where it does not (two rules: an unknown pseudo-element drops its whole rule)
+       "[data-unit-studio-workspace]>[data-ui-design-region]>*{min-width:0}[data-unit-studio-workspace]>details::details-content{min-width:0}"
        "#unit-studio-out{white-space:pre-wrap;overflow-wrap:anywhere;min-height:4.5em;padding:8px;border:1px solid #8884;border-radius:8px;"
        "font-size:var(--ui-unit-answer-size,16px)}"
        ".unit-studio-chips{display:flex;flex-wrap:wrap;gap:var(--ui-unit-gap,8px)}"
@@ -76,6 +91,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
+    import markdown as md   # 🖍️ the unit mark's colors are Markdown's own stylesheet
     text = rich.read("docs/site.md#unit-studio")
     title, words, _ = rich.app_words(text, "unit-studio")
     examples = rich.app_data(text, "unit-studio")["examples"]
@@ -92,10 +108,13 @@ def unit_panel(ui) -> dict[str, str]:
         f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(row["expression"], quote=True)}" '
         f'data-unit-studio-run>{html.escape(row["expression"], quote=False)}</button></article>'
         for row, kind, _ in reviewed)
+    def unit(name):   # 🖍️ the same mark a unit has in a sentence (Markdown's .md-unit)
+        return f'<span class="md-unit">{html.escape(name, quote=False)}</span>'
+
     rows = "".join(
         "<tr><td>" + (f'<button type="button" class="ui-button" data-unit-studio-fill="1 {html.escape(row["unit"], quote=True)}" translate="no">'
-                      f'{html.escape(row["unit"], quote=False)}</button>' if row["dim"] else html.escape(row["unit"], quote=False))
-        + f'</td><td translate="no">{html.escape(row["dim"] or words["unknown"], quote=False)}</td>'
+                      f'{unit(row["unit"])}</button>' if row["dim"] else unit(row["unit"]))
+        + f'</td><td translate="no">{unit(row["dim"]) if row["dim"] else html.escape(words["unknown"], quote=False)}</td>'
         + "".join(f"<td>{row[label]}</td>" for label in labels) + "</tr>" for row in record["units"])
     head = f'<tr><th scope="col">{said["unit"]}</th><th scope="col">{said["dimension"]}</th>' + "".join(
         f'<th scope="col" translate="no">{html.escape(label, quote=False)}</th>' for label in labels) + "</tr>"
@@ -117,7 +136,7 @@ def unit_panel(ui) -> dict[str, str]:
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed")}}, ensure_ascii=False).replace("</", "<\\/")
     page = ui.render_document(
-        title=title, css=ui.bundled_css() + CSS + design["css"],
+        title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(SCRIPT))
     page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
