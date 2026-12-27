@@ -244,7 +244,8 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
-words[5]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[6]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  先に温める,Warm up ahead,Préchauffer à l'avance,Calentar por adelantado,Aquecer com antecedência,التسخين مسبقًا,提前预热,Прогреть заранее,Panaskan lebih dulu,Vorab aufwärmen,Pasha joto mapema
   SI 基本単位での値,Value in SI base units,Valeur en unités de base SI,Valor en unidades básicas del SI,Valor em unidades de base do SI,القيمة بوحدات النظام الدولي الأساسية,以 SI 基本单位表示的值,Значение в основных единицах СИ,Nilai dalam satuan dasar SI,Wert in SI-Basiseinheiten,Thamani katika vipimo vya msingi vya SI
   開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
@@ -13930,10 +13931,9 @@ words:
   script_warm_both_unknown: 🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。
   script_warm_judge_only: 🔥 判定モデル（約 107 MB）だけを温めますか？ 観測されたメモリが少ないため、LLMは必要な場合だけ読みます。
   script_warm_privacy: " 推論は端末内で行い、質問を推論サーバーへ送信しません。モデルや実行部品はCDN等から取得し、通常はキャッシュを再利用します。キャッシュ不足・削除・版更新時は再取得する場合があります。MCPや根拠検索の外部API呼出では必要な引数を送信します。"
-  script_warm_next: " 一度温めると次回からチャットを開いた時に自動準備します。機能・オプションで次回からの自動準備を停止できます。通信節約状態がブラウザから分かる場合は自動準備を見送ります。"
+  script_warm_next: " 一度温めると次回からチャットを開いた時に自動準備します。ヘッダーの 🔘 にある 🔥 のスイッチで、次回からの自動準備を止められます。進み具合は 🔔 に出ます。通信節約状態がブラウザから分かる場合は自動準備を見送ります。"
   script_warm_auto_note: 🔥 自動準備を開始します。
-  script_warm_switch: 🔥 次回から自動準備
-  script_warm_busy: ⏳ 処理中はモデルの自動準備を開始できません。終了後に機能・オプションからもう一度選んでください。
+  script_warm_busy: ⏳ 処理中はモデルの自動準備を開始できません。終了後にヘッダーの 🔘 からもう一度選んでください。
   script_warm_frugal: " · ⚠️ いまはデータ節約中か低速回線"
   script_send: 💬 送る
   script_answer_running: ⏳ 資料・回答を処理中…
@@ -13973,10 +13973,9 @@ en:
   script_warm_both_unknown: "🔥 Available memory is unknown. Warm the judge (about 107 MB) then lightweight Qwen (about 491 MB, llama.cpp) and keep both? It may fail or reload the tab. The larger model will not start."
   script_warm_judge_only: "🔥 Warm only the judge (about 107 MB)? The observed memory is limited, so the answer model loads only when needed."
   script_warm_privacy: " Inference is on-device; questions are not sent to an inference server. Model/runtime assets are normally reused from cache but may be downloaded from their hosts again if missing, cleared or updated. External MCP or evidence-search APIs receive the required arguments."
-  script_warm_next: " After the first successful warm, opening chat prepares the models automatically. Turn off future automatic preparation in Functions & options. Automatic preparation pauses when the browser reports a data-saving or slow connection."
+  script_warm_next: " After the first successful warm, opening chat prepares the models automatically. Turn off future automatic preparation with the 🔥 switch under 🔘 in the header; 🔔 shows how it stands. Automatic preparation pauses when the browser reports a data-saving or slow connection."
   script_warm_auto_note: 🔥 Preparing the models automatically.
-  script_warm_switch: 🔥 Prepare automatically next time
-  script_warm_busy: ⏳ Model preparation cannot start while processing. Try again from Functions & options when finished.
+  script_warm_busy: ⏳ Model preparation cannot start while processing. Try again from 🔘 in the header when finished.
   script_warm_frugal: " · ⚠️ data saver or a slow connection is on"
   script_answer_running: ⏳ Processing evidence and answer…
   script_command_running: ⏳ Running command…
