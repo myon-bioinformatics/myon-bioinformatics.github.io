@@ -6988,6 +6988,8 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert '<title>🪄 推定・推移工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert 'id="simulation-case"' in page and '<option value="how-to-write"' in page
+    applied = '<mrow><mi>ln</mi><mrow><mo>(</mo><mn>2</mn><mo>)</mo></mrow></mrow>'
+    assert f'<mfrac>{applied}<mi>T</mi></mfrac>' in page                 # 🧮 ln(2)/T is ln(2) over T, not ln of 2/T
     assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page
     # 📚 one pull-down at the page's top: each topic, then the library; only the first topic shows
     picker = page.index('class="library-picker"')
