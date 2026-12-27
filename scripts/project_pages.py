@@ -3261,22 +3261,6 @@ def _centrality_number(score: float) -> str:
     return f'{score:.3f}'.rstrip('0').rstrip('.')
 
 
-def centrality_parts(scores: dict[str, float]) -> tuple[str, ...]:
-    betweenness = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.')
-    return (
-        f'次数 {_centrality_number(scores["degree"])}',
-        f'近接 {_centrality_number(scores["closeness"])}',
-        f'調和 {_centrality_number(scores["harmonic"])}',
-        f'媒介 {betweenness}',
-        f'ページランク {_centrality_number(scores["pagerank"])}',
-        f'固有 {_centrality_number(scores["eigenvector"])}',
-    )
-
-
-def centrality_note(scores: dict[str, float]) -> str:
-    return ' · '.join(centrality_parts(scores))
-
-
 CENTRALITY_LABELS = (
     ('degree', '次数', 'degree'),
     ('closeness', '近接', 'closeness'),
@@ -3287,20 +3271,22 @@ CENTRALITY_LABELS = (
 )
 
 
-def centrality_markup(scores: dict[str, float], *, localized: bool = False, initial: str = 'en') -> str:
-    """The same note, with each measure kept whole so a narrow line breaks between measures.
-
-    ``localized``: the English front page shows the English label, and ⚙️'s language switch can put the Japanese one back.
-    """
-    if not localized:
-        return ' · '.join(f'<span style="white-space:nowrap">{html.escape(part)}</span>' for part in centrality_parts(scores))
-    parts = []
-    for key, ja, en in CENTRALITY_LABELS:
-        number = f'{scores["betweenness"]:.2f}'.rstrip('0').rstrip('.') if key == 'betweenness' else _centrality_number(scores[key])
-        label = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
-        shown = ja if initial == 'ja' else en
-        parts.append(f'<span style="white-space:nowrap"><span data-texts="{label}">{html.escape(shown)}</span> {html.escape(number)}</span>')
-    return ' · '.join(parts)
+def centrality_table(scores: dict[str, dict[str, float]]) -> str:
+    """One audit table, not navigation-card decoration. Order by degree then page ID."""
+    import pysaiyanweboo as ui
+    titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
+    ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
+    headers = ['画面']
+    for _, ja, en in CENTRALITY_LABELS:
+        label = html.escape(json.dumps({'ja': ja, 'en': en}, ensure_ascii=False), quote=True)
+        headers.append(f'<span data-texts="{label}">{html.escape(ja)}</span>')
+    rows = [[titles.get(page, page), *[{'text': (f'{scores[page][key]:.2f}'.rstrip('0').rstrip('.')
+                 if key == 'betweenness' else _centrality_number(scores[page][key])), 'num': True}
+                for key, _, _ in CENTRALITY_LABELS]] for page in ordered]
+    table = ui.table(headers, rows, id='honesty-centrality', row_headers=True, row_ids=ordered, trusted_headers=True,
+                     caption='公開リンクの中心性（次数の降順。同数は画面ID順）')
+    return ('<h2>🔗 公開リンクの中心性</h2><p>画面間の公開リンク構造を測った値です。利用頻度・人気ではありません。</p>'
+            + ui.scroll_html(table, label='公開リンクの中心性', kind='table'))
 
 
 def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
@@ -3312,31 +3298,6 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
         return '<template>' + files[name].decode('utf-8') + '</template>'
 
     return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
-
-
-def bind_page_centrality(front_html: str, tools_html: str, published_html: str | None = None) -> tuple[str, str]:
-    """Write each tool subpage's centrality beside the buttons that open it."""
-    scores = measure_page_centrality(front_html, published_html or tools_html)
-    front = _front_module()
-    for card in front.PORTAL:
-        href = card['links'][0][1]
-        page = href.partition('#')[2]
-        markup = centrality_markup(scores[page], localized=True)
-        tools_markup = centrality_markup(scores[page], localized=True, initial='ja')
-        needle = f'<a class="ui-console" href="{href}">'
-        start = front_html.find(needle)
-        if start < 0:
-            raise ValueError(f'missing tool console for {href}')
-        end = front_html.find('</a>', start)
-        if end < 0 or front_html[end + 4:end + 28].startswith('<small class="ui-console-text"'):
-            raise ValueError(f'tool console text is already bound for {href}')
-        front_html = front_html[:end + 4] + f'<small class="ui-console-text">{markup}</small>' + front_html[end + 4:]
-        old = f'href="#{page}">{html.escape(card["title"])}</a>'
-        new = f'href="#{page}">{html.escape(card["title"])} · {tools_markup}</a>'
-        if old not in tools_html:
-            raise ValueError(f'missing home button for {page}')
-        tools_html = tools_html.replace(old, new, 1)
-    return front_html, tools_html
 
 
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
@@ -3379,10 +3340,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    shell_html = payload[SHELL_PAGE].decode('utf-8')
-    front_html, tools_html = bind_page_centrality(payload['index.html'].decode('utf-8'), shell_html, published_tools_html(shell_html, payload))
-    payload['index.html'] = ui.stamp_page_size(front_html).encode('utf-8')
-    payload[SHELL_PAGE] = ui.stamp_page_size(tools_html).encode('utf-8')
+    payload['index.html'] = ui.stamp_page_size(payload['index.html'].decode('utf-8')).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -3483,6 +3441,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         if HONESTY_SLOT in page:
             raise ValueError('🪞 the honesty page keeps one line for what the build measured')
         return shell
+    scores = measure_page_centrality(payload['index.html'].decode('utf-8'), published_tools_html(page, payload))
+    centrality = centrality_table(scores)
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
     # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
@@ -3535,7 +3495,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                                   used=dict(used), observed=observed, views=views)
         fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
         css = market.fragment_css(fragment, ascii_artist=aa)
-        filled = page.replace(HONESTY_SLOT, fragment, 1)
+        filled = page.replace(HONESTY_SLOT, fragment + centrality, 1)
         return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
 
     filled = page

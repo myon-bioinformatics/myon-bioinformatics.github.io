@@ -2170,17 +2170,18 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), shell)
-    note = PAGES.centrality_note(scores['better-than-word'])
-    markup = PAGES.centrality_markup(scores['better-than-word'], localized=True, initial='ja')
-    assert all(label in note for label in ('次数 ', '近接 ', '調和 ', '媒介 ', 'ページランク ', '固有 '))
     assert scores['better-than-word']['degree'] > min(row['degree'] for row in scores.values())
-    assert f'<a href="#better-than-word">📝 文書生成工房 · {markup}</a>' in home
+    assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
+    assert 'ページランク' not in home
     page_html = (SITE / 'index.html').read_text(encoding='utf-8')
     for card in front.PORTAL:
-        page = card['links'][0][1].partition('#')[2]
-        markup = PAGES.centrality_markup(scores[page], localized=True)
         assert f'<a class="ui-console" href="{card["links"][0][1]}">' in page_html
-        assert f'<small class="ui-console-text">{markup}</small>' in page_html
+    assert '<small class="ui-console-text">' not in page_html
+    panel = shell_panel('honesty')
+    table = panel.split('id="honesty-centrality"', 1)[1].split('</table>', 1)[0]
+    assert all(label in table for label in ('次数', '近接', '調和', '媒介', 'ページランク', '固有'))
+    assert re.findall(r'data-ui-row="([^"]+)"', table) == sorted(scores, key=lambda page: (-scores[page]['degree'], page))
+    assert '利用頻度・人気ではありません' in panel
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
     assert re.search(r'<option value="handbook" selected title="[^"]+">📗 書き方の手引き</option>', shell)   # 📚 the pull-down at the top of 📝, opened on it
@@ -2677,8 +2678,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                         page.wait_for_function(shown + " === '🏠 Tools'")
                         entries = page.locator('#home .ui-view-index a')
                         assert entries.count() == len(PAGES.tools_places())
-                        scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), PAGES.whole_screen(SITE))
-                        assert entries.first.inner_text() == f'📝 文書生成工房 · {PAGES.centrality_note(scores["better-than-word"])}'
+                        assert entries.first.inner_text() == '📝 文書生成工房'
+                        assert entries.filter(has_text='ページランク').count() == 0
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
@@ -7419,3 +7420,35 @@ def test_ask_compact_uses_short_context_without_changing_the_question():
         assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] not in receipt
         longer = "長い質問" * 300
         assert json.loads(CHAT.ask_messages("/ask " + longer, compact=True))[-1]["content"] == longer
+
+
+
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
+    from btk import serve_static
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with serve_static(SITE) as origin, sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900}, service_workers="block")
+            page.goto(origin + "/index.html")
+            cards = page.locator("#tools a.ui-console")
+            assert cards.count() == len(PAGES._front_module().PORTAL)
+            assert page.locator("#tools .ui-console-text").count() == 0
+            sizes = cards.evaluate_all("els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.y,r.height]})")
+            assert max(y for y, _ in sizes) - min(y for y, _ in sizes) <= 1
+            assert max(h for _, h in sizes) - min(h for _, h in sizes) <= 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.goto(origin + "/tools/#honesty")
+            table = page.locator("#honesty-centrality")
+            sync_api.expect(table).to_be_visible()
+            assert table.locator("a").count() == 0  # report-generated links never affect the measured graph
+            assert table.locator("tbody tr").count() == len(PAGES._front_module().portal_tools()) + 2
+            region = table.locator("xpath=ancestor::*[@data-ui-scroll='table']")
+            assert region.count() == 1
+            dimensions = region.evaluate("el=>({wide:el.scrollWidth>el.clientWidth,scroll:(el.scrollLeft=el.scrollWidth)})")
+            if dimensions["wide"]:
+                assert region.evaluate("el=>el.scrollLeft") > 0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            browser.close()
