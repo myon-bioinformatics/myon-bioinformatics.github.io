@@ -4229,6 +4229,10 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
             expect(scroll.locator('[data-equation-review="verified"]')).to_have_count(equations)
             expect(scroll.locator('details[data-example="true"]')).to_have_count(count)
             expect(scroll.locator('details[data-example="true"][open]')).to_have_count(0)
+            charts = {"thin-lens-imaging": 2, "arrhenius-ramp": 3, "bernoulli-streamline": 1}
+            expect(scroll.locator("figure.dragowing-figure")).to_have_count(charts[key])
+            expect(scroll.get_by_text("検算済みの観測図と対応する値")).to_be_visible()
+            expect(scroll.locator("table").last).to_contain_text("条件")
             example = scroll.locator('details[data-example="true"]').first
             expect(example.locator("p").first).not_to_be_visible()
             example.locator("summary").click()
@@ -4375,3 +4379,139 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         assert page.url.endswith("#pyramid-math-replay")
         expect(math).to_have_attribute("data-math-source-sha", source)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromium, width, scheme):
+    """Keep the existing pixel-toy entry, native selection and font-sized local pan."""
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#pixel-toy").ok
+        stick = page.locator("#stick-scene")
+        expect(stick).to_be_visible()
+        expect(page.locator("#pixel-toy-random")).to_be_visible()
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        choice = stick.locator("[data-choice]")
+        expect(stick.locator("fieldset")).to_be_enabled()
+        fit = stick.locator("#stick-fit")
+        expect(fit).not_to_be_checked()
+        observations = []
+        for index in range(5):
+            choice.select_option(str(index))
+            frame = stick.locator("[data-frame]:visible")
+            expect(frame).to_have_count(1)
+            expect(stick.locator("[data-status]")).to_have_text(frame.get_attribute("data-label"))
+            figure = frame.locator("figure.dragowing-figure")
+            svg = figure.locator("svg")
+            expect(svg).to_be_visible()
+            svg.scroll_into_view_if_needed()
+            receipt = horizontal_scroll_checkpoint(figure, require_scroll=width == 320)
+            assert receipt["ok"], receipt
+            details = svg.evaluate("""s=>{
+                const t=[...s.querySelectorAll('text')];
+                return {width:s.getBoundingClientRect().width, scale:s.getScreenCTM().a,
+                    labels:t.map(e=>e.textContent), fontSizes:t.map(e=>parseFloat(getComputedStyle(e).fontSize)),
+                    fontPixels:t.map(e=>parseFloat(getComputedStyle(e).fontSize)*Math.abs(s.getScreenCTM().a))};
+            }""")
+            assert details["width"] >= 699 and details["scale"] >= 0.99
+            assert max(details["fontPixels"]) >= 13.9
+            if index == 0:
+                assert any("-14.0°" in name for name in details["labels"])
+                assert any("166.0°" in name for name in details["labels"])
+            if index == 4:
+                assert all(any(label in name for name in details["labels"]) for label in
+                           ("視覚：眼", "聴覚：耳", "嗅覚：鼻", "味覚：舌", "触覚：皮膚"))
+            fit.check()
+            fitted = svg.evaluate("""s=>({
+                width:s.getBoundingClientRect().width, viewport:s.closest('figure').clientWidth,
+                extent:s.closest('figure').scrollWidth, scale:s.getScreenCTM().a})""")
+            assert fitted["extent"] <= fitted["viewport"] + 1, fitted
+            assert fitted["width"] <= fitted["viewport"] + 1, fitted
+            if width == 320:
+                assert fitted["scale"] < details["scale"]
+            fit.uncheck()
+            assert abs(svg.bounding_box()["width"] - details["width"]) < 1
+            observations.append({"frame": index, "detail": details, "fit": fitted, "btk": receipt})
+        stick.locator("[data-export]").click()
+        expect(stick.locator("[data-spell-status]")).to_have_text("保存済み")
+        choice.select_option("0")
+        stick.locator("[data-import]").click()
+        expect(choice).to_have_value("4")
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current==='home'")
+        page.evaluate("location.hash='pixel-toy'")
+        expect(stick).to_be_visible()
+        expect(choice).to_have_value("4")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        assert not errors, errors
+        if os.environ.get("STICK_BROWSER_EVIDENCE"):
+            output = Path(os.environ["STICK_BROWSER_EVIDENCE"])
+            output.mkdir(parents=True, exist_ok=True)
+            scene = stick.locator("[data-frame]:visible figure")
+            for index, name in ((0, "stage"), (4, "senses")):
+                choice.select_option(str(index))
+                scene.evaluate("e=>e.scrollLeft=0")
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-left.png"))
+                scene.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-right.png"))
+                fit.check()
+                scene.screenshot(path=str(output / f"stick-{width}-{scheme}-{name}-fit.png"))
+                fit.uncheck()
+            (output / f"stick-{width}-{scheme}.json").write_text(
+                json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
+    """The three validated projections keep equal-size figures and readable table cells."""
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#simulation").ok
+        theme = "github-like" if scheme == "light" else "terminal"
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        for key, count in (("thin-lens-imaging", 2), ("bernoulli-streamline", 1), ("arrhenius-ramp", 3)):
+            choose_library(page, "simulation-case", key)
+            projection = page.locator(f'[data-library-case="{key}"] [data-estimate-transition]')
+            expect(projection).to_be_visible()
+            row = projection.locator('[data-ui-scroll="row"]')
+            table = projection.locator('[data-ui-scroll="table"]')
+            expect(row.locator('figure.dragowing-figure')).to_have_count(count)
+            expect(table.locator('table')).to_have_count(1)
+            for region in (row, table):
+                region.scroll_into_view_if_needed()
+                receipt = horizontal_scroll_checkpoint(region, require_scroll=width == 320)
+                assert receipt["ok"], receipt
+            bounds = row.evaluate("""r=>({content:r.scrollWidth,viewport:r.clientWidth,
+                last:Math.max(...Array.from(r.querySelectorAll("figure"),f=>
+                f.getBoundingClientRect().right-r.getBoundingClientRect().left+r.scrollLeft)),
+                widths:Array.from(r.querySelectorAll('figure svg'),s=>s.getBoundingClientRect().width)})""")
+            assert bounds["last"] <= bounds["content"] + 2, bounds
+            assert len(bounds["widths"]) == count and min(bounds["widths"]) >= 300, bounds
+            assert table.locator("th").first.evaluate("e=>getComputedStyle(e).whiteSpace") == "nowrap"
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            if os.environ.get("ESTIMATE_BROWSER_EVIDENCE"):
+                output = Path(os.environ["ESTIMATE_BROWSER_EVIDENCE"])
+                output.mkdir(parents=True, exist_ok=True)
+                for kind, region in (("figures", row), ("table", table)):
+                    region.evaluate("e=>e.scrollLeft=0")
+                    region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-left.png"))
+                    region.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                    region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-right.png"))
+        assert not errors, errors

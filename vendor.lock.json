@@ -702,6 +702,24 @@
       "destination": "vendor/rotor-replay.md",
       "blob_sha": "1ab616e870e496d003569bc3da48416721c35e43",
       "sha256": "6746ce4e1ec46c1039f8f8118f7efffbce28de1d5254928bf711405c22ea2bb7"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "adc56b82b9857d6a06ca7da7eec6e3ef831a6ae0",
+      "source": "research/stick_scene_replay.md",
+      "destination": "vendor/stick-scene-replay.md",
+      "blob_sha": "5d4bda3ca0f9d18bd59de574dd217a2ef3dc6f03",
+      "sha256": "2b6b53c1ad1006211e5df183e6d8347e86e5510f330dbcf61206d03b9d64007e"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "adc56b82b9857d6a06ca7da7eec6e3ef831a6ae0",
+      "source": "research/estimate_transition_scrolls.md",
+      "destination": "vendor/estimate-transition-scrolls.md",
+      "blob_sha": "a7043bd1ba4b13d034d7e09a15521d18f0999380",
+      "sha256": "dd992421eb758861c68d3c712873539e346e3a199959d5a67f9a4ce65c16ba8d"
     }
   ]
 }

@@ -1645,6 +1645,20 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
         assert not (SITE / f"tools/{name}/index.html").exists()
 
 
+def test_stick_scene_projects_the_locked_aoi_record():
+    import hashlib
+    from scripts.pixel_toy import stick_scene
+    fragment, css = stick_scene()
+    raw = (ROOT / "vendor/stick-scene-replay.md").read_bytes()
+    assert f'data-stick-source-sha="{hashlib.sha256(raw).hexdigest()}"' in fragment
+    assert "棒人間工房" in fragment and fragment.count("data-frame=") == 5
+    assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
+    assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
+    panel = shell_panel("pixel-toy")
+    assert 'id="pixel-toy-random"' in panel and 'id="stick-scene"' in panel
+    assert panel.count('class="ui-preview"') == 1
+
+
 def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
     """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
     from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES

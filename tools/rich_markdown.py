@@ -3282,21 +3282,89 @@ LIBRARY_PICKER_JS = (
 )
 
 
+@functools.cache
+def estimate_transition_scroll_projections():
+    """One Aoi verified Markdown+TOON projection per existing note; no host recalculation."""
+    import hashlib
+
+    path = "vendor/estimate-transition-scrolls.md"
+    raw = (ROOT / path).read_bytes()
+    lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    rows = [r for r in lock if r["destination"] == path]
+    if (len(rows) != 1 or rows[0]["repository"] != "myon-bioinformatics/Aoi"
+            or rows[0]["source"] != "research/estimate_transition_scrolls.md"
+            or hashlib.sha256(raw).hexdigest() != rows[0]["sha256"]):
+        raise ValueError("estimate-transition projection does not match the official Aoi lock")
+    sections = site_split(raw.decode("utf-8"))
+    projected = {}
+    for section in sections[1:]:
+        title, _, fragment = section.partition("\n")
+        key = title.removeprefix("# ")
+        if key in projected:
+            raise ValueError("duplicate estimate-transition projection")
+        projected[key] = fragment.strip() + "\n"
+    if set(projected) != {"thin-lens-imaging", "bernoulli-streamline", "arrhenius-ramp"}:
+        raise ValueError("estimate-transition projection has unknown or missing cases")
+    return projected
+
+
 def simulation_cases(source=None, *, text=None):
     """🪄 What 推定・推移工房's library opens besides its topics: how to write one (the manuscript's ``## ✍️`` section), then each
     science and exam note, as ``(key, title, manuscript)``."""
     text = read(source or f"{SITE}#simulation") if text is None else text
     written = [section for section in _sections(text) if section.startswith("## ✍️")]
+    verified = estimate_transition_scroll_projections()
+    def note(path):
+        text = read(path)
+        key = page_key(path)
+        if key not in verified:
+            return text
+        body, marker, pager = text.rpartition("\n```toon\nblocks[1]:")
+        if not marker or "type: pager" not in pager:
+            raise ValueError(f"{path}: expected its existing next/previous links")
+        return body.rstrip() + "\n\n" + verified[key] + marker + pager
+
     return ([("how-to-write", section.partition("\n")[0][3:].strip(), section) for section in written]
-            + [(page_key(path), label, read(path)) for path, label in simulation_entries()])
+            + [(page_key(path), label, note(path)) for path, label in simulation_entries()])
+
+
+ESTIMATE_TRANSITION_CSS = (
+    '#simulation [data-estimate-transition] [data-ui-scroll="row"] > figure.dragowing-figure{width:max-content;max-width:none;overflow:visible;flex:0 0 auto;margin:0}'
+    '#simulation [data-estimate-transition] [data-ui-scroll="table"] > table{width:max-content;min-width:100%;table-layout:auto}'
+    '#simulation [data-estimate-transition] [data-ui-scroll="table"] :is(th,td){white-space:nowrap;overflow-wrap:normal}'
+)
+
+
+def estimate_transition_html(source, ui):
+    fragment = render_fragment(source, build_time={}, ffss_all_axes=True)
+    figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
+    tables = re.compile(r'<table\b[^>]*>.*?</table>', re.S)
+    fragment, chart_regions = figures.subn(
+        lambda match: ui.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
+    fragment, table_regions = tables.subn(
+        lambda match: ui.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
+    if chart_regions != 1 or table_regions != 1:
+        raise ValueError("expected a single observed figure row and data table")
+    return '<section data-estimate-transition>' + fragment + '</section>'
 
 
 def simulation_library_html(source=None):
     """🪄 Each library entry, rendered as written and hidden until the pull-down at the top of the page picks it
     (``library_picker`` in the app's panel, ``scripts/pocket_lab.py``)."""
+    import pysaiyanweboo as ui
+
     articles = []
+    projections = estimate_transition_scroll_projections()
     for key, _, body in simulation_cases(source):
-        drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
+        if key in projections:
+            before, found, after = body.partition(projections[key])
+            if not found:
+                raise ValueError(f"{key}: verified projection is missing")
+            drawn = (figure_strips(render_fragment(before, build_time={}, ffss_all_axes=True))
+                     + estimate_transition_html(found, ui)
+                     + figure_strips(render_fragment(after, build_time={}, ffss_all_axes=True)))
+        else:
+            drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
         drawn = drawn if key == "how-to-write" else _without_note_title(drawn)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
@@ -3331,7 +3399,7 @@ def around_app(ui, page, source, tool):
                                                  if tool == 'pdf-studio' and where == 'top' else f'<article>{fragment}</article>')
                                               + '</section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
-                                             + studio_css(fragment)},
+                                             + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
