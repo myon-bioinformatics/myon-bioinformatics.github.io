@@ -311,7 +311,16 @@ jobs:
         with:
           node-version: "26.15.1"
 
-      - name: Prepare the selected browser
+      - name: Prepare Chromium for the staged-site checks
+        if: matrix.browser == 'chromium'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        with:
+          cli: uv run --locked --only-group browser python -m playwright
+          profile: full
+          cache: "true"
+
+      - name: Prepare Firefox or WebKit
+        if: matrix.browser != 'chromium'
         env:
           STUDIO_BROWSERS: ${{ matrix.browser }}
         run: python3 -S -m scripts.ci_checks pages-clipboard-install
