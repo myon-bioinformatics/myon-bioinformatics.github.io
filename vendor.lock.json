@@ -85,20 +85,20 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "e4a327871b6022f6ab00e77dabaa815571e0e61b",
+      "commit": "3c7d883d4ccc014043f4c7c270cfd2ec80c478b1",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "c2ea6885e745162a4a4bf657cf7be9afcf26bded",
-      "sha256": "c1928b4d5c06dc207bd23c526dc577dc3638711ceadfc67347deede0202e72ac"
+      "blob_sha": "ea9876da0672094aece7348443ad9ac16e7151ed",
+      "sha256": "3fe02797a60edc821311163a43c8fa1aa1d5babdda6559243c4d2d2643e97fb3"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "f0c0762f8474ad4bd908528dbd72c199e9df367d",
+      "commit": "3c7d883d4ccc014043f4c7c270cfd2ec80c478b1",
       "source": "dragolib/static_svg.py",
       "destination": "vendor/dragowing/dragolib/static_svg.py",
-      "blob_sha": "7b2aebe258ecb1b81779f15d7f885d8f1f474192",
-      "sha256": "5daae39bc695949158b478fd058344e69b6b07355f6e2660534c71269f860a6f"
+      "blob_sha": "2f8f7251bad1599c5741e49ff46ba988b8d8c6f7",
+      "sha256": "19a7cd1dced005e5b2004c49ba9e60ce2f2282c25affd67490d64f9700893e94"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
@@ -472,11 +472,11 @@
     {
       "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
       "ref": "main",
-      "commit": "3cb29b4fab1ffc286cd61432332f7ba22a590ec5",
+      "commit": "8a341578c8dc4f340af5c1341b80d161248e30e6",
       "source": "docs/quiz-ui.toon",
       "destination": "vendor/quiz-ui.toon",
-      "blob_sha": "464f2c779db41c5d7e015ea7a0f1b9ccc9c25705",
-      "sha256": "96148e9b4995716185355f0fbae2e82303219d67bf35d52dac66e792d17ba059"
+      "blob_sha": "45aa0f45b44b6920527dc17b870a089ac34d2729",
+      "sha256": "c4dab96d89580c9fa4682e6307d907774373bb3da33312455629258f5fedafdb"
     },
     {
       "repository": "myon-bioinformatics/SakAnalytics",
@@ -679,11 +679,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "ec786597555f504413bfde69a14924f19de6188d",
+      "commit": "8f8ea90fafe1695273739211c66c832676e15df3",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
-      "blob_sha": "10b19321921c4c0269c01b715bcf36f258744172",
-      "sha256": "c4bcca2c656853168d6b2a880becb031633a2a85fad3ead08c85db0a9f3eb179"
+      "blob_sha": "31da945fda4be04a31828ae9dc83d554a6f99def",
+      "sha256": "e26fa05a3075e1f3c34ff24994963e8c50d0b63abbc77545b91a3101bbe4f730"
     },
     {
       "repository": "myon-bioinformatics/Aoi",

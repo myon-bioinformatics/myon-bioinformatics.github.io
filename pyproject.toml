@@ -26,7 +26,7 @@ test = [{ include-group = "smoke" }, { include-group = "pages" }, "stagehand>=4.
 # BrowserTestKit (overlay_collisions for the recorded frames).
 # Staging and serving use BTK only. Node Playwright owns Stagehand screenshots.
 preview = [{ include-group = "pages" }, "browsertestkit"]
-samples = [{ include-group = "preview" }, "playwright>=1.64.0", "pillow>=13.0.0"]
+samples = [{ include-group = "preview" }, "playwright>=1.66.1", "pillow>=13.0.0"]
 browser = [{ include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]

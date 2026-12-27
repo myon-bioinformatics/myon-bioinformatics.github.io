@@ -4017,4 +4017,10 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         examples.locator("summary").click()
         expect(examples.locator("button").first).not_to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # 🖍️ 📱 the unit list: every unit carries the mark a unit has in a sentence, and the wide table scrolls inside its own box
+        units = page.locator("#unit-studio-units")
+        units.locator("summary").click()
+        expect(units.locator("tbody tr").first.locator(".md-unit").first).to_have_text("m")
+        assert page.evaluate("getComputedStyle(document.querySelector('#unit-studio-units .md-unit')).fontWeight") == "700"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
