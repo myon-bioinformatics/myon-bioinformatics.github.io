@@ -825,6 +825,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
+        'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon',            # 📐 Aoi's unit calculator and its record of the units in use

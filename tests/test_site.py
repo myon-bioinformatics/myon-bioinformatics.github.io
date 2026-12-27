@@ -1622,12 +1622,12 @@ def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
     """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
     from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES
     import pysaiyanweboo as ui
-    source = (ROOT / "scripts/pixel_toy_random.mjs").as_uri()
+    from scripts.pixel_toy import RANDOM_SCRIPT
     runner = r"""
 import fs from "node:fs";
 const data=JSON.parse(fs.readFileSync(0,"utf8"));
 const pixel=await import("data:text/javascript,"+encodeURIComponent(data.pixel));
-const {makeRandomShapePuzzle}=await import(data.source);
+const {makeRandomShapePuzzle}=await import("data:text/javascript,"+encodeURIComponent(data.source));
 function lcg(seed){let x=seed;return ()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/2**32)}
 const out=[];
 for(const factory of [()=>()=>0,()=>()=>0.999999,...Array.from({length:32},(_,i)=>()=>lcg(i+1))]){
@@ -1644,7 +1644,7 @@ for(const bad of [-1,1,NaN]){
 console.log(JSON.stringify(out));
 """
     result = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True,
-                            input=json.dumps(dict(pixel=ui.js_source("pixel-grid.js"), source=source,
+                            input=json.dumps(dict(pixel=ui.js_source("pixel-grid.js"), source=RANDOM_SCRIPT,
                                                   palettes=[PIXEL_GRID_PALETTES[k][1] for k in ("C01", "C02", "C09", "C10")])),
                             check=True, timeout=30)
 
