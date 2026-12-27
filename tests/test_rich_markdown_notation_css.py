@@ -16,7 +16,7 @@ FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
 PAGE = "tools/#better-than-word"
 
 
-SPAN_CSS = md.span_stylesheet() + RICH.UNIT_SI_SWITCH_CSS  # the looks of a word (badge, colors, weight, unit) and 🔘 the header switch that hides the SI value
+SPAN_CSS = md.span_stylesheet()  # the looks of a word: badge, colors, weight, unit
 
 
 def _drawn(source):

@@ -211,6 +211,6 @@ def test_the_check_can_fail_with_the_light_colors_alone_in_chromium(monkeypatch,
 
 def test_the_stylesheet_comes_only_with_a_marked_text_and_its_colors_are_told_apart():
     draw = lambda text: RICH.notation_css(RICH.render_fragment(text, build_time={}), md)
-    assert draw("[注意]{札 黄}\n") == draw("水 5 kg\n") == draw('```toon\n5*"kg"\n```\n') == md.span_stylesheet() + RICH.UNIT_SI_SWITCH_CSS
+    assert draw("[注意]{札 黄}\n") == draw("水 5 kg\n") == draw('```toon\n5*"kg"\n```\n') == md.span_stylesheet()
     assert draw("通常の本文\n") == draw('```toon\n5*"個"\n```\n') == ""
     assert all(len({pair[ground] for pair in COLORS.values()}) == len(COLORS) for ground in (0, 1))   # seven looks, seven colors on each ground
