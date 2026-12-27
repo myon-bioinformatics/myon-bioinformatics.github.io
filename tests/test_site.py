@@ -6940,7 +6940,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert "handbook" not in cards and rich.SOURCE in rich.preset_documents()
     card = cards['simulation']
     assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
-    assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
+    assert card['from'] == ('FluidFullSpeedSimulation', 'DRAgoWing', 'MAKIMONO', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
     from scripts import pocket_lab as lab
     made, found = PAGES._named(card['make'])(ui), lab.topics()
