@@ -765,7 +765,7 @@ def _card(ui, topic, words, answer, note, shown=True):
     spec, said = topic["spec"], lambda name: f'<h3{ui.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
     button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{ui.design_label_attrs(words[name])}>{esc(words[name])}</button>'
     inputs = "".join(
-        f'<label><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}{_unit(row.get("unit"))}</span>'
+        f'<label><span><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span>{_unit(row.get("unit"))}</span>'
         + "".join(f'<input {"class=" + chr(34) + "ui-input" + chr(34) + " " if kind == "number" else ""}type="{kind}" data-param="{esc(row["name"])}" value="{esc(row["value"])}" '
                   f'min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}" aria-label="{esc(row["label"])}{"" if kind == "number" else " ↔️"}">'
                   for kind in ("number", "range")) + "</label>" for row in spec["params"])

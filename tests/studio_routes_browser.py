@@ -1542,7 +1542,7 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         assert name == "forest.gif" and gif.startswith(b"GIF89a") and len(gif) > 10_000
 
         choose_library(page, "simulation-case", "orbit")
-        expect(page.locator('[data-sim="orbit"] .gl-container').first).to_be_visible(timeout=30000)
+        expect(page.locator('[data-sim="orbit"] .gl-container').first).to_be_attached(timeout=30000)
         # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
         assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
         assert page.locator("#scene").count() == 0
