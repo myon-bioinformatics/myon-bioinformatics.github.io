@@ -1280,6 +1280,12 @@ def test_a_calculation_is_one_toon_part_for_any_manuscript_in_html_and_in_a_term
     assert "md-unit-si" not in page and "= 200 <span class=\"md-unit\">kg·m²·s⁻³</span>" in page      # 🔒 its own column says the SI value, once
     wrong = rich.render_fragment(rich.toon_fence("calculation", {"results": [{"expression": "6 kWh", "unit": "W"}]}), build_time={})
     assert "❌" in wrong and "次元が合わない" in wrong and "rich-fence-error" not in wrong
+    # ➗ fractions and negative powers come out as the calculator answers them, on the page and in a terminal
+    powers = {"(1/2)^-2": "= 4", "4^(-1/2)": "= 0.5", "5 mmol^-1 -> mol^-1": "= 5000 mol⁻¹", "1.5×10⁻³ m": "= 0.0015 m", "d^-2": "= 9 m⁻²", "0^-1": "❌ 0 で割る"}
+    fence = rich.toon_fence("calculation", {"symbols": [{"symbol": "d", "value": "1/3", "unit": "m"}], "results": [{"expression": text} for text in powers]})
+    page, terminal = re.sub(r"</?span[^>]*>", "", rich.render_fragment(fence, build_time={})), rich.render_terminal(fence, color=False, width=80)
+    for text, answer in powers.items():
+        assert f"<td><code>{text.replace('>', '&gt;')}</code></td><td>{answer}</td>" in page and re.search(rf"│ {re.escape(text)} +│ {re.escape(answer)} ", terminal), text
     with pytest.raises(ValueError, match="results は 1〜32 行"):      # a table of the wrong shape stops the build with its reason
         rich.render_fragment(rich.toon_fence("calculation", {"results": []}), build_time={})
 
