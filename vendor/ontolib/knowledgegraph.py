@@ -220,6 +220,10 @@ def record_graph(value, *, source):
     return dict(result, root=root, source=source, record_sha256=hashlib.sha256(model.encode("utf-8")).hexdigest())
 
 
+def _canonical_json(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False)
+
+
 def record_from_graph(graph):
     """Recover the parsed record from a complete structural projection, not a graph slice.
 
@@ -276,8 +280,7 @@ def record_from_graph(graph):
         raise ValueError("record graph requires a root id")
     value = restore(checked["root"])
     rebuilt = record_graph(value, source=checked.get("source"))
-    canonical = lambda obj: json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False)
-    if seen != set(nodes) or canonical(rebuilt) != canonical(checked):
+    if seen != set(nodes) or _canonical_json(rebuilt) != _canonical_json(checked):
         raise ValueError("record graph is incomplete or differs from the canonical projection")
     return value
 
@@ -310,7 +313,7 @@ def table_graph(data, shape=None, *, scope=""):
     its rows points to the row that holds it, by this relation (``partOf`` when empty). ``key`` (nodes, true): the id column is the
     thing's own key, not a handle. Its node is ``type:cell``, the very node any other definition points at by that value; rows of
     several tables with one key add up to one node and may not contradict each other, and the node's ``key`` lists the columns
-    that made it one.
+    that made it one. ``⚙`` and ``⚙️`` are one value (``_key``); without a written name, the node is called as it was first written.
 
     🔑 A row's id is a handle: ``scope/`` and the cell, or the table and row number when the cell is empty. The same symbol in two
     definitions stays two nodes; whether they are one is settled last, by ``ontology.identity``. ``record_graph`` is the other reading:
@@ -369,7 +372,7 @@ def table_graph(data, shape=None, *, scope=""):
             known.setdefault(kind, {})[handle] = identity
         written.append((identity, row, table, pointing))
 
-    record, holders = None, {}
+    record, holders, containment, spelled = None, {}, [], {}   # spelled: a key as its first row writes it
     if shape.get("type"):
         record = scope or str(data.get("id") or shape["type"])
         add(record, data, "", shape["type"], "id", shape.get("name"))
@@ -381,16 +384,21 @@ def table_graph(data, shape=None, *, scope=""):
             empty = blank(cell)
             if key and empty:
                 raise ValueError(f"{place['table']} row {number} has no {place['id']}, its key")
-            identity = f"{kind}:{cell}" if key else prefix + (f"{place['table']}-{number}" if empty else str(cell))
-            add(identity, row, place["table"], kind, place["id"], place.get("name"), None if empty else str(cell), key)
+            if key:
+                spelled.setdefault(f"{kind}:{_key(cell)}", str(cell))
+            identity = f"{kind}:{_key(cell)}" if key else prefix + (f"{place['table']}-{number}" if empty else str(cell))
+            add(identity, row, place["table"], kind, place["id"], place.get("name"), None if empty else _key(cell) if key else str(cell), key)
             holders[id(row)] = identity
-            if record is not None and id(holder) not in holders:
-                link(identity, "partOf", record)
-            elif id(holder) in holders:
-                link(identity, place.get("relation") or "partOf", holders[id(holder)])
+            containment.append((identity, id(holder), place.get("relation") or "partOf"))
+    # Resolve containment only after every declared row has an identity.
+    for identity, holder_id, relation in containment:
+        if holder_id in holders:
+            link(identity, relation, holders[holder_id])
+        elif record is not None:
+            link(identity, "partOf", record)
     for node in nodes.values():
         if "key" in node:
-            node.setdefault("name", node["id"].partition(":")[2])
+            node.setdefault("name", spelled[node["id"]])
     local, shared = {place.get("type") for place in places} | set(known), {}
     for identity, row, table, pointing in written:
         for edge in pointing:
@@ -400,14 +408,21 @@ def table_graph(data, shape=None, *, scope=""):
             if edge.get("split") and isinstance(cell, str):
                 cell = [part.strip() for part in cell.split(edge["split"]) if part.strip()]
             for value in () if blank(cell) else cell if isinstance(cell, list) else [cell]:
-                target = known.get(kind, {}).get(str(value))
+                handles = known.get(kind, {})
+                target = handles.get(str(value), handles.get(_key(value)))
                 if target is None and kind in local:
                     raise ValueError(f"{identity} {edge['relation']} {value}: no {kind} has that id")
                 if target is None:
-                    target = f"{kind}:{value}"
+                    target = f"{kind}:{_key(value)}"
                     shared.setdefault(target, {"id": target, "type": kind, "name": str(value)})
                 link(identity, edge["relation"], target)
     return build_graph([*nodes.values(), *shared.values()], list(edges.values()))
+
+
+def _key(cell):
+    """🔣 The text a value is known by in ``type:value``: without the variation selectors U+FE0E and U+FE0F, which only ask for the text
+    or the colour drawing of the same character."""
+    return str(cell).translate({0xFE0E: None, 0xFE0F: None})
 
 
 def _add_up(said, node, where):
@@ -415,8 +430,8 @@ def _add_up(said, node, where):
     contradiction. A name that is only the key's own text gives way to a written one."""
     own = said["id"].partition(":")[2]
     said["key"] = list(dict.fromkeys([*said["key"], *node["key"]]))
-    node = {title: cell for title, cell in node.items() if title != "key" and not (title == "name" and cell == own)}
-    if other := [title for title in node if title in said and said[title] != node[title] and not (title == "name" and said[title] == own)]:
+    node = {title: cell for title, cell in node.items() if title != "key" and not (title == "name" and _key(cell) == own)}
+    if other := [title for title in node if title in said and _canonical_json(said[title]) != _canonical_json(node[title]) and not (title == "name" and _key(said[title]) == own)]:
         raise ValueError(f"{said['id']} is described twice, with another {other[0]} in {where}")
     said.update(node)
 
@@ -428,14 +443,14 @@ def join_graphs(graphs):
     🗝️ Nodes that ``table_graph`` made by the same ``key`` add up, as the rows of one definition's tables do: each keeps what the other
     does not say, a contradiction is refused, and ``key`` lists the columns of both."""
     nodes, edges = {}, []
-    pointed = lambda node: node == {"id": f"{node.get('type')}:{node.get('name')}", "type": node.get("type"), "name": node.get("name")}
+    pointed = lambda node: node == {"id": f"{node.get('type')}:{_key(node.get('name'))}", "type": node.get("type"), "name": node.get("name")}
     keyed = lambda node: isinstance(node.get("key"), list) and node["id"].startswith(f"{node.get('type')}:")
     for graph in graphs:
         for node in graph["nodes"]:
             said = nodes.setdefault(node["id"], node)
-            if pointed(said):
+            if pointed(said) and not pointed(node):
                 nodes[node["id"]] = node
-            elif said != node and not pointed(node):
+            elif said is not node and not pointed(node) and _canonical_json(said) != _canonical_json(node):
                 if not (keyed(said) and keyed(node)):
                     raise ValueError(f"{node['id']} differs between the graphs")
                 nodes[node["id"]] = said = {**said}   # a graph that was given stays as it was
