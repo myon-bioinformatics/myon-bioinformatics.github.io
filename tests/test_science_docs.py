@@ -1,6 +1,7 @@
 """Regression tests for Rich Markdown science notes in docs/."""
 
 import base64
+import json
 import random
 import re
 import struct
@@ -1388,13 +1389,44 @@ def test_the_tables_the_site_draws_are_its_knowledge_graph_with_nothing_register
             assert node["name"] == row["label"] and node.get("formula") == row.get("formula") and edges[node["id"], "partOf"] == {ident}
         assert all(edges[f'{ident}/{row["name"]}', "uses"] for row in spec["values"] if re.search(r"[a-z]", re.sub(r"\b(pi|sqrt|exp|ln|log10)\b", "", row["formula"])))
     assert Counter(node["type"] for node in graph["nodes"])["Topic"] == len(topics)
+    assert all(edges[f'simulation/{topic["id"]}', "partOf"] == {"Tool:simulation"} for topic in topics)
     # 🔑 the key comes last: a symbol alone names several quantities, with its manuscript it names one
     letters = [{"symbol": node.get("symbol") or ident.rpartition("/")[2], "place": ident.rpartition("/")[0]} for ident, node in nodes.items() if node["type"] == "Quantity"]
     assert ontology.identity(letters, [["symbol"], ["symbol", "place"]])["key"] == ["symbol", "place"]
     # 🐢 the same statements, read by an RDF library
     said = ontology.typed_graph(Graph().parse(data=published["ttl"], format="turtle"))
-    order = lambda rows: sorted(repr(sorted((key, value) for key, value in row.items() if value is not None)) for row in rows)
+    order = lambda rows: sorted(json.dumps({key: value for key, value in row.items() if value is not None}, sort_keys=True) for row in rows)
     assert order(said["nodes"]) == order(graph["nodes"]) and order(said["edges"]) == order(graph["edges"])
+
+
+def test_the_catalogue_s_tables_meet_in_the_graph_only_on_a_declared_key():
+    """🗝️ The tools, the repositories, the notes, the units and the faces are read from their own tables; a name written in one table is the
+    row of another because a column says it is the key, the node says which, and a name no table has stops the build."""
+    from collections import defaultdict
+    from scripts import project_pages
+    from scripts.cli_support import rich_markdown as rich, toon
+    graph = toon.parse_toon(project_pages.knowledge_documents()["docs/knowledge-graph.toon"].decode("utf-8"))
+    nodes, edges = {node["id"]: node for node in graph["nodes"]}, defaultdict(list)
+    for edge in graph["edges"]:
+        edges[edge["source"], edge["relation"]].append(edge["target"])
+    site, repos = rich._toon_tables(rich.read(rich.SITE)), json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))["repos"]
+    for row in site["tools"]:   # 🧰 each row comes back
+        node = nodes[f'Tool:{row["id"]}']
+        assert (node["name"], node.get("text", ""), node.get("text_en", ""), node["key"]) == (row["title"], row["text"], row["text_en"], ["tools.id"])
+        assert edges[node["id"], "madeFrom"] == [f"Repository:{name}" for name in row["from"].split()]
+    curated, short = {row["name"]: row for row in site["projects"]}, {row["name"]: row["label"] for row in site["project_labels"]}
+    assert {node["name"] for node in nodes.values() if node["type"] == "Repository"} == {repo["name"] for repo in repos} | set(curated) | set(short)
+    for repo in repos:   # 📦 three tables, one repository, and the columns that made it one
+        node, own = nodes[f'Repository:{repo["name"]}'], curated.get(repo["name"], {})
+        assert (node.get("description"), node.get("desc"), node.get("label")) == (repo["description"] or None, own.get("desc"), short.get(repo["name"]))
+        assert set(edges[node["id"], "about"]) == {f"Keyword:{topic}" for topic in {*(repo["topics"] or ()), *own.get("topics", ())}}
+        assert node["key"] == [*["projects.name"] * bool(own), *["project_labels.name"] * (repo["name"] in short), "repos.name"]
+    described = {"Tool", "Repository", "Document"}   # nothing points at a tool, a repository or a note that no table describes
+    assert not [node["id"] for node in nodes.values() if node["type"] in described and "key" not in node]
+    assert nodes["Unit:mg/min"]["names"] and edges["Unit:mg/min", "hasDimension"] == ["Dimension:kg·s⁻¹"]
+    assert edges["agent-terms-glossary/Callback", "tagged"] == ["Tag:呼ぶ", "Tag:出来事"] and edges["Feeling:笑顔", "shownBy"]
+    assert {ident.partition("/")[0] for ident in nodes if nodes[ident]["type"] == "Task"} == {"osaka-guide", "world-guide"}
+    assert {node["type"] for node in nodes.values()} >= {"Place", "Sample", "Equation", "Card", "Check", "Command", "Icon", "Puzzle", "Skill"}
 
 
 def test_a_calculation_and_an_onto_table_draw_their_own_graph_on_the_page_and_in_a_terminal():

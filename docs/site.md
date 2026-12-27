@@ -253,6 +253,51 @@ words[6]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
 progress:
   judgment: done
+graph:
+  nodes[7]{table,id,type,name,key}:
+    tools,id,Tool,title,true
+    projects,name,Repository,"",true
+    project_labels,name,Repository,"",true
+    repos,name,Repository,"",true
+    profile.skills,category,SkillField,"",false
+    profile.skills.items,name,Skill,"",false
+    profile.career,year,Career,title,false
+  edges[6]{table,column,relation,type,split}:
+    tools,in,partOf,Tool,""
+    tools,from,madeFrom,Repository," "
+    projects,emoji,shownAs,Emoji,""
+    projects,topics,about,Keyword,""
+    repos,topics,about,Keyword,""
+    repos,language,writtenIn,Language,""
+graphs:
+  library:
+    type: Tool
+    name: name
+    nodes[1]{table,id,type}:
+      library,case,Sample
+  documents:
+    nodes[1]{table,id,type,name,key}:
+      documents,id,Document,title,true
+    edges[1]{table,column,relation,type}:
+      documents,tool,partOf,Tool
+  "checked-equation":
+    type: Equation
+    name: title
+    nodes[1]{table,id,type,name}:
+      symbols,symbol,Quantity,label
+    edges[1]{table,column,relation,type}:
+      symbols,unit,measuredIn,Unit
+  "card-board":
+    nodes[1]{table,id,type,name}:
+      cards,id,Card,title
+  filter:
+    nodes[1]{table,id,type,name}:
+      items,text,Entry,text
+    edges[1]{table,column,relation,type,split}:
+      items,tags,tagged,Tag,"|"
+  checklist:
+    nodes[1]{table,id,type,name}:
+      items,text,Check,text
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。文書・図・音・シミュレーションの道具を 🚪 で選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -482,7 +527,9 @@ calculation:
 
 表に書いた記号は、同じ綴りの単位より優先します（上の `T` は温度で、テスラではありません）。取り違えないよう、記号の前後の掛け算は `*` で書きます。`unit` の列はいつも単位で、`results` では見せる単位になります。前の行の記号は、丸める前の値のまま次の行で使えます。計算できない行には ❌ と理由が出ます。式の書き方と使える単位は 📐 単位付き算出工房と同じで、工房の見本もこの部品で書いてあります。
 
-🕸️ `graph: true` を足すと、どの量からどの量が求まるかの図が表の下に付きます。書き足すのはこの1行だけです。サイトの計算は、この書き足しがなくても1つの知識グラフにまとまり、[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon) と [Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl) で公開しています。同じ `V` でも、原稿が違えば別の量のままです。
+🕸️ `graph: true` を足すと、どの量からどの量が求まるかの図が表の下に付きます。書き足すのはこの1行だけです。サイトの表は、この書き足しがなくても1つの知識グラフにまとまり、[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon) と [Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl) で公開しています。同じ `V` でも、原稿が違えば別の量のままです。
+
+🗝️ どの列が何かは、表の種類ごとに `graph:` へ1回だけ書いてあります（道具とプロジェクトは 🧰 Tools の表の下、道具ごとの表はその道具の `app:` の中）。`key` を `true` にした列は本当の鍵で、道具の `from` に書いた名前と、リポジトリの表の同じ名前が1つのノードになります。行を足せばグラフも増えます。`hints`・`design`・`layout`・`words`・`names`（翻訳）のような画面のための表と、見本の図の中身は入れていません。
 
 ```toon
 x_1/2
@@ -11565,6 +11612,11 @@ route:
   directions: "北,北東,東,南東,南,南西,西,北西"
   legacy: 座標の詳細・ピン留め・外部地図（任意）
 tokyo: この地点の地図・座標生成工房
+graph:
+  type: Tool
+  name: name
+  nodes[1]{table,id,type,name}:
+    places,id,Place,label
 ```
 
 代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。直線の周囲から既存の駅などを最大3件、近い順に選び、始点からの順序で表示します。該当しなければ無理に表示しません。観測点を手で入力するか目印から選べば、終点への方角・終点からの逆方角・直線からの左右のずれが分かります。位置情報や地図タイルの通信はありません。🗼 パラレル東京の各地点からも、その場所を始点にできます。従来の座標形式・ピン留め、外部地図のリンクは任意の折りたたみに分離しています。
@@ -11946,6 +11998,11 @@ calculation:
     薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する（Aoi PR4I4）。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
     一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s,K,exact
     流線の静圧差,同一高さの理想流線で密度1000 kg/m³・速さ1 m/sから2 m/sを仮定する。損失なし。,(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2,Pa,exact
+graph:
+  type: Tool
+  name: name
+  nodes[1]{table,id,type,name}:
+    wolfram,label,Question,label
 ```
 
 ## ❓ 使い方
@@ -12441,7 +12498,8 @@ graph:
     params,name,Quantity,label
     values,name,Quantity,label
     readings,name,Reading,label
-  edges[7]{table,column,relation,type}:
+  edges[8]{table,column,relation,type}:
+    "",tool,partOf,Tool
     "",category,category,Category
     "",model,model,Model
     params,unit,measuredIn,Unit
@@ -14028,7 +14086,7 @@ args:
 
 計算は FFSS のシミュレーターを、このページの中の Python で動かしています。入れた数はどこにも送りません。数値はモデルの出力で、実測ではありません。
 
-35題材の条件・式・値は、解説ノートの計算といっしょに知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
+35題材の条件・式・値は、道具やノートの表といっしょに知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
 ## 💡 ヒント
 
@@ -14547,6 +14605,12 @@ abbr:
   MOL2: Tripos Mol2
   XYZ: Cartesian coordinate format
   RCSB: Research Collaboratory for Structural Bioinformatics
+graph:
+  type: Tool
+  name: name
+  nodes[2]{table,id,type,name}:
+    library,case,Sample,""
+    kinds,id,Contact,label
 ```
 
 ## ❓ 使い方
@@ -14778,7 +14842,7 @@ hints[3]{target,title,text}:
 
 カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
 
-絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` と `pixel_grid_svg()` で生成し、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` で作り、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `pixel_grid_svg()` で SVG に描き、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
 
 ```toon
 app: pixel-toy
@@ -14841,6 +14905,23 @@ choices[12]{puzzle,mask,palette,effect}:
   picture,rock,C10,shadow
   picture,cloud,C10,normal
   picture,cloud,C10,shadow
+graph:
+  type: Tool
+  name: name
+  nodes[5]{table,id,type,name}:
+    shapes,id,Shape,label
+    palettes,id,Palette,label
+    effects,id,Effect,label
+    puzzles,id,Puzzle,question
+    choices,id,Choice,""
+  edges[7]{table,column,relation,type}:
+    puzzles,mask,uses,Shape
+    puzzles,palette,uses,Palette
+    puzzles,effect,uses,Effect
+    choices,puzzle,answers,Puzzle
+    choices,mask,uses,Shape
+    choices,palette,uses,Palette
+    choices,effect,uses,Effect
 ```
 
 ## ❓ 使い方
@@ -15255,6 +15336,17 @@ commands:
     book: 🧯 失敗 · 🤖 LLM
     examples[9]: "/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。",/ask TOONの配列の書き方は？,/ask TOONのchecklistのitemsに必要な項目は？,/ask TOONのgraphのedge_outlineは？,/ask TaxOntOy/otl-relations.toonのschemaは？,/ask オントロジーの台帳はどのリポジトリにある？,"/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類",/ask --no-nli ピカチュウのタイプは？,/ask --lite 一言で自己紹介して
 typos[3]: /flwo a > b,/find --kidn onto,/find --kind ont
+graph:
+  type: Tool
+  name: name
+  nodes[3]{table,id,type,key}:
+    commands,key,Command,false
+    tools,key,McpTool,true
+    kinds,name,FileKind,true
+  edges[3]{table,column,relation,type,split}:
+    commands,icon,shownAs,Emoji,""
+    commands,book,inBook,Book," · "
+    kinds,icon,shownAs,Emoji,""
 tools:
   find:
     does: リポジトリ横断で JSON / JSONL / TOON のファイルを探す（パスの語・リポジトリ・種類）

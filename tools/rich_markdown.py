@@ -2665,8 +2665,8 @@ def _sub_outside_examples(pattern, fill, text):
 
 
 def _toon_fences(text, kind):
-    """The bodies of a manuscript's ```toon fences headed ``<kind>:``, in order, outside the fences it only shows."""
-    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith(f"{kind}:")]
+    """The bodies of a manuscript's ```toon fences headed ``<kind>:`` or ``<kind>[n]:``, in order, outside the fences it only shows."""
+    return [body for body in TOON_FENCE.findall(_outside_examples(text)) if re.match(rf"{re.escape(kind)}(\[\d+\])?:", body)]
 
 
 def toon_values(text, kind):
@@ -2729,7 +2729,7 @@ def emoji_sign(name, labels="both", lang="ja"):
 
 
 def emoji_sign_row(name, key, on):
-    """🪧 A header switch for the sign ``name``: its emoji and words, and its own dot art (TaxOntOy's ``icon`` drawn by DRAgoWing) when another meaning keeps the emoji (🔥 is the virtual world's fire, so 先に温める shows its flame)."""
+    """🪧 A header switch for the sign ``name``: its emoji and words, and its own picture (TaxOntOy's ``icon``, a Fluent outline, drawn by DRAgoWing) when another meaning keeps the emoji (🔥 is the virtual world's fire, so 先に温める shows a blue flame)."""
     signs, table = _emoji_signs()
     row = {"label": signs.show(name, table, "both"), "key": key, "on": on}
     return row if signs.keeps_emoji(name, table) else {**row, "icon": _dragowing().static_svg().icon_svg(signs.icon(name, table))}

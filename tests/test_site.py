@@ -6010,9 +6010,9 @@ def test_a_tool_page_board_reads_its_card():
     assert signs.keeper('🔥', table) == 'world.fire' and signs.keeper('🧭', table) == 'world.radar' and signs.confusable(table) == {}
     for row in site['settings']:
         name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
-        grid = signs.icon(name, table)
-        assert grid['schema'] == 'ironmate-pixel-grid/1' and grid['width'] == 8
-        assert row['icon'] == rich._dragowing().static_svg().icon_svg(grid)
+        shape = signs.icon(name, table)   # 🖼️ TaxOntOy says the shape (an outline from Fluent UI System Icons), DRAgoWing draws it, PSWB places it
+        assert shape['schema'] == 'taxontoy-icon-path/1' and row['icon'] == rich._dragowing().static_svg().icon_svg(shape)
+        assert row['icon'] == f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="{shape["d"]}" fill="{shape["fill"]}"/></svg>'
         assert row['label'] == rich.emoji_sign(name) == f"{found['emoji']} {found['word']}"
         assert {rich.emoji_sign_name(shown, 'switch') for shown in (row['label'], found['emoji'], found['word'], found['en'])} == {name}
         assert site['words'][found['word']][0] == found['en']

@@ -1,4 +1,9 @@
 schema: taxontoy-emoji-moods/1
+graph:
+  nodes[3]{table,id,type,key,relation}:
+    faces,emoji,Emoji,true,""
+    faces.feelings,word,Feeling,true,shownBy
+    faces.scenes,word,Scene,true,usedWith
 faces[60]:
   - emoji: 😃
     feelings[1]{word,kana}:

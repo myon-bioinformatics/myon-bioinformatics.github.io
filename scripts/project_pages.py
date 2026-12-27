@@ -2407,21 +2407,83 @@ def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
     return documents
 
 
-def knowledge_documents() -> dict[str, bytes]:
-    """🕸️ Every calculation the site publishes as one graph, TOON and 🐢 Turtle: the notes' and 📐's ``calculation`` tables (Aoi works them
-    out) and 🪄's topics, each read from the tables it is drawn from (ONTO's ``table_graph``). Nothing is written for the graph, and the
-    same symbol in two manuscripts stays two quantities."""
+def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = None) -> dict[str, bytes]:
+    """🕸️ The site's own tables as one graph, TOON and 🐢 Turtle. Each is read where it is written, by the ``graph:`` that says once what
+    its columns are (ONTO's ``table_graph``): the tools and the repositories they are made from, each tool's samples, the notes with
+    their calculations, equations and terms, 🪄's topics, the units in use, the faces' moods, and the worlds' guides. Nothing is
+    written for the graph. What two tables say of one thing meets only on a column declared as its ``key``, and the node keeps that
+    column's name; the same symbol in two manuscripts stays two quantities."""
     from ontautology_shared._onto.ontology import turtle
     from scripts import pocket_lab
     from scripts.cli_support import rich_markdown as rich
 
-    placed = rich.preset_documents() | {key: text for key, _, text in rich.simulation_cases()}
-    found = {name: rich.toon_values(text, 'calculation') for name, text in placed.items()}
-    found['unit-studio'] = [rich.app_data(rich.read('docs/site.md#unit-studio'), 'unit-studio')['calculation']]
-    graphs = rich._onto_graphs()
-    parts = [rich.calculation_graph(value, rich.page_key(name) + (f'/{index}' if len(values) > 1 else ''))
-             for name, values in found.items() for index, value in enumerate(values, 1)]
-    parts += [graphs.table_graph(record, scope=f'simulation/{name}') for name, record in pocket_lab.definitions().items()]
+    graphs, shown = rich._onto_graphs(), rich._equation_unitcalc().shown_unit   # 📏 one spelling of a unit, as in a calculation
+    parts = []
+
+    def read(data, shape, scope='', own=(), inside=None):
+        """The tables ``shape`` names and the definition's ``own`` fields (words, layout and design stay the screen's); ``inside``: the
+        node its rows belong to."""
+        named = {place['table'].partition('.')[0] for place in shape['nodes']} | set(own)
+        keep(graphs.table_graph({key: value for key, value in data.items() if key in named}, shape, scope=scope), inside)
+
+    def keep(graph, inside=None):
+        held = {edge['source'] for edge in graph['edges'] if edge['relation'] == 'partOf'}
+        parts.append(graph)
+        parts.append({'nodes': [], 'edges': [{'source': node['id'], 'relation': 'partOf', 'target': inside} for node in graph['nodes']
+                                             if inside and node['id'] not in held and not node['id'].startswith(f"{node['type']}:")]})
+
+    def fences(text, inside, scope):
+        """What a manuscript's equations, card boards, tagged lists and checklists hold."""
+        for index, value in enumerate(rich.toon_values(text, 'checked-equation'), 1):
+            read({**value, 'symbols': [{**row, 'unit': shown(row.get('unit') or '')} for row in value['symbols']]}, shapes['checked-equation'],
+                 f'{scope}/equation-{index}', ('title', 'condition', 'source', 'equation'), inside)
+        for value in rich.toon_values(text, 'card-board'):
+            read(value, shapes['card-board'], scope, inside=inside)
+        for block in (block for blocks in rich.toon_values(text, 'blocks') for block in blocks):
+            if block.get('type') in ('filter', 'checklist'):
+                read(block, shapes[block['type']], scope, inside=inside)
+
+    (front, tools), presets = rich._site_written(), rich.preset_documents()
+    site = rich._toon_tables(front)
+    shapes = site['graphs']
+    repos = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))['repos']   # what changes every day (stars, dates) stays there
+    read({**site, 'repos': [{key: repo.get(key) for key in ('name', 'url', 'description', 'language', 'topics')} for repo in repos]}, site['graph'])
+    notes = {rich.page_key(path): (label, text) for (path, label), text in zip(rich.preset_entries(), presets.values(), strict=True)}
+    notes |= {key: (label, text) for key, label, text in rich.simulation_cases()}
+    documents = {key: {'id': key, 'title': label} for key, (label, _) in notes.items()}
+    for row in tools:
+        tool, page = row['id'], rich.read(f"{rich.SITE}#{row['id']}")
+        data = rich.app_data(page, tool) if tool in rich.app_named(page) else {}
+        if tool == 'chat':
+            data |= rich._toon_tables(rich.read(f'{rich.SITE}#💬 横断チャットのコマンド'))
+        samples = [case for case in data.get('library', ()) if case['case'] not in notes]
+        for case in data.get('library', ()):
+            if case['case'] in notes:
+                documents[case['case']] |= {'note': case['note'], 'tool': tool}
+        if tool != pocket_lab.TOOL and (samples or 'graph' in data):
+            read({**data, 'library': samples, 'name': tool}, data.get('graph') or shapes['library'], f'Tool:{tool}', ('name',))
+        fences(page, f'Tool:{tool}', tool)
+        if 'calculation' in data:
+            keep(rich.calculation_graph(data['calculation'], tool), f'Tool:{tool}')
+    read({'documents': list(documents.values())}, shapes['documents'])
+    for key, (_, text) in notes.items():
+        values = rich.toon_values(text, 'calculation')
+        for index, value in enumerate(values, 1):
+            keep(rich.calculation_graph(value, key + (f'/{index}' if len(values) > 1 else '')), f'Document:{key}')
+        if f'{rich.SITE}#{key}' not in presets:   # 📗 the handbook's other fences are samples of how to write
+            fences(text, f'Document:{key}', key)
+    for name, record in pocket_lab.definitions().items():
+        keep(graphs.table_graph(record, scope=f'{pocket_lab.TOOL}/{name}'))
+    units, icons, moods = toon.parse_toon((root / 'vendor/units-in-use.toon').read_text(encoding='utf-8')), rich._toon_tables((root / 'docs/icons.md').read_text(encoding='utf-8')), rich._emoji_moods()[1]
+    read({'units': [{**row, 'unit': shown(row['unit'])} for row in units['units']]}, units['graph'])
+    read(icons, icons['graph'], 'icons')
+    read(moods, moods['graph'])
+    for path, data in (guides or guide_documents(root)).items():   # 🗺️ already graphs, made from the worlds' own tables
+        if path.endswith('.toon'):
+            guide, scope = toon.parse_toon(data.decode('utf-8')), Path(path).stem
+            keep({'nodes': [{**node, 'id': f"{scope}/{node['id']}"} for node in guide['nodes']],
+                  'edges': [{**{key: value for key, value in edge.items() if key != 'kind'}, 'relation': edge['kind'],
+                             **{end: f'{scope}/{edge[end]}' for end in ('source', 'target')}} for edge in guide['edges']]}, 'Tool:worlds')
     graph = graphs.join_graphs(parts)
     return {'docs/knowledge-graph.toon': toon.dump_toon(graph).encode('utf-8'), 'docs/knowledge-graph.ttl': turtle(graph).encode('utf-8')}
 
@@ -3173,7 +3235,8 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
-    return {**result, **pages, **{path: data for path, data in guide_documents(root).items() if path.endswith(".toon")}, **knowledge_documents()}
+    guides = guide_documents(root)
+    return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge_documents(root, guides)}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
