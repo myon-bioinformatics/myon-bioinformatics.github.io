@@ -277,14 +277,15 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
         "world" if is_world else "studio" if is_studio else "full" if is_chat else "front"
         for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)]
-    # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout only the Studio check reads
+    # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout both the Studio and level checks read
     # and the World's JUnit upload; the chat, the MAKIMONO checkout it reads and its cached model are the front lane's.
     assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 7
     lab = browser[browser.index("name: Checkout the verified MAKIMONO source\n"):].partition("\n      - ")[0]
     assert "if: matrix.lane == 'front' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.front == 'true')\n" in lab
     assert "path: .test-deps/MAKIMONO\n" in lab
-    ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
-    assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
+    ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):].partition("\n      - ")[0]
+    assert ironmate.count("if: matrix.lane == 'levels' && (needs.changes.outputs.studio == 'true' || needs.changes.outputs.front == 'true')\n") == 1
+    assert "path: .test-deps/Ironmate\n" in ironmate
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
     # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one member of the front lane's group (it takes the maps' core
     # when they end), after the checkout its chat reads; /ask reads its model from the Actions cache (CHAT_MIRROR), restored, or downloaded once, before the group.
