@@ -119,6 +119,19 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'id="song-pad-register"', doc)
         self.assertIn(b'data-song-pad-sampler', doc)
         self.assertLess(doc.index(b'id="song-pad-register"'), doc.index(b'data-xy-panel'))
+        # 🗂️ the core stays in sight (basics, tracks, keyboard); 🎛 pads, 🎨 look and 📝 lyrics fold after it, closed, each with its controls inside
+        folds = re.findall(rb'<details class="ui-panel listen-fold" id="([a-z-]+)" data-[a-z]+-panel>(.*?)</details>', doc, re.S)
+        self.assertEqual([name for name, _ in folds], [b"song-pads", b"song-look", b"song-lyrics-fold"])
+        for (_, body), inside in zip(folds, ((b'id="song-channel"', b'id="song-pad"', b'id="song-pad-assign"', b'id="song-sample-rec"', b'id="song-pad-register"', b'id="song-pad-status"'),
+                                             (b"data-song-appearance-host",), (b'id="song-lyrics"', b'id="song-lyrics-note"'))):
+            for mark in inside:
+                self.assertIn(mark, body)
+        self.assertLess(doc.index(b'id="song-pc-bind"'), doc.index(b'id="song-pads"'))
+        self.assertLess(doc.index(b'id="song-lyrics"'), doc.index(b'data-xy-panel'))
+        self.assertIn(b'aria-labelledby="song-lyrics-label"', doc)
+        # 👂 the cochlea panel is one piece (cochlea_html), after the other folds
+        self.assertEqual(doc.count(music.cochlea_html().encode()), 1)
+        self.assertLess(doc.index(b'data-soundtest-panel'), doc.index(b'data-cochlea-panel'))
         self.assertIn('rememberPadSample(pad.index, sample)', js)
         self.assertIn('voice.dataset.trackVoice = track.voice', js)
         self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)

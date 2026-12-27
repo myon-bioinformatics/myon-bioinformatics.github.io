@@ -1045,6 +1045,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
             assert all(abs(box['x'] - boxes[0]['x']) < 2 for box in boxes)
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
 
+        editor.locator("#song-lyrics-fold > summary").click()   # 🗂️ 📝 歌詞メモ is a fold
         lyrics = editor.get_by_label("歌詞メモ", exact=True)
         lyrics.fill("")
         expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
@@ -3013,6 +3014,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             save_menu.locator(":scope > summary").click()
             save_menu.locator("[data-chrome-io-row] button").filter(has_text="MusicXML").click()
 
+        editor.locator("#song-lyrics-fold > summary").click()   # 🗂️ 📝 歌詞メモ is a fold
         editor.locator("#song-lyrics").fill("歌わせないメモ")
         with page.expect_download() as saved:
             save_musicxml()
@@ -3724,6 +3726,7 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         track6 = editor.locator('[data-track-id="track-6"]')
         expect(track6).to_have_count(1)
         appearance = editor.locator("[data-song-appearance-host]")
+        editor.locator("#song-look > summary").click()   # 🗂️ 🎨 トラックの見た目 is a fold
         appearance.locator("select").first.select_option("track-6")
         appearance.locator('input[type="color"]').fill("#aa0000")
         track6.locator("[data-track-text]").fill("D4")
@@ -3781,6 +3784,7 @@ def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, re
         tracks = editor.locator("[data-song-track]")
         expect(tracks).to_have_count(7)
         appearance = editor.locator("[data-song-appearance-host]")
+        editor.locator("#song-look > summary").click()   # 🗂️ 🎨 トラックの見た目 is a fold
         for track_id, color in (("track-6", "#aa0000"), ("track-5", "#00aa00")):
             appearance.locator("select").first.select_option(track_id)
             expect(appearance.locator('input[type="color"]')).to_have_value(color)

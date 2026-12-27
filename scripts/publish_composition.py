@@ -119,22 +119,6 @@ def editor_html():
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}"{design_label_attrs("➕ " + WORDS["song_add_track"])}>➕ {w("song_add_track")}</button>
   </div>
-  <div class="ui-studio-row" data-song-pads>
-    <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
-    <label>{w("song_pad_family")} <select class="ui-input" id="song-pad-family" aria-label="{w("song_pad_family")}">
-      {"".join(f'<option value="{row["id"]}">{escape(row["label"])}</option>' for row in DATA["pads"])}
-    </select></label>
-    <label>{w("song_pad")} <select class="ui-input" id="song-pad" aria-label="{w("song_pad")}"></select></label>
-    <button class="ui-button" type="button" id="song-pad-preview">{w("song_pad_preview")}</button>
-    <button class="ui-button" type="button" id="song-pad-assign">{w("song_pad_assign")}</button>
-  </div>
-  <div class="ui-studio-row" data-song-pad-sampler>
-    <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">{w("song_record")}</button>
-    <label title="{w("song_sample_title")}"><input type="checkbox" switch id="song-sample-use" disabled> {w("song_sample_use")}</label>
-    <button class="ui-button" type="button" id="song-pad-register">{w("song_pad_register")}</button>
-  </div>
-  <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
-  <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
   <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
@@ -160,22 +144,37 @@ def editor_html():
     <h3>{w("song_pc")}</h3>
     <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
   </div>
-  <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field"><span data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" rows="4" placeholder="{w("song_lyrics_hint")}" aria-describedby="song-lyrics-note">{escape(song()['lyrics'], quote=False)}</textarea></label>
-  <p class="ui-muted" id="song-lyrics-note" data-texts='{_texts("song_lyrics_note")}'>{w("song_lyrics_note")}</p>
-  <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
-    <summary>{_marked("song_cochlea", "ERB")}</summary>
-    <p>{_marked("song_cochlea_about", "ERB")}</p>
-    <div class="ui-studio-row">
-      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">{w("song_mic")}</button>
-      <button class="ui-button" type="button" id="song-cochlea-python">{w("song_cochlea_python")}</button>
+  <details class="ui-panel listen-fold" id="song-pads" data-pads-panel>
+    <summary>🎛 {w("song_pad")}</summary>
+    <div class="ui-studio-row" data-song-pads>
+      <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
+      <label>{w("song_pad_family")} <select class="ui-input" id="song-pad-family" aria-label="{w("song_pad_family")}">
+        {"".join(f'<option value="{row["id"]}">{escape(row["label"])}</option>' for row in DATA["pads"])}
+      </select></label>
+      <label>{w("song_pad")} <select class="ui-input" id="song-pad" aria-label="{w("song_pad")}"></select></label>
+      <button class="ui-button" type="button" id="song-pad-preview">{w("song_pad_preview")}</button>
+      <button class="ui-button" type="button" id="song-pad-assign">{w("song_pad_assign")}</button>
     </div>
-    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="{w("song_cochlea_map")}"></canvas>
-    <p class="ui-status" id="song-cochlea-status" role="status">{w("song_cochlea_hint")}</p>
+    <div class="ui-studio-row" data-song-pad-sampler>
+      <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">{w("song_record")}</button>
+      <label title="{w("song_sample_title")}"><input type="checkbox" switch id="song-sample-use" disabled> {w("song_sample_use")}</label>
+      <button class="ui-button" type="button" id="song-pad-register">{w("song_pad_register")}</button>
+    </div>
+    <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
+    <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
+  </details>
+  <details class="ui-panel listen-fold" id="song-look" data-look-panel>
+    <summary>🎨 {w("studio_track_appearance")}</summary>
+    <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
+  </details>
+  <details class="ui-panel listen-fold" id="song-lyrics-fold" data-lyrics-panel{" open" if song()['lyrics'] else ""}>
+    <summary>📝 <span id="song-lyrics-label" data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span></summary>
+    <textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" rows="4" placeholder="{w("song_lyrics_hint")}" aria-labelledby="song-lyrics-label" aria-describedby="song-lyrics-note">{escape(song()['lyrics'], quote=False)}</textarea>
+    <p class="ui-muted" id="song-lyrics-note" data-texts='{_texts("song_lyrics_note")}'>{w("song_lyrics_note")}</p>
   </details>
   <details class="ui-panel listen-xy-panel" name="listen-tools" data-xy-panel>
     <summary>{w("song_sampler")}</summary>
@@ -198,7 +197,26 @@ def editor_html():
     </div>
     <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
   </details>
-</section>"""
+""" + cochlea_html() + "</section>"
+
+
+def cochlea_html():
+    """👂 The cochlea panel, whole: its fold, 🎙 microphone and 🐍 Python buttons, canvas and status. Its words are the manuscript's
+    ``_cochlea`` group, its look ``.listen-cochlea`` / ``.listen-cochlea-panel`` (listen_lab.py) and its script the ``cochlea*`` /
+    ``COCHLEA_BANDS`` / ``erbRate`` / ``erbHz`` / ``drawCochlea`` / ``stepCochlea`` / ``startCochleaLoop`` / ``stopMic`` names of
+    ``audition_js`` (what writes to ``#song-cochlea-*``), so the panel can be lifted out to another studio as one piece."""
+    w = _said
+    return f"""  <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
+    <summary>{_marked("song_cochlea", "ERB")}</summary>
+    <p>{_marked("song_cochlea_about", "ERB")}</p>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">{w("song_mic")}</button>
+      <button class="ui-button" type="button" id="song-cochlea-python">{w("song_cochlea_python")}</button>
+    </div>
+    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="{w("song_cochlea_map")}"></canvas>
+    <p class="ui-status" id="song-cochlea-status" role="status">{w("song_cochlea_hint")}</p>
+  </details>
+"""
 
 
 def effects_html(effects=SFX):

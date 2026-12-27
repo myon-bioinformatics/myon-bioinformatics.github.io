@@ -347,6 +347,10 @@ LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,
               ".listen-piano [data-note='G♭']{grid-column:8 / span 2}.listen-piano [data-note='G']{grid-column:9 / span 2}"
               ".listen-piano [data-note='A♭']{grid-column:10 / span 2}.listen-piano [data-note='A']{grid-column:11 / span 2}"
               ".listen-piano [data-note='B♭']{grid-column:12 / span 2}.listen-piano [data-note='B']{grid-column:13 / span 2}"
+              # 🗂️ the composer's folds (🎛 🎨 📝): a summary like the other panels'; a label never breaks inside its own words,
+              # and 🎛 the pad fields stand label-above-control and wrap as whole fields
+              ".listen-fold summary{cursor:pointer;font-weight:600}#composition .ui-studio-row label{white-space:nowrap}"
+              "[data-song-pads] label{flex:1 1 128px;flex-direction:column;align-items:stretch;gap:4px}[data-song-pads] label>.ui-input{flex:none}"
               ".listen-cochlea-panel summary{cursor:pointer;font-weight:600}"
               ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0}"
               ".listen-xy-panel summary{cursor:pointer;font-weight:600}"

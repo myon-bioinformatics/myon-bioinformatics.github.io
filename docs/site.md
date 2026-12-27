@@ -11322,8 +11322,8 @@ en:
 | --- | --- | --- |
 | `layout` | 画面の領域を、出す順に | |
 | `design` | 画面デザインを1行に1つ。`labels` は `iconic`（アイコン）か `words`（文字）。その後ろの列は寸法で、`map-space` は `--ui-map-space` になる | 最初の行が標準。領域は `layout` の順（変える行だけ `regions` の列に、空白で区切って並べる） |
-| `words` | 道具が言う言葉を `名前: 文` で | 使う言葉がないとビルドが止まる |
-| `en` | `words` と同じ名前で、英語の文 | 日本語だけ |
+| `words` | 道具が言う言葉を `名前: 文` で。多いときは `_話題:` の下に字下げしてまとめられる（`_` で始まる見出しは名前に入らない）。同じ頭の名前は `song_pad:` の下に `family: 種類` と書けば `song_pad_family`、その中の `_: 文` は `song_pad` そのもの | 使う言葉がないとビルドが止まる |
+| `en` | `words` と同じ名前（同じまとめ方でよい）で、英語の文 | 日本語だけ |
 | `abbr` | 略語と、その意味 | |
 
 使い方とヒントは、原稿の中の `## ❓` と `## 💡` の節に書きます。ページの中には出ず、サイドの ❓ と 💡 から開きます（そのページを見ているあいだだけ出ます）。💡 は `toon` フェンスに、指したい場所（CSS のセレクター）・題・説明を1行ずつ。
@@ -11744,7 +11744,9 @@ hints[4]{target,title,text}:
 
 # 🧮 表作成工房
 
-セルを編集して表を作成します。数値・数式を保持しながらヒートマップをプレビューし、CSV・Excel・行列 JSON・Markdown 表を再利用できます。
+セルに数値や式を書いて表を作り、その値をヒートマップで確かめる工房です。できた表は CSV・Excel・行列 JSON・Markdown 表として持ち出せます。
+
+⚙️ 画面デザインで、標準（セルと図が横並び）と表優先（全幅で順に表示）を切り替えられます。式・セル選択・塗り・保存は共通です。
 
 ```toon
 app: simplex-cells
@@ -11758,29 +11760,31 @@ design[2]{id,label,labels,table-gap}:
   wide,表優先（文字・全幅）,words,8px
 words:
   cells: 🧮 セル（数値・= で始まる式を直接書ける）
-  data: データ入力と配色
+  data: 🌈 データ入力と配色
   preview: ヒートマップ・統計
   formula_note: 式は入力欄にそのまま残ります。
 ```
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準と、表・ヒートマップを全幅で順に表示する表優先デザインを切り替えられます。式・セル選択・塗り・保存は共通です。
+いつも見えているのは 🧮 セルと 🌡️ ヒートマップ・統計です。🌈 データ入力と配色は折りたたみで、名前を押すと開きます。
 
 | 操作 | できること |
 | --- | --- |
-| データ入力 | 数値行列・CSV・TSV・Plotly の heatmap JSON を貼るか、ファイルを開く。サンプルもある |
-| 🌈 値の配色・範囲 | 配色パレット・色の段階・zmin と zmax・値の表示・反転・転置・上下反転。値から色を決める |
-| 描画 | 描き直す。セルに触れると行・列・値・色が出る |
-| 🧮 セル | 先頭の表に数値や `=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。入力欄には式のまま書き戻る。➕ で行・列を足す |
-| 🎨 塗り | セルを選んで 🎨 で塗り、🧽 で消す。値の配色とは別の操作で、配色を変えても塗りは残り、塗っても値・式・CSV は変わらない。塗りは TOON と Excel のセル背景に残る |
-| 保存・コピー | 💾 で CSV・Excel・行列 JSON を保存し、📋 で CSV・Markdown 表をコピー。CSV は表示順の計算値、Excel・行列 JSON は元の行列順の数式とラベルを保持（A1 は Excel の B2） |
+| 📚 ライブラリ | 数式の例・空の表・九九から始める |
+| 🧮 セル | 数値か、`=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。➕ で行・列を足す |
+| 🎨 塗り | セルを選んで 🎨 で塗り、🧽 で消す。塗りは TOON と Excel のセル背景に残る |
+| 📊 統計 | サイズ・色範囲・平均と中央値・欠測の数 |
+| ⋯ 表示設定・中間データ | 数値行列・CSV・TSV・Plotly の heatmap JSON を貼る。表の色・フォント・サイズを変える |
+| 🌈 データ入力と配色 | ファイルを開く。配色パレット・色の段階・zmin と zmax・値の表示・反転・転置・上下反転を決め、描画で描き直す |
+| 💾（上のメニュー） | CSV は表示順の計算値、Excel・行列 JSON は元の行列順の数式とラベルで保存（A1 は Excel の B2） |
+| 📋（上のメニュー） | CSV・Markdown 表をコピー |
 
 設定と入力はこのブラウザに一時保存するだけで、外へは送りません。
 
 ### 原本の式と表示値
 
-A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式は数値に置き換えず、原稿に残します。押すと、その欄へ移ります。
+A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式は数値に置き換えず、原稿に残します。カードを押すと、その欄へ移ります。折りたたみの中なら、開いてから移ります。
 
 ```toon
 blocks[1]:
@@ -11796,7 +11800,7 @@ blocks[1]:
 
 ```toon
 hints[4]{target,title,text}:
-  "#heatmap-form",データと配色,数値の行列か Plotly の heatmap を貼り、パレットと色の段階で見え方を決めます。
+  "#heatmap-settings",🌈 データと配色,開くと、パレット・色の段階・色の範囲で図の見え方を決められます。
   "#cell-info",セルの値,図のセルに触れると、行・列・元の値・色がここに出ます。
   "#data-table",セル,表のセルに数値か = で始まる式を書くと、図と入力欄がその場で変わります。
   "#paint-cell",🎨 塗り,選んだセルだけを塗ります。値の配色とは別なので、値と式はそのままです。
@@ -12645,9 +12649,9 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
-⚙️ 画面デザインで標準と編集優先を切り替えられます。トラックと試聴カードの幅・間隔・文字ラベルだけが変わり、入力、再生、録音、保存形式は共通です。
+キー・BPM・曲順を決め、トラックに音を書いて鳴らす作曲の工房です。下の 🎧 試聴するでは、4 種の試験音を無加工・LPF・HPF・BPF で聴き比べられます。
 
-歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
+⚙️ 画面デザインで標準と編集優先を切り替えられます。変わるのはトラックと試聴カードの幅・間隔・文字ラベルだけで、入力、再生、録音、保存形式は共通です。
 
 ```toon
 app: listen-compose
@@ -12656,176 +12660,203 @@ design[2]{id,label,labels,music-track-min,music-clip-min,music-gap}:
   standard,標準（アイコン）,iconic,18rem,18rem,1rem
   editing,編集優先（広いトラック・文字ラベル）,words,24rem,20rem,24px
 words:
-  sine: 〰️ 正弦波（440 Hz）
-  chord: 🎹 A メジャーコード
-  noise: 🌫️ ノイズ（シード固定）
-  padded: 🔇 前後が無音の 440 Hz
-  none: 無加工
-  lowpass: LPF
-  highpass: HPF
-  bandpass: BPF
-  x_title: 周波数（Hz）
-  y_title: 振幅（dB）
-  dominant: 主周波数
-  silence: 無音区間
-  no_silence: なし
-  span: {start}–{end} フレーム（{from}–{to} s）
-  and: 、
-  spectrum: {id} のスペクトル（Hz と dB）
-  open: 🎧 試聴する
-  intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
-  missing: —（null）
-  song_title: Tone.js で作曲する
-  song_key: キー
-  song_bpm: BPM
-  song_order: 曲順
-  song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
-  song_example: 例：{text}
-  song_add_track: トラックを追加
-  song_remove_track: このトラックを削除
-  song_remove_of: {name} を削除
-  song_track_limit: トラックは最大 16 までです。
-  song_track_added: トラックを追加しました。
-  song_track_default: トラック {n}
-  song_name_of: {name} の名前
-  studio_play: ▶ 再生
-  studio_stop: ■ 停止
-  studio_stopped: 停止しました。
-  studio_no_timeline: "タイムラインを表示できません: "
-  studio_track_choose: トラック
-  studio_appearance_color: 色
-  studio_appearance_font: フォント
-  studio_appearance_size: サイズ（px）
-  studio_appearance_bold: 太字
-  studio_appearance_italic: 斜体
-  studio_appearance_reset: 見た目を元に戻す
-  studio_track_appearance: トラックの見た目
-  studio_appearance_all: 🌐 全体
-  song_export_toon: TOON を書き出す
-  song_import_toon: TOON を読み込む
-  song_saved_toon: 💾 song.toon
-  song_opened_toon: 📂 {name}（{count} トラック・TOON）
-  song_voice_of: {name} の音色
-  song_transpose: トランスポーズ（半音）
-  song_transpose_of: {name} のトランスポーズ（半音）
-  song_chords_title: コードを1音ずつ鳴らす
-  song_chords_of: {name} をコードとして鳴らす
-  song_loop_title: 曲の長さまで繰り返す
-  song_loop_of: {name} を曲の長さまで繰り返す
-  song_solo_title: このトラックだけソロで再生する
-  song_solo_of: {name} をソロで再生する
-  song_mute_title: このトラックをミュートする
-  song_mute_of: {name} をミュートする
-  song_text_of: {name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）
-  song_keypad: 🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
-  song_backspace: ⌫ 最後の音を消す
-  song_octave: オクターブ
-  song_unit: 音の長さ
-  song_stamp_title: 押した音をトラックに足す
-  song_stamp: ✍️ 入力
-  song_pc_title: PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
-  song_pc: ⌨️ PC鍵盤
-  song_bind_title: 任意のPCキーを鍵盤に割り当てる
-  song_bind: 🎛 キー割当
-  song_syntax_title: トラック記法の説明を開く
-  song_syntax: ❓ 記法
-  song_credit: "🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
-  song_syntax_heading: ✍️ トラック記法
-  song_syntax_notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
-  song_syntax_more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
-  song_repeat: 曲を繰り返し再生する
-  song_export: MusicXML を書き出す
-  song_import: MusicXML を読み込む
-  song_apply: 選択中トラックのトランスポーズを譜面テキストへ反映
-  song_lyrics: 歌詞メモ
-  song_lyrics_hint: 歌詞をメモ（任意・再生には使いません）
-  song_lyrics_note: 曲データに保存されます。再生時に歌う機能ではありません。
-  song_cochlea: 👂 聴覚器（蝸牛 ERB モデル）
-  song_cochlea_about: "外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。"
-  song_mic: 🎙 マイクで聴く
-  song_cochlea_python: 🐍 Python 蝸牛モデルで解析
-  song_cochlea_map: 蝸牛 ERB 発火マップ
-  song_cochlea_hint: 鍵盤を押すかマイクを開くと基底膜の発火を表示します。
-  song_sampler: 🎛 サンプラー＆XYパッド（エフェクター・音階演奏）
-  song_record: ⏺ 録音して鍵盤化（2秒）
-  song_sample_title: 録音した音を鍵盤で鳴らす
-  song_sample_use: 🎹 録音音で弾く
-  song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。
-  song_mode: モード
-  song_xy_scale: "🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
-  song_xy_effect: "🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
-  song_xy_pad: XY エフェクター・音階パッド
-  song_xy_hint: パッドに触れて動かすと演奏・フィルタ操作ができます。
-  song_soundtest: 🔊 サウンド＆マイクテスト
-  song_left: ◀ 左 (L)
-  song_right: ▶ 右 (R)
-  song_sweep: 〰️ スイープ (100–3800 Hz)
-  song_mic_level: 🎙 マイクレベル確認
-  song_soundtest_hint: L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
-  song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
-  song_ended: 試聴が終わりました。
-  song_timeline: 試聴タイムライン
-  song_playing: {count}音を再生します。
-  song_timeout: 音源の起動がタイムアウトしました。
-  song_cannot_play: "試聴できません: "
-  song_no_python: "⚠️ 🐍 Python を読み込めません: "
-  song_empty: トラックに音を入れてください（例 C4 E4 G4）。
-  song_check_input: 入力を確認してください。
-  song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
-  song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
-  song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
-  song_mic_stop: ⏹ マイクを止める
-  song_mic_failed: "⚠️ マイクを開けません: "
-  song_cochlea_busy: ⏳ 🐍 蝸牛モデルを計算中…
-  song_cochlea_peak: 🐍 A{octave} ({hz} Hz) → 最大発火 ch{channel} ({center} Hz, Q={q}, 発火 {share}%)
-  song_cannot_analyse: "解析できません: "
-  song_no_sampler: ⚠️ このブラウザでは録音サンプラーを使えません。
-  song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
-  song_cannot_convert: "⚠️ 録音を変換できません: "
-  song_record_stop: ⏹ 録音停止
-  song_recording: ⏺ 録音中（最大2秒）…
-  song_cannot_record: "⚠️ 録音できません: "
-  song_sweeping: 〰️ 100 → 3800 Hz スイープ再生中
-  song_left_playing: ◀ 左 (L) 440 Hz 再生中
-  song_right_playing: ▶ 右 (R) 440 Hz 再生中
-  song_mic_test_stopped: マイクテストを停止しました。
-  song_level_stop: ⏹ レベル確認を止める
-  song_bind_start: 割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。
-  song_bind_end: キー割当モードを終了しました。
-  song_bind_ask: 🎹 {note} に割り当てる PC キーを押してください（Esc で中止）。
-  song_bind_cancel: キー割当を中止しました。
-  song_bound: ✅ {code} → {note} を割り当てました。
-  song_key_now: ⭕ キー {key}
-  song_octave_now: 🎚 オクターブ {octave}
-  song_no_transpose: トランスポーズが 0 です。
-  song_transposing: ⏳ 🐍 譜面を移調中…
-  song_transposed: "{track}: {sign}{semitones} 半音を譜面へ反映しました。"
-  song_cannot_transpose: "移調できません: "
-  song_cannot_save: "保存できません: "
-  song_opened: 📂 {name}（{shown} / {count} トラック）
-  song_cannot_open: "開けません: "
-  song_all_muted: ミュートを解除してください。
-  song_channel: チャネル
-  song_pad_family: 種類
-  song_pad: 仮想パッド
-  song_pad_preview: パッドを鳴らす
-  song_pad_assign: 選択チャネルに割り当て
-  song_pad_hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
-  song_pad_ready: {count} 個の仮想パッド
-  song_pad_assigned: {channel} に {pad} を割り当てました。
-  song_pad_empty: 仮想パッドは音源の一覧を読んでから選べます。
-  song_pad_register: このパッドに登録
-  song_pad_registered: {pad} に録音を登録しました。
-  song_pad_need_sample: 先にサンプラーで録音してください。
-  song_pad_sample: 録音
+  _basics:
+    song_title: Tone.js で作曲する
+    song_key: キー
+    song_bpm: BPM
+    song_order: 曲順
+    song_orders: Aメロ サビ サビ、Aメロ Bメロ サビ、イントロ Aメロ サビ アウトロ
+    song_example: 例：{text}
+  _play:
+    studio_play: ▶ 再生
+    studio_stop: ■ 停止
+    studio_stopped: 停止しました。
+    song_repeat: 曲を繰り返し再生する
+    song_playing: {count}音を再生します。
+    song_ended: 試聴が終わりました。
+    song_timeline: 試聴タイムライン
+    studio_no_timeline: "タイムラインを表示できません: "
+    song_timeout: 音源の起動がタイムアウトしました。
+    song_cannot_play: "試聴できません: "
+    song_empty: トラックに音を入れてください（例 C4 E4 G4）。
+    song_check_input: 入力を確認してください。
+    song_all_muted: ミュートを解除してください。
+    song_no_python: "⚠️ 🐍 Python を読み込めません: "
+  _files:
+    song_export: MusicXML を書き出す
+    song_import: MusicXML を読み込む
+    song_export_toon: TOON を書き出す
+    song_import_toon: TOON を読み込む
+    song_saved_toon: 💾 song.toon
+    song_opened_toon: 📂 {name}（{count} トラック・TOON）
+    song_opened: 📂 {name}（{shown} / {count} トラック）
+    song_cannot_save: "保存できません: "
+    song_cannot_open: "開けません: "
+  _tracks:
+    studio_track_choose: トラック
+    song_add_track: トラックを追加
+    song_remove_track: このトラックを削除
+    song_remove_of: {name} を削除
+    song_track_limit: トラックは最大 16 までです。
+    song_track_added: トラックを追加しました。
+    song_track_default: トラック {n}
+    song_name_of: {name} の名前
+    song_voice_of: {name} の音色
+    song_text_of: {name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）
+    song_chords_title: コードを1音ずつ鳴らす
+    song_chords_of: {name} をコードとして鳴らす
+    song_loop_title: 曲の長さまで繰り返す
+    song_loop_of: {name} を曲の長さまで繰り返す
+    song_solo_title: このトラックだけソロで再生する
+    song_solo_of: {name} をソロで再生する
+    song_mute_title: このトラックをミュートする
+    song_mute_of: {name} をミュートする
+    song_transpose: トランスポーズ（半音）
+    song_transpose_of: {name} のトランスポーズ（半音）
+    song_apply: 選択中トラックのトランスポーズを譜面テキストへ反映
+    song_no_transpose: トランスポーズが 0 です。
+    song_transposing: ⏳ 🐍 譜面を移調中…
+    song_transposed: "{track}: {sign}{semitones} 半音を譜面へ反映しました。"
+    song_cannot_transpose: "移調できません: "
+  _keyboard:
+    song_keypad: 🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
+    song_backspace: ⌫ 最後の音を消す
+    song_octave: オクターブ
+    song_unit: 音の長さ
+    song_stamp: ✍️ 入力
+    song_stamp_title: 押した音をトラックに足す
+    song_credit: "🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
+  _pc_keys:
+    song_pc:
+      _: ⌨️ PC鍵盤
+      title: PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）
+    song_key_now: ⭕ キー {key}
+    song_octave_now: 🎚 オクターブ {octave}
+    song_bind:
+      _: 🎛 キー割当
+      title: 任意のPCキーを鍵盤に割り当てる
+      start: 割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。
+      ask: 🎹 {note} に割り当てる PC キーを押してください（Esc で中止）。
+      cancel: キー割当を中止しました。
+      end: キー割当モードを終了しました。
+    song_bound: ✅ {code} → {note} を割り当てました。
+  _syntax:
+    song_syntax:
+      _: ❓ 記法
+      title: トラック記法の説明を開く
+      heading: ✍️ トラック記法
+      notes: 音名（`C4 E4 G4`）・度数（`I V vi IV`）・休符（`null`）を空白区切りで書きます。
+      more: 長さは音符（🎶 全〜♬ 16分）、繰り返しは `(C4 E4)*2`、パート分けは `サビ = ...` です。
+  _pads:
+    song_channel: チャネル
+    song_pad:
+      _: 仮想パッド
+      family: 種類
+      preview: パッドを鳴らす
+      assign: 選択チャネルに割り当て
+      hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
+      ready: {count} 個の仮想パッド
+      empty: 仮想パッドは音源の一覧を読んでから選べます。
+      assigned: {channel} に {pad} を割り当てました。
+      register: このパッドに登録
+      registered: {pad} に録音を登録しました。
+      need_sample: 先にサンプラーで録音してください。
+      sample: 録音
+    song_record: ⏺ 録音して鍵盤化（2秒）
+    song_record_stop: ⏹ 録音停止
+    song_recording: ⏺ 録音中（最大2秒）…
+    song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
+    song_sample_use: 🎹 録音音で弾く
+    song_sample_title: 録音した音を鍵盤で鳴らす
+    song_sample_hint: 録音すると、その音程を基準に鍵盤で音階演奏できます。
+    song_no_sampler: ⚠️ このブラウザでは録音サンプラーを使えません。
+    song_cannot_record: "⚠️ 録音できません: "
+    song_cannot_convert: "⚠️ 録音を変換できません: "
+  _look:
+    studio_track_appearance: トラックの見た目
+    studio_appearance:
+      all: 🌐 全体
+      color: 色
+      font: フォント
+      size: サイズ（px）
+      bold: 太字
+      italic: 斜体
+      reset: 見た目を元に戻す
+  _lyrics:
+    song_lyrics:
+      _: 歌詞メモ
+      hint: 歌詞をメモ（任意・再生には使いません）
+      note: 曲データに保存されます。再生時に歌う機能ではありません。
+  _xy_pad:
+    song_sampler: 🎛 サンプラー＆XYパッド（エフェクター・音階演奏）
+    song_mode: モード
+    song_xy:
+      scale: "🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
+      effect: "🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
+      pad: XY エフェクター・音階パッド
+      hint: パッドに触れて動かすと演奏・フィルタ操作ができます。
+  _soundtest:
+    song_soundtest: 🔊 サウンド＆マイクテスト
+    song_left: ◀ 左 (L)
+    song_right: ▶ 右 (R)
+    song_sweep: 〰️ スイープ (100–3800 Hz)
+    song_mic_level: 🎙 マイクレベル確認
+    song_soundtest_hint: L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
+    song_left_playing: ◀ 左 (L) 440 Hz 再生中
+    song_right_playing: ▶ 右 (R) 440 Hz 再生中
+    song_sweeping: 〰️ 100 → 3800 Hz スイープ再生中
+    song_level_stop: ⏹ レベル確認を止める
+    song_mic_test_stopped: マイクテストを停止しました。
+  _cochlea:
+    song_cochlea:
+      _: 👂 聴覚器（蝸牛 ERB モデル）
+      about: "外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。"
+      map: 蝸牛 ERB 発火マップ
+      hint: 鍵盤を押すかマイクを開くと基底膜の発火を表示します。
+      python: 🐍 Python 蝸牛モデルで解析
+      busy: ⏳ 🐍 蝸牛モデルを計算中…
+      peak: 🐍 A{octave} ({hz} Hz) → 最大発火 ch{channel} ({center} Hz, Q={q}, 発火 {share}%)
+    song_mic:
+      _: 🎙 マイクで聴く
+      stop: ⏹ マイクを止める
+      failed: "⚠️ マイクを開けません: "
+    song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
+    song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
+    song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
+    song_cannot_analyse: "解析できません: "
+  _effects:
+    song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
+  _listen:
+    open: 🎧 試聴する
+    intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
+    sine: 〰️ 正弦波（440 Hz）
+    chord: 🎹 A メジャーコード
+    noise: 🌫️ ノイズ（シード固定）
+    padded: 🔇 前後が無音の 440 Hz
+    none: 無加工
+    lowpass: LPF
+    highpass: HPF
+    bandpass: BPF
+    spectrum: {id} のスペクトル（Hz と dB）
+    x_title: 周波数（Hz）
+    y_title: 振幅（dB）
+    dominant: 主周波数
+    silence: 無音区間
+    no_silence: なし
+    span: {start}–{end} フレーム（{from}–{to} s）
+    and: 、
+    missing: —（null）
 en:
-  song_export_toon: Export TOON
-  song_import_toon: Import TOON
-  song_export: Export MusicXML
-  song_import: Import MusicXML
-  song_lyrics: Lyrics notes
-  song_lyrics_hint: Optional lyrics notes (not used in playback)
-  song_lyrics_note: Saved with the score. These notes are not sung during playback.
+  _files:
+    song_export: Export MusicXML
+    song_import: Import MusicXML
+    song_export_toon: Export TOON
+    song_import_toon: Import TOON
+  _lyrics:
+    song_lyrics:
+      _: Lyrics notes
+      hint: Optional lyrics notes (not used in playback)
+      note: Saved with the score. These notes are not sung during playback.
 abbr:
   Hz: Hertz（1秒あたりの振動数）
   bit: bit（量子化ビット数）
@@ -12876,34 +12907,50 @@ song:
 
 ## ❓ 使い方
 
+いつも見えているのは、曲の土台・トラック・鍵盤です。🎛 🎨 📝 などは折りたたみで、名前を押すと開きます。
+
 | 操作 | できること |
 | --- | --- |
-| キー・BPM・音の長さ | 曲の土台を決める |
-| ✍️ 入力 | 音名（C4 E4 G4）・度数（I V vi IV）・休符（null）を空白区切りで書く。記法は ❓ 記法に |
-| ⌨️ PC鍵盤 | 1〜7 で度数、8 9 で1オクターブ上、0 で休符、Shift で半音下げやキー・オクターブの切り替え |
+| キー・BPM・曲順 | 曲の土台を決める |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
-| 💾 📂 | 曲を保存・読み込み（💾 は MusicXML、💾 TOON は曲の原本） |
-| 🎨 見た目 | 🌐 全体かトラックを選んで色・書体・大きさ（1 トラックに1組）。トラック名、譜面、試聴タイムラインがその見た目になる。TOON には変えたところだけ残り、書かないところは 🌐 → 既定（メイリオ）を引き継ぐ |
-| 📝 下書き | 曲は丸ごと1つの下書きとしてこのブラウザに残る。開いたときの曲は、このページの `song` に書く（💾 TOON と同じ形） |
-| 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
-| 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く（`f`・`f2` は Hz、`dur` は秒） |
-| 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
+| トラックの欄 | 音名（C4 E4 G4）・度数（I V vi IV）・休符（null）を空白で区切って書く。書き方は ❓ 記法に |
+| トラックのスイッチ | 🎚 半音の移調、🎹 コードを1音ずつ、🔁 曲の長さまで繰り返す、🎧 ソロ、🔇 ミュート、➖ 削除 |
+| 🎚→✍️ | 最後に触れたトラックの 🎚 を、譜面の文字に書き込む |
+| 🎹 鍵盤 | 押すと鳴る。オクターブと音の長さを選び、⌫ で最後の音を消す |
+| 🎛 キー割当 | 好きな PC キーを鍵盤（C〜B）に割り当てる |
+| 🎛 仮想パッド | 1024 のパッド（波形・楽器・ドラム・効果音）から音を選んで鳴らし、チャネル（トラック）に割り当てる |
+| ⏺ 録音 | 🎛 仮想パッドの中。2 秒まで録った音を鍵盤で弾き、選んだパッドに登録する |
+| 🎨 トラックの見た目 | 🌐 全体かトラックを選び、色・フォント・サイズ・太字・斜体を変える。変えないところは 🌐 全体を引き継ぐ |
+| 📝 歌詞メモ | 曲と一緒に残すメモ。再生では歌わない |
+| 🔊 サウンド＆マイクテスト | 左右・スイープの出力と、マイクの入力レベルを確かめる |
+| 👂 聴覚器 | 鳴らした音やマイクの音を、蝸牛モデルの 16 帯域で見る |
+| 💥 効果音 | ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（🎬 動画工房の 💿 効果音で 📂 できる） |
+| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る |
+
+曲は丸ごと1つの下書きとして、このブラウザに残ります。
 
 ### 曲を作る順
 
-カードを押すと、その場所へ移ります。見た目を書かないトラックは、🌐 全体の設定を引き継ぎます。
+カードを押すと、その場所へ移ります。折りたたみの中なら、開いてから移ります。
 
 ```toon
 blocks[1]:
   - type: gallery
     label: 曲を作る順
-    items[5]{art,title,note,href}:
+    items[7]{art,title,note,href}:
       🎼,曲の土台,キー・BPM・曲順,"#song-key"
       🎹,音を入れる,鍵盤で鳴らしてトラックに足す,"#song-keys"
-      🎨,見た目,🌐 全体は既定の色・書体・大きさ。トラックは上書きする設定だけ,"#song-pc-bind"
+      🎛,音を選ぶ,仮想パッドをチャネルに割り当てる,"#song-pads"
+      🎨,見た目,トラックの色・フォント・サイズ,"#song-look"
+      📝,歌詞メモ,曲と一緒に残す,"#song-lyrics-fold"
       ▶️,再生,押したときだけ鳴る。■ で停止,"#song-play"
       💾,TOON,上の 💾 から書き出す,""
 ```
+
+### ✏️ 原稿で変えられるところ
+
+- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。
+- 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 
 ## 💡 ヒント
 
@@ -12911,9 +12958,9 @@ blocks[1]:
 hints[5]{target,title,text}:
   "#song-order",曲順,パートの名前を並べると、その順に再生します。
   "#song-play",▶ 再生,書いた曲をこのキーと BPM で鳴らします。
-  "#song-xy-pad",XY パッド,触れて動かすと、音階を弾いたりフィルタをかけたりできます。
   "#song-key-stamp",✍️ 入力,オンのあいだは、押した音がそのままトラックに書き足されます。
   "#song-pc-keys",⌨️ PC鍵盤,数字キーの 1 がキーの音です。0 で休符、Shift と組み合わせると半音下げやオクターブの切り替えになります。
+  "[data-xy-panel]",🎛 XY パッド,開いてパッドに触れて動かすと、音階を弾いたりフィルタをかけたりできます。
 ```
 
 ---

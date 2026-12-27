@@ -894,7 +894,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 @pytest.mark.parametrize("tool,targets", (
-    ("listen-compose", ["song-key", "song-keys", "song-pc-bind", "song-play"]),
+    ("listen-compose", ["song-key", "song-keys", "song-pads", "song-look", "song-lyrics-fold", "song-play"]),
     ("molecule", ["molecule-id", "molecule-measure", "molecule-links"]),
     ("judgment", ["search-text", "search-concept-extract", "search-evidence", "search-place", "search-accuracy", "search-toon-button"]),
 ))
@@ -932,6 +932,16 @@ def test_manual_parts_lead_to_the_real_fields(page, tool, targets, width, theme)
     expect(page.locator("#" + targets[0])).to_be_in_viewport()
     for target in targets:
         expect(page.locator(f"#{tool} #{target}")).to_be_visible()
+    if tool == "listen-compose":   # 🗂️ a card that names a fold opens it and lands on what it holds
+        fold = page.locator("#listen-compose #song-look")
+        expect(fold).not_to_have_attribute("open", "")
+        if not manual.is_visible():
+            page.locator('.ui-chrome [data-menu="help"] > summary').click()
+        links.nth(targets.index("song-look")).click()
+        expect(fold).to_have_attribute("open", "")
+        if manual.is_visible():
+            page.keyboard.press("Escape")
+        expect(fold.locator("[data-song-appearance-host] select").first).to_be_in_viewport()
     assert not errors, errors
 
 
@@ -1055,13 +1065,17 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     page.locator("#simplex-cells #file").set_input_files(matrix_input)
     expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()
-    assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
+    fold = page.locator("#simplex-cells #heatmap-settings")   # 🗂️ データ入力と配色: folded until asked for, the figure drawn all the same
+    expect(page.locator("#simplex-cells #palette")).to_be_hidden()
+    assert table.bounding_box()["y"] < fold.bounding_box()["y"]
     figure = page.locator("#simplex-cells #view svg")
     expect(figure).to_be_visible()
     if width >= 800:   # 🧮 | 🌡️ side by side: the figure is beside the table, above the data controls
         shown, cells_box = figure.bounding_box(), table.bounding_box()
         assert shown["x"] >= cells_box["x"] + cells_box["width"] - 1, (shown, cells_box)
-        assert shown["y"] < page.locator("#heatmap-form").bounding_box()["y"], (shown, cells_box)
+        assert shown["y"] < fold.bounding_box()["y"], (shown, cells_box)
+    fold.locator(":scope > summary").click()
+    expect(page.locator("#simplex-cells #palette")).to_be_visible()
     actions = page.locator("#simplex-cells #heatmap-form .hm-actions:has(#draw-btn) > button").evaluate_all(
         "buttons => buttons.filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))")
     if width >= 800:   # ⚙️ the four setting buttons share one row, none left alone on a second
@@ -1070,7 +1084,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         expect(page.locator("#simplex-cells #legend")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     cells.first.fill("=B1+C1")
-    page.locator("#input-heading").click()
+    page.locator("#preview-heading").click()
     expect(cells.first).to_have_text("3")
     assert "=B1+C1" in page.locator("#source").input_value()
     # The provider's computed CSV keeps its existing format, while the raw
@@ -1168,6 +1182,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
         reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
         assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data
+        reopened.locator("#simplex-cells #heatmap-settings > summary").click()
         reopened.locator("#simplex-cells #transpose").check()
         reopened.locator("#simplex-cells #flip-y").check()
         expect(formula).to_have_attribute("data-paint", "#FFCC00")
@@ -1177,7 +1192,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     page.locator("#simplex-cells #transpose").uncheck()
     page.locator("#simplex-cells #flip-y").uncheck()
     cells.first.fill("=A1")
-    page.locator("#input-heading").click()
+    page.locator("#preview-heading").click()
     expect(page.locator("#status")).to_contain_text("循環参照")
     page.locator("#simplex-cells #file").set_input_files(matrix_input)
     expect(cells.first).to_have_text("0")
@@ -4688,6 +4703,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     page.goto("/tools/#listen-compose")
     pads = page.locator("#song-pad")
     expect(pads.locator("option")).to_have_count(1024)
+    expect(pads).to_be_hidden()   # 🗂️ 🎛 仮想パッド is a fold: filled while closed, used once opened
     # Seed one real, decodable WAV in the existing storage contract.
     wav = io.BytesIO()
     with wave.open(wav, "wb") as out:
@@ -4712,6 +4728,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     page.reload()
     expect(pads.locator("option")).to_have_count(1024)
     expect(pads.locator("option[value='0']")).to_contain_text("録音")
+    page.locator("#song-pads > summary").click()
     pads.select_option("0")
     page.locator("#song-pad-assign").click()
     first = page.locator("[data-song-track]").first
@@ -5071,6 +5088,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
         expect(bell.locator(".ui-world-panel")).to_contain_text("通知はありません")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.locator("#song-lyrics-fold > summary").click()   # 🗂️ 📝 歌詞メモ is a fold
     lyrics = page.get_by_label("歌詞メモ", exact=True)
     lyrics.fill("この文字列は翻訳しない")
     rail = chrome.locator(":scope > .ui-world-side")

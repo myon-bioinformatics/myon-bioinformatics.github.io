@@ -3043,16 +3043,46 @@ def said(data, key, tool):
     return rows
 
 
+def _said_flat(rows, key, tool, prefix=""):
+    """🗂️ ``words:`` / ``en:`` as one flat map: a group (a mapping) puts its name and ``_`` before each name below it, at any
+    depth; ``_`` inside a group is the group's own word; a group named ``_<topic>`` is a heading that adds nothing to a name."""
+    refuse = ValueError(f"🧰 app: {tool} carries {key}: a line of name: text for each, or a group of them (a heading is _<topic>:, a group's own word is _:)")
+    if not isinstance(rows, dict) or not rows:
+        raise refuse
+    flat = {}
+    for name, value in rows.items():
+        heading = isinstance(name, str) and name.startswith("_")
+        if not isinstance(name, str) or not name or (heading and (name == "_") != isinstance(value, str)) or (name == "_" and not prefix):
+            raise refuse
+        full = prefix[:-1] if name == "_" else prefix if heading else prefix + name
+        if not isinstance(value, str):
+            found = _said_flat(value, key, tool, full + "_" if full and not heading else prefix)
+        elif not value:
+            raise refuse
+        else:
+            found = {full: value}
+        if flat.keys() & found.keys():
+            raise ValueError(f"🧰 app: {tool} names {', '.join(sorted(flat.keys() & found.keys()))} twice in {key}:")
+        flat |= found
+    return flat
+
+
 def app_words(text, tool):
     """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words:`` (``name: text``) with, when there,
     ``en:`` (the same names in English, handed on as ``<name>_en``) and ``abbr:`` (a term the page marks up with what it stands
-    for); its other keys are the app's (``app_data``). A word left out raises where it is used, except ``noscript``, said here for every app."""
+    for); its other keys are the app's (``app_data``). A word left out raises where it is used, except ``noscript``, said here for every app.
+
+    🗂️ ``words:`` and ``en:`` may be grouped, and the page still asks for the same flat names: ``song:`` holding ``key: キー`` is
+    ``song_key`` (names joined with ``_``, at any depth); ``_: text`` inside a group is the group's own word (``song_pad:`` with
+    ``_: 仮想パッド`` is ``song_pad``); a group named ``_<topic>:`` only sorts the lines under a heading and adds nothing to their
+    names (``_lyrics:`` holding ``song_lyrics: 歌詞メモ`` is ``song_lyrics``). A name said twice, an empty group, and a ``_`` with
+    no group to speak for are refused."""
     title = re.match(r"# (.+)\n", text)
     data = app_data(text, tool)
     if not title:
         raise ValueError(f"🧰 a # title above the app: {tool} fence")
-    words = said(data, "words", tool)
-    english = said(data, "en", tool) if "en" in data else {}
+    words = _said_flat(data.get("words"), "words", tool)
+    english = _said_flat(data["en"], "en", tool) if "en" in data else {}
     if set(english) - set(words) or any(name + "_en" in words for name in english):
         raise ValueError(f"🧰 app: {tool} says in en: only what words: names")
     return title[1].strip(), {"noscript": "この工房には JavaScript が必要です。", **words, **{name + "_en": text for name, text in english.items()}}, said(data, "abbr", tool) if "abbr" in data else {}
