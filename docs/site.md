@@ -411,7 +411,7 @@ blocks[1]:
 
 文章は Markdown、図と数式の構造は TOON で指定できます。以下は同じ既存の描画部品を使う模式例です。配列の `[n]` は要素数、表形式のヘッダーは列名です。HTML・SVG・MathML は専門部品が生成します。
 
-画像を1枚置くには `scene` を使います。下の見本は `text` 列を直すと見出しと日付が変わります。サイトの本文にも工房の説明にも同じブロックを貼れます。複数枚を順に見せる `slides` の原稿は 📝 Better than Word の ❓ にあります。
+画像を1枚置くには `scene` を使います。位置・大きさ・文字の大きさの数字は px です。下の見本は `text` 列を直すと見出しと日付が変わります。サイトの本文にも工房の説明にも同じブロックを貼れます。複数枚を順に見せる `slides` の原稿は 📝 Better than Word の ❓ にあります。
 
 ```toon
 scene:
@@ -1833,7 +1833,7 @@ axis:
 
 ```toon
 axis:
-  title: 締め切りまでの残り日数
+  title: 締め切りまでの残り日数（日）
   min: 0
   max: 10
   ticks: 5
@@ -1854,7 +1854,7 @@ axis:
 
 ```toon
 axis:
-  title: 営業時間
+  title: 営業時間（時）
   min: 0
   max: 24
   rows[1]:
@@ -1867,7 +1867,7 @@ axis:
 
 ```toon
 axis:
-  title: 1日の気温の記録
+  title: 1日の気温の記録（℃）
   min: -5
   max: 10
   ticks: 3
@@ -3638,7 +3638,7 @@ frames:
 
 #### `grid`：値ごとに色と文字を割り当てるマス目
 
-マス目の値ごとに色と文字を決めて塗ります。盤面や小さな分布図に向きます。必ず書くのは `matrix`（長方形、各辺64まで） です。
+マス目の値ごとに色と文字を決めて塗ります。盤面や小さな分布図に向きます。必ず書くのは `matrix`（長方形、各辺64マスまで） です。
 
 ::::details 見本と書き方（8）
 :::samples 見本（8）
@@ -3661,7 +3661,7 @@ grid:
 
 ```toon
 grid:
-  title: 朝と昼の気温（数字つき）
+  title: 朝と昼の気温（℃・数字つき）
   cell_style: square
   show_values: true
   row_labels[2]: 朝,昼
@@ -3756,7 +3756,7 @@ grid:
 
 ```toon
 grid:
-  title: 1週間の歩数
+  title: 1週間の歩数（歩）
   caption: 列の名前だけを付けた1行の帯
   column_labels[7]: 月,火,水,木,金,土,日
   show_values: true
@@ -4176,7 +4176,7 @@ terminal:
     "23:58",受付,窓口 2 が停止,danger
   status[2]{key,value,tone}:
     窓口,"1",success
-    待ち,"3",warning
+    待ち,3 人,warning
   caption: 時刻や人数は見本
 ```
 ---
@@ -4859,7 +4859,7 @@ ui-mock:
     - kind: stats
       items[2]{label,value}:
         いちばん多い日,木
-        平均,"5.2"
+        平均,5.2 千歩
 ```
 ---
 `faces` だけでも顔を並べられます。`face_wear` は4つまでで、すべての顔に同じものが付きます。ここでは `sunglasses`・`mustache`・`crown` と、表情の `mouth-frown` を選んでいます。色は `face_colors` で部品ごとに決めます。
@@ -5790,7 +5790,7 @@ text-art:
   padding: 2
   width: 32
   shadow: true
-  caption: width は外枠の幅、padding は左右の余白、shadow は影
+  caption: width は外枠の幅、padding は左右の余白（どちらも半角の文字数）、shadow は影
 ```
 ---
 `table` は罫線の表です。数字も文字として書きます。`align` は列ごとの寄せ方（`left`・`right`・`center`）、`padding` はセルの左右の余白です。
@@ -5875,7 +5875,7 @@ panel:
     box,heavy（太い線）,"左に寄せる\nleft",heavy,left
 ```
 ---
-`box` のいちばん短い形です。`art` と `text` だけで、細い線（`single`）・左寄せ・左右の余白1の箱になります。`title` と `caption` も省けます。
+`box` のいちばん短い形です。`art` と `text` だけで、細い線（`single`）・左寄せ・左右の余白が半角1文字の箱になります。`title` と `caption` も省けます。
 
 ```toon
 text-art:
@@ -6183,6 +6183,7 @@ bar:
   values[3]: 12800,24500.5,60000
   title: 出張の費用
   orientation: h
+  x_title: 円
   value_prefix: "¥"
   value_format: ",.0f"
 ```
@@ -7065,7 +7066,7 @@ pie:
   labels[3]: 米,パン,めん
   values[3]: 14,5,2
   textinfo: label
-  title: 3週間の主食
+  title: 3週間の主食（日）
 ```
 ---
 `textinfo: value` は割合に直さず、書いた数をそのまま出します。`colors` は項目と同じ数だけ書きます。
@@ -7405,7 +7406,7 @@ spatial:
         - [2]: 1,4
         - [2]: 5,-4
         - 到着
-      name: なめらか（既定の 24）
+      name: なめらか（既定の 24 本）
     - type: bezier
       points[4]:
         - 出発
@@ -7413,7 +7414,7 @@ spatial:
         - [2]: 5,-4
         - 到着
       steps: 4
-      name: 角ばる（4）
+      name: 角ばる（4 本）
       dash: dash
 ```
 ---
@@ -7486,7 +7487,7 @@ spatial:
   elements[5]:
     - type: line
       points[2]: 駅,学校
-      name: solid（太さ 6）
+      name: solid（太さ 6 px）
       width: 6
     - type: line
       points[2]: 駅,公園
@@ -7701,7 +7702,7 @@ gif-series:
 ```
 ````
 ---
-いちばん短い形です。`series` の `x`・`y` だけ書くと、大きさは 360×200、コマ数は 24、1コマ 8/100 秒で描きます（`name` も省けます）。
+いちばん短い形です。`series` の `x`・`y` だけ書くと、大きさは 360×200 px、コマ数は 24、1コマ 8/100 秒で描きます（`name` も省けます）。
 
 ````markdown
 ```toon
@@ -7767,7 +7768,7 @@ gif-series:
 ```
 ````
 ---
-大きさとコマ数の下限です。`width` は 80〜800、`height` は 60〜600、`frames` は 2〜120 で、`delay_cs` を大きくするとゆっくり進みます（50 で1コマ 0.5 秒）。
+大きさとコマ数の下限です。`width` は 80〜800 px、`height` は 60〜600 px、`frames` は 2〜120 で、`delay_cs` を大きくするとゆっくり進みます（50 で1コマ 0.5 秒）。
 
 ````markdown
 ```toon
@@ -7839,7 +7840,7 @@ gif-chain:
 ```
 ````
 ---
-いちばん短い形です。`frames` だけ書くと、大きさは 360×200、1コマ 8/100 秒、色は水色で描きます。コマは2つ以上（240 まで）、節は2つ以上です。
+いちばん短い形です。`frames` だけ書くと、大きさは 360×200 px、1コマ 8/100 秒、色は水色で描きます。コマは2つ以上（240 まで）、節は2つ以上です。
 
 ````markdown
 ```toon
@@ -7908,7 +7909,7 @@ gif-chain:
 ```
 ````
 ---
-大きさの下限です。`width` は 80〜800、`height` は 60〜600 で、`smear: false`（既定）なら前のコマの跡を残しません。
+大きさの下限です。`width` は 80〜800 px、`height` は 60〜600 px で、`smear: false`（既定）なら前のコマの跡を残しません。
 
 ````markdown
 ```toon
@@ -9326,6 +9327,7 @@ preview:
         bar:
           labels[3]: 4月,5月,6月
           values[3]: 12,18,9
+          y_title: 本
     - label: 式
       screen:
         math:
@@ -9397,7 +9399,7 @@ preview:
 
 #### `frame`：枠線・影・背景で中身を強調する（画像の枠も）
 
-囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白です。色は `color` も `background` も `#RGB`・`#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
+囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み（px）、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白（px）です。色は `color` も `background` も `#RGB`・`#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
 
 ::::details 見本と書き方（12）
 :::samples 見本（12）
@@ -9434,6 +9436,7 @@ frame:
     labels[3]: 4月,5月,6月
     values[3]: 12,18,9
     title: 月別の記事数
+    y_title: 本
 ```
 ---
 枠の画像を使うときは `image` と `slice` を書きます（線の代わりに画像が枠になり、`shadow`・`radius`・`background`・`padding` は一緒に使えます）。`repeat` は辺の模様の並べ方（`round`・`repeat`・`stretch`・`space`）、`fill: true` は中央にも模様を敷きます。
@@ -9525,7 +9528,7 @@ frame:
           - sup[2]: c,2
 ```
 ---
-画像の枠の `slice` は、切り取る幅を上・右・下・左の順に4つまで書けます（それぞれ 1〜64）。`repeat: round` は辺の模様を端数が出ないように並べます。`fill` を省くと中央には敷きません。
+画像の枠の `slice` は、切り取る幅を上・右・下・左の順に4つまで書けます（それぞれ 1〜64 px）。`repeat: round` は辺の模様を端数が出ないように並べます。`fill` を省くと中央には敷きません。
 
 ```toon
 frame:
@@ -10990,10 +10993,10 @@ slides[1]:
 | └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`rows`（入れ子は6段まで）、`step`（1〜999）、`density`（`tiles`。`rows` を持つノードだけ） |
 | └ `edges` の1件 | `source`・`target` | `label`、`style`（`solid`・`dashed`）、`tone` |
 | `diagram`（`layout: strip`） | `title`・`nodes`・`rows`・`layout` | `edges`、`caption`、`boxes`（1〜16） |
-| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100 の整数。`meter` には必ず書き、ほかには書けない）、`threshold`（0〜100）・`display`（どちらも `meter` だけ）、`active`・`chosen`（1つのノードにはどちらか片方）、`items`（1〜8。`meter` には書けない） |
+| └ `nodes` の1件 | `id`・`label` | `note`、`tone`、`icon`、`shape`（`decision`・`barrier`・`meter`・`chip`）、`value`（0〜100 % の整数。`meter` には必ず書き、ほかには書けない）、`threshold`（0〜100 %）・`display`（どちらも `meter` だけ）、`active`・`chosen`（1つのノードにはどちらか片方）、`items`（1〜8。`meter` には書けない） |
 | └ `edges` の1件 | `source`・`target` | `label`、`style`、`tone`、`return`・`skip`（1本の線にはどちらか片方）、`limit`（1〜99。`return: true` の線だけ） |
 | └ `boxes` の1件 | `label`・`members`（1〜16） | `tone` |
-| `grid` | `matrix`（長方形、各辺64まで。`null` のマスは `items` に `value` が `null` の行があるときだけ） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
+| `grid` | `matrix`（長方形、各辺64マスまで。`null` のマスは `items` に `value` が `null` の行があるときだけ） | `title`、`caption`、`items`（1〜95）、`colors`、`show_values`、`show_labels`、`row_labels`、`column_labels`、`cell_style`（`square`・`blocks`） |
 | └ `items` の1件 | `value`・`char`（半角1文字）・`color` | `label`、`note`、`glyph` |
 | `panel` | `title`・`figures`（1〜8、各項目は部品名1つをキーとする。panel の入れ子不可） | `columns`（1〜4）、`formula`、`caption` |
 | `set-relation` | `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） | `caption` |
@@ -11059,7 +11062,7 @@ slides[1]:
 | `stepper` | `items`（2〜5） | `selected`（今の手順。それより前は ✓） |
 | `pagination` | `count`（2〜9） | `selected` |
 | `toggle` | `text` | `on` |
-| `slider`・`progress` | `value`（0〜100） | `text` |
+| `slider`・`progress` | `value`（0〜100。進み具合のほうは %） | `text` |
 | `rating` | `value`（0〜5） | `text` |
 | `toast` | `text` | `tone`、`icon` |
 | `field` | `label` | `text`、`note`、`invalid` |
@@ -11095,7 +11098,7 @@ panel:
 
 [子の構造（PSWB）](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/4b869ce4ac646c2e0e5a77cf8bfce07f89602751/pswlib/render_market.py#L357-L377)・[グリッドの条件（ascii_artist）](https://github.com/myon-bioinformatics/ascii_artist/blob/2d3b457a0a101c61462a32e8ef00a72784120944/ascii_artist.py#L3488-L3554)
 
-`text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80 です。
+`text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80（文字か行の数）です。
 
 :::details 📋 text-art の描き方の項目
 | `art` | 必ず書く | 省ける |
@@ -11122,13 +11125,13 @@ panel:
 | `pie` | `labels`・`values`（1〜64。0 以上で合計は正） | `title`、`colors`（`#RRGGBB` を項目の数だけ）、`hole`（0、0.9 未満でドーナツ）、`textinfo`（`label+percent`、ほかに `percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort`（`false`）、`annotations` |
 | `series` | `x`・`y` | `name`、`title`、`x_title`、`y_title`、`mode`（`lines+markers`、ほかに `lines`・`markers`）、`x_guides`・`y_guides`（下・中央・上の3つを小さい順に）、`point_labels`、`axes`、`annotations` |
 | `multi-series` | `series`（1件は `x`・`y`、省ける `name`・`mode`（`lines`、ほかに `markers`・`lines+markers`）・`color`（`#RRGGBB`）・`dash`・`point_labels`） | `title`、`x_title`、`y_title`、`shapes`（64まで）、`axes`、`annotations` |
-| └ `shapes` の1件 | `type`（`rect`・`circle`・`line`）・`x0`・`x1`・`y0`・`y1` | `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`。`line` には書けない）、`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width`（0〜16）・`dash`） |
-| `gif-series` | `series`（1件は2点以上の `x`・`y`、省ける `name`・`color`。ほかの項目は書けない） | `title`、`x_title`、`y_title`、`width`（360、80〜800）、`height`（200、60〜600）、`frames`（24、2〜120）、`delay_cs`（8、1〜65535）、`smear`（`false`）、`highlights`（64まで。1件は `series`・`point`・`style`（`ring`・`box`）・`label`、同じ点には1つ） |
-| `gif-chain` | `frames`（2〜240。1件は節の `[x, y]` を2つ以上並べるか、`step`（0 以上で増える整数）と `nodes`。節の数はどのコマも同じ） | `title`、`x_title`、`y_title`、`width`（360、80〜800）、`height`（200、60〜600）、`delay_cs`（8、1〜65535）、`smear`（`false`）、`color`（`#38bdf8`）、`axes`（`label`・`unit`・`type` だけ、`type` は `continuous`） |
+| └ `shapes` の1件 | `type`（`rect`・`circle`・`line`）・`x0`・`x1`・`y0`・`y1` | `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`。`line` には書けない）、`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width`（0〜16 px）・`dash`） |
+| `gif-series` | `series`（1件は2点以上の `x`・`y`、省ける `name`・`color`。ほかの項目は書けない） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`frames`（24、2〜120）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`highlights`（64まで。1件は `series`・`point`・`style`（`ring`・`box`）・`label`、同じ点には1つ） |
+| `gif-chain` | `frames`（2〜240。1件は節の `[x, y]` を2つ以上並べるか、`step`（0 以上で増える整数）と `nodes`。節の数はどのコマも同じ） | `title`、`x_title`、`y_title`、`width`（360、80〜800 px）、`height`（200、60〜600 px）、`delay_cs`（1コマの長さ、1/100 秒単位。8、1〜65535）、`smear`（`false`）、`color`（`#38bdf8`）、`axes`（`label`・`unit`・`type` だけ、`type` は `continuous`） |
 | `needle` | `value`・`lo`・`hi`（`lo` ＜ `hi`、`value` はその間） | `title`、`unit`、`ticks`（省くと5等分。書くなら 2〜50 個を小さい順に）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title`（`アナログ時計`。`""` で題なし） |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `none`・`spine`（`spine` と一緒に）・`center`（`center` と一緒に））、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`（16色まで）、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`（辺ごとの線の種類）、`annotations`（2D だけ）、`center`（2D だけ。`positions`・`spine`・`layout` とは一緒に書けない）、`steps`（2D だけ。1〜64、1件は `from`・`to`（1〜16 個）・`text`、省ける `color`）、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列を 1〜16 件、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さ `auto`・`none`・`weak`・`medium`・`strong`、既定 `auto`。`auto` のほかは 2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `none`・`spine`（`spine` と一緒に）・`center`（`center` と一緒に））、`node_labels`、`edge_labels`（2D は節点・線・ほかの数字に重なるものだけ自動で自分の辺の近くへずらす）、`node_colors`、`edge_colors`（16色まで）、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（節の大きさ px、2〜32、既定 16）、`margin`（余白 px）、`edge_dashes`（辺ごとの線の種類）、`annotations`（2D だけ）、`center`（2D だけ。`positions`・`spine`・`layout` とは一緒に書けない）、`steps`（2D だけ。1〜64、1件は `from`・`to`（1〜16 個）・`text`、省ける `color`）、`layout`（`brain`）、`shell`、`legend`（色の意味 `{color, label}` の列を 1〜16 件、色は `node_colors`・`edge_colors` のどれか）、`legend_orientation`（凡例の並び `h`・`v`、`legend` と一緒に）、`edge_opacity`（辺と矢じりの透明度 0〜1、上の数字を読みやすくする。省くと `edge_labels` があれば 0.45 で `edge_widths` のない辺は 3 px、なければ 1 と 2 px）、`edge_outline`（辺・矢じり・自己ループの枠線の色 `#RRGGBB`、片側 2 px。線は透明度のぶん白へ寄せた不透明な色になり枠が透けない。`auto` は 2D で 4 px 以上の帯を閉じた 1 つの形（矢じりも同じ輪）にし、輪郭は自分の色相を 2 割暗くした 1 px、中は色相の本物の透明度 0.25（`edge_opacity` で変更）で下のページが透ける（4 px 未満は色相のまま透明度 0.45、破線は色そのまま、暗いページ＝明るい `ink` では輪郭を明るく）。2D で `edge_labels` があり `edge_opacity`・`edge_outline` を置かなければ `auto`、ほかは省くと枠なし。このとき節点名・辺の数字は種類ごとに WCAG 4.5:1 に届くまで文字色 `#1a1a1a`→縁取り（文字の輪郭）の弱・中・強のうち届くいちばん弱いものを機械的に足し、届く種類は縁取りなし。縁取りの色は文字色から遠い白か黒）、`text_halo`（縁取りの強さ `auto`・`none`・`weak`・`medium`・`strong`、既定 `auto`。`auto` のほかは 2D で `edge_labels` と一緒に）、`width`・`height`（2D の描画前に指定する正の整数 px、省略時 700×500）、`font_size`（1〜128 px、省略時 12。寸法・文字サイズを配置計算にも反映する。別の描画寸法では作り直し、CSS 拡大や描画後の layout 変更では再配置されない） |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
 | `waterfall` | `labels`・`values`（1〜64。同じ名前は1回だけ） | `title`、`measures`（段ごとに `relative`・`absolute`・`total`）、`y_title`、`value_format` |
@@ -11143,8 +11146,8 @@ panel:
 | └ `active` の1件 | `id`・`kind`（`hard`・`typical`）・`unit`・`source`・`lower`・`upper`（ない側は `null`）・`lower_closed`・`upper_closed`（`false` の端は白抜き） | |
 | └ `candidates` の1件 | `value`（数か、`lower`・`upper`・`lower_closed`・`upper_closed` の幅）・`status`（`rejected`・`outside_reference`・`not_excluded`・`undetermined`・`conflict`）・`violated_hard`・`outside_typical` | |
 | └ `skipped` の1件 | `id`・`reason` | |
-| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
-| └ `elements` の1件 | `type` と、`line`・`polyline`（2点以上）・`polygon`（3点以上）・`bezier`（2〜16点）は `points`、`circle`・`ellipse`（平面だけ）は `center`・`rx` | `name`、`color`（`#RRGGBB`）、`dash`（`solid`）、`width`（2）、`fill`（平面の `polygon` だけ `true`。平面だけ）、`fillcolor`、`opacity`（0.35）、`closed`（`line`・`polyline`・`bezier`）、`steps`（`bezier` は 24、2〜256。`circle`・`ellipse` は 48、8〜256）、`ry`（省くと `rx`） |
+| `spatial` | | `anchors`（512 まで）、`elements`（256 まで。この2つのどちらかは要る）、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`（余白 px）、`timeline`、`aspect`（立体だけ。箱の辺の比 `x`・`y`・`z`、省くとデータの実寸比）、`legend_orientation`（凡例の並び `h`・`v`） |
+| └ `elements` の1件 | `type` と、`line`・`polyline`（2点以上）・`polygon`（3点以上）・`bezier`（2〜16点）は `points`、`circle`・`ellipse`（平面だけ）は `center`・`rx` | `name`、`color`（`#RRGGBB`）、`dash`（`solid`）、`width`（2 px）、`fill`（平面の `polygon` だけ `true`。平面だけ）、`fillcolor`、`opacity`（0.35）、`closed`（`line`・`polyline`・`bezier`）、`steps`（`bezier` は 24、2〜256。`circle`・`ellipse` は 48、8〜256）、`ry`（省くと `rx`） |
 | └ 点の書き方 | 座標の並び、`anchors` の名前、または `anchor`（名前）と省ける `offset`（ずらす量） | |
 :::
 
@@ -11158,7 +11161,7 @@ panel:
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
 | `caption` | `text` か `runs`（1〜16、合計600字まで）のどちらか | `image`（サイト内のパスか埋め込みの PNG `data:image/png;base64,…`。Markdown の画像の書き方でも可）、`ratio`（`16:9`・`9:16`）、`position`（`top`・`center`・`bottom`、既定 `bottom`）、`align`（`start`・`center`・`end`、既定 `center`）、`surface`（`none`・`white`・`black`・`band`・`translucent`・`outline`・`blue`、既定 `none`）、`outline`（`none`・`thin`・`thick`） |
 | └ `runs` の1件 | `text` | `tone`（`normal`・`yellow`・`red`・`blue`）、`size`（`normal`・`large`） |
-| `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`・`background`（どちらも `#RGB`・`#RRGGBB`、透かすなら `#RRGGBBAA`）、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
+| `frame` | 囲む中身を1つ（`markdown` か部品の名前）と、見える飾りを1つ以上（`border`・`shadow`・`background`、または `image` と `slice`） | `border`（0〜16 px）、`line`（`solid`・`dashed`・`dotted`・`double`）、`color`・`background`（どちらも `#RGB`・`#RRGGBB`、透かすなら `#RRGGBBAA`）、`radius`（0〜64 px）、`shadow`（`soft`・`lifted`・`hard`）、`padding`（0〜64 px、既定 16）。画像の枠なら `image`・`slice`（1〜4個、それぞれ 1〜64 px）、`repeat`（`round`・`repeat`・`stretch`・`space`）、`fill` |
 | `montage` | `items`（1〜16） | `title`、`columns`（1〜4、既定 3） |
 | └ `items` の1件 | 部品を1〜3個（部品の名前がキー） | `tag` |
 | `document-block` | `id`（半角英字で始め、英数字・`-`・`_` で 64 字まで）・`text` | `label`、`appearance`（`color`（`#RRGGBB`）・`font`（英数字・空白・`-` で 64 字まで）・`size`（1〜512 px、既定 16）・`bold`・`italic`） |
@@ -11166,9 +11169,9 @@ panel:
 | └ `variables`・`arguments` の1件 | `id`（2つの並びを通して重ならない）・`label` | `unit`、`value`（`arguments` だけ。数・文字・`true`／`false`） |
 | `preview` | `revision`（200 字まで）・`frames`（1〜32、1件は `label` と `screen`） | `layout`（`standard`・`handheld`）、`seed`（0〜4294967295）、`direction`、`slider`、`choices`、`buttons`（4つまで、1件は `action`（`previous`・`next`・`reset`・`seed` を1回ずつ）・`label`）、`spell`。画面が2枚以上なら、`direction`・`slider`・`choices` か、`previous`・`next`・`seed` のボタンのどれかを残す |
 | `scene` | `width`・`height`（64〜4096 px、掛けて 4MP まで）・`layers`（100まで） | `background`（`#RRGGBB` か `none`、既定 `#FFFFFF`） |
-| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h` | `name`（絵の説明に使う名前）、`rotation`（-360〜360 度、既定 0 度）、`opacity`（0〜1、既定 1）、`mono`（`text` と `image` だけに効く。`image` では `fill` も書く） |
+| └ `layers` の1件 | `id`・`kind`（`rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock`）・`x`・`y`・`w`・`h`（px） | `name`（絵の説明に使う名前）、`rotation`（-360〜360 度、既定 0 度）、`opacity`（0〜1、既定 1）、`mono`（`text` と `image` だけに効く。`image` では `fill` も書く） |
 | └ `kind: text` | `text`（2000字まで）・`fontSize`（4〜512 px）・`fill`（`#RRGGBB` か `none`） | `wrap`（省くと枠の幅で折り返す。`false` か `mono: true` で折り返さない）、`bold`、`italic`、`font`（`sans`・`mono`・`sans-serif`・`serif`・`Times New Roman`、既定 `sans`） |
-| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（1〜512、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64 px） |
+| └ `kind: image` | `src`（埋め込みの PNG） | `cell`（元の画像の 1〜512 画素、既定 1）、`levels`（2〜256、既定 256）、`sampling`（`pixelated`・`smooth`）、`crop`（`x`・`y`・`w`・`h`、0〜1 の割合）、`blur`（0〜64 px） |
 | └ `kind: heatmap` | `z`・`low`・`high` | `xlabels`、`ylabels`（省いた軸は名前なし）、`labels`（`true` でマスに値）、`levels`（0 で連続、または 2〜256。既定 0）、`palette`（`#RRGGBB` を 2〜256 個） |
 | └ `kind: rect`・`ellipse`・`triangle`・`arrow`・`clock` | `fill`・`stroke`（どちらも `#RRGGBB` か `none`）・`strokeWidth`（0〜64 px）。`clock` は `hour`（0〜23）・`minute`（0〜59）も | `arrow` は `headSize`（1〜512 px、既定 28）、`headPlacement`（`tip`・`middle`、既定 `tip`）、`headStyle`（`triangle`・`beginner`、既定 `triangle`） |
 | `slides` | `scene` と同じものを 1〜20 枚（同じ寸法） | |
@@ -11211,7 +11214,7 @@ panel:
 | `search` | `action`（`?` のない https の検索先） | `label`、`name`（送る名前。省くと `q`）、`placeholder`、`value`（初めの言葉）、`button`、`hidden`（一緒に送る `name`・`value` の表） |
 | `badges` | `items`（文字か、`text` と `status`） | |
 | `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
-| `image` | `src`・`alt` | `width`、`height` |
+| `image` | `src`・`alt` | `width`、`height`（どちらも px） |
 | `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
 | `details` | `summary`・`blocks` | `open`、`look` |
 | `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
@@ -11406,8 +11409,8 @@ words:
   lead: 地図を開く・地点を共有する操作はサイドの ⋯ にあります。
   place: 代表地点
   free: 自分で入力
-  lat: 緯度
-  lon: 経度
+  lat: 緯度（度）
+  lon: 経度（度）
   name: 地点名（任意）
   url: 地図URLから読み取る（任意。短縮URLは展開しません）
   use: URLから座標を入力
@@ -11526,7 +11529,7 @@ blocks[1]:
   - type: list
     items[6]{icon,text,note,href}:
       📍,代表地点から選ぶ,東京駅 など,"#map-place"
-      🧭,緯度・経度を確かめる,"35.681, 139.767","#map-lat"
+      🧭,緯度・経度を確かめる,"35.681°, 139.767°","#map-lat"
       🏷️,地点名を付ける,任意,"#map-name"
       📌,ピン留め,このブラウザに残る,""
       📤,共有テキスト,コピーして渡す,"#map-share"
@@ -12341,7 +12344,7 @@ params[26]{sim,name,label,value,min,max,step}:
   brown,dt,⏱️ 刻みdt,0.05,0.001,1,0.001
   brown,frames,🎞️ コマ数,60,10,120,10
   brown,seed,🌱 シード,11,1,9999,1
-  forest,size,📐 大きさ,96,32,128,8
+  forest,size,📐 一辺(マス),96,32,128,8
   forest,density,🌲 木の密度,0.6,0.1,1,0.05
   forest,grow,🌱 成長率,0.01,0,0.1,0.005
   forest,lightning,⚡ 落雷率,0.0001,0,0.01,0.0001
@@ -12882,7 +12885,7 @@ song:
 | 🎨 見た目 | 🌐 全体かトラックを選んで色・書体・大きさ（1 トラックに1組）。トラック名、譜面、試聴タイムラインがその見た目になる。TOON には変えたところだけ残り、書かないところは 🌐 → 既定（メイリオ）を引き継ぐ |
 | 📝 下書き | 曲は丸ごと1つの下書きとしてこのブラウザに残る。開いたときの曲は、このページの `song` に書く（💾 TOON と同じ形） |
 | 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
-| 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
+| 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く（`f`・`f2` は Hz、`dur` は秒） |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
 ### 曲を作る順
@@ -13005,7 +13008,7 @@ words:
   other_candidate: 📏 その他の接触候補
   shown: {title}（表示中 {count} 件）
   contacts: {count} 接触
-  nearest: （最短 {count}）
+  nearest: （最短 {count} 件）
   atoms: ⚛️ {count} 原子
   no_atoms: 原子がありません
   loaded: ⚛️ {name} · {atoms} 原子 · 🧬 {chains} 鎖
@@ -13190,7 +13193,7 @@ words:
   controls: 🎛️ 操作
 ```
 
-幅8・高さ16の盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
+幅8マス・高さ16マスの盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
 
 ## ❓ 使い方
 
@@ -13434,7 +13437,7 @@ design[2]{id,label,labels,search-gap,search-cards}:
   compact,コンパクト（文字ラベル）,words,8px,12px
 words:
   ask_check: 🧪 端末メモリ観測・計画の参考検査
-  ask_check_note: 端末のメモリ観測とPSWBの汎用計画（仮のモデル名）を検査します。表示される2048は汎用計画の参考値で、実際の /ask の経路ではありません。実チャットの軽量経路の選択・推論・実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
+  ask_check_note: 端末のメモリ観測とPSWBの汎用計画（仮のモデル名）を検査します。表示される2048トークンは汎用計画の参考値で、実際の /ask の経路ではありません。実チャットの軽量経路の選択・推論・実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
   paste: 📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text: テキスト
   placeholder: 質問または判断したい文章
@@ -13851,7 +13854,7 @@ words:
   guess_start: "🎯 台帳の {n} 個から思い浮かべて（{names}）。はい＝`y`・いいえ＝`n`・わからない＝`?`"
   guess_how: 🎯 `y`（はい）・`n`（いいえ）・`?`（わからない）で答えて（やめるなら `/guess stop`）
   guess_name: "候補は **{name}**。思い浮かべたものと同じ？"
-  guess_element: "『**{element}**』？（のこり {left}）"
+  guess_element: "『**{element}**』？（のこり {left} 個）"
   guess_got: "🎯 それは **{name}**！ {n} 問で"
   guess_onto: "🧬 `/onto {name}` で、何が {name} を {name} にしているか"
   guess_unconfirmed: 🫥 台帳の候補を確認できなかった（`/guess` でもう一度）

@@ -106,7 +106,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--window", nargs=3, action="append", default=[],
-                        metavar=("START", "STOP", "HZ_OR_silence"))
+                        metavar=("START", "STOP", "HZ_OR_silence"),
+                        help="start and stop in seconds, then the expected pitch in Hz or silence")
     parser.add_argument("--expect-tracks", choices=("audio", "video", "audio-video"),
                         help="assert track presence without inventing a missing track")
     args = parser.parse_args(argv)

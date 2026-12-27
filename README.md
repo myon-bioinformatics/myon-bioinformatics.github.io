@@ -42,8 +42,8 @@ See [brand assets and concept-review notes](docs/brand-assets.md).
 
 Latest successful render — GitHub Pages のデプロイが成功したときだけ、次の安定 URL に Chromium のスクリーンショットが置き換わります。実行ごとのアーカイブではなく、人間向けの `latest` です。
 
-- [Desktop 1440×900](https://myon-bioinformatics.github.io/evidence/latest/desktop.png)
-- [Mobile 390×844](https://myon-bioinformatics.github.io/evidence/latest/mobile.png)
+- [Desktop 1440×900 px](https://myon-bioinformatics.github.io/evidence/latest/desktop.png)
+- [Mobile 390×844 px](https://myon-bioinformatics.github.io/evidence/latest/mobile.png)
 - [Evidence metadata (SHA / timestamp / viewport)](https://myon-bioinformatics.github.io/evidence/latest/meta.json)
 
 見たい変更が公開されたかを調べるときは、まず上の metadata の SHA を確認します。対象と一致したら、同じ記録の画面サイズを見て画像を開いてください。異なる SHA の画像しかない場合、その変更の表示はまだこの記録からは判断できません。
@@ -219,7 +219,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`docs/site.md` の 🗺️ Page の `view`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
 
-このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
+このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 px の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
 
 他の公開リポジトリの利用ガイドからは、🏠 ポートフォリオとしてこのサイトへ戻るリンクが置かれているものがあります。ガイド側の `docs/guide.page.toon` や favicon 一式は各リポジトリが持っており、このリポジトリがそれらを配布しているわけではありません。
 
@@ -339,7 +339,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 📱🧰📚 Home-screen shortcuts, the tool pages and the project pages with their recorded runs, in Chromium (recorded before the 🤖 stubs were removed):
 
-![Portfolio home-screen manifest and icons, tile labels, start_url, the HTML import page, the demos and every project page with its recorded run, in Chromium at 392×840](docs/evidence/home-screen.gif)
+![Portfolio home-screen manifest and icons, tile labels, start_url, the HTML import page, the demos and every project page with its recorded run, in Chromium at 392×840 px](docs/evidence/home-screen.gif)
 
 🗓️ 2026-11-13 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k home_screen` writes `test-results/home-screen/home-screen-shortcut-<UTC>.gif` and CI on `main` commits the newest one to `docs/evidence/home-screen.gif`.
 
@@ -365,10 +365,10 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 'Links', 'links': [{'label': '🐙 GitHub', 'href': 'https://github.com/myon-bioinformatics'}]}})
 ```
 
-![Tools の共通ヘッダー：☰（このページと見出し）で ☆ を付け、⭐ に並び、🌐 を English にして次の道具へ移っても両方が引き継がれ、⭐ から見出しへ戻る（Chromium 560×480）](docs/evidence/tools-chrome.gif)
+![Tools の共通ヘッダー：☰（このページと見出し）で ☆ を付け、⭐ に並び、🌐 を English にして次の道具へ移っても両方が引き継がれ、⭐ から見出しへ戻る（Chromium 560×480 px）](docs/evidence/tools-chrome.gif)
 
 🗓️ 2026-11-27 · `python tests/world_browser.py ToolChromeTests` writes `test-results/tools-chrome/tools-chrome-star-and-language-<UTC>.gif`, and CI on `main` commits the newest one to `docs/evidence/tools-chrome.gif`.
-![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 4次元ポケットシミュレーション、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480、ワールドを1項目に集約する前の記録）](docs/evidence/door-to-door.gif)
+![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 4次元ポケットシミュレーション、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480 px、ワールドを1項目に集約する前の記録）](docs/evidence/door-to-door.gif)
 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
 部品は PySaiyanWeBoo（`component_parts('chrome' | 'door' | 'gaze-avatar')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
@@ -378,7 +378,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 🎥 🧰 Tools の棚のゲーム機（🎮）の画面には、その道具の動く見本（GIF）が映ります。ゲーム機を押すと、その道具が開きます。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。🪐 仮想・拡張エリアはトップのゲーム機と 🚪 の各1項目だけです。「開く」で最初の空間（村）へ入り、内部の 🛗 で場所を選びます。見本の撮影先は `scripts/world_shell.py` の `SPACES` と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）から取得し、🌐 の訳語（`WORLD_TEXT`）も再利用します。空間や階を足してもトップの項目数は増えず、内部の選択肢と見本のコマが増えます。最初に選択を求めるページは、道具の `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。
 - 📊 別の `.md` を載せるときは `docs/site.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。
 
-📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）で、公開（Pages の build）が `--record-samples` で撮るたびに、その `media/pages/tools/worlds.gif` を CI が `docs/evidence/tools-sample-worlds.gif` にコミットします。
+📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 px を 240×456 px に）で、公開（Pages の build）が `--record-samples` で撮るたびに、その `media/pages/tools/worlds.gif` を CI が `docs/evidence/tools-sample-worlds.gif` にコミットします。
 
 ![🪐 仮想・拡張エリアの動く見本: ワールドの空間と 📷 実空間×仮想を 1 コマずつ](docs/evidence/tools-sample-worlds.gif)
 
@@ -416,7 +416,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - ⏳ 準備中かどうかは見て分かります。💬 のボタンには、ステータス行の先頭の印（💤 → ⏳ → ✅、失敗は ⚠️）がそのまま付くので、閉じたままでも分かります。ステータス行の下にはゲージが出ます。🐍 の起動中は量の分からない「動いている」だけの棒、🤖 モデルの読み込み中は読み込んだ量の棒です（作り物のパーセントは出しません）。印とゲージは PySaiyanWeBoo のチャット部品のものです。
 - 💬 会話は、そのページを開いている間だけ使います。再読み込み後の復元や履歴の書き出しは行いません。以前にブラウザへ保存した履歴は読み込まず、削除や移行もしません。
 
-![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
+![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480 px、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
 
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
@@ -461,7 +461,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 村人に接触するとその場で定型台詞が出ます。道具屋ではサツマイモの贈り先を尋ねられます。村人やドラゴンの「もっと話す」から自由文を送るときだけ、横断チャットと共通のwllamaで端末内生成を使います。質問に含まれる名前・別名から、ワールドの知識グラフを最大2段、5関係までたどり、会話欄の「GitHubの根拠」に該当する実装を表示します。公開時に固定済みのONTO語彙検査とOnTautoLogyの探索を使うため、質問ごとのGitHub API呼び出しはありません。
 
-ドラゴンの原画は画像編集のドット絵で作成した20×15の `ironmate-pixel-grid/1` で、原本は TOON（`scripts/london-dragon.toon`）です。「原画JSONを保存」は同じ原画を JSON で渡し、編集ツールに読み込めます。地図と詳細欄の画像はビルド時に同じ原画から生成されます。看板に現れたドラゴンを詳細欄でタップするとなでられます。体色と背景の塗りつぶしは同じ欄で変更・リセットできます。色を変えた状態は両形式ともv3で保存します。元の色では、消火位置またはドラゴン経験値があると両形式ともv2で保存し、そのほかは従来のv1で保存します。v1を読み込むと火とドラゴン経験値は初期状態に戻ります。どちらも手動保存です。読み込みに成功すると現在の冒険と村のバッグを置き換えます。お気に入りや表示設定は端末ごとに保持します。
+ドラゴンの原画は画像編集のドット絵で作成した20×15ドットの `ironmate-pixel-grid/1` で、原本は TOON（`scripts/london-dragon.toon`）です。「原画JSONを保存」は同じ原画を JSON で渡し、編集ツールに読み込めます。地図と詳細欄の画像はビルド時に同じ原画から生成されます。看板に現れたドラゴンを詳細欄でタップするとなでられます。体色と背景の塗りつぶしは同じ欄で変更・リセットできます。色を変えた状態は両形式ともv3で保存します。元の色では、消火位置またはドラゴン経験値があると両形式ともv2で保存し、そのほかは従来のv1で保存します。v1を読み込むと火とドラゴン経験値は初期状態に戻ります。どちらも手動保存です。読み込みに成功すると現在の冒険と村のバッグを置き換えます。お気に入りや表示設定は端末ごとに保持します。
 
 
 ```sh
@@ -478,7 +478,7 @@ uv run --locked --only-group browser python tests/world_browser.py -v           
 
 🧰 Tools → **📍 地図・座標生成工房** (`tools/#maps`) では既知の2地点を手で選び、北が上の直線見取図・距離・方角を表示します。原稿の代表地点とパラレル東京の駅から直線周辺の目印を最大3件表示し、選んだ既知地点から終点の方角と左右のずれを確かめられます。直線参考図であり道路経路・現位置取得・位置共有はありません。従来の地図URL、端末内ピン保存、共有は任意の折りたたみで保持します。
 
-![📍 地図ツール: 神田を選んで 350 m の範囲を作り、📌 ピン留めは読み直しても残り、🗼 パラレル東京の対応地点と行き来する（Chromium 392×872）](docs/evidence/maps.gif)
+![📍 地図ツール: 神田を選んで 350 m の範囲を作り、📌 ピン留めは読み直しても残り、🗼 パラレル東京の対応地点と行き来する（Chromium 392×872 px）](docs/evidence/maps.gif)
 
 パラレル都市 (`tools/#tokyo`) 内の東京21地点と相互に移動できます。画面・ピン留め・共有・地点リストは固定済みPSWBの座標部品（`coordinates_html(spec)`）で、このリポジトリが渡すのは東京の地点と日本語の言葉だけです（`scripts/map_tool.py` の `map_spec`）。ミニチュアは `scripts/world.py` から再利用します。東京の座標はミニチュア用の概略値で、施設の正確な入口を保証するものではありません。URLだけを作るため地図APIキーは不要です。
 
@@ -582,7 +582,8 @@ For a Motion `.toon` plan, put an existing Ironmate checkout on `PYTHONPATH`
 (or install Ironmate in the calling environment). Ironmate only decodes the
 editable structure; the browser records through the same controls as the site.
 An FCPXML tree is not a Motion edit plan. `--visual FILE` may be repeated for
-image assets and `--chromium PATH` selects an existing executable.
+image assets and `--chromium PATH` selects an existing executable. The number after
+`--effect FILE` is that sound's start time in seconds.
 
 For an audio acceptance check, run the optional probe with an existing
 SciSeqInfSuites checkout on `PYTHONPATH` and FFmpeg/ffprobe on `PATH`:
@@ -591,6 +592,8 @@ SciSeqInfSuites checkout on `PYTHONPATH` and FFmpeg/ffprobe on `PATH`:
 PYTHONPATH=/path/to/SciSeqInfSuites python -m scripts.motion_wave_check motion.webm \
   --window 0.2 0.6 silence --window 1.0 1.55 440 --window 2.1 2.7 silence
 ```
+
+Each `--window` takes a start and a stop in seconds, then the expected pitch in Hz or `silence`.
 
 The same probe accepts an audio-only file or a video without audio. It identifies
 actual audio/video streams and their packet timestamps rather than trusting the

@@ -1,6 +1,6 @@
 # Skills バーの決め方
 
-ポートフォリオ先頭の Skills は `docs/site.md` の 🧑‍💻 Profile の TOON 表が正本です（`profile.json` はそこから生成）。バーの幅は `level`（0–100）で、合計 100% の円グラフではありません。
+ポートフォリオ先頭の Skills は `docs/site.md` の 🧑‍💻 Profile の TOON 表が正本です（`profile.json` はそこから生成）。バーの幅は `level`（0–100 %）で、合計 100% の円グラフではありません。
 
 Domain と Tools & Infra は自己評価です（経験に基づく）。Languages だけ、公開リポジトリの実データで現行の比重を整えます。
 

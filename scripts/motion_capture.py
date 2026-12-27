@@ -88,7 +88,7 @@ def main(argv=None):
     parser.add_argument("--visual", type=Path, action="append", default=[])
     parser.add_argument("--effect", nargs=2, action="append", default=[], metavar=("FILE", "START_SECONDS"))
     parser.add_argument("--chromium", help="existing Chromium executable")
-    parser.add_argument("--width", type=int, choices=(320, 1280), default=1280)
+    parser.add_argument("--width", type=int, choices=(320, 1280), default=1280, help="viewport width in px")
     parser.add_argument("--timeout", type=int, default=90, help="seconds per browser operation (3–300)")
     args = parser.parse_args(argv)
     try:

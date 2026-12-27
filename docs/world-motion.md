@@ -12,8 +12,9 @@ walks in straight lines at constant speed, rests for seeded random 1–4 second
 intervals, and walks back to its initial position before the cycle repeats.
 The cycle is continuous, with no endpoint teleport. Bounds: 16 actors per floor,
 eight floors; the direct `villager_path` helper accepts 1–64 stops, map dimensions
-64–4096, finite speeds 1–480, bounded seed and margin. Keyframe timestamps retain
-precision so rounding does not change segment speed.
+64–4096 map units, finite speeds 1–480 map units per second, bounded seed and
+margin. Keyframe timestamps retain precision so rounding does not change segment
+speed.
 
 `world_walk` builds a bounded segment and `world_motion_sample` computes position
 at injected elapsed seconds. They are the Python oracle for the emitted browser
@@ -54,7 +55,7 @@ deadline. `board_clock(now, offset_minutes)` accepts Unix **seconds** plus an
 explicit fixed UTC offset in minutes (−840…840), independent of the Python host
 timezone. It returns the clock label and fractional minutes since midnight.
 `minutes_until(now, at)` accepts those fractional minutes and the integer target
-minute. It computes `ceil((at - now) % 1440)` and returns 0…1440:
+minute. It computes `ceil((at - now) % 1440)` and returns 0…1440 minutes:
 
 - 10:29:59 → 10:30 is “あと1分”.
 - Exactly 10:30:00 → 10:30 is “いま”.

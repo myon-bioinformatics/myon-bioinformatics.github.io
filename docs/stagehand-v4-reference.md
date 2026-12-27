@@ -56,7 +56,7 @@ Other repositories should copy only the lane that matches their existing toolcha
 In addition to the dual-SDK Stagehand surface checks, this repository captures
 deterministic browser screenshots with Playwright/Chromium.
 
-Current baseline viewports:
+Current baseline viewports (width×height in CSS pixels):
 
 - `desktop-1440x900`
 - `mobile-390x844`

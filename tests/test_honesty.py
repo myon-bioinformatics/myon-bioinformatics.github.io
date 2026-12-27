@@ -98,9 +98,9 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     both = write(report, gains, ['bar'], {'all': 1, 'manuscript': 1}, context=[('app', '印')])
     assert '  - `app`: 印。\n- 手引きの見本のうち、単体では描けなかった種類: `bar`。\n' in both and 'どれも単体で' not in both
     assert text.count('```toon') == text.count('\n```\n') and text.endswith('\n')
-    assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 |\n' in text and '見本以外' not in text          # ✍️ asked for only with ``used``
+    assert '| 種類 | 見本（個） | 原稿（字） | 出力（字） | 倍率（倍） |\n' in text and '見本以外' not in text          # ✍️ asked for only with ``used``
     counted = write(report, gains, [], {'all': 1, 'manuscript': 1}, used={'hints': 18})
-    assert '| 種類 | 見本 | 原稿 | 出力 | 倍率 | 見本以外 |\n| --- | ---: | ---: | ---: | ---: | ---: |\n' in counted
+    assert '| 種類 | 見本（個） | 原稿（字） | 出力（字） | 倍率（倍） | 見本以外（回） |\n| --- | ---: | ---: | ---: | ---: | ---: |\n' in counted
     assert '| `hints` | 1 | 100 | 150 | 1.5 | 18 |' in counted and '| `bar` | 1 | 10 | 1,000 | 100.0 | 0 |' in counted
     assert '## 🪞 サブページ' not in text and '## 📐 縦の長さ' not in text          # 🪞 asked for only with ``views``
     views = [{**honesty.stretch(GOOD), 'id': 'short', 'title': '短い画面'},
