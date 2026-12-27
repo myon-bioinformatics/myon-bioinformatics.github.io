@@ -1670,7 +1670,7 @@ const python = async (name, args = [], kwargs) => {
   return room.call(name, args, kwargs);
 };
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
-const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
+const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean: half the context, compact prompts and no tool schemas
 let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
 const lightweight = () => {
  if (!liteUrl) throw new Error("🧠 メモリ未観測: 軽量モデルが指定されていません");
@@ -1809,22 +1809,22 @@ async function ask(text,reply){
   return askLite(text,question,reply);
  }
  if(!plan.model){reply.text(words.script_ask_unavailable + words.script_ask_fallback + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : "") + (unknownMemory() ? words.script_lite_hint : ""));return;}
- // Full /ask needs ~1349 tokens. A lean plan that kept the full weights at half context (1024) cannot hold that prompt.
- if (plan.n_ctx < 2048) {reply.text(words.script_ask_context + words.script_ask_fallback);return;}
+ // A memory estimate is a load plan, not a reason to reject a short question.
+ const compact = plan.n_ctx < 2048;
  if (liteWarmReady) await releaseLiteSlot();
- const nli = useNli && question ? await judgeAsk(text,reply) : {};
- const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
- const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{
+ const nli = !compact && useNli && question ? await judgeAsk(text,reply) : {};
+ const messages=JSON.parse(await python("ask_messages",[text],{place:place(),compact,...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const tools=compact ? null : {list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{
    reply.text(`🔧 /${name} …`);status({request:"script_tool_running",model:"",gauge:undefined});
    try {return JSON.parse(await python("ask_call",[name,args]));}
    finally {status({request:"script_generation_running"});}
  }};
  status({request:"script_generation_running"});
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
-   if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
+   if(gauge||said.model)status({model:gauge?s:"",gauge})},compact ? 128 : 256,tools).finally(()=>{if(said.model)status({model:""})});
  status({request:"script_answer_running"});
  return python("ask_html",[output,tokens,seconds],
-     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped});
+     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped,compact});
 }
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), 🗒️'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)

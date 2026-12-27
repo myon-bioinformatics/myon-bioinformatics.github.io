@@ -3168,6 +3168,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     (390, 'known', False, 'github-like'), (390, 'known', False, 'modern'),
     (1280, 'known', False, 'github-like'), (1280, 'known', False, 'modern'),
     (390, 'unknown', False, 'github-like'), (390, 'low', False, 'github-like'), (390, 'unknown', True, 'github-like'),
+    (390, 'lean', False, 'github-like'), (390, 'lean', False, 'modern'),
 ])
 def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm, theme):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
@@ -3192,10 +3193,10 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
       },
         ask_nli_hypotheses(text){const question = text.replace(/^\\/ask(?:\\s+--(?:no-)?nli)?\\s*/, "");
           return JSON.stringify({question, hypotheses: text.includes("keyword hit") || !text.includes("candidate") && !text.includes("judge fails") ? {} : {none: "No tool is required"}})},
-        ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
-          return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
+        ask_messages: {callKwargs(text, {nli_scores,lite,compact}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9; research=text.includes("fixture citation");
+          return lite || compact ? JSON.stringify([{role:"user",content:compact?text:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return research ? __RESEARCH_HTML__ : '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite,compact}){return research ? __RESEARCH_HTML__ : '<p>'+(compact?'Compact answered':lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });""".replace("__RESEARCH_HTML__", json.dumps(research_html))
     engine = """export class Wllama {
@@ -3203,7 +3204,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         const lite = url.includes("Qwen2.5-0.5B-Instruct-GGUF");
         this.kind = lite ? "lite" : "normal";
         (window.modelEvents ??= []).push("load:"+this.kind);
-        if (lite) (window.liteContexts ??= []).push(n_ctx);
+        if (lite) (window.liteContexts ??= []).push(n_ctx); else (window.normalContexts ??= []).push(n_ctx);
         if (!lite && (window.modelLoads = (window.modelLoads ?? 0) + 1) === 1 && !window.allowNormal) {
           progressCallback({loaded:1,total:1});
           await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -3211,7 +3212,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
         await (await fetch(url)).arrayBuffer();
       }
       async exit(){window.modelExits=(window.modelExits ?? 0)+1;(window.modelEvents ??= []).push("exit:"+this.kind);}
-      async createChatCompletion({onData,max_tokens,tools}){if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
+      async createChatCompletion({onData,max_tokens,tools,messages}){if(this.kind === "normal"){window.normalOutputLimit=max_tokens;window.normalTools=!!tools;window.normalMessages=messages}if(this.kind === "lite"){window.liteOutputLimit=max_tokens;window.liteTools=!!tools;
         if(window.failLite) throw new Error("lite generation failed");}
         if (window.holdLite) await new Promise(resolve=>{window.releaseLite=resolve});
         if (window.holdResearch && this.kind === "normal" && onData)
@@ -3227,7 +3228,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
-                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5"}[memory]
+                gb = {"known": "4" if width == 390 else "8", "unknown": "undefined", "low": "0.5", "lean": "2"}[memory]
                 heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
@@ -3301,6 +3302,17 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory, dual_warm
                         sync_api.expect(box).to_have_value("未送信の見本")
                         assert models == model_runtime == judges == []
                     box.fill("")
+                if memory == "lean":
+                    page.evaluate("window.allowNormal=true")
+                    question = "/ask ジュールのSI基本単位は？"
+                    box.fill(question); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Compact answered", exact=True)).to_be_visible(timeout=20000)
+                    assert page.evaluate("window.normalContexts") == [1024]
+                    assert page.evaluate("window.normalOutputLimit") == 128
+                    assert not page.evaluate("window.normalTools")
+                    assert page.evaluate("window.normalMessages[0].content") == question
+                    assert models == [CHAT.RUNTIME['model']] and lite_models == judges == []
+                    return
                 if memory != "known":
                     pair = '/ask 前提: 空は青い\n命題: 青い'
                     if memory == "unknown":
@@ -4775,11 +4787,14 @@ def test_chat_manuscript_says_what_the_code_does():
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('const plan = generateAnswer.plan()') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
     assert script.index('if(!plan.model)') < script.index('await judgeAsk(text,reply)')
-    assert 'plan.n_ctx < 2048' in script
+    assert 'const compact = plan.n_ctx < 2048' in script
+    assert 'const tools=compact ? null' in script
+    assert 'compact ? 128 : 256' in script
     assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('guide', 'here'))
     assert '/find' not in CHAT.WORDS['script_ask_unavailable']
     assert '/find' in CHAT.WORDS['script_ask_fallback'] and 'https://github.com/myon-bioinformatics' in CHAT.WORDS['script_ask_fallback']
-    assert '1349' in CHAT.WORDS['script_ask_context']
+    assert '短縮文脈' in CHAT.WORDS['ask_compact_note']
+    assert 'script_ask_context' not in script
     assert '軽量モデルが指定されていない' in CHAT.WORDS['script_ask_no_lite']
     assert 'words.script_ask_fallback' in script and 'words.script_ask_no_lite' in script
     assert 'liteMissing(error) || (!liteUrl && unknownMemory())' not in script
@@ -7372,3 +7387,23 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
         'markdown.py': '4', 'mine.py': '5', 'vendor/copy.py': {'same': 'ironlib/json_structure.py'}}
     assert list(rich.room_bundles({'makimono_pyodide.py': '1'}, 'tools/mine/python.json')) == ['tools/python/room.json']   # nothing of its own left
     assert json.loads(rich.room_files(split)['tools/python/toon.json']) == split['tools/python/toon.json']
+
+
+
+def test_ask_compact_uses_short_context_without_changing_the_question():
+    from unittest.mock import patch
+    question = "ジュールのSI基本単位は？"
+    found = {"repos": ["不要な巨大要約" * 100], "concepts": ["J = kg m² s⁻²"],
+             "files": ["repo/units.py"], "names": ["not-needed"] * 100}
+    with patch.object(CHAT, "grounding", return_value=found), patch.dict(CHAT._STATE, {"route": {"offered": ["find"]}, "calls": [{"ok": True, "call": "find"}]}):
+        messages = json.loads(CHAT.ask_messages("/ask " + question, compact=True))
+        assert messages[-1] == {"role": "user", "content": question}
+        assert "J = kg m² s⁻²" in messages[0]["content"]
+        assert "不要な巨大要約" not in messages[0]["content"] and "not-needed" not in messages[0]["content"]
+        assert len("".join(m["content"] for m in messages).encode("utf-8")) <= 640
+        assert CHAT._STATE["route"] is None and CHAT._STATE["calls"] == []
+        receipt = CHAT.ask_html("答え", 3, 1, compact=True)
+        assert CHAT.WORDS["ask_compact_note"] in receipt and CHAT.RUNTIME["model"].rsplit("/", 1)[-1] in receipt
+        assert CHAT.RUNTIME["lite"].rsplit("/", 1)[-1] not in receipt
+        longer = "長い質問" * 300
+        assert json.loads(CHAT.ask_messages("/ask " + longer, compact=True))[-1]["content"] == longer
