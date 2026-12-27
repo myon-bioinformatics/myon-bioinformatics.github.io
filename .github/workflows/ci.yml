@@ -291,12 +291,12 @@ jobs:
             fluidlib/__init__.py
             fluidlib/spring_launch_verlet.py
       - name: Checkout current Ironmate Office inputs
-        if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
+        if: matrix.lane == 'levels' && (needs.changes.outputs.studio == 'true' || needs.changes.outputs.front == 'true')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
           ref: main
-          path: .test-deps/ironmate-studio
+          path: .test-deps/Ironmate
           persist-credentials: false
       # 🤖 /ask's 1.2 MB stand-in model (scripts/ci_checks.py STORIES, one fixed revision) comes from the Actions cache, keyed by that
       # address: the chat check reads it through CHAT_MIRROR instead of fetching Hugging Face from a route, which timed out four
