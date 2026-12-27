@@ -2245,12 +2245,36 @@ def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromiu
         comparison.locator("> summary").click()
         assert comparison.locator("svg").count() >= 6
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        play.click()
+        # Warm both routes first: a joined-view switch may emit only ui-chrome-view.
+        # Hold a native mid-clip sample at 1% speed so natural completion cannot
+        # satisfy the navigation-pause assertion.
+        demo.locator("[data-rotor-file]").set_input_files({"name":"sample.png","mimeType":"image/png","buffer":png})
+        expect(demo.locator("[data-rotor-image]")).to_be_visible()
+        image_url = demo.locator("[data-rotor-image]").get_attribute("src")
         page.evaluate("location.hash='home'")
         page.wait_for_function("uiViews.current === 'home'")
         page.evaluate("location.hash='rotation-studio'")
         expect(demo).to_be_visible()
+        play.click()
+        art.evaluate("""a=>{
+            const native=a.getAnimations()[0];window.__rotorReplay=native;
+            native.playbackRate=0.01;native.currentTime=1000;
+        }""")
+        assert page.evaluate("window.__rotorReplay.playState") == "running"
+        page.evaluate("location.hash='home'")
+        page.wait_for_function("uiViews.current === 'home'")
+        page.wait_for_function("window.__rotorReplay.playState === 'paused'")
+        assert page.evaluate("window.__rotorReplay.currentTime") == 1000
+        page.evaluate("location.hash='rotation-studio'")
+        expect(demo).to_be_visible()
         expect(play).to_have_attribute("aria-pressed", "false")
+        expect(demo).to_have_attribute("data-rotor-sample", "20")
+        expect(demo.locator("[data-rotor-shape]")).to_have_value("custom")
+        expect(demo.locator("[data-rotor-image]")).to_have_attribute("src",image_url)
+        assert art.evaluate("a=>a.getAnimations()[0] === window.__rotorReplay")
+        play.click()
+        assert page.evaluate("window.__rotorReplay.playState") == "running"
+        play.click()
         assert not errors, errors
 
 

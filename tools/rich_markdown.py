@@ -247,7 +247,9 @@ def notation_css(fragment, markdown, typed=False):
         start = FOOTNOTE_RULE.search(footnotes)
         css += (footnotes[start.start():] if start else "") + FOOTNOTE_THEME_CSS
     if typed or SPAN_MARK in fragment:
-        css += markdown.span_stylesheet() + UNIT_SI_SWITCH_CSS
+        css += markdown.span_stylesheet()
+    if typed or 'class="md-unit-si"' in fragment:
+        css += UNIT_SI_SWITCH_CSS
     if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
     if typed or 'class="reviewed-equation"' in fragment:
