@@ -1688,10 +1688,44 @@ def test_virtual_toys_group_uses_existing_quiz_and_preserves_old_routes(staged_c
         group.locator('[data-ui-nav="pixel-toy"]').click()
         view = page.locator('#pixel-toy')
         expect(view).to_have_attribute("data-ui-view-ran", "", timeout=30000)
-        expect(view.locator("[data-quiz-mounted]")).to_have_count(4)
+        random_puzzle = view.locator("#pixel-toy-random")
+        expect(random_puzzle).to_have_attribute("data-random-mounted", "", timeout=30000)
+        expect(view.locator("[data-quiz-mounted]")).to_have_count(5)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         external = []
         page.on("request", lambda request: external.append(request.url) if not request.url.startswith(origin + "/") else None)
+
+        # The random drawing is stable during play and retry. Infer the answer
+        # independently from the rendered rectangles, not data-quiz-answer.
+        def visible_shape(svg):
+            return svg.evaluate("""el => [...el.querySelectorAll("rect")].map(r=>[r.getAttribute("x"),r.getAttribute("y")].join(":")).sort().join(",")""")
+
+        def drawn_puzzle():
+            target = visible_shape(random_puzzle.locator("[data-random-target] svg"))
+            choices = [visible_shape(random_puzzle.locator(f'svg[data-pixel-toy-choice="{letter}"]')) for letter in "ABC"]
+            assert len(set(choices)) == 3 and choices.count(target) == 1
+            return target, choices
+
+        first_target, first_choices = drawn_puzzle()
+        answer = first_choices.index(first_target)
+        quiz = random_puzzle.locator("[data-ui-quiz]")
+        card = quiz.locator(".ui-quiz-card")
+        wrong = (answer + 1) % 3
+        card.locator(f'svg[data-pixel-toy-choice="{chr(65 + wrong)}"]').click()
+        card.locator("[data-quiz-submit]").click()
+        expect(card).to_have_attribute("data-quiz-state", "wrong")
+        card.locator("[data-quiz-submit]").click()
+        quiz.locator("[data-quiz-retry]").click()
+        assert drawn_puzzle() == (first_target, first_choices)
+        card.locator(f'svg[data-pixel-toy-choice="{chr(65 + answer)}"]').click()
+        card.locator("[data-quiz-submit]").click()
+        expect(card).to_have_attribute("data-quiz-state", "correct")
+        random_puzzle.locator("[data-random-new]").click()
+        new_target, new_choices = drawn_puzzle()
+        assert new_target != first_target
+        expect(card.locator("input:checked")).to_have_count(0)
+        expect(card.locator("[data-quiz-feedback]")).to_be_hidden()
+
         for key, answer in (("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)):
             puzzle = view.locator(f"#pixel-toy-{key}")
             expect(puzzle.locator("svg[data-pixel-toy-choice]")).to_have_count(3)
@@ -1717,6 +1751,9 @@ def test_virtual_toys_group_uses_existing_quiz_and_preserves_old_routes(staged_c
         expect(page.locator("#tetris-board-demo")).to_be_visible()
         group.locator('[data-ui-nav="etch-sketch"]').click()
         expect(page.locator("#etch-sketch-demo")).to_be_visible()
+        group.locator('[data-ui-nav="pixel-toy"]').click()
+        expect(random_puzzle).to_be_visible()
+        assert drawn_puzzle() == (new_target, new_choices)
         assert not errors, errors
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")

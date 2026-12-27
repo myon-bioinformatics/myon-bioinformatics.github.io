@@ -214,10 +214,10 @@ tools[21]{id,in,title,text,text_en,from}:
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
-  virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・かたち合わせを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
+  virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  pixel-toy,virtual-toys,🧩 かたち合わせ,ドット絵の色・形・模様を見比べて同じものを探す。,"Match the shapes, palettes and patterns in pixel pictures.",PySaiyanWeBoo
+  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,"Match a fresh random shape or a pattern from pixel pictures.",PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[21]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -239,7 +239,7 @@ names[21]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   tetris-board,Tetris-style board,Plateau façon Tetris,Tablero tipo Tetris,Tabuleiro tipo Tetris,لوحة شبيهة بتتريس,俄罗斯方块式棋盘,Поле в духе тетриса,Papan ala Tetris,Tetris-artiges Feld,Ubao kama Tetris
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
-  pixel-toy,Shape matching,Jeu des formes,Emparejar formas,Combinar formas,مطابقة الأشكال,形状配对,Сопоставление фигур,Mencocokkan bentuk,Formen zuordnen,Kulinganisha maumbo
+  pixel-toy,Virtual puzzle,Puzzle virtuel,Puzle virtual,Quebra-cabeça virtual,لغز افتراضي,虚拟拼图,Виртуальная головоломка,Teka-teki virtual,Virtuelles Puzzle,Fumbo pepe
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
 words[4]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -7773,15 +7773,31 @@ hints[3]{target,title,text}:
 
 ---
 
-# 🧩 かたち合わせ
+# 🧩 バーチャルパズル
 
-カードの絵を見比べ、同じ形・色合い・模様・絵を探す小さなバーチャル玩具。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
+一期一会の形を端末内で作るパズル。最初に開いたときと「新しい問題」で、つながったドットの形をランダムに作る。お手本と同じ向き・同じ形のカードを探す。画素数は同じである。新しい問題は直前とは別の形になるが、過去や別の端末を含めてすべて異なることは保証しない。この遊びの形・乱数・履歴は保存しない。
+
+カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
 
 絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` と `pixel_grid_svg()` で生成し、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
 
 ```toon
 app: pixel-toy
 words:
+  random_title: 一期一会のかたち
+  random_new: 🆕 新しい問題
+  random_ready: お手本と同じ向き・形を選んでね。
+  random_loading: 形を作っています。
+  random_error: 形を作れませんでした。再度開いてください。
+  random_noscript: ランダム問題には JavaScript が必要です。下の固定問題は原本を読めます。
+  random_question: お手本と同じ向き・形はどれ？
+  random_hint: ドットの数はすべて同じ。つながり方を見てね。
+  random_explain: お手本とカードの向き、塗られたセルの位置が一致する。
+  random_correct: "正解:"
+  random_row: 行
+  random_card_a: かたち A
+  random_card_b: かたち B
+  random_card_c: かたち C
   target: お手本
   answer: どのカードかな？
   explain_shape: 色や模様が異なっても、塗られたセルの位置が一致する。
@@ -7830,7 +7846,7 @@ choices[12]{puzzle,mask,palette,effect}:
 
 ## ❓ 使い方
 
-お手本の絵の横や下に並ぶ A・B・C の絵に触れて一つ選び「結果」を押す。答えが違っていても、ヒントや解説を見て「もう一度」遊べる。見分けるときの着眼点は問題によって違うため、カードに添えた形と色合いと模様の言葉も使える。
+最初はその場で作った形を見比べる。「新しい問題」で別の形に進む。お手本の絵の横や下に並ぶ A・B・C の絵に触れて一つ選び「結果」を押す。答えが違っていても、ヒントや解説を見て「もう一度」遊べる。見分けるときの着眼点は問題によって違うため、カードに添えた形と色合いと模様の言葉も使える。
 
 ## 💡 ヒント
 

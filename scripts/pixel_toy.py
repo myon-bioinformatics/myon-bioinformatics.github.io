@@ -5,6 +5,7 @@ The only local logic is choosing the unique matching answer from provider data;
 the browser's grading, feedback and retry remain PSWB's existing quiz.
 """
 import html
+from pathlib import Path
 
 from pswlib import pixel_grid
 
@@ -26,6 +27,8 @@ CSS = """
 #pixel-toy-panel svg {display:block;max-width:100%;height:auto;margin-inline:auto}
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
 #pixel-toy-panel .pixel-toy-target {margin-block:8px}
+#pixel-toy-random [data-quiz-controls] {gap:4px}
+#pixel-toy-random [data-quiz-controls] p {margin-block:0}
 """
 
 
@@ -102,13 +105,48 @@ def _picture_choices(quiz, record):
     return quiz
 
 
+def _random_panel(ui, words):
+    # A canonical quiz remains inert until the browser has generated the
+    # first problem. Each new problem clones it, then PSWB binds the session.
+    spec = dict(id="pixel-toy-random", title=words["answer"], questions=[dict(
+        kind="choice", question=words["random_question"], answer=0,
+        choices=[words[f"random_card_{letter}"] for letter in "abc"],
+        explain=words["random_explain"], hint=words["random_hint"])])
+    return (f'<section class="ui-card" id="pixel-toy-random"><h2>{html.escape(words["random_title"])}</h2>'
+            f'<button type="button" class="ui-button" data-random-new disabled>{html.escape(words["random_new"])}</button>'
+            f'<p data-random-status role="status">{html.escape(words["random_loading"])}</p>'
+            f'<figure class="pixel-toy-target"><div data-random-target role="img" aria-label="{html.escape(words["target"], quote=True)}"></div>'
+            f'<figcaption>{html.escape(words["target"])}</figcaption></figure>'
+            f'<div data-random-quiz></div><template data-random-template>{ui.quiz_html(spec)}</template>'
+            f'<noscript>{html.escape(words["random_noscript"])}</noscript></section>')
+
+
+def _random_script(ui, words):
+    # Only the provider palettes and local module URL travel to the browser.
+    # The freshly generated shape and quiz state live in the current DOM.
+    words = {name: words[f"random_{name}"] for name in ("ready", "error", "correct", "row")} | {"target": words["target"]}
+    palettes = [pixel_grid.PIXEL_GRID_PALETTES[key][1] for key in ("C01", "C02", "C09", "C10")]
+    code = Path(__file__).with_name("pixel_toy_random.mjs").read_text(encoding="utf-8")
+    return code + "\n" + r"""
+{
+  const root = document.getElementById("pixel-toy-random");
+  if (root) {
+    const words = RANDOM_WORDS;
+    import("./vendor/pswb/js/pixel-grid.js").then(pixel => {
+      bindRandomShapeToy(root, {pixel, palettes: RANDOM_PALETTES, bindQuiz, words});
+    }).catch(() => {root.querySelector("[data-random-status]").textContent = words.error;});
+  }
+}
+""".replace("RANDOM_WORDS", ui.script_json(words)).replace("RANDOM_PALETTES", ui.script_json(palettes))
+
+
 def pixel_toy_panel(ui):
     from scripts.cli_support import rich_markdown as rich
 
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
     records = puzzle_records(rich.app_data(manuscript, APP))
-    sections = []
+    sections = [_random_panel(ui, words)]
     component = None
     for record in records:
         key, criterion = record["id"], record["criterion"]
@@ -127,4 +165,4 @@ def pixel_toy_panel(ui):
     assert component is not None
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
     page = ui.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS)
-    return ui.add_part(page, {"css": component["css"], "js": component["js"]})
+    return ui.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})

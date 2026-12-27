@@ -1530,7 +1530,9 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     assert [(r["id"], r["answer"]) for r in records] == [
         ("shape", 1), ("palette", 2), ("pattern", 0), ("picture", 2)]
     panel = shell_panel("pixel-toy")
-    assert panel.count('data-quiz-kind="choice"') == len(records)
+    assert '<template data-random-template>' in panel
+    fixed = re.sub(r"<template data-random-template>.*?</template>", "", panel, flags=re.S)
+    assert fixed.count('data-quiz-kind="choice"') == len(records)
     assert panel.count('data-pixel-toy-choice=') == 3 * len(records)
     for record in records:
         assert f'id="pixel-toy-{record["id"]}"' in panel
@@ -1557,6 +1559,69 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
     for name in ("etch-sketch", "tetris-board", "pixel-toy"):
         assert f'id="{name}" data-ui-view' in shell and shell_panel(name)
         assert not (SITE / f"tools/{name}/index.html").exists()
+
+
+def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
+    """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
+    from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES
+    import pysaiyanweboo as ui
+    source = (ROOT / "scripts/pixel_toy_random.mjs").as_uri()
+    runner = r"""
+import fs from "node:fs";
+const data=JSON.parse(fs.readFileSync(0,"utf8"));
+const pixel=await import("data:text/javascript,"+encodeURIComponent(data.pixel));
+const {makeRandomShapePuzzle}=await import(data.source);
+function lcg(seed){let x=seed;return ()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/2**32)}
+const out=[];
+for(const factory of [()=>()=>0,()=>()=>0.999999,...Array.from({length:32},(_,i)=>()=>lcg(i+1))]){
+ const first=makeRandomShapePuzzle({pixel,palettes:data.palettes,random:factory()});
+ const next=makeRandomShapePuzzle({pixel,palettes:data.palettes,random:factory(),previous:first.key});
+ out.push([first,next]);
+}
+for(const bad of [-1,1,NaN]){
+ let refused=false;
+ try{makeRandomShapePuzzle({pixel,palettes:data.palettes,random:()=>bad})}
+ catch{refused=true}
+ if(!refused)throw Error("bad random draw accepted");
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True,
+                            input=json.dumps(dict(pixel=ui.js_source("pixel-grid.js"), source=source,
+                                                  palettes=[PIXEL_GRID_PALETTES[k][1] for k in ("C01", "C02", "C09", "C10")])),
+                            check=True, timeout=30)
+
+    def shape(grid):
+        actual = pixel_grid_validate(grid)
+        points = {(x, y) for y, row in enumerate(actual["pixels"]) for x, value in enumerate(row) if value}
+        assert 8 <= len(points) <= 14
+        visited, pending = set(), [next(iter(points))]
+        while pending:
+            cell = pending.pop()
+            if cell in visited:
+                continue
+            visited.add(cell)
+            x, y = cell
+            pending += [(a, b) for a, b in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)) if (a, b) in points - visited]
+        assert visited == points
+        lo_x, lo_y = min(x for x, _ in points), min(y for _, y in points)
+        return frozenset((x-lo_x, y-lo_y) for x, y in points)
+
+    pairs = json.loads(result.stdout)
+    assert len(pairs) == 34
+    seen_targets = set()
+    for first, new in pairs:
+        for record in (first, new):
+            target = shape(record["target"])
+            options = [shape(choice) for choice in record["choices"]]
+            assert len(options) == len(set(options)) == 3
+            assert [i for i, option in enumerate(options) if option == target] == [record["answer"]]
+            assert all(len(option) == len(target) for option in options)
+            side = record["target"]["width"]
+            assert 4 <= side <= 10 and all(grid["width"] == grid["height"] == side for grid in (record["target"], *record["choices"]))
+            seen_targets.add(target)
+        assert shape(first["target"]) != shape(new["target"])  # even exactly repeated random draws
+    assert len(seen_targets) > 20
 
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
