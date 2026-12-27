@@ -322,9 +322,11 @@ def table_graph(data, shape=None, *, scope=""):
     shape = data.get("graph") if shape is None else shape
     if (not isinstance(shape, dict) or set(shape) - {"type", "name", "nodes", "edges"} or not (shape.get("type") or shape.get("nodes"))):
         raise ValueError("a table graph's shape takes nodes, edges, and type and name for the definition itself")
-    places, pointers = shape.get("nodes") or [], shape.get("edges") or []
+    places, pointers = shape.get("nodes"), shape.get("edges")
+    places = [] if places is None else places
+    pointers = [] if pointers is None else pointers
     for rows, columns, needed in ((places, "table id type name key relation", {"table", "id"}), (pointers, "table column relation type split", {"column", "relation", "type"})):
-        if any(not isinstance(row, dict) or set(row) - set(columns.split()) or any(not row.get(key) for key in needed) for row in rows):
+        if not isinstance(rows, (list, tuple)) or any(not isinstance(row, dict) or set(row) - set(columns.split()) or any(not row.get(key) for key in needed) for row in rows):
             raise ValueError(f"a row of a table graph's shape takes {columns} and needs {', '.join(sorted(needed))}")
     tables = {row["table"] for row in places} | ({""} if shape.get("type") else set())
     if stray := {row.get("table") or "" for row in pointers} - tables:
@@ -340,9 +342,16 @@ def table_graph(data, shape=None, *, scope=""):
         outer, _, inner = ("", "", table) if table in data else table.rpartition(".")
         found = []
         for holder, _ in ([(data.get(outer), None)] if isinstance(data.get(outer), dict) and outer not in {row["table"] for row in places} else rows_of(outer)):
-            rows = holder.get(inner) or []
+            rows = holder.get(inner)
+            if rows is None:
+                rows = []
             if isinstance(rows, dict):
-                rows = [{"key": key, **(row if isinstance(row, dict) else {"value": row})} for key, row in rows.items()]
+                mapped = []
+                for key, row in rows.items():
+                    if isinstance(row, dict) and "key" in row and _canonical_json(row["key"]) != _canonical_json(key):
+                        raise ValueError(f"{table}: row key contradicts its mapping key")
+                    mapped.append({"key": key, **(row if isinstance(row, dict) else {"value": row})})
+                rows = mapped
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                 raise ValueError(f"{table} is not a table of rows")
             found += [(row, holder) for row in rows]
@@ -369,7 +378,9 @@ def table_graph(data, shape=None, *, scope=""):
                 raise ValueError(f"{identity} is listed twice")
             _add_up(said, node, table)
         if handle is not None:
-            known.setdefault(kind, {})[handle] = identity
+            handles = known.setdefault(kind, {})
+            if handles.setdefault(handle, identity) != identity:
+                raise ValueError(f"{kind} {handle}: ambiguous row id")
         written.append((identity, row, table, pointing))
 
     record, holders, containment, spelled = None, {}, [], {}   # spelled: a key as its first row writes it

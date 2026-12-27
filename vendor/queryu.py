@@ -23,7 +23,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, os, re, runpy, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
+import argparse, asyncio, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, os, re, runpy, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
@@ -466,7 +466,7 @@ def _years(spec: str) -> list[int]:
 
 # どの key が「年・月」かは取得元ごとに違うので、呼び出し側が正規表現（名前付きの year・month）で渡す。
 # 渡さなければ、どのページも未来の月として分けない。
-DEFAULT_FROZEN = Path(__file__).with_name("frozen_seasons.json")
+DEFAULT_FROZEN = Path(__file__).with_name("frozen_seasons.toon")
 
 
 def parse_today(value: str | None) -> dt.date:
@@ -483,10 +483,10 @@ def load_frozen(path: Path) -> set[int]:
     path = Path(path)
     if not path.exists():
         return set()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = read_json_or_toon(path.read_text(encoding="utf-8"))
     seasons = data.get("seasons") if isinstance(data, dict) else None
     if not isinstance(seasons, list):
-        raise ValueError('凍結リストは {"seasons": [年, ...]}（年は 1900〜2100 の整数）')
+        raise ValueError('凍結リストは seasons[N]: 年,...（TOON）か {"seasons": [年, ...]}（JSON）。年は 1900〜2100 の整数')
     validate_frozen(seasons)
     return set(seasons)
 
@@ -502,7 +502,8 @@ def save_frozen(path: Path, seasons: set[int]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"seasons": sorted(seasons)}
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    fmt = "toon" if path.suffix == ".toon" else "json"  # 📜 the bundled list is TOON; a .json path keeps JSON
+    temporary.write_text(dump_json_or_toon(payload, fmt, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
 
 
@@ -750,13 +751,18 @@ def _cccc():
 
 # 📜 TOON: Ironmate's json_structure owns the reader and writer (its pinned codec sits in vendor/toon_format).
 # JSON stays stdlib, so a lone queryu.py still reads and writes JSON; TOON loads Ironmate only when asked.
+def json_structure():
+    """📜 Ironmate's json_structure (parse_toon / dump_toon / parse_json_or_toon) with its pinned codec."""
+    return load_vendored("queryu_json_structure", "vendor/json_structure.py")
+
+
 def read_json_or_toon(text):
     """One hand-fed value, JSON or TOON (Ironmate's parse_json_or_toon decides what is not JSON)."""
     try:
         return json.loads(text)
     except json.JSONDecodeError as error:
         try:
-            structure = load_vendored("queryu_json_structure", "vendor/json_structure.py")
+            structure = json_structure()
         except OSError:
             raise error from None  # a lone queryu.py reads JSON only
         return structure.parse_json_or_toon(text)
@@ -765,7 +771,7 @@ def read_json_or_toon(text):
 def dump_json_or_toon(value, fmt="json", *, indent=None):
     """📤 One value as JSON or 📜 TOON text, without the final newline."""
     if fmt == "toon":
-        return load_vendored("queryu_json_structure", "vendor/json_structure.py").dump_toon(value).removesuffix("\n")
+        return json_structure().dump_toon(value).removesuffix("\n")
     return json.dumps(value, ensure_ascii=False, indent=indent)
 
 
@@ -1420,8 +1426,8 @@ def _blob_main(argv=None):
     ap.add_argument("--cache", type=Path, required=True, help="QueRyu cache directory")
     ap.add_argument("--out", type=Path, required=True, help="output path; must not exist")
     ap.add_argument("--media-type", help="optional declared MIME; otherwise use response header")
-    ap.add_argument("--max-bytes", type=int, default=8*1024*1024)
-    ap.add_argument("--wait", type=wait_seconds, default=3.0)
+    ap.add_argument("--max-bytes", type=int, default=8*1024*1024, help="response size limit in bytes (default: 8 MiB)")
+    ap.add_argument("--wait", type=wait_seconds, default=3.0, help="interval between requests in seconds (default: 3)")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--live", action="store_true", help="conditional HTTP revalidation")
     args = ap.parse_args(argv)
@@ -1490,7 +1496,7 @@ def main(argv=None) -> int:
     ap.add_argument("--month-key", default=None,
                     help="月のページの key。YYYY_MM のような見本（引用符なしで書ける）か、名前付きの year・month を持つ正規表現。"
                          "省略時は未来の月を分けない")
-    ap.add_argument("--frozen", type=Path, default=None, help="手動の凍結リスト JSON。省略時は queryu.py と同じ場所の frozen_seasons.json")
+    ap.add_argument("--frozen", type=Path, default=None, help="📜 手動の凍結リスト（TOON か JSON）。省略時は queryu.py と同じ場所の frozen_seasons.toon")
     ap.add_argument("--freeze", action="append", default=[], type=int, help="この年を凍結リストに足す。--plan では書き出さない")
     ap.add_argument("--plan", action="store_true", help="取得せず、キャッシュ済み・条件付きGET・新規の件数と待ち時間の見積もりを出す")
     args = ap.parse_args(argv)

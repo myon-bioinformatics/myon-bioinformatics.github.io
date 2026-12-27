@@ -25,8 +25,8 @@ under ``icons``: an outline (``svg 24 2563eb M12 2…``: the size of its square 
 box, its colour and SVG path data; ``credits`` says whose shapes they are and
 under which licence), or a small square of dots written on one line as its colours, then
 its rows (``f97316 fde047|...1....|..11....|…``: ``.`` is empty, ``1`` the first
-colour). ``icon`` gives it as a pixel grid (``ironmate-pixel-grid/1``, the dot
-art PySaiyanWeBoo's ``pixel_grid_svg`` draws). Of the signs that share an emoji,
+colour). ``icon`` gives either as data (``PATH`` or ``GRID``); drawing it is
+DRAgoWing's (``icon_svg``). Of the signs that share an emoji,
 the first in the table keeps it (``keeper``): areas are written in priority
 order, the virtual world's first, since it took its emoji first. The others
 show their icon (``keeps_emoji`` says which), and ``confusable`` lists those

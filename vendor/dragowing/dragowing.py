@@ -1232,7 +1232,7 @@ def _losses(coal: list[dict], lng: list[dict]) -> dict:
         data.append({"type": "waterfall", "name": icon, "x": [f"{icon} {n}" for n in ("燃料", *(r["target"] for r in loss), "送電端")],
                      "y": steps, "measure": ["absolute", *["relative"] * len(loss), "total"],
                      "text": [f"{abs(v):.1f}" for v in steps]})
-    return _fig("🪜 燃料 100 から送電端まで（損を順に引く）", data, showlegend=False, yaxis={"title": {"text": "燃料 100 に対する割合"}, "range": [0, 112]},
+    return _fig("🪜 燃料 100% から送電端まで（損を順に引く）", data, showlegend=False, yaxis={"title": {"text": "燃料 100% に対する割合 [%]"}, "range": [0, 112]},
                 xaxis={"tickangle": -30}, margin={"l": 72, "r": 32, "t": 64, "b": 104})
 
 
@@ -1346,8 +1346,8 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
     # records when supplied, and omit that marker when they are absent.
     used = {r["assumption"]: r["x"] for r in get(("E31", "sensitivity"), []) if r.get("use")}
     point = (used["metal-rate"], used["metal-tau"]) if {"metal-rate", "metal-tau"} <= used.keys() else None
-    build = {"energy-coal": lambda: _sankey("🔀 🪨 石炭火力（USC）: 燃料 100 の行き先（1 段目の割合）", get(("E31", "energy:coal"))),
-             "energy-gtcc": lambda: _sankey("🔀 🌀 LNG 複合（GTCC）: 燃料 100 の行き先（1 段目の割合）", get(("E31", "energy:lng"))),
+    build = {"energy-coal": lambda: _sankey("🔀 🪨 石炭火力（USC）: 燃料 100% の行き先（1 段目の割合）", get(("E31", "energy:coal"))),
+             "energy-gtcc": lambda: _sankey("🔀 🌀 LNG 複合（GTCC）: 燃料 100% の行き先（1 段目の割合）", get(("E31", "energy:lng"))),
              "losses": lambda: _losses(get(("E31", "energy:coal")), get(("E31", "energy:lng"))),
              "pinch-tq": lambda: _pinch(get(("E31", "tq"))), "balance-point": lambda: _balance(get(("E32", "balance"))),
              "startup": lambda: _startup(get(("E31", "startup"))), "sensitivity": lambda: _tornado(get(("E31", "sensitivity"))),
