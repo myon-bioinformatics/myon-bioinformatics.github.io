@@ -1,4 +1,4 @@
-"""Host an authored matching toy; PSWB owns both pixel rendering and quiz UI.
+"""Host an authored matching toy; PSWB owns the pixel grids and the quiz UI, DRAgoWing draws a grid as SVG.
 
 The manuscript defines the target/choice tuples, labels and matching criterion.
 The only local logic is choosing the unique matching answer from provider data;
@@ -86,9 +86,15 @@ def puzzle_records(data):
     return records
 
 
+def _svg(grid):
+    """🖼️ DRAgoWing draws the grid (the build's pinned ``dragolib/static_svg.py``), 6 px a cell."""
+    from scripts.cli_support import rich_markdown
+    return rich_markdown._dragowing().static_svg().pixel_grid_svg(grid, 6)
+
+
 def _target_picture(grid, label, caption):
     """Only layout and text surround the provider SVG; no image generator here."""
-    return (f'<figure class="pixel-toy-target"><div aria-hidden="true">{pixel_grid.pixel_grid_svg(grid, 6)}</div>'
+    return (f'<figure class="pixel-toy-target"><div aria-hidden="true">{_svg(grid)}</div>'
             f"<figcaption><strong>{html.escape(caption)}</strong><br>{html.escape(label)}</figcaption></figure>")
 
 
@@ -103,7 +109,7 @@ def _picture_choices(quiz, record):
         marker = f"<span>{letter}. {html.escape(text)}</span>"
         if quiz.count(marker) != 1:
             raise ValueError("PSWB quiz choice label changed")
-        svg = pixel_grid.pixel_grid_svg(grid, 6).replace(
+        svg = _svg(grid).replace(
             "<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{letter}" ', 1)
         quiz = quiz.replace(marker, svg + marker, 1)
     return quiz

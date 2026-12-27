@@ -2729,11 +2729,12 @@ def emoji_sign(name, labels="both", lang="ja"):
 
 
 def emoji_sign_row(name, key, on):
-    """🪧 A header switch for the sign ``name``: its emoji and words, and its own dot art (TaxOntOy's ``icon``, a pixel grid
-    PySaiyanWeBoo draws) when another meaning keeps the emoji (🔥 is the virtual world's fire, so 先に温める shows its flame)."""
+    """🪧 A header switch for the sign ``name``: its emoji and words, and its own picture when another meaning keeps the emoji
+    (🔥 is the virtual world's fire, so 先に温める shows a blue flame): TaxOntOy says the shape (``icon``), DRAgoWing draws it
+    (``icon_svg``) and PySaiyanWeBoo places it."""
     signs, table = _emoji_signs()
     row = {"label": signs.show(name, table, "both"), "key": key, "on": on}
-    return row if signs.keeps_emoji(name, table) else {**row, "icon": signs.icon(name, table)}
+    return row if signs.keeps_emoji(name, table) else {**row, "icon": _dragowing().static_svg().icon_svg(signs.icon(name, table), 24)}
 
 
 def emoji_sign_name(shown, area=None):
