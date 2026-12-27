@@ -2774,7 +2774,10 @@ def test_link_chain_round_trip_in_render_market(page):
     expect(strip.locator("li").last).to_be_in_viewport()
     headers = [f"step {i} · {i * 110} ms" for i in range(len(path))]
     assert strip.locator("li b").all_text_contents() == headers
-    assert strip.locator("li span").all_text_contents() == [
+    # The unit in the header is its own nested span; coordinate values are
+    # the direct children emitted by DRAW. Both contracts remain observable.
+    assert strip.locator("li > b .md-unit").all_text_contents() == ["ms"] * len(path)
+    assert strip.locator("li > span").all_text_contents() == [
         f"#{n}　{x}, {y}" for f in frames for n, (x, y) in enumerate(f["nodes"])]
     caption = page.locator("figcaption").inner_text()
     for width in (24, 80):

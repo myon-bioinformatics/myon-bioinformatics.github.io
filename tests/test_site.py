@@ -259,8 +259,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
     # every rule of every figure's <style> is still in the view's.
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
+    # 🖍️ The document marks the units in what a renderer drew (Markdown's mark_units_in_html), so the drawing is compared without the marks.
     bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
-                               re.sub(r'<style>.*?</style>', '', text, flags=re.S))
+                               re.sub(r'<(span class="md-unit"|tspan font-weight="bold")>(.*?)</(?:span|tspan)>', r'\2',
+                                      re.sub(r'<style>.*?</style>', '', text, flags=re.S)))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
     screen = re.sub(r'<template\b.*?</template>', '', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), flags=re.S)
@@ -470,8 +472,12 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     _room_of(rich, monkeypatch)
     options = rich.notation_options()
     assert set(options) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
-                            'image_figures', 'ruby', 'captions', 'inline_math', 'units'}   # no caption_labels: the provider's 表／図 are Japanese
-    assert all(value is True for name, value in options.items() if name not in ('inline_math', 'units'))
+                            'image_figures', 'ruby', 'captions', 'inline_math', 'units', 'unit_si'}   # no caption_labels: the provider's 表／図 are Japanese
+    assert all(value is True for name, value in options.items() if name not in ('inline_math', 'units', 'unit_si'))
+    # 🧭 on unless a caller turns it off: what a unit is in SI base units is Aoi's conversion, written after the unit by Markdown
+    assert options['unit_si'] is rich.unit_si and rich.unit_si('km/h', '60') == '≈ 16.667 m·s⁻¹' and rich.unit_si('kg', '50') is None
+    assert 'unit_si' not in rich.notation_options(si=False)
+    assert rich.render_fragment('時速 60 km/h', build_time={}).count('<small class="md-unit-si">（≈ 16.667 m·s⁻¹）</small>') == 1
     assert options['units'] is rich.is_unit and '<math' in options['inline_math']('v = 2')   # 📐 Aoi's words, ∑ Ironmate's inline MathML
     drawn = {
         'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, heading_ids=True, blocks=False),
@@ -6672,6 +6678,40 @@ def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
     with pytest.raises(ValueError, match='🧲'):
         rich.gathered_markdown(f'```toon\n{fence}```\n', [note])
 
+
+
+def test_site_split_reuses_the_same_immutable_manuscript_and_keeps_fence_boundaries():
+    rich = _front()._rich_markdown()
+    text = ("# Front\n\n---\nnot a heading\n\n"
+            "````toon\n---\n# nested code\n```\n````\n\n"
+            "~~~text\n---\n# fenced\n~~~\n\n---\n\n# Page\nBody\n")
+    expected = ["# Front\n\n---\nnot a heading\n\n"
+                "````toon\n---\n# nested code\n```\n````\n\n"
+                "~~~text\n---\n# fenced\n~~~\n", "# Page\nBody\n"]
+    rich._site_pages.cache_clear()
+    first = rich.site_split(text)
+    assert first == expected
+    first[0] = "Changed by the caller"
+    assert rich.site_split(text) == expected
+    assert rich._site_pages.cache_info().hits == 1
+    changed = text.replace("Body", "Other")
+    assert rich.site_split(changed)[-1] == "# Page\nOther\n"
+    assert rich._site_pages.cache_info().misses == 2
+
+    # A large stress manuscript has more pages than the per-page cache.
+    original = rich.read(rich.SITE)
+    guide = rich.read(rich.SOURCE)
+    pages = rich.site_split(original)
+    stress = rich.site_join([pages[0], *[page.rstrip() + "\n\n" + guide.replace("# ", "## ", 1)
+                                          for page in pages[1:]]])
+    rich._site_pages.cache_clear()
+    whole = rich.site_split(stress)
+    assert len(whole) == len(pages)
+    for page in whole[1:]:
+        title = page.partition("\n")[0].removeprefix("# ")
+        assert rich._site_page(stress, title) == page
+    assert rich._site_pages.cache_info().misses == 1
+    assert rich._site_pages.cache_info().hits == len(whole) - 1
 
 def test_site_pages_is_every_page_of_the_site_a_page_each():
     """🗂️ ``gather: {pages: site}`` is the whole site as one 改ページ manuscript: 🏠 the front page, then each 🧰 page in
