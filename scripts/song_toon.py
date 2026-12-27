@@ -126,12 +126,6 @@ def flat_key(key: str) -> str:
     return flat_name(60 + _ssis().note_number(named[1]), "♭")[:-1] + named[2]
 
 
-def musicxml_key(key: str) -> str:
-    """The key as Ironmate's MusicXML writer knows it: it lists the minor keys by their fifths and has no G♭m or D♭m, so those two
-    are written as F♯m and C♯m (the same keys; :func:`flat_key` folds them back when the file is opened)."""
-    return {"G♭m": "F♯m", "D♭m": "C♯m"}.get(key, key)
-
-
 @functools.cache
 def degree_names(key: str) -> tuple[str, ...]:
     """The twelve semitones from ``key``'s own note up, each as its one degree: the scale's seven, and ``♭`` of the degree above
