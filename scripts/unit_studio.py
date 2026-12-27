@@ -164,7 +164,11 @@ def unit_panel(ui) -> dict[str, str]:
     text = rich.read("docs/site.md#unit-studio")
     title, words, _ = rich.app_words(text, "unit-studio")
     data = rich.app_data(text, "unit-studio")
-    examples = data["examples"]
+    # 🧮 the examples are one ``calculation`` value, written as in any other manuscript; a row that is not what its writer expected stops the build
+    examples = [row | {"fill": row["expression"] + (f' -> {row["unit"]}' if row.get("unit") else "")}
+                for row in rich._equation_unitcalc().calculate(data["calculation"])["results"]]
+    if wrong := [row["label"] for row in examples if not row["ok"]]:
+        raise ValueError(f"📐 見込みと違う見本: {wrong}")
     wolfram = rich._module("makimono_wolfram", ROOT / "vendor/wolfram.py")   # 🐺 how to call it is MAKIMONO's; the questions are the manuscript's
     layout = rich.app_layout(text, "unit-studio", "workspace")
     design = rich.app_design(ui, text, "unit-studio", layout["workspace"], movable=(),
@@ -172,13 +176,12 @@ def unit_panel(ui) -> dict[str, str]:
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
     labels = [source["label"] for source in record["sources"]]
-    reviewed = rich._equation_unitcalc().review_calculation_examples(examples)
     chips = "".join(
-        f'<article class="ui-card" data-example-kind="{kind}"><strong>{html.escape(row["label"])}</strong>'
-        f'<p>{html.escape(row["premise"])}</p>'
-        f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(row["expression"], quote=True)}" '
-        f'data-unit-studio-run>{html.escape(row["expression"], quote=False)}</button></article>'
-        for row, kind, _ in reviewed)
+        f'<article class="ui-card" data-example-kind="{row["kind"]}"><strong>{html.escape(row["label"])}</strong>'
+        f'<p>{html.escape(row.get("premise", ""))}</p>'
+        f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(row["fill"], quote=True)}" '
+        f'data-unit-studio-run>{html.escape(row["fill"], quote=False)}</button></article>'
+        for row in examples)
     def key(name, label=None):
         name = html.escape(str(name), quote=True)
         return f'<button type="button" class="ui-button" data-unit-studio-key="{name}"' + (
@@ -192,7 +195,7 @@ def unit_panel(ui) -> dict[str, str]:
     asked = "".join(f'<a class="ui-button" target="_blank" rel="noopener noreferrer" translate="no" title="{html.escape(row["question"], quote=True)}" '
                     f'href="{html.escape(wolfram.read("link", {"query": row["question"]})["url"], quote=True)}">🐺 {html.escape(row["label"], quote=False)} ↗</a>'
                     for row in data["wolfram"])
-    handoff = wolfram.read("handoff", {"query": examples[0]["expression"]})   # 🔗 only its address is used here: the text is copied in the page
+    handoff = wolfram.read("handoff", {"query": examples[0]["fill"]})   # 🔗 only its address is used here: the text is copied in the page
 
     def unit(name):   # 🖍️ the same mark a unit has in a sentence (Markdown's .md-unit)
         return f'<span class="md-unit">{html.escape(name, quote=False)}</span>'
@@ -228,7 +231,7 @@ def unit_panel(ui) -> dict[str, str]:
     page = ui.render_document(
         title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": said["steps"], "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button
+        + ui.chrome_rows_script({"settings": [*design["settings"], {"label": rich.emoji_sign("switch.steps"), "key": "steps", "on": False}]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
         + ui.module_script(SCRIPT))
     page = ui.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

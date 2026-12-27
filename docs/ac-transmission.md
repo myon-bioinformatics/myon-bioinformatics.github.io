@@ -73,6 +73,27 @@ blocks[1]:
           🏠,届く電力,800 W
 ```
 
+上の数字は、次の表の式から計算しています。
+
+```toon
+calculation:
+  title: 送電電圧と損失
+  condition: 抵抗だけの送電線とみなす。
+  symbols[4]{symbol,label,value,unit}:
+    P,送る電力,1000,W
+    R,送電線の抵抗,2,Ω
+    V_1,そのままの電圧,100,V
+    V_2,10 倍に上げた電圧,1000,V
+  results[7]{symbol,label,expression,unit}:
+    I_1,100 V のときの電流,P / V_1,A
+    Q_1,100 V のときの損失,I_1^2 * R,W
+    "",100 V のとき届く電力,P - Q_1,W
+    I_2,1000 V のときの電流,P / V_2,A
+    Q_2,1000 V のときの損失,I_2^2 * R,W
+    "",1000 V のとき届く電力,P - Q_2,W
+    "",損失の比,Q_1 / Q_2,"1"
+```
+
 ```toon
 blocks[1]:
   - type: pager

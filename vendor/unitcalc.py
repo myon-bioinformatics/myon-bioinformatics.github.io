@@ -1198,15 +1198,15 @@ def _written_unit(text, reg):
     return re.sub(r'^\(([^()]*)\)$', r'\1', label)
 
 
-def _scientific(v):
-    """厳密な値を (印, 係数×10ⁿ) で書く。有限の小数で書けない値（10/3）と 60 桁を超える値は ≈ で 15 桁（厳密な分数は si の mid）。"""
+def _scientific(v, most=60):
+    """厳密な値を (印, 係数×10ⁿ) で書く。有限の小数で書けない値（10/3）と most 桁を超える値は ≈ で 15 桁まで（厳密な分数は si の mid）。"""
     if not v:
         return '=', '0'
     d, places = v.denominator, 0
     while d % 10 in (0, 2, 4, 5, 6, 8) and places <= 60:
         places, d = places + 1, d // math.gcd(d, 10)
     exact = d == 1
-    q, s, rest = _cut(abs(v), max(1, _e10(abs(v)) + 1 + places) if exact and _e10(abs(v)) + places < 60 else 15)
+    q, s, rest = _cut(abs(v), max(1, _e10(abs(v)) + 1 + places) if exact and _e10(abs(v)) + places < most else min(most, 15))
     text, power = str(q).rstrip('0'), len(str(q)) - 1 - s
     shown = _fmt(q, s, True) if -4 <= power < 6 else text[0] + ('.' + text[1:] if len(text) > 1 else '') + '×10' + sup(power)
     return '≈' if rest else '=', ('-' if v < 0 else '') + shown
@@ -1246,6 +1246,11 @@ def _prefixable(reg):
     return {name for name, (_, pre) in reg.t.items() if pre}
 
 
+def _absolute(x, label):
+    """evaluate の値を内部の値に戻す: -> °C・°F は 0 °C・0 °F の分が引かれているので、足して K に。"""
+    return x + Q(_ZERO[label][1] * _ZERO[label][0], Z, x.d) if label in _ZERO else x
+
+
 def run(text, reg, sig=15, steps=False, unit=None):
     """1 つの式を計算して (行, 辞書) を返す。入力の誤りは CalcError。
 
@@ -1257,7 +1262,7 @@ def run(text, reg, sig=15, steps=False, unit=None):
         return _run_eq(x, text, reg, sig, steps)
     if tgt is not None and x.d != tgt.d:
         raise CalcError('🧭 出力の次元が合わない: 結果 %s ≠ 単位 %s' % (reg.dim_str(x.d), reg.dim_str(tgt.d)))
-    inside = x + Q(_ZERO[label][1] * _ZERO[label][0], Z, x.d) if label in _ZERO else x        # °C の表示でも、内部は K
+    inside = _absolute(x, label)
     asked = unit if unit is not None else _written_unit(text, reg) if tgt is None else None
     if asked:
         asked = plain(asked).strip()
@@ -1974,36 +1979,187 @@ def review_equation(value):
     return tokens, specs, cases
 
 
-def review_calculation_examples(examples):
-    """Check an authored calculator example as an exact result, rounded
-    presentation, interval, equality, deliberate rejection or unit name.
-    Never render an unchecked example as a successful calculation.
-    """
-    if not isinstance(examples, list) or not 1 <= len(examples) <= 32:
-        raise ValueError("例は1〜32件")
-    reviewed = []
-    for row in examples:
-        if not isinstance(row, dict) or set(row) != {"label", "premise", "expression", "expect"}:
-            raise ValueError("例には label・premise・expression・expect が必要")
-        if any(not isinstance(v, str) or not v.strip() or len(v) > 1024 for v in row.values()):
-            raise ValueError("例の名称・前提・式・期待値が必要")
-        result = answer(row["expression"])
-        if result.get("ok") is False:
-            kind = "rejected"
-        elif result.get("kind") == "eq":
-            kind = "equality" if result.get("equal") is True and result.get("diff_rad") == "0" else "unresolved"
-        elif "name" in result:
-            kind = "name"
-        elif result.get("exact") is False:
-            kind = "interval"
-        elif result.get("exact") is True:
-            kind = "exact" if result.get("delta") == "0" else "rounded"
+_CALC_KEYS = ('title', 'condition', 'digits', 'counts', 'symbols', 'results')
+_ROW_KEYS = ('symbol', 'label', 'premise', 'expression', 'unit', 'expect')
+
+
+def _outcome(result):
+    """答えの種類: exact（厳密）・rounded（表示で切った）・interval（誤差の範囲つき）・equality（等しい）・unequal・rejected（計算できない）・name。"""
+    if not result.get('ok'):
+        return 'rejected'
+    if result.get('kind') == 'eq':
+        return 'equality' if result['equal'] and result['diff_rad'] == '0' else 'unequal'
+    if 'name' in result:
+        return 'name'
+    return 'interval' if not result['exact'] else 'exact' if result['delta'] == '0' else 'rounded'
+
+
+def _row(row, needed, allowed, what):
+    """表の 1 行。空のセルは書かなかったのと同じ。数はそのまま、ほかは文字だけ。"""
+    if not isinstance(row, dict) or set(row) - set(allowed):
+        raise ValueError('%s の列は %s' % (what, '・'.join(allowed)))
+    row = {k: v for k, v in row.items() if v is not None and v != ''}
+    if set(needed) - set(row):
+        raise ValueError('%s に %s が必要' % (what, '・'.join(needed)))
+    for key, v in row.items():
+        if type(v) not in ((str, int, float) if key in ('value', 'unit', 'expression') else (str,)) or not str(v).strip() or len(str(v)) > 1024 or '\n' in str(v):
+            raise ValueError('%s の %s は 1 行の文字' % (what, key))
+    return {k: str(v).strip() for k, v in row.items()}
+
+
+def calculate(value):
+    """🧮 TOON の部品 calculation を計算する。どのリポジトリの原稿でも、同じ表がそのまま使える。
+
+        calculation:
+          title: 理想気体の体積
+          symbols[2]{symbol,label,value,unit}:
+            n,物質量,2,mol
+            T,温度,25,°C
+          results[1]{symbol,label,expression,unit}:
+            V,体積,n * R_gas * T / (1 atm),L
+
+    symbols は値の決まった記号、results は上から順に計算する式（必須）。前の行の symbol は次の行で使える。表に書いた記号は、式の中では
+    同じ綴りの単位（T はテスラ）より優先し、掛け算は * で書く。単位の列はいつも単位。title・condition・digits（有効桁）・counts（円・個の
+    ように数えるだけの単位）は省ける。results の expect は書き手の見込み（_outcome の語）で、違えばその行の ok が偽になる。
+    戻り値は {title, condition, symbols, results}。results の行は書いた列に ok・kind・shown（見せる値）・si・delta・error を足したもの。
+    計算できない行は止めずに error で返し、表の形の誤りは ValueError。"""
+    if not isinstance(value, dict) or set(value) - set(_CALC_KEYS):
+        raise ValueError('calculation の項目は %s' % '・'.join(_CALC_KEYS))
+    rows, symbols, counts, digits = value.get('results'), value.get('symbols') or [], value.get('counts') or [], value.get('digits', 15)
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 32 or not isinstance(symbols, list) or len(symbols) > 32:
+        raise ValueError('results は 1〜32 行、symbols は 32 行まで')
+    if type(digits) is not int or not 1 <= digits <= 100:
+        raise ValueError('digits は 1〜100 の整数')
+    texts = {k: value.get(k) or '' for k in ('title', 'condition')}
+    if any(not isinstance(v, str) or len(v) > 1024 for v in texts.values()) or not isinstance(counts, list) or len(counts) > 8 or any(not isinstance(c, str) for c in counts):
+        raise ValueError('title・condition は文字、counts は単位の並び（8 つまで）')
+    reg, names, out = Reg(), {}, {**texts, 'symbols': [], 'results': []}
+
+    def named(symbol, q=None):                              # 記号は、単位とぶつからない別の綴りで表に入れる
+        key = plain(symbol)
+        if not re.fullmatch(r'[^\W\d]\w*', key) or key in FUNCS or key in ('pi', 'to', 'in'):
+            raise ValueError('記号は文字で始まる 1 語: %s' % symbol)
+        if key in names:
+            raise ValueError('記号が重複: %s' % symbol)
+        names[key] = '_sym%d' % len(names)
+        if q is not None:
+            reg.t[names[key]] = (q, False)
+
+    def swapped(text):
+        """式の中の記号を差し替える。記号がなければ、書いたまま返す。"""
+        if not names:
+            return text
+        if re.search('[;；]', text):
+            raise ParseError('; は symbols や、前の行の記号と一緒には使えない')
+        toks = tokenize(text)
+        for i, (kind, word) in enumerate(toks):
+            if kind == 'i' and word in names:
+                if i and (toks[i - 1][0] != 'o' or toks[i - 1][1] == ')') or i + 1 < len(toks) and (toks[i + 1][0] != 'o' or toks[i + 1][1] == '('):
+                    raise ParseError('%s はこの表の記号（掛け算は * で書く。単位としては使えない）' % word)
+                if names[word] not in reg.t:
+                    raise CalcError('%s は計算できていない' % word)
+        return ' '.join(names.get(w, w) if k == 'i' else w for k, w in toks) if any(k == 'i' and w in names for k, w in toks) else text
+
+    def in_si(lines, got, shown):
+        """🔒 SI 基本単位での値。もう SI 基本単位で見せているものには添えない。"""
+        if not any(x.startswith('🔒') for x in lines):
+            return ''
+        mark, text = _scientific(F(got['si']['mid']), digits)
+        text = '%s %s %s' % (mark if got['exact'] else '≈', text, got['si']['unit'])
+        return text if text != shown else ''
+
+    try:
+        for name in counts:
+            reg.add_dim(name)
+    except CalcError as e:
+        raise ValueError('counts: %s' % e) from None
+    for row in symbols:
+        row = _row(row, ('symbol', 'value'), ('symbol', 'label', 'value', 'unit'), 'symbols')
+        number, unit = plain(row['value']).strip(), row.get('unit', '1')
+        if not re.fullmatch('[-+]?%s' % _NUM, number):
+            raise ValueError('symbols の value は数（単位は unit の列、計算は results）: %s' % row['value'])
+        try:
+            text = number if unit == '1' else '%s %s' % (number, unit)
+            try:
+                q = evaluate(text, reg)[0]
+            except CalcError:                               # 1/s のように数で始まる単位
+                text = '(%s)*(%s)' % (number, unit)
+                q = evaluate(text, reg)[0]
+            if not isinstance(q, Q):
+                raise CalcError('1 つの量を書く')
+            si = in_si(*run(text, reg, digits, False, None if unit == '1' else unit), '= %s %s' % (row['value'], unit))
+        except CalcError as e:
+            raise ValueError('symbols の %s: %s' % (row['symbol'], e)) from None
+        named(row['symbol'], q)
+        out['symbols'].append({**row, 'si': si})
+    for row in rows:
+        row = _row(row, ('expression',), _ROW_KEYS, 'results')
+        text, unit = row['expression'], row.get('unit')
+        bare = unit == '1'
+        try:
+            line = swapped(text)
+            if not names and not unit and not counts:
+                got = answer(text, digits)                   # 変数名の単位（length_m）も読む
+                if not got['ok']:
+                    raise CalcError(got['error'])
+            else:
+                lines, got = run(line, reg, digits, False, None if bare else unit)
+                got['lines'] = lines
+                if bare and not got['dimensionless']:
+                    raise CalcError('🧭 単位が残る: %s' % got.get('dim', ''))
+            if row.get('symbol') and got.get('kind') == 'eq':
+                raise CalcError('等式の結果は記号にできない')
+            got = {**got, 'ok': True}
+        except CalcError as e:
+            got = {'ok': False, 'error': str(e)}
+        kind = _outcome(got)
+        done = {**row, 'kind': kind, 'ok': kind == row['expect'] if 'expect' in row else kind not in ('rejected', 'unequal'), 'shown': '', 'si': '', 'delta': ''}
+        if kind == 'rejected':
+            done['error'] = got['error']
+        elif kind == 'name':
+            done['shown'] = shown_unit(got['unit'])
+        elif kind in ('equality', 'unequal'):
+            done['shown'] = '左辺 = 右辺' if kind == 'equality' else '等しいか判定できない' if got['equal'] is None else '左辺 %s 右辺' % '><'[got['order'] < 0]
         else:
-            kind = "unresolved"
-        if kind == "unresolved" or kind != row["expect"]:
-            raise ValueError("例の期待結果と実際の判定が一致しない: " + row["label"])
-        reviewed.append((row, kind, result))
-    return reviewed
+            label = shown_unit(got['unit'])
+            done['shown'] = ('%s %s %s' % ('=' if kind == 'exact' else '≈', got['shown'], label)).rstrip()
+            done['si'] = in_si(got['lines'], got, done['shown'])
+            if kind == 'rounded':
+                done['delta'] = ('≈ %s %s' % (_bound(F(got['delta']), F(got['delta']) > 0), label)).rstrip()
+            elif kind == 'interval':
+                done['delta'] = ('[%s, %s] %s' % (_bound(F(got['delta_lo']), False), _bound(F(got['delta_hi']), True), label)).rstrip()
+        if row.get('symbol'):
+            named(row['symbol'], None if kind == 'rejected' else _absolute(*evaluate(line, reg)[::2]))
+        out['results'].append(done)
+    return out
+
+
+def calculation_markdown(value):
+    """🧮 calculate の結果を Markdown の表 1 つにする。HTML もターミナルも、使う側の Markdown が描く（図や色はここで決めない）。
+    書かれていない列は出さない。計算できない行は ❌ と理由、見込み（expect）と違う行は ⚠️ を付ける。"""
+    done = calculate(value)
+
+    def cell(text):
+        return text.replace('\\', '\\\\').replace('|', '\\|')
+
+    def code(text):
+        return '`%s`' % text.replace('`', "'").replace('|', '\\|') if text else ''
+
+    lines = []
+    for row in done['symbols']:
+        unit = row.get('unit', '1')
+        lines.append([code(row['symbol']), row.get('label', ''), '', '', row['value'] + ('' if unit == '1' else ' ' + shown_unit(unit)), '', row['si']])
+    for row in done['results']:
+        shown = '❌ ' + row['error'] if row['kind'] == 'rejected' else row['shown']
+        if not row['ok'] and 'expect' in row:
+            shown = '⚠️ 見込み %s と違う: %s' % (row['expect'], shown)
+        elif row['kind'] == 'unequal':
+            shown = '❌ ' + shown
+        lines.append([code(row.get('symbol', '')), row.get('label', ''), row.get('premise', ''), code(row['expression']), shown, row['delta'], row['si']])
+    heads = ('記号', '内容', '前提', '式', '値', 'δ', '🔒 SI 基本単位')
+    keep = [i for i in range(len(heads)) if any(line[i] for line in lines)]
+    table = ['| %s |' % ' | '.join(row) for row in ([heads[i] for i in keep], ['---'] * len(keep), *([cell(line[i]) if i in (1, 2, 4) else line[i] for i in keep] for line in lines))]
+    return '\n\n'.join([*(['**%s**' % done['title']] if done['title'] else []), *([done['condition']] if done['condition'] else []), '\n'.join(table)]) + '\n'
 
 
 def _main_survey(args):

@@ -1184,6 +1184,16 @@ def _reviewed_equation(value, *, terminal=False):
             + "".join(example_cards) + '</section>')
 
 
+def calculation_markdown(value):
+    """🧮 One ``calculation`` value as Markdown: Aoi's unitcalc works the rows out exactly and writes the table, so any manuscript
+    holds a calculation (its symbols, expressions and units) and both the HTML and the terminal draw the same answers."""
+    return _equation_unitcalc().calculation_markdown(value)
+
+
+def _calculation_notations(options):   # the table has its own 🔒 SI column, so nothing is written after a unit in it (a fence inherits the page's unit_si)
+    return options | {"unit_si": lambda unit, number, kind: None}
+
+
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
@@ -1209,6 +1219,9 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows), **notation_options())
 
+    def calculation(value):   # 🧮 Aoi's answers, as a Markdown table
+        return md.markdown_to_html(calculation_markdown(value), **_calculation_notations(notation_options()))
+
     def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
         return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
 
@@ -1220,7 +1233,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
@@ -1808,6 +1821,8 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def hints(rows):   # 💡 the same table as in the editor
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, **prose)
+    def calculation(value):   # 🧮 the same table as in the HTML
+        return md.markdown_to_terminal(calculation_markdown(value), color=color, width=width, **_calculation_notations(prose))
     def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
         return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def illustration(name, value):
@@ -1817,7 +1832,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
             return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), **_studio_renderers(md, illustration)},
+        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), "calculation": calculation, **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for, units=is_unit, unit_si=unit_si,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, **prose)
@@ -2672,6 +2687,27 @@ def _emoji_moods():
     path = ROOT / "vendor/taxolib/emoji_moods.py"
     moods = _module("rich_markdown_emoji_moods", path if path.is_file() else Path(__file__).resolve().with_name("taxolib") / "emoji_moods.py")
     return moods, moods.table(_toon().parse_toon)
+
+
+@functools.cache
+def _emoji_signs():
+    """🪧 TaxOntOy's emoji signs from vendor/taxolib (pinned in vendor.lock.json): what an emoji stands for on a control, written
+    once as ``name: emoji words``. Its module and its table, read with the pinned TOON codec."""
+    signs = _module("rich_markdown_emoji_signs", ROOT / "vendor/taxolib/emoji_signs.py")
+    return signs, signs.table(_toon().parse_toon)
+
+
+def emoji_sign(name, labels="both", lang="ja"):
+    """🪧 What a control of the sign ``name`` (``switch.warm``) shows: its emoji, its words or both. The pages take a control's
+    emoji and words from here, so a test reads the control back to the same name (``emoji_sign_name``)."""
+    signs, table = _emoji_signs()
+    return signs.show(name, table, labels, lang)
+
+
+def emoji_sign_name(shown, area=None):
+    """🪧 The sign a shown text stands for (an emoji, its words, or both): the way back from ``emoji_sign``."""
+    signs, table = _emoji_signs()
+    return signs.name_of(shown, table, area)
 
 
 def _emoji_for(word):

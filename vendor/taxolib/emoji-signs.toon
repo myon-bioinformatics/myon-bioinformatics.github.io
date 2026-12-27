@@ -1,0 +1,83 @@
+schema: taxontoy-emoji-signs/1
+signs:
+  header:
+    home: 🏠 ホーム
+    favorites: ⭐ お気に入り
+    switches: 🔘 オン・オフ
+    settings: ⚙️ 全体設定
+    notices: 🔔 処理状況
+    places: 🗒️ 行き先の一覧
+    chat: 💬 横断チャット
+    open: 📂 ファイルを開く
+    save: 💾 このページを保存
+    clipboard: 📋 クリップボード
+    sources: 🚪 出典・参考リンク
+    links: 🔗 関連リンク
+    help: ❓ 使い方
+    hints: 💡 ヒント
+    screen: ⋯ この画面の操作
+  switch:
+    si: 🧭 SI 基本単位での値
+    warm: 🔥 先に温める
+    labels: 🔤 テキスト風
+    steps: 🪜 途中式
+  setting:
+    language: 🌐 言語
+    theme: 🎨 色
+    design: 🖼️ 画面デザイン
+    mode: 🎛️ 表示形式
+  state:
+    todo: ⏳ 未着手
+    doing: 🔄 実行中
+    done: ✅ 完了
+    failed: ⚠️ 失敗
+    cancelled: ⏹️ 中止
+    blocked: ⛔ 停止
+  action:
+    run: ▶ 実行
+    copy: 📄 コピー
+    share: 📤 共有
+    clear: 🧹 消去
+    close: ✖ 閉じる
+    search: 🔎 検索
+en:
+  header:
+    home: Home
+    favorites: Favorites
+    switches: On / off
+    settings: Settings
+    notices: Running operations
+    places: Places
+    chat: Cross-repo chat
+    open: Open a file
+    save: Save this page
+    clipboard: Clipboard
+    sources: Sources and references
+    links: Related links
+    help: How to use
+    hints: Hints
+    screen: This screen
+  switch:
+    si: Value in SI base units
+    warm: Warm up ahead
+    labels: Text-like
+    steps: Steps
+  setting:
+    language: Language
+    theme: Color
+    design: Screen design
+    mode: Display mode
+  state:
+    todo: Not started
+    doing: Running
+    done: Done
+    failed: Failed
+    cancelled: Cancelled
+    blocked: Blocked
+  action:
+    run: Run
+    copy: Copy
+    share: Share
+    clear: Clear
+    close: Close
+    search: Search

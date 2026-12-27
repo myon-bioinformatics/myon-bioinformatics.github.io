@@ -709,7 +709,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     bar, = [body for body in bodies if body.startswith('blocks[')]   # 🧭 the page's own nav, a page block: drawn where the host takes them
     assert 'class="ui-navbar"' in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw, blocks=True)['toon'](bar)
     bodies.remove(bar)
-    assert len(bodies) == 32
+    assert len(bodies) == 34
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -728,6 +728,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
                   else 'class="rich-studio-image"' if name == 'scene'
                   else 'data-equation-review="verified"' if name == 'checked-equation'
+                  else '<th>🔒 SI 基本単位</th>' if name == 'calculation'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -2411,15 +2412,17 @@ def test_the_honesty_page_says_what_this_build_measured():
     low_gain = panel.split('ほとんど増えない種類', 1)[1].split('🚧 TOON がまだ届いていないところ', 1)[0]
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
-    # the first row and the membership are held, not the order. `blocks` is among them since its samples are tables of short rows
-    # (📗's finder, 絵と本物): its last column is every page block written outside the handbook, counted here from the files.
+    # neither the order nor the membership is held: the last column of each is every fence of that kind written outside the
+    # handbook, counted here from the files.
     written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
     written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
-    blocks = len(re.findall(r'^```toon\nblocks\[', re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S), re.M))
+    written = re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S)
     hints = ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1))
     # 📗 the handbook's pattern cards are many short samples, so which kinds sit at the bottom moves with them: what is held is
-    # that 💡 hints (written on every tool page) and `blocks` (written outside the handbook) are there with their real counts
-    assert len(rows) == 8 and hints in rows and ('blocks', str(blocks)) in rows, rows
+    # that 💡 hints (written on every tool page) is there, and that every kind there has its real count
+    assert len(rows) == 8 and hints in rows, rows
+    for kind, count in set(rows) - {hints}:
+        assert int(count) == len(re.findall(rf'^```toon\n"?{kind}"?[:\[]', written, re.M)), (kind, count)
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
@@ -5979,6 +5982,15 @@ def test_a_tool_page_board_reads_its_card():
     # 🔘 every page's header has the 🔘 button with the switch for the SI base value after a unit (on to start); its words are in 🌐's languages, and off hides the note by CSS alone
     assert site['settings'] == [{'label': '🧭 SI 基本単位での値', 'key': 'si', 'on': True}, {'label': '🔥 先に温める', 'key': 'warm', 'on': False}] and site['words']['先に温める'][0] == 'Warm up ahead' and site['words']['SI 基本単位での値'][0] == 'Value in SI base units'
     rich = _front()._rich_markdown()
+    # 🪧 each switch is one of TaxOntOy's signs: its label reads back to switch.<key> from the emoji, the words or both, and
+    # the site's English word is the sign's
+    signs, table = rich._emoji_signs()
+    for row in site['settings']:
+        name, found = 'switch.' + row['key'], signs.sign('switch.' + row['key'], table)
+        assert row['label'] == rich.emoji_sign(name) == f"{found['emoji']} {found['word']}"
+        assert {rich.emoji_sign_name(shown, 'switch') for shown in (row['label'], found['emoji'], found['word'], found['en'])} == {name}
+        assert site['words'][found['word']][0] == found['en']
+    assert signs.shared(table) == {} and signs.misused(['🔥 熱波', row['label']], table) == [{'text': '🔥 熱波', 'emoji': '🔥', 'names': ['switch.warm']}]
     assert rich.UNIT_SI_SWITCH_CSS == ':root[data-ui-off~="si"] .md-unit-si{display:none}'
     converted = rich.render_fragment("時速 60 km/h", build_time={})
     assert 'class="md-unit-si"' in converted

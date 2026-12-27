@@ -597,7 +597,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert [(row['label'], row['key'], [o['value'] for o in row['options']]) for row in rows[:1]] == [
         ('画面デザイン', 'unit-studio-design', ['standard', 'reading'])]
     # 🔘 🪜 途中式 is on or off, so it is a switch under the shared header's 🔘 button (off to start), not a control of the page
-    assert rows[1:] == [{'label': '🪜 途中式', 'key': 'steps', 'on': False}] and 'unit-studio-steps' not in page and 'type="checkbox"' not in page
+    assert rows[1:] == [{'label': '🪜 途中式', 'key': 'steps', 'on': False}] and __import__('scripts.cli_support', fromlist=['rich_markdown']).rich_markdown.emoji_sign_name(rows[1]['label'], 'switch') == 'switch.steps' and 'unit-studio-steps' not in page and 'type="checkbox"' not in page
     assert 'document.documentElement.dataset.uiOn || "").split(" ").includes("steps")' in page and 'event.detail?.key === "steps"' in page
     assert 'data-ui-design-scope="unit-studio" data-ui-design="standard"' in page and 'bindDesignPresets' in page
     assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'units']
@@ -852,6 +852,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ontolib/knowledgegraph.py',                                                     # 🕸️ ONTO checks an onto fence
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
+        'vendor/taxolib/emoji_signs.py', 'vendor/taxolib/emoji-signs.toon',                            # 🪧 TaxOntOy's emoji signs (the switches' emoji and words)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
