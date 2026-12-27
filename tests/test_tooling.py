@@ -853,6 +853,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/onto.py', 'vendor/ontolib/graph_algorithms.py',                                # 📈 ONTO scores each subpage from the published links
         'vendor/taxolib/emoji_moods.py', 'vendor/taxolib/emoji-moods.toon',                            # 💭 TaxOntOy's emoji vocabulary (a face's mood)
         'vendor/taxolib/emoji_signs.py', 'vendor/taxolib/emoji-signs.toon', 'vendor/taxolib/fluentui-system-icons-LICENSE',   # 🪧 TaxOntOy's emoji signs (the switches' emoji and words)
+        'vendor/emoji_names.toon',                                                              # 🔤 QueRyu's emoji names (the knowledge graph)
         'vendor/pyramid_sort_wave_ffss.py',                                                     # 🔺 FFSS's sort traces (sort_wave_lab.py)
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations

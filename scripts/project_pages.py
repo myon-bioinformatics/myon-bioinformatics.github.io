@@ -2410,7 +2410,8 @@ def guide_documents(root: Path = ROOT) -> dict[str, bytes]:
 def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = None) -> dict[str, bytes]:
     """🕸️ The site's own tables as one graph, TOON and 🐢 Turtle. Each is read where it is written, by the ``graph:`` that says once what
     its columns are (ONTO's ``table_graph``): the tools and the repositories they are made from, each tool's samples, the notes with
-    their calculations, equations and terms, 🪄's topics, the units in use, the faces' moods, the controls' emoji signs, and the worlds' guides. Nothing is
+    their calculations, equations and terms, 🪄's topics, the units in use, the faces' moods, the controls' emoji signs, the names of
+    the emoji any of them shows, and the worlds' guides. Nothing is
     written for the graph. What two tables say of one thing meets only on a column declared as its ``key``, and the node keeps that
     column's name; the same symbol in two manuscripts stays two quantities."""
     from ontautology_shared._onto.ontology import turtle
@@ -2486,6 +2487,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             keep({'nodes': [{**node, 'id': f"{scope}/{node['id']}"} for node in guide['nodes']],
                   'edges': [{**{key: value for key, value in edge.items() if key != 'kind'}, 'relation': edge['kind'],
                              **{end: f'{scope}/{edge[end]}' for end in ('source', 'target')}} for edge in guide['edges']]}, 'Tool:worlds')
+    names, used = toon.parse_toon((root / 'vendor/emoji_names.toon').read_text(encoding='utf-8')), {node['id'] for part in parts for node in part['nodes']}
+    keep(graphs.table_graph({'names': {key: name for key, name in names['names'].items() if f'Emoji:{key}' in used}}, names['graph']))   # 🔤 QueRyu's names, for the emoji met above
     graph = graphs.join_graphs(parts)
     return {'docs/knowledge-graph.toon': toon.dump_toon(graph).encode('utf-8'), 'docs/knowledge-graph.ttl': turtle(graph).encode('utf-8')}
 
