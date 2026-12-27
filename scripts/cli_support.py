@@ -24,6 +24,13 @@ def load_module(name: str, relative_path: str | Path) -> ModuleType:
     return module
 
 
+def onto_graph():
+    """The locked ONTO Graph and algorithms, shared by page metrics and workshop replay."""
+    onto = load_module("onto", "vendor/onto.py")
+    sys.modules["onto"] = onto
+    return onto.Graph, load_module("graph_algorithms", "vendor/ontolib/graph_algorithms.py")
+
+
 def __getattr__(name: str):
     # cli_args, toon and rich_markdown are bootstrapped on first use, so importing load_module alone (world.py,
     # publish_composition.py, project_pages.py) loads none of them. 📜 toon is Ironmate's json_structure (parse_toon, dump_toon over the pinned

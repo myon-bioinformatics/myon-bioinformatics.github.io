@@ -715,7 +715,7 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
     expect(article).to_be_visible()
     later = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="キーボード表示／ステータスバー"]'))
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
-    deck = later.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "ほかの書き方・見本")]')
+    deck = later.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "見本") or starts-with(@aria-label, "ほかの書き方・見本")]')
     expect(deck).to_have_count(1)
     expect(deck).to_have_css("overflow-x", "auto")
     later.scroll_into_view_if_needed()
@@ -850,7 +850,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
         expect(steps.nth(1 - i)).to_be_hidden()
     queue = article.locator("figure.ascii-artist-card-diagram").filter(has_text="流入・滞留・流出のモデル")
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
-    deck = queue.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "ほかの書き方・見本")]')
+    deck = queue.locator('xpath=ancestor::div[contains(@class, "markdown-cards")][starts-with(@aria-label, "見本") or starts-with(@aria-label, "ほかの書き方・見本")]')
     expect(deck).to_have_count(1)
     expect(deck).to_have_css("overflow-x", "auto")
     queue.scroll_into_view_if_needed()

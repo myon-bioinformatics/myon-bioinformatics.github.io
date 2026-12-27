@@ -1661,6 +1661,10 @@ Figure: 利用者の割合
 2枚目です。
 :::
 
+#### 図と書き方を同じ場所で切り替える
+
+`:::samples 見出し` は `:::cards` と同じカードの並びで、図に描かれたフェンス（`toon` など）があるカードの次に、その書き方のカード（`✍ toon`）が自動で入ります。原稿に書き方を二重に書かずに、図 → 書き方 → 次の図、と同じ場所で送って読めます。この手引きの見本はこの形です。
+
 #### チェックリスト
 
 `- [x]` と `- [ ]` でチェック欄つきの箇条書きになります。
@@ -1691,6 +1695,7 @@ Figure: 利用者の割合
 
 手順を上から読む疑似コードにします。`indent` が字下げの深さ、`mark` を付けた行が注目行です。必ず書くのは `title`・`lines`（1〜40） です。
 
+:::samples 見本（1）
 ```toon
 algorithm:
   title: 二分探索
@@ -1705,11 +1710,13 @@ algorithm:
     0,-1 を返す,""
   caption: 1回比べるたびに、探す範囲が半分になる
 ```
+:::
 
 #### `axis`：1本の数直線に区間と目印を並べる
 
 数直線の上に、区間（`segments`）と点（`markers`）を行ごとに並べます。範囲や時刻の比較に向きます。必ず書くのは `title`・`min`・`max`・`rows`（1〜12） です。
 
+:::samples 見本（2）
 ```toon
 axis:
   title: 室温の目安
@@ -1732,8 +1739,7 @@ axis:
       segments[1]{from,to,tone}:
         28,35,danger
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `direction: rtl` で右から左へ進む軸になり、`align` は題と説明の寄せ方です。区間は `style`（実線・破線）、`arrow`（矢印の向き）、`closed_start`・`closed_end`（端を含むか）、`endpoints`（端の印を出すか）で描き分け、目印の `symbol` は `dot`・`ring`・`cross`・`diamond` から選びます。
 
 ```toon
@@ -1760,6 +1766,7 @@ axis:
 
 大きさの違うタイルを1枚の枠に詰めます。要点をひと目で見せるまとめに向きます。必ず書くのは `title`・`cards`（1〜16） です。
 
+:::samples 見本（2）
 ```toon
 bento:
   title: 今週のふりかえり
@@ -1785,8 +1792,7 @@ bento:
       label: ⚠️ 遅れ 1件
       tone: warning
 ```
-
-:::details ほかの書き方・見本（1）
+---
 タイルの `body` には `checklist`・`ui-mock`・`bits`・帯の `diagram` を1つ入れられます。`layout: hub` にすると、`center` の図（`terminal`・`tree`・`ui-mock`・帯の `diagram` のどれか）を真ん中に置き、番号つきのカードがそのまわりを囲みます。
 
 ```toon
@@ -1810,6 +1816,7 @@ bento:
 
 ビットやバイトの並びを、区切りと名前つきのマスで見せます。必ず書くのは `title`・`rows`（1〜16） です。
 
+:::samples 見本（1）
 ```toon
 bits:
   title: 8ビットの内訳
@@ -1830,11 +1837,13 @@ bits:
     5,8,下位ニブル,success
   caption: 16進の1桁が4ビットにあたる
 ```
+:::
 
 #### `card-board`：カードを並べた一覧ボード（凡例・バッジつき）
 
 カードを列やグループに分けて並べます。凡例の印とバッジで状態を示せます。必ず書くのは `title`・`cards`（1〜16） です。
 
+:::samples 見本（2）
 ```toon
 card-board:
   title: 公開前チェック
@@ -1859,8 +1868,7 @@ card-board:
   caption: 色と印の意味は上の凡例のとおり
   footer: 要対応が残るあいだは公開しない
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `layout: rows` は1件を1行に並べる形です。`table` に比べる軸を書くと、各カードの `facts` が表になります（`scale: ordinal` の列は `scale` に並べた段階から選ぶ）。`groups` は見出しでまとめ、`href` は題をリンクにし、カードの中には帯の `diagram` か `ui-mock` を1つ入れられます。
 
 ```toon
@@ -1919,6 +1927,7 @@ card-board:
 
 発言を吹き出しで並べた会話の場面です。画面は動かず、書いたとおりに並びます。必ず書くのは `title`・`cast`（1〜8）・`messages`（1〜32） です。
 
+:::samples 見本（1）
 ```toon
 chat-scene:
   title: 道案内
@@ -1936,11 +1945,13 @@ chat-scene:
 ```
 
 `stage` は `dim_others`（薄くする）・`darken_others`（暗くする）・`gray_others`（灰色にする）から選びます。書かなければ全員が同じ濃さです。
+:::
 
 #### `checklist`：状態つきの確認リスト（進み具合・リンクつき）
 
 `state` は `done`・`doing`・`todo`・`blocked`・`info` の5つです。`progress: true` で進み具合を出し、`align` で寄せ方（`left`・`center`・`right`）を変え、項目の `url` はリンクになります。
 
+:::samples 見本（1）
 ```toon
 checklist:
   title: 公開前の確認
@@ -1964,11 +1975,13 @@ checklist:
         レビュー,blocked,担当の返事待ち
         公開する,todo,""
 ```
+:::
 
 #### `compare`：2つを左右に並べて比べる
 
 2つの案を左右に置き、同じ行どうしで比べます。必ず書くのは `title`・`sides`（ちょうど2つ） です。
 
+:::samples 見本（2）
 ```toon
 compare:
   title: 書き方の比較
@@ -1977,8 +1990,7 @@ compare:
     After,success,すっきり,x軸の範囲をドラッグで動かす
   caption: 操作の数が少ないほうを選ぶ
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `body` には文章（`text`）のかわりに、`diagram`・`grid`・`checklist`・`sequence`・`icon-array`・`bits` の図を1つ入れられます。
 
 ```toon
@@ -2007,6 +2019,7 @@ compare:
 
 `layout` を書かないか `layered` にすると、文字と罫線だけの図になります。
 
+:::samples 見本（4）
 ```toon
 diagram:
   title: 原稿が届くまで
@@ -2019,8 +2032,7 @@ diagram:
     md,html
     md,term
 ```
-
-:::cards ほかの書き方・見本（3）
+---
 `layout: adjacency` は「どこからどこへ」の一覧、`charset: ascii` は罫線を半角の記号だけにします（既定は `unicode`）。
 
 ```toon
@@ -2130,6 +2142,7 @@ diagram:
 
 入力（`sources`）が手順（`steps`）へ流れる様子をカードで並べます。必ず書くのは `sources`・`steps` です。
 
+:::samples 見本（1）
 ```toon
 flow:
   title: 記事を公開するまで
@@ -2146,11 +2159,13 @@ flow:
 ```
 
 `connector` は手順のあいだの矢印で、`down`（下向きだけ）か `both`（行き来する）です。`align` は文字の寄せ方で、`center` か `start` です。
+:::
 
 #### `frames`：前後・段階をコマ送りで見せる
 
 同じ種類の図をコマとして並べ、前後や段階の違いを見せます。コマの中身はほかの図と同じ書き方です。必ず書くのは `title`・`frames`（2〜8） です。
 
+:::samples 見本（2）
 ```toon
 frames:
   title: 作業の前と後
@@ -2171,8 +2186,7 @@ frames:
               原稿を書く,done
               図を入れる,done
 ```
-
-:::details ほかの書き方・見本（1）
+---
 コマに入れられる図は `checklist`・`ui-mock` のほかに `diagram`・`grid`・`icon-array`・`sequence`・`terminal`・`bento` です。`tabs: true` でコマをタブで切り替え、`numbered: false` で番号を消します。`note` はコマの説明、`reply` はコマに添える返事、`duration_ms` はコマの長さ（ミリ秒。題の横に出る。書くなら全部のコマに書く）です。
 
 ```toon
@@ -2230,6 +2244,7 @@ frames:
 
 マス目の値ごとに色と文字を決めて塗ります。盤面や小さな分布図に向きます。必ず書くのは `matrix`（長方形、各辺64まで） です。
 
+:::samples 見本（2）
 ```toon
 grid:
   title: 座席表（#=予約済み）
@@ -2244,8 +2259,7 @@ grid:
     0,.,"#eeeeee",空き,予約できる,□
     1,"#","#27865e",予約済み,"",■
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `items` のかわりに `colors` でマスごとの色を直接書くこともできます。`show_values: true` で数字を出し、`cell_style` は `square`（すき間のない正方形）か `blocks`（すき間のある角丸のブロック）です。
 
 ```toon
@@ -2268,6 +2282,7 @@ grid:
 
 アイコンを並べ、そのうち何個が該当するかで割合を見せます。必ず書くのは `title`・`icon`・`total`（1〜200） です。
 
+:::samples 見本（1）
 ```toon
 icon-array:
   title: 10人中3人が利用
@@ -2277,11 +2292,13 @@ icon-array:
   label: 利用者
   caption: 色のついた 👤 が利用者
 ```
+:::
 
 #### `panel`：図を並べて1つにまとめる
 
 `figures` に図を1〜8個（1件は部品名1つをキーにする）並べます。`columns` は横に並べる数、`formula` は図の下に出す1行の式です。
 
+:::samples 見本（1）
 ```toon
 panel:
   title: 集合の関係を並べる
@@ -2292,11 +2309,13 @@ panel:
     交わる,果物,赤いもの,intersects
     すべて含む,果物,りんご,contains_all
 ```
+:::
 
 #### `prompt`：指示文（手順と守ること）をそのまま見せる
 
 指示文を、役割・手順・守ることに分けてそのまま見せます。必ず書くのは `title`・`steps`（1〜12） です。
 
+:::samples 見本（1）
 ```toon
 prompt:
   title: レビュー依頼の指示
@@ -2305,11 +2324,13 @@ prompt:
   guard: マージはしない
   caption: そのまま貼って渡せる形にする
 ```
+:::
 
 #### `sequence`：登場人物どうしのやりとり（シーケンス図）
 
 登場人物を縦の線で並べ、やりとりを上から順に矢印で書きます。必ず書くのは `title`・`actors`（2〜5）・`messages`（1〜24） です。
 
+:::samples 見本（1）
 ```toon
 sequence:
   title: ログインの流れ
@@ -2323,11 +2344,13 @@ sequence:
     api,web,コードを送信済み,true
   caption: 確認コードが届くまでのやりとり
 ```
+:::
 
 #### `set-relation`：2つの集合の関係（包含・交差など）
 
 2つの集合が、含む・重なる・離れているのどれかを図にします。必ず書くのは `title`・`a`・`b`・`relation`（`intersects`・`contains_all`・`equal`・`proper_subset`・`proper_superset`・`overlap`・`disjoint`） です。
 
+:::samples 見本（1）
 ```toon
 set-relation:
   title: 果物と赤いもの
@@ -2336,11 +2359,13 @@ set-relation:
   relation: overlap
   caption: りんごは両方に入る
 ```
+:::
 
 #### `terminal`：端末の画面（コマンド・記録・状態）
 
 `command` は打ったコマンド、`body` は画面の中の図（`tree`・`checklist`・`sequence`・帯の `diagram` のどれか1つ）、`log` は時刻つきの記録、`status` は下に並ぶ値、`legend` は印の説明、`tabs` は上のタブ（開いているもの1つに `active`）です。`body` のかわりに `frames` を書くと、手で送る画面になります（上の「時間の動きをコマ送りで読む」の見本）。
 
+:::samples 見本（2）
 ```toon
 terminal:
   title: サイトを組み立てる
@@ -2365,8 +2390,7 @@ terminal:
     ng,要確認,warning,!
   caption: 時刻や件数は見本
 ```
-
-:::details ほかの書き方・見本（1）
+---
 🎨 `theme` で画面の地の色を選べます。書かなければ `auto` で、明るいページでは紙の色、暗いページでは黒い画面になります。`dark`（黒）・`light`（紙）・`green`（緑の蛍光）・`amber`（琥珀）・`blue`（紺）はページが明るくても暗くてもその色のままです。`tone` の色は地の色ごとに読みやすい組に替わり、印刷ではどれも明るい組になります。端末に文字で出すときは、読む人の端末の色が地になるので `theme` では変わりません。
 
 ```toon
@@ -2389,6 +2413,7 @@ terminal:
 
 `layout` は `list`（字下げのリスト。書かなければこれ）か `branches`（枝分かれの地図。上の「中心から枝分かれする地図」の見本）です。`tag` は名前の横の小さな札で、`tone` はその札の色です。
 
+:::samples 見本（1）
 ```toon
 tree:
   title: 原稿のフォルダ
@@ -2405,11 +2430,13 @@ tree:
       children[1]{label,tag,tone,note}:
         repos.json,公開,success,リポジトリの一覧
 ```
+:::
 
 #### `ui-mock`：画面の簡単なモック
 
 作る前に画面の形を試す下書きです。部品（`parts`）を上から並べた1枚の絵で、押せません。押せる本物は、下の `blocks` の「絵と本物」の表にあります。必ず書くのは `title`・`parts`（1〜10） です。
 
+:::samples 見本（3）
 ```toon
 ui-mock:
   title: 検索画面の案
@@ -2427,8 +2454,7 @@ ui-mock:
     - kind: lines
       count: 3
 ```
-
-:::cards ほかの書き方・見本（2）
+---
 枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
@@ -3406,6 +3432,7 @@ blocks[4]:
 
 `banner` は大きな文字です（英数字と一部の記号）。`char` で点にする文字、`spacing` で字間を変えられます。
 
+:::samples 見本（8）
 ```toon
 text-art:
   art: banner
@@ -3416,8 +3443,7 @@ text-art:
   fallback: "?"
   caption: 描けない文字（♪）は fallback の文字になる
 ```
-
-:::cards ほかの書き方・見本（7）
+---
 `box` は文章を罫線で囲みます。`style` は `single`・`double`・`rounded`・`ascii`・`heavy`、`align` は `left`・`center`・`right`、`box_title` は枠に載せる題です。
 
 ```toon
@@ -3508,6 +3534,7 @@ text-art:
 
 カードの `diagram` を `before` と `after` に書くと、ノードは id、線は両端とラベルで見比べて、足したものに `+`、消したものに `−`、変えたものに `~` を付けます。
 
+:::samples 見本（1）
 ```toon
 diagram-diff:
   title: 手順の変更点
@@ -3532,6 +3559,7 @@ diagram-diff:
       write,review
       review,publish
 ```
+:::
 
 ### 📈 グラフ（DRAgoWing）
 
@@ -3541,6 +3569,7 @@ diagram-diff:
 
 `name` は系列の名前、`annotations` は棒の上に重ねる注記です。
 
+:::samples 見本（2）
 ```toon
 bar:
   labels[3]: 4月,5月,6月
@@ -3553,8 +3582,7 @@ bar:
   annotations[1]{x,y,text}:
     0.5,0.96,5月が最多
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `orientation: h` で横向きになります。`value_prefix`・`value_suffix` は数字の前後に付ける文字、`value_format` は数字の書式（`",.0f"` は3桁区切り・小数なし）です。軸の数字は元の値のままです。
 
 ```toon
@@ -3572,6 +3600,7 @@ bar:
 
 `ink` に `#RRGGBB` を書くと、文字と目盛がその色になります（どのグラフにも書けます）。
 
+:::samples 見本（1）
 ```toon
 clock:
   local_time: "2026-12-18T09:30:00+09:00"
@@ -3579,11 +3608,13 @@ clock:
   title: 開始時刻
   ink: "#194566"
 ```
+:::
 
 #### `graph`：関係図・遷移図（矢印の太さ）
 
 `edge_widths` は辺と同じ順の線の太さ（px）です。確率などは書く側が太さに直して並べます。背景は透明です。色に意味があるときは `legend` に `{color, label}` を並べると、ふつうの凡例（節の色は点・辺の色は線）が付きます。
 
+:::samples 見本（5）
 ```toon
 graph:
   nodes[3]: a,b,c
@@ -3602,8 +3633,7 @@ graph:
   legend_orientation: h
   title: 遷移の確率
 ```
-
-:::cards ほかの書き方・見本（4）
+---
 数字つきの辺は、うすい色の帯に細い縁が付きます。`edge_opacity`（0〜1）で帯の濃さ、`edge_outline`（`#RRGGBB` か `auto`）で縁の色、`text_halo`（`none`・`weak`・`medium`・`strong`）で文字のふちの強さを決められます。`node_size` は節の大きさ（px）です。`width`・`height`・`font_size` は図の元の大きさと文字の大きさ（px）で、数字の置き場所もその大きさで決まります。
 
 ```toon
@@ -3683,6 +3713,7 @@ graph:
 
 `color_range` は色の下端と上端（省くと値の範囲）、`colorbar_title` は色の目盛の題です。
 
+:::samples 見本（2）
 ```toon
 matrix:
   title: 曜日×時間帯の混雑
@@ -3698,8 +3729,7 @@ matrix:
   annotations[1]{x,y,text}:
     0.83,0.75,最多
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `matrix_order: xy` にすると、`z` を列（`x`）ごとに書けます。`axes` の `type` は `category`（名前）・`discrete`（整数）・`continuous`（連続）で、`reverse: true` は向きを逆にします。
 
 ```toon
@@ -3728,6 +3758,7 @@ matrix:
 
 系列ごとに `mode`（`lines`・`markers`・`lines+markers`）、`color`、`dash`（`dash`・`dot` など）、`point_labels`（点の名前。空の文字は出さない）を書けます。`shapes` は帯などの図形、`axes` は軸の範囲と刻みです。
 
+:::samples 見本（1）
 ```toon
 multi-series:
   title: 気温の予報と実測
@@ -3763,11 +3794,13 @@ multi-series:
   annotations[1]{x,y,text}:
     0.62,0.96,青い帯は雨の日
 ```
+:::
 
 #### `needle`：針メーター
 
 `ticks` は目盛の位置（省くと5等分）、`value_format`・`tick_format` は数字と目盛の書式です。
 
+:::samples 見本（1）
 ```toon
 needle:
   value: 72.5
@@ -3779,11 +3812,13 @@ needle:
   value_format: ".1f"
   tick_format: d
 ```
+:::
 
 #### `pie`：円グラフ・ドーナツ
 
 `hole` を 0 より大きくするとドーナツになります。背景は透明です。`colors` は項目ごとの色、`textinfo` は扇に書く文字（`label+percent`・`percent`・`label`・`value`・`label+value`・`label+value+percent`・`none`）、`sort: true` は大きい順に並べ直します。ドーナツの真ん中には `annotations` で文字を置けます。
 
+:::samples 見本（1）
 ```toon
 pie:
   labels[3]: 開発,レビュー,会議
@@ -3796,11 +3831,13 @@ pie:
     0.5,0.5,10時間
   title: 時間の割合
 ```
+:::
 
 #### `series`：折れ線（1系列）
 
 `x_guides`・`y_guides` は目安の線（下・中央・上の3つ。中央は破線）、`point_labels` は点の名前です。
 
+:::samples 見本（2）
 ```toon
 series:
   x[5]: 0,1,2,3,4
@@ -3816,8 +3853,7 @@ series:
     0.2,0.95,1秒に6台ずつ増える
   title: 待ち行列の伸び
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `mode: markers` で点だけになります。`axes` を書くときは `x_title`・`y_title` を書きません。
 
 ```toon
@@ -3845,6 +3881,7 @@ series:
 
 `anchors` は名前つきの点、`elements` は図形（`line`・`polyline`・`polygon`・`bezier`・`circle`・`ellipse`）です。図形ごとに `name`・`color`・`dash`・`width`、塗るなら `fill`・`fillcolor`・`opacity` を書けます。`show_anchors: false` で基準点を消し、`anchor_labels: false` で名前だけ消します。
 
+:::samples 見本（2）
 ```toon
 spatial:
   title: 部屋の配置
@@ -3889,8 +3926,7 @@ spatial:
       name: 回り道
       color: "#c0392b"
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `dims: 3` で立体になり、`z_title` と `aspect`（箱の辺の比）が書けます。`timeline` は時刻ごとの折れ線（`polyline`）の形で、スライダーで切り替わります。立体なので原稿だけ載せます。
 
 ````markdown
@@ -3934,6 +3970,7 @@ spatial:
 
 系列ごとに `color` を書けます。
 
+:::samples 見本（2）
 ```toon
 stacked-bar:
   labels[2]: 4月,5月
@@ -3948,8 +3985,7 @@ stacked-bar:
       values[2]: 10,15
       color: "#00b894"
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `barmode: group` で横に並べ、`orientation: v` で縦向きにします（`relative` は正と負を 0 から別々に積みます）。
 
 ```toon
@@ -3975,6 +4011,7 @@ stacked-bar:
 
 📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`width`・`height` は画像の大きさ（px）、`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印（`series`・`point` は 0 から数えた番号、`style` は `ring`・`box`）を付けます。
 
+:::samples 見本（1）
 ````markdown
 ```toon
 gif-series:
@@ -3994,11 +4031,13 @@ gif-series:
     0,2,ring,一番高い所
 ```
 ````
+:::
 
 #### `gif-chain`：関節つきの鎖が動く GIF
 
 `frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。`color` は鎖の色です。
 
+:::samples 見本（2）
 ````markdown
 ```toon
 gif-chain:
@@ -4025,8 +4064,7 @@ gif-chain:
   color: "#f97316"
 ```
 ````
-
-:::details ほかの書き方・見本（1）
+---
 軸に単位を付けるときは `x_title`・`y_title` の代わりに `axes` を書きます（`type` は `continuous` だけ）。
 
 ````markdown
@@ -4051,6 +4089,7 @@ gif-chain:
 
 立体のグラフ（これと、`graph` に `dims: 3` を足したもの）は Plotly を載せたページだけで描けるので、原稿だけ載せます。行列は 64×64 まで。`connect: true` で隣どうしを線で結びます。
 
+:::samples 見本（1）
 ````markdown
 ```toon
 grid-height:
@@ -4062,11 +4101,13 @@ grid-height:
   connect: true
 ```
 ````
+:::
 
 #### `sankey`：流れの分かれ方（サンキー図）
 
 `flows` に「どこから・どこへ・どれだけ」を書きます。箱は出てきた順に左から並び、箱のラベルは名前と、入りと出の大きい方です。値はそのまま使い、釣り合わせたりまとめたりしません。もとへ戻る流れ（循環）は描けません。単位は題に書きます。`colors` で箱ごとの色、`value_format` でラベルの数字の書式（既定 `.1f`）を変えられます。
 
+:::samples 見本（1）
 ```toon
 sankey:
   title: 燃料 100 の行き先（%）
@@ -4082,11 +4123,13 @@ sankey:
     蒸気,送電,41
     蒸気,海,47
 ```
+:::
 
 #### `waterfall`：合計から次の合計までの段（ウォーターフォール）
 
 `values` を順に足し引きして、棒を前の合計の高さから描きます。`value_format` は棒の上の数字の書式です。`measures` は段ごとの扱いで、`relative`（既定。前の合計に足す）、`absolute`（そこから新しく始める）、`total`（そこまでの合計。値は使わない）です。
 
+:::samples 見本（1）
 ```toon
 waterfall:
   title: 売上から営業利益まで
@@ -4096,6 +4139,7 @@ waterfall:
   values[4]: 100,-62,-23,0
   measures[4]: absolute,relative,relative,total
 ```
+:::
 
 #### 📋 ほかのリポジトリが作った記録を描く（8つ）
 
@@ -4105,6 +4149,7 @@ waterfall:
 
 `geometry` に SSIS の `structure-geometry/1`（または `structure-graph/1`）を渡します。`distance_histogram` の `counts` の合計が `contact_count` と合わないと描きません。
 
+:::samples 見本（1）
 ```toon
 contact-distance:
   geometry:
@@ -4114,11 +4159,13 @@ contact-distance:
       bin_angstrom: 0.5
       counts[6]: 0,0,1,3,2,0
 ```
+:::
 
 #### `range-screen`：範囲のふるい分けの記録（PythDRagoras の記録）
 
 `report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。
 
+:::samples 見本（1）
 ```toon
 range-screen:
   report:
@@ -4142,11 +4189,13 @@ range-screen:
         violated_hard: []
         outside_typical: []
 ```
+:::
 
 #### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
 
 `rows` はシーズンの記録です。同じ `league`・`team` の点を `season` の順につなぎ、色は `upper_half`（A クラスか）で分けます。
 
+:::samples 見本（1）
 ```toon
 rank-trajectory:
   rows[4]{league,team,team_name,season,rank_rf,rank_ra,upper_half}:
@@ -4155,11 +4204,13 @@ rank-trajectory:
     C,t,阪神,2023,1,1,true
     C,t,阪神,2024,2,1,true
 ```
+:::
 
 #### `team-heatmap`：球団 × 年の色分け（Aoi の記録）
 
 `column` に色にする列の名前を書きます（既定は `wins_vs_pythag`）。`team_order` で上から並べる球団の順を決められます。
 
+:::samples 見本（1）
 ```toon
 team-heatmap:
   column: wins_vs_pythag
@@ -4170,11 +4221,13 @@ team-heatmap:
     C,t,阪神,2023,true,2
     C,t,阪神,2024,true,-0.5
 ```
+:::
 
 #### `region-grid`：条件の重なりを格子に置く（PythDRagoras の記録）
 
 `overlap` の `conditions` が条件、`regions` が「どの条件に入るか（`bits`）」ごとの件数です。条件は2〜8個で、隣のマスは条件が1つだけ違う並びになります。
 
+:::samples 見本（1）
 ```toon
 region-grid:
   overlap:
@@ -4195,11 +4248,13 @@ region-grid:
         bits[2]: true,true
         count: 1
 ```
+:::
 
 #### `region-breakdown`：重なりの内訳を積み上げ棒にする（PythDRagoras の記録）
 
 同じ `overlap` の `units`（1件ずつの記録）を、`by` の列（`team`・`team_name`・`league`・`season`・`upper_half`）で色分けします。値が7つを超えると残りは「その他」にまとめ、`keep` に書いた値は必ず別の色で残します。
 
+:::samples 見本（1）
 ```toon
 region-breakdown:
   by: team_name
@@ -4266,11 +4321,13 @@ region-breakdown:
         count: 1
         unit_index[1]: 4
 ```
+:::
 
 #### `xyz`：表の行の XYZ 座標（立体）
 
 `points` の行から `columns`（既定は `x`・`y`・`z`）の3列を点にします。`label` に点の名前にする列を書けます。下の見本は `columns` で東・北・高さの列を選んでいます。立体なので Plotly を載せたページだけで描け、ここには原稿だけ載せます。
 
+:::samples 見本（1）
 ````markdown
 ```toon
 xyz:
@@ -4282,11 +4339,13 @@ xyz:
     2,1,0,B
 ```
 ````
+:::
 
 #### `structure`：分子の構造（SSIS の構造グラフ、立体）
 
 `graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。`backbone_paths` は主鎖の線で、1本は `chain`・`kind`（`protein`・`dna`・`rna`）・`atom_ids`（タンパク質は `CA`、核酸は `C4'` の原子を順に）です。これも立体なので原稿だけです。
 
+:::samples 見本（1）
 ````markdown
 ```toon
 structure:
@@ -4312,6 +4371,7 @@ structure:
         labels[1]: side-chain
 ```
 ````
+:::
 
 ### 🧱 そのほかの部品
 
@@ -4319,6 +4379,7 @@ structure:
 
 `runs` は色（`tone`）や大きさ（`size`）を変えた文字の並び、`surface` は文字の下地、`position` は上下の位置です。
 
+:::samples 見本（3）
 ```toon
 caption:
   runs[2]:
@@ -4329,8 +4390,7 @@ caption:
   surface: band
   position: bottom
 ```
-
-:::cards ほかの書き方・見本（2）
+---
 飾らない1行なら `text` に書きます。`ratio` は縦横比（`16:9`・`9:16`）、`align` は左右の寄せ、`outline` は文字の縁どり（`none`・`thin`・`thick`）です。
 
 ```toon
@@ -4363,6 +4423,7 @@ caption:
 
 `id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 Better than Word の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
 
+:::samples 見本（1）
 ````markdown
 ```toon
 document-block:
@@ -4377,11 +4438,13 @@ document-block:
     italic: false
 ```
 ````
+:::
 
 #### `hypothesis`：仮説・変数・軸をまとめた検証計画
 
 `substance`（調べる物）、`conditions`（そろえる条件）、`criterion`（判定の基準）は省けます。`arguments` は決めておく値で、`value` を書けます。`axes` の `x`・`y` には `variables` の `id` を書きます。
 
+:::samples 見本（1）
 ```toon
 hypothesis:
   title: 水やりと成長
@@ -4399,11 +4462,13 @@ hypothesis:
     x: water
     y: height
 ```
+:::
 
 #### `math`：式を木で書く
 
 1行で書きにくい式は、節を入れ子にして書きます。`row` は並び、`frac` は分数、`sqrt` は根号、`subsup`・`underover` は上下に2つ付ける形、`op` は演算子です。裸の文字は変数、数は数字になります。
 
+:::samples 見本（2）
 ```toon
 math:
   row[5]:
@@ -4420,8 +4485,7 @@ math:
             - 1
         - n
 ```
-
-:::details ほかの書き方・見本（1）
+---
 残りの節です。`sub`・`sup` は添字、`root` は n 乗根、`under`・`over` は下・上に重ねる形、`strike` は打ち消し線（約した単位など）、`text` は立体の文字、`matrix` は行列です。
 
 ```toon
@@ -4449,6 +4513,7 @@ math:
 
 サイトでは別のページの同じ部品と名札が重なるので、ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
 
+:::samples 見本（2）
 ````markdown
 ```toon
 preview:
@@ -4458,8 +4523,7 @@ preview:
     後,7/10,●,10,7
 ```
 ````
-
-:::details ほかの書き方・見本（1）
+---
 `layout: handheld` は携帯ゲーム機ふうの枠です。`seed` は最初に見せる画面を決める数、`direction`（十字ボタン）・`slider`（つまみ）・`choices`（選ぶ欄）・`spell`（状態を文字で保存する欄）は `false` で消せます。`buttons` は4つまでで、`action` は `previous`・`next`・`reset`・`seed` です。
 
 ````markdown
@@ -4486,6 +4550,7 @@ preview:
 
 囲む中身を1つ（`markdown` か部品の名前）書き、飾りを足します。`border` は枠線の太さ（px）、`line` は線の種類、`color` は線の色（省くと文字の色なので、暗いテーマでも見えます）、`radius` は角の丸み、`shadow` は影の深さ、`background` は背景色、`padding` は内側の余白です。色は `#RRGGBB` で書き、`#RRGGBBAA` と後ろに2桁足すと透けます。
 
+:::samples 見本（4）
 ```toon
 frame:
   border: 2
@@ -4493,8 +4558,7 @@ frame:
   shadow: soft
   markdown: "**お知らせ**：枠線と影で囲みました。"
 ```
-
-:::cards ほかの書き方・見本（3）
+---
 `line` は `solid`・`dashed`・`dotted`・`double` から選びます。
 
 ```toon
@@ -5313,6 +5377,7 @@ blocks[1]:
 
 ノードと関係を表で書きます。ONTO が id の重なりと行き先のない関係を確かめ、通ったものを ascii_artist のカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
 
+:::samples 見本（2）
 ```toon
 onto:
   title: りんごの知識グラフ
@@ -5327,8 +5392,7 @@ onto:
     apple,contains,vitc
     orange,contains,vitc
 ```
-
-:::details ほかの書き方・見本（1）
+---
 `focus` にノードの id を書くと、そのまわりだけを残します。`depth` は何歩先までか、`direction` はたどる向き、`relations` はたどる関係です。`caption` は図の下の説明です。
 
 ```toon
@@ -5358,6 +5422,7 @@ onto:
 
 `layers` に書いた順に下から重ねます。`kind` は `rect`・`ellipse`・`triangle`・`text`・`image`・`heatmap`・`arrow`・`clock` です。どのレイヤーにも `rotation`（度）と `opacity`（0〜1）を書けます。`text` は `wrap: true` で枠の幅に折り返し、`bold`・`font`（`sans`・`mono`）で書体を変えます。`arrow` は `headSize`・`headPlacement`（`tip`・`middle`）・`headStyle`（`triangle`・`beginner`）で矢羽根を決めます。`clock` は `hour`・`minute`、`heatmap` は `z`・`low`・`high` と `xlabels`・`ylabels`・`levels`（色の段の数）、`image` は埋め込みの PNG（`src`）と `cell`・`levels`・`sampling`、それに切り抜きの `crop`（元の画像に対する割合で `x`・`y`・`w`・`h`、0〜1）とぼかしの `blur`（0〜64）です。切り抜き → モザイク → ぼかしの順にかかり、元の画像は書き換えません。
 
+:::samples 見本（1）
 ```toon
 scene:
   width: 480
@@ -5444,11 +5509,13 @@ scene:
       levels: 4
       sampling: pixelated
 ```
+:::
 
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
 
 画像・スライド工房と同じレイヤー（図形・文字・矢印など）を重ねて、スライドを描きます。全部のスライドが同じ `width`・`height` を使います。
 
+:::samples 見本（1）
 ```toon
 slides[2]:
   - width: 320
@@ -5460,6 +5527,7 @@ slides[2]:
     layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
       b,text,24,60,272,60,変更後,28,"#157047"
 ```
+:::
 
 ### 📖 項目の一覧（部品ごと・全部）
 
@@ -7541,7 +7609,30 @@ words:
   sweep: 🌊 完了の波
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
+  graph_open: 🕸️ グラフ探索（Dijkstra）
+  graph_help: 矢印の重みは非負の辺コストです。緑の節点は確定、橙の辺は調べた辺です。横に送ると実際の探索を1コマずつ追えます。
+  graph_initial: 初期状態
+  graph_settle: "{node} を確定（距離 {cost}）"
+  graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
+  graph_relax_yes: "{source} → {target} の距離を {candidate} に更新"
+  graph_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
+  graph_unknown: 未到達
+  graph_parent: 先行ノード
+  graph_result: "終点 {goal} の最短距離：{cost}"
+graph_replay:
+  start: S
+  goal: G
+  nodes[5]: S,A,B,G,Z
+  edges[6]{source,relation,target,weight}:
+    S,heavy,A,9
+    S,light,A,4
+    S,link,B,1
+    B,link,A,1
+    B,link,G,3
+    A,link,G,2
 ```
+
+グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra が実際に記録した確定・緩和・古いキュー項目を、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
 
