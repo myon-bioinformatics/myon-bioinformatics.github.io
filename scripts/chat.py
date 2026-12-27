@@ -105,8 +105,8 @@ def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, d
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = toon.parse_toon(blocks[0])
-    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds', 'words', 'en'}:
-        raise ValueError('💬 the block is commands, typos, tools, kinds, words and en')
+    if not isinstance(data, dict) or set(data) - {'graph'} != {'commands', 'typos', 'tools', 'kinds', 'words', 'en'}:
+        raise ValueError('💬 the block is commands, typos, tools, kinds, words and en (and graph)')
 
     def texts(value) -> bool:
         """A list or map of texts, none empty."""

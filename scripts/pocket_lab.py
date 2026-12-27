@@ -630,7 +630,7 @@ def definitions(text=None):
                                   if id(node) not in called and node.id != "pi")   # as written, left to right
             values.append({**measured(value), "uses": [name for name in names if name in own], "reads": [name for name in names if name not in own]})
         read = dict.fromkeys([*labels, *(name for value in values for name in value["reads"])])
-        found[topic["id"]] = {"title": topic["title"], "note": row["note"], "category": data["categories"][row["category"]], "model": spec.get("model"),
+        found[topic["id"]] = {"tool": TOOL, "title": topic["title"], "note": row["note"], "category": data["categories"][row["category"]], "model": spec.get("model"),
                               "params": [measured(row) for row in spec["params"]], "values": values, "graph": data["graph"],
                               "readings": [{"name": name, "label": labels[name]["label"], "unit": shown(labels[name].get("unit") or "")} if name in labels
                                            else {"name": name, "label": spec.get("counted", {}).get(name)} for name in read]}

@@ -196,3 +196,8 @@ units[192]{unit,dim,factor,names,SSIS,FFSS,Aoi,examples}:
   pmol,mol,1/1000000000000,1,0,1,0,total_pmol
   t/h,kg·s⁻¹,5/18,1,0,1,0,steam_t_h
   um^2/s,m²·s⁻¹,1/1000000000000,1,1,0,0,diffusion_um2_s
+graph:
+  nodes[1]{table,id,type,key}:
+    units,unit,Unit,true
+  edges[1]{table,column,relation,type}:
+    units,dim,hasDimension,Dimension

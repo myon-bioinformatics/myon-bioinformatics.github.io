@@ -2315,7 +2315,7 @@ _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
 def icon_registry(text: str) -> dict[str, Any]:
     """Read the one icons TOON table, with concept IDs distinct from glyphs."""
     data = _toon_block(text, "icon manuscript requires one TOON block")
-    if not isinstance(data, dict) or set(data) != {"icons"} or not isinstance(data["icons"], list) or not data["icons"]:
+    if not isinstance(data, dict) or set(data) - {"graph"} != {"icons"} or not isinstance(data["icons"], list) or not data["icons"]:
         raise ValueError("icon manuscript requires a nonempty icons table")
     seen = set()
     for row in data["icons"]:
@@ -2329,7 +2329,7 @@ def icon_registry(text: str) -> dict[str, Any]:
         if row["id"] in seen:
             raise ValueError(f"duplicate icon concept: {row['id']}")
         seen.add(row["id"])
-    return data
+    return {"icons": data["icons"]}   # graph says what the columns are to the knowledge graph; the icons are all QueRyu takes
 
 
 @functools.cache

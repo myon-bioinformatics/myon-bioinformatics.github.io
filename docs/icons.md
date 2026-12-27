@@ -42,6 +42,11 @@ icons[24]{id,emoji,scope,label,hidden_when}:
   world.journal,📜,world,冒険手帳,""
   world.journal-rescue,📋,world,消防ヒーロー手帳,別のワールドでのみ表示
   world.journal-detective,📋,world,捜査手帳,別のワールドでのみ表示
+graph:
+  nodes[1]{table,id,type,name}:
+    icons,id,Icon,label
+  edges[1]{table,column,relation,type}:
+    icons,emoji,shownAs,Emoji
 ```
 
 ## QueRyuとの登録連携

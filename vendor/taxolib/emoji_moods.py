@@ -38,8 +38,8 @@ def _stem(text):
 def validate(document):
     """The errors of an emoji-moods document, in reading order; an empty list means it is sound."""
     errors = []
-    if not isinstance(document, dict) or set(document) != {"schema", "faces"} or document.get("schema") != SCHEMA:
-        return [f"the document has schema {SCHEMA!r} and faces"]
+    if not isinstance(document, dict) or set(document) - {"graph"} != {"schema", "faces"} or document.get("schema") != SCHEMA:
+        return [f"the document has schema {SCHEMA!r} and faces (and graph, which says what its columns are to a knowledge graph)"]
     if not isinstance(document["faces"], list) or not document["faces"]:
         return ["faces is a list of at least one face"]
     seen = set()

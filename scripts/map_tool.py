@@ -15,7 +15,7 @@ def manuscript(text):
     places = data.get('places')
     if not isinstance(places, list) or not places or not all(isinstance(row, dict) and set(row) == {'id', 'label', 'lat', 'lon'} for row in places):
         raise ValueError(f'{MANUSCRIPT}: app: maps carries places[n]{{id,label,lat,lon}}')
-    if set(data) != {'words', 'places', 'tokyo', 'layout', 'design', 'route'} or not isinstance(data['tokyo'], str) or not isinstance(data['route'], dict):
+    if set(data) - {'graph'} != {'words', 'places', 'tokyo', 'layout', 'design', 'route'} or not isinstance(data['tokyo'], str) or not isinstance(data['route'], dict):
         raise ValueError(f'{MANUSCRIPT}: words, places and tokyo (the link\'s text) in app: maps')
     return title, words, [dict(row, label=str(row['label'])) for row in places], data['tokyo'], data['route']
 
