@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 759329,
-  "sha256": "ccbce2208c00e594f82eeacbbec7a49d12f5c7bf6a16e2c5a29a62c855ccddb9",
+  "bytes": 759507,
+  "sha256": "c4ab808385cc71ff7f6630331359e5a87fe8d60a1683b33eed6c63bcfaad5e2e",
   "frames": 31,
   "canvas": "720x512",
   "browser": "chromium 161.0.8219.4",
@@ -19,21 +19,21 @@
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
     "web_ui": "eeb2d2433d7ba63cf1d2e1c59e07476857452423",
-    "bytes": 759329,
+    "bytes": 759507,
     "frames": 31,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
     "stored": 31,
     "merged": 0,
-    "buckets": 28590,
+    "buckets": 28637,
     "overBudget": false,
-    "encodeMs": 728,
+    "encodeMs": 1523,
     "images": 31,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 25.8
+    "capture_s": 32.5
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 31,
-    "png_bytes": 3361069,
+    "png_bytes": 3350680,
     "identical": 0,
     "patches": 0,
     "calls": 8,
-    "sent_bytes": 4481468,
-    "gif_bytes": 759329
+    "sent_bytes": 4467612,
+    "gif_bytes": 759507
   },
   "mapped": [],
   "summary": {
@@ -301,6 +301,12 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "frame": "#map-reference [data-route-map]"
+        },
+        {
+          "click": "#map-legacy > summary"
+        },
+        {
           "select": [
             "#map [data-place]",
             "nagoya-station"
@@ -332,6 +338,12 @@
       "url": "/tools/index.html#maps",
       "viewport": "392x848",
       "steps": [
+        {
+          "frame": "#map-reference [data-route-map]"
+        },
+        {
+          "click": "#map-legacy > summary"
+        },
         {
           "select": [
             "#map [data-place]",

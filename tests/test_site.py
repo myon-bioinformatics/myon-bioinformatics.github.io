@@ -146,6 +146,14 @@ def test_rotation_replay_uses_same_locked_aoi_records_and_draw():
             assert shown["rows"] == case["rows"]
             assert shown["drag_b"] == case["drag_b"]
     assert sum(len(c["rows"]) for m in record["models"] for c in m["cases"]) == 732
+    # The displayed metal appearance is not an iron-density measurement.
+    import math
+    ball = next(m["assumptions"] for m in record["models"] if m["assumptions"]["id"] == "ball")
+    volume = 4 * math.pi * ball["radius_m"] ** 3 / 3
+    manuscript = SITE_READ("docs/site.md#rotation-studio")
+    assert f'{ball["mass_kg"] / volume / 1000:.3f} g/cm³' in manuscript
+    assert f'{7874 * volume:.3f} kg' in manuscript  # NIST's reference density, not the recorded preset
+    assert "鉄の密度に基づく値ではない" in manuscript and "抵抗係数 b そのものではない" in manuscript
     # DRAW renders all six views from the very same samples.
     charts = panel.split('id="rotation-comparisons"', 1)[1]
     assert charts.count('class="dragowing-figure') >= 6

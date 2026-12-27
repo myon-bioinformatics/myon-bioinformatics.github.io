@@ -101,15 +101,15 @@ def map_document(ui, cities):
             + design["chooser"] + workspace
             + f'<noscript><p>{html.escape(WORDS["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
-    bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";'
-                            'globalThis.pswbCoordinates.bindCoordinates();bindCoordinateRoutes();'
-                            'const legacy=document.querySelector("#map-legacy"), q=new URLSearchParams(location.search);'
-                            'if(legacy&&!legacy.dataset.mapLegacyBound){legacy.dataset.mapLegacyBound="";'
-                            'const refresh=()=>{legacy.querySelector("[data-map-legacy-body]").hidden=!legacy.open};'
-                            'legacy.addEventListener("toggle",refresh);if(q.has("radius_m"))legacy.open=true;refresh();'
-                            'const r=document.querySelector("#map-reference");'
-                            'if(q.has("lat")&&q.has("lon")){r.querySelector("[data-route-start]").value=q.get("lat")+", "+q.get("lon");r.querySelector("[data-route-show]").click()}}' +
-                            _rich.document_design_js(design, "map-design-panel"))
+    setup = ('root=>{globalThis.pswbCoordinates.bindCoordinates(root);bindCoordinateRoutes(root);'
+             'const legacy=root.querySelector("#map-legacy"), q=new URLSearchParams(location.search);'
+             'if(legacy&&!legacy.dataset.mapLegacyBound){legacy.dataset.mapLegacyBound="";'
+             'const refresh=()=>{legacy.querySelector("[data-map-legacy-body]").hidden=!legacy.open};'
+             'legacy.addEventListener("toggle",refresh);if(q.has("radius_m"))legacy.open=true;refresh();'
+             'const r=root.querySelector("#map-reference");'
+             'if(q.has("lat")&&q.has("lon")){r.querySelector("[data-route-start]").value=q.get("lat")+", "+q.get("lon");r.querySelector("[data-route-show]").click()}}}')
+    bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
+                            _rich.document_design_js(design, "map-design-panel", setup_js=setup))
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
     return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + ui.coordinate_route_css() + design["css"] + DESIGN_CSS)
 

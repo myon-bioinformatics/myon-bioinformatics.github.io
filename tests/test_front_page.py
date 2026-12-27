@@ -1008,6 +1008,14 @@ def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool
         slides.nth(1).locator("summary").click()
         expect(slides.nth(0)).not_to_have_attribute("open", "")
         expect(slides.nth(1)).to_have_attribute("open", "")
+    if tool == "pdf-studio":
+        expect(page.locator("#pdf-studio-case")).to_have_value("library")
+        expect(page.locator("#pdf-studio-panel > h1")).to_have_text("📄 PDF工房")
+        expect(page.frame_locator("#pdf-studio-preview").locator("h1").first).to_have_text("📚 文書ライブラリ")
+        expect(page.locator("#pdf-studio-mode")).to_be_hidden()
+        draft = page.locator('#pdf-studio-field-form input[name="applicantName"]')
+        # Preserve casebook input through an explicit manual geometry action.
+        draft.evaluate("input => { input.value = '架空の下書き'; input.dispatchEvent(new Event('input', {bubbles: true})); }")
     links = manual.locator("a.ui-gallery-card, a.ui-list-row")
     targets = links.evaluate_all("links => links.map(link => link.getAttribute('href'))")
     for i, target in enumerate(targets):
@@ -1020,6 +1028,13 @@ def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool
         expect(manual).not_to_be_visible()
         expect(page.locator(target)).to_be_in_viewport()
         assert page.evaluate("uiViews.current") == tool
+        if tool == "pdf-studio" and target == "#pdf-studio-mode":
+            expect(page.locator("#pdf-studio-case")).to_have_value("geometry")
+            expect(page.locator("#pdf-studio-mode")).to_be_visible()
+    if tool == "pdf-studio":
+        choose_library(page, "pdf-studio-case", "library")
+        expect(page.locator("#pdf-studio-mode")).to_be_hidden()
+        expect(draft).to_have_value("架空の下書き")
     assert not errors, errors
 
 
@@ -4443,7 +4458,9 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             if frame:
                 frame.wait_for_load_state()
             title = page.title()
-            inner = frame.content() if frame else panel.inner_html()
+            # PDF's iframe is the document being edited, not a framed workshop.
+            pdf_preview = card["id"] == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
+            inner = frame.content() if frame and not pdf_preview else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
             surface = frame or page
             if card["id"] != "chat":
@@ -4456,6 +4473,11 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             else:
                 groups = ui.overlay_frame(surface)["groups"]
             bumped, marks = overlay_collisions(groups)
+            # Keep the existing preview collision check, and additionally
+            # observe the actual PDF workshop surface when its preview is embedded.
+            if pdf_preview and frame:
+                outside, _ = overlay_collisions(ui.overlay_frame(page)["groups"])
+                bumped += [f"PDF workshop: {line}" for line in outside]
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
             if card["id"] == "chat":
@@ -4538,7 +4560,8 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                     panel = page.locator(f"section[data-ui-view][id='{tool}']")
                     framed = panel.locator("iframe")                          # 🏷 as the cards' own check reads it: a framed tool's page, else the panel
                     frame = framed.first.element_handle().content_frame() if framed.count() else None
-                    inner = frame.content() if frame else panel.inner_html()
+                    pdf_preview = tool == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
+                    inner = frame.content() if frame and not pdf_preview else panel.inner_html()
                     found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
                 if tool == "listen-compose":
                     previous_scroll = page.evaluate("scrollY")

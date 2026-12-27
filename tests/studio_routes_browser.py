@@ -1915,7 +1915,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
     with staged_chromium.new_context(viewport={"width": 1280, "height": 936}) as context:
         page = context.new_page()
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
         assert page.goto(origin + "/tools/#better-than-word").ok
         expect(page.locator("#better-than-word")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
         page.locator('[data-studio-inspector="rich-markdown-inspector"] > summary').click()
@@ -1967,6 +1967,89 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         expect(shown.locator("h2")).to_have_text("Pending preview after a tool switch", timeout=60000)
         assert not errors, errors
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_switching_tools_parked_map_initializes_once_after_module_arrives(staged_chromium):
+    """A delayed module must bind only to its own reattached view, once."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 936}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        expect(page.locator("#better-than-word")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+        page.locator('[data-studio-inspector="rich-markdown-inspector"] > summary').click()
+        heights = page.evaluate("""() => ['rich-markdown-element', 'rich-markdown-appearance-font', 'rich-markdown-appearance-size',
+            'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
+            .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
+        assert all(height == 48 for _, height in heights), heights
+        choose_library(page, "rich-markdown-case", "document-library")  # 📚 a shipped note with one article, shown in the live frame
+        live = page.locator("#rich-markdown-live")
+        expect(live).to_be_visible(timeout=60000)
+        shown = page.frame_locator("#rich-markdown-live").locator("article")
+        expect(shown).not_to_be_empty(timeout=60000)
+        before, source = shown.inner_html(), page.locator("#rich-markdown-source").input_value()
+        # The maps module may arrive only after the real PSWB view timeout
+        # parks its nodes. Hold its actual response, leave, then release while
+        # the map root is absent. The old null-root design call throws here.
+        pending = []
+        route_pattern = "**/vendor/pswb/js/coordinate-route.js"
+        page.route(route_pattern, lambda route: pending.append(route))
+        with page.expect_request(route_pattern):
+            page.evaluate("location.hash = 'maps'")
+        page.wait_for_function("uiViews.current === 'maps' && !document.getElementById('maps').hidden")
+        page.wait_for_function("() => !document.getElementById('better-than-word').childNodes.length")   # 🧹 out, its frame with it
+        assert page.evaluate("() => [document.getElementById('rich-markdown-live'), document.getElementById('rich-markdown-source')]") == [None, None]
+        assert len(pending) == 1
+        page.evaluate("window.parkedMap = document.getElementById('map-design-panel'); location.hash = 'better-than-word'")
+        page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('map-design-panel')", timeout=30000)
+        pending.pop().continue_()
+        page.unroute(route_pattern)
+        page.evaluate("""async () => {
+            await import('./vendor/pswb/js/coordinate-route.js');
+            await import('./vendor/pswb/js/records.js');
+        }""")
+        assert not errors, errors
+        expect(live).to_be_visible()
+        expect(shown).to_have_count(1, timeout=30000)                               # ↩️ built again, one article
+        page.wait_for_function("html => document.getElementById('rich-markdown-live').contentDocument?.querySelector('article')?.innerHTML === html", arg=before, timeout=30000)
+        assert page.locator("#rich-markdown-source").input_value() == source
+
+        # Revisit the same parked map (its scripts are not replayed): the
+        # deferred setup must bind the actual coordinates and design controls.
+        page.evaluate("location.hash = 'maps'")
+        page.wait_for_function("uiViews.current === 'maps' && window.parkedMap === document.getElementById('map-design-panel')")
+        expect(page.locator("#map-reference [data-route-result]")).to_be_visible()
+        expect(page.locator("#map-reference [data-route-summary]")).to_contain_text("1.84 km / 南西 205.6°")
+        page.locator("#map-reference [data-route-swap]").click()
+        expect(page.locator("#map-reference [data-route-summary]")).to_contain_text("A: 新橋駅")
+        page.locator("#map-reference [data-route-swap]").click()
+        expect(page.locator("#map-reference [data-route-summary]")).to_contain_text("A: 東京駅")
+        legacy = page.locator("#map-legacy")
+        expect(page.locator("#map")).to_be_hidden()
+        legacy.locator(":scope > summary").click()
+        expect(page.locator("#map")).to_be_visible()
+        legacy.locator(":scope > summary").click()
+        expect(page.locator("#map")).to_be_hidden()
+        settings = page.locator('.ui-chrome [data-menu="settings"]')
+        if not settings.evaluate("d=>d.open"):
+            settings.locator("> summary").click()
+        page.locator('[data-chrome-choice="maps-design"]').select_option("reading")
+        expect(page.locator("#map-design-panel")).to_have_attribute("data-ui-design", "reading")
+        if settings.evaluate("d=>d.open"):
+            settings.locator("> summary").click()
+        page.evaluate("location.hash = 'better-than-word'")
+        page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('map-design-panel')")
+        expect(shown).to_have_count(1, timeout=30000)
+        page.wait_for_function("html => document.getElementById('rich-markdown-live').contentDocument?.querySelector('article')?.innerHTML === html", arg=before, timeout=30000)
+        assert page.locator("#rich-markdown-source").input_value() == source
+
+        page.evaluate("location.hash = 'maps'")
+        page.wait_for_function("uiViews.current === 'maps' && window.parkedMap === document.getElementById('map-design-panel')")
+        expect(page.locator("#map-design-panel")).to_have_attribute("data-ui-design", "reading")
+        page.locator("#map-reference [data-route-swap]").click()
+        expect(page.locator("#map-reference [data-route-summary]")).to_contain_text("A: 新橋駅")  # only one swap handler
+        assert not errors, errors
 
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])

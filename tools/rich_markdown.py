@@ -2198,6 +2198,14 @@ textPanel.querySelector("[data-pdf-text-reset]").addEventListener("click",()=>{
   readText();preview.srcdoc=projection(false);
 });
 picker.addEventListener('change', () => {++editRevision;unlock.checked=false;update();});
+// A geometry-only manual action is an explicit request to see that control.
+// Reveal its existing first sample before the common anchor handler scrolls;
+// opening the workshop still starts in the authored casebook, and drafts stay intact.
+document.addEventListener('click', event => {
+  if (!panel.isConnected || !event.target.closest?.('#pdf-studio-manual a[href="#pdf-studio-mode"]') || geometryCase()) return;
+  picker.value = config.geometries[0].id;
+  picker.dispatchEvent(new Event('change', {bubbles: true}));
+}, true);
 fieldForm.addEventListener('submit', event => event.preventDefault());
 fieldForm.addEventListener('input', () => {++editRevision;update();});
 fieldForm.addEventListener('reset', () => {++editRevision;setTimeout(update, 0);});
@@ -2973,18 +2981,33 @@ def app_design(ui, manuscript, tool, layout, *, movable, variables, label="ç”»é
     }
 
 
-def document_design_js(design, panel_id):
-    """Only the provider binding is added; the existing document/print controller stays unchanged."""
+def document_design_js(design, panel_id, *, setup_js="null"):
+    """Bind the provider design and optional local setup when the authored view is joined."""
     import pysaiyanweboo as ui
 
     encoded = ui.script_json([panel_id, design["data"], design["key"]])
     return (r"""
-;((panelId, spec, key) => {
-  const root = document.getElementById(panelId);
+;((panelId, spec, key, setup) => {
   import('./vendor/pswb/js/records.js').then(({bindDesignPresets}) => {
-    bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope});
+    const bind = root => {
+      setup?.(root);
+      bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope});
+    };
+    const root = document.getElementById(panelId);
+    if(root?.isConnected){bind(root);return}
+    // PSWB may park the view while a module is loading, then reattach its
+    // existing nodes without running its scripts again. Resume once on the
+    // actual view event, not on another screen or from a detached node.
+    const resumeDesign = event => {
+      if(event.detail?.name!==spec.scope)return;
+      const current = document.getElementById(panelId);
+      if(!current?.isConnected)return;
+      document.removeEventListener('ui-chrome-view',resumeDesign);
+      bind(current);
+    };
+    document.addEventListener('ui-chrome-view',resumeDesign);
   });
-})(...""" + encoded + ");")
+})(...""" + encoded + ", " + setup_js + ");")
 
 
 def region_html(order, fragments):
