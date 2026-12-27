@@ -210,14 +210,14 @@ tools[22]{id,in,title,text,text_en,from}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
-  simulation,"",🪄 シミュレーション工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live.",FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
+  simulation,"",🪄 推定・推移工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live.",FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,"Match a fresh random shape or a pattern from pixel pictures.",PySaiyanWeBoo
+  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
@@ -233,7 +233,7 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   worlds,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   chat,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   motion,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
-  simulation,Simulation studio,Atelier de simulation,Taller de simulación,Estúdio de simulação,استوديو المحاكاة,模拟工坊,Студия симуляции,Studio simulasi,Simulationsstudio,Studio ya uigaji
+  simulation,Estimation and transition studio,Atelier d’estimation et de transition,Taller de estimación y transición,Estúdio de estimativa e transição,استوديو التقدير والانتقال,估计与演化工坊,Студия оценивания и переходов,Studio estimasi dan transisi,Werkstatt für Schätzung und Übergänge,Studio ya makadirio na mpito
   listen-compose,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,Algorithm visualization studio,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
@@ -5588,7 +5588,7 @@ frames:
           luma,angles
 ```
 
-分野から解説を選ぶ形は、絵でなく本物の `filter` で置けます。分野を1つ選ぶと、その分野の行だけが残ります（`one: true`）。行を押すと、その文書がこの画面で開きます。実験の計算は [🪄 シミュレーション工房](#simulation)、鍵盤で音を鳴らすのは [🎵 音楽工房](#listen-compose) です。
+分野から解説を選ぶ形は、絵でなく本物の `filter` で置けます。分野を1つ選ぶと、その分野の行だけが残ります（`one: true`）。行を押すと、その文書がこの画面で開きます。実験の計算は [🪄 推定・推移工房](#simulation)、鍵盤で音を鳴らすのは [🎵 音楽工房](#listen-compose) です。
 
 ```toon
 blocks[1]:
@@ -11343,7 +11343,7 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 シミュレーション工房は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 推定・推移工房は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
 
 ````markdown
 ```toon
@@ -12321,7 +12321,7 @@ blocks[1]:
 
 ---
 
-# 🪄 シミュレーション工房
+# 🪄 推定・推移工房
 
 ```toon
 app: simulation
@@ -14033,7 +14033,7 @@ en:
 
 # 📚 文書ライブラリ
 
-行政文書・資料台帳の見本を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。化学と物理の代表的な式は、同じ「ライブラリから選択」から開けます。物理と数学のノート、試験の式は 🪄 シミュレーション工房で選びます。
+行政文書・資料台帳の見本を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。化学と物理の代表的な式は、同じ「ライブラリから選択」から開けます。物理と数学のノート、試験の式は 🪄 推定・推移工房で選びます。
 
 ## 教員免許：授与申請書のレイアウト見本
 

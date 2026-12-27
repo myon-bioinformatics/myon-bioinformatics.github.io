@@ -1642,6 +1642,20 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
         assert not (SITE / f"tools/{name}/index.html").exists()
 
 
+def test_stick_scene_projects_the_locked_aoi_record():
+    import hashlib
+    from scripts.pixel_toy import stick_scene
+    fragment, css = stick_scene()
+    raw = (ROOT / "vendor/stick-scene-replay.md").read_bytes()
+    assert f'data-stick-source-sha="{hashlib.sha256(raw).hexdigest()}"' in fragment
+    assert "棒人間工房" in fragment and fragment.count("data-frame=") == 5
+    assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
+    assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
+    panel = shell_panel("pixel-toy")
+    assert 'id="pixel-toy-random"' in panel and 'id="stick-scene"' in panel
+    assert panel.count('class="ui-preview"') == 1
+
+
 def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
     """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
     from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES
@@ -6558,7 +6572,7 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
     own = rich.toon_values(SITE_READ('docs/site.md#simulation'), "ffss")
     assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
-    assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
+    assert shown.startswith('# 🪄 推定・推移工房\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.toon_values(text, "ffss")]
     charts = [rich._toon().parse_toon(rich.TOON_FENCE.search(markdown)[1])['multi-series']
               for markdown in drawn]
@@ -6942,7 +6956,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
     page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
-    assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
+    assert '<title>🪄 推定・推移工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
     assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page

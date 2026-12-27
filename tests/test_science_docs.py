@@ -910,7 +910,7 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
         assert not set(names) - written, (owner, sorted(set(names) - written))
     shown = "````markdown\n```toon\n{}\n```\n````\n"
     assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
-    page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("# 🪄 シミュレーション工房", 1)[1].split("\n# ", 1)[0]
+    page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("# 🪄 推定・推移工房", 1)[1].split("\n# ", 1)[0]
     assert rich_markdown.toon_values(source, "ffss") == []                                           # 📗 the handbook does not run a circuit
     assert "```toon\nffss:\n" in page and rich_markdown.toon_values(page.split("## ✍️ 書き方", 1)[1], "ffss") == []  # 🪄 the short sample stays a sample
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
@@ -1254,3 +1254,34 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
         answer = rich_markdown._equation_unitcalc().answer(expr)
         assert answer["ok"] and answer["exact"] and answer["mid"] == result
     assert not rich_markdown._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]
+
+
+def test_estimate_transition_scrolls_use_same_verified_examples_and_six_source_figures():
+    import math
+    read = rich_markdown._toon_codec().decode
+    raw = (ROOT / "vendor/estimate-transition-scrolls.md").read_text(encoding="utf-8")
+    record = read(rich_markdown.TOON_FENCE.findall(raw)[0])
+    assert record["schema"] == "aoi-estimate-transition-scrolls/1"
+    source = rich_markdown.estimate_transition_scroll_projections()
+    actual = {key: body for key, _, body in rich_markdown.simulation_cases() if key in source}
+    assert actual.keys() == source.keys()
+    for key, count in (("thin-lens-imaging", 2), ("bernoulli-streamline", 1), ("arrhenius-ramp", 3)):
+        assert actual[key].count(source[key]) == 1
+        assert actual[key].index(source[key]) < actual[key].rfind("type: pager")
+        html = rich_markdown.render_fragment(source[key], build_time={})
+        assert html.count('class="dragowing-figure') == count
+        assert "<table" in html and "有効数字6桁" in html
+    lens = [read(f)["checked-equation"] for f in rich_markdown.TOON_FENCE.findall(actual["thin-lens-imaging"])
+            if re.match(r'"?checked-equation"?:', f)]
+    for row, first, second in zip(record["thin_lens"], lens[0]["examples"], lens[1]["examples"], strict=True):
+        for value, symbol, example in ((row["f"],"f",first),(row["a"],"a",first),
+                                       (row["image_dist_m"],"b",first),(row["magnification"],"M",second)):
+            assert math.isclose(value,float(example["values"][symbol]),abs_tol=1e-12)
+    flow, = [read(f)["checked-equation"] for f in rich_markdown.TOON_FENCE.findall(actual["bernoulli-streamline"])
+             if re.match(r'"?checked-equation"?:', f)]
+    for row, example in zip(record["bernoulli"], flow["examples"], strict=True):
+        for field,symbol in (("rho","r"),("p","p"),("q","q"),("u","u"),("v","v")):
+            assert row[field]==float(example["values"][symbol])
+    rate = record["arrhenius"]
+    assert [row["ramp"] for row in rate["cases"]] == [0,.8]
+    assert [row["rows"][1]["temperature_k"] for row in rate["cases"]] == [290,298]

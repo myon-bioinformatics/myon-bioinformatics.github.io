@@ -4,7 +4,10 @@ The manuscript defines the target/choice tuples, labels and matching criterion.
 The only local logic is choosing the unique matching answer from provider data;
 the browser's grading, feedback and retry remain PSWB's existing quiz.
 """
+import hashlib
 import html
+import json
+from pathlib import Path
 
 from pswlib import pixel_grid
 from pswlib.quiz import quiz_html
@@ -26,6 +29,7 @@ CSS = """
 #pixel-toy-panel figure {margin:0;text-align:center;min-width:0}
 #pixel-toy-panel svg {display:block;max-width:100%;height:auto;margin-inline:auto}
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
+#stick-scene:has(#stick-fit:checked) .ui-preview-screen figure.dragowing-figure svg {max-width:100%!important;height:auto}
 #pixel-toy-panel .pixel-toy-target {margin-block:8px}
 #pixel-toy-random [data-quiz-controls] {gap:4px}
 #pixel-toy-random [data-quiz-controls] p {margin-block:0}
@@ -275,6 +279,35 @@ def _random_script(ui, words):
 """.replace("RANDOM_WORDS", ui.script_json(words)).replace("RANDOM_PALETTES", ui.script_json(palettes))
 
 
+def stick_scene():
+    """Project the verified record; Aoi owns the scene data and SSIS/DRAW own its geometry."""
+    import ascii_artist
+    import pysaiyanweboo as ui
+    from pswlib import render_market
+    from scripts.cli_support import rich_markdown as rich
+
+    root = Path(__file__).resolve().parents[1]
+    destination = "vendor/stick-scene-replay.md"
+    raw = (root / destination).read_bytes()
+    entries = json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    entry, = [row for row in entries if row["destination"] == destination]
+    digest = hashlib.sha256(raw).hexdigest()
+    if (entry["repository"] != "myon-bioinformatics/Aoi"
+            or entry["source"] != "research/stick_scene_replay.md" or entry["sha256"] != digest):
+        raise ValueError("stick scene does not match locked Aoi record")
+    source = raw.decode("utf-8")
+    record = rich.toon_block(source, "expected one Aoi stick scene record")
+    if record.get("preview", {}).get("revision") != "stick-scene/1":
+        raise ValueError("unsupported stick scene")
+    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
+    href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
+    fit = ui.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
+    fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
+    return (f'<section id="stick-scene" class="ui-card" data-stick-source-sha="{digest}">'
+            f'{fragment}<p><a href="{html.escape(href, quote=True)}">Aoi Markdown＋TOON 原記録</a></p></section>',
+            render_market.fragment_css(fragment, ascii_artist=ascii_artist))
+
+
 def pixel_toy_panel(ui):
     from scripts.cli_support import rich_markdown as rich
 
@@ -298,6 +331,8 @@ def pixel_toy_panel(ui):
                         + _target_picture(record["target"], record["target_label"], words["target"])
                         + _picture_choices(quiz, record) + "</section>")
     assert component is not None
+    stick, stick_css = stick_scene()
+    sections.append(stick)
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
-    page = ui.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS)
+    page = ui.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS + stick_css)
     return ui.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})
