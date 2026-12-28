@@ -3120,7 +3120,8 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 a view heavier than this is fetched when it is first opened, not carried by the screen
+DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 the original heavy-view line; the screen now defers from DEFERRED_SCREEN_BYTES
+DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位・動き・音楽のビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:
@@ -3182,8 +3183,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     import ascii_artist as aa
     asked['shared_css'] = (_rich().MANUSCRIPT_CSS, aa.figure_css('ui-mock').strip('\n'))
     if files is not None:
+        # 🧺 #853: 💬 chat stays in the screen, because the header's 💬 is that view.
         asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
-                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_VIEW_BYTES}
+                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
+                             and ui.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
                   for address, markup in ui.view_files(views, **asked).items()}
     screen = ui.component_parts('views', views, **asked)

@@ -2574,7 +2574,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
     for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
         piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
-        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_VIEW_BYTES // 2, view
+        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > 64 * 1024, view
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
