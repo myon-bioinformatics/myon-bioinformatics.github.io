@@ -14815,6 +14815,23 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  astar_open: 🕸️ A* 探索
+  astar_help: "g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。"
+  astar_initial: 初期状態
+  astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
+  astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
+  astar_relax_yes: "{source} → {target} の距離を {candidate} に更新"
+  astar_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
+  astar_parent: "先行ノード：{predecessor}"
+  astar_result: "最短経路：{path} · 距離 {cost}"
+  astar_unreachable: "終点 {goal} に到達できません"
+  forest_open: 🕸️ 最小全域森（Kruskal）
+  forest_help: "無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。"
+  forest_initial: 初期状態
+  forest_accept: "{source} — {target}（重み {weight}）を採用"
+  forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
+  forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
+  forest_result: "最小全域森の合計重み：{weight} · 成分数 {components}"
   bfs_open: 🕸️ 幅優先探索（BFS）
   bfs_help: 始点から近い点を先に訪れます。緑は訪問済み、青は順番待ち、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   dfs_open: 🕸️ 深さ優先探索（DFS）
@@ -14854,9 +14871,33 @@ words:
   math_reject: 棄却
   math_after: 試行後の状態
   math_physical_link: 🪄 同じ記録の物理量を見る
+en:
+  astar_open: 🕸️ A* search
+  astar_help: "g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps."
+  astar_initial: Initial state
+  astar_settle: "Settle {node} (g={cost}, g+h={priority})"
+  astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
+  astar_relax_yes: "Update distance {source} → {target} to {candidate}"
+  astar_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  astar_parent: "Predecessors: {predecessor}"
+  astar_result: "Shortest path: {path} · distance {cost}"
+  astar_unreachable: "Goal {goal} is unreachable"
+  forest_open: 🕸️ Minimum spanning forest (Kruskal)
+  forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision."
+  forest_initial: Initial state
+  forest_accept: "Accept {source} — {target} (weight {weight})"
+  forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
+  forest_state: "Accepted weight: {weight} · components {components}"
+  forest_result: "Minimum spanning forest weight: {weight} · components {components}"
 graph_replay:
   start: S
   goal: G
+  heuristic:
+    S: 2
+    A: 1
+    B: 2
+    G: 0
+    Z: 0
   nodes[5]: S,A,B,G,Z
   edges[6]{source,relation,target,weight}:
     S,heavy,A,9
@@ -14874,7 +14915,7 @@ blocks[1]:
     items[3]{text,note}:
       🔀 9種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo の9つです。Bogo Sort は終わらないので、1000回で打ち切ります。
       📼 再生のしくみ,並べ替えはその場では計算しません。同じ並びから始めた9種の記録を再生します。
-      🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。
+      🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。A* は見積りを使い、Kruskal は無向辺の採否を見ます。
 ```
 
 着想：[Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)

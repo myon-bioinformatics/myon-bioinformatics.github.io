@@ -2329,6 +2329,59 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
 
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_algorithm_workshop_draws_weighted_graph_replays(staged_chromium, request, width, scheme):
+    """The existing Pages Chromium workshop_draws selector runs the actual graph cards before merge."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900},
+                                    color_scheme=scheme, reduced_motion="reduce") as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#algorithm-visualizer")
+        root = page.locator('[data-ui-design-scope="pyramid-sort-wave"]')
+        demo = root.locator("#pyramid-sort-wave-demo")
+        canvas = demo.locator("canvas")
+        expect(canvas).to_be_visible()
+        canvas.evaluate("el=>window.graphReplayCanvas=el")
+        algorithm = demo.locator("[data-psw-algo]")
+        control = demo.locator("[data-psw-speed]")
+        selected, speed = algorithm.input_value(), control.input_value()
+        for name, count, final_ja, final_en in (
+            ("astar", 10, "最短経路：S → B → G · 距離 4.0", "Shortest path: S → B → G · distance 4.0"),
+            ("forest", 6, "最小全域森の合計重み：4.0 · 成分数 2",
+             "Minimum spanning forest weight: 4.0 · components 2"),
+        ):
+            replay = root.locator(f"#pyramid-{name}-replay")
+            assert not replay.evaluate("el=>el.open")
+            replay.locator("> summary").click()
+            frames = replay.locator(".markdown-card")
+            expect(frames).to_have_count(count)
+            expect(replay.locator(".markdown-cards")).to_have_css("overflow-x", "auto")
+            frames.first.scroll_into_view_if_needed()
+            expect(frames.first).to_be_in_viewport()
+            expect(frames.first).to_contain_text("初期状態")
+            frames.last.scroll_into_view_if_needed()
+            expect(frames.last).to_be_in_viewport()
+            receipt = replay.locator("[data-onto-trace]").text_content()
+            expect(replay).to_contain_text(final_ja)
+            # Existing PSWB language switch in the shared settings, not a new control.
+            lang = page.locator(".ui-chrome select[data-lang]")
+            lang.evaluate("s=>{s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(replay).to_contain_text(final_en)
+            expect(frames.first).to_contain_text("Initial state")
+            lang.evaluate("s=>{s.value='ja';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(replay).to_contain_text(final_ja)
+            assert replay.locator("[data-onto-trace]").text_content() == receipt
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            replay.locator("> summary").click()
+        assert canvas.evaluate("el=>el===window.graphReplayCanvas")
+        expect(algorithm).to_have_value(selected)
+        expect(control).to_have_value(speed)
+        assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_rotation_replay_uses_actual_samples_and_local_object_art(staged_chromium, request, width, scheme):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 850}, color_scheme=scheme) as context:
