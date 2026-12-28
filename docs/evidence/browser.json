@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 749849,
-  "sha256": "8bb28ccf7cbcd45c6d24dedf1a1b5bcfef961be7b12489276db84c69139f9f58",
+  "bytes": 752129,
+  "sha256": "4d5e8f230dd6c8342da9998eec4d08faf3a1c57b6b6ebd3881581826c1d00cbc",
   "frames": 35,
   "canvas": "720x512",
   "browser": "chromium 161.0.8219.4",
@@ -18,22 +18,22 @@
   },
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
-    "web_ui": "a7c62470410eef2944c781eeac7a0aa8c26f4232",
-    "bytes": 749849,
+    "web_ui": "7ed6544be8f05d0309670db6a435dd721e893989",
+    "bytes": 752129,
     "frames": 35,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
     "stored": 35,
     "merged": 0,
-    "buckets": 27680,
+    "buckets": 27668,
     "overBudget": false,
-    "encodeMs": 1069,
+    "encodeMs": 1051,
     "images": 35,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 28.0
+    "capture_s": 31.8
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 35,
-    "png_bytes": 3568378,
+    "png_bytes": 3568425,
     "identical": 0,
     "patches": 0,
     "calls": 8,
-    "sent_bytes": 4757884,
-    "gif_bytes": 749849
+    "sent_bytes": 4757936,
+    "gif_bytes": 752129
   },
   "mapped": [],
   "summary": {
@@ -141,7 +141,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo a7c62470410eef2944c781eeac7a0aa8c26f4232",
+      "generator": "pysaiyanweboo 7ed6544be8f05d0309670db6a435dd721e893989",
       "overlay": null
     },
     {
@@ -153,7 +153,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo a7c62470410eef2944c781eeac7a0aa8c26f4232",
+      "generator": "pysaiyanweboo 7ed6544be8f05d0309670db6a435dd721e893989",
       "overlay": null
     },
     {
@@ -165,7 +165,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo a7c62470410eef2944c781eeac7a0aa8c26f4232",
+      "generator": "pysaiyanweboo 7ed6544be8f05d0309670db6a435dd721e893989",
       "overlay": null
     },
     {
@@ -182,7 +182,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo a7c62470410eef2944c781eeac7a0aa8c26f4232",
+      "generator": "pysaiyanweboo 7ed6544be8f05d0309670db6a435dd721e893989",
       "overlay": null
     }
   ],
