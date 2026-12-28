@@ -1,4 +1,4 @@
-"""📄 PDF工房: visible field labels stay Japanese, and the top explanation starts folded (#842)."""
+"""📄 PDF工房: visible field labels stay Japanese, and the explanation above the app is two sentences, its details folded below (#842)."""
 import html
 import re
 import runpy
@@ -17,17 +17,24 @@ def test_pdf_studio_fields_hide_variable_names_and_urns():
     assert "urn:portfolio:document-field:applicantName" in pdf
     assert 'data-ontology="urn:portfolio:document-field:applicantName"' in pdf
     assert "氏名・読み" in pdf
+    assert "概念ID" not in pdf + RICH["document_field_form"](fields, scope="pdf-studio", state="open")
     library = RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
     assert "<small>applicantName · urn:portfolio:document-field:applicantName</small>" in library
 
 
-def test_pdf_studio_drops_the_repeated_tokyo_lead_and_folds_the_top_explanation():
+def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_below():
     panel = RICH["pdf_panel"](ui)
     assert "この工房の様式は東京都版の複製です。" not in panel
     page = RICH["around_app"](ui, panel, "docs/site.md#pdf-studio", "pdf-studio")
-    assert 'class="tool-manuscript-fold"' in page
-    assert "<summary>説明と規定</summary>" in page
-    assert "この工房の様式は東京都版の複製です。" in page
+    top, bottom = (re.search(rf'data-at="{where}">(.*?)</section>', page, re.S)[1] for where in ("top", "bottom"))
+    # Above the app: two short sentences, shown (not folded), with the limit a person must know before filling anything in.
+    said = re.sub(r"<[^>]+>|\s|✏️", "", top)
+    assert "東京都の様式などをもとにした学習用の見本で、提出には使えません。" in said and "<details" not in top
+    assert said.count("。") == 2 and len(said) <= 80
+    # Below it: the whole note, closed.
+    assert "この工房の様式は東京都版の複製です。" in bottom and "他県では書式が異なります。" in bottom
+    assert "銃砲刀剣類の登録は都道府県ごとに行い" in bottom and "m_shinsei_11_r0404" in bottom
+    assert bottom.count("<details") == 3 and not re.search(r"<details[^>]*\sopen", bottom)
 
 
 def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():

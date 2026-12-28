@@ -2831,6 +2831,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
+    page = page.replace('<p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>', '', 1)   # the manuscript above the app says it
     for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
