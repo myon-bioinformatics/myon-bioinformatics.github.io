@@ -304,7 +304,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
-        assert bare(value) in bare(article) or bare(published) in bare(article)
+        # ♿ #866: the Japanese tools view says aria-label="done" as 完了, including the deferred file.
+        said = PAGES.japanese_tools_labels(value)
+        said_published = PAGES.japanese_tools_labels(published)
+        assert bare(value) in bare(article) or bare(published) in bare(article) or bare(said) in bare(article) or bare(said_published) in bare(article)
         assert all(rule.strip() in kept for css in re.findall(r'<style>(.*?)</style>', value, flags=re.S) for rule in css.split('}'))
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
