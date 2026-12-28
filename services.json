@@ -5,32 +5,52 @@
     "account": {
       "github": {
         "kind": "external-profile",
+        "label": "GitHub",
+        "description": "The owner's GitHub profile and public repositories.",
         "url": "https://github.com/myon-bioinformatics"
       }
     },
     "portfolio": {
       "pages": {
         "kind": "pages",
+        "label": "Portfolio",
+        "description": "The portfolio front page published on GitHub Pages.",
         "url": "https://myon-bioinformatics.github.io/"
+      },
+      "serviceCatalog": {
+        "kind": "static-data",
+        "label": "Service catalog",
+        "description": "This file: the canonical list of public service endpoints.",
+        "url": "https://myon-bioinformatics.github.io/services.json"
       },
       "profileData": {
         "kind": "static-data",
+        "label": "Profile data",
+        "description": "Canonical profile data (profile.json) for the portfolio.",
         "url": "https://myon-bioinformatics.github.io/profile.json"
       },
       "projectsData": {
         "kind": "static-data",
+        "label": "Projects data",
+        "description": "Curated project presentation data (projects.json).",
         "url": "https://myon-bioinformatics.github.io/projects.json"
       },
       "repositoryCatalog": {
         "kind": "static-data",
+        "label": "Repository catalog",
+        "description": "Observed public repository catalog (api/repos.json).",
         "url": "https://myon-bioinformatics.github.io/api/repos.json"
       },
       "honestyObservation": {
         "kind": "static-data",
+        "label": "Honesty observation",
+        "description": "Self-observation metrics for the honesty workshop (api/honesty.json).",
         "url": "https://myon-bioinformatics.github.io/api/honesty.json"
       },
       "tools": {
         "kind": "pages",
+        "label": "Tools",
+        "description": "The tools index page hosting the workshop tools.",
         "url": "https://myon-bioinformatics.github.io/tools/"
       }
     },
@@ -38,6 +58,8 @@
       "Ironmate": {
         "slides": {
           "kind": "pages",
+          "label": "Ironmate slides",
+          "description": "Ironmate slide studio route inside the tools page.",
           "url": "https://myon-bioinformatics.github.io/tools/#slide-studio"
         }
       }

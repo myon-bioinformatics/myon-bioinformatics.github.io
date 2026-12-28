@@ -1,4 +1,5 @@
-"""🧾 #871: README の表と workflow 一覧が、いまの原稿と workflow に合っている。"""
+"""🧾 #871: README の表・workflow 一覧・services.json が、いまの原稿と公開先に合っている。"""
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,3 +43,29 @@ def test_readme_names_every_workflow_file():
 
 def test_readme_repository_table_does_not_say_the_description_is_unset():
     assert 'GitHub 説明文は未設定' not in readme()
+
+
+def _service_leaves(node, path=()):
+    """🌐 Endpoint leaves are the dicts carrying both kind and url."""
+    if isinstance(node, dict) and {'kind', 'url'} <= node.keys():
+        yield path, node
+        return
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from _service_leaves(value, (*path, key))
+
+
+def test_services_catalog_covers_itself_and_labels_every_endpoint():
+    catalog = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))
+    leaves = list(_service_leaves(catalog['services']))
+    assert leaves
+    urls = []
+    for path, leaf in leaves:
+        assert leaf['label'].strip(), path
+        assert leaf['description'].strip(), path
+        assert leaf['url'].startswith('https://'), path
+        urls.append(leaf['url'])
+    assert len(urls) == len(set(urls)), 'duplicate endpoint urls'
+    pages_url = catalog['services']['portfolio']['pages']['url']
+    assert catalog['services']['portfolio']['serviceCatalog']['url'] == f'{pages_url}services.json'
+    assert catalog['services']['portfolio']['tools']['url'] == f'{pages_url}tools/'
