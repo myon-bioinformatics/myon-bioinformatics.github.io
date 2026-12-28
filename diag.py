@@ -5,19 +5,15 @@ MARK=re.compile(r'\.ui-nav-sections:has\(>\[data-ui-nav-at="\d+"\]\[open\]\)>\.u
 DIV="""()=>{for(const d of document.querySelectorAll('.ui-nav-section')){const v=document.createElement('div');%s;v.append(...[...d.childNodes].slice(1));d.replaceWith(v)}}"""
 css=lambda c:(lambda t:t.replace('</head>',f'<style>{c}</style></head>',1))
 no=lambda s:(lambda t:t.replace(s,''))
-V={ 'after': (None,None), 'nostill': (no(STILL),None), 'nomark': (lambda t:MARK.sub('.zzz',t),None),
- 'displaynone': (css('.ui-nav-section:not([open])::details-content{display:none!important}'),None),
- 'displaynone-nostill': (lambda t:css('.ui-nav-section:not([open])::details-content{display:none!important}')(t.replace(STILL,'')),None),
- 'cv-off': (css('.ui-nav-section::details-content{content-visibility:visible!important}'),None),
- 'allopen': (None,"()=>document.querySelectorAll('.ui-nav-section').forEach(d=>{d.removeAttribute('name');d.open=true})"),
- 'noname': (None,"()=>document.querySelectorAll('.ui-nav-section').forEach(d=>d.removeAttribute('name'))"),
- 'divs': (None,DIV%''), 'divs-hidden': (None,DIV%'v.hidden=!d.open'), 'divs-untilfound': (None,DIV%"if(!d.open)v.setAttribute('hidden','until-found')"),
- 'noanim': (css('*,*::before,*::after{animation:none!important}'),None),
- 'nocq': (css('*{container-type:normal!important}'),None),
- 'nostickyroot': (lambda t:t.replace('data-ui-look="sticky sections"','data-ui-look="sections"'),None),
- 'nohasall': (lambda t:MARK.sub('.zzz',no(STILL)(t)).replace('.ui-nav-sections:has(>.ui-nav-all>:checked)>.ui-nav-section::details-content','.zzz'),None),
- 'nosections': (None,"()=>document.querySelector('.ui-nav-sections').replaceWith(...document.querySelector('.ui-nav-sections').childNodes)"),
- 'notextarea': (None,"()=>{document.querySelector('#rich-markdown-source').value='x'}"),
+ALL='.ui-nav-sections:has(>.ui-nav-all>:checked)>.ui-nav-section::details-content'
+SIB="()=>{for(const l of document.querySelectorAll('.ui-nav-all')){const i=l.querySelector('input');i.id='navall';l.htmlFor='navall';i.className='ui-nav-every';l.before(i)}}"
+SCSS='.ui-nav-every:checked~.ui-nav-section::details-content{content-visibility:visible!important}@media screen{.ui-nav-every:not(:checked)~.ui-nav-section:not([open]) *{animation:none!important}}'
+V={ 'markonly': (lambda t:no(STILL)(t).replace(ALL,'.zzz'),None),
+ 'stillonly': (lambda t:MARK.sub('.zzz',t).replace(ALL,'.zzz'),None),
+ 'allonly': (lambda t:MARK.sub('.zzz',no(STILL)(t)),None),
+ 'sibling+mark': (lambda t:css(SCSS)(no(STILL)(t).replace(ALL,'.zzz')),SIB),
+ 'sibling': (lambda t:css(SCSS)(MARK.sub('.zzz',no(STILL)(t)).replace(ALL,'.zzz')),SIB),
+ 'sibling+all': (lambda t:css(SCSS)(MARK.sub('.zzz',no(STILL)(t)).replace(ALL,'.zzz')),SIB.replace('l.before(i)','l.before(i);i.checked=true')),
 }
 def one(name):
     from playwright.sync_api import sync_playwright
