@@ -6470,7 +6470,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
             (Path(room) / name).write_text(text, encoding='utf-8')
         spec = importlib.util.spec_from_file_location('room_json_structure', Path(room) / 'ironlib/json_structure.py')
         structure = importlib.util.module_from_spec(spec)
-        saved_toon = sys.modules.pop('toon_format', None)
+        saved_toon = {name: sys.modules.pop(name) for name in list(sys.modules) if name == 'toon_format' or name.startswith('toon_format.')}
         try:
             spec.loader.exec_module(structure)
             deck = {'schema': 'ironmate-slide-deck/1', 'title': '資料', 'slides': [{'schema': 'ironmate-image-studio/1', 'width': 1280,
@@ -6486,9 +6486,10 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
             made = office.deck_file({**deck, 'slides': [{**deck['slides'][0], 'layers': [text]}]}, shell)
             assert made['name'] == '資料.pptx' and (made['native'], made['slides']) == (1, 1)
         finally:
-            sys.modules.pop('toon_format', None)
-            if saved_toon is not None:
-                sys.modules['toon_format'] = saved_toon
+            for name in list(sys.modules):
+                if name == 'toon_format' or name.startswith('toon_format.'):
+                    sys.modules.pop(name, None)
+            sys.modules.update(saved_toon)
     assert all(sources[f'ironlib/{name}.py'] == (ROOT / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8') for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec'))
     locked = {row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']}
     assert {f'vendor/{name}' for name in sources if name.startswith('ironlib/')} <= locked
