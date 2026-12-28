@@ -1886,15 +1886,15 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     place = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', maps)
     assert place and '<option value="tokyo-station" selected>' in place.group(0)   # 📍 #832: static markup names the start place
     assert place.group(0).count(' selected') == 1
-    import pysaiyanweboo as ui
+    from pswlib import coordinates
     maps_tool = PAGES.load_module('map_tool_selected', 'scripts/map_tool.py')
     twin = [{'id': 'first-twin', 'label': '先', 'lat': 35.681236, 'lon': 139.767125},
             {'id': 'second-twin', 'label': '後', 'lat': 35.681236, 'lon': 139.767125}]
-    marked = ui.coordinates_html(maps_tool.map_spec(twin))
+    marked = coordinates.coordinates_html(maps_tool.map_spec(twin))
     assert '<option value="first-twin" selected>' in marked and marked.count(' selected') == 1
-    unmatched = ui.coordinates_html({**maps_tool.map_spec(), 'point': {'lat': 0, 'lon': 0, 'label': 'なし'}})
+    unmatched = coordinates.coordinates_html({**maps_tool.map_spec(), 'point': {'lat': 0, 'lon': 0, 'label': 'なし'}})
     assert ' selected' not in re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', unmatched).group(0)
-    canonical = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', ui.coordinates_html(maps_tool.map_spec()))
+    canonical = re.search(r'<select class="ui-input" id="map-place"[^>]*>.*?</select>', coordinates.coordinates_html(maps_tool.map_spec()))
     assert canonical and place.group(0) == canonical.group(0)  # exact canonical selector; no Portfolio repair
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):

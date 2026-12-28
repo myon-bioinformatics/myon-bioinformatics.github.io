@@ -762,6 +762,7 @@ STYLE = '''#projects-shelf li[hidden]{display:none}
 *{box-sizing:border-box} html{scrollbar-gutter:stable} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif} input,select,textarea{accent-color:var(--accent)} h1,h2,h3,h4{text-wrap:balance}
 a{color:inherit}
 .container{max-width:960px;margin:0 auto;padding:1.5rem}
+@media not all and (max-width:960px){.ui-chrome~* .container{margin-inline-end:max(72px,(100% - 960px)/2)}}
 .site-header{border-bottom:1px solid var(--border)}
 .site-header .container{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:1rem}
 .site-header h1{display:flex;align-items:center;gap:.75rem;margin:0;max-width:100%;font-size:1.25rem;overflow-wrap:anywhere}
