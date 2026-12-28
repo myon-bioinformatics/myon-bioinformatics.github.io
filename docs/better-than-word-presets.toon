@@ -1,4 +1,4 @@
-presets[12]{path,label}:
+presets[11]{path,label}:
   docs/site.md#handbook,📗 書き方の手引き
   docs/site.md#document-library,📚 文書ライブラリ（事例集）
   docs/site-pages.md,🗂️ サイトの全ページ
@@ -10,7 +10,6 @@ presets[12]{path,label}:
   docs/agent-pattern-sheet.md,🧭 エージェント運用パターン12・早見表
   docs/pre-publish-landmines.md,💣 AI開発の公開前チェック 12
   docs/chat-scene-staging.md,💬 会話シーンの演出名
-  docs/everyday-screens.md,📱 市井の画面の見本集
 simulations[19]{path,label}:
   docs/stacked-spring.md,🌀 重ねた 2 物体の分離と再衝突
   docs/semicircular-rail.md,🎢 半円レールの水平投射・飛距離比
