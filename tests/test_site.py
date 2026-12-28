@@ -1229,8 +1229,8 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     whole_site = {path for path, _, _ in expected if re.search(r'^\s*pages: site\s*$', SITE_READ(path), re.M)}
     assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
     # 🆔 PSWB's views put the view's name after a part's id (a filter, tabs, a switch, a dialog …), so two views' controls stay apart:
-    # only that differs from the bare drawing
-    named = lambda shown: re.sub(r'\bui-[a-z]+-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
+    # only that differs from the bare drawing (a tally's one-choice radio group keeps its bare name: PSWB's view leaves it)
+    named = lambda shown: re.sub(r'\bui-(?!tally-)[a-z]+-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
     assert config['preset_fragments'] == {path: named(shown) for path, _, shown in expected
                                           if path != rich.SOURCE and path not in whole_site}
     # A newly typed matrix must use SakAnalytics in both projections,
