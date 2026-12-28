@@ -309,7 +309,7 @@ class DegreeSongTests(unittest.TestCase):
 
     @staticmethod
     def rows(*notes, value=8):
-        return [{"degree": degree, "octave": octave, "value": value} for degree, octave in notes]
+        return [{"degree": degree, "octave": octave, "note_value": value} for degree, octave in notes]
 
     def midis(self, notes, **options):
         return [note["midi"] for note in self.toon.note_plan(notes, **options)]
@@ -319,25 +319,25 @@ class DegreeSongTests(unittest.TestCase):
         return [{**note, "note": None if note["midi"] is None else self.toon.flat_name(note["midi"])} for note in plan]
 
     def test_a_rows_octave_moves_its_degree_by_octaves_in_every_kind_of_key(self):
-        notes = self.rows(("I", 0), ("III", 0), ("V", 0), ("I", 1), ("V", -1), ("♭VII", -2), ("♭V", 2), (None, 0))
+        notes = self.rows(("I", 4), ("III", 4), ("V", 4), ("I", 5), ("V", 3), ("♭VII", 2), ("♭V", 6), (None, 0))
         for key, tonic, third in (("C", 60, 4), ("G", 67, 4), ("B♭", 70, 4), ("E♭", 63, 4), ("Am", 69, 3), ("F♯m", 66, 3)):
             self.assertEqual(self.midis(notes, key=key), [tonic, tonic + third, tonic + 7, tonic + 12, tonic - 5,
                                                           tonic + (10 if third == 4 else 9) - 24, tonic + 6 + 24, None], key)
-        plan = self.toon.note_plan([{"degree": "I", "octave": 1, "value": 4}, {"degree": "V", "octave": -1, "value": 8},
-                                    {"degree": "II", "octave": 0, "value": 4, "dots": 1}], key="G", bpm=120)
+        plan = self.toon.note_plan([{"degree": "I", "octave": 5, "note_value": 4}, {"degree": "V", "octave": 3, "note_value": 8},
+                                    {"degree": "II", "octave": 4, "note_value": 4, "dots": 1}], key="G", bpm=120)
         self.assertEqual([(note["note"], note["start_us"], note["duration_us"]) for note in plan],
                          [("G5", 0, 500000), ("D4", 500000, 250000), ("A4", 750000, 750000)])   # ♩ ♪ and a dotted ♩
-        self.assertEqual(self.midis(self.rows(("I", 0)), key="C", transpose=-12), [48])       # 🎚 a track's octave, as semitones
-        parts = self.toon.note_plan([self.rows(("I", 0), ("V", -1)), self.rows(("I", 1))], key="C")
+        self.assertEqual(self.midis(self.rows(("I", 4)), key="C", transpose=-12), [48])       # 🎚 a track's octave, as semitones
+        parts = self.toon.note_plan([self.rows(("I", 4), ("V", 3)), self.rows(("I", 5))], key="C")
         self.assertEqual([(note["midi"], note["part"]) for note in parts], [(60, 0), (55, 0), (72, 1)])   # a song's parts, in order
 
     def test_chords_are_ssis_s_own_and_take_a_row_s_octave_whole(self):
         signal = music._signal()
         for text in ("I V vi IV", "I7 ii7 I/III Vsus4", "I/♭III IV"):
             for key in ("C", "Am", "B♭"):
-                rows = self.rows(*((degree, 0) for degree in text.split()))
+                rows = self.rows(*((degree, 4) for degree in text.split()))
                 self.assertEqual(self.toon.note_plan(rows, key=key, chords=True), self.flat(signal.note_plan(text, key=key, chords=True)))
-                raised = self.toon.note_plan([{**row, "octave": 1} for row in rows], key=key, chords=True)
+                raised = self.toon.note_plan([{**row, "octave": 5} for row in rows], key=key, chords=True)
                 self.assertEqual([note["midi"] for note in raised], [note["midi"] + 12 for note in signal.note_plan(text, key=key, chords=True)])
 
     def test_a_chords_bass_is_its_own_field(self):
@@ -345,49 +345,51 @@ class DegreeSongTests(unittest.TestCase):
         signal = music._signal()
         for key in ("C", "G", "B♭", "Am", "G♭m"):
             for chord, bass in (("I", "III"), ("V7", "VII"), ("ii", "♭III"), ("IVmaj7", "I")):
-                rows = [{"degree": chord, "on": bass, "octave": 0, "value": 4}, {"degree": "I", "octave": 0, "value": 8}]
+                rows = [{"degree": chord, "on": bass, "octave": 4, "note_value": 4}, {"degree": "I", "octave": 4, "note_value": 8}]
                 self.assertEqual(self.toon.note_plan(rows, key=key, chords=True), self.flat(signal.note_plan(f"{chord}/{bass}♩ I", key=key, chords=True)), (key, chord))
                 self.assertEqual(self.toon.note_plan(rows, key=key, chords=True), self.flat(signal.note_plan(f"{chord} on {bass}♩ I", key=key, chords=True)))
-        self.assertEqual(self.toon.row_token({"degree": "I7", "on": "III", "value": 4, "dots": 1}, chords=True), "I7/III♩♪")
+        self.assertEqual(self.toon.row_token({"degree": "I7", "on": "III", "note_value": 4, "dots": 1}, chords=True), "I7/III♩♪")
         # 📥 older spellings come in as the two fields: typed text, and a row that kept the bass inside its degree
         for text in ("I/III V on VII C/E", "I on III, V/VII, C on E"):
             self.assertEqual([(row["degree"], row.get("on")) for row in self.toon.text_rows(text, "C", chords=True)], [("I", "III"), ("V", "VII"), ("I", "III")])
         song = {"key": "C", "bpm": 120, "tracks": [{"id": "c", "name": "c", "voice": "guitar", "chords": True,
-                                                    "notes": [{"degree": "I/III", "octave": 0, "value": 8}, {"degree": "V", "octave": 0, "value": 8}, {"degree": None, "octave": 0, "value": 8}]},
-                                                   {"id": "p", "name": "p", "voice": "guitar", "chords": True, "notes": [{"degree": "I", "octave": 0, "value": 8}]}]}
+                                                    "notes": [{"degree": "I/III", "octave": 4, "note_value": 8}, {"degree": "V", "octave": 4, "note_value": 8}, {"degree": None, "octave": 4, "note_value": 8}]},
+                                                   {"id": "p", "name": "p", "voice": "guitar", "chords": True, "notes": [{"degree": "I", "octave": 4, "note_value": 8}]}]}
         opened = self.toon.read_song(song)
         self.assertEqual([(row["degree"], row["on"]) for row in opened["tracks"][0]["notes"]], [("I", "III"), ("V", None), (None, None)])
         text = self.toon.write_document(song)
-        self.assertIn("      notes[3]{degree,octave,value,on}:\n        I,0,8,III\n        V,0,8,null\n        null,0,8,null\n", text)
-        self.assertIn("      notes[1]{degree,octave,value}:\n        I,0,8\n", text)          # the column only where a chord has a bass
+        self.assertIn("      notes[3]{degree,octave,note_value,on}:\n        I,4,8,III\n        V,4,8,null\n        null,null,8,null\n", text)
+        self.assertIn("      notes[1]{degree,octave,note_value}:\n        I,4,8\n", text)          # the column only where a chord has a bass
         self.assertEqual(self.toon.read_document(text), opened)
-        for row, said in (({"degree": "I", "on": "III"}, "on must be"), ):
+        for row, said in (({"degree": "I", "on": "III", "note_value": 8}, "on must be"), ):
             with self.assertRaisesRegex(ValueError, said):
                 self.toon.note_plan([row])                                                  # a single note stands on nothing
         with self.assertRaisesRegex(ValueError, "on must be"):
-            self.toon.note_plan([{"degree": "I", "on": "E"}], chords=True)
+            self.toon.note_plan([{"degree": "I", "on": "E", "note_value": 8}], chords=True)
 
     def test_a_row_is_labelled_and_a_pitch_placed_without_the_page(self):
         """♻️ The row helpers stand alone: a label for any reader, and a MIDI number as the row that keeps it."""
         label = self.toon.row_label
-        self.assertEqual([label(row) for row in ({"degree": "I", "octave": 1, "value": 4}, {"degree": "♭III", "octave": -2, "value": 8, "dots": 1},
-                                                  {"degree": "I7", "on": "III", "octave": 0, "value": 2}, {"degree": None, "value": 1},
-                                                  {"sound": 3, "value": 16}, {"sound": None, "value": 8})],
-                         ["I+1♩", "♭III−2♪·", "I7 on III🎵", "⏸🎶", "🥁3♬", "⏸♪"])
-        self.assertEqual(self.toon.midi_row(60, "C"), {"degree": "I", "octave": 0})
-        self.assertEqual(self.toon.midi_row(60, "G"), {"degree": "IV", "octave": -1})
+        self.assertEqual([label(row) for row in ({"degree": "I", "octave": 5, "note_value": 4}, {"degree": "♭III", "octave": 2, "note_value": 8, "dots": 1},
+                                                  {"degree": "I7", "on": "III", "octave": 4, "note_value": 2}, {"degree": None, "note_value": 1},
+                                                  {"sound": "snare", "note_value": 16}, {"sound": None, "note_value": 8})],
+                         ["I₅♩", "♭III₂♪·", "I7 on III🎵", "⏸🎶", "🥁snare♬", "⏸♪"])
+        self.assertEqual(self.toon.midi_row(60, "C"), {"degree": "I", "octave": 4})
+        self.assertEqual(self.toon.midi_row(60, "G"), {"degree": "IV", "octave": 3})
         self.assertEqual((self.toon.midi_row(42, "G", self.KIT), self.toon.midi_row(40, "G", self.KIT), self.toon.midi_row(64, "G", [])),
-                         ({"sound": 3}, None, {"degree": "III", "octave": 0}))
+                         ({"sound": "closed_hat"}, None, {"degree": "III", "octave": 4}))
 
     def test_what_a_row_cannot_be_is_refused(self):
         for row, said in (({"degree": "C4"}, "degree must be I to VII"), ({"degree": "♯IV"}, "degree must be I to VII"), ({"degree": "#IV"}, "degree must be I to VII"), ({"degree": "I7"}, "degree must be I to VII"),
-                          ({"degree": "I", "octave": "1"}, "octave must be"), ({"degree": "I", "value": 3}, "value must be"),
-                          ({"degree": "I", "value": 16, "dots": 1}, "dots must be"), ({"sound": 1}, "degree must be"),
-                          ({"degree": "VIII"}, "invalid note: VIII"), ({"degree": "VII", "octave": 5}, "outside MIDI"), ("I", "row of named fields")):
+                          ({"degree": "I", "octave": "1"}, "octave must be"), ({"degree": "I", "note_value": 3}, "value must be"),
+                          ({"degree": "I", "note_value": 16, "dots": 1}, "dots must be"), ({"sound": 1}, "degree must be"),
+                          ({"degree": "VIII"}, "invalid note: VIII"), ({"degree": "VII", "octave": 9}, "outside MIDI"), ({"degree": "I", "value": 4}, "a note has degree"), ("I", "row of named fields")):
             with self.assertRaisesRegex(ValueError, said):
-                self.toon.note_plan([row])
+                self.toon.note_plan([{"note_value": 8, **row} if isinstance(row, dict) else row])
+        with self.assertRaisesRegex(ValueError, "note_value must be"):
+            self.toon.note_plan([{"degree": "I", "octave": 4}])                             # how long is always said
         with self.assertRaisesRegex(ValueError, "a chord on I to VII"):
-            self.toon.note_plan([{"degree": "C"}], chords=True)
+            self.toon.note_plan([{"degree": "C", "note_value": 8}], chords=True)
         with self.assertRaisesRegex(ValueError, "1..256"):
             self.toon.note_plan([])
 
@@ -398,7 +400,7 @@ class DegreeSongTests(unittest.TestCase):
         for key in self.KEYS:
             [track] = self.toon.degrees({"key": key, "tracks": [{"voice": "piano", "text": run}]})["tracks"]
             self.assertNotIn("text", track)
-            self.assertTrue(all(set(row) == {"degree", "octave", "value", "dots"} and re.fullmatch("♭?[IV]+", row["degree"]) for row in track["notes"]), key)
+            self.assertTrue(all(set(row) == {"degree", "octave", "note_value", "dots"} and re.fullmatch("♭?[IV]+", row["degree"]) for row in track["notes"]), key)
             self.assertEqual(self.toon.note_plan(track["notes"], key=key), self.flat(signal.note_plan(run, key=key)), key)
             self.assertEqual(self.toon.degrees({"key": key, "tracks": [track]})["tracks"], [track], key)   # read again, it stays
             self.assertEqual(len(set(self.toon.degree_names(key))), 12, key)
@@ -407,7 +409,7 @@ class DegreeSongTests(unittest.TestCase):
             for key in ("C", "A", "E♭m"):
                 for moved in (0, 2, -5):
                     [track] = self.toon.degrees({"key": key, "tracks": [{"voice": "guitar", "chords": True, "transpose": moved, "text": chords}]})["tracks"]
-                    self.assertEqual(track["octave"], 0)
+                    self.assertEqual(track["octave_shift"], 0)
                     self.assertEqual([note["midi"] for note in self.toon.note_plan(track["notes"], key=key, chords=True)],
                                      [note["midi"] for note in signal.note_plan(chords, key=key, chords=True, transpose=moved)], (chords, key, moved))
 
@@ -430,8 +432,8 @@ class DegreeSongTests(unittest.TestCase):
             for midi in range(48, 85):
                 row = toon.midi_row(midi, key)
                 self.assertEqual(row["degree"], names[(midi - signal.note_plan("I", key=key)[0]["midi"]) % 12], (key, midi))
-                self.assertEqual(self.midis([{**row, "value": 8}], key=key), [midi], (key, midi))     # the one row sounds that pitch
-                self.assertNotIn("♯", toon.row_label({**row, "value": 8}))
+                self.assertEqual(self.midis([{**row, "note_value": 8}], key=key), [midi], (key, midi))     # the one row sounds that pitch
+                self.assertNotIn("♯", toon.row_label({**row, "note_value": 8}))
             # every degree with a sharp (or a flat that is another degree) comes in as the one row of its pitch
             for mark in ("♯", "#", "♭", "b"):
                 for roman in ("I", "II", "III", "IV", "V", "VI", "VII"):
@@ -439,19 +441,19 @@ class DegreeSongTests(unittest.TestCase):
                     [row] = track["notes"]
                     midi = signal.note_plan(mark + roman, key=key)[0]["midi"]
                     self.assertEqual({name: row[name] for name in ("degree", "octave")}, toon.midi_row(midi, key), (key, mark + roman))
-                    [again] = toon.degrees({"key": key, "tracks": [{"voice": "piano", "notes": [{"degree": mark.replace("b", "♭").replace("#", "♯") + roman, "octave": 0, "value": 8}]}]})["tracks"]
+                    [again] = toon.degrees({"key": key, "tracks": [{"voice": "piano", "notes": [{"degree": mark.replace("b", "♭").replace("#", "♯") + roman, "octave": 4, "note_value": 8}]}]})["tracks"]
                     self.assertEqual(self.midis(again["notes"], key=key), [midi], (key, mark + roman))   # a row kept with a sharp, too
         self.assertEqual(toon.degrees({"key": "C", "tracks": [{"voice": "piano", "text": "♯VII ♯IV"}]})["tracks"][0]["notes"][0] | {"dots": 0},
-                         {"degree": "I", "octave": 1, "value": 8, "dots": 0})                      # a major key's ♯VII is the I above
+                         {"degree": "I", "octave": 5, "note_value": 8, "dots": 0})                      # a major key's ♯VII is the I above
         self.assertEqual([(row["degree"], row["octave"]) for row in toon.degrees({"key": "Am", "tracks": [{"voice": "piano", "text": "♯VII G♯4 A4"}]})["tracks"][0]["notes"]],
-                         [("♭I", 1), ("♭I", 0), ("I", 0)])                                          # a minor key's raised seventh: ♭ of the I above it
+                         [("♭I", 5), ("♭I", 4), ("I", 4)])                                          # a minor key's raised seventh: ♭ of the I above it
         # 🎹 a chord and its bass, a whole song in a sharp key: folded, the same tones
         old = {"key": "F♯m", "bpm": 120, "tracks": [
-            {"id": "c", "name": "c", "voice": "guitar", "chords": True, "notes": [{"degree": "♯iv7", "on": "♯I", "octave": 0, "value": 8}, {"degree": "♯VII/♯IV", "octave": -1, "value": 4}]},
+            {"id": "c", "name": "c", "voice": "guitar", "chords": True, "notes": [{"degree": "♯iv7", "on": "♯I", "octave": 4, "note_value": 8}, {"degree": "♯VII/♯IV", "octave": 3, "note_value": 4}]},
             {"id": "m", "name": "m", "voice": "piano", "text": "F#4 A♯4 ♯VII C#5"}]}
         song = toon.read_song(old)
         self.assertEqual(song["key"], "G♭m")
-        self.assertEqual([(row["degree"], row["on"], row["octave"]) for row in song["tracks"][0]["notes"]], [("♭v7", "♭II", 0), ("♭I", "♭V", 0)])
+        self.assertEqual([(row["degree"], row["on"], row["octave"]) for row in song["tracks"][0]["notes"]], [("♭v7", "♭II", 4), ("♭I", "♭V", 4)])
         self.assertEqual(self.midis(song["tracks"][0]["notes"], key="G♭m", chords=True),
                          [note["midi"] for note in signal.note_plan("♯iv7/♯I", key="F♯m", chords=True)]
                          + [note["midi"] - 12 for note in signal.note_plan("♯VII/♯IV♩", key="F♯m", chords=True)])
@@ -479,28 +481,28 @@ class DegreeSongTests(unittest.TestCase):
         self.assertEqual([note["note"] for note in toon.track_plan(back["tracks"][0], key="G♭m")["notes"]], ["Gb4", "Ab4", "Db5"])
         flat = music_xml.write_score({"key": "D♭", "bpm": 120, "tracks": [run]})
         self.assertEqual((flat.count("<alter>1</alter>"), flat.count("<alter>-1</alter>")), (0, 3))
-        self.assertEqual({note["note"] for key in self.KEYS for note in toon.note_plan([toon.midi_row(midi, key) | {"value": 8} for midi in range(60, 72)], key=key)},
+        self.assertEqual({note["note"] for key in self.KEYS for note in toon.note_plan([toon.midi_row(midi, key) | {"note_value": 8} for midi in range(60, 72)], key=key)},
                          set("C4 Db4 D4 Eb4 E4 F4 Gb4 G4 Ab4 A4 Bb4 B4".split()))                  # a plan names a pitch one way
 
     def test_an_older_tracks_text_opens_as_parts_repeats_and_dotted_values(self):
         [track] = self.toon.degrees({"key": "C", "tracks": [{"voice": "piano", "text": "サビ = C4♩ (E♭4, G3,null)*2\nA = I♩♪ V🎶"}]})["tracks"]
         self.assertEqual(track["parts"], [
-            {"name": "サビ", "notes": [{"degree": "I", "octave": 0, "value": 4, "dots": 0}] + [
-                {"degree": "♭III", "octave": 0, "value": 8, "dots": 0}, {"degree": "V", "octave": -1, "value": 8, "dots": 0},
-                {"degree": None, "octave": 0, "value": 8, "dots": 0}] * 2},
-            {"name": "A", "notes": [{"degree": "I", "octave": 0, "value": 4, "dots": 1}, {"degree": "V", "octave": 0, "value": 1, "dots": 0}]}])
+            {"name": "サビ", "notes": [{"degree": "I", "octave": 4, "note_value": 4, "dots": 0}] + [
+                {"degree": "♭III", "octave": 4, "note_value": 8, "dots": 0}, {"degree": "V", "octave": 3, "note_value": 8, "dots": 0},
+                {"degree": None, "octave": None, "note_value": 8, "dots": 0}] * 2},
+            {"name": "A", "notes": [{"degree": "I", "octave": 4, "note_value": 4, "dots": 1}, {"degree": "V", "octave": 4, "note_value": 1, "dots": 0}]}])
         for text, said in (("C4♩♬", "not a note value with dots"), ("H4", "invalid note: H4"), ("(C4", "回数")):
             with self.assertRaisesRegex(ValueError, said):
                 self.toon.degrees({"key": "C", "tracks": [{"voice": "piano", "text": text}]})
 
     def test_a_track_plays_its_parts_in_the_songs_order(self):
-        track = {"octave": 1, "chords": False, "parts": [{"name": "A", "notes": self.rows(("I", 0), ("II", 0))}, {"name": "B", "notes": self.rows(("V", 0))}]}
+        track = {"octave_shift": 1, "chords": False, "parts": [{"name": "A", "notes": self.rows(("I", 4), ("II", 4))}, {"name": "B", "notes": self.rows(("V", 4))}]}
         told = self.toon.track_plan(track, "C", 120, "(B A)*2")
         self.assertEqual([note["midi"] for note in told["notes"]], [79, 72, 74] * 2)
         self.assertEqual(told["sections"], {"labels": ["B", "A", "B", "A"], "starts_us": [0, 250000, 750000, 1000000]})
         self.assertEqual(self.toon.parse_toon(told["text"]), {"parts": track["parts"]})        # what MusicXML keeps beside the notes
         self.assertEqual([note["midi"] for note in self.toon.track_plan(track, "C", 120, "A", moved=False, times=2)["notes"]], [60, 62] * 2)
-        plain = self.toon.track_plan({"notes": self.rows(("I", 0))}, "D♭", 120, "whatever", times=3)
+        plain = self.toon.track_plan({"notes": self.rows(("I", 4))}, "D♭", 120, "whatever", times=3)
         self.assertEqual(([note["note"] for note in plain["notes"]], plain["sections"]), (["Db4"] * 3, None))
         with self.assertRaisesRegex(ValueError, "並び順の名前"):
             self.toon.track_plan(track, "C", 120, "A C")
@@ -508,27 +510,27 @@ class DegreeSongTests(unittest.TestCase):
     def test_a_key_change_leaves_a_kit_and_a_recording_as_they_were(self):
         kit, song = self.KIT, music.song()
         self.assertEqual(len(kit), 9)                                                        # 🥁 1…9 on the number row
-        self.assertEqual(self.midis([{"sound": sound, "value": 8} for sound in range(1, 10)], kit=kit), kit)
+        self.assertEqual(self.midis([{"sound": sound, "note_value": 8} for sound in self.toon.DRUMS], kit=kit), kit)   # 🥁 every sound of the kit has its name
         drums = next(track for track in song["tracks"] if track["voice"] == "drums")
-        self.assertEqual([set(row) for row in drums["notes"]], [{"sound", "value"}] * 4)
+        self.assertEqual([set(row) for row in drums["notes"]], [{"sound", "note_value"}] * 4)
         plans = [self.toon.note_plan(drums["notes"], key=key, kit=kit) for key in self.KEYS]
         self.assertTrue(all(plan == plans[0] for plan in plans))
         self.assertEqual([note["note"] for note in plans[0]], ["C2", "Gb2", "D2", "Gb2"])     # kick, closed hat, snare, closed hat
-        triad = self.rows(("I", 0), ("III", 0), ("V", 0))
+        triad = self.rows(("I", 4), ("III", 4), ("V", 4))
         self.assertEqual({tuple(self.midis(triad, key=key, kit=[])) for key in self.KEYS}, {(60, 64, 67)})   # 💿 one recording: read in C
         self.assertEqual(len({tuple(self.midis(triad, key=key)) for key in self.KEYS}), 24)                 # a pitched voice follows the key
         opened = self.toon.degrees({"key": "G", "tracks": [{"voice": "drums", "text": "C2♩ F♯2♩ null G#3"}, {"voice": "scratch", "text": "C4 E4"}]},
                                    {"drums": kit, "scratch": []})["tracks"]
-        self.assertEqual([[row.get("sound", row.get("degree")) for row in track["notes"]] for track in opened], [[1, 3, None, 9], ["I", "III"]])
-        for row, said in (({"sound": 10}, "sound must be 1 to 9"), ({"sound": 0}, "sound must be 1 to 9"), ({"degree": "I"}, "sound must be 1 to 9")):
+        self.assertEqual([[row.get("sound", row.get("degree")) for row in track["notes"]] for track in opened], [["kick", "closed_hat", None, "cowbell"], ["I", "III"]])
+        for row, said in (({"sound": "gong"}, "sound must be one of kick, snare"), ({"sound": 1}, "sound must be one of"), ({"degree": "I"}, "sound must be one of")):
             with self.assertRaisesRegex(ValueError, said):
-                self.toon.note_plan([row], kit=kit)
+                self.toon.note_plan([{"note_value": 8, **row}], kit=kit)
         with self.assertRaisesRegex(ValueError, "no such sound in this kit: E2"):
             self.toon.degrees({"key": "C", "tracks": [{"voice": "drums", "text": "E2"}]}, {"drums": kit})
 
     def test_a_semitone_step_moves_the_key_and_the_rows_stay(self):
         """🎚 Transposing is changing the key: C up a semitone is D♭ (as the manuscript spells its keys), and I III V sounds D♭ F A♭."""
-        steps, triad = music.semitone_keys(), self.rows(("I", 0), ("III", 0), ("V", 0))
+        steps, triad = music.semitone_keys(), self.rows(("I", 4), ("III", 4), ("V", 4))
         self.assertEqual(sorted(steps), sorted(self.KEYS))
         self.assertEqual((steps["C"], steps["Am"], steps["B"], steps["G♭m"]), (["B", "D♭"], ["A♭m", "B♭m"], ["B♭", "C"], ["Fm", "Gm"]))
         self.assertFalse([key for pair in steps.values() for key in pair if "♯" in key])        # ♭ one flat-spelled cycle for major, one for minor
@@ -553,9 +555,9 @@ class DegreeSongTests(unittest.TestCase):
 
     def test_the_manuscript_song_and_the_page_tables_are_rows_and_degrees(self):
         song = music.song()
-        self.assertEqual([[(row["degree"], row["octave"], row["value"]) for row in song["tracks"][0]["notes"]],
+        self.assertEqual([[(row["degree"], row["octave"], row["note_value"]) for row in song["tracks"][0]["notes"]],
                           [part["name"] for part in song["tracks"][1]["parts"]], [row["sound"] for row in song["tracks"][2]["notes"]], song["tracks"][3]["notes"]],
-                         [[("I", 0, 8), ("III", 0, 8), ("V", 0, 8), ("I", 1, 8)], ["Aメロ", "サビ"], [1, 3, 2, 3], []])
+                         [[("I", 4, 8), ("III", 4, 8), ("V", 4, 8), ("I", 5, 8)], ["Aメロ", "サビ"], ["kick", "closed_hat", "snare", "closed_hat"], []])
         self.assertEqual([note["note"] for note in self.toon.track_plan(song["tracks"][0], song["key"])["notes"]], ["C4", "E4", "G4", "C5"])
         self.assertEqual(self.toon.track_plan(song["tracks"][1], song["key"], song["bpm"], song["order"])["sections"]["labels"], ["Aメロ", "サビ", "サビ"])
         names = music.degree_names()
@@ -576,23 +578,25 @@ class DegreeSongTests(unittest.TestCase):
         if not shutil.which("node"):
             self.skipTest("node is not installed")
         js = music.audition_js("https://runtime.example/pyodide/")
-        shown = self.rows(("I", 0), ("♭III", 0), ("V", 1), ("VII", -1), ("♭V", 2), ("II", -2), ("♭I", 1))
-        labelled = [{"degree": "I", "octave": 1, "value": 4}, {"degree": "♭III", "octave": -2, "value": 8, "dots": 1}, {"degree": "I7", "on": "♭III", "octave": 0, "value": 2},
-                    {"degree": None, "octave": 0, "value": 1}, {"sound": 3, "value": 16}, {"sound": None, "value": 8, "dots": 1}]
-        based = [{"degree": "I", "on": "III", "octave": 0, "value": 8}, {"degree": "ii7", "on": "♭VII", "octave": 0, "value": 8}]
+        shown = self.rows(("I", 4), ("♭III", 4), ("V", 5), ("VII", 3), ("♭V", 6), ("II", 2), ("♭I", 5))
+        labelled = [{"degree": "I", "octave": 5, "note_value": 4}, {"degree": "♭III", "octave": 2, "note_value": 8, "dots": 1}, {"degree": "I7", "on": "♭III", "octave": 4, "note_value": 2},
+                    {"degree": None, "octave": 4, "note_value": 1}, {"sound": "snare", "note_value": 16}, {"sound": None, "note_value": 8, "dots": 1}]
+        based = [{"degree": "I", "on": "III", "octave": 4, "note_value": 8}, {"degree": "ii7", "on": "♭VII", "octave": 4, "note_value": 8}]
         script = (re.search(r"const FLAT_NAMES = .+?;", js)[0] + re.search(r"const SEMITONES = .+?;", js)[0]
                   + re.search(r"const NUMBER_ROW = .+?;", js)[0] + re.search(r"const DEGREES = .+?;\n", js)[0] + re.search(r"const MARKS = .+?;", js)[0]
-                  + "let key, octave = 0, chords = false; const words = {}, kitOf = () => null, kitNames = () => [], voiceOf = () => 'piano', octaveOf = () => octave,"
+                  + re.search(r"const DRUMS = .+?;", js)[0] + "let key, octave = 0, chords = false, kitOf = () => null; const words = {}, kitNames = () => [], voiceOf = () => 'piano', octaveOf = () => octave,"
                   " $ = () => ({value: key}), box = {querySelector: () => ({checked: chords})};"
                   + js[js.index("  const PITCHES = Object.keys(SEMITONES)"):js.index("  // 🎼 A track's notes as chips")]
-                  + js[js.index("  const labelOf = note => ["):js.index("  const drawNotes = box => {")]
-                  + "const out = {labels: " + json.dumps(labelled, ensure_ascii=False) + ".map(row => labelOf(row).join(''))};"
+                  + js[js.index("  const labelOf = note => {"):js.index("  const drawNotes = box => {")]
+                  + "const out = {labels: " + json.dumps(labelled, ensure_ascii=False) + ".map(row => labelOf(row))};"
                   " for (key of Object.keys(NUMBER_ROW)) { chords = false; out[key] = [Array.from({length: 37}, (_, i) => rowOf(48 + i, box)), ["
                   + ", ".join(f"(octave = {octave}, {json.dumps(shown, ensure_ascii=False)}.map(row => heard(row, box)))" for octave in (0, 1)) + "],"
                   " (octave = 0, chords = true, " + json.dumps(based, ensure_ascii=False) + ".map(row => heard(row, box)))]; }"
+                  f" kitOf = () => {self.KIT}; out.drums = Array.from({{length: 24}}, (_, i) => rowOf(35 + i, box));"
                   " console.log(JSON.stringify(out))")
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["labels"], [self.toon.row_label(row) for row in labelled])          # 🏷 a chip says what row_label says
+        self.assertEqual(got["drums"], [self.toon.midi_row(midi, "C", self.KIT) for midi in range(35, 59)])   # 🥁 a kit's sound by its name
         self.assertNotIn("♯", json.dumps(got, ensure_ascii=False))                              # ♭ no sharp in a row, a label or a title
         for key in self.KEYS:
             pressed, titles, chords = got[key]
@@ -652,7 +656,7 @@ class AoiFormulaTests(unittest.TestCase):
 
     def test_a_note_mark_lasts_its_value_at_the_songs_tempo(self):
         for row in music.DATA["notes"]:
-            length = music._beside("song_toon").note_plan([{"degree": "I", "octave": 1, "value": row["value"]}], bpm=music.song()["bpm"])[0]["duration_us"]
+            length = music._beside("song_toon").note_plan([{"degree": "I", "octave": 5, "note_value": row["value"]}], bpm=music.song()["bpm"])[0]["duration_us"]
             self.assertEqual(length, music._signal().note_plan("I" + row["mark"], bpm=music.song()["bpm"])[0]["duration_us"])   # the value is SSIS's mark
             self.same(length, f"60 s / {music.song()['bpm']} * 4 / {row['value']} -> us")
 
