@@ -106,7 +106,7 @@ DOCUMENT_CARD_CSS = """
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
-#rich-markdown-panel{min-width:0;max-width:72rem;margin:auto;padding:16px}
+#rich-markdown-panel{min-width:0;--ui-max:72rem}
 .ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}
 #rich-markdown-panel *{box-sizing:border-box}
@@ -2438,7 +2438,7 @@ def pdf_panel(ui):
         "preview": '<div data-ui-design-region="preview" data-ui-design-live>' + preview_region + '</div>',
     }) + '</div>'
     body = (
-        f'<main id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
+        f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
         '<p class="ui-studio-lead">様式を選び、記入してプレビューする。</p>'
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
@@ -2448,7 +2448,7 @@ def pdf_panel(ui):
         + '</main>'
     )
     page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
-                              "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
+                              "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
                               "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
                               "@media(min-width:901px){#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
@@ -2634,7 +2634,7 @@ def panel(ui):
         "editor": editor, "preview": preview_region,
     }) + '</div>'
     body = (
-        f'<main id="rich-markdown-panel"{design["root"]}>'
+        f'<main class="ui-page" id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
             "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + library_form, "workspace": workspace, "inspector": inspector,
             "conversion": conversion, "equation": equation_exchange, "providers": providers,
@@ -3541,7 +3541,7 @@ def manuscript_panel(ui, source):
     notes = catalog_notes()
     fragment = figure_strips(render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True))
     page = ui.render_document(title=title[1].strip(), theme="github-like",
-                              trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
+                              trusted_html='<main class="ui-page manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")

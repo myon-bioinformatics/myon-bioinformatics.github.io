@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import pytest
+from pswlib.doors import emoji_path
 from pysaiyanweboo import UI_FONT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2014,6 +2015,8 @@ def test_the_service_catalog_names_where_the_cards_place_their_tools():
     same places."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
     assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
+    registry = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']
+    assert registry['portfolio']['tools'] == {'kind': 'pages', 'url': 'https://myon-bioinformatics.github.io/tools/'}   # 🧰 #871
     assert set(services['Ironmate']) == {'slides'}
     for project, endpoint, card in (('Ironmate', 'slides', 'slide-studio'),):
         assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
@@ -2304,7 +2307,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
                                         for key in keys if keys.count(key) > 1}
     for target in pages[1:]:
         emoji = ui.emoji_key(target['emoji'])
-        assert ui.emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
+        assert emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
     # Distinct public world areas have distinct normalized marks. The village's
     # panel entry is the 🪐 card; repeated decoration is not another route.
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
@@ -2642,9 +2645,10 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
+    assert {'unit-studio', 'motion'} <= {view for view, _ in far} and 'listen-compose' not in {view for view, _ in far}   # 🧺 #853: 🎼 stays in the screen
     for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
         piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
-        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_VIEW_BYTES // 2, view
+        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > 64 * 1024, view
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
