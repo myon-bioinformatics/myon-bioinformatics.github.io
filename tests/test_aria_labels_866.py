@@ -60,3 +60,24 @@ def test_front_table_labels_keep_both_languages_and_scripts_are_not_rewritten():
         for english in ('About', 'send', 'done', 'Views', '💬 message'):
             assert f'aria-label="{english}"' not in markup, (view.name, english)
             assert f'title="{english}"' not in markup, (view.name, english)
+
+
+def test_external_chat_scripts_keep_their_own_language_labels():
+    """🧺 #853 で外に出したチャット script は、aria-label を言語に合わせて自分で付ける。HTML の書き換え対象ではない。"""
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location('project_pages', ROOT / 'scripts/project_pages.py')
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    site = pages.stage_once(Path(tempfile.mkdtemp(prefix='aria-866-shared-')))
+    front = (site / 'index.html').read_text(encoding='utf-8')
+    japanese = [label for label in re.findall(r'aria-label="([^"]*)"', front)
+                if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', label)]
+    assert japanese == []
+    assert 'CHROME_TEXT=' not in front
+    chrome = (site / pages.CHAT_CHROME_FILE).read_text(encoding='utf-8')
+    assert 'CHROME_TEXT=' in chrome
+    assert 'named(input,"💬 メッセージ","💬 message")' in chrome
+    assert 'named(send,"送信","send")' in chrome
+    page_chat = (site / pages.CHAT_PAGE_FILE).read_text(encoding='utf-8')
+    assert 'aria-label="send"' not in page_chat and 'aria-label="done"' not in page_chat
