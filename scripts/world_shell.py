@@ -407,11 +407,11 @@ def relic_menu(world, specs):
 def tokyo_survey(points):
     options = '<option value="">未配属</option>' + ''.join(
         f'<option value="{escape(p["id"], quote=True)}">{escape(p["label"])}</option>' for p in points)
-    teams = ''.join(f'<label>第{i}班（かしこさ{minimum}）<select data-min-wisdom="{minimum}">{options}</select></label>'
+    teams = ''.join(f'<label>第{i}班（かしこさ{minimum}）<select class="ui-input" data-min-wisdom="{minimum}">{options}</select></label>'
                     for i, minimum in enumerate(TOKYO_TEAM_WISDOM, 1))
     return (f'<details id="tokyo-survey" data-reward="{TOKYO_REPORT_EXP}"><summary>東京の調査隊</summary>'
             f'<p>各班の調査先を選んで派遣。初調査は1地点につき経験値+{TOKYO_REPORT_EXP}。</p>'
-            f'{teams}<button type="button" disabled>派遣して報告を受け取る</button> <output></output><ul></ul></details>')
+            f'{teams}<button type="button" class="ui-button" disabled>派遣して報告を受け取る</button> <output></output><ul></ul></details>')
 
 
 def own_words(ui, body: str) -> str:
