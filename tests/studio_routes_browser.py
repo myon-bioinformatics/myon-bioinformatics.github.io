@@ -1425,7 +1425,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert not modules
         page.evaluate("location.hash='model-studio'")
         status, source = page.locator("#model-status"), page.locator("#model-source")
-        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         assert len(modules) == 1
         assert page.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -1522,12 +1522,12 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         page.locator("#model-apply").click()
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert page.locator("#model-view").evaluate("el => el.data[0].z") == mesh["z"]
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator("> summary").click()
@@ -1541,19 +1541,19 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         for bad in ({**mesh, "i": [99] * len(mesh["i"])}, {**mesh, "x": [1]}, {**mesh, "k": mesh["i"]}):
             source.fill(json.dumps(bad))
             page.locator("#model-apply").click()
-            expect(status).to_contain_text("有効な三角形")
+            expect(status).to_contain_text("面の番号に誤りがあります")
             expect(page.locator("#model-save")).to_be_hidden()
         # Use the observation-card design for native JSON import and the following real TOON round trip.
         root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
         expect(root).to_have_attribute("data-ui-design", "inspection")
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
                                                             "buffer": json.dumps(mesh).encode()}])
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == mesh
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
         toon_sources.clear()
@@ -1562,7 +1562,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                          for key, value in mesh.items())
         source.fill(toon)
         page.locator("#model-apply").click()
-        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=60000)
+        expect(status).to_have_text("✅ 描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
         expect(page.locator('label[for="model-source"] > #model-format')).to_have_count(1)   # 🏷 #810: the format sits by the box it names
         assert len(toon_sources) == 1
@@ -1575,7 +1575,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         from scripts.cli_support import toon as structure
         assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
         assert len(toon_sources) == 1
-        for bad, message in (("type: mesh3d\nx[3]: 0,1", "有効な三角形"),
+        for bad, message in (("type: mesh3d\nx[3]: 0,1", "面の番号に誤りがあります"),
                              ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
             source.fill(bad)
             page.locator("#model-apply").click()
@@ -1583,7 +1583,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             expect(page.locator("#model-save")).to_be_hidden()
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.toon", "mimeType": "text/plain",
                                                             "buffer": toon.encode()}])
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert source.input_value() == toon
         assert len(modules) == 1 and not errors
 
@@ -1606,11 +1606,11 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("TOON・JSON の編集・保存は引き続きできます。", timeout=30000)
+        expect(status).to_have_text("編集と 💾 保存は続けられます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
         view = page.locator("#model-view")
         expect(view).to_have_attribute("data-state", "unavailable")
-        expect(view).to_contain_text("WebGL が使えません" if failure == "webgl" else "描画ライブラリを読み込めませんでした")
+        expect(view).to_contain_text("WebGL が必要です" if failure == "webgl" else "描画の部品を読み込めませんでした")
         assert view.inner_text() != status.inner_text()
         expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
@@ -1948,7 +1948,7 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                 # Plotly mesh render finished. Observe the same real ready state
                 # as the dedicated model test before sampling animation frames.
                 if name == "model-studio":
-                    expect(view.locator("#model-status")).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+                    expect(view.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
                     expect(view.locator("#model-apply")).to_be_enabled(timeout=30000)
                     assert view.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
                     row["model_render_ready"] = True
