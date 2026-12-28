@@ -386,10 +386,10 @@ const fill = (page, content) => {
   // Parse final markup in the CSP-protected document, not by adopting live nodes.
   // 🧭 The section of a nav that was open stays open while its document is typed (the frame's own, or the build's at the first key).
   const body = page.body.firstElementChild, section = [body, article].map(at => at.querySelector('.ui-nav-section[open]')).find(Boolean),
-    whole = [body, article].some(at => at.querySelector('.ui-nav-all>input')?.checked);
+    whole = [body, article].some(at => at.querySelector('.ui-nav-every')?.checked);
   body.innerHTML = shown = content;
   const same = section && [...body.querySelectorAll('.ui-nav-section')].find(at => at.name === section.name && at.dataset.uiNavAt === section.dataset.uiNavAt);
-  if (same) { same.open = true; body.querySelector('.ui-nav-all>input').checked = whole; }
+  if (same) { same.open = true; body.querySelector('.ui-nav-every').checked = whole; }
 };
 frame.addEventListener('load', () => {
   if (!built || frame.contentDocument === built) return;
