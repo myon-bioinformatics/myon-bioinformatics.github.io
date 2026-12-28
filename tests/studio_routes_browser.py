@@ -1021,6 +1021,10 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         page.on("pageerror", lambda error: errors.append(error.message))
         page.on("request", lambda sent: voices.append(urlsplit(sent.url).path.partition("/tools/vendor/")[2])
                 if re.search("/tools/vendor/(voice|kome-tts|mame-tts)", sent.url) else None)
+        if engine == "firefox":   # CI has no sound output and Firefox then refuses to play: a clock stands in for the sound
+            page.add_init_script("""let clock; HTMLMediaElement.prototype.play = function () { clearTimeout(clock);
+              clock = setTimeout(() => this.onended?.(), 1600); this.onplaying?.(); return Promise.resolve() };
+              HTMLMediaElement.prototype.pause = () => clearTimeout(clock)""")
         page.goto(origin + "/tools/#better-than-word")
         heading = page.locator("#rich-markdown-document [id='ルビ']")
         heading.wait_for(state="attached")
