@@ -1,7 +1,8 @@
 """🔤 #855: 表記揺れのうち、辞書で決められるものをそろえる。
 
 - 「サーバ」は「サーバー」にそろえる。
-- 容量の「約491 MB」は「約 560 MB」「約 107 MB」と同じく、約・数字・単位の間に空白を入れる。
+- 容量の「約491 MB」は「約 560 MB」「約 107 MB」と同じく、約・数字・単位の間に空白を入れる。小数（約 2.28 GB）も見る。
+- 「初回だけ」は「初回のみ」に、「端末の中」は「端末内」にそろえる。
 """
 import importlib.util
 import re
@@ -12,14 +13,29 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 BARE_SERVER = re.compile(r'サーバ(?!ー)')
-TIGHT_SIZE = re.compile(r'約\d+\s*[KMGT]B')
+TIGHT_SIZE = re.compile(r'約\d+(?:\.\d+)?\s*[KMGT]B|約 \d+(?:\.\d+)?[KMGT]B|約\d+(?:\.\d+)? [KMGT]B')
+SOURCES = ('docs/site.md', 'README.md', 'docs/pre-publish-landmines.md', 'scripts/world.py')
 
 
-def test_manuscript_and_readme_use_server_and_spaced_sizes():
-    for name in ('docs/site.md', 'README.md'):
+def test_sources_use_server_and_spaced_sizes():
+    for name in SOURCES:
         text = (ROOT / name).read_text(encoding='utf-8')
         assert not BARE_SERVER.search(text), name
         assert not TIGHT_SIZE.search(text), name
+
+
+def test_sources_use_one_wording_for_first_load_and_device():
+    for name in SOURCES:
+        text = (ROOT / name).read_text(encoding='utf-8')
+        assert '初回だけ' not in text, name
+        assert '端末の中' not in text, name
+
+
+def test_ask_help_is_not_the_long_repeated_explanation():
+    text = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
+    line = next(line for line in text.splitlines() if line.startswith('  page_expect_ask:'))
+    assert len(line) < 280, len(line)
+    assert '107 MB' in line and 'fp32' in line
 
 
 @pytest.fixture(scope='module')
@@ -36,3 +52,5 @@ def test_built_pages_use_server_and_spaced_sizes(site):
         assert not BARE_SERVER.search(text), name
         assert not TIGHT_SIZE.search(text), name
         assert 'サーバー' in text
+        assert '初回だけ' not in text, name
+        assert '端末の中' not in text, name

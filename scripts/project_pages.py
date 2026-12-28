@@ -3419,6 +3419,114 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
     return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
 
 
+# ♿ #866: 英語の / に残る日本語の aria-label と、日本語の /tools/ に残る英語の aria-label を、そのページの言語にそろえる。
+_FRONT_LABEL_EN = {
+    'SI 基本単位での値': 'Value in SI base units',
+    '先に温める': 'Warm up ahead',
+    '🫧 の部位': '🫧 parts',
+    '部位': 'Part',
+    '部位の色': 'Part color',
+    '既定に戻す': 'Back to default',
+    'すべて既定に': 'All to default',
+}
+_TOOLS_LABEL_JA = {
+    'About': '自己紹介',
+    '💬 message': '💬 メッセージ',
+    'send': '送る',
+    'done': '完了',
+    'Views': '表示',
+}
+
+
+def _chrome_english(page: str) -> dict[str, str]:
+    start = page.find('CHROME_TEXT=')
+    if start < 0:
+        return {}
+    brace = page.find('{', start)
+    depth = 0
+    for index in range(brace, len(page)):
+        if page[index] == '{':
+            depth += 1
+        elif page[index] == '}':
+            depth -= 1
+            if depth == 0:
+                data = json.loads(page[brace:index + 1])
+                return {key: row[1] for key, row in data.items() if isinstance(row, list) and len(row) > 1}
+    return {}
+
+
+_PROTECTED_MARKUP = re.compile(r'<(script|style)\b[^>]*>.*?</\1\s*>', re.S | re.I)
+
+
+def _outside_script_and_style(page: str, rewrite) -> str:
+    """Apply ``rewrite`` to markup, leaving ``<script>`` and ``<style>`` bodies unchanged."""
+    parts = []
+    last = 0
+    for found in _PROTECTED_MARKUP.finditer(page):
+        parts.append(rewrite(page[last:found.start()]))
+        parts.append(found.group(0))
+        last = found.end()
+    parts.append(rewrite(page[last:]))
+    return ''.join(parts)
+
+
+def english_front_labels(page: str) -> str:
+    """♿ #866: the English front page starts its chrome labels in English.
+
+    Labels taken from ``_FRONT_LABEL_EN`` also get ``data-labels`` with both languages, so 🌐 can put the Japanese back.
+    ``<script>`` and ``<style>`` are not rewritten.
+    """
+    english = _chrome_english(page)
+
+    def swap(match: re.Match) -> str:
+        tag = match.group(0)
+        key = re.search(r' data-t="([^"]+)"', tag)
+        labels = re.search(r' data-labels="([^"]*)"', tag)
+        translated = None
+        if key and key.group(1) in english:
+            translated = english[key.group(1)]
+        elif labels:
+            words = json.loads(html.unescape(labels.group(1)))
+            translated = words.get('en')
+        kept = {}
+
+        def replace_attr(attr_match: re.Match) -> str:
+            value = html.unescape(attr_match.group(2))
+            target = translated or _FRONT_LABEL_EN.get(value)
+            if not target or not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', value):
+                return attr_match.group(0)
+            if translated is None and value in _FRONT_LABEL_EN:
+                kept['ja'] = value
+                kept['en'] = target
+            return f' {attr_match.group(1)}="{html.escape(target, quote=True)}"'
+
+        rewritten = re.sub(r' (aria-label|title)="([^"]*)"', replace_attr, tag)
+        if kept and ' data-labels=' not in rewritten and ' data-t=' not in rewritten:
+            both = html.escape(json.dumps({'ja': kept['ja'], 'en': kept['en']}, ensure_ascii=False), quote=True)
+            if rewritten.endswith('/>'):
+                rewritten = rewritten[:-2].rstrip() + f' data-labels="{both}" />'
+            else:
+                rewritten = rewritten[:-1] + f' data-labels="{both}">'
+        return rewritten
+
+    return _outside_script_and_style(page, lambda chunk: re.sub(r'<[a-zA-Z][^<>]*>', swap, chunk))
+
+
+def japanese_tools_labels(page: str) -> str:
+    """♿ #866: the Japanese tools screen uses Japanese names for controls that were English.
+
+    Only markup is rewritten. Strings inside ``<script>`` and ``<style>`` stay as they are.
+    """
+    def swap(match: re.Match) -> str:
+        attr, value = match.group(1), html.unescape(match.group(2))
+        target = _TOOLS_LABEL_JA.get(value)
+        if not target:
+            return match.group(0)
+        return f' {attr}="{html.escape(target, quote=True)}"'
+
+    return _outside_script_and_style(page, lambda chunk: re.sub(r' (aria-label|title)="([^"]*)"', swap, chunk))
+
+
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
@@ -3460,7 +3568,12 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    payload['index.html'] = stamp_page_size(reduced_motion_posters(payload['index.html'].decode('utf-8'), output)).encode('utf-8')
+    payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output))).encode('utf-8')
+    payload[SHELL_PAGE] = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8')).encode('utf-8')
+    views = posixpath.dirname(SHELL_PAGE) + '/views/'
+    for name, data in list(payload.items()):
+        if name.startswith(views) and name.endswith('.html'):
+            payload[name] = japanese_tools_labels(data.decode('utf-8')).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
