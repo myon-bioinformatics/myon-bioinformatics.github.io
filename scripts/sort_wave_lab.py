@@ -254,8 +254,10 @@ def pyramid_panel(ui):
         from scripts.cli_support import rich_markdown as rich
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
         from scripts.math_replay import algorithm_replay
-        return (graph_replay(manuscript, words) + search_replay(manuscript, words, "bfs")
-                + search_replay(manuscript, words, "dfs") + algorithm_replay(words) + demo.replace(stage, controls + stage, 1))
+        # 🪗 PSWB's accordion look around the four replays; their bodies are not in a <div>, so they get its 16px here
+        return ('<div class="ui-accordion">' + graph_replay(manuscript, words) + search_replay(manuscript, words, "bfs")
+                + search_replay(manuscript, words, "dfs") + algorithm_replay(words) + "</div>"
+                + "<style>#pyramid-sort-wave-panel .ui-accordion>details>:not(summary){margin-inline:16px}</style>" + demo.replace(stage, controls + stage, 1))
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 

@@ -2471,8 +2471,8 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
 
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_chromium, request, width):
-    """⚛️ #808: ⬇️ RCSB 1CRN fills 📄 原本 with the RCSB PDB ID and its official links as soon as the file arrives, also where 3D
-    cannot start (no WebGL here), instead of staying 原本未選択. RCSB is answered by a route: the test reaches no network."""
+    """⚛️ #808: ⬇️ RCSB 1CRN fills 📖 元のファイル with the RCSB PDB ID and its official links as soon as the file arrives, also where 3D
+    cannot start (no WebGL here), instead of staying まだ開いていません. RCSB is answered by a route: the test reaches no network."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     cif = b"data_1CRN\n#\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\nATOM 1 N\n"
     with staged_chromium.new_context(viewport={"width": width, "height": 937}) as context:
@@ -2485,7 +2485,7 @@ def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_
                                                                route.fulfill(status=200, content_type="text/plain", body=cif)))
         page.goto(f"{origin}/tools/#molecule")
         source = page.locator("#molecule-official-source")
-        expect(source).to_contain_text("原本未選択")
+        expect(source).to_contain_text("まだ開いていません")
         page.locator("#molecule-id").fill("1crn")
         page.locator("#molecule-fetch").click()
         expect(source).to_contain_text("RCSB PDB ID 1CRN")
@@ -2568,7 +2568,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
         # Local files are not attributed to RCSB; official sources never require opening details.
-        expect(page.locator("#molecule-official-source")).to_contain_text("端末から読み込んだ原本: salt.pdb")
+        expect(page.locator("#molecule-official-source")).to_contain_text("端末から開いたファイル: salt.pdb")
         expect(page.locator("#molecule-official-links a")).to_have_count(0)
         expect(page.locator("#molecule-color")).to_have_value("element")
         expect(page.locator("#molecule-element-total")).to_contain_text("3 原子")
@@ -2640,7 +2640,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         deposited = page.locator("#molecule-deposited-list li")
         expect(deposited_details).to_be_visible(timeout=180000)
         expect(deposited_details).not_to_have_attribute("open", "")
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 1 件")
         expect(deposited).to_have_count(1)
         expect(deposited.first).to_be_hidden()
         deposited_details.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
@@ -2649,7 +2649,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(deposited.first).to_contain_text("SSBOND")
         expect(deposited.first).to_contain_text("CYS B    2")
         # Input-declared SSBOND is never relabeled as verified chemistry.
-        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
+        expect(page.locator("#molecule-official-source")).to_contain_text("PDB の公式登録かは未確認")
         # A deposited _struct_conn also gets a one-line summary in the candidate
         # line's shape (registered, not 未確定), an evidence link, and the full fields.
         cif = (b"data_demo\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\n"
@@ -2667,7 +2667,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "disulf.cif", "mimeType": "chemical/x-mmcif", "buffer": cif}])
         expect(status).to_contain_text("disulf.cif")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続注釈（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=180000)
         deposited_details.locator("summary").click()
         summary = page.locator(".molecule-deposited-summary")
         expect(summary).to_have_count(1)
@@ -2675,7 +2675,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(summary).to_contain_text("CYS2")
         expect(summary).to_contain_text("2.004 Å ｜ 🟡 S–S（登録）")
         evidence = deposited.first.locator("a")
-        expect(evidence).to_contain_text("📖 証跡")
+        expect(evidence).to_contain_text("📖 参照先")
         expect(evidence).to_have_attribute(
             "href", "https://mmcif.wwpdb.org/dictionaries/mmcif_pdbx_v50.dic/Categories/struct_conn.html")
         expect(deposited.first).to_contain_text("_struct_conn.ptnr1_label_atom_id")
@@ -2683,7 +2683,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_contain_text("salt.pdb")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続注釈（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=180000)
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -2706,7 +2706,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
         assert page.evaluate("window.moleculeOptions[0].include_connections") is None
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
@@ -2801,7 +2801,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.evaluate("window.releaseMoleculeRequest()")
             page.wait_for_function("window.moleculeOldReply === true")
             expect(page.locator("#molecule-measure")).to_be_enabled()
-            expect(measured).to_contain_text("📏 で SSIS")
+            expect(measured).to_contain_text("📏 で原子どうしの距離")
             expect(figures).to_have_count(0)
             expect(relations).to_be_hidden()
             expect(rows).to_have_count(0)
@@ -2816,7 +2816,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "recover.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb},
         ])
         expect(status).to_contain_text("recover.pdb")
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 1 件")
         expect(figures).to_have_count(0)
         assert len(page.workers) == 1
         failed_worker = page.workers[0]
@@ -2846,7 +2846,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         measure.click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         expect(figures).to_have_count(2)
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
         assert page.evaluate("""window.moleculeRecoveryCalls.length === 2 &&
                                window.moleculeRecoveryCalls[0] !== window.moleculeRecoveryCalls[1]""")
         assert len(page.workers) == 1 and failed_worker not in page.workers
@@ -2882,7 +2882,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(status).to_have_text("⚛️ alt-model.pdb · 3 原子 · 🧬 2 鎖")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
         page.locator("#molecule-measure").click()
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 5 原子", timeout=180000)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 5 原子", timeout=180000)
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 2（40.00%）")
         expect(page.locator("#molecule-source-elements")).to_contain_text("Zn 1（20.00%）")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
@@ -2902,7 +2902,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(view).to_have_attribute("data-links", "3")
         expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
         expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 0 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 0 件")
         expect(figures).to_have_count(2)
         for key, title, color in (
                 ("phosphate-contact-candidate", "⚡ リン酸基", "#0e7490"),

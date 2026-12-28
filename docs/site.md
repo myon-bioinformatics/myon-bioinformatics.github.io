@@ -14600,7 +14600,7 @@ hints[6]{target,title,text}:
 
 # ⚛️ 分子ビューア
 
-PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し、📏 SSIS が原子の距離を数えて DRAgoWing が図にします。ファイルは端末内だけで読みます。
+分子を立体で回して見て、📏 で原子どうしの距離を測ります。
 
 ```toon
 app: molecule
@@ -14642,44 +14642,44 @@ words:
   chain: 🧬 鎖
   spin: 回転
   measure: 📏 計測
-  links: 候補線（推定相互作用）の表示切替
+  links: 候補線（推定した相互作用）を出す・消す
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、メニューの 📂（ファイルを開く）で分子構造を開いてください。
-  viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
-  summary: 原本・構成情報
+  preview_idle: PDB ID を入れて ⬇️ RCSB を押すか、メニューの 📂 でファイルを開いてください。
+  viewer_load_failed: 3D 表示の部品を読み込めませんでした。通信を確認して、もう一度お試しください。
+  summary: 元のファイルと構成元素
   composition: 構成元素
   composition_title: ⚛️ 構成元素
-  composition_note: 表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。
-  sources: 公式原本の出典
-  sources_title: 📖 原本と公式情報
-  no_source: 原本未選択
-  rcsb: RCSB公式情報
-  deposited: 登録された接続注釈（全文）
-  deposited_note: 注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。
-  deposited_list: 原本の接続注釈全件
-  sources_note: RCSBの公式記録と、SSISが座標から計算した候補は別情報です。ローカルファイルの公式登録や結合種は推定しません。
-  measuring: 📏 計測（SSIS · DRAgoWing）
+  composition_note: 表示している原子の数の割合です。表示や記録のない原子は含みません。🧬 鎖の色で見るときも、ここは元素の色です。
+  sources: 元のファイルの出典
+  sources_title: 📖 元のファイルと公式情報
+  no_source: まだ開いていません
+  rcsb: RCSB の公式ページ
+  deposited: 登録された接続の記録（全文）
+  deposited_note: ファイルの記録をそのまま写しています。記録がなくても、結合がないとは限りません。記録された種類も、実験で確かめた結合とは限りません。
+  deposited_list: 登録された接続の一覧
+  sources_note: RCSB の公式記録と、この画面が座標から計算した候補は別のものです。端末から開いたファイルが公式の登録かどうかや、結合の種類は判定しません。
+  measuring: 📏 計測
   relationships: 原子間の関係（候補）
-  relationships_note: SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。
+  relationships_note: 元のファイルの座標から計算し、近い順に300件まで出します。表示していないモデルも含みます。結合の証明ではありません。
   kinds: 接触の分類
   candidates: 種類別の推定候補
-  candidates_note: 各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
+  candidates_note: 座標や原子の部位から計算した候補で、確定した結合ではありません。🧬 WC型・G–U型は原子が近いという候補で、塩基対の確定ではありません。同じ組が複数の種類に入ることもあります。グラフで種類を選ぶと、一覧もその種類になります。座標と距離の単位は Å です。
   others: その他の接触
   unavailable: 3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
   viewer_failed: 3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
   atoms_share: {count} 原子 · {share}%
   element_total: 表示モデル · {count} 原子（Jmol 元素色）
-  official: RCSB PDB ID {id} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）
-  local: "端末から読み込んだ原本: {name} · PDB公式登録由来とは未確認"
-  rcsb_structure: RCSB PDB 構造と公式注釈
-  rcsb_mmcif: RCSB 原本mmCIF
+  official: RCSB PDB ID {id} · 公式のファイルと記録（この画面が計算する候補とは別）
+  local: "端末から開いたファイル: {name} · PDB の公式登録かは未確認"
+  rcsb_structure: RCSB PDB の構造ページ
+  rcsb_mmcif: RCSB の mmCIF ファイル
   conn_type: 型 {type}
   conn_distance: 登録距離 {distance} Å
-  conn_line: 原文行 {line}
+  conn_line: ファイルの {line} 行目
   conn_end: {chain}鎖 {residue}{residue_id} / {name}
   conn_registered: {kind}（登録）
-  conn_evidence: 📖 証跡
+  conn_evidence: 📖 参照先
   conn_dictionary: _struct_conn 定義（wwPDB）
   conn_covale: 🔗 共有結合
   conn_metalc: 🧲 金属配位
@@ -14693,16 +14693,16 @@ words:
   atoms: ⚛️ {count} 原子
   no_atoms: 原子がありません
   loaded: ⚛️ {name} · {atoms} 原子 · 🧬 {chains} 鎖
-  measure_ready: 📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）
-  measure_formats: 📏 SSIS の計測は PDB / mmCIF
+  measure_ready: 📏 で原子どうしの距離を測ります（🐍 初回は Python を読み込みます）
+  measure_formats: 📏 で測れるのは PDB / mmCIF です
   unsupported: "未対応の形式: {name}"
   pdb_id_rule: PDB ID は 4 文字（例 1CRN）
-  preparing: ⏳ 🐍 Python（Pyodide）と SSIS を準備中…
-  sha_mismatch: 原本SHA-256が一致しません
-  source_elements: "SSIS 原本 · {count} 原子（全モデル・代替位置を含む）: {elements}"
+  preparing: ⏳ 🐍 Python（Pyodide）を準備中…
+  sha_mismatch: ファイルの照合（SHA-256）が一致しません。開き直してください。
+  source_elements: "元のファイル · {count} 原子（全モデル・代替位置を含む）: {elements}"
   element_share: {symbol} {count}（{share}%）
-  pick_hint: 🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）
-  measured: 📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 幾何だけの候補（結合の証明ではない）
+  pick_hint: 🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光ります（両方選ぶと、両方に当てはまるもの）
+  measured: 📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 座標だけから見た候補（結合の証明ではない）
   lines_all: {count} 本
   lines_some: {count}／{listed} 本（最短から）
 en:
@@ -14723,9 +14723,9 @@ graph:
     kinds,id,Contact,label
 ```
 
-## ❓ 使い方
+立体表示は [3Dmol.js](https://3dmol.csb.pitt.edu/)、⬇️ の構造データは [RCSB PDB](https://www.rcsb.org/) を使っています。
 
-⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
+## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
@@ -14733,14 +14733,15 @@ graph:
 | 🔎 PDB ID → ⬇️ RCSB | PDB ID から構造を取り寄せる |
 | 表示・色 | 🍡 球棒・🦯 棒・⚪ 球・〰️ 線、⚛️ 元素色・🧬 鎖色 |
 | 🔄 📷 | 回し続ける・PNG で保存 |
-| 📏 計測 | SSIS が原子の距離を数え、DRAgoWing が図にする |
+| 📏 計測 | 原子どうしの距離を数え、図と一覧にする |
 | 🔗 | 候補線（推定した相互作用）を出す・消す |
+| ⚙️ 画面デザイン | 標準（横並び）か、観察（全幅で上から順に）を選ぶ |
 
-候補線と原子間の関係は座標から計算した候補で、結合の確定ではありません。
+候補線と原子間の関係は、座標から計算した候補です。結合の確定ではありません。
 
-### 端末内ファイルと外部取得
+### 構造の開き方
 
-ファイルを開く操作と、PDB ID で外部から取り寄せる操作は別です。カードを押すと、その場所へ移ります。
+カードを押すと、その場所へ移ります。
 
 ```toon
 blocks[1]:
@@ -14766,7 +14767,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。ソートはブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)（280本・乱数シード 42）が並べ替えの途中経過（チェックポイント）を記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ソートの実装を持たない。
+280本の虹色のバーが、9種のソートで長さ順のピラミッドに並ぶ様子を見られます。グラフ探索と数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -14788,7 +14789,7 @@ words:
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ グラフ探索（Dijkstra）
-  graph_help: 矢印の重みは非負の辺コストです。緑の節点は確定、橙の辺は調べた辺です。横に送ると実際の探索を1コマずつ追えます。
+  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印です。↔️ 横に送ると1コマずつ追えます。
   graph_initial: 初期状態
   graph_settle: "{node} を確定（距離 {cost}）"
   graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
@@ -14798,9 +14799,9 @@ words:
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
   bfs_open: 🕸️ 幅優先探索（BFS）
-  bfs_help: 始点から近い節点を先に訪れる探索です。緑の節点は訪問済み、青の節点はキューで待つ節点、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  bfs_help: 始点から近い点を先に訪れます。緑は訪問済み、青は順番待ち、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   dfs_open: 🕸️ 深さ優先探索（DFS）
-  dfs_help: 行けるところまで深く進み、行き止まりで戻る探索です。緑の節点は訪問済み、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  dfs_help: 行けるところまで進み、行き止まりで戻ります。緑は訪問済み、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   search_start: "{node} から探索を始める"
   search_visit: "{parent} から {node} を訪れる（深さ {depth}）"
   search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
@@ -14810,7 +14811,7 @@ words:
   search_none: まだなし
   search_result: "訪問順：{order}"
   math_open: 🧮 数学の演算手順と収束
-  math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
+  math_help: 計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
   math_sum: 総和 Σ
   math_product: 総積 Π
   math_initial: 初期値
@@ -14818,24 +14819,24 @@ words:
   math_value: 累積値
   math_step: 項数
   math_matrix: 行列の低ランク近似
-  math_matrix_source: 原本（置き換えない）
+  math_matrix_source: 元の行列
   math_rank: "ランク {rank}"
-  math_within: 予算内
-  math_exceeds: 予算超過（原本は維持）
+  math_within: 許容値以内
+  math_exceeds: 許容値を超過
   math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
   math_limit: 極限への数値的な収束
-  math_limit_note: (1+1/n)ⁿ の有限標本が e に近づく様子です。極限の証明ではありません。
+  math_limit_note: n を大きくすると (1+1/n)ⁿ が e に近づく様子です。極限の証明ではありません。
   math_limit_error: e との絶対誤差
   math_partition: 分配関数の総和（有限鎖）
-  math_partition_note: "例題前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みは無次元です。"
+  math_partition_note: "条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。"
   math_weight: Boltzmann重み
   math_bonds: 1状態の結合重みの積
   math_metropolis: Metropolis法の提案・受理・棄却
-  math_metropolis_note: 固定温度の短い試行記録です。平衡推定や物理秒を表しません。
+  math_metropolis_note: 温度を固定した短い試行の記録です。平衡の値や実際の時間は表しません。
   math_accept: 受理
   math_reject: 棄却
   math_after: 試行後の状態
-  math_physical_link: 🪄 同じ原記録の物理量を見る
+  math_physical_link: 🪄 同じ記録の物理量を見る
 graph_replay:
   start: S
   goal: G
@@ -14849,11 +14850,17 @@ graph_replay:
     A,link,G,2
 ```
 
-グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra が実際に記録した確定・緩和・古いキュー項目を、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
+```toon
+blocks[1]:
+  - type: accordion
+    one: true
+    items[3]{text,note}:
+      🔀 9種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo の9つです。Bogo Sort は終わらないので、1000回で打ち切ります。
+      📼 再生のしくみ,並べ替えはその場では計算しません。同じ並びから始めた9種の記録を再生します。
+      🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。
+```
 
-アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
-
-正本へのリンク：画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo)、コマ（フレーム）の契約は [ascii_artist](https://github.com/myon-bioinformatics/ascii_artist)、シミュレーションの出力は [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)、図の出力は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) が持ち、ここには複製しない。着想は [Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)。
+着想：[Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)
 
 ## ❓ 使い方
 
@@ -14864,12 +14871,14 @@ graph_replay:
 | ⏭️ 次へ | 次のアルゴリズムへ進む |
 | 🌊 波を流す | 並んだピラミッドに、白い完了波だけを流す |
 | ⏩ 速さ | 再生の速さを変える |
+| 🕸️ グラフ探索・🧮 数学 | 見出しを押して開き、↔️ 横に送って1コマずつ見る |
+| ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pyramid-sort-wave-demo",🔺 ピラミッド,280本のバーが長さ順に並ぶとピラミッドになり、白い波が掃きます。
+  "#pyramid-sort-wave-demo",🔺 ピラミッド,長さ順に並ぶとピラミッドになり、白い波が流れます。
   "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
 ```
 
@@ -14877,7 +14886,7 @@ hints[2]{target,title,text}:
 
 # 🧱 テトリス風盤面
 
-記録したミノが1行ずつ落ち、固定し、そろった行が消える。最後まで進むと、同じ記録を最初から繰り返す。盤面の規則はブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) が落下・固定・消去のコマを記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ミノや消去の実装を持たない。
+ミノが落ちて積もり、そろった行が消える様子を見るデモです。決まった動きの再生で、ミノは操作できません。
 
 ```toon
 app: tetris-board
@@ -14892,16 +14901,18 @@ words:
   controls: 🎛️ 操作
 ```
 
-幅8マス・高さ16マスの盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
+盤は幅8・高さ16マスです。I が2つ並んで1行が消えたあと、O・T・L・J・S・Z が落ちます。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| ⏯️ 再生・停止 | 記録したコマを順に再生する。もう一度押すと止まる |
-| ↩️ 最初から | 最初のコマから再生し直す |
+| ⏯️ 再生・停止 | 動かす。もう一度押すと止まる |
+| ↩️ 最初から | 最初から見直す |
 | ⏩ 速さ | 再生の速さを変える |
-| 🔁 ループ | 最後のコマのあと、同じ記録を最初から繰り返す |
+| ⚙️ 画面デザイン | 標準か、文字のボタンが盤の上に来る操作優先を選ぶ |
+
+最後まで進むと、自動で最初から繰り返します。
 
 ## 💡 ヒント
 
@@ -14915,7 +14926,7 @@ hints[2]{target,title,text}:
 
 # ✏️ バーチャル・マジックスケッチ
 
-左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
+左右のダイヤルを回して線を描きます。🫨 で振るたびに、絵が少しずつ消えます。
 
 ```toon
 app: etch-sketch
@@ -14926,16 +14937,14 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 words:
   shake: 🫨 振る
   sensor: 📳 センサー
-  sensor_hint: 📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
+  sensor_hint: 📳 スマホを本当に振って消す（押すと許可を求めます。パソコンでは 🫨 を使います）
   dial_x: ↔️
   dial_y: ↕️
   horizontal: ↔️ 横のダイヤル
   vertical: ↕️ 縦のダイヤル
 ```
 
-ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
-
-正本へのリンク：ダイヤル・遊び・端の止まり・振って消える量のモデルは [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `fluidlib/etch_sketch_sim.py`、粉の減り方の参照値は [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites)、軌跡と粉の図は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `etch_sketch_svg`、画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が持ち、ここには複製しない。着想は [マジックスケッチの動画](https://youtube.com/shorts/cXhgeMa2aBg)。
+着想：[マジックスケッチの動画](https://youtube.com/shorts/cXhgeMa2aBg)
 
 ## ❓ 使い方
 
@@ -14946,13 +14955,16 @@ words:
 | ⌨️ 矢印キー・WASD | 画面を選んで押すと、上下左右に線を引く |
 | 🫨 振る | 押すたびにアルミ粉が少し戻り、線が薄れる |
 | 📳 センサー | スマホの加速度センサーを許可すると、本当に振って消せる |
+| ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
+
+↔️ と ↕️ を一緒に回すと、斜めの線や曲線になります。ペン先は画面の端で止まります。
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
-  "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
+  "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦です。向きを変えた直後は少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
 ```
 
@@ -14960,11 +14972,7 @@ hints[3]{target,title,text}:
 
 # 🧩 バーチャルパズル
 
-一期一会の形を端末内で作るパズル。最初に開いたときと「新しい問題」で、つながったドットの形をランダムに作る。お手本と同じ向き・同じ形のカードを探す。画素数は同じである。新しい問題は直前とは別の形になるが、過去や別の端末を含めてすべて異なることは保証しない。この遊びの形・乱数・履歴は保存しない。
-
-カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
-
-絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` で作り、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `pixel_grid_svg()` で SVG に描き、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+お手本と同じ形・色・模様のカードを探すパズルです。何度でも挑戦できます。
 
 ```toon
 app: pixel-toy
@@ -14973,22 +14981,23 @@ words:
   random_new: 🆕 新しい問題
   random_ready: お手本と同じ向き・形を選んでね。
   random_loading: 形を作っています。
-  random_error: 形を作れませんでした。再度開いてください。
-  random_noscript: ランダム問題には JavaScript が必要です。下の固定問題は原本を読めます。
+  random_error: 形を作れませんでした。ページを開き直してください。
+  random_noscript: この問題を作るには JavaScript が必要です。ほかの問題は、答えと解説を読めます。
   random_question: お手本と同じ向き・形はどれ？
   random_hint: ドットの数はすべて同じ。つながり方を見てね。
-  random_explain: お手本とカードの向き、塗られたセルの位置が一致する。
+  random_explain: お手本と、向きも塗られたマスの位置も同じです。
   random_correct: "正解:"
   random_row: 行
   random_card_a: かたち A
   random_card_b: かたち B
   random_card_c: かたち C
+  fixed: 🧩 形・色・模様・絵の問題（↔️ 横に送れます）
   target: お手本
   answer: どのカードかな？
-  explain_shape: 色や模様が異なっても、塗られたセルの位置が一致する。
-  explain_palette: 形や模様が異なっても、同じ色表を使っている。
-  explain_pattern: 同じ形で、色番号の配置が一致する。
-  explain_picture: セルごとの色（RGBA）がすべて一致する。
+  explain_shape: 色や模様が違っても、塗られたマスの位置が同じです。
+  explain_palette: 形や模様が違っても、同じ色を使っています。
+  explain_pattern: 色が違っても、形とふちどり・影の付き方が同じです。
+  explain_picture: すべてのマスの色が同じです。
   hint_shape: 外側の形をよく見てね。
   hint_palette: 色の系統に注目してね。
   hint_pattern: 枠や影の位置を見てね。
@@ -15050,18 +15059,21 @@ graph:
 
 | 操作 | できること |
 | --- | --- |
-| 🧩 その場で作った形 | お手本と3枚の絵を、向きと輪郭を変えずに見比べる |
-| 新しい問題 | 直前とは異なる形を作る |
-| A・B・C / 結果 | 絵に触れて一つ選び、結果を確認する |
-| ヒント・解説 / もう一度 | 同じ問題の着眼点を確認し、再挑戦する |
-| 色・模様・絵の問題 | カードの形・色合い・模様を表す言葉も使い、指定された特徴を見比べる |
+| 🆕 新しい問題 | 一期一会のかたちを作り直す。直前とは違う形になる |
+| A・B・C → 結果 | 絵を押して1つ選び、答え合わせをする |
+| ヒント | どこを見比べるかを確かめる |
+| もう一度 | 同じ問題をやり直す |
+| ↔️ 横に送る | 形・色合い・模様・絵の4つの問題を順に見る |
+| 🧍 棒人間工房 | 画面で場面を選び、位置と視線の向きを見比べる（模式図） |
+
+一期一会のかたちは保存しません。前に見た形がまた出ることもあります。
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pixel-toy-shape",🧩 お手本とカード,最初は色よりも外側の形を見比べる。
-  "#pixel-toy-picture",🖼️ 絵の一致,最後は色と形と模様をすべて見比べる。
+  "#pixel-toy-shape",🧩 お手本とカード,まず、色よりも外側の形を見比べます。
+  "#pixel-toy-picture",🖼️ 絵の一致,色と形と模様を、すべて見比べます。
 ```
 
 ---
