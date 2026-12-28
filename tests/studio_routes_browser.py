@@ -3563,11 +3563,15 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.locator("#rich-markdown-workspace > details > summary").click()
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
-        # Use the visible 48px label, rather than the tiny native checkbox's scroll target.
-        all_sections = page.locator("#rich-markdown-document .ui-nav-all")
+        # This edit-parity test uses the keyboard to toggle the native checkbox.
+        # Pointer activation is exercised separately by the front-page handbook tests.
+        # In Chromium CI, pointer actionability/scrolling after opening the large
+        # editor timed out before either the input or its visible label was clicked.
+        all_sections = page.locator("#rich-markdown-document .ui-nav-all > input")
         expect(all_sections).to_be_visible()
-        all_sections.click()
-        expect(all_sections.locator("input")).to_be_checked()    # 📖 every section, and the preview keeps it while typed
+        expect(all_sections).not_to_be_checked()
+        all_sections.press("Space")
+        expect(all_sections).to_be_checked()    # 📖 every section, and the preview keeps it while typed
         handbook = rich.preset_documents()[rich.SOURCE]                                # 📗 every Markdown and Python source it shows is colored
         colored = len(re.findall(r"^(`{3,})(?:markdown|python)[ \t]*$", handbook, re.M))
         assert colored >= 3                                                           # ❓💡, a tool page, Python, and 🧰 the notations
