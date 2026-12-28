@@ -27,7 +27,9 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, OBJECT_PART_COLORS_JS, counter_effect, counter_label, module_script, object_part_color_controls_html, object_part_colors_parts_json, script_json
+from pswlib.counter_orbs import COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, counter_effect, counter_label
+from pswlib.object_part_colors import OBJECT_PART_COLORS_JS, object_part_color_controls_html, object_part_colors_parts_json
+from pswlib.shared import module_script, script_json
 from pswlib.sources import DIAL_CSS, DIAL_JS, bundled_css, js_source
 from pswlib.controls import dial_html
 from pswlib.shared import contrast_ratio, emoji_key

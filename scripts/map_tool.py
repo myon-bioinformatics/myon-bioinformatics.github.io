@@ -70,6 +70,7 @@ DESIGN_CSS = """
 
 
 def map_document(ui, cities):
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     from pswlib import coordinates
@@ -93,7 +94,7 @@ def map_document(ui, cities):
              'legacy.addEventListener("toggle",refresh);if(q.has("radius_m"))legacy.open=true;refresh();'
              'const r=root.querySelector("#map-reference");'
              'if(q.has("lat")&&q.has("lon")){r.querySelector("[data-route-start]").value=q.get("lat")+", "+q.get("lon");r.querySelector("[data-route-show]").click()}}}')
-    bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
+    bind = _psw_shared.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
                             _rich.document_design_js(design, "map-design-panel", setup_js=setup))
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     return psw_page.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=psw_sources.bundled_css() + coordinates.coordinate_route_css() + design["css"] + DESIGN_CSS)

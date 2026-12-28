@@ -529,6 +529,7 @@ def rows(ui) -> str:
 
 
 def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos=()) -> str:
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     import ascii_artist as aa
@@ -543,9 +544,9 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     labels = project_card_labels(data, projects)
     mode, layout = site_layout(root)
     palettes = ''.join(psw_theme.theme_css(name, tokens) for name, tokens in psw_theme.theme_palettes().items())
-    data = f'<script type="application/json" id="page-data">{ui.script_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
-    script = ui.module_script('\n'.join((psw_sources.js_source('collection.js'), SCRIPT)))
-    data += f'<script type="application/json" id="projects-data">{ui.script_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
+    data = f'<script type="application/json" id="page-data">{_psw_shared.script_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
+    script = _psw_shared.module_script('\n'.join((psw_sources.js_source('collection.js'), SCRIPT)))
+    data += f'<script type="application/json" id="projects-data">{_psw_shared.script_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
     github = ('      <p class="more">More on <a href="https://github.com/myon-bioinformatics" target="_blank" '
               'rel="noopener noreferrer">GitHub</a></p>\n')
     sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views_html(profile), entry),

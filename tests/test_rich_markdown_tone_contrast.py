@@ -20,7 +20,7 @@ MARGIN = 5.0  # what each declared color keeps on the theme palettes themselves:
 # (light, dark) of each word, as the pinned Markdown's stylesheet declares them; "unit" is the look of 5 kg
 COLORS = {tone or "unit": pair for tone, *pair in re.findall(r"\.md-(?:tone-(\w+)|unit) \{ --md-tone: light-dark\((#\w+), (#\w+)\)", md.span_stylesheet())}
 TONES = ("neutral", "accent", "info", "success", "warning", "danger")
-THEMES = (*ui.THEMES, *ui.CANDIDATE_THEMES, psw_theme.AUTO_THEME)  # every theme the pinned PySaiyanWeBoo offers the editing page's theme switch
+THEMES = (*psw_theme.THEMES, *psw_theme.CANDIDATE_THEMES, psw_theme.AUTO_THEME)  # every theme the pinned PySaiyanWeBoo offers the editing page's theme switch
 SCHEMES = ("light", "dark")  # the browser's preference: `auto` and `terminal` follow it, and a page with no theme of its own does
 
 

@@ -742,7 +742,8 @@ def quiz_spec(payload):
 
 def quiz_parts(ui, payload, cases):
     """Reuse the PSWB renderer and enrich its explanation slots with source conditions."""
-    parts = ui.component_parts("quiz", quiz_spec(payload))
+    from pswlib import components as _psw_components
+    parts = _psw_components.component_parts("quiz", quiz_spec(payload))
     marker = '<div data-quiz-explain-slot>'
     fragments = parts["html"].split(marker)
     if len(fragments) != len(payload["items"]) + 1:
@@ -838,6 +839,7 @@ def _card(ui, topic, words, answer, note, shown=True):
 def pocket_panel(ui):
     """🪄 The panel (a card per topic, one shown at a time by the 📚 pull-down) and what it fetches: each topic's fence with the
     build's answer for the manuscript's own conditions, and the Python room that answers the reader's."""
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -877,7 +879,7 @@ def pocket_panel(ui):
         "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]})
     chrome = psw_chrome.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
     fragment = "".join(rich.render_fragment(topic["prose"], build_time={}) for topic in found)
-    page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
+    page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(script),
                               css=psw_sources.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     page = psw_page.add_part(page, {"css": part["css"], "js": part["js"]})
     return {"tools/#simulation": psw_page.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),

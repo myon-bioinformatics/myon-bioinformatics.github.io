@@ -98,8 +98,9 @@ class ToolChromeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         def tool(title, parts):
+            from pswlib import components as _psw_components
             body = f"<main><h1>{title}</h1>" + "".join(f'<h2>{part}</h2><p style="min-height:480px">{part}…</p>' for part in parts) + "</main>"
-            return psw_page.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), ui.component_parts("chrome", cls.SPEC), at="top")
+            return psw_page.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), _psw_components.component_parts("chrome", cls.SPEC), at="top")
         cls.pages = {"/tools/gif/": tool("🎞 GIF工房", ["えらぶ", "ならべる", "つくる"]), "/tools/flow/index.html": tool("🌊 流れの実験室", [])}
         cls.browser = _world_browser
 
