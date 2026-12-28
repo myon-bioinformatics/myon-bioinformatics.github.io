@@ -342,7 +342,7 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
-library[11]{case,note}:
+library[12]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
   document-library,帳票の事例に値を入れて書類に仕上げる
   site-pages,サイト全ページの原稿を1つで見渡せる
@@ -354,6 +354,7 @@ library[11]{case,note}:
   agent-pattern-sheet,運用の12の型をカード盤と早見表で一望できる
   pre-publish-landmines,GitHub へ出す前に見直す12か所を確かめる
   chat-scene-staging,会話の見せ方を名前1語で頼めるようになる
+  everyday-screens,よく見る画面 130 枚を絵と押せる本物で見比べられる
 design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（原稿・アイコン）,iconic,16px,2fr
   review,仕上がり優先（広いプレビュー・文字）,words,24px,3fr
@@ -4608,7 +4609,7 @@ ui-mock:
       count: 3
 ```
 ---
-枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`（腕時計）・`tv`（大きな画面）・`paper`（紙の券や明細）・`panel`（券売機などの操作盤））。よく見る画面 200 枚余りは、📚 の「📱 UIモックの画面集」にそのまま写せる形で並んでいます。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
+枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`（腕時計）・`tv`（大きな画面）・`paper`（紙の券や明細）・`panel`（券売機などの操作盤））。画面の型 260 枚と、押して足し算や絞り込みができる 33 枚は、[🖼️ UIモックの画面集](#better-than-word?edit=ui-mock-screens)にそのまま写せる形で並んでいます。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
 frames:
@@ -5128,6 +5129,8 @@ ui-mock:
 ```
 :::
 ::::
+
+よく見る画面の見本（買い物・予約・仕事・学び・端末・暮らしの 130 枚）と、その押せる動く版は、別の文書 [📱 市井の画面の見本集](#better-than-word?edit=everyday-screens) にまとめています。
 
 #### 会話状態とアバター選択のUI設計候補
 
@@ -5716,9 +5719,8 @@ blocks[1]:
   - type: filter
     label: 分野から文書を選ぶ
     one: true
-    tags[5]: 🔬 科学,🤖 AI,🔧 開発,📄 書類,🎬 演出
-    items[9]{icon,text,note,tags,href}:
-      📱,UIモックの画面集,よく見る画面の型と動く版,🔧 開発,"#better-than-word?edit=ui-mock-screens"
+    tags[6]: 🔬 科学,🤖 AI,🔧 開発,📄 書類,🎬 演出,📱 画面
+    items[10]{icon,text,note,tags,href}:
       ⚗️,化学と物理の代表的な式,式と成立条件を確かめる,🔬 科学,"#better-than-word?edit=chemistry-physics-formulas"
       🤖,AI エージェントの設計パターン,効果の名前で頼む型,🤖 AI,"#better-than-word?edit=ai-agent-design-patterns"
       📖,エージェント開発の用語集,頻出の12語,🤖 AI,"#better-than-word?edit=agent-terms-glossary"
@@ -5727,6 +5729,8 @@ blocks[1]:
       🌿,Git の合流と巻き戻し,5つの合流を図で比べる,🔧 開発,"#better-than-word?edit=git-merge-strategies"
       📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
+      📱,市井の画面の見本集,よく見る画面の絵と動く版,📱 画面,"#better-than-word?edit=everyday-screens"
+      🖼️,UIモックの画面集,画面の型 260 枚と動く版 33 枚,📱 画面,"#better-than-word?edit=ui-mock-screens"
 ```
 
 :::cards ほかの書き方・見本（3）

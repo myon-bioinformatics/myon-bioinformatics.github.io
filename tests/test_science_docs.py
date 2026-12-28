@@ -1180,7 +1180,7 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert tiles == {"滞留": f"{amounts['queue']}台", "通過率": "約67%", "台数保存": f"{amounts['in']}台"}
     assert chooser["type"] == "filter" and chooser["one"] is True and html.count('type="radio"') == 2 + len(chooser["tags"]) + 1
     documents = {rich_markdown.page_key(path): label for path, label in rich_markdown.preset_entries()}
-    assert len(chooser["items"]) == 8
+    assert len(chooser["items"]) == 10
     for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
         view, _, key = row["href"].partition("?edit=")
         assert view == "#better-than-word" and row["text"] in documents[key], row
