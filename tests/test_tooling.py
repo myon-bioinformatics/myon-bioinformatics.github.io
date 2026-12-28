@@ -1211,9 +1211,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
-    row = lambda degree, octave=0, value=8: {'degree': degree, 'octave': octave, 'value': value}   # noqa: E731
-    chords = {'octave': 1, 'chords': True, 'parts': [{'name': 'A', 'notes': [row('I'), row('V')]}, {'name': 'B', 'notes': [row('vi')]}]}
-    melody = {'octave': 0, 'chords': False, 'notes': [row('II', -1, 4), row(None), row('IV', -1), row('V')]}
+    row = lambda degree, octave=4, note_value=8: {'degree': degree, 'octave': octave, 'note_value': note_value}   # noqa: E731
+    chords = {'octave_shift': 1, 'chords': True, 'parts': [{'name': 'A', 'notes': [row('I'), row('V')]}, {'name': 'B', 'notes': [row('vi')]}]}
+    melody = {'octave_shift': 0, 'chords': False, 'notes': [row('II', 3, 4), row(None, None), row('IV', 3), row('V')]}
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room; chords, melody = json.loads(sys.argv[2]);"
              " call = lambda module, name, *args: room.invoke_json(module, name, json.dumps({'args': list(args)}));"
              " song = call('song_toon', 'track_plan', chords, 'B♭', 120, '(B A)*1', None, True, 1); print(song);"
@@ -1230,13 +1230,13 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['part'], note['start_us']) for note in song['notes']][2:5] == [('D7', 0, 500000), ('Bb5', 1, 750000), ('D6', 1, 1000000)]   # A's I in B♭ (B♭4), the track an octave up: B♭5
     assert [(note['note'], note['start_us'], note['duration_us']) for note in planned['notes']] == [
         ('C4', 0, 500000), (None, 500000, 250000), ('Eb4', 750000, 250000), ('F5', 1000000, 250000)]   # II an octave down is C4, IV an octave down E♭4, in B♭
-    assert planned['sections'] is None and planned['text'].startswith('notes[4]{degree,octave,value}:\n  II,-1,4\n  null,0,8\n')
+    assert planned['sections'] is None and planned['text'].startswith('notes[4]{degree,octave,note_value}:\n  II,3,4\n  null,null,8\n')
     assert (opened['key'], opened['bpm'], opened['order']) == ('B♭', 120, 'B A')
     assert [(each['voice'], each['transpose'], each['chords'], each['text']) for each in opened['tracks']] == [('piano', 12, False, planned['text'].strip())]
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     for door in (kept, plain):   # 📥 with its rows beside the notes, or from the note names alone: the same rows, the track's octave from its transposition
-        assert [(each['octave'], 'transpose' in each, 'text' in each) for each in door['tracks']] == [(1, False, False)]
-        assert [(note['degree'], note['octave'], note['value']) for note in door['tracks'][0]['notes']] == [('II', -1, 4), (None, 0, 8), ('IV', -1, 8), ('V', 0, 8)]
+        assert [(each['octave_shift'], 'transpose' in each, 'text' in each) for each in door['tracks']] == [(1, False, False)]
+        assert [(note['degree'], note['octave'], note['note_value']) for note in door['tracks'][0]['notes']] == [('II', 3, 4), (None, None, 8), ('IV', 3, 8), ('V', 4, 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), octave, 🎶, its part controls and its notes (chips the page draws); one keypad for all
     assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-octave ', b' data-track-chords ', b' data-track-notes ', b' data-track-loop ', b'data-song-appearance-host', b' data-track-part ', b' data-part-name ')] == [4, 4, 4, 4, 4, 1, 4, 4]

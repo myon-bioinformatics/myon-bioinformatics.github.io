@@ -848,7 +848,8 @@ def toon_sources(root=ROOT):
 SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": ("ascii_artist.py", "markdown.py"), "cli": ("cli_args.py",),
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
-                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",)}
+                "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",),
+                "song": ("song_toon.py", "ssislib/signal.py", "queryu.py")}
 
 
 def room_bundles(sources, own):
@@ -1220,6 +1221,15 @@ def _calculation_notations(options):   # the table has its own 🔒 SI column, s
     return options | {"unit_si": lambda unit, number, kind: None}
 
 
+@functools.cache
+def _song_toon():
+    """🎼 The song model 🎵 the music studio runs too (scripts/song_toon.py; SSIS's arithmetic, QueRyu's order), or the room's copy."""
+    if (ROOT / "scripts/song_toon.py").is_file():
+        return _module("rich_markdown_song", ROOT / "scripts/song_toon.py")
+    import song_toon
+    return song_toon
+
+
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
@@ -1248,6 +1258,9 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     def calculation(value):   # 🧮 Aoi's answers, as a Markdown table (and, when asked, ascii_artist's diagram of them)
         return md.markdown_to_html(calculation_markdown(value), fence_renderers=composed, **_calculation_notations(notation_options()))
 
+    def song(value):   # 🎼 its notes as a table, each with the pitch and the time the key and the tempo give it
+        return md.markdown_to_html(_song_toon().song_markdown(value), **_calculation_notations(notation_options()))
+
     def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
         return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
 
@@ -1259,7 +1272,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
@@ -1847,6 +1860,8 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width, **prose)
     def calculation(value):   # 🧮 the same table (and diagram) as in the HTML
         return md.markdown_to_terminal(calculation_markdown(value), color=color, width=width, fence_renderers=composed, **_calculation_notations(prose))
+    def song(value):   # 🎼 the same table as in the HTML
+        return md.markdown_to_terminal(_song_toon().song_markdown(value), color=color, width=width, **_calculation_notations(prose))
     def onto(value):   # 🕸️ the same checked graph, as ascii_artist's terminal diagram
         return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def illustration(name, value):
@@ -1856,7 +1871,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
             return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), "calculation": calculation, **_studio_renderers(md, illustration)},
+        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), "calculation": calculation, "song": song, **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for, units=is_unit, unit_si=unit_si,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, **prose)
@@ -2479,6 +2494,7 @@ def _room_paths():
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": files("fluidlib") / name for name in ("__init__.py", "fixedq.py", "fluids.py", "moniac_engine.py")})
     room["unitcalc.py"] = ROOT / "vendor/unitcalc.py"
+    room |= {"song_toon.py": ROOT / "scripts/song_toon.py", "ssislib/signal.py": ROOT / "vendor/ssislib/signal.py", "queryu.py": ROOT / "vendor/queryu.py"}
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
     room.update({f"taxolib/{name}": ROOT / "vendor/taxolib" / name for name in ("emoji_moods.py", "emoji-moods.toon")})   # 💭 a face's mood word
     return room

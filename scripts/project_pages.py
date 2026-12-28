@@ -2256,7 +2256,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     data = ui.script_json(config)
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
-            '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}}')
+            '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}'
+            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}}')
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
         marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
@@ -3049,9 +3050,11 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
 
 
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
-# padding on both sides). Leave that strip outside a world's own map rail.
+# padding on both sides). Leave that strip outside a world's own map rail, and end the manuscript above a tool where
+# PySaiyanWeBoo ends the tool's own column (.ui-page), so the two stay one column.
 TOOL_WORLD_RAIL_CSS = """
 @media (min-width: 961px) {
+  .ui-chrome ~ * .tool-manuscript { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
   [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
 }
 """
@@ -3209,7 +3212,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # ⚖️ Old #search bookmarks open the judgment workshop; the alias mechanism stays for explicitly retained routes (#830).
-    route_aliases = {'#search': '#judgment'}
+    route_aliases = {'#search': '#judgment', '#algorithm-visualizer': '#pyramid-sort-wave'}   # 🔺 #902: the workshop's new name opens the same view
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='

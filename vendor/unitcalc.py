@@ -753,12 +753,28 @@ _MARKS = str.maketrans({**dict.fromkeys('−‐‑‒–—➖', '-'), **dict.fr
                         **dict.fromkeys('}]', ')'), '➕': '+', '🟰': '=', '\ufe0e': None, '\ufe0f': None, '℃': '°C', '℉': '°F'})
 _TIMES = '×✕✖⨯'
 _NUM = r'\d+(?:\.\d+)?(?:[eE][+-]?\d+)?'
+# ½ の 1 文字と、そのすぐ前に書いた整数（帯分数 2½）。名前（T½）・小数・上付きの続きと、すぐ後ろに数が続くもの（½2）は 1 つに決まらないので読まない
+_VULGAR = re.compile(r'(?<![\w.,)])(\d{1,3}(?:,\d{3})+|\d{1,999})?([¼-¾⅐-⅞↉])(?!\.|,?\d|[¼-¾⅐-⅞↉]|[eE][-+]?\d)(?:(%%(?=\s*(?:$|[-+*/),;=])))'
+                     r'|(\s*[xX%s]\s*10(?:\s*(?:\^|\*\*)\s*(?:\([-+]?\d+\)|[-+]?\d+)|[⁻⁺]?[⁰¹²³⁴-⁹]+)(?![\d.⁰¹²³⁴-⁹]|\s*(?:\^|\*\*))))?' % _TIMES)
+
+
+def _one_number(m):
+    """2½ → 2.5、⅓ → (1/3)。割り切れない分数は括弧で 1 つの数にまとめる（⅓ m は 1 ÷ (3 m) ではなく、⅓×10³ も 1.5×10³ と同じく 1 つの数）。"""
+    whole, (above, below), ten = (m[1] or '0').replace(',', ''), map(int, unicodedata.normalize('NFKC', m[2]).split('⁄')), m[4] or ''
+    if not 1000 % below:
+        number = ('%s.%03d' % (whole, 1000 * above // below)).rstrip('0') + ten
+    else:
+        number = '(%d/%d)' % (int(whole) * below + above, below) + ten
+        if ten and not re.search(r'(?:\^|\*\*)[-+]?$', m.string[:m.start()]):
+            number = '(%s)' % number
+    return number + (' pct' if m[3] else '')
 
 
 def plain(text):
     """✍️ 同じ意味の書き方を 1 つにそろえる（計算はしない）。全角と ㎏・㎡・㎖、× ✖️ ・ ∙ と ÷ ➗、− – ➖、上付きの指数、** と ^{…} と [ ]、
-    1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2。"""
+    1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2、½ と 2½（1 つの数。½ m は 0.5 m、2½ は 2.5）。"""
     text = ''.join(unicodedata.normalize('NFKC', ch) if '！' <= ch <= 'ﾟ' or '㌀' <= ch <= '㏿' or ch == '\u212a' else ch for ch in text).translate(_MARKS)
+    text = re.sub('(?<=[)⁰¹²³⁴-⁹])(?=[¼-¾⅐-⅞↉])', ' ', _VULGAR.sub(_one_number, text))      # 10²½ は 10^2½ ではない
     text = re.sub('[⁻⁺⁰¹²³⁴-⁹]*[⁰¹²³⁴-⁹]', lambda m: '^' + ('%s' if re.fullmatch('⁻?[^⁻⁺]+', m[0]) else '(%s)') % m[0].translate(_SUPD), text).replace('**', '^')
     text = re.sub(r'(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])', lambda m: m[0].replace(',', ''), text)
     text = re.sub(r'\^\s*\(\s*([-+]?\d+)\s*\)', r'^\1', re.sub(r'(?<=[^\W\d_])\.(?=[^\W\d_])', '*', text))
@@ -1167,7 +1183,7 @@ def _run_eq(e, text, reg, sig, steps):
     order = None if equal is None else 0 if equal else 1 if diff.m > 0 else -1             # 1: 左辺 > 右辺、-1: 左辺 < 右辺
     lines = ['🧭 左辺 %s  右辺 %s  ✅' % (dl, dr) + ('（両辺とも単位なし）' if free else '')]
     if equal:
-        lines.append('✅ 左辺 = 右辺' + ('（厳密）' if not diff.r else ''))
+        lines.append('左辺 = 右辺' + ('（厳密）' if not diff.r else '') + ' ✅')
     else:
         lines.append('❓ 誤差の範囲が重なり、等しいか判定できない' if equal is None else '≠ 左辺 %s 右辺（Δ = 左辺 − 右辺）' % '><'[order < 0])
         label = '' if free else reg.alias.get(e.l.d) or dl
@@ -1878,7 +1894,8 @@ def _rewrites(text, error):
         if error.name in AFFINE:
             tries.insert(0, re.sub(r'(?<=[/*(])\s*degC(?!\w)', 'K', plain(text)))                              # J/(kg·°C) = J/(kg·K)
             tries.insert(0, _TEMP.sub(lambda m: '(%s K)' % _fmt(*_cut((F(m[1]) + _ZERO[m[2]][1]) * _ZERO[m[2]][0], 15)[:2], True), plain(text)))
-    tries += [glued, re.sub(r'(/[^\W\d]\w*(?:\^-?\d)?)\s+(?=[^\W\d])', r'\1/', text)]   # L mol-1、J/mol K（→ J/mol/K）
+    tries += [glued, re.sub(r'(/[^\W\d]\w*(?:\^-?\d)?)\s+(?=[^\W\d])', r'\1/', text),   # L mol-1、J/mol K（→ J/mol/K）
+              re.sub(r'(?<=\d)\s+(?=[¼-¾⅐-⅞↉])', '', text)]                                                      # 2 ½ は 2½ とも 2*½ とも読める
     good = []
     for line in dict.fromkeys(tries):
         try:
@@ -2094,6 +2111,7 @@ def calculate(value):
     for row in symbols:
         row = _row(row, ('symbol', 'value'), ('symbol', 'label', 'value', 'unit'), 'symbols')
         number, unit = plain(row['value']).strip(), row.get('unit', '1')
+        number = re.sub(r'\((\d+/\d+)\)$', r'\1', number)             # ⅓ は (1/3) にそろっている
         if not re.fullmatch('[-+]?%s(?:/%s)?' % (_NUM, _NUM), number):
             raise ValueError('symbols の value は数か分数（単位は unit の列、計算は results）: %s' % row['value'])
         number = '(%s)' % number if '/' in number else number          # 1/3 m は 1 ÷ (3 m) なので、分数は括弧でまとめる

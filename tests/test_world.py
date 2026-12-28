@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import pysaiyanweboo as ui
+from pswlib import coordinates
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -983,8 +984,8 @@ def test_a_maps_url_is_a_point_like_any_other():
 def test_an_area_is_the_box_tolerance_area_gives():
     centre = (35.0, 139.0)
     floor = W.place_floor([pt("c", *centre)], meters=100, area={"center": list(centre), "radius": 1000})
-    box = ui.tolerance_area(*centre, 1000)
-    height_m = (box["north"] - box["south"]) * math.pi / 180 * ui.EARTH_RADIUS_M
+    box = coordinates.tolerance_area(*centre, 1000)
+    height_m = (box["north"] - box["south"]) * math.pi / 180 * coordinates.EARTH_RADIUS_M
     assert floor["height"] // floor["tile"] == int(height_m // 100) + 1          # the map is the box, with no margin
     assert abs(cell(floor, "c")[1] - floor["height"] // floor["tile"] // 2) <= 1  # the centre is in the middle
     with pytest.raises(ValueError, match="outside the area"):
