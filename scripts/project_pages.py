@@ -218,9 +218,10 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
     Internal destinations such as 🗼 パラレル東京 are not front-page links. A link text the page repeats under many headings (each project's
     🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
     import pysaiyanweboo as ui
+    from pswlib.doors import page_doors
     if document is None:
         document = _front_module().document(ROOT, samples=samples)
-    doors = tuple(ui.page_doors(document))
+    doors = tuple(page_doors(document))
     seen = Counter(door['label'] for door in doors)
     return tuple({**door, 'label': f"{door['path'][-1]} {door['label']}", 'path': door['path'][:-1]}
                  if seen[door['label']] > 1 and len(door['path']) > 1 else door for door in doors)
@@ -408,6 +409,7 @@ def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
     if 'class="ui-skip-content"' in page or not head:
         return page
@@ -415,7 +417,7 @@ def add_skip_link(page: str) -> str:
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
+    return stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
 
 
 # The site's placement of existing chrome controls: no new clipboard or preset
@@ -530,9 +532,9 @@ LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side .library-list small{display:block;opacity:.8}'   # 💬 under the name, one line of what it gives
     '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
-    # 📽️ The slide studio keeps its tool column (undo/redo among it) beside the dock: its 📚 opens over the slide instead (#808).
+    # 📽️ The slide studio's tool column (384px, undo/redo among it) stands beside the dock's 72px: its 📚 opens over the slide instead (#808).
     '@media not all and (max-width:960px){body:has(#slide-studio:not([hidden])) #tools-chrome .ui-world-side '
-    '.ui-world-menu:has([data-library-source])>.ui-world-panel{right:384px}}'
+    '.ui-world-menu:has([data-library-source])>.ui-world-panel{right:456px}}'
     # 📄 #842: while 📄 PDF工房 is on its way, keep the side bar it settles with: 📚 stays visible and
     # 📂 💾 ❓ 💡 keep their places (their rows arrive with the view), so the icon count does not jump.
     'html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}'
@@ -758,6 +760,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     front = _front_module()
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     for part in _rich().help_parts(ui, _rich().read(front.MANUSCRIPT, root), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
@@ -770,7 +773,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         1,
     )
     page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
-    return {'index.html': ui.stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
+    return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
 def maps_panel(ui) -> str:
@@ -2257,7 +2260,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
             '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}'
-            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}}')
+            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}'
+            'body:has(.ui-chrome [data-menu=chat][open])>[data-ui-view]>:is(.ui-view-frame,main:not(.ui-page)){width:100%}}')
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
         marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
@@ -3050,12 +3054,11 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
 
 
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
-# padding on both sides). Leave that strip outside a world's own map rail, and end the manuscript above a tool where
-# PySaiyanWeBoo ends the tool's own column (.ui-page), so the two stay one column.
+# padding on both sides). PySaiyanWeBoo ends a tool's column (.ui-page) and a view as wide as the window (🪐 the world,
+# 📽️ a framed app) before it; the manuscript above a tool ends where the column does, so the two stay one column.
 TOOL_WORLD_RAIL_CSS = """
 @media (min-width: 961px) {
   .ui-chrome ~ * .tool-manuscript { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
-  [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
 }
 """
 
@@ -3156,6 +3159,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
     ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
     💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
+    from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
     tools = {tool['id']: tool for tool in front.portal_tools()}
@@ -3238,7 +3242,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
-    return ui.stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
+    return stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
 
 
 @functools.lru_cache(maxsize=None)
@@ -3440,7 +3444,8 @@ def _page_chat_script(page: str) -> re.Match:
     return found[0]
 
 
-def _chrome_text_keys(script: str) -> set[str]:
+def _chrome_text_span(script: str) -> tuple[int, int]:
+    """Start and end of the CHROME_TEXT object, end exclusive."""
     start = script.index('CHROME_TEXT=')
     brace = script.index('{', start)
     depth = 0
@@ -3450,8 +3455,13 @@ def _chrome_text_keys(script: str) -> set[str]:
         elif script[index] == '}':
             depth -= 1
             if depth == 0:
-                return set(json.loads(script[brace:index + 1]))
+                return brace, index + 1
     raise ValueError('CHROME_TEXT is not closed')
+
+
+def _chrome_text_keys(script: str) -> set[str]:
+    brace, end = _chrome_text_span(script)
+    return set(json.loads(script[brace:end]))
 
 
 def _shared_chrome_chat(front: str, tools: str) -> str:
@@ -3464,17 +3474,8 @@ def _shared_chrome_chat(front: str, tools: str) -> str:
     # Rebuild the shorter text by dropping the extra keys is unnecessary: the only allowed difference is those keys.
     # Confirm the rest matches by removing the CHROME_TEXT object from both and comparing.
     def without_text(script: str) -> str:
-        start = script.index('CHROME_TEXT=')
-        brace = script.index('{', start)
-        depth = 0
-        for index in range(brace, len(script)):
-            if script[index] == '{':
-                depth += 1
-            elif script[index] == '}':
-                depth -= 1
-                if depth == 0:
-                    return script[:brace] + script[index + 1:]
-        raise ValueError('CHROME_TEXT is not closed')
+        brace, end = _chrome_text_span(script)
+        return script[:brace] + script[end:]
     if without_text(front) != without_text(tools):
         raise ValueError('the chat chrome scripts differ outside CHROME_TEXT')
     return longer
@@ -3508,10 +3509,118 @@ def share_chat_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
         CHAT_PAGE_FILE: page.encode('utf-8'),
     }
 
+# ♿ #866: 英語の / に残る日本語の aria-label と、日本語の /tools/ に残る英語の aria-label を、そのページの言語にそろえる。
+_FRONT_LABEL_EN = {
+    'SI 基本単位での値': 'Value in SI base units',
+    '先に温める': 'Warm up ahead',
+    '🫧 の部位': '🫧 parts',
+    '部位': 'Part',
+    '部位の色': 'Part color',
+    '既定に戻す': 'Back to default',
+    'すべて既定に': 'All to default',
+}
+_TOOLS_LABEL_JA = {
+    'About': '自己紹介',
+    '💬 message': '💬 メッセージ',
+    'send': '送る',
+    'done': '完了',
+    'Views': '表示',
+}
+
+
+def _chrome_english(page: str) -> dict[str, str]:
+    start = page.find('CHROME_TEXT=')
+    if start < 0:
+        return {}
+    brace = page.find('{', start)
+    depth = 0
+    for index in range(brace, len(page)):
+        if page[index] == '{':
+            depth += 1
+        elif page[index] == '}':
+            depth -= 1
+            if depth == 0:
+                data = json.loads(page[brace:index + 1])
+                return {key: row[1] for key, row in data.items() if isinstance(row, list) and len(row) > 1}
+    return {}
+
+
+_PROTECTED_MARKUP = re.compile(r'<(script|style)\b[^>]*>.*?</\1\s*>', re.S | re.I)
+
+
+def _outside_script_and_style(page: str, rewrite) -> str:
+    """Apply ``rewrite`` to markup, leaving ``<script>`` and ``<style>`` bodies unchanged."""
+    parts = []
+    last = 0
+    for found in _PROTECTED_MARKUP.finditer(page):
+        parts.append(rewrite(page[last:found.start()]))
+        parts.append(found.group(0))
+        last = found.end()
+    parts.append(rewrite(page[last:]))
+    return ''.join(parts)
+
+
+def english_front_labels(page: str, chrome: str | None = None) -> str:
+    """♿ #866: the English front page starts its chrome labels in English.
+
+    Labels taken from ``_FRONT_LABEL_EN`` also get ``data-labels`` with both languages, so 🌐 can put the Japanese back.
+    ``<script>`` and ``<style>`` are not rewritten.
+    """
+    english = _chrome_english(page) or (_chrome_english(chrome) if chrome else {})
+
+    def swap(match: re.Match) -> str:
+        tag = match.group(0)
+        key = re.search(r' data-t="([^"]+)"', tag)
+        labels = re.search(r' data-labels="([^"]*)"', tag)
+        translated = None
+        if key and key.group(1) in english:
+            translated = english[key.group(1)]
+        elif labels:
+            words = json.loads(html.unescape(labels.group(1)))
+            translated = words.get('en')
+        kept = {}
+
+        def replace_attr(attr_match: re.Match) -> str:
+            value = html.unescape(attr_match.group(2))
+            target = translated or _FRONT_LABEL_EN.get(value)
+            if not target or not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', value):
+                return attr_match.group(0)
+            if translated is None and value in _FRONT_LABEL_EN:
+                kept['ja'] = value
+                kept['en'] = target
+            return f' {attr_match.group(1)}="{html.escape(target, quote=True)}"'
+
+        rewritten = re.sub(r' (aria-label|title)="([^"]*)"', replace_attr, tag)
+        if kept and ' data-labels=' not in rewritten and ' data-t=' not in rewritten:
+            both = html.escape(json.dumps({'ja': kept['ja'], 'en': kept['en']}, ensure_ascii=False), quote=True)
+            if rewritten.endswith('/>'):
+                rewritten = rewritten[:-2].rstrip() + f' data-labels="{both}" />'
+            else:
+                rewritten = rewritten[:-1] + f' data-labels="{both}">'
+        return rewritten
+
+    return _outside_script_and_style(page, lambda chunk: re.sub(r'<[a-zA-Z][^<>]*>', swap, chunk))
+
+
+def japanese_tools_labels(page: str) -> str:
+    """♿ #866: the Japanese tools screen uses Japanese names for controls that were English.
+
+    Only markup is rewritten. Strings inside ``<script>`` and ``<style>`` stay as they are.
+    """
+    def swap(match: re.Match) -> str:
+        attr, value = match.group(1), html.unescape(match.group(2))
+        target = _TOOLS_LABEL_JA.get(value)
+        if not target:
+            return match.group(0)
+        return f' {attr}="{html.escape(target, quote=True)}"'
+
+    return _outside_script_and_style(page, lambda chunk: re.sub(r' (aria-label|title)="([^"]*)"', swap, chunk))
+
 
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     samples = recorded_samples(output)
     if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
         record_guide_demos(output, root, local_only=True)
@@ -3553,7 +3662,13 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    payload['index.html'] = ui.stamp_page_size(reduced_motion_posters(payload['index.html'].decode('utf-8'), output)).encode('utf-8')
+    chrome = payload.get(CHAT_CHROME_FILE, b'').decode('utf-8')
+    payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output), chrome)).encode('utf-8')
+    payload[SHELL_PAGE] = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8')).encode('utf-8')
+    views = posixpath.dirname(SHELL_PAGE) + '/views/'
+    for name, data in list(payload.items()):
+        if name.startswith(views) and name.endswith('.html'):
+            payload[name] = japanese_tools_labels(data.decode('utf-8')).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -3723,7 +3838,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     else:
         filled = written(views)
     import pysaiyanweboo as ui
-    return ui.stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
+    from pswlib.doors import stamp_page_size
+    return stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:

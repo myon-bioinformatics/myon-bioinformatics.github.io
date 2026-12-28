@@ -3399,7 +3399,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam = gif_recorder.GifCamera(page)
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
-    expect(above).to_contain_text("端末の中だけで")
+    expect(above).to_contain_text("端末内だけで")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
@@ -4837,10 +4837,11 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
 
 def test_no_page_column_runs_under_the_side_bar(page):
     """📏 The side bar stands on the page from 961px: the front page's and each tool's column ends before it, in one line with the
-    manuscript above, and is centred again where that leaves room."""
-    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left, wide = document.body.getBoundingClientRect().right;   // the front page keeps a scrollbar's room beside it
-      return [...document.querySelectorAll('.ui-page,.tool-manuscript,.container')].filter(node => node.getClientRects().length).map(node => {
-        const box = node.getBoundingClientRect(); return {is: node.id || node.className, over: Math.max(0, box.right - side), off: Math.abs(box.left - (wide - box.right))} }) }"""
+    manuscript above, and is centred again where that leaves room; a view as wide as the window ends there too."""
+    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left;
+      return [...document.querySelectorAll('.ui-page,.tool-manuscript,.container,[data-ui-view]>:is(main,iframe)')].filter(node => node.getClientRects().length).map(node => {
+        const box = node.getBoundingClientRect(), room = (node.closest('[data-ui-view]') || document.body).getBoundingClientRect();   // the front page keeps a scrollbar's room, an open 💬 its panel's
+        return {is: node.id || node.className, column: node.matches('.ui-page,.tool-manuscript,.container'), over: Math.max(0, box.right - side), off: Math.abs(box.left - room.left - (room.right - box.right))} }) }"""
     said = []
     for address in ("/", "/tools/#home"):
         page.goto(address)
@@ -4850,10 +4851,10 @@ def test_no_page_column_runs_under_the_side_bar(page):
             if view:
                 page.evaluate("id => { location.hash = id }", view)
                 page.wait_for_function("id => uiViews.current === id", arg=view, timeout=60_000)
-            for width in (968, 1000, 1104, 1280):
+            for width in (968, 1000, 1104, 1280, 1400):
                 page.set_viewport_size({"width": width, "height": 800})
                 found = page.evaluate(columns)
-                said += [(address, view, width, box) for box in found if box["over"] > 0 or width == 1280 and view in ("", "unit-studio") and box["off"] > 1]
+                said += [(address, view, width, box) for box in found if box["over"] > 0 or width == 1400 and box["column"] and box["off"] > 1]
                 if not page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"):
                     said.append((address, view, width, "↔️"))
     assert not said, said
@@ -5232,11 +5233,12 @@ def test_each_hosted_page_loads_and_draws(page, path):
 def portfolio_trail(page, site, width, theme):
     """Bind the site's existing doors and controls to BTK once for each browser case."""
     import pysaiyanweboo as ui
+    from pswlib.doors import page_doors
     from btklib.route_trail import TrailExecutionError, load_registry, resolve, walk
     from scripts.world_shell import SPACES
 
     home = "/index.html#tools"
-    destinations = ui.page_doors((site[0] / "index.html").read_text(encoding="utf-8"))
+    destinations = page_doors((site[0] / "index.html").read_text(encoding="utf-8"))
     pages = [{"id": "home", "emoji": "🏠", "route": home, "ready": {"selector": "#tools"}}]
     for entry in destinations:
         href = entry["href"]
@@ -5584,3 +5586,24 @@ def test_front_english_help_and_chat_controls_and_empty_filter(page):
     expect(empty).to_be_hidden()
     expect(page.locator("#project-search-input")).to_have_value("")
     expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
+
+
+def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
+    """♿ #866: 🌐 で日本語に戻すと、英語にした設定の aria-label も日本語に戻る。"""
+    page.goto("/")
+    page.wait_for_selector(".ui-chrome[data-js]")
+    expected = {
+        '[data-chrome-switch="si"]': ("Value in SI base units", "SI 基本単位での値"),
+        '[data-chrome-switch="warm"]': ("Warm up ahead", "先に温める"),
+        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 parts", "🫧 の部位"),
+        '#tools-face-part': ("Part", "部位"),
+        '#tools-face-part-color': ("Part color", "部位の色"),
+        '#tools-face-reset-part': ("Back to default", "既定に戻す"),
+        '#tools-face-reset-parts': ("All to default", "すべて既定に"),
+    }
+    for selector, (english, _japanese) in expected.items():
+        expect(page.locator(selector).first).to_have_attribute("aria-label", english)
+    page.locator('#tools-chrome [data-menu="settings"] > summary').click()
+    page.locator("#tools-chrome [data-lang]").select_option("ja")
+    for selector, (_english, japanese) in expected.items():
+        expect(page.locator(selector).first).to_have_attribute("aria-label", japanese)

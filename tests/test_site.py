@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import pytest
+from pswlib.doors import emoji_path
 from pysaiyanweboo import UI_FONT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -303,7 +304,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
-        assert bare(value) in bare(article) or bare(published) in bare(article)
+        # ♿ #866: the Japanese tools view says aria-label="done" as 完了, including the deferred file.
+        said = PAGES.japanese_tools_labels(value)
+        said_published = PAGES.japanese_tools_labels(published)
+        assert bare(value) in bare(article) or bare(published) in bare(article) or bare(said) in bare(article) or bare(said_published) in bare(article)
         assert all(rule.strip() in kept for css in re.findall(r'<style>(.*?)</style>', value, flags=re.S) for rule in css.split('}'))
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
@@ -2014,6 +2018,8 @@ def test_the_service_catalog_names_where_the_cards_place_their_tools():
     same places."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
     assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
+    registry = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']
+    assert registry['portfolio']['tools'] == {'kind': 'pages', 'url': 'https://myon-bioinformatics.github.io/tools/'}   # 🧰 #871
     assert set(services['Ironmate']) == {'slides'}
     for project, endpoint, card in (('Ironmate', 'slides', 'slide-studio'),):
         assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
@@ -2304,7 +2310,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
                                         for key in keys if keys.count(key) > 1}
     for target in pages[1:]:
         emoji = ui.emoji_key(target['emoji'])
-        assert ui.emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
+        assert emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
     # Distinct public world areas have distinct normalized marks. The village's
     # panel entry is the 🪐 card; repeated decoration is not another route.
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
@@ -2327,7 +2333,8 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     page = PAGES.whole_screen(SITE)
     chrome = (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')    # 🧺 #853: the chrome's module (💬 its chat's first) is the shared file
     assert '<script type="module" src="../assets/site-chat-chrome.js"></script>' in page
-    assert "bindChrome();" in chrome and "bindDoor()" in page and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
+    door = next(body for body in re.findall(r'<script type="module">(.*?)</script>', page, re.S) if body.lstrip().startswith('/* PSWB door'))
+    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool   # 🚪 bindDoor is the door module, still inline
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
@@ -2660,9 +2667,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
-        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="About" '
-                         r'aria-label="About">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
-                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></(?:div|footer)>', page)
+        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
+                         r'aria-label="自己紹介">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介">(.*?)</div></(?:div|footer)>', page)
         assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name

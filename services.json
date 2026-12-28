@@ -28,6 +28,10 @@
       "honestyObservation": {
         "kind": "static-data",
         "url": "https://myon-bioinformatics.github.io/api/honesty.json"
+      },
+      "tools": {
+        "kind": "pages",
+        "url": "https://myon-bioinformatics.github.io/tools/"
       }
     },
     "projects": {
