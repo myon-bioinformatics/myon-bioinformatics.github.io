@@ -3126,7 +3126,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 a view heavier than this is fetched when it is first opened, not carried by the screen
+DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:
@@ -3156,8 +3156,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     document, gets ⏸). An app
     with its own Content-Security-Policy runs in a frame, the others' parts join the screen (views decides). Each is named, described and
     ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once.
-    🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_VIEW_BYTES`` is left out of the screen and put there as
-    ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened."""
+    🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
+    ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
+    💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
     from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
@@ -3189,8 +3190,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     import ascii_artist as aa
     asked['shared_css'] = (_rich().MANUSCRIPT_CSS, aa.figure_css('ui-mock').strip('\n'))
     if files is not None:
+        # 🧺 #853: 💬 chat stays in the screen, because the header's 💬 is that view.
+        # 🎼 listen-compose stays too: a deferred view scrolls to the top while it loads, and #song-key leaves the 320 px viewport.
         asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
-                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_VIEW_BYTES}
+                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
+                             and ui.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
                   for address, markup in ui.view_files(views, **asked).items()}
     screen = ui.component_parts('views', views, **asked)
