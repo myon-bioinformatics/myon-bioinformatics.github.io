@@ -349,8 +349,8 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     assert [m for m in ("🛖", "🗺️", "🏫", "⭐", "🕹️") if m in head] == ["🛖", "🗺️", "🏫", "⭐", "🕹️"] and head.index("🛖") < head.index("🗺️") < head.index("⭐") < head.index("🕹️")   # 🛖 🕹️ are the world's own; 🏠 ⚙️ stay the site header's (docs/icons.md)
     assert W.registered_icon("site.places") in side and "⁝" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
     assert 'aria-label="ホーム" title="ホーム" data-t="home"' in head and 'aria-label="地図" title="地図" data-labels="{&quot;ja&quot;:&quot;地図&quot;,&quot;en&quot;:&quot;Map&quot;}"' in head
-    assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'class="ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
-    assert 'class="ui-world-pause"' not in side and "data-pick-open" not in side
+    assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
+    assert 'ui-world-pause"' not in side and "data-pick-open" not in side
     assert '<a href="#school-spot-flowers" data-x="480" data-y="96" data-floor="yard">' in html                                  # a place on another floor shows 🛗, not an arrow
     assert html.count("ui-world-star") >= 5 and 'class="ui-world-rows ui-world-favs"' in head
     assert "✖️" in html   and ">Close<" not in html and "ほかの絵文字・文字 <input" not in html                                   # icons, with the words in aria-label
@@ -628,9 +628,9 @@ def test_a_real_floor_asks_for_a_photo_or_camera_and_other_worlds_do_not():
     assert world["floors"][0]["real"] is True and W.world_validate(world) == world
     assert "real" not in W.world_validate({**spec, "floors": [{k: v for k, v in floor.items() if k != "real"}]})["floors"][0]
     html = W.world_html(spec)
-    assert 'data-real style="width:128px' in html and 'class="ui-world-real" data-real hidden' in html and 'data-t="backdrop"' in html
+    assert 'data-real style="width:128px' in html and 'ui-world-real" data-real hidden' in html and 'data-t="backdrop"' in html
     plain = W.world_html({**spec, "floors": [{k: v for k, v in floor.items() if k != "real"}]})
-    assert 'data-real style=' not in plain and 'class="ui-world-real"' not in plain                 # no button where no floor is real
+    assert 'data-real style=' not in plain and 'ui-world-real"' not in plain                 # no button where no floor is real
     land = W.world_validate({"schema": "world/1", "id": "l", "floors": [{"id": "x", "land": {"theme": "meadow"}, "real": True}]})
     assert land["floors"][0]["real"] is True and land["floors"][0]["props"]                          # a land can be real too: props over the picture
     for bad in ("yes", 1, None, []):

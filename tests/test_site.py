@@ -1469,11 +1469,65 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'padding:.75rem;border:1px solid var(--ui-border)' in page
 
 
+def test_hair_specimen_retains_roots_faces_and_unaffected_bundles():
+    import math
+    from scripts.hair_mesh import hair_mesh
+
+    rich = PAGES._rich()
+    spec = rich.app_data(SITE_READ("docs/site.md#model-studio"), "model-studio")["hair"]
+    original = hair_mesh(spec)
+    trimmed = hair_mesh(spec, cut=True)
+    assert original == hair_mesh(spec) and trimmed == hair_mesh(spec, cut=True)
+    scalp = 2 + (len(spec["angles"]) + 1) * spec["around"]
+    bundles = len(spec["angles"]) * spec["around"]
+    vertices, faces = scalp + 6 * bundles, 2 * spec["around"] + 10 * bundles
+    assert (vertices, faces) == (178, 256) and vertices <= 1000 and faces <= 2000
+    for model in (original, trimmed):
+        assert all(len(model[key]) == vertices for key in "xyz")
+        assert all(math.isfinite(x) for key in "xyz" for x in model[key])
+        assert all(len(model[key]) == faces for key in "ijk")
+        points = list(zip(*(model[key] for key in "xyz"), strict=True))
+        for i, j, k in zip(*(model[key] for key in "ijk"), strict=True):
+            assert len({i, j, k}) == 3 and all(0 <= n < vertices for n in (i, j, k))
+            u = [points[j][d] - points[i][d] for d in range(3)]
+            v = [points[k][d] - points[i][d] for d in range(3)]
+            assert math.hypot(*(u[a] * v[b] - u[b] * v[a] for a, b in ((0, 1), (1, 2), (2, 0)))) > 0
+        assert rich._toon().parse_toon(rich._toon().dump_toon(model)) == model
+    assert all(original[key] == trimmed[key] for key in "ijk")
+    assert all(original[key][:scalp] == trimmed[key][:scalp] for key in "xyz")
+    assert max(trimmed["z"]) == spec["cut_z"] < max(original["z"])
+    changed = 0
+    for base in range(scalp, vertices, 6):
+        assert all(original[key][base:base + 3] == trimmed[key][base:base + 3] for key in "xyz")
+        old_tip, new_tip = original["z"][base + 3], trimmed["z"][base + 3]
+        if old_tip <= spec["cut_z"]:
+            assert all(original[key][base:base + 6] == trimmed[key][base:base + 6] for key in "xyz")
+        else:
+            changed += 1
+            assert new_tip == spec["cut_z"] < old_tip
+            fraction = (new_tip - original["z"][base]) / (old_tip - original["z"][base])
+            for corner in range(3):
+                for key in "xyz":
+                    start, end = original[key][base + corner], original[key][base + 3 + corner]
+                    assert trimmed[key][base + 3 + corner] == pytest.approx(start + fraction * (end - start))
+    assert 0 < changed < bundles
+    for bad in ({**spec, "around": True}, {**spec, "radii": [0, 1, 1]},
+                {**spec, "angles": [30, 20]}, {**spec, "angles": [25, 25]},
+                {**spec, "length": float("inf")}, {**spec, "cut_z": 0.5},
+                {**spec, "around": 24, "angles": list(range(10, 90, 10))},
+                {**spec, "unknown": 1}):
+        with pytest.raises(ValueError):
+            hair_mesh(bad)
+
+
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     import shutil
     if not shutil.which("node"):
         pytest.skip("node is not installed")
     from scripts import model_studio as model
+    from scripts.hair_mesh import hair_mesh
+    spec = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["hair"]
+    hair = [hair_mesh(spec), hair_mesh(spec, cut=True)]
     good = model.SAMPLE
     bad = [
         {**good, "x": [1]}, {**good, "x": ["1"] * len(good["x"])},
@@ -1481,7 +1535,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
         {**good, "type": "surface"}, {**good, "name": "extra"},
         {**good, "i": [], "j": [], "k": []}, {**good, "z": [None]*len(good["z"])},
     ]
-    values = [json.dumps(good), *(json.dumps(case) for case in bad), "{", " " * (256 * 1024 + 1)]
+    values = [json.dumps(good), *(json.dumps(case) for case in hair + bad), "{", " " * (256 * 1024 + 1)]
     _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
     js = ('const words = ' + json.dumps(words) + '; const limit=256*1024;'
           'const keys=["type","x","y","z","i","j","k"];' + model.VALIDATE +
@@ -1489,20 +1543,32 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
           'Promise.all(cases.map(async s=>{try{return await mesh(s)}catch(e){return e.message}}))'
           '.then(results=>console.log(JSON.stringify(results)));')
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
-    assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
+    assert json.loads(run.stdout) == [good, *hair, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
     assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
-    # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
+    # 📚 the existing pyramid and generated hair pair share the existing library picker.
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
-    assert re.findall(r'<option value="(json|toon)"[^>]*>', panel[picker:]) == ['json', 'toon']
+    assert re.findall(r'<option value="(json|toon|hair-original|hair-cut)"[^>]*>', panel[picker:]) == ['json', 'toon', 'hair-original', 'hair-cut']
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
-def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
+def vendored_from(destination):
+    """📦 The repository vendor.lock.json pins a vendored file to: a tool's owners are recorded there and in its card, not in its prose."""
+    entry, = [row for row in json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+              if row["destination"] == destination]
+    return entry["repository"]
+
+
+def made_from(tool):
+    """🧰 The repositories a tool's card names (docs/site.md ``tools``, ``from``)."""
+    return {name for card in _front().portal_tools() if card["id"] == tool for name in card["from"]}
+
+
+def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
     """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, replaying the 9 sort traces
     FFSS's vendored pyramid_sort_wave_ffss.run_experiment() records at build time (#684), one h1 (the manuscript's title),
-    its manuscript linking the canonical owner repositories instead of duplicating their logic here."""
+    the lock recording whose sorts they are and the page crediting the video it came from."""
     panel = shell_panel("pyramid-sort-wave")
     title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
@@ -1521,8 +1587,9 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert "`⏹️ ${trace.step_cap} 回で打ち切り（${trace.name} は終わらない）`" in panel
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
-    for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
-        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
+    assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation", "DRAgoWing"} <= made_from("pyramid-sort-wave")
+    assert "https://www.youtube.com/shorts/wfWsA1MeCyM" in panel   # 🎬 the video it was inspired by stays credited
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
@@ -1570,7 +1637,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     assert math.count('class="markdown-card"') == expected_cards == 75
     assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
     assert math.count("<svg") == 7 and phys.count("<svg") == 4
-    assert "予算超過" in math and "原本（置き換えない）" in math and "極限の証明ではありません" in math
+    assert "許容値を超過" in math and "元の行列" in math and "極限の証明ではありません" in math
     assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
     assert "300" in phys and "K" in phys
     assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)
@@ -1583,7 +1650,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
 
 def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
-    FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
+    FFSS recorded in vendor/tetris-board-trace.json, one h1, and the lock and the card naming both owners."""
     panel = shell_panel("tetris-board")
     title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
@@ -1604,15 +1671,15 @@ def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     assert canonical in panel  # all hosted labels and the heading come from the provider, unmodified
     assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
     assert saved["schema"] == "tetris-board/v1" and saved["lines_cleared"] >= 1 and saved["conservation_ok"]
-    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation"):
-        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert vendored_from("vendor/tetris-board-trace.json") == "myon-bioinformatics/FluidFullSpeedSimulation"
+    assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation"} <= made_from("tetris-board")
     assert not (SITE / "tools/tetris-board/index.html").is_file()
 
 
-def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
+def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_recorded_owners():
     """✏️ The Virtual Etch A Sketch (#685): PSWB's etch_sketch_html() in the one screen at tools/#etch-sketch, one h1 (the
     manuscript's title), its canvas, ↔️ ↕️ dials, 🫨 shake and 📳 sensor buttons in the manuscript's words, Meiryo first, and the
-    manuscript linking FFSS (the model), SSIS, DRAgoWing and PSWB instead of duplicating their logic here."""
+    card naming FFSS (the model), SSIS, DRAgoWing and PSWB."""
     panel = shell_panel("etch-sketch")
     title, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#etch-sketch"), "etch-sketch")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
@@ -1632,8 +1699,8 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     assert "0rad))}}" not in panel and "#etch-sketch-demo .es-btn{padding:.45rem .8rem;" in panel   # 🎨 PSWB's .es-btn look applies (#810)
     assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
     assert "system-ui" not in panel
-    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
-        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"} <= made_from("etch-sketch")
+    assert "https://youtube.com/shorts/cXhgeMa2aBg" in panel       # 🎬 the video it was inspired by stays credited
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
 
 
@@ -1672,6 +1739,9 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
         assert pixel_grid_svg(record["target"], 6) in panel
         for i, grid in enumerate(record["choices"]):
             assert pixel_grid_svg(grid, 6).replace("<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{chr(65 + i)}" ', 1) in panel
+    # ↔️ The four fixed puzzles are one sideways row, in the manuscript's order, under its named heading.
+    row = re.search(r'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">(.*?)</ul>', panel, re.S)[1]
+    assert re.findall(r'<li><section class="ui-card" id="pixel-toy-([a-z]+)">', row) == [r["id"] for r in records]
     # The exact rendered choices, not handwritten answer numbers, must yield one answer.
     bad = copy.deepcopy(data)
     bad["choices"][0].update(mask="triangle", palette="C09")
@@ -1721,7 +1791,10 @@ def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     panel = shell_panel("stick-studio")
     assert 'id="stick-studio-panel"' in panel and 'id="stick-studio-scene"' in panel
     assert 'id="stick-studio-focus"' in panel and 'id="stick-studio-role"' in panel
-    assert 'data:image/svg+xml;base64,' in panel
+    # 🌗 The scene stands in the page (no <img>, no paper of its own) and takes the page's ink, light or dark.
+    scene = panel.split('id="stick-studio-scene">', 1)[1].split('</svg>', 1)[0]
+    assert scene.startswith('<svg role="img" aria-label="観客 / 開始前の合図を出す"') and 'fill="currentColor"' in scene and 'light-dark(' in scene
+    assert 'background:white' not in panel and 'data:image/svg+xml;base64,' not in panel
     assert not (SITE / "tools/stick-studio/index.html").exists()
     # Materialize the exact room manifests like MAKIMONO, then call the actual
     # provider via the same invoke_json boundary as the browser.
@@ -1738,6 +1811,9 @@ for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',in
     got=json.loads(makimono_pyodide.invoke_json('stick_layout','render_experience',json.dumps(dict(args=[state,action]))))
     state=got['state']
     assert '<svg' in got['svg']
+    figure=json.loads(makimono_pyodide.invoke_json('dragowing','spatial_figure',json.dumps(dict(kwargs=got['spatial']))))
+    drawn=json.loads(makimono_pyodide.invoke_json('dragowing','figure_themed_svg',json.dumps(dict(args=[figure],kwargs=dict(label='a / b')))))
+    assert drawn.startswith('<svg role="img" aria-label="a / b"') and 'currentColor' in drawn and 'light-dark(' in drawn
     print(json.dumps([got['view'][0]['in_view'],got['sound']['status']]))
 """
     result = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
@@ -1845,7 +1921,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
-                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1>'
+                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1><p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>'
                 '<select id="table-library"><option value="empty">🧮 空の表（2×3）</option><option value="formulas">🧮 数式の例</option></select>'
                 '<script type="application/json" id="table-library-tables">'
                 '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
@@ -1873,6 +1949,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     assert '<option value="empty" title="空の2×3から自分の表を作る">' in actual
     assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
     assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
+    assert 'から表を作成しヒートマップをプレビュー' not in actual   # 💬 said once, above the app
     assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
     assert '#paint-target{box-sizing:border-box;min-height:48px;' in actual   # 🎯 as tall as the 🎨 🧽 buttons (#810)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
@@ -4965,7 +5042,7 @@ def test_chat_manuscript_says_what_the_code_does():
         assert reported in CHAT.WORDS['script_warm_next' + lang]
 
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
-    assert '107 MB' in CHAT.WORDS['page_expect_ask'] and 'fp32' in CHAT.WORDS['page_expect_ask']
+    assert '107 MB' in CHAT.WORDS['page_expect_ask'] and '428 MB' not in CHAT.WORDS['page_expect_ask']   # ⚖️ the size that is read, not fp32's
     assert 'cfg.report' not in script
 
 
@@ -5723,6 +5800,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
+    assert page.count('<div class="ui-steps ui-shelf-row" role="group" tabindex="0" ') == len(PAGES.chat_books())   # ↔️ examples side by side
     assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert '<a class="ui-console" href="./tools/#chat">' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
@@ -7490,7 +7568,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     studio.publish(office.parent, output, manuscript=source)
     normal = (output / "index.html").read_bytes()
     assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
-    assert '<option value="triangle" selected title="👾 を開くと最初に描かれる、基本の形">'.encode() in normal   # 🔰 the shape 👾 opens drawn
+    assert '<option value="triangle" selected title="傾いた辺にできるドットの段差を見る、基本の形">'.encode() in normal   # 🔰 the library's first shape
     changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert changed != source
     alternate = studio.slide_layout(changed)

@@ -2532,22 +2532,22 @@ def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
         return ""
     grid = '<div class="ui-world-pick-grid">' + "".join(f'<button type="button" data-emoji="{escape(e, quote=True)}">{escape(e)}</button>' for e in avatars) + '</div>'
     title, other, confirm = (escape(WORLD_TEXT[key][0]) for key in ("pick", "other", "ok"))
-    close = f'<button type="button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
+    close = f'<button type="button" class="ui-button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
     if shell:
         return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-                f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
-                f'{_wt("other")}></label><button type="submit" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
+                f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
+                f'{_wt("other")}></label><button type="submit" class="ui-button" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
     return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-            f'<form class="ui-world-pick-form"><label>{other} <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀"></label>'
-            f'<button type="submit">{confirm}</button>{close}</form></div></div>')
+            f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀"></label>'
+            f'<button type="submit" class="ui-button">{confirm}</button>{close}</form></div></div>')
 
 
 def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str, view: str, tail: str) -> str:
     """A world without a grid, tools or ``shell``: chips on top, the map, the controls below (the markup older worlds keep)."""
-    extra = '<button type="button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
-    controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-world-pause" aria-pressed="false">動きを停止</button>'
-                '<form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit">ここへ歩く</button></form>{extra}</div>'
+    extra = '<button type="button" class="ui-button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
+    controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-button ui-world-pause" aria-pressed="false">動きを停止</button>'
+                '<form class="ui-world-walk"><label>X <input class="ui-input" name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input class="ui-input" name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" class="ui-button">ここへ歩く</button></form>{extra}</div>'
                 if _world_playable(world) else "")
     return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
 
@@ -2673,19 +2673,19 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     side += "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "side")
     real = any(f.get("real") for f in floors)
     if playable or real:
-        me = f'<button type="button" class="ui-world-grid-only" data-me hidden {_wt("me")}>🎯</button>' if tiled else ""
-        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
-        backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
+        me = f'<button type="button" class="ui-button ui-world-grid-only" data-me hidden {_wt("me")}>🎯</button>' if tiled else ""
+        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input class="ui-input" name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input class="ui-input" name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" class="ui-button" {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
+        backdrop = f'<button type="button" class="ui-button ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
         side += icon(wid, "more", escape(registered_icon("world.more")), _wt("screen"), walk + backdrop, hidden=True)
-    settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
-                (f'<button type="button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
-                f'<label class="ui-world-lang">🌐 <select data-lang {_wt("language")}>' +
+    settings = ((f'<button type="button" class="ui-button ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
+                (f'<button type="button" class="ui-button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
+                f'<label class="ui-world-lang">🌐 <select data-lang class="ui-input" {_wt("language")}>' +
                 "".join(f'<option value="{code}" lang="{code}"{" selected" if i == 0 else ""}>{name}</option>' for i, (code, name) in enumerate(CHROME_LANGS)) +
                 '</select></label>' +
                 f'<label class="ui-world-zoom">🔍 {dial_html("zoom", minimum=0.1, maximum=world["zoom_max"], step=0.05, value=1, attrs=_wt("zoom"))}</label>' +
                 f'<label class="ui-world-alpha">🫥 <input type="range" data-alpha min="0.2" max="1" step="0.1" value="0.9" {_wt("overlay")}></label>' +
-                (f'<label class="ui-world-names">🏷️ <select data-names-pick {_wt("names")}>' +
+                (f'<label class="ui-world-names">🏷️ <select data-names-pick class="ui-input" {_wt("names")}>' +
                  "".join(f'<option value="{v}"{" selected" if v == world["names"] else ""}>{t}</option>' for v, t in zip(WORLD_NAMES, ("🏷️", "●", "✖️"))) +
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
     bag = (icon(wid, "bag", escape(registered_icon("world.bag")), _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
@@ -3830,7 +3830,7 @@ export function bindWorldRpg(el){
    clearTimeout(restTimer);sign.dataset.reaction=emoji;mood.textContent=emoji+" "+words;
    restTimer=setTimeout(()=>{delete sign.dataset.reaction;mood.textContent=""},4500);
   };
-  const pet=worldEl("button",{type:"button","aria-label":"ドラゴンをなでる",onclick:()=>{
+  const pet=worldEl("button",{type:"button",className:"ui-button","aria-label":"ドラゴンをなでる",onclick:()=>{
    const moods=[["💕","すり寄ってきた"],["🎵","のどを鳴らした"],["💤","安心してうとうとしている"]];
    const first=!state.dragonScroll;
    state.dragonScroll=1;syncDragon();
@@ -3838,7 +3838,7 @@ export function bindWorldRpg(el){
    if(first)mood.textContent+=" 📜 竜の巻物をくれた！";
   }},portrait,"なでる");
   const fill=worldEl("input",{type:"color","aria-label":PIXEL_OBJECT_WORDS.fill});
-  const summon=worldEl("button",{type:"button",textContent:"📜 竜の巻物",hidden:true});
+  const summon=worldEl("button",{type:"button",className:"ui-button",textContent:"📜 竜の巻物",hidden:true});
   cities.closest("[data-world-shell]").querySelector("#world-switcher nav").append(summon);
   const sidebarArt=art.querySelector("a").cloneNode(true), modalArt=sidebarArt.cloneNode(true);
   modalArt.removeAttribute("data-chrome-io");
@@ -3876,8 +3876,8 @@ export function bindWorldRpg(el){
   cityButton("london","🍠 ドラゴンにあげる",()=>sign.dataset.show==="flip"?feedDragon():"nogardの看板のドラゴンを探してください");
   const result=worldEl("output",{"aria-live":"polite"});
   const scroll=worldEl("dialog",{className:"dragon-scroll-dialog","aria-label":"竜の巻物"},
-   worldEl("button",{type:"button",textContent:"閉じる",onclick:()=>scroll.close()}),
-   worldEl("button",{type:"button",textContent:"🍠 サツマイモを渡す",onclick:()=>{result.textContent=feedDragon()}}),result);
+   worldEl("button",{type:"button",className:"ui-button",textContent:"閉じる",onclick:()=>scroll.close()}),
+   worldEl("button",{type:"button",className:"ui-button",textContent:"🍠 サツマイモを渡す",onclick:()=>{result.textContent=feedDragon()}}),result);
   cities.closest("[data-world-shell]").append(scroll);
   summon.onclick=()=>{
    const battle=overlay.querySelector(".ui-rpg-battle");
@@ -3886,7 +3886,7 @@ export function bindWorldRpg(el){
   };
   const searchNote=worldEl("output",{"aria-live":"polite"});
   let noteTimer;
-  searchButton=worldEl("button",{type:"button",textContent:"📜 "+explorationScroll.label,hidden:true,onclick:()=>{
+  searchButton=worldEl("button",{type:"button",className:"ui-button",textContent:"📜 "+explorationScroll.label,hidden:true,onclick:()=>{
    const battle=overlay.querySelector(".ui-rpg-battle");
    if(!overlay.hidden&&battle&&!el.closest("[data-world-space]")?.hidden){battle.querySelector("[data-battle-search]")?.click();return}
    const result=useConsumable(scrollKey);if(!result)return;
@@ -3921,8 +3921,8 @@ export function bindWorldRpg(el){
  }
  function talkMore(speaker,context){
   if(typeof worldAnswer!=="function")return null;
-  const form=worldEl("form"),input=worldEl("input",{maxLength:160,required:true,"aria-label":"話しかける",placeholder:"何を聞いてみる？"});
-  const send=worldEl("button",{type:"submit",textContent:"送る"}),reply=worldEl("p",{"aria-live":"polite"});
+  const form=worldEl("form"),input=worldEl("input",{className:"ui-input",maxLength:160,required:true,"aria-label":"話しかける",placeholder:"何を聞いてみる？"});
+  const send=worldEl("button",{type:"submit",className:"ui-button",textContent:"送る"}),reply=worldEl("p",{"aria-live":"polite"});
   const evidence=worldEl("details",{hidden:true}),sources=worldEl("ul");
   evidence.append(worldEl("summary",{textContent:"GitHubの根拠"}),sources);
   form.append(input,send,reply,evidence);
@@ -4078,7 +4078,7 @@ export function bindWorldRpg(el){
     worldEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}`}),
     worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
    textEl,orbsWrap,actionsEl,
-   npc.topic?worldEl("button",{type:"button",textContent:npc.topic.question,onclick:()=>{idx=pages.length-1;renderPage();if(typeof worldKnowledge!=="undefined")remember(queryTopics(npc.topic.question)[0])}}):null,
+   npc.topic?worldEl("button",{type:"button",className:"ui-button",textContent:npc.topic.question,onclick:()=>{idx=pages.length-1;renderPage();if(typeof worldKnowledge!=="undefined")remember(queryTopics(npc.topic.question)[0])}}):null,
    talkMore(npc.speaker,()=>[npc.greeting,...npc.lines].join(" ")));
   renderPage();showCard(card);
  };

@@ -92,6 +92,10 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
     order = [page.index(f'<details id="pyramid-{name}-replay">') for name in ("graph", "bfs", "dfs", "astar", "forest")]
     assert order == sorted(order)
     assert order[-1] < page.index('<details id="pyramid-math-replay"')
+    # Preserve the existing accordion appearance around every replay, including the added two.
+    assert '<div class="ui-accordion"><details id="pyramid-graph-replay">' in page
+    assert page.index('<details id="pyramid-math-replay"') < page.index(
+        "</div><style>#pyramid-sort-wave-panel .ui-accordion>details>:not(summary){margin-inline:16px}</style>")
 
 
 def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
