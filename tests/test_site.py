@@ -67,6 +67,33 @@ def test_stage_serves_published_static_files_verbatim():
     assert not (SITE / 'site.xml').exists() and not (SITE / 'site.config.json').exists()
 
 
+def test_shared_site_controls_preserve_the_exact_inline_script():
+    from pswlib.shared import module_script
+
+    source = PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS
+    tag = module_script(source)
+    assert (SITE / PAGES.SITE_CONTROLS_FILE).read_bytes() == source.encode('utf-8')
+    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
+        page = (SITE / name).read_text(encoding='utf-8')
+        external = f'<script type="module" src="{prefix}{PAGES.SITE_CONTROLS_FILE}"></script>'
+        assert page.count(external) == 1 and tag not in page and 'const skipContent=' not in page
+        assert page.index(external) < page.index('id="chat-config"')
+
+    # Neither page may omit, alter or repeat the shared control module.
+    chrome = module_script('/* 💬 PSWB chat */')
+    chat = lambda prefix: module_script(f"const config='#chat-config';import '{prefix}vendor/pswb/js/ui.js';")
+    front = chrome + tag + chat('./tools/')
+    tools = chrome + tag + chat('./')
+    first, second, assets = PAGES.share_site_scripts(front, tools)
+    assert assets[PAGES.SITE_CONTROLS_FILE] == source.encode('utf-8')
+    for rendered, original, prefix in ((first, front, './'), (second, tools, '../')):
+        assert rendered.index(f'<script type="module" src="{prefix}{PAGES.SITE_CONTROLS_FILE}"></script>') > 0
+        assert original.count(tag) == 1
+    for changed in ('', tag + tag, tag.replace('skipContent', 'other', 1)):
+        with pytest.raises(ValueError, match='one identical site controls script'):
+            PAGES.share_site_scripts(front.replace(tag, changed), tools)
+
+
 def test_every_button_this_site_writes_says_its_type():
     # 🔘 type="button" outside a form, type="submit" for a form's send; PySaiyanWeBoo's buttons are checked in PySaiyanWeBoo.
     untyped = re.compile(r'<button(?![^>]*\btype=)[^>]*>')
@@ -2746,7 +2773,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + _psw_shared.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + f'<script type="module" src="../{PAGES.SITE_CONTROLS_FILE}"></script>' + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []

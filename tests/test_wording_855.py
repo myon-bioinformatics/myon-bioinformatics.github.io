@@ -3,6 +3,7 @@
 - 「サーバ」は「サーバー」にそろえる。
 - 容量の「約491 MB」は「約 560 MB」「約 107 MB」と同じく、約・数字・単位の間に空白を入れる。小数（約 2.28 GB）も見る。
 - 「初回だけ」は「初回のみ」に、「端末の中」は「端末内」にそろえる。
+- 「モデルを読む」は「モデルを読み込む」にそろえる。
 """
 import importlib.util
 import re
@@ -14,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BARE_SERVER = re.compile(r'サーバ(?!ー)')
 TIGHT_SIZE = re.compile(r'約\d+(?:\.\d+)?\s*[KMGT]B|約 \d+(?:\.\d+)?[KMGT]B|約\d+(?:\.\d+)? [KMGT]B')
-SOURCES = ('docs/site.md', 'README.md', 'docs/pre-publish-landmines.md', 'scripts/world.py')
+SOURCES = ('docs/site.md', 'README.md', 'docs/pre-publish-landmines.md', 'scripts/world.py', 'tools/rich_markdown.py')
 
 
 def test_sources_use_server_and_spaced_sizes():
@@ -29,6 +30,7 @@ def test_sources_use_one_wording_for_first_load_and_device():
         text = (ROOT / name).read_text(encoding='utf-8')
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
+        assert 'モデルを読む' not in text, name
 
 
 def test_ask_help_is_not_the_long_repeated_explanation():
@@ -59,3 +61,19 @@ def test_built_pages_use_server_and_spaced_sizes(site):
         assert 'サーバー' in text
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
+        assert 'モデルを読む' not in text, name
+
+
+def test_document_privacy_wording_in_published_views(site):
+    from scripts.project_pages import view_markup
+
+    field_message = '値はこの端末内だけで使い、自動保存しません。'
+    edit_message = '直した文字はこの端末内だけで使います。'
+    for name in ('better-than-word', 'pdf-studio'):
+        text = view_markup(site, name)
+        assert text is not None, name
+        assert field_message in text, name
+        assert field_message.replace('端末内', '端末の中') not in text, name
+        if name == 'pdf-studio':
+            assert edit_message in text
+            assert edit_message.replace('端末内', '端末の中') not in text

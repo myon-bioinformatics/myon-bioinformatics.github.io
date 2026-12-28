@@ -2174,8 +2174,8 @@ def document_field_form(fields, *, scope, state, geometry=False):
         for row in fields)
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>未入力の欄は、印刷では空欄です。値はこの端末の中だけで使い、自動保存しません。</p>' if geometry else
-         '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末の中だけで使い、自動保存しません。'
+        + ('<p>未入力の欄は、印刷では空欄です。値はこの端末内だけで使い、自動保存しません。</p>' if geometry else
+         '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
          + ('' if scope.startswith('pdf-studio') else '欄の下の小さい英字は、原稿の中での名前です。') + '</p>')
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
@@ -2457,7 +2457,7 @@ def pdf_panel(ui):
                     id="pdf-studio-text-choice", label="修正する文字")
         + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private placeholder="文字を修正">'
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
-        '<p>直した文字はこの端末の中だけで使います。💾 の「座標・文字TOON」に保存すると、📂 で続きから直せます。</p></details>'
+        '<p>直した文字はこの端末内だけで使います。💾 の「座標・文字TOON」に保存すると、📂 で続きから直せます。</p></details>'
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
     )
     preview_region = (
