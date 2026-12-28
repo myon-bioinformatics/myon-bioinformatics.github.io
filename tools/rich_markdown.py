@@ -216,15 +216,29 @@ def unit_si(unit, number, kind=None):
     return _equation_unitcalc().si_base(unit, number, kind)
 
 
-def notation_options(si=True):
+def notation_options(si=True, words=None):
     """The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes, so the
     build, the editor and the paged HTML draw the same document. What a sentence reads (``[文]{赤}``, ``==印==``, ruby, ``$…$``, units) is
     RenderMarket's own set, which the page blocks and the terminal share. ``si``: a unit is followed by what it is in SI base units
-    (on unless a caller turns it off)."""
+    (on unless a caller turns it off). ``words``: the document's own readings (:func:`readings`), which its figures keep."""
     from pswlib import render_market as market
 
     return {"table_alignment": True, "abbreviations": True, "image_figures": True, "captions": True,
-            **market.prose_options(is_unit, unit_si=unit_si if si else None)}
+            **market.prose_options(is_unit, unit_si=unit_si if si else None), **({"ruby": words} if words else {})}
+
+
+def readings(text):
+    """🈁 The words a manuscript registers with their readings (its ``readings[n]{text,reading}:`` TOON tables): Markdown draws them as
+    ruby wherever they stand, and MAKIMONO's voice reads the same table aloud."""
+    import markdown as md
+
+    return md.markdown_readings(text, _toon_codec())
+
+
+def _readings_table(rows):
+    """🈁 The table itself shows nothing: it is checked, and its words carry it."""
+    readings(toon_fence("readings", rows))
+    return ""
 
 
 # 🧭 The switch "si" under the header's 🔘 button (the site's, kept by PySaiyanWeBoo's chrome and said on <html>): off hides what unit_si wrote after a unit
@@ -827,12 +841,13 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
 })
 
 
-def document_html(text, fence_renderers=None):
+def document_html(text, fence_renderers=None, words=None):
     """Render a rich document through Markdown, each heading with an id no view id takes (☰ lists them)."""
     import markdown as md
 
     return md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
-                               fence_renderers=fence_renderers, definition_lists=True, **notation_options())
+                               fence_renderers=fence_renderers, definition_lists=True,
+                               **notation_options(words=readings(text) if words is None else words))
 
 
 @functools.cache
@@ -1290,7 +1305,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, "readings": _readings_table, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
@@ -1340,10 +1355,14 @@ def preview(text, languages=(), paged=False):
     renderers = {
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
     }
+    try:
+        words = readings(text)
+    except (ValueError, TypeError, KeyError):   # half typed: the table's own fence says what to fix
+        words = {}
     if not paged:
-        return figure_css_once(document_html(text, renderers), dragowing)
+        return figure_css_once(document_html(text, renderers, words), dragowing)
     return _search_links(paged_fragment(text, lambda page: md.markdown_to_html(
-        page, raw_html=False, fence_renderers=renderers, **notation_options())))
+        page, raw_html=False, fence_renderers=renderers, **notation_options(words=words))))
 
 
 def _search_links(markup):
@@ -1859,7 +1878,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if heading_ids:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **notation_options())
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **notation_options(words=readings(source)))
 
 
 def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
@@ -1870,7 +1889,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     import markdown as md
     from pswlib import render_market as market
 
-    composed, prose = {}, market.prose_options(is_unit, terminal=True, unit_si=unit_si)
+    composed, prose = {}, market.prose_options(is_unit, terminal=True, unit_si=unit_si) | {"ruby": readings(source) or True}
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
@@ -1889,7 +1908,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
             return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), "calculation": calculation, "song": song, **_studio_renderers(md, illustration)},
+        kinds={"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": functools.partial(_reviewed_equation, terminal=True), "calculation": calculation, "song": song, "readings": _readings_table, **_studio_renderers(md, illustration)},
         color=color, width=width, moods=_emoji_for, units=is_unit, unit_si=unit_si,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed, **prose)
