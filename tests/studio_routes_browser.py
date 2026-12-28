@@ -4550,7 +4550,7 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
             expect(shown).to_contain_text(re.compile(rf"^= {re.escape(number)} "))
             expect(shown.locator("select").first).to_have_value(unit)
             expect(inside).to_contain_text("🔒 = 5 kg·m⁻³")
-        for text, preview in (("½ m", "= 0.5"), ("2½ kg", "= 2.5"), ("⅓ m * 3", "= 1")):   # ½ is one number, 2½ is two and a half
+        for text, preview in (("½ m", "= 0.5"), ("2½ kg", "= 2.5"), ("⅓ m * 3", "= 1"), ("¹²/₉₇ m * 97", "= 12"), ("2¹/₇ m * 7", "= 15")):   # ½ and ¹²/₉₇ are one number, 2½ is two and a half
             field.fill(text)
             field.press("Enter")
             expect(shown).to_contain_text(re.compile(rf"^{re.escape(preview)} "))
