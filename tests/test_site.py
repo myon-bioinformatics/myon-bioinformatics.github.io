@@ -2332,8 +2332,10 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
     import pysaiyanweboo as ui
     page = PAGES.whole_screen(SITE)
-    chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
-    assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
+    chrome = (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')    # 🧺 #853: the chrome's module (💬 its chat's first) is the shared file
+    assert '<script type="module" src="../assets/site-chat-chrome.js"></script>' in page
+    door = next(body for body in re.findall(r'<script type="module">(.*?)</script>', page, re.S) if body.lstrip().startswith('/* PSWB door'))
+    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool   # 🚪 bindDoor is the door module, still inline
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
@@ -2632,7 +2634,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
-    module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+    module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
               '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
@@ -2996,15 +2998,18 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
         'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                      for name, entry in CHAT.COMMANDS.items()},
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
-    client = f'./{PAGES.ASSET_BASE}js/async-task.js'
-    assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
-    model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
-    assert front.count(f'import {{createLocalModel}} from "{model_module}";') == 1
-    assert (SITE / model_module).is_file()
+    shared = (SITE / PAGES.CHAT_PAGE_FILE).read_text(encoding='utf-8')
+    assert f'<script type="module" src="./{PAGES.CHAT_PAGE_FILE}"></script>' in front
+    client = f'../{PAGES.ASSET_BASE}js/async-task.js'
+    assert f'import {{pythonRoom}} from "{client}"' in shared and (SITE / PAGES.ASSET_BASE / 'js/async-task.js').is_file()
+    model_module = f'../{PAGES.ASSET_BASE}js/local-model.js'
+    assert shared.count(f'import {{createLocalModel}} from "{model_module}";') == 1
+    assert (SITE / PAGES.ASSET_BASE / 'js/local-model.js').is_file()
     screen = PAGES.whole_screen(SITE)
-    assert screen.count(PAGES.MODEL_IMPORT) == 2  # header chat and the world use the same generated module
-    assert 'function localModel(' not in front and 'function localModel(' not in screen
-    assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
+    assert screen.count(PAGES.MODEL_IMPORT) + shared.count('local-model.js') == 2  # header chat and the world use the same generated module
+    assert 'function localModel(' not in front and 'function localModel(' not in screen and 'function localModel(' not in shared
+    assert PAGES.CHAT_JS.partition('\n')[2] in shared
+    assert f'<script type="module" src="./{PAGES.CHAT_PAGE_FILE}"></script></body>' in front[-200:]
 
     with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
@@ -5667,7 +5672,9 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert 'errlib.guide' in CHAT.MODULES and not {'errlib/triage.py', 'errlib/squad.py', 'errlib/junit_redact.py', 'errlib/xml_structure.py'} & set(sources)   # 🧹 no chat command reads JUnit: those modules stay out of the room
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = PAGES.whole_screen(SITE)                   # 💬 the chat is the header's: what answers is the screen's, once
-    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
+    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith('<script type="module" src="../assets/site-chat.js"></script></body></html>')
+    shared = (SITE / PAGES.CHAT_PAGE_FILE).read_text(encoding='utf-8')
+    assert PAGES.CHAT_JS.strip().split('\n', 1)[1] in shared and '/* 💬 PSWB chat' in (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
@@ -6463,7 +6470,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
             (Path(room) / name).write_text(text, encoding='utf-8')
         spec = importlib.util.spec_from_file_location('room_json_structure', Path(room) / 'ironlib/json_structure.py')
         structure = importlib.util.module_from_spec(spec)
-        saved_toon = sys.modules.pop('toon_format', None)
+        saved_toon = {name: sys.modules.pop(name) for name in list(sys.modules) if name == 'toon_format' or name.startswith('toon_format.')}
         try:
             spec.loader.exec_module(structure)
             deck = {'schema': 'ironmate-slide-deck/1', 'title': '資料', 'slides': [{'schema': 'ironmate-image-studio/1', 'width': 1280,
@@ -6479,9 +6486,10 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
             made = office.deck_file({**deck, 'slides': [{**deck['slides'][0], 'layers': [text]}]}, shell)
             assert made['name'] == '資料.pptx' and (made['native'], made['slides']) == (1, 1)
         finally:
-            sys.modules.pop('toon_format', None)
-            if saved_toon is not None:
-                sys.modules['toon_format'] = saved_toon
+            for name in list(sys.modules):
+                if name == 'toon_format' or name.startswith('toon_format.'):
+                    sys.modules.pop(name, None)
+            sys.modules.update(saved_toon)
     assert all(sources[f'ironlib/{name}.py'] == (ROOT / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8') for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec'))
     locked = {row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']}
     assert {f'vendor/{name}' for name in sources if name.startswith('ironlib/')} <= locked
