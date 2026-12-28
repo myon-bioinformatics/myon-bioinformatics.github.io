@@ -111,8 +111,8 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
     front_html = (SITE / 'index.html').read_text(encoding='utf-8')
     tools_html = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_bytes()
-    assert len(shared_css) > 20_000
-    for marker in ('.ui-visually-hidden', '.ui-pager', 'button.ui-gaze', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content'):
+    assert len(shared_css) > 25_000
+    for marker in ('.ui-visually-hidden', '.ui-pager', 'button.ui-gaze', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
         assert marker.encode('utf-8') in shared_css
     for page, prefix in ((front_html, './'), (tools_html, '../')):
         link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
@@ -120,6 +120,7 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
         head = page[:page.index('</head>')]
         assert link in head
         assert '.ui-world[data-motion-paused]' not in head
+        assert '.ui-world-tools .ui-world-panel{display:flex' not in head
         assert '.ui-skip-content:not(:focus)' not in head
 
     # Verify exact bytes, position preservation, and fail-closed handling.
@@ -137,6 +138,8 @@ def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
         PAGES.share_site_styles(f'<html><head>{only_f}</head></html>', f'<html><head>{only_t}</head></html>')
     with pytest.raises(ValueError, match='count or order'):
         PAGES.share_site_styles(front, f'<html><head>{only_t}{b}{a}</head></html>')
+    with pytest.raises(ValueError, match='count or order'):
+        PAGES.share_site_styles(f'<html><head>{a}{a}{b}</head></html>', tools)
     with pytest.raises(ValueError, match='not contiguous'):
         PAGES.share_site_styles(f'<html><head>{a}{only_f}{b}</head></html>', tools)
     with pytest.raises(ValueError, match='exactly once'):
@@ -2862,10 +2865,11 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
-    assert {'unit-studio', 'motion'} <= {view for view, _ in far} and 'listen-compose' not in {view for view, _ in far}   # 🧺 #853: 🎼 stays in the screen
+    assert {'unit-studio', 'motion', 'tetris-board', 'molecule'} <= {view for view, _ in far}
+    assert not {'listen-compose', 'maps'} & {view for view, _ in far}   # 🧺 #853: keep music and maps inline
     for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
         piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
-        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > 64 * 1024, view
+        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_SCREEN_BYTES, view
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
