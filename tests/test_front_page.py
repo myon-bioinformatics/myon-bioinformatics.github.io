@@ -3269,6 +3269,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         assert line in back, line
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon")) == \
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon"))
+    every_section(frame)                                          # 📖 a file just opened shows one section, as any document does
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
     for selector, count in counts.items():
         assert frame.locator(selector).count() == count, selector
