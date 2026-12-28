@@ -3163,7 +3163,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_SCREEN_BYTES = 192_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
+DEFERRED_SCREEN_BYTES = 48_000    # 🧺 #853: 単位・動き・テトリス盤面・分子などのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:
@@ -3231,11 +3231,14 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     if files is not None:
         # 🧺 #853: 💬 chat stays in the screen, because the header's 💬 is that view.
         # 🎼 listen-compose stays too: a deferred view scrolls to the top while it loads, and #song-key leaves the 320 px viewport.
-        asked['deferred'] = {psw_views.view_name(view['source'], SHELL_PAGE): f"views/{psw_views.view_name(view['source'], SHELL_PAGE)}.html"
-                             for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
-                             and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
-        files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
-                  for address, markup in psw_views.view_files(views, **asked).items()}
+        candidates = {psw_views.view_name(view['source'], SHELL_PAGE): f"views/{psw_views.view_name(view['source'], SHELL_PAGE)}.html"
+                      for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
+                      and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose', 'maps')}
+        rendered = psw_views.view_files(views, **asked, deferred=candidates)
+        asked['deferred'] = {name: address for name, address in candidates.items()
+                             if len(rendered[address].encode('utf-8')) > DEFERRED_SCREEN_BYTES}
+        files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): rendered[address].encode('utf-8')
+                  for address in asked['deferred'].values()}
     screen = _psw_components.component_parts('views', views, **asked)
     _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
