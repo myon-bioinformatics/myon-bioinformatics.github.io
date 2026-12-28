@@ -2831,10 +2831,12 @@ def simplex_cells_document(page: str, source: str) -> str:
     first = json.loads(library[1])['formulas']
     page = page.replace(empty[0], f'const DEFAULT_SOURCE = {_psw_shared.script_json(first)};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
-    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing
+    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing.
+    # Every earlier visit kept that white as a draft, so the choice is kept under its own name: a palette picked from now on comes back.
     palette = rich.app_data(manuscript, 'simplex-cells')['palette']
     for before, after in (('<option value="white" selected>白（既定・値で色分けしない）', '<option value="white">白（値で色分けしない）'),
                           (f'<option value="{palette}">', f'<option value="{palette}" selected>'),
+                          ('data-ui-draft="palette"', 'data-ui-draft="colours"'),
                           ('el("palette").value = "white";', f'el("palette").value = "{palette}";')):
         if page.count(before) != 1:
             raise ValueError('DRAgoWing palette changed: cannot assemble simplex-cells')
@@ -3462,6 +3464,8 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
 CHAT_CHROME_FILE = 'assets/site-chat-chrome.js'
 CHAT_PAGE_FILE = 'assets/site-chat.js'
 SITE_CONTROLS_FILE = 'assets/site-controls.js'
+SITE_DOOR_FILE = 'assets/site-door.js'
+SITE_FACE_FILE = 'assets/site-face.js'
 _SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.S)
 
 
@@ -3532,20 +3536,29 @@ def _shared_page_chat(front: str, tools: str) -> str:
 
 
 def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
-    """Move identical site controls and the duplicated chat scripts into shared external modules."""
+    """Move identical site controls, door, face and duplicated chat scripts into shared external modules."""
+    from pswlib.round_face import GAZE_AVATAR_JS
     from pswlib.shared import module_script
+    from pswlib import sources as psw_sources
 
     chrome = _shared_chrome_chat(_chrome_chat_script(front).group(1), _chrome_chat_script(tools).group(1))
     page = _shared_page_chat(_page_chat_script(front).group(1), _page_chat_script(tools).group(1))
     controls = _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS
-    controls_tag = module_script(controls)
+    door = psw_sources.js_source('door.js')
+    face = GAZE_AVATAR_JS
+    shared_tags = (
+        (SITE_CONTROLS_FILE, module_script(controls), 'one identical site controls script'),
+        (SITE_DOOR_FILE, module_script(door), 'one identical door script'),
+        (SITE_FACE_FILE, module_script(face), 'one identical face script'),
+    )
 
     def replace(document: str, prefix: str) -> str:
-        # The staged pages retain the script's original position and exact bytes.
+        # The staged pages retain each script's original position and exact bytes.
         # A missing, changed or repeated module is a build error, not a silent fall-back.
-        if document.count(controls_tag) != 1:
-            raise ValueError('each page must carry one identical site controls script')
-        document = document.replace(controls_tag, f'<script type="module" src="{prefix}{SITE_CONTROLS_FILE}"></script>', 1)
+        for target, tag, label in shared_tags:
+            if document.count(tag) != 1:
+                raise ValueError(f'each page must carry {label}')
+            document = document.replace(tag, f'<script type="module" src="{prefix}{target}"></script>', 1)
         chrome_match = _chrome_chat_script(document)
         document = document[:chrome_match.start()] + f'<script type="module" src="{prefix}{CHAT_CHROME_FILE}"></script>' + document[chrome_match.end():]
         page_match = _page_chat_script(document)
@@ -3556,6 +3569,8 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
         CHAT_CHROME_FILE: chrome.encode('utf-8'),
         CHAT_PAGE_FILE: page.encode('utf-8'),
         SITE_CONTROLS_FILE: controls.encode('utf-8'),
+        SITE_DOOR_FILE: door.encode('utf-8'),
+        SITE_FACE_FILE: face.encode('utf-8'),
     }
 
 # ♿ #866: 英語の / に残る日本語の aria-label と、日本語の /tools/ に残る英語の aria-label を、そのページの言語にそろえる。
