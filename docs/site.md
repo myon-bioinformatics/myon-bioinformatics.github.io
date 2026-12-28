@@ -14595,7 +14595,7 @@ words:
   links: 候補線（推定相互作用）の表示切替
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、右端の 📂（ファイルを開く）で分子構造を開いてください。
+  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、メニューの 📂（ファイルを開く）で分子構造を開いてください。
   viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary: 原本・構成情報
   composition: 構成元素
@@ -15093,7 +15093,7 @@ hints[3]{target,title,text}:
 
 # ⚖️ 多角的判断工房
 
-質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果は TOON 形式で書き出せます。
+質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
 
 ```toon
 app: judgment
@@ -15207,7 +15207,7 @@ blocks[1]:
             items[3]{icon,text,note,href}:
               ✍️,質問を書く,"","#search-text"
               🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
-              🔎,根拠を探す,外部通信（MCP）,"#search-evidence"
+              🔎,根拠を探す,Wikipedia・Wikidata に問い合わせ,"#search-evidence"
           - type: notice
             text: 取得した出典と未取得を区別します。
       - label: ⚖️ 行を判定する
