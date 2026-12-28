@@ -116,7 +116,8 @@ def test_shared_site_styles_preserve_the_exact_inline_css():
         head = page[:page.index('</head>')]
         link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
         assert head.count(link) == 1 and page.count(link) == 1
-        assert '.ui-visually-hidden' not in head
+        assert '<style>@layer components{.ui-visually-hidden' not in head
+        assert '.ui-world-tools .ui-world-panel{display:flex' not in head
         assert '.ui-skip-content:not(:focus)' not in head
 
     # Verify fail-closed behavior on missing, non-contiguous, or repeated style blocks.
@@ -146,9 +147,11 @@ def test_every_button_this_site_writes_says_its_type():
 
 def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
     """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
-    for name in ('index.html', PAGES.SHELL_PAGE):
+    chrome_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
+    assert 'padding-bottom:calc(57px + 1.5rem)' in chrome_css and 'scroll-padding-bottom:calc(57px + 1.5rem)' in chrome_css
+    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
         page = (SITE / name).read_text(encoding='utf-8')
-        assert 'padding-bottom:calc(57px + 1.5rem)' in page and 'scroll-padding-bottom:calc(57px + 1.5rem)' in page, name
+        assert f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">' in page, name
         title = re.search(r'<(h2|p) class="ui-sheet-title" id="tools-chat-sheet-title"[^>]*>', page)
         assert title and title[1] == 'p' and 'role="heading"' in title[0] and 'aria-level="2"' in title[0], name
         heads = re.findall(r'<h[12]\b[^>]*>', page)
@@ -2842,7 +2845,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     assert {'unit-studio', 'motion'} <= {view for view, _ in far} and 'listen-compose' not in {view for view, _ in far}   # 🧺 #853: 🎼 stays in the screen
     for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
         piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
-        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > 64 * 1024, view
+        assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_SCREEN_BYTES, view
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
@@ -4124,7 +4127,8 @@ def test_tools_screen_hides_the_panel_of_a_closed_chrome_menu():
     hide = '#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}'
     flex = '.ui-world-tools .ui-world-panel{display:flex'
     assert hide in page
-    assert flex in page   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
+    assert f'<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}">' in page
+    assert flex in (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
 
 
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
