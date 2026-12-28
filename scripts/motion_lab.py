@@ -1253,7 +1253,8 @@ def motion_document(ui) -> str:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
     design = _RM.app_design(ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
-    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
+    from pswlib import gif as psw_gif
+    gif = psw_gif.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
     library = _RM.app_data(manuscript, "motion").get("library")   # 🔰 the first row is the example the 📝 原稿 opens with
     if library and str(library[0]["case"]) != "0":

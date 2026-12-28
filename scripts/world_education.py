@@ -6,7 +6,8 @@ quiz gates and durable first-completion rewards; it does not add another player.
 from html import escape
 import hashlib
 
-from pysaiyanweboo import badge, script_json
+from pswlib.parts import badge
+from pswlib.shared import script_json
 from pswlib.sources import js_source
 from pswlib.controls import status_html
 from pswlib.study_media import study_css, study_html

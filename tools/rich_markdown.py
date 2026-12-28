@@ -3096,7 +3096,7 @@ def app_designs(ui, text, tool, scope=None):
 
 def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
     """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
-    from pswlib import theme as psw_theme
+    from pswlib import parts as psw_parts, theme as psw_theme
     vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
     spec = app_designs(ui, manuscript, tool)
     design = psw_theme.validate_design_presets(spec, **vocabulary)
@@ -3107,7 +3107,7 @@ def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画�
     return {
         "data": design, "key": key,
         "root": f' data-ui-design-scope="{tool}" data-ui-design="{design["default"]}"',
-        "chooser": '<div data-ui-design-local>' + ui.draft_select(choices, key=key, id=key+"-choice",
+        "chooser": '<div data-ui-design-local>' + psw_parts.draft_select(choices, key=key, id=key+"-choice",
                          label=label, selected=design["default"]) + '</div>',
         "settings": [{"label": label, "key": key,
                       "options": [{"value": value, "label": text} for value, text in choices]}],
@@ -3505,13 +3505,14 @@ ESTIMATE_TRANSITION_CSS = (
 
 
 def estimate_transition_html(source, ui):
+    from pswlib import parts as psw_parts
     fragment = render_fragment(source, build_time={}, ffss_all_axes=True)
     figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
     tables = re.compile(r'<table\b[^>]*>.*?</table>', re.S)
     fragment, chart_regions = figures.subn(
-        lambda match: ui.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
+        lambda match: psw_parts.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
     fragment, table_regions = tables.subn(
-        lambda match: ui.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
+        lambda match: psw_parts.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
     if chart_regions != 1 or table_regions != 1:
         raise ValueError("expected a single observed figure row and data table")
     return '<section data-estimate-transition>' + fragment + '</section>'

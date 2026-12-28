@@ -9,6 +9,7 @@ from pathlib import Path
 
 import markdown as md
 import pysaiyanweboo as ui
+from pswlib import bundles as psw_bundles
 import pytest
 
 from scripts.cli_support import rich_markdown as RICH
@@ -181,8 +182,8 @@ def _palettes():
     """Every theme's grounds as the pinned PySaiyanWeBoo declares them: the dark root (modern), github-like and the token-only palettes."""
     from pswlib import theme as psw_theme
     palettes = dict(psw_theme.theme_palettes())
-    palettes["modern"] = _tokens(ui.bundle_css(theme="modern"), ":root")
-    palettes["github-like"] = _tokens(ui.bundle_css(theme="github-like"), 'body[data-ui-theme="github-like"]')
+    palettes["modern"] = _tokens(psw_bundles.bundle_css(theme="modern"), ":root")
+    palettes["github-like"] = _tokens(psw_bundles.bundle_css(theme="github-like"), 'body[data-ui-theme="github-like"]')
     return palettes
 
 

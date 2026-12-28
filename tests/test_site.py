@@ -1260,7 +1260,8 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
-    assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
+    from pswlib import parts as psw_parts
+    assert psw_parts.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
     room = room_of(rich.room_addresses())
     bundle = tmp_path / 'bundle'
     for name, content in room.items():
@@ -1330,6 +1331,7 @@ def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
     from pswlib import page as psw_page
     import markdown as md
     import pysaiyanweboo as ui
+    from pswlib import parts as psw_parts
 
     rich = _front()._rich_markdown()
     block = {'type': 'params', 'title': 'TOON <script>',
@@ -1346,7 +1348,7 @@ def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
     shown = rich.preview(source)
     assert psw_page.page_fence_html(json.dumps([block])) in shown
     assert 'language-toon' not in shown and '<script>' not in shown
-    assert ui.parameter_controls_css() in made['tools/#better-than-word']
+    assert psw_parts.parameter_controls_css() in made['tools/#better-than-word']
     edited = source.replace('73', '74')
     assert 'language-toon' in rich.preview(edited)
     assert 'class="ui-params"' not in rich.preview(edited)
@@ -4575,6 +4577,7 @@ def test_home_screen_in_chromium_with_a_gif():
     from pswlib import page as psw_page
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
+    from pswlib import gif as psw_gif
     import base64
     from html import escape
     from btk import serve_static
@@ -4653,7 +4656,7 @@ def test_home_screen_in_chromium_with_a_gif():
             frames.append((page.screenshot(), "↩️ 🏠 → index.html#tools"))
 
             recorder = browser.new_page()
-            recorder.set_content(ui.gif_recorder_document())
+            recorder.set_content(psw_gif.gif_recorder_document())
             recorder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 392, "height": 840, "caption": 32})
             recorder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption,
                                                            "ok": True, "delay": 1200} for png, caption in frames])
@@ -5796,6 +5799,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     test-results/chat/chat-conversation-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
+    from pswlib import gif as psw_gif
     import base64, os
     from btk import serve_static
     from btklib import gif_recorder
@@ -5976,7 +5980,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             frames.append((tooled.screenshot(), '⚖️ Jev → 🔌 MCP find'))
             assert errors == [], errors
             recorder = browser.new_page()
-            recorder.set_content(ui.gif_recorder_document())
+            recorder.set_content(psw_gif.gif_recorder_document())
             recorder.evaluate('o => { window.rec = new UiGif.Recorder(o); }', {'width': 640, 'height': 800, 'caption': 32})
             recorder.evaluate('items => rec.add(items)', [{'png': base64.b64encode(png).decode('ascii'), 'caption': caption,
                                                            'ok': True, 'delay': 1200} for png, caption in frames])

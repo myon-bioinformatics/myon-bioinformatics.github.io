@@ -3036,6 +3036,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
     test-results/rich-markdown/rich-markdown-ffss-<UTC>.gif."""
     import pysaiyanweboo as ui
+    from pswlib import gif as psw_gif
 
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -3113,7 +3114,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         scroll_to_final_frame(saved_case)
         frames.append((exported.screenshot(), "🖥️ 💾 HTML でもスクリプトなしでコマ送り", True))
         encoder = page.context.new_page()
-        encoder.set_content(ui.gif_recorder_document())
+        encoder.set_content(psw_gif.gif_recorder_document())
         encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
         encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok,
                                                       "delay": 1200} for png, caption, ok in frames])
@@ -3908,6 +3909,7 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     duration = 250                                            # ⏱ ms each sample watches the page
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
+    from pswlib import gif as psw_gif
     from btklib.evidence_gif import clear_frame, layout_evidence
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -3934,7 +3936,7 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
         context = browser.new_context(base_url=site[1])
         page = context.new_page()
         encoder = context.new_page()
-        encoder.set_content(ui.gif_recorder_document())
+        encoder.set_content(psw_gif.gif_recorder_document())
         encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
         recorder_ready = True
         page.bring_to_front()                                 # 🎞 a page behind the encoder gets throttled frames
@@ -4254,6 +4256,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
     from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
+    from pswlib import gif as psw_gif
     from btklib.element_overlay import overlay_collisions
     from html import escape
     front = load_module("front_page", "scripts/front_page.py")
@@ -4302,7 +4305,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
                 expect(sheet).to_be_hidden()
         context.close()
     encoder = browser.new_page()
-    encoder.set_content(ui.gif_recorder_document())
+    encoder.set_content(psw_gif.gif_recorder_document())
     encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
     encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 800}
                                                  for png, caption, ok in frames])
@@ -4327,6 +4330,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     and the frames, marked, are test-results/gradation/manuscript-<level>-<UTC>.gif."""
     from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
+    from pswlib import gif as psw_gif
     from btklib.element_overlay import overlay_collisions
     from html import escape
     from tools import rich_markdown as rich
@@ -4395,7 +4399,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / f"{level}.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
     encoder = browser.new_page()
-    encoder.set_content(ui.gif_recorder_document())
+    encoder.set_content(psw_gif.gif_recorder_document())
     encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 480, "height": 600, "caption": 32})
     encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 600}
                                                  for png, caption, ok in frames])
