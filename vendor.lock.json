@@ -715,7 +715,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "628b204eaadbc18cbd207bccc617ee311ce73332",
+      "commit": "5eae285caba38339ea8b8564cae0c17ffb831c5d",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
       "blob_sha": "e953af57a79bad2e8134435f1048e701d394a621",
