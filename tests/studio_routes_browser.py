@@ -3560,10 +3560,12 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.on("request", lambda req: requests.append(req.url))
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(origin + "/tools/#better-than-word").ok
-        page.locator("#rich-markdown-document .ui-nav-all > input").check()             # 📖 every section, and the preview keeps it while typed
         page.locator("#rich-markdown-workspace > details > summary").click()
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
+        # 📖 every section, and the preview keeps it while typed. Pressed beside the open manuscript on purpose: scroll-driven
+        # figures in the closed sections once kept Chromium too busy here to take a click (PySaiyanWeBoo #828 stills them).
+        page.locator("#rich-markdown-document .ui-nav-all > input").check()
         handbook = rich.preset_documents()[rich.SOURCE]                                # 📗 every Markdown and Python source it shows is colored
         colored = len(re.findall(r"^(`{3,})(?:markdown|python)[ \t]*$", handbook, re.M))
         assert colored >= 3                                                           # ❓💡, a tool page, Python, and 🧰 the notations
