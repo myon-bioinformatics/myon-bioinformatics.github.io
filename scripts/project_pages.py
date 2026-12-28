@@ -3124,7 +3124,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 
 
 DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 the original heavy-view line; the screen now defers from DEFERRED_SCREEN_BYTES
-DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位・動き・音楽のビューも、開いたときに取る
+DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:
