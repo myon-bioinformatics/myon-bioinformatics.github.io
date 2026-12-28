@@ -42,9 +42,11 @@ SEARCH_CSS = """
 #search-workshop{display:grid;gap:var(--ui-search-gap,12px);--ui-max:72rem}
 #search-workshop [data-ui-design-workspace],#search-workshop [data-ui-design-region]{display:grid;gap:var(--ui-search-gap,12px);min-width:0}
 #ask-check table{width:100%;table-layout:fixed;overflow-wrap:anywhere}#ask-check code{white-space:normal;overflow-wrap:anywhere}
+#search-workshop :is(p,h1){margin-block:0}
+#search-workshop :is(#search-evidence-status,#search-lines,#search-toon):empty{display:none}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#search-text{width:100%;min-height:6rem;box-sizing:border-box}
-#search-concepts{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;min-block-size:calc(4lh + .5rem);resize:vertical}
+#search-text{width:100%;min-height:6rem}
+#search-concepts{width:100%;line-height:1.5;min-block-size:calc(4lh + 24px);resize:vertical}
 #search-workshop :is(button,input,textarea,select,summary,a[href]){scroll-margin-block-end:4rem}
 #search-concept-candidates{display:grid;gap:6px;margin:0;padding:0;list-style:none;overflow-wrap:anywhere;min-width:0}
 #search-concept-candidates button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start}
@@ -175,7 +177,7 @@ if (root) {
     conceptCandidates.replaceChildren(caption, ...candidates.map(term => {
       const item = document.createElement("li"), button = document.createElement("button");
       const on = chosen.has(term);
-      button.type = "button";
+      button.type = "button"; button.className = "ui-button";
       button.setAttribute("aria-pressed", String(on));
       button.textContent = term;
       const note = document.createElement("span");
@@ -467,7 +469,7 @@ if (root) {
       item.append(text);
       for (const mark of ["keep", "strike", "drop"]) {
         const button = document.createElement("button");
-        button.type = "button"; button.textContent = cfg.words[mark];
+        button.type = "button"; button.className = "ui-button"; button.textContent = cfg.words[mark];
         button.addEventListener("click", () => { marks[index].mark = mark; paint(); writeToon(); });
         item.append(button);
       }
@@ -725,9 +727,9 @@ def search_panel(ui):
         return psw_theme.design_label_attrs(WORDS[name])
 
     question = (
-        f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
+        f'<label>{html.escape(WORDS["text"])}<textarea class="ui-input" id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
         f'<button type="button" class="ui-button" id="search-concept-extract"{label("concepts")}>{html.escape(WORDS["concepts"])}</button>'
-        f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="4" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
+        f'<label>{html.escape(WORDS["concept_input"])}<textarea class="ui-input" id="search-concepts" autocomplete="off" rows="4" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
         f'<ol id="search-concept-candidates" hidden></ol>'
     )
     evidence = (
@@ -753,12 +755,12 @@ def search_panel(ui):
                                      "result": '<ol id="search-lines"></ol><pre id="search-toon"></pre>'}.items()}
     body = (f'<main class="ui-page" id="search-workshop"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"]
+            + '<div data-ui-design-workspace>' + _rich.region_html(layout["workspace"], regions) + '</div>'
             + f'<details id="ask-check"><summary>{html.escape(WORDS["ask_check"])}</summary>'
             + f'<p>{html.escape(WORDS["ask_check_note"])}</p>'
             + '<p data-ask-check-summary role="status">判定中…</p>'
             + '<table><thead><tr><th>項目</th><th>合否</th><th>測定値</th><th>期待値・根拠</th></tr></thead>'
-            + '<tbody></tbody></table></details><div data-ui-design-workspace>'
-            + _rich.region_html(layout["workspace"], regions) + '</div>'
+            + '<tbody></tbody></table></details>'
             + f'<script type="application/json" id="search-config">{config}</script></main>'
             + psw_chrome.chrome_rows_script({"settings": design["settings"]}))
     binding = _rich.document_design_js(design, "search-workshop")

@@ -1,5 +1,4 @@
 """The rehearsal UI only: Aoi computes the state and DRAW draws it."""
-import base64
 import html
 import json
 import sys
@@ -27,8 +26,7 @@ const draw = got => {
   $("reply").textContent = got.step.reply;
   $("focus-name").textContent = got.attention.role;
   $("focus").disabled = !got.attention.can_turn;
-  $("scene").src = "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(got.svg), b => String.fromCharCode(b)).join(""));
-  $("scene").alt = current.role + " / " + got.step.cue;
+  $("scene").innerHTML = got.svg;
   $("rows").replaceChildren(...got.view.map(v => {
     const tr = document.createElement("tr");
     tr.dataset.actor = v.actor; tr.dataset.visible = String(v.in_view);
@@ -75,8 +73,12 @@ async function act(action, reset = false) {
     const currentRoom = room;
     if (!currentRoom.ready) await currentRoom.boot();
     if (version !== generation) return;
-    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_layout","render_experience",
-      JSON.stringify({args: [reset ? cfg.initial : state, action]})]));
+    const ask = async (module, name, given) => JSON.parse(await currentRoom.call("invoke_json", [module, name, JSON.stringify(given)]));
+    const got = await ask("stick_layout", "render_experience", {args: [reset ? cfg.initial : state, action]});
+    // 🌗 The same DRAW figure as the first paint: it follows the page's light or dark by itself.
+    const figure = await ask("dragowing", "spatial_figure", {kwargs: got.spatial});
+    got.svg = await ask("dragowing", "figure_themed_svg", {args: [figure], kwargs: {label:
+      got.state.actors.find(a => a.id === got.state.selected).role + " / " + got.step.cue}});
     if (version !== generation) return;
     draw(got);
     settledStatus = $("status").textContent = cfg.words.ready;
@@ -101,9 +103,9 @@ root.addEventListener("click", ev => {
 CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel .stick-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #stick-studio-panel .stick-controls>*{min-width:0;max-width:100%}
-#stick-studio-panel select{font:inherit;max-width:100%}
-#stick-studio-panel .ui-button{min-height:44px}
-#stick-studio-scene{display:block;width:100%;height:auto;max-width:760px;margin:auto;background:white}
+#stick-studio-panel :is(.ui-button,.ui-input){min-height:44px;max-width:100%}
+#stick-studio-scene{max-width:760px;margin:auto}
+#stick-studio-scene svg{display:block;width:100%;height:auto}
 #stick-studio-panel .stick-table{overflow-x:auto}
 #stick-studio-panel table{width:100%;border-collapse:collapse}
 #stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
@@ -131,7 +133,8 @@ def initial_result(state=None):
         state = rich.toon_block(source, "expected Aoi experience TOON")["experience"]
     got = model.project_experience(state)
     draw = rich._dragowing()
-    got["svg"] = draw.figure_svg(draw.spatial_figure(**got["spatial"])).decode("utf-8")
+    role = next(a["role"] for a in got["state"]["actors"] if a["id"] == got["state"]["selected"])
+    got["svg"] = draw.figure_themed_svg(draw.spatial_figure(**got["spatial"]), label=f'{role} / {got["step"]["cue"]}')   # 🌗 follows the page
     return got
 
 def stick_panel(ui):
@@ -155,7 +158,6 @@ def stick_panel(ui):
     roles = "".join(opt(a["id"],a["role"],state["selected"]) for a in state["actors"])
     steps = "".join(opt(i,f'{i+1}. {s["cue"]}',state["step"]) for i,s in enumerate(state["steps"]))
     current = next(a for a in state["actors"] if a["id"] == state["selected"])
-    image = base64.b64encode(got["svg"].encode()).decode()
     def relative(v):
         return w("unknown") if v["relative_deg"] is None else f'{v["relative_deg"]:.1f}°'
     def visibility(v):
@@ -170,11 +172,11 @@ def stick_panel(ui):
     entry, = [r for r in lock if r["destination"] == "vendor/stick-experience.md"]
     link = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
     body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
-            f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select id="stick-studio-role" data-stick-control>{roles}</select>'
-            f'<label for="stick-studio-step">{w("step")}</label><select id="stick-studio-step" data-stick-control>{steps}</select></div>'
+            f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select class="ui-input" id="stick-studio-role" data-stick-control>{roles}</select>'
+            f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select></div>'
             f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{e(current["role"])}: ({current["x_m"]:.1f}, {current["y_m"]:.1f}) m / {current["heading_deg"]:.1f}°</output></p>'
-            f'<img id="stick-studio-scene" decoding="async" src="data:image/svg+xml;base64,{image}" alt="{e(current["role"])} / {e(got["step"]["cue"])}">'
+            f'<div id="stick-studio-scene">{got["svg"]}</div>'
             f'<h2>{w("movement")}</h2><div class="stick-controls">'
             + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
             + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
@@ -182,7 +184,7 @@ def stick_panel(ui):
             f'<section class="ui-card"><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
             f'<tbody id="stick-studio-rows">{rows}</tbody></table></div><h2>{w("sound")}</h2>'
             f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{sound_text}</output></section>'
-            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a> / <a href="#pixel-toy">姿勢と五感の模式図</a></p>'
+            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a> / <a href="#pixel-toy">{w("poses")}</a></p>'
             f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     cfg = json.dumps(dict(initial=state,result={k:v for k,v in got.items() if k not in ("svg","spatial")},
