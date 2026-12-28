@@ -35,7 +35,6 @@ CSS = """
 #pixel-toy-panel figure {margin:0;text-align:center;min-width:0}
 #pixel-toy-panel svg {display:block;max-width:100%;height:auto;margin-inline:auto}
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
-#stick-scene:has(#stick-fit:checked) .ui-preview-screen figure.dragowing-figure svg {max-width:100%!important;height:auto}
 #pixel-toy-panel .pixel-toy-target {margin-block:8px}
 #pixel-toy-panel .ui-shelf-row>li {display:block;width:min(100% - 32px,480px);min-width:0}
 #pixel-toy-panel .ui-shelf-row>li>.ui-card {margin-block:0;height:100%;box-sizing:border-box}
@@ -288,36 +287,6 @@ def _random_script(ui, words):
 """.replace("RANDOM_WORDS", _psw_shared.script_json(words)).replace("RANDOM_PALETTES", _psw_shared.script_json(palettes))
 
 
-def stick_scene():
-    """Project the verified record; Aoi owns the scene data and SSIS/DRAW own its geometry."""
-    from pswlib import forms as psw_forms
-    import ascii_artist
-    import pysaiyanweboo as ui
-    from pswlib import render_market
-    from scripts.cli_support import rich_markdown as rich
-
-    root = Path(__file__).resolve().parents[1]
-    destination = "vendor/stick-scene-replay.md"
-    raw = (root / destination).read_bytes()
-    entries = json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
-    entry, = [row for row in entries if row["destination"] == destination]
-    digest = hashlib.sha256(raw).hexdigest()
-    if (entry["repository"] != "myon-bioinformatics/Aoi"
-            or entry["source"] != "research/stick_scene_replay.md" or entry["sha256"] != digest):
-        raise ValueError("stick scene does not match locked Aoi record")
-    source = raw.decode("utf-8")
-    record = rich.toon_block(source, "expected one Aoi stick scene record")
-    if record.get("preview", {}).get("revision") != "stick-scene/1":
-        raise ValueError("unsupported stick scene")
-    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
-    href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
-    fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
-    fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
-    return (f'<section id="stick-scene" class="ui-card ui-elements" data-stick-source-sha="{digest}">'
-            f'{fragment}<p><a href="{html.escape(href, quote=True)}">📄 元の記録</a></p></section>',
-            render_market.fragment_css(fragment, ascii_artist=ascii_artist))
-
-
 def pixel_toy_panel(ui):
     from pswlib import components as _psw_components
     from pswlib import sources as psw_sources
@@ -347,8 +316,6 @@ def pixel_toy_panel(ui):
     # ↔️ The same-shaped fixed puzzles go sideways in PSWB's ui-shelf-row (as rich_markdown.figure_strip), not down the page.
     sections.append(f'<h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
                     f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul>')
-    stick, stick_css = stick_scene()
-    sections.append(stick)
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
-    page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS + stick_css)
+    page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS)
     return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})

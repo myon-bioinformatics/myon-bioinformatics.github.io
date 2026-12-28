@@ -1792,16 +1792,16 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
 
 def test_stick_scene_projects_the_locked_aoi_record():
     import hashlib
-    from scripts.pixel_toy import stick_scene
-    fragment, css = stick_scene()
+    from scripts.stick_studio import stick_scene
+    fragment, css = stick_scene("🖼️ 姿勢と五感の模式図")
     raw = (ROOT / "vendor/stick-scene-replay.md").read_bytes()
     assert f'data-stick-source-sha="{hashlib.sha256(raw).hexdigest()}"' in fragment
-    assert "棒人間工房" in fragment and fragment.count("data-frame=") == 5
+    assert "🖼️ 姿勢と五感の模式図</h2>" in fragment and "棒人間工房" not in fragment and fragment.count("data-frame=") == 5
     assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
     assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
-    panel = shell_panel("pixel-toy")
-    assert 'id="pixel-toy-random"' in panel and 'id="stick-scene"' in panel
-    assert panel.count('class="ui-preview"') == 1
+    panel, toy = shell_panel("stick-studio"), shell_panel("pixel-toy")          # 🧍 the workshop holds its scenes; 🧩 holds only its puzzles
+    assert panel.count('id="stick-scene"') == 1 and panel.count('class="ui-preview"') == 1
+    assert 'id="pixel-toy-random"' in toy and "stick-scene" not in toy and 'class="ui-preview"' not in toy
 
 
 def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
@@ -1956,6 +1956,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '</select></label></header>'
                 '<section class="ui-panel" aria-labelledby="input-heading"><h2 id="input-heading">データ入力</h2>'
                 '<form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
+                '<select id="palette"><option value="white" selected>白（既定・値で色分けしない）</option><option value="cividis">Cividis 風</option></select>'
                 '</form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
@@ -1967,8 +1968,12 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
                 '</details></section><div><p id="downloads"></p></div></section>'
                 '</main><script type="module">const literal="上の入力欄";</script>'
-                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";</script></body></html>')
+                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";'
+                'el("palette").value = "white";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
+    # 🌈 the figure opens in the app fence's palette, and 最初に戻す returns to it
+    assert '<option value="white">白（値で色分けしない）</option><option value="cividis" selected>' in actual
+    assert 'el("palette").value = "cividis";' in actual
     # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
     assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
     # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九 yet: its note waits unused)
