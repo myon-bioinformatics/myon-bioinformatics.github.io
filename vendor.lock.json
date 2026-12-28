@@ -805,11 +805,11 @@
     {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
-      "commit": "c5d5b8fcc9542c08ddd66da80a72b054c0a8ecbb",
+      "commit": "c080b231268117dcf20ffae931c5cd3271661054",
       "source": "docs/ui-mock-screens.md",
       "destination": "docs/ui-mock-screens.md",
-      "blob_sha": "c399f3eb25c11dc0650112d79345e0aeaa43a57f",
-      "sha256": "c2a5130546f9a76fc7e941b4f24d846830046280d4cf1a5eb84c6acc722058bb"
+      "blob_sha": "11db1f71410d19b1bd981f1266113358971b4108",
+      "sha256": "715b8d70e5664546345f47f097f7eb6382b83b66f89daae43786136e13a237f0"
     }
   ]
 }
