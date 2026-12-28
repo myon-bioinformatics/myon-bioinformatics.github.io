@@ -106,6 +106,43 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
                 PAGES.share_site_scripts(front.replace(tag, changed), tools)
 
 
+def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
+    """🧺 #853: contiguous identical <head> <style> blocks shared by / and /tools/ become one external CSS asset."""
+    front_html = (SITE / 'index.html').read_text(encoding='utf-8')
+    tools_html = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_bytes()
+    assert len(shared_css) > 20_000
+    for marker in ('.ui-visually-hidden', '.ui-pager', 'button.ui-gaze', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content'):
+        assert marker.encode('utf-8') in shared_css
+    for page, prefix in ((front_html, './'), (tools_html, '../')):
+        link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
+        assert page.count(link) == 1
+        head = page[:page.index('</head>')]
+        assert link in head
+        assert '.ui-world[data-motion-paused]' not in head
+        assert '.ui-skip-content:not(:focus)' not in head
+
+    # Verify exact bytes, position preservation, and fail-closed handling.
+    a = '<style>.shared-a{color:red}</style>'
+    b = '<style>.shared-b{color:blue}</style>'
+    only_f = '<style>.only-f{margin:0}</style>'
+    only_t = '<style>.only-t{padding:0}</style>'
+    front = f'<html><head>{only_f}{a}{b}</head><body></body></html>'
+    tools = f'<html><head>{only_t}{a}{b}<style>.after{{top:0}}</style></head><body></body></html>'
+    out_f, out_t, assets = PAGES.share_site_styles(front, tools)
+    assert assets == {PAGES.SITE_CHROME_CSS_FILE: b'.shared-a{color:red}\n.shared-b{color:blue}'}
+    assert out_f == f'<html><head>{only_f}<link rel="stylesheet" href="./{PAGES.SITE_CHROME_CSS_FILE}"></head><body></body></html>'
+    assert out_t == f'<html><head>{only_t}<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}"><style>.after{{top:0}}</style></head><body></body></html>'
+    with pytest.raises(ValueError, match='no identical'):
+        PAGES.share_site_styles(f'<html><head>{only_f}</head></html>', f'<html><head>{only_t}</head></html>')
+    with pytest.raises(ValueError, match='count or order'):
+        PAGES.share_site_styles(front, f'<html><head>{only_t}{b}{a}</head></html>')
+    with pytest.raises(ValueError, match='not contiguous'):
+        PAGES.share_site_styles(f'<html><head>{a}{only_f}{b}</head></html>', tools)
+    with pytest.raises(ValueError, match='exactly once'):
+        PAGES.share_site_styles(f'<html><head>{only_f}{a}{b}</head><body>{a}</body></html>', tools)
+
+
 def test_every_button_this_site_writes_says_its_type():
     # 🔘 type="button" outside a form, type="submit" for a form's send; PySaiyanWeBoo's buttons are checked in PySaiyanWeBoo.
     untyped = re.compile(r'<button(?![^>]*\btype=)[^>]*>')
@@ -117,9 +154,11 @@ def test_every_button_this_site_writes_says_its_type():
 
 def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
     """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
-    for name in ('index.html', PAGES.SHELL_PAGE):
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
+    assert 'padding-bottom:calc(57px + 1.5rem)' in shared_css and 'scroll-padding-bottom:calc(57px + 1.5rem)' in shared_css
+    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
         page = (SITE / name).read_text(encoding='utf-8')
-        assert 'padding-bottom:calc(57px + 1.5rem)' in page and 'scroll-padding-bottom:calc(57px + 1.5rem)' in page, name
+        assert f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">' in page, name
         title = re.search(r'<(h2|p) class="ui-sheet-title" id="tools-chat-sheet-title"[^>]*>', page)
         assert title and title[1] == 'p' and 'role="heading"' in title[0] and 'aria-level="2"' in title[0], name
         heads = re.findall(r'<h[12]\b[^>]*>', page)
@@ -4092,10 +4131,12 @@ def test_tools_screen_hides_the_panel_of_a_closed_chrome_menu():
     """⚙ #836: the shared sheet lays .ui-world-tools .ui-world-panel out with display:flex, which also shows the panel of a
     closed <details>. The hosted 画面デザイン select then sat in a panel squeezed to its padding, clipped, until the menu opened."""
     page = PAGES.whole_screen(SITE)
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
     hide = '#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}'
     flex = '.ui-world-tools .ui-world-panel{display:flex'
+    assert f'<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}">' in page
     assert hide in page
-    assert flex in page   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
+    assert flex in shared_css   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
 
 
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
