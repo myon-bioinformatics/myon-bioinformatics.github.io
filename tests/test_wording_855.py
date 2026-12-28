@@ -31,6 +31,9 @@ def test_sources_use_one_wording_for_first_load_and_device():
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
         assert 'モデルを読む' not in text, name
+    site = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
+    assert 'llama.cpp をページの中で' not in site
+    assert 'ブラウザの中の判定モデル' not in site
 
 
 def test_ask_help_is_not_the_long_repeated_explanation():

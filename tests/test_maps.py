@@ -41,8 +41,11 @@ def radio(page, value):
 
 
 
-@pytest.mark.parametrize("width,theme", [(320,"modern"),(1280,"github-like")])
-def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, browser, width, theme):
+@pytest.mark.parametrize(
+    "width,theme,lang",
+    [(w, t, l) for w in (320, 1280) for t in ("modern", "github-like") for l in ("ja", "en")],
+)
+def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, browser, width, theme, lang):
     from test_front_page import choose, COLOURS
 
     page = browser.new_page(viewport={"width":width,"height":900})
@@ -56,8 +59,11 @@ def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, bro
     try:
         page.goto(site[1]+"/tools/#maps")
         expect(page.locator("[data-route-result]")).to_be_visible()
+        choose(page, "[data-lang]", lang)
         choose(page, COLOURS, theme)
         clip(page, False, '#tools-chrome [data-menu="settings"]')
+        expect(page.locator(".ui-chrome [data-lang]")).to_have_value(lang)
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         expect(page.locator("#map-legacy")).not_to_have_attribute("open","")
         expect(page.locator("#map")).to_be_hidden()
         expect(clip(page, menu=SHARE).locator("[data-chrome-share-action]")).to_have_count(0)
