@@ -1469,11 +1469,65 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'padding:.75rem;border:1px solid var(--ui-border)' in page
 
 
+def test_hair_specimen_retains_roots_faces_and_unaffected_bundles():
+    import math
+    from scripts.hair_mesh import hair_mesh
+
+    rich = PAGES._rich()
+    spec = rich.app_data(SITE_READ("docs/site.md#model-studio"), "model-studio")["hair"]
+    original = hair_mesh(spec)
+    trimmed = hair_mesh(spec, cut=True)
+    assert original == hair_mesh(spec) and trimmed == hair_mesh(spec, cut=True)
+    scalp = 2 + (len(spec["angles"]) + 1) * spec["around"]
+    bundles = len(spec["angles"]) * spec["around"]
+    vertices, faces = scalp + 6 * bundles, 2 * spec["around"] + 10 * bundles
+    assert (vertices, faces) == (178, 256) and vertices <= 1000 and faces <= 2000
+    for model in (original, trimmed):
+        assert all(len(model[key]) == vertices for key in "xyz")
+        assert all(math.isfinite(x) for key in "xyz" for x in model[key])
+        assert all(len(model[key]) == faces for key in "ijk")
+        points = list(zip(*(model[key] for key in "xyz"), strict=True))
+        for i, j, k in zip(*(model[key] for key in "ijk"), strict=True):
+            assert len({i, j, k}) == 3 and all(0 <= n < vertices for n in (i, j, k))
+            u = [points[j][d] - points[i][d] for d in range(3)]
+            v = [points[k][d] - points[i][d] for d in range(3)]
+            assert math.hypot(*(u[a] * v[b] - u[b] * v[a] for a, b in ((0, 1), (1, 2), (2, 0)))) > 0
+        assert rich._toon().parse_toon(rich._toon().dump_toon(model)) == model
+    assert all(original[key] == trimmed[key] for key in "ijk")
+    assert all(original[key][:scalp] == trimmed[key][:scalp] for key in "xyz")
+    assert max(trimmed["z"]) == spec["cut_z"] < max(original["z"])
+    changed = 0
+    for base in range(scalp, vertices, 6):
+        assert all(original[key][base:base + 3] == trimmed[key][base:base + 3] for key in "xyz")
+        old_tip, new_tip = original["z"][base + 3], trimmed["z"][base + 3]
+        if old_tip <= spec["cut_z"]:
+            assert all(original[key][base:base + 6] == trimmed[key][base:base + 6] for key in "xyz")
+        else:
+            changed += 1
+            assert new_tip == spec["cut_z"] < old_tip
+            fraction = (new_tip - original["z"][base]) / (old_tip - original["z"][base])
+            for corner in range(3):
+                for key in "xyz":
+                    start, end = original[key][base + corner], original[key][base + 3 + corner]
+                    assert trimmed[key][base + 3 + corner] == pytest.approx(start + fraction * (end - start))
+    assert 0 < changed < bundles
+    for bad in ({**spec, "around": True}, {**spec, "radii": [0, 1, 1]},
+                {**spec, "angles": [30, 20]}, {**spec, "angles": [25, 25]},
+                {**spec, "length": float("inf")}, {**spec, "cut_z": 0.5},
+                {**spec, "around": 24, "angles": list(range(10, 90, 10))},
+                {**spec, "unknown": 1}):
+        with pytest.raises(ValueError):
+            hair_mesh(bad)
+
+
 def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     import shutil
     if not shutil.which("node"):
         pytest.skip("node is not installed")
     from scripts import model_studio as model
+    from scripts.hair_mesh import hair_mesh
+    spec = PAGES._rich().app_data(SITE_READ(model.SOURCE), "model-studio")["hair"]
+    hair = [hair_mesh(spec), hair_mesh(spec, cut=True)]
     good = model.SAMPLE
     bad = [
         {**good, "x": [1]}, {**good, "x": ["1"] * len(good["x"])},
@@ -1481,7 +1535,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
         {**good, "type": "surface"}, {**good, "name": "extra"},
         {**good, "i": [], "j": [], "k": []}, {**good, "z": [None]*len(good["z"])},
     ]
-    values = [json.dumps(good), *(json.dumps(case) for case in bad), "{", " " * (256 * 1024 + 1)]
+    values = [json.dumps(good), *(json.dumps(case) for case in hair + bad), "{", " " * (256 * 1024 + 1)]
     _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
     js = ('const words = ' + json.dumps(words) + '; const limit=256*1024;'
           'const keys=["type","x","y","z","i","j","k"];' + model.VALIDATE +
@@ -1489,13 +1543,13 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
           'Promise.all(cases.map(async s=>{try{return await mesh(s)}catch(e){return e.message}}))'
           '.then(results=>console.log(JSON.stringify(results)));')
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
-    assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
+    assert json.loads(run.stdout) == [good, *hair, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
     assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
-    # 📚 the examples are the pull-down at the top of the page, as 📄 PDF工房's: the pyramid as JSON (shown first) or TOON
+    # 📚 the existing pyramid and generated hair pair share the existing library picker.
     picker = panel.index('<p class="library-picker"><label for="model-case">📚 ライブラリから選択</label>')
     assert panel.index('<h1>') < picker < panel.index('id="model-source"') and 'id="model-sample"' not in panel
-    assert re.findall(r'<option value="(json|toon)"[^>]*>', panel[picker:]) == ['json', 'toon']
+    assert re.findall(r'<option value="(json|toon|hair-original|hair-cut)"[^>]*>', panel[picker:]) == ['json', 'toon', 'hair-original', 'hair-cut']
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 

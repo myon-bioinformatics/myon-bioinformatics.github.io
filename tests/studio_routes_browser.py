@@ -1430,9 +1430,29 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert page.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         sample = json.loads(source.input_value())
-        mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
         picker = page.locator("#model-case")
         expect(picker).to_have_value("json")
+        # The two haircut examples reuse the actual library editor and Plotly
+        # without starting the Python room, at both established viewport widths.
+        specimens = []
+        for case in ("hair-original", "hair-cut"):
+            choose_library(page, "model-case", case)
+            expect(status).to_have_text("頂点と三角形を描画しました。")
+            expect(picker).to_have_value(case)
+            expect(page.locator("#model-format")).to_have_text("JSON")
+            data = json.loads(source.input_value())
+            assert page.locator("#model-view").evaluate(
+                "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == data
+            assert len(data["x"]) == 178 and len(data["i"]) == 256
+            specimens.append(data)
+        assert max(specimens[1]["z"]) == 1.1 < max(specimens[0]["z"])
+        assert all(specimens[0][key] == specimens[1][key] for key in "ijk")
+        assert not toon_sources and len(modules) == 1
+        choose_library(page, "model-case", "json")
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(picker).to_have_value("json")
+        assert json.loads(source.input_value()) == sample
+        mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
         source.fill(json.dumps(mesh))
         expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
         # The same real Plotly node and mesh editor are retained in all complete designs.

@@ -3719,7 +3719,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(page.locator("#video-frame")).to_be_hidden()
     expect(page.locator("#video-canvas")).to_be_hidden()
     expect(page.locator("#video-idle")).to_be_visible()
-    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")
     def assert_preview_contains_text():
         stage = page.locator("#video-stage").bounding_box()
         assert stage
@@ -3735,7 +3735,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
     page.locator("#video-speech").fill("")
     expect(page.locator("#video-idle")).to_be_visible()
-    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")
     expect(page.locator("#video-caption")).to_be_hidden()
     assert_preview_contains_text()
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
