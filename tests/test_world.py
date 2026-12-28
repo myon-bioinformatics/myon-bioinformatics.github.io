@@ -37,9 +37,10 @@ def node26():
 
 def node_js(source, *argv, timeout=60):
     """Run ``source`` (an ES module kept as a string here) in Node 26+, PySaiyanWeBoo's modules written beside it under ./js/."""
+    from pswlib import sources as psw_sources
     import tempfile
     with tempfile.TemporaryDirectory(prefix="world-node-") as tmp:
-        ui.write_js(tmp)
+        psw_sources.write_js(tmp)
         script = Path(tmp) / "check.mjs"
         script.write_text('import {createRequire} from "node:module";const require=createRequire(import.meta.url);'
                           f"const REPO={json.dumps(str(ROOT))};\n" + source, encoding="utf-8")
@@ -500,14 +501,15 @@ def test_the_shell_asks_the_network_for_nothing():
 
 
 def test_node26_board_clock_has_seconds():
+    from pswlib import shared as psw_shared
     _node26()
     harness = r"""
 import assert from 'node:assert/strict';
 assert.deepEqual(data.map(([n,o])=>boardClock(n,o).clock),data.map(c=>c[2]));
 console.log('ok');
 """
-    cases = [[0, 0, "00:00:00"], [86399, 540, "08:59:59"], [1800000000.7, -210, ui.board_clock(1800000000.7, -210)["clock"]], [59, 0, "00:00:59"]]
-    assert [ui.board_clock(n, o)["clock"] for n, o, _ in cases] == [c[2] for c in cases]
+    cases = [[0, 0, "00:00:00"], [86399, 540, "08:59:59"], [1800000000.7, -210, psw_shared.board_clock(1800000000.7, -210)["clock"]], [59, 0, "00:00:59"]]
+    assert [psw_shared.board_clock(n, o)["clock"] for n, o, _ in cases] == [c[2] for c in cases]
     script = f"{W.SHELL_JS}\nconst data={json.dumps(cases)};\n{harness}"
     assert node_js(script).stdout.strip() == "ok"
 
@@ -799,10 +801,11 @@ def test_seeded_villagers_continuous_bounded_and_exact_speed():
 
 @pytest.mark.parametrize('bad', [float('nan'), float('inf'), -float('inf'), 10**1000, True, '3', None])
 def test_nonfinite_or_non_numeric_inputs(bad):
+    from pswlib import shared as psw_shared
     for call in (lambda: W.world_walk([bad, 0], [1, 2]),
                  lambda: W.world_walk([0, 0], [1, 2], speed=bad),
                  lambda: W.world_motion_sample(W.world_walk([0, 0], [1, 2]), bad),
-                 lambda: ui.board_clock(bad, 0),
+                 lambda: psw_shared.board_clock(bad, 0),
                  lambda: W.travel_seconds(0, 0, 10, 10, bad)):
         with pytest.raises(ValueError):
             call()
@@ -821,7 +824,8 @@ def test_daily_countdown_seconds_ceil_exact_target_and_tomorrow(now, at, expecte
 
 @pytest.mark.parametrize('now,offset,clock,minutes', [(0,0,'00:00:00',0), (0,-60,'23:00:00',1380), (86399,540,'08:59:59',539+59/60)])
 def test_clock_explicit_seconds_offset_and_day_rollover(now, offset, clock, minutes):
-    result = ui.board_clock(now, offset)
+    from pswlib import shared as psw_shared
+    result = psw_shared.board_clock(now, offset)
     assert result['clock'] == clock
     assert result['minutes'] == pytest.approx(minutes)
 
@@ -838,6 +842,7 @@ def test_html_safe_accessible_and_offset_opt_in():
 
 
 def test_node26_projection_matches_python_oracle():
+    from pswlib import shared as psw_shared
     node26() or pytest.skip('existing Node 26+ required; no installation')
     segments = [W.world_walk([i, i*2], [100-i, 70-i], at=i/3, speed=10+i) for i in range(20)]
     segments += [W.world_walk([0, 0], [0, 0], at=2)]
@@ -850,7 +855,7 @@ def test_node26_projection_matches_python_oracle():
     for actual, (s, t) in zip(result['samples'], cases):
         assert actual == pytest.approx(W.world_motion_sample(s, t), abs=1e-10)
     for actual, (n,o) in zip(result['boards'], boards):
-        expected = ui.board_clock(n,o)
+        expected = psw_shared.board_clock(n,o)
         assert actual['clock'] == expected['clock']
         assert actual['minutes'] == pytest.approx(expected['minutes'])
     assert result['countdowns'] == [W.minutes_until(n,a) for n,a in countdowns]
@@ -1112,11 +1117,12 @@ def test_a_sign_in_the_middle_of_a_river_moves_to_the_bank_and_is_walkable():
 
 
 def test_any_spot_may_be_a_sign_and_the_page_draws_it_as_a_board_on_a_dot():
+    from pswlib import sources as psw_sources
     def world(sign):
         return {"schema": W.WORLD_SCHEMA, "id": "w", "floors": [{"id": "f", "label": "F", "width": 128, "height": 128,
                 "spots": [{"id": "s", "x": 64, "y": 64, "label": "◀ 出口", "sign": sign}]}]}
     html = W.world_html(world("led"))
-    assert 'data-sign="led"' in html and "ui-spot[data-sign=led]" in W.world_css(world("led")) + ui.bundled_css()
+    assert 'data-sign="led"' in html and "ui-spot[data-sign=led]" in W.world_css(world("led")) + psw_sources.bundled_css()
     assert 'data-sign="wood"' in W.world_html(world("wood"))
     with pytest.raises(ValueError, match="sign is one of led, wood"):
         W.world_validate(world("neon"))
@@ -1558,6 +1564,7 @@ class WorldPageTests(unittest.TestCase):
         self.assertEqual(full.count('class="ui-sheet-item"'), 11)  # a sheet for every spot and every villager
 
     def test_css_has_one_rule_per_floor_category_and_shot(self):
+        from pswlib import shared as psw_shared
         css = W.world_css(WORLD)
         world_only = W.world_css(WORLD, base=False)
         layer = "@layer components{"
@@ -1570,17 +1577,18 @@ class WorldPageTests(unittest.TestCase):
                          '.ui-shot-mark[data-i="3"][data-lit])'):
             self.assertIn(fragment, css)
         for shot in WORLD["shots"]:
-            self.assertGreaterEqual(ui.contrast_ratio(W.ink_for(shot["bg"]), shot["bg"]), 4.5)
+            self.assertGreaterEqual(psw_shared.contrast_ratio(W.ink_for(shot["bg"]), shot["bg"]), 4.5)
             self.assertIn(shot["bg"], css)
 
     def test_single_file_world_page(self):
+        from pswlib import sources as psw_sources
         html = W.world_document(WORLD, theme="github-like")
         self.assertNotIn('rel="stylesheet"', html)
         self.assertEqual(html.count('<script type="module">'), 1)
         self.assertIn("globalThis.webUiWorld", html)
         self.assertIn(W.WORLD_JS, html)                       # 🌍 world.js is this repository's (scripts/world.py), inline
         with self.assertRaises(ValueError):
-            ui.module_asset("world.js")                         # PySaiyanWeBoo no longer carries it
+            psw_sources.module_asset("world.js")                         # PySaiyanWeBoo no longer carries it
 
     def test_villagers_walk_straight_at_constant_speed_pause_at_random_and_loop_seamlessly(self):
         for seed in range(60):
@@ -2639,12 +2647,13 @@ def test_the_nagoya_example_is_its_manuscript():
 
 
 def test_one_concept_one_emoji_and_no_visible_duplicates():
+    from pswlib import shared as psw_shared
     icons = W.icon_registry((ROOT / "docs/icons.md").read_text(encoding="utf-8"))["icons"]
     assert len({icon["id"] for icon in icons}) == len(icons)
     assert {icon["scope"] for icon in icons} == {"site", "world"}
     by_emoji = {}
     for icon in icons:
-        by_emoji.setdefault(ui.emoji_key(icon["emoji"]), []).append(icon)
+        by_emoji.setdefault(psw_shared.emoji_key(icon["emoji"]), []).append(icon)
     for emoji, sharing in by_emoji.items():
         visible = [icon for icon in sharing if not icon["hidden_when"]]
         assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])
@@ -2665,8 +2674,8 @@ def test_one_concept_one_emoji_and_no_visible_duplicates():
         site_glyph, world_glyph = rendered(site, action), rendered(world, action)
         assert site_glyph == W.registered_icon("site." + site_key)
         assert world_glyph == W.registered_icon("world." + world_key)
-        actual_site.add(ui.emoji_key(site_glyph))
-        actual_world.add(ui.emoji_key(world_glyph))
+        actual_site.add(psw_shared.emoji_key(site_glyph))
+        actual_world.add(psw_shared.emoji_key(world_glyph))
     assert len(actual_site) == len(actual_world) == len(pairs)
     assert actual_site.isdisjoint(actual_world)
 

@@ -98,7 +98,8 @@ def _texts(name):
 
 def editor_html():
     """Render the composer with the pinned PSWB provider when mounting it."""
-    from pysaiyanweboo import input_enterkeyhint, design_label_attrs
+    from pswlib.forms import input_enterkeyhint
+    from pswlib.theme import design_label_attrs
 
     w = _said
     orders = WORDS["song_orders"].split("、")

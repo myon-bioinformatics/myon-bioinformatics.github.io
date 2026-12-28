@@ -1181,6 +1181,7 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):
     """🎵 Tracks play together: QueRyu orders a track's parts, SSIS gives pitch and time (through song_toon, which reads the
     degrees a song keeps), Ironmate keeps the song as MusicXML (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
+    from pswlib import sources as psw_sources
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js, python_sources
 
@@ -1268,6 +1269,6 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track
     assert 'IronmateComposition' not in player
-    assert 'export function createAudioPlayer(' in ui.js_source('studio-audio.js')
+    assert 'export function createAudioPlayer(' in psw_sources.js_source('studio-audio.js')
 
 

@@ -1003,6 +1003,64 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
         browser.close()
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's voice.mjs")
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
+    """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the handbook's ルビ: no voice is fetched before the press; one tap reads
+    with kome-tts, 📍 from the heading brought to the screen, and it goes on by itself when each text ends; a pronunciation opens mame-tts; ⏹ stops."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
+    if engine == "webkit":
+        options = {key: value for key, value in playwright.devices["iPhone 13"].items() if key != "default_browser_type"}
+    browser = getattr(playwright, engine).launch(**({"channel": "chromium"} if engine == "chromium" and not os.environ.get("STUDIO_CHROME") else
+                                                    {"executable_path": os.environ["STUDIO_CHROME"]} if engine == "chromium" else {}))
+    try:
+        page = browser.new_page(**options)
+        page.set_default_timeout(60000)
+        errors, voices = [], []
+        page.on("pageerror", lambda error: errors.append(error.message))
+        page.on("request", lambda sent: voices.append(urlsplit(sent.url).path.partition("/tools/vendor/")[2])
+                if re.search("/tools/vendor/(voice|kome-tts|mame-tts)", sent.url) else None)
+        if engine == "firefox":   # CI has no sound output and Firefox then refuses to play: a clock stands in for the sound
+            page.add_init_script("""let clock; HTMLMediaElement.prototype.play = function () { clearTimeout(clock);
+              clock = setTimeout(() => this.onended?.(), 1600); this.onplaying?.(); return Promise.resolve() };
+              HTMLMediaElement.prototype.pause = () => clearTimeout(clock)""")
+        page.goto(origin + "/tools/#better-than-word")
+        heading = page.locator("#rich-markdown-document [id='ルビ']")
+        heading.wait_for(state="attached")
+        page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
+        assert voices == []
+        panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
+        page.locator("[data-ui-read-start]").tap()
+        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
+        panel.locator("[data-read=play]").tap()                                                   # ⏸, go to the heading and 📍 read from there
+        for _ in range(40):                                                                      # figures above it still take their places: bring it to the top until it stays
+            if page.evaluate("e => { const top = e.getBoundingClientRect().top; scrollBy(0, top - 72); return Math.abs(top - 72) < 2 }", heading.element_handle()):
+                break
+            page.wait_for_timeout(250)
+        panel.locator("[data-read=here]").tap()
+        page.wait_for_function("e => e.hasAttribute('data-ui-reading')", arg=heading.element_handle())
+        assert "voice.mjs" in voices and "kome-tts/kome.wasm" in voices, voices
+        first = panel.locator("[data-read-at]").text_content()
+        expect(panel.locator("[data-read-at]")).not_to_have_text(first, timeout=30000)           # a text ended and the next one began: it sounds
+        word = page.locator("#rich-markdown-document ruby", has_text="quinoa").first
+        for _ in range(40):
+            if word.evaluate("e => !!e.closest('[data-ui-reading]')"):
+                break
+            before = panel.locator("[data-read-at]").text_content()
+            panel.locator("[data-read=next]").tap()
+            expect(panel.locator("[data-read-at]")).not_to_have_text(before, timeout=30000)
+        assert word.evaluate("e => !!e.closest('[data-ui-reading]')")
+        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
+        assert any(name.startswith("mame-tts/") for name in voices), voices
+        panel.locator("[data-read=stop]").tap()
+        expect(reading).to_have_count(0)
+        assert panel.locator("[data-read-said]").text_content() == "" and errors == []
+        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    finally:
+        browser.close()
+
+
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's

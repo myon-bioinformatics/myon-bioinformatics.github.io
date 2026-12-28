@@ -11,7 +11,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from pysaiyanweboo import contrast_ratio
+from pswlib.shared import contrast_ratio
 
 from scripts.cli_support import load_module
 
@@ -473,11 +473,12 @@ class ListenPanelTests(unittest.TestCase):
         cls.tmpdir.cleanup()
 
     def test_theme_colors_meet_contrast_floor(self):
+        from pswlib import theme as psw_theme
         self.assertEqual(lab.MIN_CONTRAST, 4.5)
         self.assertEqual(set(lab.THEMES), {"light", "dark"})
         import pysaiyanweboo as ui   # 🌗 the site's shared auto theme: the spectra are drawn in its two palettes
         self.assertEqual(lab.THEMES, {scheme: {"background": t["--ui-bg"], "ink": t["--ui-fg"], "line": t["--ui-accent"]}
-                                      for scheme, t in ui.auto_theme_tokens().items()})
+                                      for scheme, t in psw_theme.auto_theme_tokens().items()})
         for colors in lab.THEMES.values():
             for role in ("ink", "line"):
                 self.assertGreaterEqual(contrast_ratio(colors[role], colors["background"]), lab.MIN_CONTRAST)

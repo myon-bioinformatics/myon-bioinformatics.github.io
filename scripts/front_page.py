@@ -529,6 +529,8 @@ def rows(ui) -> str:
 
 
 def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos=()) -> str:
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     import ascii_artist as aa
     from pswlib import render_market as market
 
@@ -540,9 +542,9 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     profile, projects = data['profile'], project_catalog(read('api/repos.json'), data['projects'], samples)
     labels = project_card_labels(data, projects)
     mode, layout = site_layout(root)
-    palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
+    palettes = ''.join(psw_theme.theme_css(name, tokens) for name, tokens in psw_theme.theme_palettes().items())
     data = f'<script type="application/json" id="page-data">{ui.script_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
-    script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
+    script = ui.module_script('\n'.join((psw_sources.js_source('collection.js'), SCRIPT)))
     data += f'<script type="application/json" id="projects-data">{ui.script_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
     github = ('      <p class="more">More on <a href="https://github.com/myon-bioinformatics" target="_blank" '
               'rel="noopener noreferrer">GitHub</a></p>\n')
@@ -551,7 +553,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
                                                                repository_details(projects, guide_demos) + github, before=project_filters(projects)),
                 'tools': lambda entry: shelf_section_html(ui, 'tools', entry, tool_consoles(samples))}
     content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = ('\n' + palettes + '\n' + ui.css_source('carousel.css') + '\n' + market.fragment_css(content, ascii_artist=aa)   # 🗂️ its tabs rules too
+    style = ('\n' + palettes + '\n' + psw_sources.css_source('carousel.css') + '\n' + market.fragment_css(content, ascii_artist=aa)   # 🗂️ its tabs rules too
              + _rich_markdown().studio_css(content) + '\n' + STYLE + '\n  ')
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
@@ -715,8 +717,9 @@ def repository_details(projects, demos):
 
 def shelf_section_html(ui, key, entry, consoles, more='', *, before='') -> str:
     """🎮 A page of the front page: its heading, the line under it and one row of consoles swiped sideways."""
+    from pswlib import controls as psw_controls
     line = f'      <p class="section-sub">{note(entry)}</p>\n' if entry['note'] else ''
-    shelf = ui.carousel_html(consoles, label=entry['title'], shelf=True, id=f'{key}-shelf')
+    shelf = psw_controls.carousel_html(consoles, label=entry['title'], shelf=True, id=f'{key}-shelf')
     return (f'    <section id="{key}" class="container">\n      <h2>{heading(entry)}</h2>\n{line}{before}      {shelf}\n{more}'
             '    </section>\n\n')
 

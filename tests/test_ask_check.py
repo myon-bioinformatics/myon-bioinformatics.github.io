@@ -41,12 +41,13 @@ def test_ask_check_is_in_existing_judgment_view_with_all_items():
 
 
 def test_memory_api_absence_constraints_are_reproduced_without_a_device(tmp_path):
+    from pswlib import sources as psw_sources
     node = shutil.which('node')
     if node is None:
         pytest.skip('Node is required for the /ask constraint reproduction')
     ui = pytest.importorskip('pysaiyanweboo')
     for name in ('local-model.js', 'async-task.js'):   # local-model.js imports async-task.js beside it
-        (tmp_path / name).write_text(ui.js_source(name), encoding='utf-8')
+        (tmp_path / name).write_text(psw_sources.js_source(name), encoding='utf-8')
     script = tmp_path / 'check.mjs'
     script.write_text(f'''
 import assert from "node:assert/strict";

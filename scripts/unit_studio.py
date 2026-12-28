@@ -159,6 +159,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
+    from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     import markdown as md   # 🖍️ the unit mark's colors are Markdown's own stylesheet
@@ -230,7 +231,7 @@ def unit_panel(ui) -> dict[str, str]:
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied")}}, ensure_ascii=False).replace("</", "<\\/")
     page = psw_page.render_document(
-        title=title, css=ui.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
+        title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": [*design["settings"], rich.emoji_sign_row("switch.steps", "steps", False)]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
         + ui.module_script(SCRIPT))

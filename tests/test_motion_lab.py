@@ -211,6 +211,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertFalse(re.findall(r"(?:gap|padding|margin):[^;}]*\.\d+rem", self.lab.CSS))
 
     def test_whole_motion_design_uses_fixed_live_regions_and_canonical_preference(self):
+        from pswlib import theme as psw_theme
         import copy
         import html
         import json
@@ -220,7 +221,7 @@ class MotionLabTests(unittest.TestCase):
         manuscript = self.lab._RM.read(self.lab.MANUSCRIPT)
         spec = self.lab._RM.app_designs(ui, manuscript, "motion")
         vocabulary = {"regions": ("preview", "tracks"), "movable": (), "variables": ("--ui-motion-gap","--ui-motion-tracks")}
-        design = ui.validate_design_presets(spec, **vocabulary)
+        design = psw_theme.validate_design_presets(spec, **vocabulary)
         self.assertEqual([p["id"] for p in design["presets"]], ["standard","editing"])
         self.assertEqual([p["regions"] for p in design["presets"]], [["preview","tracks"]]*2)
         for mutation in ("reorder","bad-region","bad-length"):
@@ -233,7 +234,7 @@ class MotionLabTests(unittest.TestCase):
             else:
                 row["vars"]["--ui-motion-gap"] = "url(x)"
             with self.assertRaises(ValueError):
-                ui.validate_design_presets(broken, **vocabulary)
+                psw_theme.validate_design_presets(broken, **vocabulary)
         self.assertIn('id="video-idle"', self.page)
         self.assertIn('<code translate="no">---</code>', self.page)
         self.assertIn('<code translate="no">|1500</code>', self.page)

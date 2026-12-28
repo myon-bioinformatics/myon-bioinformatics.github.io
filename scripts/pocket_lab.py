@@ -791,9 +791,11 @@ def _navigator(ui, categories, words, selected):
     """Real buttons generated from the category mock's layout, bound only to known library IDs."""
     def button(label, attribute, key, pressed):
         # PSWB renders/escapes the native button; the consumer adds its fixed declarative action and state.
-        return ui.button(label).replace('<button class="ui-button" type="button"',
+        from pswlib import forms as psw_forms
+        from pswlib import theme as psw_theme
+        return psw_forms.button(label).replace('<button class="ui-button" type="button"',
                                          f'<button class="ui-button" type="button" {attribute}="{html.escape(key, quote=True)}"'
-                                         f' aria-pressed="{str(pressed).lower()}"{ui.design_label_attrs(label)}', 1)
+                                         f' aria-pressed="{str(pressed).lower()}"{psw_theme.design_label_attrs(label)}', 1)
     chosen = next(key for key, _, cases in categories if any(value == selected for value, _ in cases))
     selectors = "".join(button(label, "data-pick-category", key, key == chosen) for key, label, _ in categories)
     groups = "".join(
@@ -806,11 +808,12 @@ def _navigator(ui, categories, words, selected):
 
 
 def _card(ui, topic, words, answer, note, shown=True):
+    from pswlib import theme as psw_theme
     esc = lambda value: html.escape(str(value), quote=True)
-    spec, said = topic["spec"], lambda name: f'<h3{ui.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
-    button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{ui.design_label_attrs(words[name])}>{esc(words[name])}</button>'
+    spec, said = topic["spec"], lambda name: f'<h3{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
+    button = lambda name, attribute: f'<button type="button" class="ui-button" {attribute}{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</button>'
     inputs = "".join(
-        f'<label><span><span{ui.design_label_attrs(row["label"])}>{esc(row["label"])}</span>{_unit(row.get("unit"))}</span>'
+        f'<label><span><span{psw_theme.design_label_attrs(row["label"])}>{esc(row["label"])}</span>{_unit(row.get("unit"))}</span>'
         + "".join(f'<input {"class=" + chr(34) + "ui-input" + chr(34) + " " if kind == "number" else ""}type="{kind}" data-param="{esc(row["name"])}" value="{esc(row["value"])}" '
                   f'min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}" aria-label="{esc(row["label"])}{"" if kind == "number" else " ↔️"}">'
                   for kind in ("number", "range")) + "</label>" for row in spec["params"])
@@ -822,7 +825,7 @@ def _card(ui, topic, words, answer, note, shown=True):
              + (button("play", f'data-play="{esc(" ".join(spec["play"]))}"') if "play" in spec else ""))
     return (f'<section class="ui-card" data-sim="{esc(topic["id"])}" data-answer="./{TOOL}/{esc(topic["id"])}.json" '
             f'data-library-of="simulation-case" data-library-case="{esc(topic["id"])}"{"" if shown else " hidden"}>'
-            f'<h2{ui.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
+            f'<h2{psw_theme.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
             f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
             f'{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
@@ -835,6 +838,8 @@ def _card(ui, topic, words, answer, note, shown=True):
 def pocket_panel(ui):
     """🪄 The panel (a card per topic, one shown at a time by the 📚 pull-down) and what it fetches: each topic's fence with the
     build's answer for the manuscript's own conditions, and the Python room that answers the reader's."""
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import load_module
     from scripts.math_replay import physical_replay
@@ -855,7 +860,7 @@ def pocket_panel(ui):
     part = quiz_parts(ui, payload, {topic["id"]: topic["spec"] for topic in found})
     quiz = (f'<section class="ui-card pocket-quiz" data-simulation-slot="quiz" data-library-of="simulation-case" '
             f'data-library-case="{html.escape(payload["id"], quote=True)}" hidden>'
-            f'<h2{ui.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
+            f'<h2{psw_theme.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
             f'<p>{html.escape(words["quiz_lead"])}</p>'
             f'<p>{html.escape(payload.get("note", ""))}</p>'
             f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
@@ -873,7 +878,7 @@ def pocket_panel(ui):
     chrome = psw_chrome.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
     fragment = "".join(rich.render_fragment(topic["prose"], build_time={}) for topic in found)
     page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
-                              css=ui.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
+                              css=psw_sources.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     page = psw_page.add_part(page, {"css": part["css"], "js": part["js"]})
     return {"tools/#simulation": psw_page.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),
             **{f"tools/{TOOL}/{topic['id']}.json": json.dumps({"spec": topic["spec"], "answer": answers[topic["id"]]}, ensure_ascii=False,

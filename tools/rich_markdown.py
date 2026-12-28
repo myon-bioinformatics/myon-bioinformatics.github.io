@@ -2409,6 +2409,8 @@ update();
 
 def pdf_panel(ui):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
+    from pswlib import forms as psw_forms
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     import ascii_artist as aa
     import markdown as md
@@ -2449,10 +2451,10 @@ def pdf_panel(ui):
         + "".join(f'<div data-pdf-value-case="{item["id"]}" hidden>'
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
-        + f'<details id="pdf-studio-text"{geometry_hidden}><summary{ui.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
+        + f'<details id="pdf-studio-text"{geometry_hidden}><summary{psw_theme.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
         '<p>原本の項目名は既定で固定です。読み取り結果を修正する場合だけロックを解除できます。代替フォントのため正確さや正式な提出を保証しません。</p>'
-        + ui.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
-        + ui.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
+        + psw_forms.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
+        + psw_forms.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
                     id="pdf-studio-text-choice", label="修正する文字")
         + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private placeholder="文字を修正">'
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
@@ -2461,7 +2463,7 @@ def pdf_panel(ui):
     )
     preview_region = (
         '<p id="pdf-studio-status" class="ui-studio-status" role="status" aria-live="polite"></p>'
-        f'<h2{ui.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
+        f'<h2{psw_theme.design_label_attrs("📑 改ページプレビュー")}>📑 改ページプレビュー</h2><nav id="pdf-studio-page-toc" aria-label="ページ目次"><ol></ol></nav>'
         '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
@@ -2546,6 +2548,8 @@ def room_addresses():
 
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from pswlib import forms as psw_forms
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     from importlib.resources import files
 
@@ -2620,8 +2624,8 @@ def panel(ui):
         '<textarea class="ui-input" id="rich-markdown-exchange-tex" spellcheck="false" autocomplete="off" placeholder="LaTeX の数式を入力"></textarea>'
         '<label for="rich-markdown-exchange-mathml">MathML</label>'
         '<textarea class="ui-input" id="rich-markdown-exchange-mathml" spellcheck="false" autocomplete="off" placeholder="注釈付き MathML を入力"></textarea>'
-        + ui.button("LaTeX → MathML", id="rich-markdown-exchange-forward")
-        + ui.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
+        + psw_forms.button("LaTeX → MathML", id="rich-markdown-exchange-forward")
+        + psw_forms.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
         + '<p role="status" id="rich-markdown-exchange-status"></p></details>'
     ) if "latex" in build_time else ""
     from pswlib.element_appearance import (
@@ -2640,7 +2644,7 @@ def panel(ui):
         reset_all=False,
     )
     inspector = studio_inspector_html(scope="rich-markdown-inspector", appearance_html=(
-        appearance + ui.button("文書ブロックを追加", id="rich-markdown-appearance-add")
+        appearance + psw_forms.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
     library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
@@ -2648,7 +2652,7 @@ def panel(ui):
     layout = app_layout(manuscript, TOOL, "page", "workspace")
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     editor = (
-        f'<details data-ui-design-region="editor" data-ui-design-live><summary{ui.design_label_attrs("✍️ Markdown 原稿を編集")}>✍️ Markdown 原稿を編集</summary>'
+        f'<details data-ui-design-region="editor" data-ui-design-live><summary{psw_theme.design_label_attrs("✍️ Markdown 原稿を編集")}>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details>'
@@ -2665,7 +2669,7 @@ def panel(ui):
         '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
-        + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
+        + psw_forms.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
     )
@@ -3077,6 +3081,7 @@ def app_layout(text, tool, *groups):
 def app_designs(ui, text, tool, scope=None):
     """🎨 An app's ``design[n]{id,label,labels,<length>…}`` rows as PySaiyanWeBoo's whole preset: the first row is the default, a length's
     column is its ``--ui-`` variable, and the regions follow ``layout`` (its workspace, 📽️ its deck) unless a row's ``regions`` orders them."""
+    from pswlib import theme as psw_theme
     data = app_data(text, tool)
     rows, layout = data.get("design"), data.get("layout")
     if isinstance(layout, dict):
@@ -3084,16 +3089,18 @@ def app_designs(ui, text, tool, scope=None):
     if not isinstance(layout, list) or not isinstance(rows, list) or not rows or not all(isinstance(row, dict) and "id" in row for row in rows):
         raise ValueError(f"🎨 app: {tool} carries layout and design[n]{{id,label,labels,…}}")
     own = ("id", "label", "labels", "regions")
-    return {"schema": ui.DESIGN_PRESETS_SCHEMA, "scope": scope or tool, "default": rows[0]["id"], "presets": [
+    return {"schema": psw_theme.DESIGN_PRESETS_SCHEMA, "scope": scope or tool, "default": rows[0]["id"], "presets": [
         {**{key: row.get(key) for key in own[:3]}, "regions": str(row.get("regions") or "").split() or list(layout),
          "vars": {"--ui-" + key: value for key, value in row.items() if key not in own}} for row in rows]}
 
 
 def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
     """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
+    from pswlib import parts as psw_parts
+    from pswlib import theme as psw_theme
     vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
     spec = app_designs(ui, manuscript, tool)
-    design = ui.validate_design_presets(spec, **vocabulary)
+    design = psw_theme.validate_design_presets(spec, **vocabulary)
     if design["scope"] != tool or next(p for p in design["presets"] if p["id"] == design["default"])["regions"] != layout:
         raise ValueError(f"{tool} default design must preserve the authored layout")
     key = key or tool + "-design"
@@ -3101,11 +3108,11 @@ def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画�
     return {
         "data": design, "key": key,
         "root": f' data-ui-design-scope="{tool}" data-ui-design="{design["default"]}"',
-        "chooser": '<div data-ui-design-local>' + ui.draft_select(choices, key=key, id=key+"-choice",
+        "chooser": '<div data-ui-design-local>' + psw_parts.draft_select(choices, key=key, id=key+"-choice",
                          label=label, selected=design["default"]) + '</div>',
         "settings": [{"label": label, "key": key,
                       "options": [{"value": value, "label": text} for value, text in choices]}],
-        "css": ui.design_presets_css(spec, **vocabulary),
+        "css": psw_theme.design_presets_css(spec, **vocabulary),
     }
 
 
@@ -3404,7 +3411,8 @@ def library_picker(ui, options, *, id, selected=None, library=None):
     Choices that are elements of the page (``data-library-of`` its id, ``data-library-case`` the value) are switched by
     ``LIBRARY_PICKER_JS``, one shown at a time; a page that opens a choice its own way listens to the pull-down's change.
     ``library`` is the app fence's ``library[n]{case,note}`` (``library_marked``): its first row is the one opened."""
-    picker = '<p class="library-picker">' + ui.select(tuple(options), id=id, label="📚 ライブラリから選択", selected=selected) + "</p>"
+    from pswlib import forms as psw_forms
+    picker = '<p class="library-picker">' + psw_forms.select(tuple(options), id=id, label="📚 ライブラリから選択", selected=selected) + "</p>"
     return library_marked(picker, library, id=id) if library is not None else picker
 
 
@@ -3498,13 +3506,14 @@ ESTIMATE_TRANSITION_CSS = (
 
 
 def estimate_transition_html(source, ui):
+    from pswlib import parts as psw_parts
     fragment = render_fragment(source, build_time={}, ffss_all_axes=True)
     figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
     tables = re.compile(r'<table\b[^>]*>.*?</table>', re.S)
     fragment, chart_regions = figures.subn(
-        lambda match: ui.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
+        lambda match: psw_parts.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
     fragment, table_regions = tables.subn(
-        lambda match: ui.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
+        lambda match: psw_parts.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
     if chart_regions != 1 or table_regions != 1:
         raise ValueError("expected a single observed figure row and data table")
     return '<section data-estimate-transition>' + fragment + '</section>'
