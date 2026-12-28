@@ -3405,11 +3405,12 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam.hold(1200)
     page.goto("/tools/#chat")
     words = page.locator('.tool-manuscript[data-manuscript="docs/site.md#chat"]')
-    expect(words).to_have_count(2)
-    expect(words.nth(0)).to_have_attribute("data-at", "top")
-    expect(words.nth(1)).to_have_attribute("data-at", "bottom")
-    expect(words.nth(1)).to_contain_text("💬 横断チャットのコマンド")
-    words.nth(1).scroll_into_view_if_needed()
+    expect(words).to_have_count(1)                                      # no prose below its app: no empty section there
+    expect(words).to_have_attribute("data-at", "top")
+    expect(words).to_contain_text("質問を送ると")
+    row = page.locator("#chat .ui-steps.ui-shelf-row:visible").first     # ↔️ the examples go sideways, not down
+    assert row.evaluate("(row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).display === 'flex'")
+    words.scroll_into_view_if_needed()
     cam.hold(1200)
     from tools import rich_markdown as rich
     page.goto("/tools/#better-than-word")

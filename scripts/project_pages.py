@@ -1667,7 +1667,9 @@ def _raw(repository: str, commit: str, path: str) -> bytes | None:
 # what it knows of the other repositories is recorded at deploy time (media/chat/, not kept in git) ──
 CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
-CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
+CHAT_CSS = ('.ui-step [data-chat-say]{margin-top:8px}'
+            '.ui-steps.ui-shelf-row{display:flex;align-items:flex-start}.ui-steps.ui-shelf-row>.ui-step{flex:0 0 min(92%,400px);scroll-snap-align:start}'
+            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
@@ -2236,6 +2238,8 @@ def chat_document(ui) -> str:
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
+    # ↔️ a book's examples stand in one sideways strip (PSWB's ``ui-shelf-row``, a labelled tab stop) instead of a tall column
+    page = page.replace('<div class="ui-steps" ', f'<div class="ui-steps ui-shelf-row" role="group" tabindex="0" aria-label="{said("page_index")}（↔️ 横に送れます）" ')
     return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
 
 
