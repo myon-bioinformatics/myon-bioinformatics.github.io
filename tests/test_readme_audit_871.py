@@ -1,4 +1,4 @@
-"""🧾 #871: README の表と workflow 一覧が、いまの原稿と workflow に合っている。"""
+"""🧾 #871: README の表・workflow 一覧・services.json が、いまの原稿と公開先に合っている。"""
 import json
 from pathlib import Path
 
