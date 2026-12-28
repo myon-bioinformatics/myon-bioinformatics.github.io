@@ -1,0 +1,23 @@
+name: diag (throwaway)
+on:
+  push:
+    branches: [claude/diag-chrome161]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.15"
+          enable-cache: false
+      - run: uv sync -q --locked --all-groups && uv run python -m playwright install --with-deps chromium > /dev/null
+      - run: |
+          uv run python scripts/project_pages.py --stage /tmp/after > /dev/null 2>&1
+          (cd /tmp/after && python3 -m http.server 8943 > /dev/null 2>&1 &)
+          sleep 1; uv run python diag.py
