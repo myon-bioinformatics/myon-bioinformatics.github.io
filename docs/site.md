@@ -9714,7 +9714,7 @@ frame:
 
 #### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
 
-見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`details`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
+見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`accordion`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
 
 ```toon
 blocks[1]:
@@ -9773,13 +9773,14 @@ blocks[1]:
           - type: revision
             old: 12本
             new: 18本
-      - title: details
+      - title: accordion
         blocks[1]:
-          - type: details
-            summary: くわしく見る
-            blocks[1]:
-              - type: text
-                text: 折りたたみの中にも部品を置けます。
+          - type: accordion
+            items[1]:
+              - text: くわしく見る
+                blocks[1]:
+                  - type: text
+                    text: 折りたたみの中にも部品を置けます。
       - title: card
         blocks[1]:
           - type: card
@@ -11416,7 +11417,6 @@ panel:
 | `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
 | `image` | `src`・`alt` | `width`、`height`（どちらも px） |
 | `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
-| `details` | `summary`・`blocks` | `open`、`look` |
 | `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
 | `section` | `title` | `blocks`、`look` |
 | `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて、つながった `segments` かプルダウンの `select`）、`id` |
