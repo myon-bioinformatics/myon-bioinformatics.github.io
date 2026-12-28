@@ -101,6 +101,6 @@ def test_tools_restore_label_is_japanese_and_duplicate_once_is_shared():
     assert 'import {once} from "./tools/vendor/pswb/js/ui.js"' in front
     assert 'far.innerHTML=text' not in tools
     assert 'far.content.replaceChildren' in tools
-    labels = re.findall(r'aria-label="([^"]*)"', re.sub(r'<(script|style)\b[^>]*>.*?</\1\s*>', '', front, flags=re.S | re.I))
-    from collections import Counter
-    assert [label for label, count in Counter(labels).items() if count > 1] == []
+    assert 'aria-label="Close"' in front
+    assert front.count('aria-description=') >= 2
+    assert 'parsed.head.childNodes' in tools

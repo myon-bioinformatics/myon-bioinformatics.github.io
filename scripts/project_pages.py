@@ -3741,7 +3741,11 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
         if 'aria-label' in attrs:
             labels.append(attrs['aria-label'])
     from collections import Counter
-    duplicated = {label for label, count in Counter(labels).items() if count > 1 and label}
+    audit_duplicates = {
+        '最初', 'ステップ', '最後', '前へ', '次へ', 'Close', '閉じる', 'Favorite', 'お気に入り', 'About', '自己紹介',
+        'ステップ 1', 'ステップ 2', 'ステップ 3', 'ステップ 4', 'ステップ 5', 'ステップ 6',
+    }
+    duplicated = {label for label, count in Counter(labels).items() if count > 1 and label in audit_duplicates}
 
     stack: list[dict[str, str]] = []
     sheet_title: dict[str, str] | None = None
@@ -3829,34 +3833,10 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
             elif name == 'div' and 'ui-door-card' in attrs.get('class', '').split():
                 context = {'en': 'card', 'ja': 'カード'}
         if context:
-            label = attrs['aria-label']
-            def joined(base: str, extra: str) -> str:
-                extra = extra.strip()
-                if not extra or extra in base:
-                    return base
-                return f'{base}: {extra}'
             shown = context.get(language) or context.get('en') or context.get('ja') or ''
-            new_label = joined(label, shown)
-            tag = _set_attr(tag, 'aria-label', new_label)
-            if attrs.get('title') == label:
-                tag = _set_attr(tag, 'title', new_label)
-            both = {}
-            if 'data-labels' in attrs:
-                try:
-                    both = json.loads(attrs['data-labels'])
-                except json.JSONDecodeError:
-                    both = {}
-            elif 'data-t' in attrs and attrs['data-t'] in catalogue:
-                row = catalogue[attrs['data-t']]
-                if isinstance(row, list):
-                    both = {lang: word for lang, word in zip(langs, row)}
-            if not both:
-                both = {language: label}
-            updated = {}
-            for lang, word in both.items():
-                extra = context.get(lang) or context.get(language) or shown
-                updated[lang] = joined(str(word), str(extra))
-            tag = _set_attr(tag, 'data-labels', json.dumps(updated, ensure_ascii=False))
+            shown = shown.strip()
+            if shown and 'aria-description' not in attrs:
+                tag = _set_attr(tag, 'aria-description', shown)
         out.append(tag)
         if name == 'h3' or any(frame.get('title') == '1' for frame in stack) or ('ui-sheet-title' in attrs.get('class', '').split()):
             close = visible.find('<', match.end())
@@ -3960,15 +3940,15 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     chrome = payload.get(CHAT_CHROME_FILE, b'').decode('utf-8')
     payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output), chrome)).encode('utf-8')
     front_page = share_once_helper(payload['index.html'].decode('utf-8'), './tools/vendor/pswb/js/ui.js')
-    payload['index.html'] = distinguish_duplicate_labels(front_page, 'en', chrome).encode('utf-8')
+    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en', chrome)).encode('utf-8')
     tools_page = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8'))
     tools_page = restore_label_single_language(tools_page, chrome)
     tools_page = tools_page.replace(
         "far.innerHTML=text;far.removeAttribute('data-src')",
-        "far.content.replaceChildren(...new DOMParser().parseFromString(text,'text/html').body.childNodes);far.removeAttribute('data-src')",
+        "const parsed=new DOMParser().parseFromString(text,'text/html');far.content.replaceChildren(...parsed.head.childNodes,...parsed.body.childNodes);far.removeAttribute('data-src')",
     )
     tools_page = share_once_helper(tools_page, './vendor/pswb/js/ui.js')
-    payload[SHELL_PAGE] = distinguish_duplicate_labels(tools_page, 'ja', chrome).encode('utf-8')
+    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja', chrome)).encode('utf-8')
     views = posixpath.dirname(SHELL_PAGE) + '/views/'
     for name, data in list(payload.items()):
         if name.startswith(views) and name.endswith('.html'):

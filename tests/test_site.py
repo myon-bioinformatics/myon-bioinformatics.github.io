@@ -292,9 +292,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # every rule of every figure's <style> is still in the view's.
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
     # 🖍️ The document marks the units in what a renderer drew (Markdown's mark_units_in_html), so the drawing is compared without the marks.
-    bare = lambda text: re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
+    bare = lambda text: re.sub(r' aria-description="[^"]*"', '', re.sub(r'\b(ui-(?:tabs|dialog|progress|fold|filter|switch|menu)-[0-9a-f]{8})-better-than-word\b', r'\1',
                                re.sub(r'<(span class="md-unit"|tspan font-weight="bold")>(.*?)</(?:span|tspan)>', r'\2',
-                                      re.sub(r'<style>.*?</style>', '', text, flags=re.S)))
+                                      re.sub(r'<style>.*?</style>', '', text, flags=re.S))))
     kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     # 🧺 #853: a sheet most views repeat (ascii_artist's ui-mock, the manuscript panel's) is the screen's, said once for all of them
     screen = re.sub(r'<template\b.*?</template>', '', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'), flags=re.S)
@@ -2669,8 +2669,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
         foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
-                         r'aria-label="自己紹介">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
-                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介">(.*?)</div></(?:div|footer)>', page)
+                         r'aria-label="自己紹介"(?: aria-description="[^"]*")?>🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介"(?: aria-description="[^"]*")?>(.*?)</div></(?:div|footer)>', page)
         assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name
