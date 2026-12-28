@@ -873,7 +873,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
     # 🧭 the bar stays at the top and leads to a heading that shows below it; 🔎 the finder closes on the figure chosen
     bar = article.locator('.ui-navbar[data-ui-look="sticky sections"]')
-    article.locator(".ui-nav-all > input").uncheck()
+    article.locator(".ui-nav-every").uncheck()
     shown = article.locator(".ui-nav-section[open] > :is(h2, h3)").first
     clear = "([bar, name]) => { const top = document.getElementById(name).getBoundingClientRect().top; return top >= bar.getBoundingClientRect().bottom && top < innerHeight / 2; }"
     links = bar.locator("a")
@@ -3671,7 +3671,7 @@ MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙�
 
 def every_section(article):
     """📖 The handbook shows one section at a time: 全部開く shows them all, as a reader of the whole does."""
-    article.locator(".ui-nav-all > input").check()
+    article.locator(".ui-nav-every").check()
     return article
 
 
