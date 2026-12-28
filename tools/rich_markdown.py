@@ -139,6 +139,7 @@ CSS = """
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
+:is(#rich-markdown-status,#rich-markdown-appearance-note){overflow-wrap:anywhere}
 #rich-markdown-document>.markdown-page{min-width:0;padding:1rem;border:1px solid var(--ui-border);margin-bottom:1rem}
 #rich-markdown-document>.markdown-page::before{content:attr(aria-label);display:block;font-size:.85rem;font-weight:600}
 """
@@ -168,7 +169,6 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   ".manuscript-panel .ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
-                  ".tool-manuscript-fold>summary{cursor:pointer}"
                   "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}")
 
 # Shared styles remain with their drawing providers; this is only page layout.
@@ -2103,9 +2103,9 @@ def pdf_geometry_case(data):
     w, h = sizes[0]["width"]/100, sizes[0]["height"]/100
     toon = _toon().dump_toon(data)
     title = data["label"] + f'・全{len(pages)}頁の枠線'
-    note = "学習用・提出用ではない。原本は[東京都教育委員会の様式](" + data["href"] + ")。この様式は東京都版の複製で、他県では書式が異なります。"
+    note = "学習用の見本で、提出には使えません。もとは[東京都教育委員会の様式](" + data["href"] + ")。この様式は東京都版の複製で、他県では書式が異なります。"
     if text_rows:
-        note += " 第1頁の横書き印刷文字は原本の文字レイヤー由来（代替フォントあり）。回転文字・第2頁の文字は未収録です。"
+        note += " 第1頁の横書きの文字は、もとの PDF から読み取りました（別のフォントで代用）。回転した文字と第2頁の文字は入っていません。"
     else:
         note += " 文字なし。"
     if data["id"] == "geometry":
@@ -2174,8 +2174,9 @@ def document_field_form(fields, *, scope, state, geometry=False):
         for row in fields)
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>値だけを入力。未入力の欄はPDFで空欄になります。値は端末内のみで、自動保存しません。</p>' if geometry else
-         '<p>変数名とローカル概念IDの対応を示します。必須欄を記入し、💾 から改ページHTMLまたは PDF（印刷）を選びます。値は原稿や履歴に自動保存されません。</p>')
+        + ('<p>未入力の欄は、印刷では空欄です。値はこの端末内だけで使い、自動保存しません。</p>' if geometry else
+         '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
+         + ('' if scope.startswith('pdf-studio') else '欄の下の小さい英字は、原稿の中での名前です。') + '</p>')
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
@@ -2434,10 +2435,6 @@ def pdf_panel(ui):
         library_picker(ui, [("library", "文書事例集・記入フォーム"), *((item["id"], item["label"]) for item in geometries)],
                          id="pdf-studio-case", library=library_rows)
         + '<div class="ui-studio-row">' + design["chooser"] + '</div>'
-        + '<details class="ui-studio-details"><summary>技術詳細</summary>'
-        '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
-        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。各様式は原本の全頁を順番に表示します。黒い矩形・直線と、対応する白塗り・ベジェ曲線のオーバーレイを表示します。各様式の第1頁では抽出した横書き文字を表示します。回転文字・第2頁の文字・画像・未対応図形は省略します。記入例の頁も文字は出しません。公式様式の複製・提出用ではありません。</p>'
-        '</details>'
     )
     # Match the same authored first choice used by library_picker, even before the view script runs.
     initial_geometry = next((item for item in geometries if item["id"] == library_rows[0]["case"]), None)
@@ -2445,7 +2442,7 @@ def pdf_panel(ui):
     geometry_hidden = "" if initial_geometry else " hidden"
     form = (
         document_field_form(fields, scope="pdf-studio", state="open" + library_hidden)
-        + f'<div id="pdf-studio-mode"{geometry_hidden}><p>枠線のみ／枠＋様式はPDF・HTMLの表示を切り替えます。未入力の値は印刷しません。作業用のTOON・Markdownには記入値が残ります。</p>'
+        + f'<div id="pdf-studio-mode"{geometry_hidden}><p>PDF・HTML に出すものを選びます。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残ります。</p>'
         + '<div role="radiogroup" aria-label="表示">'
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
@@ -2454,13 +2451,13 @@ def pdf_panel(ui):
                   + document_field_form(item["fields"], scope="pdf-studio-value-"+item["id"], state="open", geometry=True)
                   + '</div>' for item in geometries if item["fields"])
         + f'<details id="pdf-studio-text"{geometry_hidden}><summary{psw_theme.design_label_attrs("📝 項目名の修正（任意）")}>📝 項目名の修正（任意）</summary>'
-        '<p>原本の項目名は既定で固定です。読み取り結果を修正する場合だけロックを解除できます。代替フォントのため正確さや正式な提出を保証しません。</p>'
+        '<p>読み取った文字を直すときだけ、ロックを外します。別のフォントで代用しているので、提出には使えません。</p>'
         + psw_forms.switch_html("項目名のロックを解除", id="pdf-studio-text-unlock", checked=False)
         + psw_forms.select(tuple((row["id"], row["id"] + " " + row["text"][:24]) for row in geometry["texts"]),
                     id="pdf-studio-text-choice", label="修正する文字")
         + '<label for="pdf-studio-text-value">文字</label><input id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private placeholder="文字を修正">'
         '<button type="button" class="ui-button" data-pdf-text-reset>元の文字に戻す</button>'
-        '<p>編集は端末内のみで、💾のTOON・Markdownに保存できます。同じ様式のTOONは📂で読み直せます。表示オフは印刷にも反映します。</p></details>'
+        '<p>直した文字はこの端末内だけで使います。💾 の「座標・文字TOON」に保存すると、📂 で続きから直せます。</p></details>'
         '<input class="ui-input" type="file" id="pdf-studio-text-file" data-chrome-io="座標・文字TOON（修正を開く）" aria-label="座標・文字TOONを開く" accept=".toon">'
     )
     preview_region = (
@@ -2469,10 +2466,10 @@ def pdf_panel(ui):
         '<div class="ui-studio-output" data-ui-studio-output><iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe></div>'
     )
     original = (
-        '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
-        '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本" autocomplete="off" placeholder="Markdown＋TOON 原本">'
+        '<details><summary>⋯ 原稿（Markdown＋TOON）</summary>'
+        '<textarea id="pdf-studio-source" class="ui-input" readonly aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" autocomplete="off" placeholder="Markdown＋TOON の原稿">'
         + html.escape(initial_geometry["source"] if initial_geometry else source) + '</textarea>'
-        f'<p id="pdf-studio-edit-library"{library_hidden}><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
+        f'<p id="pdf-studio-edit-library"{library_hidden}><a href="#better-than-word?edit=document-library">📝 文書生成工房で原稿を直す</a></p></details>'
     )
     # Both form and preview remain fixed; CSS alone changes the PC layout, preserving input focus/IME and the iframe.
     workspace = '<div id="pdf-studio-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {
@@ -2481,7 +2478,6 @@ def pdf_panel(ui):
     }) + '</div>'
     body = (
         f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
-        '<p class="ui-studio-lead">様式を選び、記入してプレビューする。</p>'
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
@@ -2499,8 +2495,8 @@ def pdf_panel(ui):
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
-                              ".ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
-                              ".ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}"
+                              ".ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
+                              ".ui-studio-output{min-width:0}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
@@ -2577,16 +2573,16 @@ def panel(ui):
     library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
         lambda page: render_fragment(page, build_time=build_time, drawn=drawn)) if fields else "")
     providers = md.markdown_to_html(
-        '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
+        '<details markdown="1">\n<summary>使っている部品</summary>\n\n'
         + md.bullet_list(
             md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + responsibility
             for name, responsibility in (
-                ("markdown", "本文・表・見出し・補足の構成、Word などへ渡すブロック"),
-                ("ascii_artist", "状態の一覧"),
-                ("DRAgoWing", "関係図・余白・ラベル"),
-                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）をビルド時・編集時に呼ぶ"),) if build_time else ()),
-                ("Ironmate", "Word・PowerPoint・Excel の書き出しと Word の読み込み"),
-                ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
+                ("markdown", "本文・表・見出し"),
+                ("ascii_artist", "文字で組む図"),
+                ("DRAgoWing", "グラフ・関係図"),
+                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）"),) if build_time else ()),
+                ("Ironmate", "Word・PowerPoint・Excel の保存と Word の読み込み"),
+                ("PySaiyanWeBoo", "画面の部品と操作"),
             )
         ) + '\n</details>\n',
         raw_html=True,
@@ -2646,6 +2642,10 @@ def panel(ui):
         font_options=(("Meiryo", "メイリオ"), ("Yu Gothic", "游ゴシック"), ("Yu Mincho", "游明朝"), ("monospace", "等幅")),
         reset_all=False,
     )
+    # 🎛️ PySaiyanWeBoo's row leaves its select, number and button to the host: give them the screen's own look
+    for bare, shared in (('<select ', '<select class="ui-input" '), ('type="number" ', 'class="ui-input" type="number" '),
+                         ('class="ctrl-btn"', 'class="ui-button ctrl-btn"')):
+        appearance = appearance.replace(bare, shared)
     inspector = studio_inspector_html(scope="rich-markdown-inspector", appearance_html=(
         appearance + psw_forms.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
@@ -2673,8 +2673,7 @@ def panel(ui):
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + psw_forms.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
-        + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
-        '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
+        + '<p>見出し・段落・表・リンクを変換します。見た目（CSS）は引き継ぎません。</p></details>'
     )
     workspace = '<div id="rich-markdown-workspace" data-ui-design-workspace>' + region_html(layout["workspace"], {
         "editor": editor, "preview": preview_region,
@@ -2688,7 +2687,7 @@ def panel(ui):
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
-    page = psw_page.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
+    page = psw_page.render_document(title="📝 文書生成工房", theme="github-like", trusted_html=body,
                               css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = psw_page.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
@@ -3572,9 +3571,7 @@ def around_app(ui, page, source, tool):
                 fragment = simulation_library_html(source) + fragment
             page = psw_page.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}'
-                                              + (f'<details class="tool-manuscript-fold"><summary>説明と規定</summary><article>{fragment}</article></details>'
-                                                 if tool == 'pdf-studio' and where == 'top' else f'<article>{fragment}</article>')
-                                              + '</section>',
+                                              f'<article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
                                              + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)

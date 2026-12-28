@@ -200,20 +200,20 @@ The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `te
 ```toon
 tools[23]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
-  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
-  pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
+  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
+  pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
-  unit-studio,"",📐 単位付き算出工房,単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。,"Exact arithmetic with units, dimension checks, and the units SSIS and FFSS use.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
-  model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original.",MAKIMONO PySaiyanWeBoo
-  maps,"",📍 地図・座標生成工房,2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。,"Draw a north-up reference line between two coordinates with bearings and optional known landmarks.",PySaiyanWeBoo
+  unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
+  model-studio,"",🧊 3D工房,頂点と三角形の面で立体を作り、回転・拡大して確かめる。TOON・JSON を開き、TOON で保存。,"Build a solid from vertices and triangles, rotate and zoom it; open TOON or JSON, save as TOON.",MAKIMONO PySaiyanWeBoo
+  maps,"",📍 地図・座標生成工房,2地点の直線距離と方角を、北が上の見取図で確かめる。近くの駅も目印に出る。,"See the straight-line distance and bearing between two places on a north-up sketch, with nearby stations.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
   simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末内だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
+  molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
@@ -221,7 +221,7 @@ tools[23]{id,in,title,text,text_en,from}:
   stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
-  honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
+  honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
@@ -335,7 +335,7 @@ hints[4]{target,title,text}:
 
 # 📝 文書生成工房
 
-画面の領域の並びはこのページの `app:` の TOON で指定し、既存の編集・プレビュー・ライブラリの操作をそのまま配置します。最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。右側の共通ドック「📚 ライブラリ」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
+Markdown＋TOON で文章・表・図を書き、Word や HTML などに保存できます。はじめは 📗 書き方の手引きが開き、✍️ を押すと原稿を直せます。
 
 ```toon
 app: better-than-word
@@ -362,17 +362,19 @@ design[3]{id,label,labels,document-gap,document-preview}:
 
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準・仕上がり優先・カード操作を切り替えられます。仕上がり優先ではPCのプレビュー幅が広くなり、カード操作では入力と表示設定・変換を見出し付きのまとまりにして、PCでの編集幅を広くします。同じ原稿・操作・保存形式です。
+✍️ を開くと、直した結果がすぐ仕上がりに出ます。PC では右、スマホでは下に並びます。
 
-| 操作 | 場所 | できること |
-| --- | --- | --- |
-| 🔍 | 原稿の上 | 仕上がり・改ページプレビュー・中間データ（ブロック・HTML・見出しとリンク・Base64）を切り替える |
-| 📚 ライブラリから選択 | 上部 | 書き方の手引き・事例集・解説ノートを開く |
-| 📂 | サイド | Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
-| 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す。文書ライブラリの値入力から改ページHTML、PDF（印刷）を作成する |
-| 📋 | サイド | 原稿や中間データをコピー |
+| 操作 | できること |
+| --- | --- |
+| 📚 ライブラリから選択 | 書き方の手引き・事例集・解説ノートを開く |
+| 📂 | Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
+| 💾 | 📂 と同じ形式のほか、PowerPoint・Excel・PDF（印刷）に書き出す |
+| 📋 | 原稿や中間データをコピーする |
+| ⋯ 表示設定・中間データ | 文書の下にある。文書ブロックの色・書体・大きさを変え、🔍 で改ページプレビューや中間データ（ブロック・HTML・見出しとリンク・Base64）に切り替える |
+| HTML → Markdown | 文書の下にある。貼った HTML の見出し・本文・表・リンクを Markdown にする |
+| ⚙️ 画面デザイン | 標準・仕上がり優先（PC で仕上がりを広く）・カード操作（PC で編集欄を広く）を選ぶ。原稿は変わらない |
 
-HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末内で描き、どこにも送りません。
+Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末内だけで扱い、どこにも送りません。
 
 ### HTMLをページに分けて保存する
 
@@ -390,7 +392,7 @@ blocks[1]:
 
 ### 画像とスライドを原稿に入れる
 
-次の原稿を貼り、🔍 で「改ページプレビュー」を選ぶと、1ページ目に画像、2ページ目にスライドが2枚並びます。仕上がりで水平線になる `---` が、保存するHTMLと同じ位置でページを区切ります。コード内の `---` は区切りません。サイトや工房の説明にも、同じ `scene` と `slides` のブロックを置くと、公開時に図が入ります。
+次の原稿を貼り、🔍 で「改ページプレビュー」を選ぶと、1ページ目に画像、2ページ目にスライドが2枚並びます。コードの中の `---` は、ページを区切りません。
 
 ````markdown
 ```toon
@@ -416,16 +418,19 @@ slides[2]:
 ```
 ````
 
-画像・スライド工房と同じレイヤーを使います。背景は既定で白です。PNGを入れる場合は `kind` を `image` にし、文字用の3列を `src` に替え、`"data:image/png;base64,…"` を指定します。外部画像は読み込みません。
-
-`slides[n]` は同じ寸法で1〜20枚です。`scene` と `slides` には、原稿の読込上限（UTF-8で16 MiB）まで、PNGを含む大きなブロックを使えます。その他のTOONは1ブロック65,536バイトまでです。警告の下に残ったブロックを原稿側で直すと、再び描かれます。再編集するにはMarkdownまたはBase64（復号後16 MiBまで）、表示用には改ページHTMLを保存してください。
+- 背景は白です。外部の画像は読み込みません。
+- PNG を入れるときは `kind` を `image` にし、文字用の3列を `src` に替えて `"data:image/png;base64,…"` を書きます。
+- `slides[n]` は同じ寸法で1〜20枚です。
+- `scene` と `slides` は原稿全体の上限（16 MiB）まで、ほかの TOON は1ブロック 65,536 バイトまでです。
+- ⚠️ が出たブロックは、原稿を直すと描き直されます。
+- あとで直すなら Markdown か Base64、見せるだけなら改ページ HTML で保存します。
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#rich-markdown-workspace",原稿,✍️ を開いて Markdown＋TOON を直すと、仕上がりも変わります。閉じると仕上がりを広く表示します。
-  "#rich-markdown-layer",🔍 プレビュー・中間データ,改ページプレビューでHTMLの区切りを確認できます。ブロック・HTML・見出しとリンク・Base64 も見られます。
+  "#rich-markdown-workspace",原稿,✍️ を開いて原稿を直すと、仕上がりも変わります。閉じると仕上がりが広がります。
+  "#rich-markdown-layer",🔍 プレビュー・中間データ,改ページプレビューで、ページの区切りを確かめます。ブロックや HTML も見られます。
   "#rich-markdown-preview",仕上がり,描けた形です。💾 で Markdown・Word・HTML などに保存できます。
 ```
 
@@ -433,7 +438,7 @@ hints[3]{target,title,text}:
 
 # 📗 書き方の手引き
 
-このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。共通ドック右側の 📚 ライブラリで 📗 を選べば、このまま書き換えて 💾 で保存できます。
+文章は Markdown、表・図・カードは `toon` フェンスで書きます。このサイトのページも、この手引きも、同じ書き方の原稿からできています。「✍️ Markdown 原稿を編集」を開くと、書き換えて試し、💾 で保存できます。
 
 ```toon
 blocks[1]:
@@ -454,13 +459,13 @@ blocks[1]:
 
 ## 🧩 図・表・数式の書き方
 
-`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。キーを書かず、式を1行だけ置いた `toon` フェンスは数式になります。📝 Better than Word では最初に出来上がりが表示されます。「✍️ Markdown 原稿を編集」で原稿を開くと、仕上がりと見比べて直せます。🔍 中間データでブロックや HTML も見られます。
+`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。キーを書かず、式を1行だけ置いた `toon` フェンスは数式になります。📝 文書生成工房では最初に出来上がりが表示されます。「✍️ Markdown 原稿を編集」で原稿を開くと、仕上がりと見比べて直せます。🔍 中間データでブロックや HTML も見られます。
 
 ### Markdown と TOON で書く
 
 文章は Markdown、図と数式の構造は TOON で指定できます。以下は同じ既存の描画部品を使う模式例です。配列の `[n]` は要素数、表形式のヘッダーは列名です。HTML・SVG・MathML は専門部品が生成します。
 
-画像を1枚置くには `scene` を使います。位置・大きさ・文字の大きさの数字は px です。下の見本は `text` 列を直すと見出しと日付が変わります。サイトの本文にも工房の説明にも同じブロックを貼れます。複数枚を順に見せる `slides` の原稿は 📝 Better than Word の ❓ にあります。
+画像を1枚置くには `scene` を使います。位置・大きさ・文字の大きさの数字は px です。下の見本は `text` 列を直すと見出しと日付が変わります。サイトの本文にも工房の説明にも同じブロックを貼れます。複数枚を順に見せる `slides` の原稿は 📝 文書生成工房の ❓ にあります。
 
 ```toon
 scene:
@@ -642,7 +647,7 @@ diagram:
 | `"…"` | 並びや表の中で `,` を含む文字、前後の空白、数字や `true` を文字として書くとき | `- [2]: 閲覧,"1,240"` |
 | `null`・`true`・`false` | 値なし・真偽 | `x[3]: 0,null,2` |
 
-`[n]` と実際の件数が合わないブロックは描かれず、📝 Better than Word では仕上がりに ⚠️ と、ブロックの何行目が違うかを出します。`card-board` のように `-` を含むキーはそのまま書けます。1ブロックは 65,536 バイトまで（`scene`・`slides` は原稿全体で 16 MiB まで）です。
+`[n]` と実際の件数が合わないブロックは描かれず、📝 文書生成工房では仕上がりに ⚠️ と、ブロックの何行目が違うかを出します。`card-board` のように `-` を含むキーはそのまま書けます。1ブロックは 65,536 バイトまで（`scene`・`slides` は原稿全体で 16 MiB まで）です。
 
 ### 手順と状態を並べる
 
@@ -1314,7 +1319,7 @@ terminal:
 
 ```toon
 tree:
-  title: Better than Word の道具
+  title: 文書生成工房の道具
   layout: branches
   nodes[3]:
     - label: 書く
@@ -7831,7 +7836,7 @@ stacked-bar:
 
 #### `gif-series`：系列が線を引いていく GIF
 
-📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`width`・`height` は画像の大きさ（px）、`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印（`series`・`point` は 0 から数えた番号、`style` は `ring`・`box`）を付けます。
+📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 文書生成工房に貼ると描けます）。`width`・`height` は画像の大きさ（px）、`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印（`series`・`point` は 0 から数えた番号、`style` は `ring`・`box`）を付けます。
 
 ::::details 見本と書き方（5）
 :::samples 見本（5）
@@ -9053,7 +9058,7 @@ caption:
 
 #### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
 
-`id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 Better than Word の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
+`id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 文書生成工房の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。ここには原稿だけ載せます（📝 文書生成工房に貼ると描けます）。
 
 ::::details 見本と書き方（6）
 :::samples 見本（6）
@@ -9080,7 +9085,7 @@ document-block:
   text: 見た目を何も付けない文章のかたまりです。
 ```
 ---
-`appearance` は変えたい項目だけ書けます。`color` は `#RRGGBB`、`italic: true` は斜体です。`label` は読み上げ用の名前で、📝 Better than Word で選ぶときの名前にもなります。
+`appearance` は変えたい項目だけ書けます。`color` は `#RRGGBB`、`italic: true` は斜体です。`label` は読み上げ用の名前で、📝 文書生成工房で選ぶときの名前にもなります。
 
 ```toon
 document-block:
@@ -9413,7 +9418,7 @@ math: "v = v_0 + a t"
 
 #### `preview`：複数の画面を切り替えて見せるプレビュー
 
-サイトでは別のページの同じ部品と名札が重なるので、ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
+サイトでは別のページの同じ部品と名札が重なるので、ここには原稿だけ載せます（📝 文書生成工房に貼ると描けます）。
 
 ::::details 見本と書き方（7）
 :::samples 見本（7）
@@ -9709,7 +9714,7 @@ frame:
 
 #### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
 
-見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`details`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
+見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`accordion`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
 
 ```toon
 blocks[1]:
@@ -9768,13 +9773,14 @@ blocks[1]:
           - type: revision
             old: 12本
             new: 18本
-      - title: details
+      - title: accordion
         blocks[1]:
-          - type: details
-            summary: くわしく見る
-            blocks[1]:
-              - type: text
-                text: 折りたたみの中にも部品を置けます。
+          - type: accordion
+            items[1]:
+              - text: くわしく見る
+                blocks[1]:
+                  - type: text
+                    text: 折りたたみの中にも部品を置けます。
       - title: card
         blocks[1]:
           - type: card
@@ -10199,7 +10205,7 @@ blocks[1]:
         blocks[7]:
           - type: breadcrumb
             items[2]{label,href}:
-              📝 Better than Word,"#better-than-word"
+              📝 文書生成工房,"#better-than-word"
               📗 書き方の手引き,""
           - type: nav
             label: 部品の一覧の中
@@ -10318,7 +10324,7 @@ blocks[1]:
   - type: gallery
     label: 工房
     items[6]{art,title,note,href}:
-      📝,Better than Word,文章と図,"#better-than-word"
+      📝,文書生成工房,文章と図,"#better-than-word"
       📄,PDF工房,様式と印刷,"#pdf-studio"
       📽️,画像・スライド工房,絵とスライド,"#slide-studio"
       🧮,表作成工房,表と式,"#simplex-cells"
@@ -11145,7 +11151,7 @@ slides[1]:
 
 ### 📖 項目の一覧（部品ごと・全部）
 
-上の見本に出てこない項目も含め、`toon` で書ける項目を部品ごとに全部並べます。「必ず書く」が欠けたり、ここにない項目や値を書いたりしたブロックは描かれません（📝 Better than Word では断りの1行と原稿のままの表示になります。サイトの原稿では、`scene`・`slides` は同じ断りの表示になり、ほかの部品はビルドが止まります）。`└` の行は、その並びの1件の中身です。
+上の見本に出てこない項目も含め、`toon` で書ける項目を部品ごとに全部並べます。「必ず書く」が欠けたり、ここにない項目や値を書いたりしたブロックは描かれません（📝 文書生成工房では断りの1行と原稿のままの表示になります。サイトの原稿では、`scene`・`slides` は同じ断りの表示になり、ほかの部品はビルドが止まります）。`└` の行は、その並びの1件の中身です。
 
 どの部品にも共通の決まりは3つです。`title` は図の題、`caption` は図の下の説明です。`tone` は色の調子で、`neutral`・`accent`・`info`・`success`・`warning`・`danger` から選びます（`axis` は `accent` なし）。`icon`・`mark`・`glyph` は絵文字1〜2つです。
 
@@ -11411,7 +11417,6 @@ panel:
 | `links` | `items`（1件は `label`・`href`） | `look`（`buttons` でボタンの見た目） |
 | `image` | `src`・`alt` | `width`、`height`（どちらも px） |
 | `revision` | `old`・`new` | `id`、`old_label`、`new_label` |
-| `details` | `summary`・`blocks` | `open`、`look` |
 | `card` | | `title`、`text`、`blocks`、`note`、`action` と `href`（2つ一緒に）、`look` |
 | `section` | `title` | `blocks`、`look` |
 | `tabs` | `tabs`（2〜8、1件は `label`・`blocks`） | `look`（ほかの部品の3つに加えて、つながった `segments` かプルダウンの `select`）、`id` |
@@ -11591,7 +11596,7 @@ hints[4]{target,title,text}:
 
 # 📍 地図・座標生成工房
 
-始点と終点を選び、北が上の見取図で直線距離・方角を確かめます。直線表示では位置情報へのアクセス、位置の共有や道路の経路案内は行いません。
+始点と終点を選ぶと、直線距離と方角が分かります。現在地は取得しません。
 
 ```toon
 app: maps
@@ -11601,13 +11606,13 @@ design[2]{id,label,labels,map-space}:
   reading,読みやすさ優先（縦並び・広めの間隔）,words,1.25rem
 words:
   title: 地点
-  lead: 地図を開く・地点を共有する操作はサイドの ⋯ にあります。
+  lead: 地図アプリで開く・共有する操作は ⋯ にあります。
   place: 代表地点
   free: 自分で入力
   lat: 緯度（度）
   lon: 経度（度）
   name: 地点名（任意）
-  url: 地図URLから読み取る（任意。短縮URLは展開しません）
+  url: 地図URLから読み取る（任意。短縮URLは使えません）
   use: URLから座標を入力
   valid: 有効な座標です。
   bad_point: 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。
@@ -11663,26 +11668,26 @@ places[8]{id,label,lat,lon}:
   hakata-station,博多駅,33.589728,130.420727
 route:
   title: 🧭 直線と方角
-  lead: 地点名候補を選ぶか、緯度・経度または地図URLを入力します。現在地は取得しません。
+  lead: 候補の地点名、緯度・経度、地図URLのどれでも入力できます。
   start: 始点
   end: 終点
-  observer: 周囲の既知地点から見る（任意）
-  landmarks: 目印候補
+  observer: 📍 別の地点から見る（任意）
+  landmarks: 目印
   clear: クリア
-  swap: 始点と終点を入れ替える
+  swap: 🔁 入れ替える
   show: 表示
   corridor: 直線の周囲を検索
   none: 目印なし
-  no_catalog: 公開地点の原本がありません。
-  no_match: この範囲内に原本の目印候補はありません。
-  source: サイト原稿の代表地点とパラレル東京の駅の近似座標のみ。全公共施設を網羅する検索ではありません。
-  no_point: 代表地点名か緯度・経度を入力してください。外部の地名検索は行いません。
-  ambiguous: 同じ文字を含む地点が複数あります。候補から正確な地点名を選びます。
-  degenerate: 同一点・対蹠点・極点を含む組合せでは方角を定められません。
+  no_catalog: 目印のデータがありません。
+  no_match: この範囲に目印はありません。
+  source: 目印は、各地の主な駅と 🗼 パラレル東京の駅だけです。座標はどれもおおよその中心で、入口の位置ではありません。
+  no_point: 候補にある地点名か、緯度・経度を入力してください。ほかの地名は探せません。
+  ambiguous: 同じ文字を含む地点がいくつかあります。候補から選んでください。
+  degenerate: この2点では方角が決まりません（同じ地点、地球の真裏、北極や南極）。
   forward: 始点→終点
   reverse: 終点→始点
-  to_end: 既知地点→終点
-  from_end: 終点→既知地点
+  to_end: 別の地点→終点
+  from_end: 終点→別の地点
   offset: 直線からのずれ
   left: 左側
   right: 右側
@@ -11691,12 +11696,12 @@ route:
   after: 終点より先の延長上
   between: 始点と終点の間
   unknown: 方角未定義
-  legend: 北が上の見取図。Aは始点、Bは終点、Cは選んだ既知地点、数字は目印候補です。
-  notice: 地球を球とみなす大円の距離・真北基準の初期方位です。道路や交差点、障害物、施設への立入りは調べず、歩行・運転の経路案内ではありません。
-  choose: 目印を既知地点として選ぶ
+  legend: 北が上の見取図です。Aは始点、Bは終点、Cは別の地点、数字は目印です。
+  notice: 地球を球とみなした最短距離と、真北から測った方角です。道路や障害物、立入りの可否は調べません。歩行や運転の道案内には使えません。
+  choose: 目印から見る
   north: 北
   directions: "北,北東,東,南東,南,南西,西,北西"
-  legacy: 座標の詳細・ピン留め・外部地図（任意）
+  legacy: 📍 座標の詳細・📌 ピン留め・外部の地図
 tokyo: この地点の地図・座標生成工房
 graph:
   type: Tool
@@ -11705,24 +11710,21 @@ graph:
     places,id,Place,label
 ```
 
-代表地点は駅や施設のおおよその中心で、入口の正確な位置ではありません。直線の周囲から既存の駅などを最大3件、近い順に選び、始点からの順序で表示します。該当しなければ無理に表示しません。観測点を手で入力するか目印から選べば、終点への方角・終点からの逆方角・直線からの左右のずれが分かります。位置情報や地図タイルの通信はありません。🗼 パラレル東京の各地点からも、その場所を始点にできます。従来の座標形式・ピン留め、外部地図のリンクは任意の折りたたみに分離しています。
-
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| ⚙️ 画面デザイン | 標準のコンパクト配置と縦並びの読みやすさ優先を切り替える。座標・ピン・共有形式はそのまま |
-| 🧭 始点・終点 | 地点候補・緯度経度の2地点から方角と直線距離を表示し、入れ替えもできる |
-| 目印・既知地点 | 直線の周囲を原本の範囲内で探す。任意の既知地点から終点への方角と直線からのずれを確認する |
-| 📍 座標の詳細 | 折りたたみを開いて地点の各形式、範囲・ピン留めを使う |
-| 📌 ピン留め | 結果領域に並び、このブラウザに残る。押すとその地点に戻る |
-| URLから座標を入力 | Apple Maps・Google Maps の URL から座標を読み取る（短縮 URL は展開しない） |
-| 範囲 | GPS・建物・駅・公園・地区か自由指定の半径で、地図に見せる広さを決める |
-| 📤 共有・外部地図 | 座標の詳細を開いたときだけ従来の任意操作が使える |
+| 🧭 始点・終点 | 2地点の直線距離と、行き・帰りの方角を出す。地図の画像は読み込まない |
+| 直線の周囲を検索 | 直線に近い目印を最大3つ、始点から近い順に並べる |
+| 目印から見る・📍 別の地点から見る | その地点から終点への方角と、直線から左右どちらへどれだけずれているかを出す |
+| 🗼 パラレル東京から | 各地点の「この地点の地図・座標生成工房」を押すと、そこが始点になる |
+| 📍 座標の詳細 | 開くと、1つの地点の座標をいろいろな書き方で写せる。範囲は GPS・建物・駅・公園・地区か、自由指定の半径 |
+| 📌 ピン留め | このブラウザに100件まで残る。押すとその地点に戻る |
+| ⚙️ 画面デザイン | 標準と、縦並びの読みやすさ優先を切り替える。入力は変わらない |
 
-### 座標の詳細を使う（任意）
+### 📍 座標の詳細を使う
 
-座標の詳細を開いて上から順に進めます。› の行は、押すとその欄へ移ります。
+「📍 座標の詳細」を開いて、上から順に進めます。› の行は、押すとその欄へ移ります。
 
 ```toon
 blocks[1]:
@@ -11733,15 +11735,15 @@ blocks[1]:
       🏷️,地点名を付ける,任意,"#map-name"
       📌,ピン留め,このブラウザに残る,""
       📤,共有テキスト,コピーして渡す,"#map-share"
-      ⋯,地点リンク・Apple Maps・Google Maps の URL,サイドの ⋯,""
+      ⋯,地点リンク・Apple Maps・Google Maps の URL,⋯ から写す,""
 ```
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#map-lat",緯度・経度,行きたい場所の緯度・経度と地点名を打ちます。地図の URL を貼って読み取ることもできます。
-  "#map-place",代表地点,よく使う地点はここから選ぶと、緯度・経度と地点名がそろいます。
+  "#map-reference-start",🧭 始点・終点,駅などの候補から選ぶか、緯度・経度、地図の URL を入れて「表示」を押します。
+  "#map-legacy > summary",📍 座標の詳細,開くと、1つの地点の座標を確かめて写したり、📌 ピン留めしたりできます。
   ".ui-chrome [data-menu=more] > summary",⋯ この画面の操作,地点リンクや地図の URL はここからコピーして渡せます。
 ```
 
@@ -11761,19 +11763,20 @@ design[2]{id,label,labels,world-design-gap}:
 
 | 操作 | できること |
 | --- | --- |
-| ⚙️ 画面デザイン | 標準と案内優先を切り替える。エリア・階・冒険状態はそのまま |
-| 🌍 ワールド | いま歩いている空間。🧑 で主人公の様子 |
+| 🌍 村 など | いま歩いている空間の名前。🧑 で主人公の様子 |
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
 | 📍 | この階の場所の一覧。選ぶとそこへ歩く |
-| ⭐ 🎒 🕹️ | お気に入り・持ち物・設定（一時停止・絵文字・言語・拡大・名前の出し方） |
+| 🎒 🕹️ | 持ち物と、この地図の設定（⏸️ 動きを止める・🙂✏️ 絵文字・🔍 拡大・🫥 透け具合・🏷️ 名前の出し方） |
+| ⁝ | X・Y を打って、その場所へ歩く。🎯 で自分の場所を映す |
 | 🛗 | 大阪・東京・ロンドンなどのエリアや階を選んで移る |
 | 🚶 歩く | 矢印キー / WASD で歩く。人・落ちもの・宝箱・魔物はクリックでも近づける |
 | 📜 ⚔️ | 冒険手帳でクエスト・実績・図鑑・装備を見る。⚔️ 探索で周りの魔物をさがして戦う |
 | 📖 | 攻略ガイドで、探索の巻物をいつ使うか、戦闘でぼうぎょと薬草のどちらを先にするか |
+| ⚙️ 画面デザイン | 標準と案内優先を切り替える。エリア・階・冒険の進みは変わらない |
 
 ### エリアと階を移る
 
-別のエリアへは、下のカードか 🛗 で移ります。📍 はこの階の中を歩く先、🛗 は別の空間・階への移動です。
+別のエリアへは、下のカードか、地図の下の 🛗 で移ります。
 
 ```toon
 blocks[1]:
@@ -11803,16 +11806,7 @@ hints[4]{target,title,text}:
 
 # 📄 PDF工房
 
-最初は「文書事例集・記入フォーム」を開きます。値を記入すると、学習用の帳票にすぐ反映されます。未入力の欄は印刷で空欄のままです。📚 から座標付き様式を選び、枠線のみか枠＋様式かを決めて記入することもできます。この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。
-
-## 規定
-
-| 表示 | プレビューと印刷 | 記入欄 |
-| --- | --- | --- |
-| 枠線のみ | 枠だけ。項目名も記入値も出さない | 出さない |
-| 枠＋様式 | 項目名と記入値。未入力は空欄 | 氏名と住所 |
-
-項目名は既定で固定です。直すときだけロックを解除します。座標の原本は変えません。回転文字・第2頁の文字・画像・未対応図形は出しません。標準の画面では入力とプレビューを順に表示し、PCの横並びは画面デザインで選びます。行政文書風の事例は学習用の東京都版で、提出用の公式様式ではありません。他県では書式が異なります。
+様式を選んで記入すると、帳票にすぐ反映されます。東京都の様式などをもとにした学習用の見本で、提出には使えません。
 
 ```toon
 app: pdf-studio
@@ -11834,25 +11828,34 @@ design[3]{id,label,labels,document-gap,document-preview}:
   cards,カード操作（入力・設定をまとめる）,words,16px,1.5fr
 ```
 
+```toon
+blocks[1]:
+  - type: accordion
+    one: true
+    items[3]{text,note}:
+      ⚠️ 提出には使えません,この工房の様式は東京都版の複製です。銃砲刀剣類の登録は都道府県ごとに行い、他県では書式が異なります。文字は別のフォントで代用しています。
+      🔲 画面に出ないもの,東京都の様式では、回転した文字、2頁目の文字、画像、一部の図形は出しません。記入例の頁も枠線だけです。
+      📄 もとの様式,"教員免許の様式は[東京都教育委員会の PDF](https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404)をもとにしています。枠線の位置を確かめた[記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)もあります。"
+```
+
 ## ❓ 使い方
 
-⚙️ 画面デザインで標準の縦並び、PC横並び、カード操作を切り替えられます。カード操作では記入欄ごとに名前・概念ID・入力をカードにまとめ、様式設定と項目名の修正を分けます。スマホでは縦並びのままです。同じ記入値・印刷・保存形式です。
+はじめは「文書事例集・記入フォーム」が開きます。未入力の欄は、印刷では空欄です。
 
 | 操作 | できること |
 | --- | --- |
-| 📚 ライブラリから選択 | 枠線の再現例または共通の文書事例集を開く |
-| 文書の値を入力 | 変数名と概念IDに対応する値を記入する |
-| 📑 改ページプレビュー・目次 | 自動生成した頁目次から移動して確認する。印刷には操作UIを含めない |
-| 💾 PDF（印刷） | ブラウザの印刷画面でPDFを保存する |
-| 枠線のみ / 枠＋様式 | 枠だけを出すか、項目名と記入値を出すかを選ぶ |
-| 📝 項目名の修正（任意） | ロックを解除して読み取った文字を修正する |
-| 📂 / 💾 座標・文字TOON | 同じ原本の座標を保ち、修正済みの文字と記入値を保存・再読込する |
-| 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
-| 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
+| 📚 ライブラリから選択 | 事例集か、東京都の様式を開く |
+| 文書の値を入力 | 欄に書くと 📑 に反映する。（必須）が空のままでは PDF・HTML にできない |
+| 📑 改ページプレビュー | 頁のボタンで移動して確かめる |
+| 枠線のみ / 枠＋様式 | 枠だけを出すか、項目名と記入値も出すかを選ぶ（東京都の様式だけ） |
+| 📝 項目名の修正（任意） | ロックを外し、読み取った文字を直す（東京都の様式だけ） |
+| 💾 | PDF（印刷）か HTML で保存する。「座標・文字TOON」は直した文字と記入値を残し、📂 で続きから開ける |
+| 📋 Markdown 原稿 | 原稿をコピーする。文章を直すときは 📝 文書生成工房で開く |
+| ⚙️ 画面デザイン | 標準（縦並び）・横並び・カード操作を選ぶ。記入値は変わらない |
 
 ### 枠線と様式の切替
 
-押すと、その欄へ移ります。座標の原本とページ順は、どちらの表示でも同じです。
+押すと、その欄へ移ります。
 
 ```toon
 blocks[1]:
@@ -11868,16 +11871,16 @@ blocks[1]:
 
 ```toon
 hints[3]{target,title,text}:
-  "#pdf-studio-mode",枠線のみ / 枠＋様式,枠だけを出すか、項目名と記入値を出すかを選びます。
-  "#pdf-studio-fields",入力項目,必須の項目を記入します。
-  "#pdf-studio-preview",改ページ,値を記入するとプレビューに反映されます。
+  "#pdf-studio-fields",入力項目,（必須）の欄から記入します。
+  "#pdf-studio-preview",📑 改ページプレビュー,記入した値がここに出ます。
+  "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
 ```
 
 ---
 
 # 📽️ 画像・スライド工房
 
-画像とスライドを 1 画面で編集します。画面デザインで標準（文字ラベル）と文字中心の操作優先を切り替え、編集中の内容と保存処理は共通です。編集した内容は保存し、保存したファイルやシーン JSON を取り込み、PNG・SVG・PPTX に出力します。
+文字・図形・画像を置いてスライドを作り、PowerPoint や PNG などに書き出せます。
 
 ```toon
 app: slide-studio
@@ -11886,7 +11889,7 @@ layout:
   deck[7]: library,editor,pager,status,toolbar,paste,pixel
   toolbar[7]: create,adjust,update,order,pages,file,detail
 library[5]{case,note}:
-  triangle,👾 を開くと最初に描かれる、基本の形
+  triangle,傾いた辺にできるドットの段差を見る、基本の形
   diamond,ひし形で、斜めに並ぶドットを見る
   cloud,雲の輪郭を描く（16マス以上の大きさ）
   circle,丸の縁にできるドットの段差を見る
@@ -11901,17 +11904,23 @@ design[3]{id,label,labels,regions,workbench-gap,workbench-padding,workbench-rail
 
 | 操作 | できること |
 | --- | --- |
-| 🔤 🔷 😊 (^^) 🕒 | 文字・図形・絵文字・顔文字・時計を足す |
-| ↩️ ↪️ 👥 🗑️ | 取り消し・やり直し・複製・削除 |
-| ⬆️ ⬇️ ⏫ ⏬ | 重ね順を変える |
-| ➕📄 📑 ✖️📄 🗂️ | スライドを足す・写す・消す・一覧 |
-| 🆕 📥 📤 | 新しく作る・取り込む・書き出す（PNG・SVG・PPTX） |
-| 🔽 🔄 🔼 🎛️ 🔲 | 縮小・元の大きさ・拡大、詳細設定、グリッド |
-| 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、画像に重ねる |
+| 🔤 🔷 😊 (^^) 🕒 | 文字・図形・絵文字・顔文字・時計を置く |
+| ⏪ ↩️ ↪️ ⏩ | 戻す・やり直す（⏪ ⏩ は2つずつ） |
+| ✏️ 🎨 🔃 👥 🗑️ | 選んだものを編集・見た目・回転・複製・削除 |
+| ⬆️ ⬇️ ⏫ ⏬ | 重なりの順を変える（⏫ ⏬ は端まで） |
+| ➕📄 📑 ✖️📄 🗂️ | ページを足す・複製する・消す・一覧で見る |
+| 🆕 | 白紙1枚から始める |
+| 🔽 🔄 🔼 | 文字をすべて小さく・元の大きさに・大きく |
+| 🎛️ | 選んだものの位置や大きさを数字で決める。何も選ばなければページの大きさと背景 |
+| 🔲 | 4枚を並べて編集する |
+| 👾 ドット絵 | 形・大きさ・配色から点の絵を作り、スライドに置く。📚 で形を選んでも開く |
+| 📂 | 画像・カメラ・クリップボード・Markdown・TOON・JSON から取り込む |
+| 💾 | PPTX・TOON・Markdown・HTML・PNG・SVG・Base64 で保存する。続きを直すなら TOON |
+| ⚙️ 画面デザイン | 標準・操作優先・カード操作卓を選ぶ。スライドは変わらない |
 
 ### スライドとレイヤーの関係
 
-レイヤーはスライドごとに持ちます。編集するのは選んだ 1 枚だけです。
+置いたものは、1つずつ別の層（レイヤー）になります。層はスライドごとに別です。
 
 ```toon
 blocks[1]:
@@ -11934,8 +11943,8 @@ blocks[1]:
 ```toon
 hints[4]{target,title,text}:
   "#slides-stage",スライド,文字や図形はここで選んで動かします。選んだものは 👥 で複製、🗑️ で削除できます。
-  "#slides-toolbar",ツールバー,文字・図形・絵文字を足したり、重ね順を変えたりします。
-  "#slides-toolbar-export",📤 書き出し,PNG・SVG・PPTX に書き出します。PPTX は PowerPoint でそのまま開けます。
+  "#slides-toolbar",ツールバー,文字・図形・絵文字を足したり、重なりの順を変えたりします。書き出しはメニューの 💾 です。
+  "#slides-toolbar-inspect",🎛️ 詳細,選んだものの位置・大きさ・色を数字で決めます。何も選ばなければ、ページの大きさと背景です。
   "#pixel-editor summary",👾 ドット絵,形・大きさ・配色を選んで点の絵を作り、スライドの上に置けます。
 ```
 
@@ -11943,9 +11952,7 @@ hints[4]{target,title,text}:
 
 # 🧮 表作成工房
 
-セルに数値や式を書いて表を作り、その値をヒートマップで確かめる工房です。できた表は CSV・Excel・行列 JSON・Markdown 表として持ち出せます。
-
-⚙️ 画面デザインで、標準（セルと図が横並び）と表優先（全幅で順に表示）を切り替えられます。式・セル選択・塗り・保存は共通です。
+セルに数値や式を書くと、計算した値がヒートマップと統計に出ます。できた表は Excel・CSV・Markdown などに保存できます。
 
 ```toon
 app: simplex-cells
@@ -11960,37 +11967,36 @@ design[2]{id,label,labels,table-gap}:
 words:
   cells: 🧮 セル（数値・= で始まる式を直接書ける）
   data: 🌈 データ入力と配色
-  preview: ヒートマップ・統計
+  preview: 🌡️ ヒートマップ・統計
   formula_note: 式は入力欄にそのまま残ります。
 ```
 
 ## ❓ 使い方
-
-いつも見えているのは 🧮 セルと 🌡️ ヒートマップ・統計です。🌈 データ入力と配色は折りたたみで、名前を押すと開きます。
 
 | 操作 | できること |
 | --- | --- |
 | 📚 ライブラリ | 数式の例・空の表・九九から始める |
 | 🧮 セル | 数値か、`=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。➕ で行・列を足す |
 | 🎨 塗り | セルを選んで 🎨 で塗り、🧽 で消す。塗りは TOON と Excel のセル背景に残る |
-| 📊 統計 | サイズ・色範囲・平均と中央値・欠測の数 |
-| ⋯ 表示設定・中間データ | 数値行列・CSV・TSV・Plotly の heatmap JSON を貼る。表の色・フォント・サイズを変える |
-| 🌈 データ入力と配色 | ファイルを開く。配色パレット・色の段階・zmin と zmax・値の表示・反転・転置・上下反転を決め、描画で描き直す |
-| 💾（上のメニュー） | CSV は表示順の計算値、Excel・行列 JSON は元の行列順の数式とラベルで保存（A1 は Excel の B2） |
-| 📋（上のメニュー） | CSV・Markdown 表をコピー |
+| 🌡️ 統計 | サイズ・色範囲・平均と中央値・欠測の数 |
+| 🌈 データ入力と配色 | 押すと開く。配色パレット・色の段階・色の範囲・転置・上下反転などを決め、「描画」で描き直す。はじめの配色は白で、値では色分けしない |
+| ⋯ 表示設定・中間データ | 行列・CSV・TSV・Plotly の JSON を貼る。表の色・書体・大きさを変える |
+| 📂 | TOON・CSV・Plotly の JSON・Excel を開く |
+| 💾 | CSV は見えている並びの計算値、Excel と行列 TOON は元の並びの式とラベル（A1 は Excel の B2）。📋 で CSV・Markdown 表をコピー |
+| ⚙️ 画面デザイン | 標準（セルと図が横並び）・表優先（全幅）を選ぶ。表は変わらない |
 
 設定と入力はこのブラウザに一時保存するだけで、外へは送りません。
 
-### 原本の式と表示値
+### 式と表示する値
 
-A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式は数値に置き換えず、原稿に残します。カードを押すと、その欄へ移ります。折りたたみの中なら、開いてから移ります。
+A1 が 2、B1 が 3 のとき、C1 に `=A1+B1` と書くと 5 と表示します。式はそのまま残ります。カードを押すと、その欄へ移ります。
 
 ```toon
 blocks[1]:
   - type: gallery
     label: 式・塗り・配色
     items[3]{art,title,note,href}:
-      🧮,セル,原本は式、表示は計算した値,"#data-table"
+      🧮,セル,書くのは式、見えるのは計算した値,"#data-table"
       🎨,セルの塗り,塗っても値と式は変わらない,"#paint-cell"
       🌈,値の配色,値から色を決める。塗りとは別,"#palette"
 ```
@@ -12009,16 +12015,7 @@ hints[4]{target,title,text}:
 
 # 📐 単位付き算出工房
 
-単位つきの電卓です。式を打つか、キーを押して ▶ で計算します。
-
-- 🔒 **内部の値** は SI 基本単位での厳密な値で、丸めません。
-- 👀 **見せる値** の単位は `mg ▾` を押すと替わります。替わるのは表示だけなので、kg → g → mg → kg と戻しても同じ数字です。
-- 🧭 次元が合わない計算は止まります。書き方があいまいなときは 💡 で書き直しを出します。
-- 🐺 測定値や、国で値が違う単位は、式をコピーして Wolfram|Alpha を開きます。
-
-計算はこのページの中で行い、入力は端末の外へ出ません。🐺 で開いた先に自分で貼り付けたときだけ、Wolfram|Alpha に渡ります。見本は前提付きカードを開いたときだけ表示します。
-
-⚙️ 画面デザイン（右上の ⚙ 全体設定の中）で標準と、答えを大きく・間隔を広くする読みやすさ優先を切り替えられます。式・答え・単位の一覧は共通です。
+式を打つか、キーを押して ▶ で計算します。入力は端末の外へ出ません。
 
 ```toon
 app: unit-studio
@@ -12039,16 +12036,16 @@ words:
   copied: 📋 式をコピーしました。開いた Wolfram|Alpha の欄に貼り付けてください。
   not_copied: ⚠️ コピーできませんでした。式を選んで自分でコピーしてください。
   asked: 🐺 Wolfram|Alpha に聞く例
-  asked_note: 測定値や物質の性質など、この電卓の表に無いものです。押すと Wolfram|Alpha の結果が新しい画面で開きます。
+  asked_note: 測定値や物質の性質など、この電卓に無いものです。押すと Wolfram|Alpha の結果が新しい画面で開きます。
   answer: 答え
   examples: 見本
   units: 🔎 使われている単位
-  units_note: SciSeqInfSuites・FluidFullSpeedSimulation・Aoi の引数名と戻り値の名前（length_m、speed_mps）から数えた数。並びは SI 基本単位が先。単位を押すと式の欄に入ります。
+  units_note: 数字は、3 つのプログラムの中で名前（length_m など）に使われている数です。単位を押すと式の欄に入ります。
   unit: 単位
   dimension: 🧭 SI 基本単位
   unknown: （表にない）
-  booting: ⏳ 🐍 計算の部屋（Pyodide）を準備しています。初回は数十秒かかることがあります…
-  failed: ⚠️ 計算の部屋を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
+  booting: ⏳ 🐍 計算の準備をしています（Pyodide）。初回は数十秒かかることがあります…
+  failed: ⚠️ 計算を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
 pad[5]: 7 8 9 ÷ ( ),4 5 6 × ^ √(,1 2 3 − ⁻¹ π,0 . ×10^ + → ;,C ⌫ / · % =
 drawers[5]{icon,label,keys}:
   🔁,接頭語,k m µ n p h d c M G T
@@ -12081,7 +12078,7 @@ calculation:
     等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,"",equality
     変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,"",name
     圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg,Pa,exact
-    薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する（Aoi PR4I4）。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
+    薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
     一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s,K,exact
     流線の静圧差,同一高さの理想流線で密度1000 kg/m³・速さ1 m/sから2 m/sを仮定する。損失なし。,(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2,Pa,exact
 graph:
@@ -12096,19 +12093,31 @@ graph:
 | 書き方 | 出るもの |
 | --- | --- |
 | `3 kW * 2 h -> kWh` | 厳密な値（`=`）と、🧭 SI 基本単位での次元 |
-| `10 J / 3 s -> W` | 有限の桁で切った値（`≈`）と、切った分 δ（分数のまま） |
+| `10 J / 3 s -> W` | 途中で切った値（`≈`）と、切った分 δ |
 | `sqrt(2 m^2)`・`180 deg -> rad` | 根と π は、真の値を必ず含む範囲 `δ ∈ [下限, 上限]` |
 | `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
 | `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
-| `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む（SciSeqInfSuites・FluidFullSpeedSimulation の命名） |
+| `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む |
 | `L/mol`・`L×mol^-1`・`L✖️mol⁻¹`・`L mol^-1` | どれも同じ単位。全角・`㎏`・`^(-1)`・`1.5×10³` も読む |
 | `I = 2 A; R = 3 ohm; V = I*R` | 値に名前を付けて続ける。`I` のような量の記号は、先に値を決めて使う |
 | `25 °C -> °F`・`30 °C - 20 °C` | 温度。内部は K で、差も K で出る |
 | `exp( ln( log10( log2( sin( cos( tan(` | 中は単位のない数だけ。角は `30°` か rad |
-| 🔘 の 🪜 途中式 | オンにすると、近似が入ったところの途中式を足す（共通ヘッダーの 🔘 にあるスイッチ） |
-| 原稿に TOON の `calculation` | 同じ計算を、どの原稿にも表として置ける（この工房の見本も同じ書き方。項目は 📝 文書生成工房の 📗 書き方の手引き） |
 
-定数は SI 2019 の定義値です（`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`、`pi`）。数と単位は一体で読むので、`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算せず、💡 で書き直しを出します。
+| 操作 | できること |
+| --- | --- |
+| `mg ▾` | 答えの単位を替える。内部の値はそのままなので、元の単位に戻せば同じ数字になる |
+| 🐺 | 式をコピーして Wolfram\|Alpha を開く。式が渡るのは、開いた先に自分で貼り付けたときだけ |
+| 上の 🔘 の 🪜 途中式 | 近似が入ったところの途中式を足す |
+| 上の ⚙️ の 画面デザイン | 標準と、答えを大きくする読みやすさ優先を切り替える |
+
+```toon
+blocks[1]:
+  - type: accordion
+    items[3]{text,note}:
+      ⚠️ 間違えやすい書き方,"`1/3 m` は 1 ÷ (3 m) です。3 分の 1 メートルは `(1/3) m` と書きます。\n\n`J/mol K` のように 2 通りに読める書き方と、`gal` のように国で値が違う単位は計算しません。💡 から選び直します。"
+      📌 使える定数,"SI の定義値（2019 年）です。`c_0` `h_P` `k_B` `N_A` `q_e` `g_n` `T_0` `R_gas` `F_Far`。π は `pi` と書きます。"
+      📝 原稿に表として置く,"文書生成工房の原稿に `calculation` と書くと、同じ計算が表になります。書き方は 📗 書き方の手引きにあります。"
+```
 
 ## 💡 ヒント
 
@@ -12118,24 +12127,33 @@ hints[6]{target,title,text}:
   "#unit-studio-shown",👀 見せる値,単位の ▾ で接頭語だけを替えます。内部の値は変わりません。
   "#unit-studio-out",🔒 内部の値,SI 基本単位での値です。= は厳密、≈ は切った値で、δ が切った分です。🧭 は次元です。
   "#unit-studio-keys",キー,打ちにくい記号・単位・定数を、カーソルの位置に入れます。
-  ".unit-studio-chips",見本,押すとその式を計算します。
-  "#unit-studio-units",🔎 使われている単位,3 つのリポジトリが名前に書いている単位の一覧です。
+  "#unit-studio-panel [data-example] > summary",見本,開いて式を押すと、その式を計算します。
+  "#unit-studio-units",🔎 使われている単位,開いて単位を押すと、式の欄に入ります。
 ```
 
 ---
 
 # 🧊 3D工房
 
-頂点と三角形の面で立体を作り、ブラウザで回転・拡大して確認する。初期例は四角錐。TOON または Plotly の mesh3d JSON を編集できる。保存は TOON 原本（TOON を扱えないときだけ JSON）。
+頂点と三角形の面で立体を作り、回して確かめます。入力は端末の外へ出ません。
 
 ```toon
 app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
-library[2]{case,note}:
-  json,四角錐の JSON で、形の表示と編集を試せる
+library[4]{case,note}:
+  json,四角錐の JSON で、表示と編集を試せる
   toon,同じ四角錐を TOON の短い書き方で読む
+  hair-original,楕円体の頭皮に同じ規則で並べた直線の毛束
+  hair-cut,同じ毛束を水平面でカットした見本
+hair:
+  radii[3]: 0.9,0.72,1
+  angles[3]: 25,55,80
+  around: 8
+  length: 0.7
+  bundle_radius: 0.035
+  cut_z: 1.1
 design[3]{id,label,labels,model-gap,model-source}:
   standard,標準（プレビュー・アイコン）,iconic,0.75rem,1fr
   editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
@@ -12145,39 +12163,46 @@ words:
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新
   sample: 🔺 四角錐
+  hair_original: 毛束（カット前）
+  hair_cut: 毛束（水平カット後）
   replace_sample: 編集中のメッシュを選んだ見本に置き換えますか？
   open: 📂 メッシュ TOON / JSON
   save: 💾 メッシュ TOON
   ready: 描画中…
-  rendered: 頂点と三角形を描画しました。
-  changed: 編集内容をプレビュー更新で反映します。
-  invalid: 有限の頂点座標と有効な三角形の添字を指定してください。
-  unavailable: 3D描画中に失敗しました。再度プレビュー更新をお試しください。
-  webgl_unavailable: このブラウザーでは WebGL が使えません。別のブラウザーや端末でお試しください。
-  plotly_unavailable: 描画ライブラリを読み込めませんでした。通信を確認して再度プレビュー更新をお試しください。
-  editable: TOON・JSON の編集・保存は引き続きできます。
+  rendered: ✅ 描画しました。
+  changed: ▶️ プレビュー更新を押すと反映します。
+  invalid: 頂点の数値か、面の番号に誤りがあります。書き方は ❓ にあります。
+  unavailable: 描画に失敗しました。もう一度 ▶️ を押してください。
+  webgl_unavailable: このブラウザでは立体を表示できません（WebGL が必要です）。別のブラウザや端末でお試しください。
+  plotly_unavailable: 描画の部品を読み込めませんでした。通信を確かめて、もう一度 ▶️ を押してください。
+  editable: 編集と 💾 保存は続けられます。
   too_large: 256 KiB 以下の TOON または JSON を開いてください。
-  toon_unavailable: TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
+  toon_unavailable: TOON を読み書きできません。JSON は使えます（💾 も JSON になります）。
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 頂点 | x・y・z の各配列を同じ長さにする |
-| 面 | i・j・k に頂点の添字（0 始まり）を並べる。各面は異なる3頂点 |
-| プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
-| 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
+| 頂点 | x・y・z の3つの行を同じ個数でそろえる |
+| 面 | i・j・k に頂点の番号（0 から）を並べる。1つの面は異なる3頂点 |
+| ▶️ プレビュー更新 | 編集した立体を描く。ドラッグで回転、ホイールやピンチで拡大 |
+| 📂 / 💾 | TOON か、Plotly の mesh3d の JSON を開く。保存は TOON（TOON を使えないときは JSON） |
+| ⚙️ 画面デザイン | 標準・編集優先（原稿を広く）・観察優先（立体を広く）を切り替える。入力は変わらない |
 
-⚙️ 画面デザインは標準・編集優先・観察優先を選べます。観察優先ではPCのプレビューを広く、メッシュ原稿と操作を一つのカードにまとめます。スマホではプレビューの下に操作カードが並びます。立体描画・入力途中の値・保存内容はそのままです。
+1,000 頂点・2,000 三角形、256 KiB までです。CAD・テクスチャ・骨組み（リギング）・STL／OBJ には対応していません。
 
-1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
+### 毛束の見本
+
+📚 で「毛束（カット前）」と「毛束（水平カット後）」を切り替えて比べます。架空の頭皮から外へ伸ばした24束を、高さ z = 1.1 の水平面で切ります。面を越えた毛束は、根元を残して先だけが短くなります。
+
+切る面は水平だけで、髪の動きは計算しません。
 
 ### 頂点と面の関係
 
-三角形の 3 頂点は、0 始まりの添字で指定します。
+面は、頂点の番号を3つ並べて指定します。番号は 0 から始まります。
 
-| 添字 | x | y | z |
+| 番号 | x | y | z |
 | --- | --- | --- | --- |
 | 0 | 0 | 0 | 0 |
 | 1 | 1 | 0 | 0 |
@@ -12208,15 +12233,15 @@ blocks[1]:
 
 ```toon
 hints[2]{target,title,text}:
-  "#model-view",立体プレビュー,ドラッグで回転し拡大して面を確認する。
-  "#model-source",メッシュ TOON / JSON,x・y・z と i・j・k を編集してプレビュー更新。
+  "#model-view",立体プレビュー,ドラッグで回転、ホイールやピンチで拡大します。
+  "#model-source",メッシュ TOON / JSON,x・y・z（頂点）と i・j・k（面）を直して ▶️ を押します。
 ```
 
 ---
 
 # 💬 横断チャット
 
-Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を、Python と 🤖 LLM で相談します。`/help` でコマンドの一覧が出ます。
+質問を送ると、このページの中で答えます。
 
 ```toon
 app: chat
@@ -12226,8 +12251,6 @@ design[3]{id,label,labels,chat-gap,chat-log-extra,chat-card-min,chat-card-gap}:
   reading,読書（文字ラベル）,words,4px,48px,192px,0px
   investigation,調査（根拠・判定カード）,words,8px,48px,192px,8px
 ```
-
-コマンドの名前・引数・説明・例は、この原稿の 💬 横断チャットのコマンドのページにあります。
 
 ## ❓ 使い方
 
@@ -12241,22 +12264,22 @@ blocks[5]:
     muted: true
   - type: list
     items[8]{icon,text,note}:
-      💬,サイドから話しかける,/help でコマンドの一覧。❓ 📍 のボタンと 🧰 機能・オプションからも選べる
-      📇,道具,Markdown・ASCII アート・圧縮・MCP・JSON・オントロジーなどの例を選んで試す
+      💬,サイドから話しかける,/help で一覧。❓ 📍 のボタンと 🧰 機能・オプションからも選べる
+      📇,道具,Markdown・圧縮・MCP などの例が横に並ぶ。💬 送る でそのまま試せる
       📍,/here,横で開いている道具が何をするものか、どんな見出しがあるかを出す
-      🔎,/find・👀 /show,リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる
-      🧭,/guide,エラー名や文の一部（文をそのまま貼っても同じ）から、対処の候補と横断 CI の事例を探す。モデルも通信も使わない
-      🤖,/ask,ページの中で動く LLM に聞く。通常・判定のみ・NLIなし・Qwen軽量試行。初回のみモデルを読み込む
+      🔎,/find・👀 /show,ほかのリポジトリの JSON / JSONL / TOON を探し、中身を表にまとめる
+      🧭,/guide,エラー名や文の一部から、原因の候補と過去の事例を探す。モデルは使わない
+      🤖,/ask,端末内の AI に聞く。初回のみモデルを読み込む。--no-nli で判定を省き、--lite で軽いモデルを使う
       ⌨️,もしかして,コマンドを打ち間違えると、近いものを出す
       💾,保存・📂 読み込み,やりとりの記録を JSON で
   - type: text
-    text: ⚙️ 画面デザインを切り替えても、回答・出典の開閉状態・未送信の入力はそのままです。
+    text: チャットの上の「画面デザイン」で見た目を選べます。回答や書きかけの文は消えません。
   - type: gallery
     label: 画面デザイン
     items[3]{art,title,note}:
       💬,標準,アイコン
       📖,読書,文字ラベル
-      🔎,調査,実際に取得した資料・出典、判定や処理経路、モデルの補足、実行情報をカードで並べる。存在しない情報は見せない
+      🔎,調査,資料・出典・判定・モデルの補足をカードで並べる
 ```
 
 ## 💡 ヒント
@@ -12264,17 +12287,15 @@ blocks[5]:
 ```toon
 hints[3]{target,title,text}:
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,どのページからでも開けます。/help で一覧、打ち間違えると「もしかして」が出ます。
-  "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、そのまま打てる例が並びます。コピーして 💬 に貼れます。
-  "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま横の 💬 で /here と打つと、その道具の説明と見出しが分かります。
+  "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、例が横に並びます。💬 送る でそのまま試せます。
+  "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま 💬 で /here と打つと、その道具の説明と見出しが出ます。
 ```
 
 ---
 
 # 🎬 動画・GIF工房
 
-📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末内だけで、どこにも送りません。
-
-⚙️ 画面デザイン（右上の ⚙ 全体設定の中）で標準と編集優先を切り替えます。PCでのトラック幅・操作ラベル・間隔が変わり、原稿・素材・再生位置・保存データは変わりません。
+原稿や画像から、字幕と読み上げの付いた動画と GIF を作ります。追加したファイルは端末内だけで使います。
 
 ```toon
 app: motion
@@ -12307,10 +12328,10 @@ words:
   annotation_gif: 注釈つきGIF
   annotation_gif_done: 注釈つきGIFを保存しました。
   annotation_gif_limit: 注釈つきGIFは短いタイムラインにしてください。
-  annotation_gif_animated: アニメーションGIF素材には下のGIF工房を使ってください。
+  annotation_gif_animated: 動くGIFの素材には 🎞 GIF を使ってください。
   script: 📝 原稿
-  preview_idle: 原稿をコマにするか画像を追加すると、ここに映像が表示されます。字幕だけでも確認できます。効果音のみの場合は映像を表示しません。
-  script_note: Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）と ui-mock、frames の各コマがコマになります。
+  preview_idle: 🎨 コマにするか画像を追加すると、ここに映像が出ます。字幕だけでも再生できます。
+  script_note: `---` で区切った1枚が1場面です。見出しが字幕、`|1500` は長さ（ms）。図・画面モック・frames の各コマも映像になります。
   draw: 🎨 コマにする
   drawing_scenes: ⏳ 🐍 描画中…
   drawn: ✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
@@ -12319,7 +12340,7 @@ words:
   drawing: 対話図
   story: ▶ Story
   back: タイムラインに戻る
-  story_help: 図とStoryを切り替えられます。Storyの指定がない場合は読み上げ欄の文章と時間を字幕に使います。WebMにはStoryの音声が入ります。工房の効果音と読み上げ音声は含みません。
+  story_help: Storyの指定がなければ、🗣️ 読み上げの文章と時間を字幕に使います。WebMに入るのはStoryの音声だけで、工房の効果音と読み上げ音声は含みません。
   story_error: 図またはStoryを開けませんでした。入力とブラウザの対応状況を確認してください。
   story_ready: Storyを表示中です。WebMでこのStoryを書き出します。
   diagram_ready: 対話図を表示中です。Storyに切り替えると動画を書き出せます。
@@ -12330,7 +12351,7 @@ words:
   export_tip: タイムラインまたは表示中の Story を WebM にします
   save_plan: 🧾 計画
   save_plan_io: 計画 TOON を書き出す
-  save_plan_tip: 中間の計画だけを TOON 原本で残します
+  save_plan_tip: 編集の計画だけを TOON で保存します（画像や音声は含みません）
   open_plan: 📂 計画・図
   open_plan_io: 計画（TOON・JSON）または Archify の図（JSON）を読み込む
   ready: 📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
@@ -12347,21 +12368,21 @@ words:
   voice_unavailable: この端末にない声（既定で再生）
   voice_remote: ブラウザの外部サービス
   remove_track: トラックを削除
-  export_note: 🔊 読み上げは音声として 💾 WebM に入ります。注釈は動画の追加トラックです。
-  extra_tracks_note: 表示と読み上げは別です。各行の末尾に |1200 と書くと、表示・読み上げの区間を 1200 ms に指定できます。読み上げは工房の声で音声になります。注釈はタイムラインの追加トラックです。
+  export_note: 🔊 読み上げの音声も 💾 WebM に入ります。
+  extra_tracks_note: 表示（画面の文字）と読み上げ（音声）は別々に足せます。行の末尾に |1200 と書くと、その行の長さが 1200 ms になります。
   preparing_speech: 🗣️ 読み上げを音声にしています…
   sound: 🔊 サウンド
   speech: 🗣️ 読み上げ
-  speech_note: 1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。再生と書き出しでは、その文を音声にします。
+  speech_note: 1行が1フレーズです。末尾の `|1200` は長さ（ms）で、なければ文字数から決めます。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
-  sfx_note: 下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末内だけです。
+  sfx_note: メニューの 📂 で音声ファイルを追加し、開始時刻（秒）を書きます。
   sfx_open: 📂 効果音
   sfx_io: 効果音を追加
   sfx_list: 効果音クリップ
   visual: 🎞 映像
   gif: 🎞 GIF・画像
-  gif_note: 下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_note: メニューの 📂 で追加した順に並びます。コマごとに表示時間（ms）を変えられます。
   gif_open: 📂 画像・GIF
   gif_io: GIF・画像を追加
   hold: 既定の長さ
@@ -12383,6 +12404,22 @@ words:
   unreadable_plan: 計画（TOON・JSON）を読めませんでした。
 ```
 
+```toon
+blocks[1]:
+  - type: accordion
+    items[1]:
+      - text: 🗺️ Archify の図を動画にする
+        blocks[1]:
+          - type: list
+            items[6]{icon,text,note,href}:
+              📂,計画・図,Archify の図（JSON）を開く。検索・拡大・折り畳みは図の種類による,""
+              ▶,Story,図の動画を確かめる。指定がなければ 🗣️ 読み上げの文章が字幕になる,""
+              🎯,場面や注目点,図を diagram、Archify の原稿（第2版）かショット計画（第1版）を story に入れた JSON を開く,""
+              💾,WebM,表示中の Story を書き出す。VP9・Opus で書き出せるブラウザが必要,""
+              ■,停止,書き出しを中止する,"#video-stop"
+              📝,タイムラインに戻る,元の編集内容に戻る,""
+```
+
 ## ❓ 使い方
 
 ```toon
@@ -12392,29 +12429,29 @@ blocks[3]:
     steps[4]: 📝 原稿,🎨 コマにする,▶ プレビュー,💾 必要な形式だけ書き出す
   - type: list
     items[9]{icon,text,note,href}:
-      📝,原稿 → 🎨,--- ごとに1場面。見出しが字幕、図と ui-mock と frames の各コマがコマになり、🗣️ 🎞 🎞 GIF にそろって入る,"#motion-script"
+      📝,原稿 → 🎨,--- ごとに1場面。見出しと図が、🗣️ 読み上げ・🎞 映像・🎞 GIF にそろって入る,"#motion-script"
       🗣️,読み上げ,1行＝1フレーズ。|1200 で長さ（ms）を指定,"#video-speech"
-      💿,効果音,音声を追加し、開始秒を指定,"#video-extra-speech"
-      🎞,GIF・画像,コマを追加し、表示時間（ms）を指定,"#video-hold-ms"
-      ▶,再生・■ 停止,タイムラインを動かす（読み上げは音声。注釈は追加トラック）,"#video-transport"
+      💿,効果音,メニューの 📂 で追加し、開始秒を指定,"#video-extra-speech"
+      🎞,GIF・画像,メニューの 📂 で追加し、表示時間（ms）を指定,"#video-hold-ms"
+      ▶,再生・■ 停止,タイムラインを動かす,"#video-transport"
       🔍,中間データ,計画 JSON などを表示,"#video-layer"
       🎞,GIF にする,📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存,"#gif-make"
-      💾,WebM,同じタイムラインを書き出し（字幕、注釈トラック、読み上げ音声、効果音）,""
-      🧾,計画・📂,計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択）,""
+      💾,WebM,字幕・注釈・読み上げ音声・効果音ごと書き出す。効果音だけなら映像のない WebM になる,""
+      🧾,計画・📂,計画を TOON で保存し、TOON・JSON を開く（画像や音声は選び直す）,""
   - type: notice
     title: 🎨 見た目
-    text: "原稿の video: TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 appearance は全トラック共通。書かないところは既定（メイリオ）のまま"
+    text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
 ```
 
 ## 💡 ヒント
 
 ```toon
 hints[5]{target,title,text}:
-  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
+  "#motion-draw",🎨 コマにする,原稿の見出しと図が、読み上げ・映像・GIF に一度に入ります。
   "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
-  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げ音声を進めます。
-  "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
-  "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
+  "#video-speech",🗣️ 読み上げ,1行ずつ、字幕と読み上げ音声が進みます。
+  "#video-clips",🎞 GIF・画像,追加した画像と GIF が、タイムラインのコマになります。
+  "#video-export",💾 WebM,動画ファイルが要るときに書き出します。確認だけなら ▶ で足ります。
 ```
 
 ## 📝 原稿の例
@@ -12514,20 +12551,6 @@ frames:
 ```
 ````
 
-## 対話図と Story
-
-```toon
-blocks[1]:
-  - type: list
-    items[6]{icon,text,note,href}:
-      📂,計画・図,Archify の図 JSON を開く。図の検索・拡大や階層の折り畳みは図種に応じて使える,""
-      ▶,Story,読み上げ欄の文章と指定時間を字幕にした動画を確認する,""
-      🎯,場面や注目点の指定,図を diagram、公式の第2版の原稿または第1版のショット計画を story に入れた JSON を開く,""
-      💾,WebM,表示中の Story を出力。HTTPS か localhost と、VP9・Opus の WebCodecs エンコード対応ブラウザが必要,""
-      ■,停止,処理中の書き出しを中止する,"#video-stop"
-      📝,タイムラインに戻る,元の編集内容に戻る,""
-```
-
 ---
 
 # 🪄 推定・推移工房
@@ -12540,7 +12563,7 @@ design[3]{id,label,labels,regions,"pocket-space","pocket-card"}:
   textual,B · テキスト・観測先,words,observation conditions,14px,16rem
   compact,C · 操作卓（数値・並列表示）,words,"",8px,16rem
 words:
-  lead: 分野と題材を選び、⚙️ のつまみを動かしてください。図と計算（式・途中の値・結果）が一緒に変わり、前の結果は点線で残ります。
+  lead: 分野と題材を選び、⚙️ のつまみを動かすと、図と計算が一緒に変わります。前の結果は点線で残ります。
   categories: 分野を選択
   experiments: 題材・解説
   conditions: ⚙️ 条件
@@ -12558,17 +12581,17 @@ words:
   quiz: 📝 クイズ
   quiz_lead: 図と計算を見たあと、ここで確認問題を解けます。🪄 を押すと、問題の条件を入れた題材が開きます。
   ising_open: 🧲 統計物理・1次元イジング鎖（記録済み例題）
-  ising_help: 物理量と単位を持つ現象の表示です。原本の物理値・試行記録を再計算せず、既存部品で描画します。
+  ising_help: 記録済みの計算結果を図で見ます。ここでは計算し直しません。
   ising_premise: "前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J、シード {seed}、{steps} 試行。"
-  ising_limit_note: 無限鎖の熱力学極限の参照値と有限4スピンの記録は別の模型です。温度とエネルギーの単位を保ちます。
+  ising_limit_note: はじめの2枚は無限に長い鎖の理論値、そのあとは4スピンの鎖の記録です。別のモデルなので、値をそのまま比べることはできません。
   ising_energy: 無限鎖の1スピン当たり平均エネルギー
   ising_free: 無限鎖の1スピン当たり自由エネルギー
-  ising_trace_note: 固定温度の有限鎖の短い試行記録です。棄却を含め全ステップを表示します。平衡値や物理時間ではありません。
+  ising_trace_note: 温度を固定した短い試行の記録で、棄却した回も含みます。平衡値や物理時間ではありません。
   ising_magnetization: 1スピン当たり磁化（無次元）
   ising_total_energy: 有限鎖の全エネルギー
   ising_attempt: 試行
   ising_states: スピン配置・エネルギー・磁化
-  ising_algorithm_link: 🔺 同じ原記録の累積・受理手順を見る
+  ising_algorithm_link: 🔺 同じ記録の累積と受理の手順を見る
 categories:
   physics: 🌊 物理・工学
   chemistry: 🧪 化学
@@ -12904,7 +12927,7 @@ k = ln(2)/T
 t_"山" = ln(k_B/k_A)/(k_B - k_A)
 ```
 
-上式は半減期が等しいとき 0/0 になりますが、SSIS の連続な対数差商と指数差商を使い、等しい場合も近接する場合も解析値を求めます。共通の崩壊定数を k とすると、娘の量は次の通りです。
+上の式は半減期が等しいと 0/0 になりますが、その場合も近い場合も計算できます。共通の崩壊定数を k とすると、娘の量は次のとおりです。
 
 ```toon
 B = 100*k*t*e^(-k*t)
@@ -12918,7 +12941,7 @@ t_"山" = 1/k
 B_"max" = 100*e^(-k_B*t_"山")
 ```
 
-半減期がともに 6 h なら最大時刻は約 8.65617 h、最大量は約 36.78794% です。式は全時間の最大、図は指定した観測範囲内の 241 点での最大を表します。積分は 9600 分割です。
+半減期がともに 6 h なら、娘は約 8.65617 h で最大になり、量は約 36.78794% です。式は全時間での最大、図は見ている範囲（241 点）での最大です。
 
 ```toon
 estimate:
@@ -13236,7 +13259,7 @@ t_"max" = ln(k_a/k_e)/(k_a - k_e)
 C_"max" = D/V*e^(-k_e*t_"max")
 ```
 
-放射性崩壊の系列と同じ一方向の3槽模型です。吸収と消失の速さが等しい場合も、SSIS の連続な差商で計算します。共通の速さ k では濃度は D/V × k t exp(−k t)、最高濃度の時刻は 1/k、最高濃度は D/(V e) です。式は全時間、図は観測範囲内の最大値です。図の 241 観測点は維持し、速い吸収・長い観測時間でも精度を保つため積分は 9600 分割です。
+吸収と消失の速さが等しい場合も計算できます。共通の速さを k とすると、濃度は D/V × k t exp(−k t)、最高濃度の時刻は 1/k、最高濃度は D/(V e) です。式は全時間での最大、図は見ている範囲（241 点）での最大です。
 
 ```toon
 estimate:
@@ -14150,7 +14173,7 @@ estimate:
 ```
 ````
 
-時間とともに変わる題材は、FFSS の計算を `model` で呼びます。`args` の `=` で始まる値は、`params` や先に書いた `values` を使う式です。
+時間とともに変わる題材は、用意されたシミュレーター（FFSS）を `model` で呼びます。`args` の `=` で始まる値は、`params` や先に書いた `values` を使う式です。
 
 ````markdown
 ```toon
@@ -14173,7 +14196,7 @@ args:
 
 ## 📒 解説ノート
 
-物理・化学・生命の解説と、資格試験の式の一覧は、分野の題材と同じ並びにあります。数字を動かせる題材と見比べてください。ノートを追加する場合は `library` に1行を足します。
+読むだけの解説と資格試験の式の一覧も、題材と同じ並びにあります。数字を動かせる題材と見比べてください。
 
 ## ❓ 使い方
 
@@ -14189,9 +14212,9 @@ args:
 | — | その条件では値がない（届かない、割る数が 0 になるなど） |
 | 💾 | 画面の 💾 から保存する。CSV は図の線の数値、GIF は板の図の動き |
 
-計算は FFSS のシミュレーターを、このページの中の Python で動かしています。入れた数はどこにも送りません。数値はモデルの出力で、実測ではありません。
+計算はこのページの中で行い、入れた数はどこにも送りません。数値はモデルの計算結果で、実測ではありません。
 
-35題材の条件・式・値は、道具やノートの表といっしょに知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
+35題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
 ## 💡 ヒント
 
@@ -14207,9 +14230,7 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
-キー・BPM・曲順を決め、トラックに音を度数（I〜VII）で入れて鳴らす作曲の工房です。キーを変える（◀ ▶ で半音ずつ）と、曲ごと移調します。下の 🎧 試聴するでは、4 種の試験音を無加工・LPF・HPF・BPF で聴き比べられます。
-
-⚙️ 画面デザイン（右上の ⚙ 全体設定の中）で標準と編集優先を切り替えられます。変わるのはトラックと試聴カードの幅・間隔・文字ラベルだけで、入力、再生、録音、保存形式は共通です。
+音を度数（I〜VII）で並べて曲を作り、その場で鳴らします。キーを変えると、曲ごと移調します。
 
 ```toon
 app: listen-compose
@@ -14331,7 +14352,7 @@ words:
       title: 音の入れ方と、曲に残る形の説明を開く
       heading: ✍️ 音の入れ方
       notes: ✍️ 入力をオンにして、鍵盤・`I`〜`vii` のボタン・数字キーで、最後に触れたトラックに音を足します。音は札で並び、札を押して選ぶと ⌫ でその音を消せます。
-      more: 曲に残るのは、キーと、音ごとの行（`degree` 度数・`octave` オクターブの番号・`note_value` 何分音符か 1 2 4 8 16）です。音名（C4 など）は残しません。札に触れると、いまのキーで鳴る音名が出ます。
+      more: 曲はキーと度数で保存します（`degree` 度数・`octave` オクターブ・`note_value` 何分音符か 1 2 4 8 16）。札に触れると、いまのキーで鳴る音名が出ます。
       kit: 🥁 ドラムの行は `sound`（`kick`・`snare` などの名前）、💿 効果音は C の度数で読みます。どちらもキーを変えても同じ音です。
   _pads:
     song_channel: チャネル
@@ -14340,7 +14361,7 @@ words:
       family: 種類
       preview: パッドを鳴らす
       assign: 選択チャネルに割り当て
-      hint: 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
+      hint: 波形・楽器・ドラム・効果音を、音の高さごとに 1024 のパッドから選べます。録音も、選んだパッドに登録できます。
       ready: {count} 個の仮想パッド
       empty: 仮想パッドは音源の一覧を読んでから選べます。
       assigned: {channel} に {pad} を割り当てました。
@@ -14376,7 +14397,7 @@ words:
     song_lyrics:
       _: 歌詞メモ
       hint: 歌詞をメモ（任意・再生には使いません）
-      note: 曲データに保存されます。再生時に歌う機能ではありません。
+      note: 曲と一緒に保存します。再生では歌いません。
   _xy_pad:
     song_sampler: 🎛 サンプラー＆XYパッド（エフェクター・音階演奏）
     song_mode: モード
@@ -14400,9 +14421,9 @@ words:
   _cochlea:
     song_cochlea:
       _: 👂 聴覚器（蝸牛 ERB モデル）
-      about: "外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。"
+      about: "鳴らした音やマイクの音が、耳の奥（蝸牛）のどこを強く動かすかを、16 ERB 帯域: 100–3800 Hz で表示するモデルです。"
       map: 蝸牛 ERB 発火マップ
-      hint: 鍵盤を押すかマイクを開くと基底膜の発火を表示します。
+      hint: 鍵盤を押すかマイクを開くと、反応を表示します。
       python: 🐍 Python 蝸牛モデルで解析
       busy: ⏳ 🐍 蝸牛モデルを計算中…
       peak: 🐍 A{octave} ({hz} Hz) → 最大発火 ch{channel} ({center} Hz, Q={q}, 発火 {share}%)
@@ -14412,13 +14433,13 @@ words:
       failed: "⚠️ マイクを開けません: "
     song_no_mic: ⚠️ このブラウザではマイク入力を使えません。
     song_peak: "👂 最大発火: ch{channel} ({hz} Hz) / 強度 {share}%"
-    song_silent: 👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）
+    song_silent: 👂 無音（鍵盤を押すかマイクを開くと、反応を表示します）
     song_cannot_analyse: "解析できません: "
   _effects:
     song_effects: 💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
   _listen:
     open: 🎧 試聴する
-    intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。
+    intro: {rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。
     sine: 〰️ 正弦波（440 Hz）
     chord: 🎹 A メジャーコード
     noise: 🌫️ ノイズ（シード固定）
@@ -14532,12 +14553,12 @@ song:
 
 ## ❓ 使い方
 
-いつも見えているのは、曲の土台とトラックです。🎹 鍵盤・🎛・🎨・📝 などは折りたたみで、名前を押すと開きます。
+🎹 鍵盤・🎛・🎨・📝 などは折りたたみです。名前を押すと開きます。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。
 
 | 操作 | できること |
 | --- | --- |
 | キー・BPM・曲順 | 曲の土台を決める |
-| キーの ◀ ▶ | 半音ずつ移調する（C の ▶ は D♭）。音の行はそのままで、鳴る音と数字キー 1〜9 の音階がキーに付いていく |
+| キーの ◀ ▶ | 半音ずつ移調する（C の ▶ は D♭）。鳴る音も、数字キー 1〜9 の音階もキーに付いていく |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
 | トラックの音 | 札の並び。度数（I〜VII。音階の外の音は ♭ を付け、♯ は使わない）、4 でないときの小さなオクターブの番号、長さの音符。札を押して選ぶと ⌫ でその音だけ消せる。札に触れると、いまのキーで鳴る音名が出る |
 | パート | 名前の欄にパート名（曲順に書く名前）を入れ、➕ で次のパートを足す。➖ でそのパートを消す。名前がなければパート分けなし |
@@ -14552,8 +14573,8 @@ song:
 | 📝 歌詞メモ | 曲と一緒に残すメモ。再生では歌わない |
 | 🔊 サウンド＆マイクテスト | 左右・スイープの出力と、マイクの入力レベルを確かめる |
 | 👂 聴覚器 | 鳴らした音やマイクの音を、蝸牛モデルの 16 帯域で見る |
-| 💥 効果音 | ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（🎬 動画工房の 💿 効果音で 📂 できる） |
-| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON は曲の原本で、変えた見た目も残る。音は 1 音 1 行（度数・オクターブ・長さ）の表で、音名は残さない。以前の曲（音名や文字で書いたもの、`value` の列の表）は、開くときに一度だけこの表へ直る |
+| 💥 効果音 | ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（🎬 動画・GIF工房の 💿 効果音で使える） |
+| 💾 📂（上のメニュー） | MusicXML と TOON で保存・読み込み。TOON にはトラックの見た目も残る。以前の形の曲も開ける |
 
 曲は丸ごと1つの下書きとして、このブラウザに残ります。
 
@@ -14577,7 +14598,7 @@ blocks[1]:
 
 ### ✏️ 原稿で変えられるところ
 
-- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。どの原稿にも置ける部品で、置くと音の高さと長さの表になります。書き方は 📗 書き方の手引きの `song` にあります。
+- 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。書き方は 📗 書き方の手引きの `song` にあります。
 - 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 
 ## 💡 ヒント
@@ -14596,7 +14617,7 @@ hints[6]{target,title,text}:
 
 # ⚛️ 分子ビューア
 
-PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し、📏 SSIS が原子の距離を数えて DRAgoWing が図にします。ファイルは端末内だけで読みます。
+分子を立体で回して見て、📏 で原子どうしの距離を測ります。
 
 ```toon
 app: molecule
@@ -14638,44 +14659,44 @@ words:
   chain: 🧬 鎖
   spin: 回転
   measure: 📏 計測
-  links: 候補線（推定相互作用）の表示切替
+  links: 候補線（推定した相互作用）を出す・消す
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、メニューの 📂（ファイルを開く）で分子構造を開いてください。
-  viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
-  summary: 原本・構成情報
+  preview_idle: PDB ID を入れて ⬇️ RCSB を押すか、メニューの 📂 でファイルを開いてください。
+  viewer_load_failed: 3D 表示の部品を読み込めませんでした。通信を確認して、もう一度お試しください。
+  summary: 元のファイルと構成元素
   composition: 構成元素
   composition_title: ⚛️ 構成元素
-  composition_note: 表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。
-  sources: 公式原本の出典
-  sources_title: 📖 原本と公式情報
-  no_source: 原本未選択
-  rcsb: RCSB公式情報
-  deposited: 登録された接続注釈（全文）
-  deposited_note: 注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。
-  deposited_list: 原本の接続注釈全件
-  sources_note: RCSBの公式記録と、SSISが座標から計算した候補は別情報です。ローカルファイルの公式登録や結合種は推定しません。
-  measuring: 📏 計測（SSIS · DRAgoWing）
+  composition_note: 表示している原子の数の割合です。表示や記録のない原子は含みません。🧬 鎖の色で見るときも、ここは元素の色です。
+  sources: 元のファイルの出典
+  sources_title: 📖 元のファイルと公式情報
+  no_source: まだ開いていません
+  rcsb: RCSB の公式ページ
+  deposited: 登録された接続の記録（全文）
+  deposited_note: ファイルの記録をそのまま写しています。記録がなくても、結合がないとは限りません。記録された種類も、実験で確かめた結合とは限りません。
+  deposited_list: 登録された接続の一覧
+  sources_note: RCSB の公式記録と、この画面が座標から計算した候補は別のものです。端末から開いたファイルが公式の登録かどうかや、結合の種類は判定しません。
+  measuring: 📏 計測
   relationships: 原子間の関係（候補）
-  relationships_note: SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。
+  relationships_note: 元のファイルの座標から計算し、近い順に300件まで出します。表示していないモデルも含みます。結合の証明ではありません。
   kinds: 接触の分類
   candidates: 種類別の推定候補
-  candidates_note: 各分類はSSISの座標・部位等による候補で、確定した結合ではありません。RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。同じ原子対は複数の分類に属することがあります。グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。
+  candidates_note: 座標や原子の部位から計算した候補で、確定した結合ではありません。🧬 WC型・G–U型は原子が近いという候補で、塩基対の確定ではありません。同じ組が複数の種類に入ることもあります。グラフで種類を選ぶと、一覧もその種類になります。座標と距離の単位は Å です。
   others: その他の接触
   unavailable: 3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
   viewer_failed: 3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
   atoms_share: {count} 原子 · {share}%
   element_total: 表示モデル · {count} 原子（Jmol 元素色）
-  official: RCSB PDB ID {id} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）
-  local: "端末から読み込んだ原本: {name} · PDB公式登録由来とは未確認"
-  rcsb_structure: RCSB PDB 構造と公式注釈
-  rcsb_mmcif: RCSB 原本mmCIF
+  official: RCSB PDB ID {id} · 公式のファイルと記録（この画面が計算する候補とは別）
+  local: "端末から開いたファイル: {name} · PDB の公式登録かは未確認"
+  rcsb_structure: RCSB PDB の構造ページ
+  rcsb_mmcif: RCSB の mmCIF ファイル
   conn_type: 型 {type}
   conn_distance: 登録距離 {distance} Å
-  conn_line: 原文行 {line}
+  conn_line: ファイルの {line} 行目
   conn_end: {chain}鎖 {residue}{residue_id} / {name}
   conn_registered: {kind}（登録）
-  conn_evidence: 📖 証跡
+  conn_evidence: 📖 参照先
   conn_dictionary: _struct_conn 定義（wwPDB）
   conn_covale: 🔗 共有結合
   conn_metalc: 🧲 金属配位
@@ -14689,16 +14710,16 @@ words:
   atoms: ⚛️ {count} 原子
   no_atoms: 原子がありません
   loaded: ⚛️ {name} · {atoms} 原子 · 🧬 {chains} 鎖
-  measure_ready: 📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）
-  measure_formats: 📏 SSIS の計測は PDB / mmCIF
+  measure_ready: 📏 で原子どうしの距離を測ります（🐍 初回は Python を読み込みます）
+  measure_formats: 📏 で測れるのは PDB / mmCIF です
   unsupported: "未対応の形式: {name}"
   pdb_id_rule: PDB ID は 4 文字（例 1CRN）
-  preparing: ⏳ 🐍 Python（Pyodide）と SSIS を準備中…
-  sha_mismatch: 原本SHA-256が一致しません
-  source_elements: "SSIS 原本 · {count} 原子（全モデル・代替位置を含む）: {elements}"
+  preparing: ⏳ 🐍 Python（Pyodide）を準備中…
+  sha_mismatch: ファイルの照合（SHA-256）が一致しません。開き直してください。
+  source_elements: "元のファイル · {count} 原子（全モデル・代替位置を含む）: {elements}"
   element_share: {symbol} {count}（{share}%）
-  pick_hint: 🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）
-  measured: 📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 幾何だけの候補（結合の証明ではない）
+  pick_hint: 🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光ります（両方選ぶと、両方に当てはまるもの）
+  measured: 📏 {contacts} 接触（≤ {cutoff} Å）· ⚛️ {atoms} 原子 · 🧬 {chains} 鎖{interfaces} · 🔗 {lines} · 座標だけから見た候補（結合の証明ではない）
   lines_all: {count} 本
   lines_some: {count}／{listed} 本（最短から）
 en:
@@ -14719,9 +14740,9 @@ graph:
     kinds,id,Contact,label
 ```
 
-## ❓ 使い方
+立体表示は [3Dmol.js](https://3dmol.csb.pitt.edu/)、⬇️ の構造データは [RCSB PDB](https://www.rcsb.org/) を使っています。
 
-⚙️ 画面デザインで標準と、原子表示・原本情報を全幅で順に読む観察デザインを切り替えられます。構造・表示色・計測結果・保存はそのままです。
+## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
@@ -14729,14 +14750,15 @@ graph:
 | 🔎 PDB ID → ⬇️ RCSB | PDB ID から構造を取り寄せる |
 | 表示・色 | 🍡 球棒・🦯 棒・⚪ 球・〰️ 線、⚛️ 元素色・🧬 鎖色 |
 | 🔄 📷 | 回し続ける・PNG で保存 |
-| 📏 計測 | SSIS が原子の距離を数え、DRAgoWing が図にする |
+| 📏 計測 | 原子どうしの距離を数え、図と一覧にする |
 | 🔗 | 候補線（推定した相互作用）を出す・消す |
+| ⚙️ 画面デザイン | 標準（横並び）か、観察（全幅で上から順に）を選ぶ |
 
-候補線と原子間の関係は座標から計算した候補で、結合の確定ではありません。
+候補線と原子間の関係は、座標から計算した候補です。結合の確定ではありません。
 
-### 端末内ファイルと外部取得
+### 構造の開き方
 
-ファイルを開く操作と、PDB ID で外部から取り寄せる操作は別です。カードを押すと、その場所へ移ります。
+カードを押すと、その場所へ移ります。
 
 ```toon
 blocks[1]:
@@ -14762,7 +14784,7 @@ hints[3]{target,title,text}:
 
 # 🔺 アルゴリズム可視化工房
 
-280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。ソートはブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)（280本・乱数シード 42）が並べ替えの途中経過（チェックポイント）を記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ソートの実装を持たない。
+280本の虹色のバーが、9種のソートで長さ順のピラミッドに並ぶ様子を見られます。グラフ探索と数学の例題もあります。
 
 ```toon
 app: pyramid-sort-wave
@@ -14784,7 +14806,7 @@ words:
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ グラフ探索（Dijkstra）
-  graph_help: 矢印の重みは非負の辺コストです。緑の節点は確定、橙の辺は調べた辺です。横に送ると実際の探索を1コマずつ追えます。
+  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印です。↔️ 横に送ると1コマずつ追えます。
   graph_initial: 初期状態
   graph_settle: "{node} を確定（距離 {cost}）"
   graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
@@ -14793,10 +14815,27 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  astar_open: 🕸️ A* 探索
+  astar_help: "g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。"
+  astar_initial: 初期状態
+  astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
+  astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
+  astar_relax_yes: "{source} → {target} の距離を {candidate} に更新"
+  astar_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
+  astar_parent: "先行ノード：{predecessor}"
+  astar_result: "最短経路：{path} · 距離 {cost}"
+  astar_unreachable: "終点 {goal} に到達できません"
+  forest_open: 🕸️ 最小全域森（Kruskal）
+  forest_help: "無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。"
+  forest_initial: 初期状態
+  forest_accept: "{source} — {target}（重み {weight}）を採用"
+  forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
+  forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
+  forest_result: "最小全域森の合計重み：{weight} · 成分数 {components}"
   bfs_open: 🕸️ 幅優先探索（BFS）
-  bfs_help: 始点から近い節点を先に訪れる探索です。緑の節点は訪問済み、青の節点はキューで待つ節点、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  bfs_help: 始点から近い点を先に訪れます。緑は訪問済み、青は順番待ち、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   dfs_open: 🕸️ 深さ優先探索（DFS）
-  dfs_help: 行けるところまで深く進み、行き止まりで戻る探索です。緑の節点は訪問済み、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  dfs_help: 行けるところまで進み、行き止まりで戻ります。緑は訪問済み、橙はいま調べたところです。↔️ 横に送ると1コマずつ追えます。
   search_start: "{node} から探索を始める"
   search_visit: "{parent} から {node} を訪れる（深さ {depth}）"
   search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
@@ -14806,7 +14845,7 @@ words:
   search_none: まだなし
   search_result: "訪問順：{order}"
   math_open: 🧮 数学の演算手順と収束
-  math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
+  math_help: 計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
   math_sum: 総和 Σ
   math_product: 総積 Π
   math_initial: 初期値
@@ -14814,27 +14853,51 @@ words:
   math_value: 累積値
   math_step: 項数
   math_matrix: 行列の低ランク近似
-  math_matrix_source: 原本（置き換えない）
+  math_matrix_source: 元の行列
   math_rank: "ランク {rank}"
-  math_within: 予算内
-  math_exceeds: 予算超過（原本は維持）
+  math_within: 許容値以内
+  math_exceeds: 許容値を超過
   math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
   math_limit: 極限への数値的な収束
-  math_limit_note: (1+1/n)ⁿ の有限標本が e に近づく様子です。極限の証明ではありません。
+  math_limit_note: n を大きくすると (1+1/n)ⁿ が e に近づく様子です。極限の証明ではありません。
   math_limit_error: e との絶対誤差
   math_partition: 分配関数の総和（有限鎖）
-  math_partition_note: "例題前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みは無次元です。"
+  math_partition_note: "条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。"
   math_weight: Boltzmann重み
   math_bonds: 1状態の結合重みの積
   math_metropolis: Metropolis法の提案・受理・棄却
-  math_metropolis_note: 固定温度の短い試行記録です。平衡推定や物理秒を表しません。
+  math_metropolis_note: 温度を固定した短い試行の記録です。平衡の値や実際の時間は表しません。
   math_accept: 受理
   math_reject: 棄却
   math_after: 試行後の状態
-  math_physical_link: 🪄 同じ原記録の物理量を見る
+  math_physical_link: 🪄 同じ記録の物理量を見る
+en:
+  astar_open: 🕸️ A* search
+  astar_help: "g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps."
+  astar_initial: Initial state
+  astar_settle: "Settle {node} (g={cost}, g+h={priority})"
+  astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
+  astar_relax_yes: "Update distance {source} → {target} to {candidate}"
+  astar_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  astar_parent: "Predecessors: {predecessor}"
+  astar_result: "Shortest path: {path} · distance {cost}"
+  astar_unreachable: "Goal {goal} is unreachable"
+  forest_open: 🕸️ Minimum spanning forest (Kruskal)
+  forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision."
+  forest_initial: Initial state
+  forest_accept: "Accept {source} — {target} (weight {weight})"
+  forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
+  forest_state: "Accepted weight: {weight} · components {components}"
+  forest_result: "Minimum spanning forest weight: {weight} · components {components}"
 graph_replay:
   start: S
   goal: G
+  heuristic:
+    S: 2
+    A: 1
+    B: 2
+    G: 0
+    Z: 0
   nodes[5]: S,A,B,G,Z
   edges[6]{source,relation,target,weight}:
     S,heavy,A,9
@@ -14845,11 +14908,17 @@ graph_replay:
     A,link,G,2
 ```
 
-グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra が実際に記録した確定・緩和・古いキュー項目を、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
+```toon
+blocks[1]:
+  - type: accordion
+    one: true
+    items[3]{text,note}:
+      🔀 9種のソート,Pancake・Tim・Odd-Even・Merge・Patience・Comb・PDQ・Selection・Bogo の9つです。Bogo Sort は終わらないので、1000回で打ち切ります。
+      📼 再生のしくみ,並べ替えはその場では計算しません。同じ並びから始めた9種の記録を再生します。
+      🕸️ グラフ探索の決まり,同じ2点を結ぶ矢印が複数あるときは、いちばん小さいコストを使います。コストが同じなら、先に見つけた道を残します。つながっていない点は「未到達」のままです。A* は見積りを使い、Kruskal は無向辺の採否を見ます。
+```
 
-アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
-
-正本へのリンク：画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo)、コマ（フレーム）の契約は [ascii_artist](https://github.com/myon-bioinformatics/ascii_artist)、シミュレーションの出力は [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)、図の出力は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) が持ち、ここには複製しない。着想は [Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)。
+着想：[Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)
 
 ## ❓ 使い方
 
@@ -14860,12 +14929,14 @@ graph_replay:
 | ⏭️ 次へ | 次のアルゴリズムへ進む |
 | 🌊 波を流す | 並んだピラミッドに、白い完了波だけを流す |
 | ⏩ 速さ | 再生の速さを変える |
+| 🕸️ グラフ探索・🧮 数学 | 見出しを押して開き、↔️ 横に送って1コマずつ見る |
+| ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pyramid-sort-wave-demo",🔺 ピラミッド,280本のバーが長さ順に並ぶとピラミッドになり、白い波が掃きます。
+  "#pyramid-sort-wave-demo",🔺 ピラミッド,長さ順に並ぶとピラミッドになり、白い波が流れます。
   "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
 ```
 
@@ -14873,7 +14944,7 @@ hints[2]{target,title,text}:
 
 # 🧱 テトリス風盤面
 
-記録したミノが1行ずつ落ち、固定し、そろった行が消える。最後まで進むと、同じ記録を最初から繰り返す。盤面の規則はブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) が落下・固定・消去のコマを記録し、画面はそれを再生する。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトは両方を置くだけで、ミノや消去の実装を持たない。
+ミノが落ちて積もり、そろった行が消える様子を見るデモです。決まった動きの再生で、ミノは操作できません。
 
 ```toon
 app: tetris-board
@@ -14888,16 +14959,18 @@ words:
   controls: 🎛️ 操作
 ```
 
-幅8マス・高さ16マスの盤で、平らな I が2つ並ぶと1行が消える。そのあと O・T・L・J・S・Z が落ちる。重力の時刻は SciSeqInfSuites の自由落下、回転は Aoi の C4 と同じ規則を、FFSS の記録が使っている。
+盤は幅8・高さ16マスです。I が2つ並んで1行が消えたあと、O・T・L・J・S・Z が落ちます。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| ⏯️ 再生・停止 | 記録したコマを順に再生する。もう一度押すと止まる |
-| ↩️ 最初から | 最初のコマから再生し直す |
+| ⏯️ 再生・停止 | 動かす。もう一度押すと止まる |
+| ↩️ 最初から | 最初から見直す |
 | ⏩ 速さ | 再生の速さを変える |
-| 🔁 ループ | 最後のコマのあと、同じ記録を最初から繰り返す |
+| ⚙️ 画面デザイン | 標準か、文字のボタンが盤の上に来る操作優先を選ぶ |
+
+最後まで進むと、自動で最初から繰り返します。
 
 ## 💡 ヒント
 
@@ -14911,7 +14984,7 @@ hints[2]{target,title,text}:
 
 # ✏️ バーチャル・マジックスケッチ
 
-左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
+左右のダイヤルを回して線を描きます。🫨 で振るたびに、絵が少しずつ消えます。
 
 ```toon
 app: etch-sketch
@@ -14922,16 +14995,14 @@ design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size
 words:
   shake: 🫨 振る
   sensor: 📳 センサー
-  sensor_hint: 📳 スマホの加速度センサーで、本当に振って消す（押すと許可を求める。パソコンでは 🫨 を使う）
+  sensor_hint: 📳 スマホを本当に振って消す（押すと許可を求めます。パソコンでは 🫨 を使います）
   dial_x: ↔️
   dial_y: ↕️
   horizontal: ↔️ 横のダイヤル
   vertical: ↕️ 縦のダイヤル
 ```
 
-ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
-
-正本へのリンク：ダイヤル・遊び・端の止まり・振って消える量のモデルは [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `fluidlib/etch_sketch_sim.py`、粉の減り方の参照値は [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites)、軌跡と粉の図は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `etch_sketch_svg`、画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が持ち、ここには複製しない。着想は [マジックスケッチの動画](https://youtube.com/shorts/cXhgeMa2aBg)。
+着想：[マジックスケッチの動画](https://youtube.com/shorts/cXhgeMa2aBg)
 
 ## ❓ 使い方
 
@@ -14942,13 +15013,16 @@ words:
 | ⌨️ 矢印キー・WASD | 画面を選んで押すと、上下左右に線を引く |
 | 🫨 振る | 押すたびにアルミ粉が少し戻り、線が薄れる |
 | 📳 センサー | スマホの加速度センサーを許可すると、本当に振って消せる |
+| ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
+
+↔️ と ↕️ を一緒に回すと、斜めの線や曲線になります。ペン先は画面の端で止まります。
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
-  "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
+  "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦です。向きを変えた直後は少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
 ```
 
@@ -14956,11 +15030,7 @@ hints[3]{target,title,text}:
 
 # 🧩 バーチャルパズル
 
-一期一会の形を端末内で作るパズル。最初に開いたときと「新しい問題」で、つながったドットの形をランダムに作る。お手本と同じ向き・同じ形のカードを探す。画素数は同じである。新しい問題は直前とは別の形になるが、過去や別の端末を含めてすべて異なることは保証しない。この遊びの形・乱数・履歴は保存しない。
-
-カードの絵を見比べ、同じ形・色合い・模様・絵を探す4種類の固定問題も用意する。制限時間や点数競争はなく、答えを選んで、何度でも挑戦できる。絵を編集する工房ではなく、お手本との違いを楽しむ遊びである。
-
-絵は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pixel_grid.pixel_grid_render()` で作り、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `pixel_grid_svg()` で SVG に描き、回答・ヒント・再挑戦には既存のクイズ部品を使う。原本の色番号とセルを比較して正答を決める。外部データ・センサー・ネットワーク通信は不要である。
+お手本と同じ形・色・模様のカードを探すパズルです。何度でも挑戦できます。
 
 ```toon
 app: pixel-toy
@@ -14969,22 +15039,23 @@ words:
   random_new: 🆕 新しい問題
   random_ready: お手本と同じ向き・形を選んでね。
   random_loading: 形を作っています。
-  random_error: 形を作れませんでした。再度開いてください。
-  random_noscript: ランダム問題には JavaScript が必要です。下の固定問題は原本を読めます。
+  random_error: 形を作れませんでした。ページを開き直してください。
+  random_noscript: この問題を作るには JavaScript が必要です。ほかの問題は、答えと解説を読めます。
   random_question: お手本と同じ向き・形はどれ？
   random_hint: ドットの数はすべて同じ。つながり方を見てね。
-  random_explain: お手本とカードの向き、塗られたセルの位置が一致する。
+  random_explain: お手本と、向きも塗られたマスの位置も同じです。
   random_correct: "正解:"
   random_row: 行
   random_card_a: かたち A
   random_card_b: かたち B
   random_card_c: かたち C
+  fixed: 🧩 形・色・模様・絵の問題（↔️ 横に送れます）
   target: お手本
   answer: どのカードかな？
-  explain_shape: 色や模様が異なっても、塗られたセルの位置が一致する。
-  explain_palette: 形や模様が異なっても、同じ色表を使っている。
-  explain_pattern: 同じ形で、色番号の配置が一致する。
-  explain_picture: セルごとの色（RGBA）がすべて一致する。
+  explain_shape: 色や模様が違っても、塗られたマスの位置が同じです。
+  explain_palette: 形や模様が違っても、同じ色を使っています。
+  explain_pattern: 色が違っても、形とふちどり・影の付き方が同じです。
+  explain_picture: すべてのマスの色が同じです。
   hint_shape: 外側の形をよく見てね。
   hint_palette: 色の系統に注目してね。
   hint_pattern: 枠や影の位置を見てね。
@@ -15046,27 +15117,28 @@ graph:
 
 | 操作 | できること |
 | --- | --- |
-| 🧩 その場で作った形 | お手本と3枚の絵を、向きと輪郭を変えずに見比べる |
-| 新しい問題 | 直前とは異なる形を作る |
-| A・B・C / 結果 | 絵に触れて一つ選び、結果を確認する |
-| ヒント・解説 / もう一度 | 同じ問題の着眼点を確認し、再挑戦する |
-| 色・模様・絵の問題 | カードの形・色合い・模様を表す言葉も使い、指定された特徴を見比べる |
+| 🆕 新しい問題 | 一期一会のかたちを作り直す。直前とは違う形になる |
+| A・B・C → 結果 | 絵を押して1つ選び、答え合わせをする |
+| ヒント | どこを見比べるかを確かめる |
+| もう一度 | 同じ問題をやり直す |
+| ↔️ 横に送る | 形・色合い・模様・絵の4つの問題を順に見る |
+| 🧍 棒人間工房 | 画面で場面を選び、位置と視線の向きを見比べる（模式図） |
+
+一期一会のかたちは保存しません。前に見た形がまた出ることもあります。
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#pixel-toy-shape",🧩 お手本とカード,最初は色よりも外側の形を見比べる。
-  "#pixel-toy-picture",🖼️ 絵の一致,最後は色と形と模様をすべて見比べる。
+  "#pixel-toy-shape",🧩 お手本とカード,まず、色よりも外側の形を見比べます。
+  "#pixel-toy-picture",🖼️ 絵の一致,色と形と模様を、すべて見比べます。
 ```
 
 ---
 
 # 🧍 棒人間工房
 
-舞台の段取りを、演者・観客・進行係それぞれの立場から確認する。すべての人物は同じ感覚器の条件を持つと仮定する。視線・移動・発声・動作・照明の合図を変えて、視野と音の強さの違いを練習する。
-
-図は会場全体を上から確認する見取図であり、選択した人物の実際の視界ではない。数値と図は同じAoiの定義を使い、SSISの球面拡散モデルとDRAWの描画を使う。視野は練習用の模式条件、音は自由音場の音の強さレベルの模式値である。実際の聴覚、注意や理解、遮蔽・反射は予測しない。自分の視線は自分で選ぶ。以前の[姿勢・五感の模式図](#pixel-toy)も参照できる。
+舞台の段取りを、演者・観客・進行係の立場で見比べます。視野と音の強さは、練習用の模式値です。
 
 ```toon
 app: stick-studio
@@ -15096,43 +15168,51 @@ words:
   self: 自分の声（未算出）
   too_near: 近すぎるため未算出
   booting: 計算室を準備中
-  failed: 操作できませんでした。範囲内の移動・別の合図を選んでください。
+  failed: 動かせませんでした。会場の中の移動か、別の合図を選んでください。
   ready: 計算・図の更新完了
-  original: 正規の場面定義
+  original: 📄 場面のデータ
+  poses: 🖼️ 姿勢と五感の模式図
 ```
 
+```toon
+blocks[1]:
+  - type: accordion
+    items[1]:
+      - text: 📏 図と数値の前提
+        blocks[1]:
+          - type: list
+            items[5]{icon,text,note}:
+              🗺️,図,会場を上から見た見取図。選んだ人の実際の視界ではありません
+              👀,視野,全員が同じ条件。角度 120°・距離 8 m は練習用に決めた値です
+              🔊,音,壁や反射のない場所を仮定した模式値。実際の聞こえ方や安全の評価ではありません
+              🚫,予測しないこと,注意・理解・さえぎり・反射・聴力の差
+              🎭,台本,架空の練習例。人のやりとりを採点しません
+```
 
 ## ❓ 使い方
 
 | 操作 | 観察すること |
 | --- | --- |
-| 体験する人物 | 演者・観客・進行係の立場を切り替える。 |
-| 段取り | 発声・動作・照明などの合図を順に選ぶ。 |
-| 移動と目線 | 位置や向きを変え、誰が仮定した視野内かを確認する。 |
-| 合図へ視線を向ける | 自分の操作で目線を変える。実際の注目や理解を予測する機能ではない。 |
-| 音の強さレベル | 距離に応じた模式値を読む。音源がない場合や近すぎる場合は未算出となる。 |
-| 最初から | 初期の配置と最初の段取りへ戻す。 |
+| 体験する人物 | 演者・観客・進行係の立場を切り替えます |
+| 段取り | 発声・動作・照明の合図を順に選びます |
+| 立ち位置と目線 | 0.5 m ずつ動き、45°ずつ向きを変えます。誰が視野に入るかが表に出ます |
+| 合図へ視線を向ける | 合図の相手のほうを向きます |
+| 音の強さレベル | 距離に応じた模式値です。音源がないとき、自分の声、0.5 m より近いときは数値を出しません |
+| 最初から | 最初の配置と段取りに戻します |
 
 ## 💡 ヒント
 
 ```toon
 hints[2]{target,title,text}:
-  "#stick-studio-role",🧍 立場を選ぶ,同じ合図を別の人物の立場で見比べる。
-  "#stick-studio-focus",👀 視線を変える,位置を変えずに向きを変えると視野が変わる。音の模式値は距離が同じなら同じ。
+  "#stick-studio-role",🧍 立場を選ぶ,同じ合図を別の人の立場で見比べます。
+  "#stick-studio-focus",👀 視線を変える,向きだけを変えると視野が変わります。音の模式値は、距離が同じなら変わりません。
 ```
 
 ---
 
 # 🌀 回転工房
 
-球（鉄球）・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末内だけで開く。
-
-- 球（鉄球）：鉄球風の外観を持つ汎用の一様な中実球の仮定（0.10 kg・半径 0.025 m）。この質量と半径は鉄の密度に基づく値ではない（密度は約 1.528 g/cm³、[NIST の鉄の密度](https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=026&refer=ap) 7.874 g/cm³ なら同じ半径で約 0.515 kg）。スピナーは3点質量の仮定（各 0.02 kg・中心軸から 0.03 m）。任意の外観は慣性モーメント 0.00005 kg m² の仮定である。いずれも実物を測った値ではない。
-- 固定軸・初期角速度 12 rad/s・観測時間 3 s。線形抵抗の係数 b と慣性モーメント I について、I dω/dt = −bω。運動エネルギー E(t) = Iω(t)²/2。b/I の4条件（0、0.001、0.4、2 s⁻¹）の損失 E(0)−E(t) を比較する。 物体間で揃えているのは減衰率 b/I であり、抵抗係数 b そのものではない。同じ初期角速度と減衰率では回転角・角速度が一致し、慣性が異なると運動エネルギー・損失エネルギーが異なる。
-- b = 0 の理想模型では外部から仕事を取り出さない限り回転とエネルギーは一定。b > 0 なら抵抗が小さくても減衰する。真空だけで軸受・接触・磁気などの損失はゼロにならない。無限に仕事を得る装置や実機を証明するものではない。
-- 黄金比 φ=(1+√5)/2≈1.618 は外観の比であり、抵抗が消える条件ではない。任意の外観と黄金長方形を同じ I・初期角速度・b で切り替えると、観測値が一致する。理想無抵抗での向きは θ(t) mod 2π、周期 T=2π/12=π/6≈0.523599 s。検証記録は有限の3秒間であり、無限時間を観測したわけではない。
-
-正規の計算は [SSIS](https://github.com/myon-bioinformatics/SciSeqInfSuites) の閉形式と [FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の RK4。[Aoi の結合記録](https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md) を同じ時刻で再生する。角度は既存 [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の表示部品、グラフは [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の系列描画を使う。別の計算器や時計はない。
+球やハンドスピナーを回して、軸の抵抗で回転が弱まる様子を比べます。文字や画像（端末の外へ出ません）に替えても、変わるのは見た目だけです。
 
 ```toon
 app: rotation-studio
@@ -15151,7 +15231,7 @@ words:
   spinner: ハンドスピナー（3点質量の仮定）
   custom: 任意の外観（慣性は仮定）
   golden: 黄金比の長方形（同じ慣性の仮定）
-  golden_note: 黄金比は外観だけを変える。任意の外観と慣性・初期角速度・抵抗が同じなので、損失も同じになる。
+  golden_note: 黄金比は見た目だけです。慣性・初期角速度・抵抗が「任意の外観」と同じなので、損失も同じです。
   ideal: 理想・抵抗ゼロ
   near: ゼロに近い正の抵抗
   damped: 正の抵抗
@@ -15160,8 +15240,8 @@ words:
   appearance: 🎨 任意の外観・仮定の慣性
   text: 🔤 任意の文字・絵文字
   invalid: 画像を開けません。PNG・JPEG・WebP（2 MiB、1600万画素以下）を選んでください。
-  note: 3秒間の検証記録を再生する。数値は選択・一時停止・終了時点の記録。
-  unsupported: 再生に対応していません。記録時刻を選ぶと静止表示できます。
+  note: 3秒間の記録を再生します。数値は、選んだとき・止めたとき・終わったときの記録です。
+  unsupported: このブラウザでは再生できません。記録時刻を選ぶと、その時の向きが出ます。
   inertia: 慣性モーメント
   drag_b: 抵抗係数
   time: 観測時刻
@@ -15176,31 +15256,69 @@ words:
   loss_axis: 散逸エネルギー [J]
 ```
 
+```toon
+blocks[1]:
+  - type: accordion
+    items[4]:
+      - text: 🔸 物体の仮定（実物を測った値ではない）
+        blocks[1]:
+          - type: list
+            items[4]{text,note,href}:
+              球（鉄球）,見た目だけ鉄球風の、中まで一様な球。0.10 kg・半径 0.025 m,""
+              鉄の実物との違い,鉄の密度に基づく値ではない（約 1.528 g/cm³）。NIST の鉄 7.874 g/cm³ なら同じ半径で約 0.515 kg,"https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=026&refer=ap"
+              ハンドスピナー,3つの点に重さがある仮定。各 0.02 kg・中心軸から 0.03 m,""
+              任意の外観・黄金比の長方形,慣性モーメント 0.00005 kg m² の仮定。文字や画像の形からは推定しません,""
+      - text: 🧪 計算の条件
+        blocks[1]:
+          - type: list
+            items[5]{text,note,href}:
+              回り方,軸は固定。最初の角速度 12 rad/s・観測 3 s,""
+              式,I dω/dt = −bω。エネルギー E(t) = Iω(t)²/2、損失 E(0)−E(t),""
+              抵抗の4条件,b/I = 0・0.001・0.4・2 s⁻¹,""
+              そろえているもの,減衰率 b/I。抵抗係数 b そのものではないので、慣性が違うとエネルギーと損失も違います,""
+              計算の記録,閉じた式と数値計算（RK4）を同じ時刻で比べた記録,"https://github.com/myon-bioinformatics/Aoi/blob/main/research/rotor_replay.md"
+      - text: ⚠️ 理想と実物の違い
+        blocks[1]:
+          - type: list
+            items[4]{text,note}:
+              b = 0,外へ仕事を取り出さない限り、回転もエネルギーも減らない理想の模型です
+              b > 0,抵抗がどんなに小さくても減ります
+              真空,真空だけでは、軸受・接触・磁気などの損失はゼロになりません
+              言えないこと,無限に仕事を得る装置や実機の証明ではありません。見たのは3秒間だけです
+      - text: 🟨 黄金比と周期
+        blocks[1]:
+          - type: list
+            items[2]{text,note}:
+              黄金比 φ=(1+√5)/2≈1.618,見た目の比で、抵抗が消える条件ではありません。同じ I・初期角速度・b なら任意の外観と観測値が一致します
+              抵抗ゼロの向き,θ(t) mod 2π。周期 T=2π/12=π/6≈0.523599 s
+```
+
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 🔸 回転する物体 | 球・スピナー・任意の外観・黄金比の長方形を選択する |
-| 🧪 抵抗の条件 | 理想ゼロ、近い正値、正値、強い正値を比較する |
-| ⏯️ 再生・停止 | 同じ観測を再生し、停止時は直前の観測点を表示する |
-| 🎞️ 記録時刻 | 既存の観測点から選ぶ |
-| 📂 画像・🔤 文字 | 外観だけを変更する。慣性は仮定の値のままで、外部に送信しない |
-| 📈 同じ物体で抵抗を比べる | 各抵抗の運動エネルギーと散逸を同じ時刻のグラフで比較する |
+| 🔸 回転する物体 | 球・スピナー・任意の外観・黄金比の長方形から選びます |
+| 🧪 抵抗の条件 | 抵抗ゼロ・ゼロに近い抵抗・抵抗あり・強い抵抗を切り替えます |
+| ⏯️ 再生・停止 | 記録を再生します。止めると、直前の観測点の数値が出ます |
+| ↩️ 最初に戻る | 0 秒に戻します |
+| 🎞️ 記録時刻 | 見たい時刻を選びます |
+| 🎨 任意の外観 | 📂 画像や 🔤 文字・絵文字を回します。慣性は仮定の値のままです |
+| 📈 同じ物体で抵抗を比べる | 4つの抵抗のエネルギーと損失を、同じ時刻のグラフで比べます |
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#rotation-studio-demo [data-rotor-art]",🌀 回転,外観の向きが変わる。無抵抗は理想模型。
-  "#rotation-studio-demo [data-rotor-drag]",🧪 抵抗,正の抵抗では運動エネルギーが散逸する。
-  "#rotation-comparisons",📈 観測記録,同じ物体で4つの抵抗条件を比較する。
+  "#rotation-studio-demo [data-rotor-art]",🌀 回転,物体の向きが変わります。抵抗ゼロは理想の模型です。
+  "#rotation-studio-demo [data-rotor-drag]",🧪 抵抗,抵抗があると、回転のエネルギーが減っていきます。
+  "#rotation-comparisons",📈 抵抗を比べる,開くと、同じ物体の4つの抵抗をグラフで比べられます。
 ```
 
 ---
 
 # ⚖️ 多角的判断工房
 
-質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバーへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
+質問の根拠になりそうな記事を探し、置いた資料から本文らしい行を選び出します。資料の中身は端末の外へ出ません。
 
 ```toon
 app: judgment
@@ -15209,12 +15327,12 @@ design[2]{id,label,labels,search-gap,search-cards}:
   standard,標準（アイコン）,iconic,12px,16px
   compact,コンパクト（文字ラベル）,words,8px,12px
 words:
-  ask_check: 🧪 端末メモリ観測・計画の参考検査
-  ask_check_note: 端末のメモリ観測とPSWBの汎用計画（仮のモデル名）を検査します。表示される2048トークンは汎用計画の参考値で、実際の /ask の経路ではありません。実チャットの軽量経路の選択・推論・実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示・送信しません。
+  ask_check: 🧪 端末メモリの参考検査
+  ask_check_note: この端末でメモリの量が分かるかと、それに合わせた計画（仮のモデル名）を確かめます。2048トークンは参考値で、実際の /ask の経路ではありません。実際のチャットでの軽量モデルの選択・推論と、実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示も送信もしません。
   paste: 📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text: テキスト
   placeholder: 質問または判断したい文章
-  place: テキストを置く
+  place: 📥 テキストを置く
   shot: 📸 画面を撮る
   crop: ✂️ 切り取る
   show: 選んだ画像
@@ -15229,30 +15347,30 @@ words:
   drop: 消す
   waiting: テキスト・HTML・画像・PDF を待っています。
   loading: モデルを読んでいます。
-  preparing: PDF の文字レイヤーとページ画像を用意しています。
+  preparing: PDF のページを用意しています。
   failed: 読めませんでした。置いたものはそのままです。
   ready: 置きました。判断するときだけモデルを読みます。
-  memory: メモリ未観測または4 GiB未満のため画像と PDF の読み取りは開始しません。置いたものはそのままです。
+  memory: メモリが4 GiB未満か、量が分からない端末のため、画像と PDF は読みません。置いたものはそのままです。
   judged: 行を判定しました。
   unjudged: 行は出しました。判定は未完了です。
-  concepts: 概念候補を抽出
+  concepts: 🧩 概念候補を抽出
   concept_input: 検索概念（1行1件・4件まで）
-  concept_candidates: 質問から抽出した候補（最大32件・検索欄にない候補は端末内だけ）
+  concept_candidates: 質問から出した候補（最大32件。選ばない候補は送りません）
   concept_selected: 選択
   concept_idle: 未選択
   material_read: 読み取り済み
   material_pending: 未判定
   material_failed: 失敗
   evidence: 🔎 根拠を探す
-  evidence_note: 選んだ検索概念だけを Wikipedia と Wikidata に送ります。資料本文と質問全文は自動送信しません。
-  facets: 確認する観点：対象の範囲・類似概念・比較対象・平均や最大などの指標・成立条件・原因と反例。不足する概念は検索欄に追加できます。
-  evidence_wait: 根拠候補を取得しています。
-  evidence_done: 根拠候補を取得しました。事実の判定はまだです。
-  evidence_failed: 取得できない候補があります。取得済みの根拠は残します。
-  evidence_empty: 該当する根拠候補がありません。概念を選び直してください。
+  evidence_note: Wikipedia と Wikidata に送るのは、上の検索概念だけです。質問の全文と資料は送りません。
+  facets: 🧭 確かめる観点：対象の範囲・似た概念・比べる相手・平均や最大などの指標・成り立つ条件・原因・反例
+  evidence_wait: 根拠の候補を取っています。
+  evidence_done: 根拠の候補を取りました。正しいかどうかは出典で確かめてください。
+  evidence_failed: 取得できない候補がありました。取れた根拠は残っています。
+  evidence_empty: 根拠の候補が見つかりません。概念を選び直してください。
   evidence_limit: 検索概念は1〜4件、各80文字以内で指定してください。
   evidence_lead: 記事の冒頭
-  evidence_match: 指定概念と語句が一致した箇所
+  evidence_match: 検索概念と同じ語句がある箇所
   evidence_concept: 概念候補
 vlm:
   runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
@@ -15274,34 +15392,33 @@ blocks[2]:
   - type: notice
     tone: warn
     title: 事実の確率ではありません
-    text: 記事の存在や検索順位は命題の正しさを証明しません。資料の行の keep/drop スコアは、本文らしさの判定です。
+    text: 記事があることや検索の順位は、正しさの証明になりません。資料の行のスコアは、本文らしさの判定です。
   - type: accordion
     one: true
     items[4]{text,note}:
-      📎 テキスト・HTML,置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。
-      🖼️ 画像・PDF,"画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。\n\n⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約 2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。メモリの観測値が4 GiB未満または取得できない端末では、画像と PDF の読み取りを始めません。\n\nPDF の途中で読み取りが失敗したときは、完了したページの文字を残します。"
-      🔎 根拠の集め方,"選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。\n\n平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。"
-      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は同じ記録内の entries の0始まりの位置で、選択中の資料を示します（資料がなければ null）。ページの read は成功が true、失敗が false、未実行が null です。\n\nresearch に質問、検索概念、観点、取得結果と出典を記録します。"
+      📎 テキスト・HTML,置いた文字を行ごとに判定します。HTML は見えている文字だけを取り出し、script は動かしません。
+      🖼️ 画像・PDF,"⚖️ 資料の行を判定を押したときだけ、文字を読み取るモデル（計約 2.28 GB）を取ります。メモリが4 GiB未満か、量が分からない端末では読みません。\n\n画像は ✂️ で範囲を切ると、その範囲だけを読みます。PDF はページごとに、文字の情報とページの画像を合わせて読みます。途中で失敗しても、読み終えたページの文字は残ります。"
+      🔎 根拠の集め方,"Wikipedia の記事の抜粋（出典リンク付き、CC BY-SA）と、Wikidata の概念の候補を取ります。記事にほかの検索概念を含む行があればその行を、なければ冒頭を出します。\n\n候補は質問の単語をそのまま使います。言い換えや比べる相手は、検索概念の欄に足せます。平均と最大、対象の集団、単位、因果関係は、出典で確かめてください。"
+      📜 TOON の読み方,"判定していない行のスコアは null です。source_index は entries の何番目（0 から）を選んでいるかで、資料がなければ null です。ページの read は、成功が true、失敗が false、まだなら null です。\n\nresearch には、質問・検索概念・観点・結果と出典が入ります。"
 ```
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 概念候補を抽出 | 質問から単語候補を出し、行を押して検索する概念を選ぶ。選んだ行だけが検索欄に入り、未選択の候補は送らない |
-| 🔎 根拠を探す | 選んだ概念だけを送信し、記事と概念の出典を保存する |
-| テキストを置く | 欄の文字を1件として置く |
-| 📎 選ぶ・落とす | テキスト、HTML、画像、PDF を置く。貼り付けも同じ |
-| 📸 画面を撮る | 選んだ画面を1枚撮り、画像として置く |
-| ✂️ 切り取る | 画像の上をドラッグして範囲を残す。カードの画像を押すとその画像を切れる |
-| 📋 | その件の文字、または画像をコピーする |
-| 🗑️ | そのカードを消す |
-| 📜 TOON にする | 種類・名前・時刻・寸法・切り取りと、PDF ではページごとの文字レイヤーを TOON で出す（画像そのものは入れない） |
-| ⚖️ 資料の行を判定 | 押したときだけ読む。テキストと HTML は行を判定し、画像と PDF はモデルが書き写してから行を判定する |
+| 🧩 概念候補を抽出 | 質問から単語の候補を出します。行を押して、検索する概念を4件まで選びます |
+| 🔎 根拠を探す | 選んだ概念だけを送り、記事と概念の候補を出典つきで出します |
+| 📥 テキストを置く | 欄の文字を1件として置きます |
+| 📎 選ぶ・落とす | テキスト・HTML・画像・PDF を置きます。貼り付けでも置けます |
+| 📸 画面を撮る | 選んだ画面を1枚撮り、画像として置きます |
+| ✂️ 切り取る | 画像の上をドラッグして範囲を残します。カードの画像を押すと、その画像に替わります |
+| 📋 🗑️ | カードをコピーする・消す |
+| ⚖️ 資料の行を判定 | 行ごとに 残す・消す を付けます。画像と PDF は、先に文字を読み取ります |
+| 📜 TOON にする | 資料の情報・文字・判定・根拠を TOON で出します。画像そのものは入りません |
 
 ### 根拠検索と行の判定
 
-検索の送信と端末内の判定は別の操作です。行を押すと、その場所へ移ります。
+検索と判定は別の操作です。行を押すと、その場所へ移ります。
 
 ```toon
 blocks[1]:
@@ -15316,7 +15433,7 @@ blocks[1]:
               🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
               🔎,根拠を探す,Wikipedia・Wikidata に問い合わせ,"#search-evidence"
           - type: notice
-            text: 取得した出典と未取得を区別します。
+            text: 取れた出典と、取れなかったものを分けて出します。
       - label: ⚖️ 行を判定する
         blocks[2]:
           - type: list
@@ -15325,29 +15442,27 @@ blocks[1]:
               ⚖️,資料の行を判定,押したときだけ,"#search-accuracy"
               📜,TOON にする,"","#search-toon-button"
           - type: notice
-            text: 判定モデルへの入力は端末内で処理され、外部推論サーバーに送信しません。取り消し・失敗・未実行は完了と区別します。
+            text: 判定は端末内で動き、資料を外部推論サーバーに送信しません。
 ```
 
 ## 💡 ヒント
 
 ```toon
 hints[5]{target,title,text}:
-  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバーへ送りません。
-  "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
-  "#search-concept-candidates",概念候補,抽出した候補の行を押すと選択と未選択が切り替わります。選んだ概念だけを検索します。
-  "#search-evidence",根拠を探す,質問から抽出した概念を編集して Wikipedia と Wikidata の根拠候補を取得します。
-  "#search-accuracy",⚖️ 資料の行を判定,任意です。押すまでモデルは読みません。PDF は文字レイヤーとページ画像を一緒に渡します。読んだ行は残す・取り消し・消すを選べます。
+  "#search-text",✍️ テキスト,質問か、判断したい文章を書きます。資料として置くときは 📥 を押します。
+  "#search-list",📎 置いたもの,資料が新しい順に並びます。📋 でコピー、🗑️ で消せます。
+  "#search-concept-candidates",🧩 概念候補,行を押すと、選択と未選択が切り替わります。
+  "#search-evidence",🔎 根拠を探す,検索概念で Wikipedia と Wikidata を調べます。欄は書き直せます。
+  "#search-accuracy",⚖️ 資料の行を判定,押すまでモデルは読みません。出た行は、残す・取り消し・消すを自分で選び直せます。
 ```
 
 ---
 
 # 🪞 セルフ正直工房
 
-このサイトが、自分自身を測った結果です。公開するファイルをビルドのたびに数え直すので、数字は手で書いていません。うまくいっていない所もそのまま出します。道具の画面ごとに反省することと、縦に長くなっている画面も、長文ではなく行の一覧と表です。既知の不具合・できなかったこと・客観指標も、下の数値のタイルと公開 JSON です。
+このサイトが自分自身を数えた結果です。公開のたびに数え直し、うまくいっていない所もそのまま出します。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
-
-測っているのは `scripts/honesty.py`（標準ライブラリだけ・このサイトの事情を知らない 1 ファイル）です。ほかのサイトでも役に立つと分かったら、そのまま切り出せます。GitHub の件数は `api/honesty.json` を描くだけです。
 
 ## 🧱 制約と負債
 
@@ -15357,36 +15472,36 @@ blocks[1]:
     label: 種類で絞る
     tags[3]: 📱 実行環境,🧱 負債,📦 移管中
     items[6]{text,note,href,tags}:
-      wllama,サーバーへ質問を送らず、端末内の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
-      pysaiyanweboo.py,画面部品の正本が 1 ファイルに集まっている。行数は観測時点の GitHub を正とし、ここでは移管中とだけ書く。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
-      vendor.lock.json,他リポジトリの固定コピー。正本の更新は lock の差し替えで入り、このサイトに写しを増やさない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
-      markdown#271,Markdown 側へ移す途中の作業。完了するまでこのサイトが呼び側のまま。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
-      Err-o-RoadRunner#262,エラー案内の移管中。呼び側の経路は残し、正本が揃ってから写しを外す。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",📦 移管中
-      Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94,表・実行・循環の移管中タスク。ポートフォリオは統合画面だけを持つ。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",📦 移管中
+      wllama,質問をサーバーへ送らず、端末内だけで答える。メモリの量が分からない Safari では、軽いモデルと /find を案内する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      PySaiyanWeBoo,画面の部品は固定した版を使う。部品の不具合は、向こうで直して版を上げるまでこの画面にも残る。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
+      vendor.lock.json,ほかのリポジトリの固定コピー。元が直っても、版を差し替えるまでここには届かない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
+      markdown#271,Markdown の処理を移す途中。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
+      Err-o-RoadRunner#262,エラー案内を移す途中。終わるまで同じものが両方にある。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",📦 移管中
+      Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94,表・実行・循環の処理を移す途中。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",📦 移管中
 ```
 
 ## ❓ 使い方
 
 | 見るところ | 分かること |
 | --- | --- |
-| 🔎 点検 | 公開する HTML から機械的に確かめた項目。満たした数／全項目数（検索エンジンの採点ではない） |
-| ⚖️ 重さ | ページごとの大きさ（そのまま・gzip・埋め込みスクリプトとスタイル）と、ファイルの種類ごとの合計 |
-| 🪞 サブページ | 道具の画面ごとの長さの表と、それぞれの画面で反省すること |
-| 🔗 公開リンクの中心性 | 画面間の公開リンク構造を次数順に比較する。アクセス頻度・人気を示すものではない |
-| 📐 縦の長さ | 見出し・段落・表の行・details・本文が線を越えた画面と、その数。画素の高さは測っていない |
-| 📏 TOON で短く書けた分 | 手引きの見本を 1 つずつ描いたときの、原稿の字数と出力の字数の比 |
-| 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、周りがあって初めて描ける見本の種類とその理由、理由なく単体で描けなかった種類 |
-| 🧱 制約と負債 | 都合の悪い制約・固定コピー・移管中の一覧。札で種類を絞り、行を押すと Issue やリポジトリへ |
-| 🩹 既知の不具合 | `api/honesty.json` の未解決 Issue と `bug` / `limitation` |
-| 📉 客観指標 | 同じ JSON の CI 失敗、14 日 / 30 日滞留、テストフォルダの有無、静的検査の警告 |
+| 🔎 点検 | 公開する HTML から機械的に確かめた項目。満たした数／全項目数 |
+| ⚖️ 重さ | ページごとの大きさと、ファイルの種類ごとの合計 |
+| 🪞 サブページ | 道具の画面ごとの長さの表。反省することは、表の下を開くと並びます |
+| 📐 縦の長さ | 見出し・段落・表の行・details・本文の数が線を越えた画面。画素の高さは測っていません |
+| 📏 TOON で短く書けた分 | 手引きの見本の、原稿と出力の字数の比 |
+| 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、単体では描けない見本 |
+| 🩹 既知の不具合 | 未解決の Issue と、そのうち `bug` / `limitation` の付いたもの |
+| 📉 客観指標 | CI の失敗、14 日 / 30 日の滞留、テストの有無、静的検査の警告 |
+| 🔗 公開リンクの中心性 | 画面どうしのリンクの集まり方。アクセス数や人気ではありません |
+| 🧱 制約と負債 | 都合の悪い制約・固定コピー・移管中の一覧。札で絞り、行を押すと Issue やリポジトリへ移ります |
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#honesty h1",🪞 数字は手で書かない,ビルドのたびに測り直した結果です。直すのは数字ではなく、測られる側です。
+  "#honesty h1",🪞 数字は手で書かない,公開のたびに数え直した結果です。
   "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
-  "#honesty h2",📐 線を越えた画面,画素ではなく、見出し・段落・表の行・details・本文の数です。線を越えた画面が次に短くする候補です。
+  "#honesty h2:nth-of-type(4)",📐 線を越えた画面,次に短くする候補です。いちばん長い画面から並びます。
 ```
 
 ---
@@ -15732,23 +15847,23 @@ words:
   page_command_insert: 入力欄へ
   script_command_replace: 入力中の文章を選んだ例に置き換えますか？
   page_books: 📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL / TOON、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして
-  page_expect_help: ❓ コマンドの一覧（アイコン・コマンド・すること。この 📇 索引と同じ並び）
-  page_expect_compress: 🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）
-  page_expect_mcp: 🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。MAKIMONO のコードは公開時に記録）
-  page_expect_find: 🔎 公開時に取得できた JSON / JSONL / TOON の索引から検索
-  page_expect_show: 👀 そのコミットの raw を読んで表に
-  page_expect_here: 📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）
-  page_expect_onto: 🧬 OnTautoLogy の概念の台帳（concepts.jsonl、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）
-  page_expect_guess: 🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する
-  page_expect_guide: 🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）
-  page_expect_typo: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
-  page_expect_ask: "🤖 /ask は端末内のモデル（初回のみ約 560 MB）に聞きます。単位の質問はモデルを読み込まずに単位計算機が答えます。判定モデルは q8 で初回約 107 MB（fp32 の約 428 MB ではない）。`--no-nli` で判定を省き、`--lite` は同意後に約 491 MB の軽量モデルだけを使います。詳しい動きは /help の /ask にあります。"
+  page_expect_help: ❓ コマンドの一覧（アイコン・コマンド・すること）
+  page_expect_compress: 🗂 短くした文と 📏 文字数
+  page_expect_mcp: 🔌 道具の答え（✅ 成功・⚠️ 道具のエラー・❌ 頼み方のエラー）
+  page_expect_find: 🔎 見つかった JSON / JSONL / TOON のファイル（公開した時点の索引から）
+  page_expect_show: 👀 ファイルの中身をまとめた表
+  page_expect_here: 📍 いま横で開いている道具の名前・説明・見出し
+  page_expect_onto: 🧬 その概念の仲間（似たものと共通の点）と、見分ける決め手
+  page_expect_guess: 🎯 質問が出る。概念を 1 つ思い浮かべて y / n / ? で答えると、最後に候補名を確認する
+  page_expect_guide: 🧭 原因の候補・確認の手順・過去の CI の事例
+  page_expect_typo: "⌨️ もしかして: 近いコマンドや引数の候補"
+  page_expect_ask: "🤖 /ask は端末内のモデル（初回のみ約 560 MB）に聞きます。単位の質問はモデルを読み込まずに単位計算機が答えます。判定モデルは初回約 107 MB です。`--no-nli` で判定を省き、`--lite` は同意後に約 491 MB の軽量モデルだけを使います。"
   page_label: 横断チャット
-  page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末内の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
+  page_description: ❓ /help は一覧、🧭 /guide はエラーの手がかり、🔌 /mcp は外部の資料、🤖 /ask は端末内の AI です。質問を外部の推論サーバーへ送りません。
   page_index: 📇 道具
   page_open: 💬 チャットを開く
-  page_open_note: （右側の共通ドックの 💬。どの道具の横でも開いたまま使える）
-  page_noscript: ⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。
+  page_open_note: " どの道具の横でも、開いたまま使えます。"
+  page_noscript: ⏸ このチャットを使うには、ブラウザの JavaScript を有効にしてください。
   page_asleep: 💤 🐍 開くと Python（Pyodide）を読み込む
 en:
   script_ask_cold: ⏳ The models are not prepared yet, so the first download runs before the answer. ⏳ stays until it finishes.

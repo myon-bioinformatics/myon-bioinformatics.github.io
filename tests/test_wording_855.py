@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BARE_SERVER = re.compile(r'サーバ(?!ー)')
 TIGHT_SIZE = re.compile(r'約\d+(?:\.\d+)?\s*[KMGT]B|約 \d+(?:\.\d+)?[KMGT]B|約\d+(?:\.\d+)? [KMGT]B')
-SOURCES = ('docs/site.md', 'README.md', 'docs/pre-publish-landmines.md', 'scripts/world.py')
+SOURCES = ('docs/site.md', 'README.md', 'docs/pre-publish-landmines.md', 'scripts/world.py', 'tools/rich_markdown.py')
 
 
 def test_sources_use_server_and_spaced_sizes():
@@ -37,7 +37,7 @@ def test_ask_help_is_not_the_long_repeated_explanation():
     text = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
     line = next(line for line in text.splitlines() if line.startswith('  page_expect_ask:'))
     assert len(line) < 320, len(line)
-    assert '107 MB' in line and 'fp32' in line
+    assert '107 MB' in line and '428 MB' not in line
     assert '単位の質問はモデルを読み込まずに単位計算機が答えます' in line
     assert '初回のみ約 560 MB' in line and '`--no-nli`' in line and '`--lite`' in line
     world = (ROOT / 'scripts/world.py').read_text(encoding='utf-8')
@@ -62,3 +62,18 @@ def test_built_pages_use_server_and_spaced_sizes(site):
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
         assert 'モデルを読む' not in text, name
+
+
+def test_document_privacy_wording_in_published_views(site):
+    from scripts.project_pages import view_markup
+
+    field_message = '値はこの端末内だけで使い、自動保存しません。'
+    edit_message = '直した文字はこの端末内だけで使います。'
+    for name in ('better-than-word', 'pdf-studio'):
+        text = view_markup(site, name)
+        assert text is not None, name
+        assert field_message in text, name
+        assert field_message.replace('端末内', '端末の中') not in text, name
+        if name == 'pdf-studio':
+            assert edit_message in text
+            assert edit_message.replace('端末内', '端末の中') not in text

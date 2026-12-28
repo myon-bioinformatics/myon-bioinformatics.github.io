@@ -1220,7 +1220,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '#molecule-view[data-state=unavailable]{color:var(--ui-fg);border-style:dashed;font-weight:600}'
                 '#molecule-status:not(.ui-muted){color:var(--ui-fg);font-weight:600}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
-                '.molecule-bar input[type=text]{width:8em}'
+                '.molecule-bar input[type=text]{width:8em}.molecule-bar .ui-input{flex:0 1 auto}'
                 '.molecule-bar :is(.ui-button,input[type=text],select){min-height:48px;box-sizing:border-box}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
                 '#molecule-figures rect.point{cursor:pointer}'
@@ -1278,11 +1278,11 @@ def molecule_panel(ui) -> dict[str, str]:
     words['default_id'] = html.escape(str(library[0]['case']), quote=True)
     body = ('<main id="molecule-panel" class="ui-page"{design_root}><h1>{title}</h1>{picker}{design_chooser}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
-            '<input type="text" id="molecule-id" value="{default_id}" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" class="ui-input" id="molecule-id" value="{default_id}" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
                         '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
-            '<select id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show
+            '<select class="ui-input" id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">{stick}</option><option value="sphere">{sphere}</option><option value="line">{line}</option></select>'
-            '<select id="molecule-color" aria-label="{color}"><option value="element">{element}</option><option value="chain">{chain}</option></select>'
+            '<select class="ui-input" id="molecule-color" aria-label="{color}"><option value="element">{element}</option><option value="chain">{chain}</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="{spin}">🔄</button>'
             '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled{measure_attrs}>{measure}</button>'
@@ -1667,7 +1667,9 @@ def _raw(repository: str, commit: str, path: str) -> bytes | None:
 # what it knows of the other repositories is recorded at deploy time (media/chat/, not kept in git) ──
 CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
-CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
+CHAT_CSS = ('.ui-step [data-chat-say]{margin-top:8px}'
+            '.ui-steps.ui-shelf-row{display:flex;align-items:flex-start}.ui-steps.ui-shelf-row>.ui-step{flex:0 0 min(92%,400px);scroll-snap-align:start}'
+            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
@@ -2236,6 +2238,8 @@ def chat_document(ui) -> str:
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
+    # ↔️ a book's examples stand in one sideways strip (PSWB's ``ui-shelf-row``, a labelled tab stop) instead of a tall column
+    page = page.replace('<div class="ui-steps" ', f'<div class="ui-steps ui-shelf-row" role="group" tabindex="0" aria-label="{said("page_index")}（↔️ 横に送れます）" ')
     return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
 
 
@@ -2831,6 +2835,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
+    page = page.replace('<p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>', '', 1)   # the manuscript above the app says it
     for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
@@ -3148,7 +3153,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
+DEFERRED_SCREEN_BYTES = 192_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:

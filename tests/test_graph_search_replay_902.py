@@ -1,4 +1,4 @@
-"""🕸️ #902: the algorithm visualization workshop shows BFS and DFS step by step beside Dijkstra, from ONTO's own traces.
+"""🕸️ #902: the algorithm visualization workshop shows BFS, DFS, A* and Kruskal step by step beside Dijkstra, from ONTO's own traces.
 
 The old route name #pyramid-sort-wave stays; #algorithm-visualizer opens the same view."""
 import importlib.util
@@ -6,6 +6,7 @@ import json
 import re
 import tempfile
 from pathlib import Path
+from html.parser import HTMLParser
 
 import pytest
 
@@ -88,9 +89,13 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
         assert trace['result']['order'] == ['S', *plain(graph, 'S')]
         assert [e['node'] for e in trace['events'] if e['kind'] == 'visit'] == trace['result']['order']
     assert '<details id="pyramid-graph-replay">' in page
-    order = [page.index(f'<details id="pyramid-{name}-replay">') for name in ("graph", "bfs", "dfs")]
+    order = [page.index(f'<details id="pyramid-{name}-replay">') for name in ("graph", "bfs", "dfs", "astar", "forest")]
     assert order == sorted(order)
     assert order[-1] < page.index('<details id="pyramid-math-replay"')
+    # Preserve the existing accordion appearance around every replay, including the added two.
+    assert '<div class="ui-accordion"><details id="pyramid-graph-replay">' in page
+    assert page.index('<details id="pyramid-math-replay"') < page.index(
+        "</div><style>#pyramid-sort-wave-panel .ui-accordion>details>:not(summary){margin-inline:16px}</style>")
 
 
 def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
@@ -99,3 +104,102 @@ def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
     assert '"#algorithm-visualizer":"#pyramid-sort-wave"' in shell
     assert '"#search":"#judgment"' in shell
     assert 'id="pyramid-sort-wave"' in shell or 'pyramid-sort-wave' in shell
+
+
+def localized_words(fragment):
+    class Phrases(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.phrases = []
+
+        def handle_starttag(self, tag, attributes):
+            values = dict(attributes)
+            if "data-texts" in values:
+                assert tag == "span"
+                self.phrases.append(json.loads(values["data-texts"]))
+
+    parser = Phrases()
+    parser.feed(fragment)
+    return parser.phrases
+
+
+def test_astar_replay_follows_onto_priorities_and_reconstructs_goal(view):
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.sort_wave_lab import _replay_graph
+
+    _, page = view
+    fragment = section(page, 'pyramid-astar-replay')
+    trace = trace_of(fragment, 'astar')
+    case, algorithms, graph, weights = _replay_graph(rich.read("docs/site.md#pyramid-sort-wave"))
+    expected = algorithms.a_star_trace(graph, case["start"], case["goal"],
+                                       heuristic=case["heuristic"], weights=weights)
+    assert trace == expected
+    assert trace["result"] == algorithms.a_star(graph, case["start"], case["goal"],
+                                                heuristic=case["heuristic"], weights=weights)
+    assert trace["result"] == {"path": ["S", "B", "G"], "distance": 4.0}
+    assert [(e["node"], e["cost"], e["priority"]) for e in trace["events"]
+            if e["kind"] == "settle"] == [("S", 0, 2), ("B", 1, 3), ("A", 2, 3), ("G", 4, 4)]
+    assert [e["kind"] for e in trace["events"]].count("stale") == 0  # goal settles before obsolete A
+    cards = cards_of(fragment)
+    assert len(cards) == len(trace["events"]) + 1 == 10
+    assert all("Z: g=— · h=0" in card for card in cards)
+    assert "S: g=0 · h=2" in cards[0] and "A: g=— · h=1" in cards[0]
+    assert "A: g=2.0 · h=1" in cards[-1] and "G: g=4.0 · h=0" in cards[-1]
+    assert "最短経路：S → B → G · 距離 4.0" in fragment
+    assert {"ja": "🕸️ A* 探索", "en": "🕸️ A* search"} in localized_words(fragment)
+    assert {"ja": "最短経路：S → B → G · 距離 4.0",
+            "en": "Shortest path: S → B → G · distance 4.0"} in localized_words(fragment)
+    assert all(set(row) == {"ja", "en"} and row["ja"] != row["en"] for row in localized_words(fragment))
+
+
+def test_forest_replay_follows_onto_actual_kruskal_decisions(view):
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.sort_wave_lab import _replay_graph
+
+    _, page = view
+    fragment = section(page, "pyramid-forest-replay")
+    trace = trace_of(fragment, "forest")
+    _, algorithms, graph, weights = _replay_graph(rich.read("docs/site.md#pyramid-sort-wave"))
+    expected = algorithms.minimum_spanning_forest_trace(graph, weights=weights)
+    assert trace == json.loads(json.dumps(expected))
+    assert trace["result"] == json.loads(json.dumps(algorithms.minimum_spanning_forest(graph, weights=weights)))
+    assert trace["result"] == {"edges": [["S", "B", 1.0], ["A", "B", 1.0], ["A", "G", 2.0]],
+                               "weight": 4.0, "components": 2}
+    assert [e["kind"] for e in trace["events"]] == ["accept", "accept", "accept", "skip", "skip"]
+    assert [e["components"] for e in trace["events"]] == [4, 3, 2, 2, 2]
+    cards = cards_of(fragment)
+    assert len(cards) == len(trace["events"]) + 1 == 6
+    assert all("Z" in card for card in cards)
+    assert "成分数 5" in cards[0] and "閉路になるため見送る" in cards[-1]
+    assert "最小全域森の合計重み：4.0 · 成分数 2" in fragment
+    assert {"ja": "🕸️ 最小全域森（Kruskal）",
+            "en": "🕸️ Minimum spanning forest (Kruskal)"} in localized_words(fragment)
+    assert {"ja": "最小全域森の合計重み：4.0 · 成分数 2",
+            "en": "Minimum spanning forest weight: 4.0 · components 2"} in localized_words(fragment)
+    assert all(set(row) == {"ja", "en"} and row["ja"] != row["en"] for row in localized_words(fragment))
+
+
+def test_weighted_replay_distinguishes_unreachable_and_corrupt_result(monkeypatch):
+    from scripts.cli_support import rich_markdown as rich
+    from scripts import sort_wave_lab as lab
+
+    article = rich.read("docs/site.md#pyramid-sort-wave")
+    _, words, _ = rich.app_words(article, "pyramid-sort-wave")
+    case, algorithms, graph, weights = lab._replay_graph(article)
+    case = dict(case, goal="Z", heuristic=dict.fromkeys(case["nodes"], 0))
+    monkeypatch.setattr(lab, "_replay_graph", lambda _: (case, algorithms, graph, weights))
+    fragment = lab.graph_replay(article, words, "astar")
+    assert trace_of(fragment, "astar")["result"] == {"path": None, "distance": None}
+    assert {"ja": "終点 Z に到達できません", "en": "Goal Z is unreachable"} in localized_words(fragment)
+    # Corrupt only the claimed result while leaving the actual events intact.
+    astar = algorithms.a_star_trace(graph, case["start"], case["goal"],
+                                    heuristic=case["heuristic"], weights=weights)
+    astar["result"]["distance"] = 99
+    monkeypatch.setattr(algorithms, "a_star_trace", lambda *a, **kw: astar)
+    with pytest.raises(ValueError, match="reconstruct"):
+        lab.graph_replay(article, words, "astar")
+    forest = algorithms.minimum_spanning_forest_trace(graph, weights=weights)
+    forest["result"]["weight"] = 99
+    monkeypatch.setattr(algorithms, "minimum_spanning_forest_trace", lambda *a, **kw: forest)
+    with pytest.raises(ValueError, match="reconstruct"):
+        lab.forest_replay(article, words)

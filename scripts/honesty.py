@@ -217,14 +217,15 @@ def _fence(dump, *blocks: dict) -> list[str]:
     return ['```toon', dump({'blocks': list(blocks)}).rstrip('\n'), '```', '']
 
 
-def _listing(dump, rows: list[dict]) -> list[str]:
+def _listing(dump, rows: list[dict], fold: str = '') -> list[str]:
     """📋 ``rows`` (``text``, ``note`` and, when there is one, ``icon`` / ``href``) as ``list`` parts of at most 100 rows. A row the
     part cannot hold whole (text over 300 characters, a note over 100, a link that is not plain HTTPS) is not cut short: the
-    rows are then written as Markdown bullets, which hold anything."""
+    rows are then written as Markdown bullets, which hold anything. ``fold`` puts the parts under that closed heading."""
     rows = [{**row, 'text': _plain(row['text']), 'note': _plain(row['note'])} for row in rows]
     if all(0 < len(row['text']) <= 300 and len(row['note']) <= 100
            and re.fullmatch(r'https://[^\s\\@]+', row.get('href', 'https://-')) for row in rows):
-        return _fence(dump, *({'type': 'list', 'items': rows[at:at + 100]} for at in range(0, len(rows), 100)))
+        parts = [{'type': 'list', 'items': rows[at:at + 100]} for at in range(0, len(rows), 100)]
+        return _fence(dump, *([{'type': 'accordion', 'items': [{'text': fold, 'blocks': parts}]}] if fold else parts))
     return [f'- {row.get("icon", "") + " " if "icon" in row else ""}'
             + (f'[{_cell(row["text"])}]({row["href"]})' if 'href' in row else _cell(row['text'])) + f': {_cell(row["note"])}。'
             for row in rows] + ['']
@@ -233,11 +234,10 @@ def _listing(dump, rows: list[dict]) -> list[str]:
 def _known(observed: dict | None, dump) -> list[str]:
     """🩹 Known issues and 📉 objective metrics from a published observation, or a line that the JSON is not there yet."""
     if not observed:
-        return ['## 🩹 既知の不具合', '', '公開の観測 JSON がまだありません。日次の GitHub 観測が書くまで、件数は出しません。', '']
+        return ['## 🩹 既知の不具合', '', '公開の観測 JSON がまだありません。毎日の GitHub 観測が済むまで、件数は出しません。', '']
     totals, rows = observed.get('totals') or {}, observed.get('repos') or []
     labeled = [item for row in rows for item in row.get('labeled') or []]
-    out = ['## 🩹 既知の不具合', '', '隠さず、観測したまま並べます。', '',
-           *_fence(dump, _stats(('未解決 Issue', totals.get('openIssues', 0), '件'),
+    out = ['## 🩹 既知の不具合', '', *_fence(dump, _stats(('未解決 Issue', totals.get('openIssues', 0), '件'),
                                 ('うち bug / limitation', totals.get('labeled', 0), '件')))]
     opened = [row for row in rows if row.get('openIssues')]
     if opened:
@@ -252,9 +252,8 @@ def _known(observed: dict | None, dump) -> list[str]:
     missing = [row['name'] for row in rows if row.get('tests') is False]
     scans = [row for row in rows if isinstance(row.get('codeScanning'), int)]
     out += ['## 📉 客観指標', '',
-            f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。CI 失敗は直近の実行、滞留は更新が 14 日 / 30 日より前の未解決です。', '',
+            f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。CI 失敗は直近の実行、滞留は最後の更新が 14 日 / 30 日より前の未解決です。', '',
             *_fence(dump, _stats(
-                ('未解決 Issue', totals.get('openIssues', 0), '件'),
                 ('未解決 PR', totals.get('openPulls', 0), '件'),
                 ('14 日以上滞留した Issue', totals.get('staleIssues14', 0), '件'),
                 ('30 日以上滞留した Issue', totals.get('staleIssues30', 0), '件'),
@@ -277,22 +276,20 @@ def _views(views: list[dict], dump) -> list[str]:
     """🪞 Each subpage's length and what it should own up to (⚠️ on the ones that are 縦長), then those with their counts."""
     line = '、'.join(label for _, label, _ in TALL)
     out = ['## 🪞 サブページ', '',
-           '道具の画面ごとに、公開 HTML から数えた長さと、測った範囲で次に直す候補です。'
-           '画素の高さはブラウザで測っていません。見出し・段落・表の行・details・本文の字数を、縦の長さの代わりに数えます。', '',
+           '道具の画面ごとに、公開する HTML から数えた長さです。画素の高さはブラウザで測っていません。', '',
            '| 画面 | そのまま | 見出し | 段落 | 表の行 | details | 本文（字） |',
            '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| {_cell(row.get("title") or row["id"])} | {_size(row["bytes"])} | {row["h2"] + row["h3"]} | {row["p"]} | '
             f'{row["tr"]} | {row["details"]} | {row["text"]:,} |' for row in views]
-    out += ['', 'それぞれの画面で反省すること（⚠️ は縦の長さの線を越えた画面）:', '']
+    out.append('')
     out += _listing(dump, [{**({'icon': '⚠️'} if tall(row) else {}), 'text': row.get('title') or row['id'], 'note': reflect(row)}
-                           for row in views])
+                           for row in views], fold='🪞 画面ごとに反省すること（⚠️ は縦の長さの線を越えた画面）')
     long = sorted((row for row in views if tall(row)),
                   key=lambda row: (-(row['h2'] + row['h3'] + row['p'] + row['tr'] + row['details']), row['id']))
-    out += ['## 📐 縦の長さ', '',
-            f'次のどれかを越えた画面です。{line}。どの線を越えたかは上の反省に、越えていない画面は線を越えていないと書きます。', '']
+    out += ['## 📐 縦の長さ', '', f'次のどれかを越えると ⚠️ です。{line}。', '']
     if long:
-        out += _listing(dump, [{'icon': '⚠️', 'text': row.get('title') or row['id'], 'note': _counts(row)} for row in long])
-        out += [f'いちばん縦に長い画面は {_cell(long[0].get("title") or long[0]["id"])} です（{_counts(long[0])}）。']
+        out += [f'⚠️ {len(long)} 画面（長い順）: ' + '、'.join(_cell(row.get('title') or row['id']) for row in long) + '。', '',
+                f'いちばん縦に長い画面は {_cell(long[0].get("title") or long[0]["id"])} です（{_counts(long[0])}）。']
     else:
         out += ['線を越えた画面は、このビルドではありません。']
     out.append('')
@@ -315,7 +312,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     step = max(1, -(-checked // 4))                       # 🔢 items are counted in whole numbers: 22 reads 0·6·12·18·22, not 5.5 and 16.5 (#840)
     ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
-           '検索エンジンの採点ではなく、公開する HTML から機械的に確かめられる項目の自己点検です。', '',
+           '公開する HTML から機械的に確かめた項目です。検索エンジンの採点ではありません。', '',
            '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
            f'  ticks[{len(ticks)}]: ' + ','.join(map(str, ticks)), '```', '']
     for page in report['pages']:
@@ -334,7 +331,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
             '| --- | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| `{_cell(page["path"])}` | {_size(page["bytes"])} | {_size(page["gzip"])} | {_size(page["script"])} | '
             f'{_size(page["style"])} | {page["inert"]} |' for page in report['pages']]
-    out += ['', '見出しと画像の点検は、スクリプトなしで文書にあるものだけを数えます。`<template>` の中（道具を開くまで出ない分）は右端の列です。']
+    out += ['', '見出しと画像の点検は、開いてすぐ文書にあるものだけを数えます。道具を開くまで出ない分は、右端の列です。']
     kinds = list(report['kinds'].items())[:top]
     out += ['', '```toon', 'bar:', f'  labels[{len(kinds)}]: ' + ','.join(name for name, _ in kinds),
             f'  values[{len(kinds)}]: ' + ','.join(f'{count / 1_000_000:.2f}' for _, count in kinds),
@@ -343,8 +340,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
         out += _views(views, dump)
     source, drawn = sum(row['source'] for row in gains), sum(row['drawn'] for row in gains)
     out += ['## 📏 TOON で短く書けた分', '',
-            '手引きの見本を 1 つずつ描いて、原稿の字数と HTML の字数を比べます。'
-            '倍率が大きいほど TOON で書く得が大きく、同時にページを重くする側でもあります。', '',
+            '手引きの見本で、原稿の字数と HTML の字数を比べます。倍率が大きいほど短く書けますが、ページは重くなります。', '',
             *_fence(dump, _stats(('手引きの見本', sum(row['count'] for row in gains), '個'), ('原稿', f'{source:,}', '字'),
                                  ('HTML', f'{drawn:,}', '字'), ('倍率', f'約 {drawn / max(source, 1):.0f}', '倍')))]
     best = gains[:top]
@@ -354,7 +350,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
                 '  title: 原稿 1 字が何字になるか（大きい順）', '  y_title: 倍', '  value_suffix: 倍', '```', '']
     least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
     out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。'
-            + ('右端は docs/ の手引き以外の Markdown 原稿で描画対象となる TOON フェンスの回数です（0 はその範囲で未使用）。' if used is not None else ''), '',
+            + ('右端は、手引き以外の原稿で使った回数です。' if used is not None else ''), '',
             '| 種類 | 見本（個） | 原稿（字） | 出力（字） | 倍率（倍） |' + (' 見本以外（回） |' if used is not None else ''),
             '| --- | ---: | ---: | ---: | ---: |' + (' ---: |' if used is not None else '')]
     out += [f'| `{_cell(row["kind"])}` | {row["count"]} | {row["source"]:,} | {row["drawn"]:,} | {row["times"]:.1f} |'
