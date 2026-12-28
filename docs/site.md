@@ -4633,7 +4633,7 @@ ui-mock:
       count: 3
 ```
 ---
-枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`（腕時計）・`tv`（大きな画面）・`paper`（紙の券や明細）・`panel`（券売機などの操作盤））。画面の型 390 枚と、押して足し算や絞り込みができる 33 枚は、[🖼️ UIモックの画面集](#better-than-word?edit=ui-mock-screens)にそのまま写せる形で並んでいます。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
+枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`（腕時計）・`tv`（大きな画面）・`paper`（紙の券や明細）・`panel`（券売機などの操作盤））。画面の型と、押して足し算や絞り込みができる動く版は、[🖼️ UIモックの画面集](#better-than-word?edit=ui-mock-screens)にそのまま写せる形で並んでいます。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
 frames:
@@ -5754,7 +5754,7 @@ blocks[1]:
       📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
       📱,市井の画面の見本集,よく見る画面の絵と動く版,📱 画面,"#better-than-word?edit=everyday-screens"
-      🖼️,UIモックの画面集,画面の型 390 枚と動く版 33 枚,📱 画面,"#better-than-word?edit=ui-mock-screens"
+      🖼️,UIモックの画面集,画面の型と動く版,📱 画面,"#better-than-word?edit=ui-mock-screens"
 ```
 
 :::cards ほかの書き方・見本（3）
