@@ -266,13 +266,20 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['fields'] == rich.document_fields()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
-    assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
+    far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    for path, address in far.items():
+        taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
+        assert set(taken) == {'text', 'fragment'} and taken['text'] == presets[path]
+        assert len(taken['fragment']) > len(re.search(r'id="rich-markdown-document"[^>]*>(.*?)</article>', panel, re.S)[1]) > 0
+    assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'} - set(far)   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
                                  'python/room.json', 'python/look.json', 'python/unit.json', 'python/song.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
-                      'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items() if path != 'docs/site.md#handbook'},
+                      'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items()
+                                  if path != 'docs/site.md#handbook' and path not in far},
                       'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
@@ -1273,8 +1280,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     opened = html.unescape(re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', shell, re.S)[1])
     assert catalogue[0] == rich.SOURCE == config['source'] and rich.SOURCE not in config['presets']
     assert opened == rich.preset_documents()[rich.SOURCE] and not opened.startswith('\n') and '\r' not in opened
+    far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
+    assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == catalogue + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
+    config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:
         source = config['presets'][path]
@@ -1290,8 +1300,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     # 🆔 PSWB's views put the view's name after a part's id (a filter, tabs, a switch, a dialog …), so two views' controls stay apart:
     # only that differs from the bare drawing (a tally's one-choice radio group keeps its bare name: PSWB's view leaves it)
     named = lambda shown: re.sub(r'\bui-(?!tally-)[a-z]+-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
-    assert config['preset_fragments'] == {path: named(shown) for path, _, shown in expected
-                                          if path != rich.SOURCE and path not in whole_site}
+    taken = {path: got['fragment'] for path, got in far.items()}
+    assert not set(taken) & set(config['preset_fragments'])               # 🧺 drawn the same way as the documents shipped inside
+    # (a document in its own file is outside the view, so its ids stay bare: it is shown alone, inside the preview's own frame)
+    assert config['preset_fragments'] | taken == {path: shown if path in far else named(shown) for path, _, shown in expected
+                                                  if path != rich.SOURCE and path not in whole_site}
     # A newly typed matrix must use SakAnalytics in both projections,
     # not a cached preset or a copied validation implementation.
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
