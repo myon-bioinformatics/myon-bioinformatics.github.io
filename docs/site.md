@@ -200,20 +200,20 @@ The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `te
 ```toon
 tools[23]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
-  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
-  pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
+  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
+  pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
-  unit-studio,"",📐 単位付き算出工房,単位つきの式を厳密に計算し、次元の違反を止める。SSIS・FFSS が使う単位と名前の読み方つき。,"Exact arithmetic with units, dimension checks, and the units SSIS and FFSS use.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
-  model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original.",MAKIMONO PySaiyanWeBoo
-  maps,"",📍 地図・座標生成工房,2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。,"Draw a north-up reference line between two coordinates with bearings and optional known landmarks.",PySaiyanWeBoo
+  unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
+  model-studio,"",🧊 3D工房,頂点と三角形の面で立体を作り、回転・拡大して確かめる。TOON・JSON を開き、TOON で保存。,"Build a solid from vertices and triangles, rotate and zoom it; open TOON or JSON, save as TOON.",MAKIMONO PySaiyanWeBoo
+  maps,"",📍 地図・座標生成工房,2地点の直線距離と方角を、北が上の見取図で確かめる。近くの駅も目印に出る。,"See the straight-line distance and bearing between two places on a north-up sketch, with nearby stations.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
   simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末内だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
+  molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+  pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
@@ -221,7 +221,7 @@ tools[23]{id,in,title,text,text_en,from}:
   stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
-  honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
+  honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati

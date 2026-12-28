@@ -3153,7 +3153,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
+DEFERRED_SCREEN_BYTES = 192_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:

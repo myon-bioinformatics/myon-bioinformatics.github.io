@@ -1534,6 +1534,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
+    assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation", "DRAgoWing"} <= made_from("pyramid-sort-wave")
     assert "https://www.youtube.com/shorts/wfWsA1MeCyM" in panel   # 🎬 the video it was inspired by stays credited
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
