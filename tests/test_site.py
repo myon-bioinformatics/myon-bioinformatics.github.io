@@ -1736,7 +1736,10 @@ def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     panel = shell_panel("stick-studio")
     assert 'id="stick-studio-panel"' in panel and 'id="stick-studio-scene"' in panel
     assert 'id="stick-studio-focus"' in panel and 'id="stick-studio-role"' in panel
-    assert 'data:image/svg+xml;base64,' in panel
+    # 🌗 The scene stands in the page (no <img>, no paper of its own) and takes the page's ink, light or dark.
+    scene = panel.split('id="stick-studio-scene">', 1)[1].split('</svg>', 1)[0]
+    assert scene.startswith('<svg role="img" aria-label="観客 / 開始前の合図を出す"') and 'fill="currentColor"' in scene and 'light-dark(' in scene
+    assert 'background:white' not in panel and 'data:image/svg+xml;base64,' not in panel
     assert not (SITE / "tools/stick-studio/index.html").exists()
     # Materialize the exact room manifests like MAKIMONO, then call the actual
     # provider via the same invoke_json boundary as the browser.
@@ -1753,6 +1756,9 @@ for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',in
     got=json.loads(makimono_pyodide.invoke_json('stick_layout','render_experience',json.dumps(dict(args=[state,action]))))
     state=got['state']
     assert '<svg' in got['svg']
+    figure=json.loads(makimono_pyodide.invoke_json('dragowing','spatial_figure',json.dumps(dict(kwargs=got['spatial']))))
+    drawn=json.loads(makimono_pyodide.invoke_json('dragowing','figure_themed_svg',json.dumps(dict(args=[figure],kwargs=dict(label='a / b')))))
+    assert drawn.startswith('<svg role="img" aria-label="a / b"') and 'currentColor' in drawn and 'light-dark(' in drawn
     print(json.dumps([got['view'][0]['in_view'],got['sound']['status']]))
 """
     result = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
