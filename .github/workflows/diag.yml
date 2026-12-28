@@ -19,7 +19,5 @@ jobs:
       - run: uv sync -q --locked --all-groups && uv run python -m playwright install --with-deps chromium > /dev/null
       - run: |
           uv run python scripts/project_pages.py --stage /tmp/after > /dev/null 2>&1
-          git worktree add -q /tmp/m origin/main && (cd /tmp/m && uv sync -q --locked --all-groups && uv run python scripts/project_pages.py --stage /tmp/before > /dev/null 2>&1)
-          (cd /tmp/before && python3 -m http.server 8942 > /dev/null 2>&1 &)
           (cd /tmp/after && python3 -m http.server 8943 > /dev/null 2>&1 &)
           sleep 1; uv run python diag.py
