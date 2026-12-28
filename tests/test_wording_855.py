@@ -3,6 +3,7 @@
 - 「サーバ」は「サーバー」にそろえる。
 - 容量の「約491 MB」は「約 560 MB」「約 107 MB」と同じく、約・数字・単位の間に空白を入れる。小数（約 2.28 GB）も見る。
 - 「初回だけ」は「初回のみ」に、「端末の中」は「端末内」にそろえる。
+- 「モデルを読む」は「モデルを読み込む」にそろえる。
 """
 import importlib.util
 import re
@@ -29,6 +30,7 @@ def test_sources_use_one_wording_for_first_load_and_device():
         text = (ROOT / name).read_text(encoding='utf-8')
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
+        assert 'モデルを読む' not in text, name
 
 
 def test_ask_help_is_not_the_long_repeated_explanation():
@@ -59,3 +61,4 @@ def test_built_pages_use_server_and_spaced_sizes(site):
         assert 'サーバー' in text
         assert '初回だけ' not in text, name
         assert '端末の中' not in text, name
+        assert 'モデルを読む' not in text, name
