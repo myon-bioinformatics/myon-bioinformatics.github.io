@@ -1194,6 +1194,7 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     tool-screen pattern, and every fence language the build draws is written in it (as a fence's key or in backticks), so a part
     a provider adds fails here until the handbook shows it. A part it shows inside a four-backtick fence is notation only: it is
     not gathered, computed or read as the page's own."""
+    from pswlib import page as psw_page, tool_screens as psw_tool_screens
     import ascii_artist as aa
     import pysaiyanweboo as ui
 
@@ -1202,8 +1203,8 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     languages = rich_markdown._fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
     written = set(re.findall(r"`([a-z][a-z0-9-]*)`", source)) | set(re.findall(r'^\s*(?:- )?"?([a-z][a-z0-9-]*)"?(?:\[\d+\])?:', source, re.M))
     written |= set(re.findall(r"^\s*(?:- )?(?:type|pattern): ([a-z][a-z0-9-]*)$", source, re.M))
-    for owner, names in (("ascii_artist", aa.FIGURE_KINDS), ("DRAgoWing", dragowing.FIGURE_KINDS), ("PSWB blocks", ui.PAGE_BLOCKS),
-                         ("PSWB tool-screen", ui.TOOL_SCREEN_PATTERNS), ("fence languages", languages)):
+    for owner, names in (("ascii_artist", aa.FIGURE_KINDS), ("DRAgoWing", dragowing.FIGURE_KINDS), ("PSWB blocks", psw_page.PAGE_BLOCKS),
+                         ("PSWB tool-screen", psw_tool_screens.TOOL_SCREEN_PATTERNS), ("fence languages", languages)):
         assert not set(names) - written, (owner, sorted(set(names) - written))
     shown = "````markdown\n```toon\n{}\n```\n````\n"
     assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
@@ -1243,6 +1244,7 @@ def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them
 def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_picture() -> None:
     """🧱 絵と本物の表: every ui-mock part and frame has one place, a named real part is a block PySaiyanWeBoo draws, and every
     block a sketch became is drawn for real in the examples (controls that work, no picture), in HTML and in the terminal."""
+    from pswlib import page as psw_page
     import ascii_artist as aa
     import pysaiyanweboo as ui
     source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
@@ -1253,7 +1255,7 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain", "watch", "tv", "paper", "panel"}
     assert sorted(sketched) == sorted(set(sketched)) and set(sketched) == set(aa._MOCK_PART_FIELDS) | chromes
     real = {name for row in rows for name in (ticked(row[0]) if row[1] == "同じ名前" else ticked(row[1]))} - {"action", "href"}
-    assert real <= set(ui.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)
+    assert real <= set(psw_page.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)
     html = rich_markdown.render_fragment(section, build_time={})
     assert "language-toon" not in html and "rich-fence-error" not in html and "aa-mock" not in html
     for mark in ("ui-accordion", "ui-bubbles", "ui-checklist", "ui-breadcrumb", "ui-dialog", "ui-gallery", "ui-list", "ui-callout", "ui-rating",
@@ -1313,6 +1315,7 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
     validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
     default under 必ず書く. A field a provider adds fails here until the handbook lists it."""
+    from pswlib import page as psw_page
     import ast
     import inspect
 
@@ -1356,10 +1359,10 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
         for name in ticked(kinds) - {"type"}:
             assert name not in block_rows, name
             block_rows[name] = ticked(required) | ticked(optional)
-    assert set(block_rows) == set(ui._STATIC_PAGE_BLOCKS) | {"quiz"}
-    for kind in ui._STATIC_PAGE_BLOCKS - {"tool-screen"}:
-        assert not {name for name in ui._PAGE_BLOCK_FIELDS[kind] if name[0] != "_"} - {"type"} - block_rows[kind], kind
-    assert {"clear", "strong", "shadow"} == ui._BLOCK_LOOKS <= ticked(block_table)
+    assert set(block_rows) == set(psw_page._STATIC_PAGE_BLOCKS) | {"quiz"}
+    for kind in psw_page._STATIC_PAGE_BLOCKS - {"tool-screen"}:
+        assert not {name for name in psw_page._PAGE_BLOCK_FIELDS[kind] if name[0] != "_"} - {"type"} - block_rows[kind], kind
+    assert {"clear", "strong", "shadow"} == psw_page._BLOCK_LOOKS <= ticked(block_table)
 
     rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
     assert set(rows) == set(dragowing.FIGURE_KINDS)

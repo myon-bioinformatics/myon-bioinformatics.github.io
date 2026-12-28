@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine and the specs)
 from world_shell import SPACES  # noqa: E402  (route → (spec, label): the seven areas)
 import pysaiyanweboo as ui  # noqa: E402  (the pinned web UI: the tool page's chrome and add_part)
+from pswlib import page as psw_page
 from scripts.cli_support import load_module  # noqa: E402  (world.py put the repository root on sys.path)
 
 # What each area shows once a player is picked, beyond the player itself (the games' HUDs).
@@ -98,7 +99,7 @@ class ToolChromeTests(unittest.TestCase):
     def setUpClass(cls):
         def tool(title, parts):
             body = f"<main><h1>{title}</h1>" + "".join(f'<h2>{part}</h2><p style="min-height:480px">{part}…</p>' for part in parts) + "</main>"
-            return ui.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), ui.component_parts("chrome", cls.SPEC), at="top")
+            return psw_page.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), ui.component_parts("chrome", cls.SPEC), at="top")
         cls.pages = {"/tools/gif/": tool("🎞 GIF工房", ["えらぶ", "ならべる", "つくる"]), "/tools/flow/index.html": tool("🌊 流れの実験室", [])}
         cls.browser = _world_browser
 

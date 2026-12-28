@@ -315,6 +315,7 @@ def stick_scene():
 
 
 def pixel_toy_panel(ui):
+    from pswlib import page as psw_page
     from scripts.cli_support import rich_markdown as rich
 
     manuscript = rich.read(f"docs/site.md#{APP}")
@@ -340,5 +341,5 @@ def pixel_toy_panel(ui):
     stick, stick_css = stick_scene()
     sections.append(stick)
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
-    page = ui.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS + stick_css)
-    return ui.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})
+    page = psw_page.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS + stick_css)
+    return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})

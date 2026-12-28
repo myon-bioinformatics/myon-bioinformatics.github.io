@@ -215,6 +215,7 @@ render();
 
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     manuscript = rich.read(SOURCE)
     title, words, _ = rich.app_words(manuscript, "model-studio")
@@ -265,7 +266,7 @@ def encode(text):
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n")},
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
-    chrome = ui.chrome_rows_script({"settings": design["settings"]})
-    page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
+    chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
+    page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
                               css=ui.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     return {"tools/#model-studio": page, **rich.room_files(rooms)}

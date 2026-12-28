@@ -4252,6 +4252,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
     and 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions; the keyboard uses BTK's declared hit regions and pairs).
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
+    from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
     from btklib.element_overlay import overlay_collisions
     from html import escape
@@ -4273,22 +4274,22 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             # PDF's iframe is the document being edited, not a framed workshop.
             pdf_preview = card["id"] == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
             inner = frame.content() if frame and not pdf_preview else panel.inner_html()
-            said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
+            said += [f"{width}px {card['title']} {line}" for line in psw_guide.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
             surface = frame or page
             if card["id"] != "chat":
                 expect(page.locator("#tools-chat-sheet")).to_be_hidden()
             if card["id"] == "listen-compose":
                 previous_scroll = surface.evaluate("scrollY")
                 _, receipt = _music_keyboard_checkpoint(surface)
-                groups = _without_checked_keyboard_group(ui.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
+                groups = _without_checked_keyboard_group(psw_guide.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
                 surface.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
             else:
-                groups = ui.overlay_frame(surface)["groups"]
+                groups = psw_guide.overlay_frame(surface)["groups"]
             bumped, marks = overlay_collisions(groups)
             # Keep the existing preview collision check, and additionally
             # observe the actual PDF workshop surface when its preview is embedded.
             if pdf_preview and frame:
-                outside, _ = overlay_collisions(ui.overlay_frame(page)["groups"])
+                outside, _ = overlay_collisions(psw_guide.overlay_frame(page)["groups"])
                 bumped += [f"PDF workshop: {line}" for line in outside]
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
@@ -4324,6 +4325,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     (in Japanese, the cards' language), no sideways scroll, the language and colours taken, ❓ and 💡 on the side exactly from the
     levels that hold them. Every view passed is a candidate: test-results/gradation/<level>.json lists each view and its verdict,
     and the frames, marked, are test-results/gradation/manuscript-<level>-<UTC>.gif."""
+    from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
     from btklib.element_overlay import overlay_collisions
     from html import escape
@@ -4374,14 +4376,14 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                     frame = framed.first.element_handle().content_frame() if framed.count() else None
                     pdf_preview = tool == "pdf-studio" and not panel.locator("iframe.ui-view-frame").count()
                     inner = frame.content() if frame and not pdf_preview else panel.inner_html()
-                    found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
+                    found += psw_guide.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
                 if tool == "listen-compose":
                     previous_scroll = page.evaluate("scrollY")
                     _, keys = _music_keyboard_checkpoint(page)
-                    groups = _without_checked_keyboard_group(ui.overlay_frame(page)["groups"], keys, page.evaluate("scrollY"))
+                    groups = _without_checked_keyboard_group(psw_guide.overlay_frame(page)["groups"], keys, page.evaluate("scrollY"))
                     page.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
                 else:
-                    groups = ui.overlay_frame(page)["groups"]
+                    groups = psw_guide.overlay_frame(page)["groups"]
                 found += overlay_collisions(groups)[0]
                 said += [f"{view} {line}" for line in found]
                 verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,

@@ -555,6 +555,7 @@ def test_dragon_art_save_is_a_header_row():
 def test_unit_studio_places_aois_calculator_and_its_record_without_restating_units(tmp_path):
     """📐 tools/#unit-studio: the page's words and examples are the manuscript's, the unit list is Aoi's record row for row,
     and the shipped bundle answers through MAKIMONO's room call exactly as the page asks (unitcalc.answer)."""
+    from pswlib import chrome as psw_chrome
     import pysaiyanweboo as ui
     studio = assets.load_module('unit_studio', 'scripts/unit_studio.py')
     made = studio.unit_panel(ui)
@@ -593,7 +594,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert 'api.wolframalpha.com' not in page and 'appid' not in page.lower()
     assert '["./python/room.json", "./python/unit.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
     # ⚙️ 画面デザイン through the shared design presets (the same ⚙️ row as every tool, #808), and a loading line that says what it waits for (#810)
-    rows = ui.chrome_rows_of(page)['settings']
+    rows = psw_chrome.chrome_rows_of(page)['settings']
     assert [(row['label'], row['key'], [o['value'] for o in row['options']]) for row in rows[:1]] == [
         ('画面デザイン', 'unit-studio-design', ['standard', 'reading'])]
     # 🔘 🪜 途中式 is on or off, so it is a switch under the shared header's 🔘 button (off to start), not a control of the page
@@ -630,6 +631,7 @@ assert len({json.dumps(got['si']) for got in seen}) == 1 and [seen[0]['shown'], 
 
 def test_molecule_way_in_and_out_are_header_rows():
     """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
+    from pswlib import chrome as psw_chrome
     import pysaiyanweboo as ui
     page = ''.join(assets.molecule_panel(ui).values())
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
@@ -646,7 +648,7 @@ def test_molecule_way_in_and_out_are_header_rows():
     assert page.count('data-ui-design-region="summary" data-ui-design-live') == 1
     assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in page
     assert 'data-ui-design-iconic="📏 計測" data-ui-design-words="計測"' in page
-    assert ui.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
+    assert psw_chrome.chrome_rows_of(page)['settings'][0]['key'] == 'molecule-design'
 
 
 def test_molecule_spin_never_queues_a_frame_before_the_last_is_drawn():

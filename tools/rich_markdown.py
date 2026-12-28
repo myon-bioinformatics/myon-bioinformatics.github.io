@@ -418,6 +418,17 @@ const framed = () => framing ??= (async () => {
 const studioImages = async pre => {
   const scenes = JSON.parse(pre.dataset.richStudio);
   const view = document.querySelector('#slide-studio[data-ui-view]');
+  // 🪶 a deferred view (template[data-src]) is an empty template until it is opened: take its file once, as the screen does
+  // when it shows it, so mount() has something to mount. Every illustration of the draft waits for the same fetch.
+  const far = view?.querySelector(':scope>template[data-src]');
+  if (far) await (studioImages.taken ||= fetch(new URL(far.dataset.src, document.baseURI)).then(got => {
+    if (!got.ok) throw Error('画像・スライド工房を読み込めませんでした。');
+    return got.text();
+  }).then(text => {
+    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    far.content.replaceChildren(...parsed.head.childNodes, ...parsed.body.childNodes);
+    far.removeAttribute('data-src');
+  }));
   if (view) globalThis.uiViews?.mount(view);
   const studio = view?.querySelector('iframe.ui-view-frame');
   if (!studio) throw Error('画像・スライド工房を利用できません。');
@@ -2379,6 +2390,7 @@ update();
 
 def pdf_panel(ui):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -2449,12 +2461,12 @@ def pdf_panel(ui):
         '<p class="ui-studio-lead">様式を選び、記入してプレビューする。</p>'
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
+        + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]
                                          + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
         + '</main>'
     )
-    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
+    page = psw_page.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
                               "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
@@ -2474,7 +2486,7 @@ def pdf_panel(ui):
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
                               "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}"
                               "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}")
-    return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
+    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
 def _room_paths():
@@ -2515,6 +2527,7 @@ def room_addresses():
 
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     from importlib.resources import files
 
     import ascii_artist as aa
@@ -2647,12 +2660,12 @@ def panel(ui):
             "conversion": conversion, "equation": equation_exchange, "providers": providers,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
-        + ui.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
+        + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
-    page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
+    page = psw_page.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
                               css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
-    page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
+    page = psw_page.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     room = _room_paths()
     assets = {}
     if build_time:
@@ -3505,6 +3518,7 @@ def around_app(ui, page, source, tool):
     goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
     Content-Security-Policy), so its words, tables and figures are edited in Markdown＋TOON and the app stays the app.
     The ``# `` line is the card's title, which the app's screen already shows."""
+    from pswlib import page as psw_page
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -3523,7 +3537,7 @@ def around_app(ui, page, source, tool):
             picker = tool == "simulation" and where == "bottom"
             if picker:
                 fragment = simulation_library_html(source) + fragment
-            page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
+            page = psw_page.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}'
                                               + (f'<details class="tool-manuscript-fold"><summary>説明と規定</summary><article>{fragment}</article></details>'
                                                  if tool == 'pdf-studio' and where == 'top' else f'<article>{fragment}</article>')
@@ -3532,13 +3546,14 @@ def around_app(ui, page, source, tool):
                                              + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
-        page = ui.add_part(page, part, at="bottom")
+        page = psw_page.add_part(page, part, at="bottom")
     return page
 
 
 def manuscript_panel(ui, source):
     """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/site.md 🧰 Tools ``pages``): its ``# `` line is the
     title, its ``gather:`` fences are filled from the catalogue's notes, and the rest renders like any rich document."""
+    from pswlib import page as psw_page
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -3549,9 +3564,9 @@ def manuscript_panel(ui, source):
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = catalog_notes()
     fragment = figure_strips(render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True))
-    page = ui.render_document(title=title[1].strip(), theme="github-like",
+    page = psw_page.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="ui-page manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
-        page = ui.add_part(page, part, at="bottom")
+        page = psw_page.add_part(page, part, at="bottom")
     return page
