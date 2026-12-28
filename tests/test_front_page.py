@@ -3399,7 +3399,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam = gif_recorder.GifCamera(page)
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
-    expect(above).to_contain_text("端末の中だけで")
+    expect(above).to_contain_text("端末内だけで")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
