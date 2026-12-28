@@ -10126,7 +10126,7 @@ blocks[1]:
 | `checklist` | `checklist` | チェックが付き、数が変わる（保存はしない） |
 | `gallery` | `gallery` | 横に送る。`href` のカードはリンク。`blocks` を書くと中に本物の部品が入り、`look: wide` で読むための広いカードになる |
 | `rows` | `list` | `href` の行はリンク |
-| `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`） | 書いた先へ移る |
+| `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`）・`screen` | 書いた先へ移る。中身を持つカードは `screen` にし、閉じる指定を `true` にすると ✕ でそのカードが消え、`fold` にすると1行にしまって ↩ で戻せる |
 | `nav` | `nav` | 見出しやページへ移る。`look: sticky` で上に残る（このページの上の帯） |
 | `menu` | `menu` | ボタンの横に行き先の一覧が開き、選ぶと移る |
 | `pagination` | `pager` | 続きものの前・次・上のページへ移る |
@@ -10136,7 +10136,6 @@ blocks[1]:
 | `timeline` | `stepper`（`look: timeline`） | 上から下へ、時刻と今の段が並ぶ |
 | `bars` | `progress` | — |
 | `columns` | `gallery`（`look: wide`） | 中に本物の部品が入る |
-| `sheet` | `screen` | 閉じる指定を `true` にすると ✕ でそのカードが消え、`fold` にすると1行にしまって ↩ で戻せる |
 | `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
 | `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
 | `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
@@ -11253,7 +11252,7 @@ slides[1]:
 | `segments` | `items`（2〜4） | `selected`（省くと1番目） |
 | `select` | `items`（1〜3。1つが1個のプルダウン） | `text`（前に置くラベル） |
 | `gallery` | `items`（1〜8。1件は `title`、省ける `note`・`art`・`tone`） | `columns`（1〜4）、`thumb`（`image`・`handheld`） |
-| `card` | `title` | `text`、`note`、`action`、`tone` |
+| `card` | | `title`（中身を持たないカードでは必ず書く）、`text`、`note`、`action`、`tone`。または `parts`（1〜6 個の部品。`columns` は入れられる）と `close`（`true` でバーの右に ✕ を描く。会話の中のカード） |
 | `fab` | `icon` | `label`、`tone` |
 | `canvas` | `lines`（1〜8行、各1〜48文字） | `text`、`tone` |
 | `cells` | `rows`（1〜10行。1行は同じ数の 1〜12 ます。空はすき間） | `header`（1行目が見出し）、`chosen`・`off`（ますの文字か位置 `r2c3` の並び）、`tones`（1〜24 個。`cell`・`tone`）、`look`（`keys`・`grid`） |
@@ -11262,7 +11261,6 @@ slides[1]:
 | `bars` | `items`（1〜8。1件は `label`・`value`（長さ）、省ける `from`（始まり）・`note`・`tone`。目盛りは 0〜100） | |
 | `barcode` | | `look`（`bar`・`qr`）、`text`（いつも「見本」が重なり、読み取れない） |
 | `columns` | `items`（2〜4。1件は `parts`（1〜6）、省ける `title`・`wide`） | |
-| `sheet` | `parts`（1〜6。`columns` は入れられる。`sheet` は入れられない） | `title`、`close`（`true` でバーの右に ✕ を描く。会話の中のカード） |
 :::
 
 `grid` は `items` と `colors` を併用できません。どちらもない数は、`matrix` だけなら数字の文字で並び、`show_values`・`cell_style: blocks`・`row_labels`・`column_labels` のどれかを足すと、小さい値の薄い青から大きい値の濃い青へ塗り分けたマスになります。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
