@@ -342,7 +342,7 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
-library[12]{case,note}:
+library[11]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
   document-library,帳票の事例に値を入れて書類に仕上げる
   site-pages,サイト全ページの原稿を1つで見渡せる
@@ -354,7 +354,6 @@ library[12]{case,note}:
   agent-pattern-sheet,運用の12の型をカード盤と早見表で一望できる
   pre-publish-landmines,GitHub へ出す前に見直す12か所を確かめる
   chat-scene-staging,会話の見せ方を名前1語で頼めるようになる
-  everyday-screens,よく見る画面 130 枚を絵と押せる本物で見比べられる
 design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（原稿・アイコン）,iconic,16px,2fr
   review,仕上がり優先（広いプレビュー・文字）,words,24px,3fr
@@ -5154,7 +5153,7 @@ ui-mock:
 :::
 ::::
 
-よく見る画面の見本（買い物・予約・仕事・学び・端末・暮らしの 130 枚）と、その押せる動く版は、別の文書 [📱 市井の画面の見本集](#better-than-word?edit=everyday-screens) にまとめています。
+よく見る画面の絵と、その押せる動く版（👆）は、別の文書 [🖼️ UIモックの画面集](#better-than-word?edit=ui-mock-screens) にまとめています。会話の中にカードを出して ✕ で片づける画面も、そこにあります。
 
 #### 会話状態とアバター選択のUI設計候補
 
@@ -5744,7 +5743,7 @@ blocks[1]:
     label: 分野から文書を選ぶ
     one: true
     tags[6]: 🔬 科学,🤖 AI,🔧 開発,📄 書類,🎬 演出,📱 画面
-    items[10]{icon,text,note,tags,href}:
+    items[9]{icon,text,note,tags,href}:
       ⚗️,化学と物理の代表的な式,式と成立条件を確かめる,🔬 科学,"#better-than-word?edit=chemistry-physics-formulas"
       🤖,AI エージェントの設計パターン,効果の名前で頼む型,🤖 AI,"#better-than-word?edit=ai-agent-design-patterns"
       📖,エージェント開発の用語集,頻出の12語,🤖 AI,"#better-than-word?edit=agent-terms-glossary"
@@ -5753,7 +5752,6 @@ blocks[1]:
       🌿,Git の合流と巻き戻し,5つの合流を図で比べる,🔧 開発,"#better-than-word?edit=git-merge-strategies"
       📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
-      📱,市井の画面の見本集,よく見る画面の絵と動く版,📱 画面,"#better-than-word?edit=everyday-screens"
       🖼️,UIモックの画面集,画面の型と動く版,📱 画面,"#better-than-word?edit=ui-mock-screens"
 ```
 
@@ -11209,7 +11207,7 @@ slides[1]:
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`・`tv`・`paper`・`panel`、既定 `window`）、`window_title`（`handheld`・`note`・`plain`・`watch`・`tv`・`paper` では書けない）、`theme`（`auto`・`light`・`dark`、既定 `auto`。`note`・`paper` では書けない） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`・`tv`・`paper`・`panel`、既定 `window`）、`window_title`（`handheld`・`note`・`plain`・`watch`・`tv`・`paper` では書けない）、`theme`（`auto`・`light`・`dark`、既定 `auto`。`note`・`paper` では書けない）、`close`（`true` で右上に本物の ✕。押すと模型ごと消える） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
 | `bento` | `title`・`cards`（1〜16） | `columns`（1〜6、既定 4）、`narrow`（中は `columns`。1〜2 で上の `columns` 以下、既定 1）、`layout`（`grid`・`hub`、既定 `grid`）、`center`（`layout: hub` だけ） |
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
