@@ -126,11 +126,12 @@ def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
     """🗂️ #620: / carries PySaiyanWeBoo's tabs rules once (``market.fragment_css`` brings them with the tabs it finds), and 🆔 no id
     is written twice on / or on the screen, whose views all join one page as they open (🪄 #simulation's 3D plot drops Plotly's
     ``id="scene"`` as it draws: tests/studio_routes_browser.py checks the drawn page)."""
+    from pswlib import page as psw_page
     from collections import Counter
     import pysaiyanweboo as ui
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     styles = ''.join(re.findall(r'<style>(.*?)</style>', front, flags=re.S))
-    assert 'data-ui-tabs' in front and styles.count(ui.tabs_css().strip()) == 1
+    assert 'data-ui-tabs' in front and styles.count(psw_page.tabs_css().strip()) == 1
     for name in ('index.html', PAGES.SHELL_PAGE):
         written = re.sub(r'<(script|style|textarea)\b.*?</\1>', '', (SITE / name).read_text(encoding='utf-8'), flags=re.S)
         ids = Counter(re.findall(r'\sid="([^"]+)"', written))
@@ -794,6 +795,7 @@ def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeyp
 
 
 def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch, tmp_path):
+    from pswlib import page as psw_page
     import base64
     import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
@@ -813,7 +815,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     manuscript.write_text(source, encoding="utf-8")
     assert _front().markdown_fragment(tmp_path, manuscript.name) == output
     manuscript.write_text("# 工房\n\n" + source + "\n\n```toon\napp: slide-studio\n```\n", encoding="utf-8")
-    workshop = rich.around_app(ui, ui.render_document(title="工房", trusted_html="<main></main>"),
+    workshop = rich.around_app(ui, psw_page.render_document(title="工房", trusted_html="<main></main>"),
                                str(manuscript), "slide-studio")
     assert output.strip() in workshop and ".rich-studio-image" in workshop
     images = re.findall(r'<img decoding="async" class="rich-studio-image" alt="([^"]+)" src="data:image/svg\+xml;base64,([^"]+)">', output)
@@ -1308,6 +1310,7 @@ print('every preset; live TOON; escaped fallback; no PSWB host')
 
 
 def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
+    from pswlib import page as psw_page
     import markdown as md
     import pysaiyanweboo as ui
 
@@ -1324,7 +1327,7 @@ def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
     monkeypatch.setattr(rich, '_drawn', lambda: json.loads(room['rich_markdown_drawn.json']))
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     shown = rich.preview(source)
-    assert ui.page_fence_html(json.dumps([block])) in shown
+    assert psw_page.page_fence_html(json.dumps([block])) in shown
     assert 'language-toon' not in shown and '<script>' not in shown
     assert ui.parameter_controls_css() in made['tools/#better-than-word']
     edited = source.replace('73', '74')
@@ -1816,6 +1819,7 @@ console.log(JSON.stringify(out));
     assert len(seen_targets) > 20
 
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
+    from pswlib import chrome as psw_chrome
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
@@ -1868,7 +1872,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     assert actual.count('id="simplex-cells-design-choice"') == 1
     assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
     import pysaiyanweboo as ui
-    assert ui.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
+    assert psw_chrome.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
     for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
         expect = f'<button type="button" class="ui-button" id="{name}"{extra}{ui.design_label_attrs(label)}>{label}</button>'
         assert actual.count(expect) == 1
@@ -1877,11 +1881,11 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     bad = PAGES.simplex_cells_document(fragment.replace('type="button" class="ui-button" id="add-row"', 'class="ui-button" id="add-row"'), source)
     assert bad.count(untyped) == 1
     assert re.search(r'<button(?![^>]*\btype=)[^>]*>', bad)
-    with_own = fragment.replace('</main>', ui.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
+    with_own = fragment.replace('</main>', psw_chrome.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
     declared = PAGES.simplex_cells_document(with_own, source)
     assert declared.count('id="ui-chrome-rows"') == 1
-    assert ui.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
-    assert ui.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
+    assert psw_chrome.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
+    assert psw_chrome.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
@@ -2289,6 +2293,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
 
 
 def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
+    from pswlib import chrome as psw_chrome
     import pysaiyanweboo as ui
 
     front = _front()
@@ -2302,7 +2307,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
 
     # A route is named by one normalized emoji, not a generic external-link icon.
     # Repeated decoration or the same destination elsewhere is not a new route.
-    settings = ui.chrome_rows_of(front.rows(ui))['settings']
+    settings = psw_chrome.chrome_rows_of(front.rows(ui))['settings']
     marks = [page['emoji'] for page in pages]
     about = front.about()                                   # 🐦 the foot's card: who made the site, and where else they are
     marks.append(about['emoji'])
@@ -2630,13 +2635,14 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and 🗒️ ⋯
     for its own (☰ lists nothing of other pages); and 🚪 PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, each a #panel of it.
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
+    from pswlib import page as psw_page
     import html
     import re
     import pysaiyanweboo as ui
     chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
-    chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
+    chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
               '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
@@ -4543,6 +4549,7 @@ def test_home_screen_in_chromium_with_a_gif():
 
     The frames, with a sketch of the home-screen tiles, go to test-results/home-screen/home-screen-shortcut-<UTC>.gif.
     """
+    from pswlib import page as psw_page
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
     import base64
@@ -4597,7 +4604,7 @@ def test_home_screen_in_chromium_with_a_gif():
             tile_html = "".join(f'<figure><figcaption>{escape(kind)}</figcaption>'
                                 + (f'<img src="{src}" alt="" width="64" height="64">' if src else '<b>🌐</b>')
                                 + f'<span>{escape(label)}</span></figure>' for kind, src, label in tiles)
-            page.set_content(ui.render_document(title="home screen", trusted_html=f"<main>{tile_html}</main>", css=(
+            page.set_content(psw_page.render_document(title="home screen", trusted_html=f"<main>{tile_html}</main>", css=(
                 "main{display:flex;flex-wrap:wrap;gap:24px;padding:32px;background:#1e2a3a;min-height:100vh;align-content:flex-start;"
                 "font-family:Meiryo,'メイリオ',sans-serif}"
                 "figure{margin:0;width:80px;text-align:center;color:#fff;font-size:12px}figcaption{margin-bottom:8px;opacity:.8}"
@@ -6409,8 +6416,9 @@ def test_world_catalog_rejects_duplicates_before_rendering(monkeypatch):
 def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     """⚙️ ⋯ A panel that declares rows (PySaiyanWeBoo chrome_rows_script; Ironmate's studios: 📋 the shelf, 💻 ⇄ 📱) gets them in the
     screen's one header while it shows, a panel that declares none gets none, and the screen tells the header which panel shows."""
+    from pswlib import chrome as psw_chrome
     import pysaiyanweboo as ui
-    shelf = ui.chrome_rows_script({'screen': [{'label': '📋 シェルフ', 'key': 'shelf'}], 'replaces': '#studio-head'})
+    shelf = psw_chrome.chrome_rows_script({'screen': [{'label': '📋 シェルフ', 'key': 'shelf'}], 'replaces': '#studio-head'})
     page = lambda body, head='': f'<!doctype html><html><head>{head}<title>T</title></head><body>{body}</body></html>'.encode()
     csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
     shell = PAGES.render_shell(ui, {'tools/app/index.html': (page('<header id="studio-head">🏭</header>' + shelf, csp), 'myon-bioinformatics/App'),
@@ -6419,13 +6427,14 @@ def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     assert shell.index('<template data-chrome-view="app"') < shell.index('<section id="app"')               # the header's, not the panel's
     assert "document.dispatchEvent(new CustomEvent('ui-chrome-view',{detail:{name:view.id,root:frame?frame.contentDocument:view}}))" in shell   # PySaiyanWeBoo views
     front = PAGES.render_front()['index.html'].decode('utf-8')                                              # 🎛️ the front page declares its own
-    assert ui.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
+    assert psw_chrome.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
 
 
 def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_office():
     """💾 A card says what its tool also leaves as a file (``saves``); the screen gives that tool those rows of the header's 💾 and
     answers them: CSV from the tool's own table or the blocks PySaiyanWeBoo hands over, Excel (and Word) by Ironmate's page writer
     (vendored), which takes PySaiyanWeBoo's blocks as they are. No Office XML is written here."""
+    from pswlib import chrome as psw_chrome, views as psw_views
     import base64, io, random, zipfile
     import pysaiyanweboo as ui
     front = PAGES._front_module()
@@ -6435,15 +6444,15 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
     documents, answered = PAGES.save_rows(ui, {'simplex-cells': page('<p>a</p>'), 'motion': page('<p>c</p>')})
     assert answered == {'simplex-cells': ['csv', 'xlsx']} and documents['motion'] == page('<p>c</p>')
-    assert ui.chrome_rows_of(documents['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}, {'label': '📊 Excel', 'key': 'xlsx'}]
+    assert psw_chrome.chrome_rows_of(documents['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}, {'label': '📊 Excel', 'key': 'xlsx'}]
     own_rows = [{'label': '📊 Excel', 'href': '#excel'}, {'label': '行列 JSON（元の順序・数式付き）', 'href': '#matrix'}]
-    own = ui.chrome_rows_script({'save': own_rows, 'settings': [{'label': '🎚 x', 'key': 'x'}]})
-    kept = ui.chrome_rows_of(PAGES.save_rows(ui, {'simplex-cells': page('<p>b</p>' + own)})[0]['simplex-cells'])   # a view's own declaration stays, not doubled
+    own = psw_chrome.chrome_rows_script({'save': own_rows, 'settings': [{'label': '🎚 x', 'key': 'x'}]})
+    kept = psw_chrome.chrome_rows_of(PAGES.save_rows(ui, {'simplex-cells': page('<p>b</p>' + own)})[0]['simplex-cells'])   # a view's own declaration stays, not doubled
     assert kept['save'] == [*own_rows, {'label': '🧮 CSV', 'key': 'csv'}] and kept['settings'][0]['key'] == 'x'
     provider = '<button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>'
     native, answered = PAGES.save_rows(ui, {'simplex-cells': page(provider)})
     assert answered == {'simplex-cells': ['csv']}
-    assert ui.chrome_rows_of(native['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}]
+    assert psw_chrome.chrome_rows_of(native['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}]
     integrated = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page(provider).encode(), 'myon-bioinformatics/DRAgoWing')}).decode()
     assert 'id="xlsx-save" data-chrome-io="📊 Excel"' in integrated
     assert 'data-chrome-action="xlsx"' not in integrated
@@ -6504,7 +6513,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
         sys.path.remove(str(ROOT / 'vendor'))
     rng = random.Random(20261209)
     value = f'{rng.randint(1, 9) / 10 ** (digits := rng.randint(1, 9)):.{digits}f}'   # A×10^-N, as a cell shows it
-    blocks = ui.markdown_blocks('\n\n'.join(('> https://example.test/tools/#better-than-word · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
+    blocks = psw_views.markdown_blocks('\n\n'.join(('> https://example.test/tools/#better-than-word · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
                                              '- one\n  - inner', f'| 名前 | 値 |\n| --- | --- |\n| a\\|b | {value} |', '```python\nprint(1)\n```')))
     assert [block['kind'] for block in blocks] == ['quote', 'heading', 'text', 'item', 'item', 'table', 'code']
     word = page_ooxml.page_file('docx', blocks, 'Better than Word', '2026-12-09T10:00:00.000Z')
@@ -6615,14 +6624,15 @@ def test_the_one_screen_keeps_one_owner_per_id():
 
 def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header(monkeypatch):
     """⌨️ 本文へ移動 comes with the site's header once: a page that has it keeps it, a page without a header gets nothing."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
-    plain = ui.render_document(title='plain', theme='modern', trusted_html='<main>本文</main>')
+    plain = psw_page.render_document(title='plain', theme='modern', trusted_html='<main>本文</main>')
     assert PAGES.add_skip_link(plain) == plain                                       # no header: nothing to put it in
     site = PAGES._site()
     text = 'Go <note> & "read"'
     words = {**site['words'], '本文へ移動': [text] * len(PAGES._front_module().LANGUAGES)}
     monkeypatch.setattr(PAGES, '_site', lambda: {**site, 'words': words})
-    monkeypatch.setattr(ui, 'page_language', lambda page: 'en')
+    monkeypatch.setattr(psw_page, 'page_language', lambda page: 'en')
     built = PAGES.add_site_chrome(plain, 'tools/index.html', title='MYON')
     assert html.escape(text) + '</button>' in built                               # translated content, not raw HTML
     assert built.count('class="ui-skip-content"') == 1 and built.index('class="ui-skip-content"') < built.index('class="ui-board"')
@@ -6925,6 +6935,7 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
 
 
 def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_regions():
+    from pswlib import chrome as psw_chrome
     import copy
     import pysaiyanweboo as ui
     from scripts import pocket_lab as lab
@@ -6952,7 +6963,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     assert 'grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in panel
     assert design["movable"] == ["conditions"]  # no figure or calculation is moved
 
-    settings = ui.chrome_rows_of(panel)['settings']
+    settings = psw_chrome.chrome_rows_of(panel)['settings']
     assert [(row['key'], row['options']) for row in settings if 'options' in row] == [('simulation-design', [
         {'value': row['id'], 'label': row['label']} for row in designs])]
     assert [(row['key'], row['on']) for row in settings if 'on' in row] == [('simulation-before', True)]   # 🔘 the last figure stays, dotted
@@ -7226,6 +7237,7 @@ def test_the_page_room_answers_as_the_build_does(tmp_path):
 def test_a_manuscript_says_its_own_help_for_the_side():
     """❓ 💡 A manuscript's ``## ❓`` section is its page's manual and ``## 💡`` its hints (a toon ``hints`` table): both leave the prose
     and come back as PySaiyanWeBoo's sheet and tour, opted into the shared side, so each page says its own help in Markdown＋TOON."""
+    from pswlib import page as psw_page
     rich = _front()._rich_markdown()
     import pysaiyanweboo as ui
     text = SITE_READ('docs/site.md#better-than-word')
@@ -7239,7 +7251,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     assert 'lang=' not in rich.help_parts(ui, '# t\n\n## ❓ Help\n\n- Read the page.\n', 'x')[1][0]['html']
     top = (SITE / 'index.html').read_text(encoding='utf-8')
     assert '<html lang="en">' in top and ' id="home-manual" lang="ja"' in top and ' id="home-hint" lang="ja"' in top
-    page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
+    page = rich.around_app(ui, psw_page.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
     # 🎨 #867: a manual is a rendered fragment, so its alert and footnote bring their styles as the page's own do
@@ -7296,6 +7308,7 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
     everything (all of it, then every notation 📗 the handbook shows) is still a page: its app once, its prose around it, ❓ from
     the level that holds it and 💡 from the one after; as written it is the manuscript itself. tests/test_front_page.py tries the
     same levels in a browser in each language and width (project_pages.py --stage DIR --gradation LEVEL)."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
     front, rich = _front(), _front()._rich_markdown()
     assert rich.GRADATION == ('bare', 'prose', 'manual', 'as-written', 'everything')
@@ -7311,7 +7324,7 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         path.write_text(text, encoding='utf-8')
         key = row['id'] if rich.app_named(written) else path.stem
         if rich.app_named(written):
-            page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), str(path), row['id'])
+            page = rich.around_app(ui, psw_page.render_document(title='x', trusted_html='<main></main>'), str(path), row['id'])
         else:
             page = rich.manuscript_panel(ui, str(path))
         assert (f'id="{key}-manual"' in page) == (rank >= 2) and (f'id="{key}-hint"' in page) == (rank >= 3), (level, row)
@@ -7388,6 +7401,7 @@ def test_paged_html_manual_keeps_all_steps_in_terminal():
 
 def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monkeypatch):
     """Only the PSWB slots move; shared controls, model, files and host protocol do not."""
+    from pswlib import chrome as psw_chrome
     from scripts import publish_slide_studio as studio
     import pysaiyanweboo as ui
     from pswlib import workbench
@@ -7455,7 +7469,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     moved = (reordered / "index.html").read_bytes()
     assert moved.index(b'id="slides-toolbar"') < moved.index(b'id="pixel-library"')
     assert normal.split(b'</head>')[0] == moved.split(b'</head>')[0]
-    assert ui.chrome_rows_of(normal.decode()) == ui.chrome_rows_of(moved.decode())
+    assert psw_chrome.chrome_rows_of(normal.decode()) == psw_chrome.chrome_rows_of(moved.decode())
     for key in (b'workbench-shell', b'workbench-presets'):
         pattern = rb'<script[^>]*id="' + key + rb'"[^>]*>(.*?)</script>'
         assert re.search(pattern, normal, re.S)[1] == re.search(pattern, moved, re.S)[1]

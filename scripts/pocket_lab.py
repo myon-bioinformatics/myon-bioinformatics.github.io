@@ -835,6 +835,7 @@ def _card(ui, topic, words, answer, note, shown=True):
 def pocket_panel(ui):
     """🪄 The panel (a card per topic, one shown at a time by the 📚 pull-down) and what it fetches: each topic's fence with the
     build's answer for the manuscript's own conditions, and the Python room that answers the reader's."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import load_module
     from scripts.math_replay import physical_replay
     import markdown as md
@@ -869,11 +870,11 @@ def pocket_panel(ui):
     script = entry.entry_module(MODULES, SCRIPT, data={
         "words": words, "design": design["data"], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
         "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]})
-    chrome = ui.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
+    chrome = psw_chrome.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
     fragment = "".join(rich.render_fragment(topic["prose"], build_time={}) for topic in found)
-    page = ui.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
+    page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(script),
                               css=ui.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
-    page = ui.add_part(page, {"css": part["css"], "js": part["js"]})
-    return {"tools/#simulation": ui.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),
+    page = psw_page.add_part(page, {"css": part["css"], "js": part["js"]})
+    return {"tools/#simulation": psw_page.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),
             **{f"tools/{TOOL}/{topic['id']}.json": json.dumps({"spec": topic["spec"], "answer": answers[topic["id"]]}, ensure_ascii=False,
                                                               allow_nan=False, separators=(",", ":")) for topic in found}}

@@ -135,6 +135,7 @@ def initial_result(state=None):
     return got
 
 def stick_panel(ui):
+    from pswlib import page as psw_page
     from scripts.cli_support import rich_markdown as rich
     title, words, _ = rich.app_words(rich.read("docs/site.md#stick-studio"), TOOL)
     e = lambda value: html.escape(str(value), quote=True)
@@ -186,6 +187,6 @@ def stick_panel(ui):
                           pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                           sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
                      ensure_ascii=False).replace("</","<\\/")
-    page = ui.render_document(title=title, css=ui.bundled_css()+CSS,
+    page = psw_page.render_document(title=title, css=ui.bundled_css()+CSS,
         trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+ui.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

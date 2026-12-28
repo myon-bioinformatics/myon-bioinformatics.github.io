@@ -10694,3 +10694,6482 @@ blocks[1]:
 ```
 :::
 ::::
+
+## 💬 会話の中の画面
+
+ポップアップを重ねる代わりに、会話の流れの中にカードを出す形です（74 画面、どれも動く版つき）。動く版のカードは `screen` に `close: true` を付けてあり、右上の ✕ を押すとそのカードだけが消えます。`close: fold` にすると、1行にしまって ↩ でまた開けます。どちらもスクリプトは使いません。
+
+::::details 🛒 買い物・注文：12 画面（動く版 12）
+:::samples 🛒 買い物・注文（24）
+```toon
+ui-mock:
+  title: 出前の注文（会話）
+  chrome: phone
+  window_title: みなと亭（見本）
+  parts[9]:
+    - kind: bubble
+      text: ご注文をどうぞ。数はここで選べます
+    - kind: quantity
+      text: 🍚 親子丼
+      value: 2
+      note: 780円
+    - kind: quantity
+      text: 🥣 みそ汁
+      value: 1
+      note: 120円
+    - kind: pairs
+      items[3]{label,value,look}:
+        小計 3点,"1,680円",
+        配達料,200円,
+        合計,"1,880円",total
+    - kind: chip
+      text: 注文する
+      on: true
+    - kind: chip
+      text: やめる
+    - kind: bubble
+      text: これでお願いします
+      side: right
+    - kind: bubble
+      text: 承りました。30分ほどで届きます
+      reaction: 🙏
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🍱 みなと亭（見本）とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,出前をお願いしたいです,right
+          🍱 みなと亭,ありがとうございます。下のお品書きで数を選んでください,
+      - type: screen
+        title: 📋 お品書き
+        close: fold
+        blocks[1]:
+          - type: tally
+            label: 🛵 きょうの出前
+            unit: 円
+            note: 値段は見本。注文は送られません
+            items[6]{icon,text,note,value,most,count,off}:
+              🍚,親子丼,みつば入り,780,9,2,
+              🍛,カツカレー,辛さふつう,920,9,,
+              🍜,きつねうどん,,680,9,,
+              🐟,さば定食,きょうは売り切れ,880,9,,true
+              🥣,みそ汁,,120,9,1,
+              🛵,配達料,1回,200,1,1,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,これでお願いします,right
+          🍱 みなと亭,承りました。届くまでの流れを置いておきます,
+      - type: screen
+        title: 🛵 届くまで
+        close: true
+        blocks[2]:
+          - type: stepper
+            look: timeline
+            label: 出前の流れ
+            current: 2
+            steps[4]{time,label,note}:
+              "18:32",注文を受け付けました,
+              "18:36",お店が作っています,親子丼 2・みそ汁 1
+              "18:51",配達員が出発,自転車で向かいます
+              "19:02",到着の予定,
+          - type: switch
+            label: 🚪 玄関前に置いてもらう
+            on: false
+            blocks[1]:
+              - type: notice
+                tone: info
+                title: 置き配
+                text: 階段の手前に置き、呼び鈴を1回鳴らします
+            off[1]:
+              - type: text
+                text: 手渡しでお届けします
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,ありがとう。待ってます,right,
+          🍱 みなと亭,出発したらまたお知らせします,,🛵
+```
+
+---
+
+```toon
+ui-mock:
+  title: 在庫の問い合わせ（会話）
+  chrome: phone
+  window_title: くつの青葉（見本）
+  parts[8]:
+    - kind: bubble
+      text: 布のスニーカー、紺の24.0はありますか
+      side: right
+    - kind: bubble
+      text: お調べしました。いまの在庫です
+    - kind: cells
+      look: grid
+      header: true
+      rows[4]:
+        - [5]: 色＼cm,"23.0","23.5","24.0","24.5"
+        - [5]: ⚪ 白,○,残3,○,無
+        - [5]: 🔵 紺,○,○,残1,○
+        - [5]: 🟡 黄,無,○,○,無
+      chosen[1]: r3c4
+      off[1]: 無
+      tones[2]{cell,tone}:
+        残3,warning
+        残1,warning
+    - kind: toast
+      icon: ⏳
+      tone: warning
+      text: 紺・24.0cm は残り1足です
+    - kind: chip
+      text: 取り置きする
+      on: true
+    - kind: chip
+      text: 入荷を知らせて
+    - kind: bubble
+      text: 12月30日まで青葉台店でお取り置きします
+    - kind: input
+      leading: 📷
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 👟 くつの青葉（見本）とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,布のスニーカー、紺の24.0はありますか,right
+          👟 くつの青葉,お調べしました。色を押すと、その色の在庫だけになります,
+      - type: screen
+        title: 📦 いまの在庫
+        close: fold
+        blocks[1]:
+          - type: filter
+            label: 色
+            one: true
+            tags[3]: ⚪ 白,🔵 紺,🟡 黄
+            items[9]{icon,text,tags}:
+              ○,白 23.0cm あり,⚪ 白
+              △,白 23.5cm 残り3足,⚪ 白
+              ○,白 24.0cm あり,⚪ 白
+              ○,紺 23.0cm あり,🔵 紺
+              ○,紺 23.5cm あり,🔵 紺
+              △,紺 24.0cm 残り1足,🔵 紺
+              ○,紺 24.5cm あり,🔵 紺
+              ○,黄 23.5cm あり,🟡 黄
+              ○,黄 24.0cm あり,🟡 黄
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,最後の1足ですね。取り置きできますか,right
+          👟 くつの青葉,できます。内容をご確認ください,
+      - type: screen
+        title: 🏷 取り置き
+        close: true
+        blocks[2]:
+          - type: kv
+            rows[4]:
+              - [2]: 品,軽い布のスニーカー 紺 24.0cm
+              - [2]: 値段,"6,480円"
+              - [2]: 受け取る店,青葉台店（見本）
+              - [2]: 期限,12月30日（水）閉店まで
+          - type: checklist
+            title: 来店のときに
+            items[2]{text,note}:
+              このトークを店員に見せる,
+              ふだんの靴下で試す,
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,あした行きます,right,
+          👟 くつの青葉,お待ちしています,,👍
+```
+
+---
+
+```toon
+ui-mock:
+  title: 返品の受付（会話）
+  chrome: phone
+  window_title: ひかり商店 サポート（見本）
+  parts[9]:
+    - kind: bubble
+      text: 届いた靴が小さかったので返品したいです
+      side: right
+    - kind: rows
+      items[1]{text,icon,note}:
+        軽い布のスニーカー 紺,👟,1月4日まで
+    - kind: checklist
+      items[3]{text,checked}:
+        室内で試しただけ,true
+        箱と値札がそろっている,true
+        交換でなく返金を希望,false
+    - kind: radio
+      items[3]: 店に持ち込む,集荷,受付所
+      selected: 2
+    - kind: pairs
+      items[3]{label,value,look}:
+        商品の代金,"6,480円",
+        返送料,－800円,
+        戻る金額,"5,680円",total
+    - kind: chip
+      text: 申し込む
+      on: true
+    - kind: chip
+      text: 交換にする
+    - kind: bubble
+      text: 受け付けました。集荷は12月30日の午前です
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🛍 ひかり商店 サポート（見本）
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,届いた靴が小さかったので返品したいです,right
+          🛍 サポート,承ります。まず品物の状態を教えてください,
+      - type: screen
+        title: ☑ 返品できるか
+        note: 軽い布のスニーカー 紺 24.0cm ・ 返品は1月4日まで
+        close: fold
+        blocks[1]:
+          - type: checklist
+            title: 当てはまるものに印
+            items[4]{text,checked,note}:
+              室内で試しただけ,true,
+              箱と値札がそろっている,true,
+              届いてから14日以内,true,12月21日お届け
+              交換でなく返金を希望,,印が無ければ交換のご案内
+      - type: bubbles
+        items[1]{who,text}:
+          🛍 サポート,ありがとうございます。返し方を選んでください
+      - type: screen
+        title: 📮 返し方と戻る金額
+        close: true
+        blocks[1]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 🏬 店に持ち込む
+                blocks[1]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 返送料,0円
+                      - [2]: 戻る金額,"6,480円"
+                      - [2]: 場所,青葉台店のサービス窓口（見本）
+              - label: 🚚 集荷
+                blocks[1]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 返送料,800円
+                      - [2]: 戻る金額,"5,680円"
+                      - [2]: 集荷,12月30日（水）午前
+              - label: 📦 受付所
+                blocks[1]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 返送料,500円
+                      - [2]: 戻る金額,"5,980円"
+                      - [2]: 場所,近くの受付所で印を見せる
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,集荷でお願いします,right
+          🛍 サポート,受け付けました。受け取りの確認から3〜5日で返金します,
+```
+
+---
+
+```toon
+ui-mock:
+  title: クーポンの適用（会話）
+  chrome: phone
+  theme: light
+  window_title: くらしの市（見本）
+  parts[8]:
+    - kind: bubble
+      text: 使えるクーポンはありますか
+      side: right
+    - kind: bubble
+      text: 1枚あります。かごの中身に使えます
+    - kind: card
+      title: 🎫 300円引
+      text: "日用品 2,000円以上"
+      note: 1月15日まで・何度でも
+      action: 使う
+      tone: accent
+    - kind: pairs
+      items[4]{label,value,look}:
+        商品の小計,"3,360円",
+        クーポン,－300円,
+        前の合計,"3,910円",strike
+        合計（送料込み）,"3,610円",total
+    - kind: chip
+      text: 使う
+      on: true
+      tone: success
+    - kind: chip
+      text: 今回は使わない
+    - kind: bubble
+      text: 300円引きを入れました
+      reaction: 🎉
+    - kind: input
+      leading: 🎫
+      text: コードを入力
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧺 くらしの市（見本）とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,使えるクーポンはありますか,right
+          🧺 くらしの市,1枚あります。スイッチを入れると値段が変わります,
+      - type: screen
+        title: 🎫 クーポン
+        close: true
+        blocks[2]:
+          - type: switch
+            label: 🎫 300円引きを使う
+            note: "日用品 2,000円以上・1月15日まで"
+            on: false
+            blocks[1]:
+              - type: kv
+                rows[4]:
+                  - [2]: 商品の小計,"3,360円"
+                  - [2]: 送料,550円
+                  - [2]: クーポン,－300円
+                  - [2]: 合計,"3,610円"
+            off[1]:
+              - type: kv
+                rows[3]:
+                  - [2]: 商品の小計,"3,360円"
+                  - [2]: 送料,550円
+                  - [2]: 合計,"3,910円"
+          - type: accordion
+            one: true
+            items[2]{text,note}:
+              ほかの割引と一緒に使える？,いいえ。1回の注文に1枚です
+              返品したら？,クーポンは戻り、期限まで使えます
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,使います,right,
+          🧺 くらしの市,300円引きを入れました。お会計に進めます,,🎉
+```
+
+---
+
+```toon
+ui-mock:
+  title: 再配達の依頼（会話）
+  chrome: phone
+  theme: dark
+  window_title: しらなみ便（見本）
+  parts[8]:
+    - kind: bubble
+      text: ご不在でしたので持ち帰りました
+    - kind: timeline
+      items[3]{time,text,note,state}:
+        "09:10",営業所を出発,,done
+        "14:22",ご不在,不在票を入れました,done
+        あす,再配達,日時を選んでください,now
+    - kind: cells
+      look: keys
+      header: true
+      rows[4]:
+        - [4]: 時間,12/29,12/30,12/31
+        - [4]: 午前,×,○,○
+        - [4]: 14-16時,○,○,×
+        - [4]: 19-21時,○,○,×
+      chosen[1]: r4c2
+      off[1]: ×
+    - kind: chip
+      text: この日時で頼む
+      on: true
+    - kind: chip
+      text: 営業所で受け取る
+    - kind: bubble
+      text: あすの夜でお願いします
+      side: right
+    - kind: bubble
+      text: 12月29日 19-21時に伺います
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🚚 しらなみ便（見本）とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[1]{who,text}:
+          🚚 しらなみ便,ご不在でしたので持ち帰りました。荷物のようすです
+      - type: screen
+        title: 📦 荷物のようす
+        note: 送り状 0000-0000-0000（見本）
+        close: fold
+        blocks[1]:
+          - type: stepper
+            look: timeline
+            label: 荷物の足どり
+            current: 4
+            steps[4]{time,label,note}:
+              12/27,お店が発送,ひかり商店（見本）
+              "09:10",営業所を出発,
+              "14:22",ご不在,不在票を入れました
+              これから,再配達,日時を選んでください
+      - type: bubbles
+        items[1]{who,text}:
+          🚚 しらなみ便,日を押すと、その日の空いている時間だけになります
+      - type: screen
+        title: 🗓 再配達の日時
+        close: true
+        blocks[2]:
+          - type: filter
+            label: 日
+            one: true
+            tags[3]: 12/29（火）,12/30（水）,12/31（木）
+            items[7]{icon,text,tags}:
+              🌤,12/29 14-16時,12/29（火）
+              🌙,12/29 19-21時,12/29（火）
+              🌅,12/30 午前,12/30（水）
+              🌤,12/30 14-16時,12/30（水）
+              🌙,12/30 19-21時,12/30（水）
+              🌅,12/31 午前,12/31（木）
+              🏢,営業所で受け取る 9-18時,12/29（火）|12/30（水）|12/31（木）
+          - type: switch
+            label: 🚪 宅配ボックスに入れてよい
+            on: false
+            blocks[1]:
+              - type: text
+                text: 不在でも宅配ボックスに入れ、番号を紙でお知らせします
+            off[1]:
+              - type: text
+                text: 手渡しのみ。ご不在のときはまた持ち帰ります
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,あすの夜でお願いします,right
+          🚚 しらなみ便,12月29日（火）19-21時に伺います,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 定期便の変更（会話）
+  chrome: window
+  window_title: まめの木 定期便（見本）
+  parts[8]:
+    - kind: bubble
+      text: コーヒー豆が余ってきました。間隔を変えたいです
+      side: right
+    - kind: bars
+      items[3]{label,from,value,note,tone}:
+        ☕ コーヒー豆,0,85,あと40日,success
+        🧼 洗濯洗剤,0,40,あと18日,warning
+        🐈 猫の砂,0,15,あと4日,danger
+    - kind: select
+      text: コーヒー豆の間隔
+      items[2]: 2か月ごと,1袋
+    - kind: toggle
+      text: 1月のお届けを1回休む
+      on: true
+    - kind: pairs
+      items[3]{label,value,look}:
+        次のお届け,2月8日（月）,
+        1月のお支払い,"1,480円",strike
+        変更後,"0円",total
+    - kind: chip
+      text: 変更を保存
+      on: true
+    - kind: bubble
+      text: 1月は休み、2月から2か月ごとにしました
+    - kind: input
+      text: メッセージ
+      trailing: ➤
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: ☕ まめの木 定期便（見本）
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,コーヒー豆が余ってきました。間隔を変えたいです,right
+          ☕ まめの木,かしこまりました。間隔を選ぶと、届く日が入れ替わります,
+      - type: screen
+        title: 🔁 定期便の変更
+        close: true
+        blocks[3]:
+          - type: progress
+            label: ☕ 家に残っている豆（目安）
+            value: 85
+            maximum: 100
+          - type: tabs
+            look: select
+            tabs[3]:
+              - label: 1か月ごと
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    label: 1か月ごとの届く日
+                    steps[3]{time,label,note}:
+                      1月8日,☕ 1袋,"1,480円"
+                      2月8日,☕ 1袋,"1,480円"
+                      3月8日,☕ 1袋,"1,480円"
+              - label: 2か月ごと
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    label: 2か月ごとの届く日
+                    steps[2]{time,label,note}:
+                      2月8日,☕ 1袋,"1,480円"
+                      4月8日,☕ 1袋,"1,480円"
+              - label: 3か月ごと
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    label: 3か月ごとの届く日
+                    steps[2]{time,label,note}:
+                      3月8日,☕ 1袋,"1,480円"
+                      6月8日,☕ 1袋,"1,480円"
+          - type: switch
+            label: ⏸ 次の1回を休む
+            note: 締め切りは届く日の3日前
+            on: false
+            blocks[1]:
+              - type: notice
+                tone: info
+                title: 1回休み
+                text: 次の1回分は届かず、お支払いもありません
+            off[1]:
+              - type: text
+                text: 休まずに届きます
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,2か月ごとにして、次は休みます,right
+          ☕ まめの木,承りました。変更の控えをメールでも送ります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: ギフトの包装（会話）
+  chrome: phone
+  window_title: 菓子のこはる（見本）
+  parts[9]:
+    - kind: bubble
+      text: 贈り物にしたいのですが包めますか
+      side: right
+    - kind: bubble
+      text: はい。包み方をお選びください
+    - kind: gallery
+      columns: 3
+      items[3]{title,note,art,tone}:
+        和紙,110円,🎁,accent
+        水玉,110円,🎀,
+        のし紙,0円,🧧,
+    - kind: toggle
+      text: 値札を外す
+      on: true
+    - kind: field
+      label: メッセージカード
+      text: いつもありがとう
+      note: 20字まで
+    - kind: pairs
+      items[3]{label,value,look}:
+        焼き菓子 12個入り,"2,160円",
+        包装 和紙・カード,160円,
+        合計,"2,320円",total
+    - kind: chip
+      text: これで包む
+      on: true
+    - kind: bubble
+      text: 和紙でお包みします
+      reaction: 🎁
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🍪 菓子のこはる（見本）とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,贈り物にしたいのですが包めますか,right
+          🍪 菓子のこはる,はい。包み方を押すと合計が変わります,
+      - type: screen
+        title: 🎁 包み方
+        note: 焼き菓子 12個入り 2160円 は入れてあります
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 🎁 包装とおまけ
+            unit: 円
+            note: 包装紙はどれか1つ。値段は見本です
+            items[7]{icon,text,value,most,count,off}:
+              🍪,焼き菓子 12個,2160,1,1,
+              🎁,和紙,110,1,,
+              🎀,水玉,110,1,,
+              🧧,のし紙,0,1,,
+              💌,カード,50,1,,
+              🛍,手さげ袋,30,3,,
+              🌸,季節の箱,330,1,,true
+          - type: checklist
+            title: 包む前の確認
+            items[3]{text,checked,note}:
+              値札を外す,true,
+              納品書を入れない,true,金額の分かる紙を同封しません
+              届け先は別の住所,,
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,和紙とカードでお願いします,right,
+          🍪 菓子のこはる,和紙でお包みします。カードの文は次に伺います,,🎁
+```
+
+---
+
+```toon
+ui-mock:
+  title: 名入れタオルの見積もり（会話）
+  chrome: browser
+  window_title: towel.example.com／相談（見本）
+  parts[8]:
+    - kind: bubble
+      text: 町内会の名入れタオルを50枚ほど考えています
+      side: right
+    - kind: bubble
+      text: ありがとうございます。枚数で単価が変わります
+    - kind: table
+      rows[4]:
+        - [3]: 枚数,1枚,版代
+        - [3]: 30枚〜,290円,"3,300円"
+        - [3]: 50枚〜,260円,"3,300円"
+        - [3]: 100枚〜,230円,0円
+    - kind: quantity
+      text: 白タオル 1色刷り
+      value: 50
+      note: 260円
+    - kind: pairs
+      items[4]{label,value,look}:
+        タオル 50枚,"13,000円",
+        版代,"3,300円",
+        のし袋入れ 50枚,"1,000円",
+        見積もり（税込）,"17,300円",total
+    - kind: chip
+      text: この内容で見積書
+      on: true
+    - kind: chip
+      text: 100枚でも見る
+    - kind: input
+      leading: 📎
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 🧣 タオルのあさひ 相談窓口（見本）
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,町内会の名入れタオルを50枚ほど考えています,right
+          🧣 担当 見本,ありがとうございます。10枚ずつ足して合計を見られます,
+      - type: screen
+        title: 🧮 見積もり
+        close: fold
+        blocks[2]:
+          - type: tally
+            id: towel-estimate
+            label: 🧣 名入れタオル（50枚〜の単価）
+            unit: 円
+            note: 10枚1組で90枚まで数えます。値段は見本で、注文は送られません
+            items[5]{icon,text,note,value,most,count}:
+              🧣,白タオル 10枚,1色刷り・1枚 260円,2600,9,5
+              🖨,版代,1回だけ,3300,1,1
+              🎨,刷る色を1色足す,10枚あたり,400,9,
+              🎀,のし袋に入れる,10枚あたり,200,9,5
+              🚚,送料,1か所,880,3,
+          - type: accordion
+            items[2]{text,note}:
+              📅 納期,原稿が決まってから約2週間
+              🖋 原稿,手書きの写真でも受け付けます
+      - type: bubbles
+        items[1]{who,text}:
+          🧣 担当 見本,枚数ごとの単価も置いておきます
+      - type: screen
+        title: 📊 枚数と単価
+        close: true
+        blocks[1]:
+          - type: table
+            caption: 白タオル 1色刷り
+            headers[3]: 枚数,1枚,版代
+            rows[3]:
+              - [3]: 30枚〜,290円,"3,300円"
+              - [3]: 50枚〜,260円,"3,300円"
+              - [3]: 100枚〜,230円,0円
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,50枚とのし袋で見積書をください,right
+          🧣 担当 見本,かしこまりました。見積書（見本）をこのあと送ります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 割り勘（会話）
+  chrome: phone
+  window_title: 忘年会の4人
+  parts[9]:
+    - kind: bubble
+      text: きのうの分、まとめて払っておいたよ
+    - kind: pairs
+      items[3]{label,value,look}:
+        鍋のコース 4人,"14,000円",
+        飲み物,"3,600円",
+        合計,"17,600円",total
+    - kind: segments
+      items[3]: 3人,4人,5人
+      selected: 2
+    - kind: stats
+      items[2]{label,value}:
+        1人あたり,"4,400円"
+        集まった額,"8,800円"
+    - kind: checklist
+      items[3]{text,checked}:
+        見本 花子,true
+        見本 次郎,true
+        見本 三奈,false
+    - kind: chip
+      text: 払ったよ
+      on: true
+    - kind: chip
+      text: あとで払う
+    - kind: bubble
+      text: 送りました。ごちそうさま
+      side: right
+      reaction: 🍲
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🍲 忘年会の4人
+    blocks[3]:
+      - type: bubbles
+        items[3]{who,text,side}:
+          見本 太郎,きのうの分、まとめて払っておいたよ。割り勘の表を置くね,
+          見本 花子,ありがとう,
+          ,助かる,right
+      - type: screen
+        title: 🧾 きのうの割り勘
+        note: 灯台食堂（見本）12月27日
+        close: true
+        blocks[3]:
+          - type: kv
+            rows[3]:
+              - [2]: 鍋のコース,"14,000円"
+              - [2]: 飲み物,"3,600円"
+              - [2]: 合計,"17,600円"
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 均等に4人
+                blocks[1]:
+                  - type: stats
+                    items[2]:
+                      - [2]: 1人あたり,"4,400円"
+                      - [2]: 太郎に送る人,3人
+              - label: 飲まない人は別
+                blocks[1]:
+                  - type: table
+                    headers[2]: だれ,払う額
+                    rows[2]:
+                      - [2]: 飲んだ 3人,"4,700円"
+                      - [2]: 飲まない 1人,"3,500円"
+              - label: 100円の位で丸める
+                blocks[1]:
+                  - type: stats
+                    items[2]:
+                      - [2]: 3人が払う,"4,500円"
+                      - [2]: 太郎の分,"4,100円"
+          - type: checklist
+            title: 💴 太郎に払った人
+            items[3]{text,checked,note}:
+              見本 花子,true,
+              見本 次郎,true,
+              見本 三奈,,
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,送りました。ごちそうさま,right,🍲
+          見本 太郎,受け取った。あと1人,,
+```
+
+---
+
+```toon
+ui-mock:
+  title: ポイント交換（会話）
+  chrome: phone
+  window_title: あおばポイント（見本）
+  parts[9]:
+    - kind: bubble
+      text: たまったポイントを交換したいです
+      side: right
+    - kind: text
+      text: "1,240 pt"
+      look: display
+    - kind: progress
+      text: うち 300pt は1月31日で切れます
+      value: 24
+    - kind: rows
+      items[3]{text,icon,note}:
+        お買い物券 500円,🎫,500pt
+        エコバッグ,👜,300pt
+        寄付 1口,🌱,100pt
+    - kind: quantity
+      text: お買い物券 500円
+      value: 2
+      note: 500pt
+    - kind: pairs
+      items[2]{label,value,look}:
+        使うポイント,"1,000pt",
+        残り,240pt,total
+    - kind: chip
+      text: 交換する
+      on: true
+    - kind: bubble
+      text: お買い物券 2枚を発行しました
+      reaction: ✨
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🪙 あおばポイント（見本）
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,たまったポイントを交換したいです,right
+          🪙 あおばポイント,いまのポイントです,
+      - type: screen
+        title: 🪙 いまのポイント
+        close: fold
+        blocks[2]:
+          - type: stats
+            items[2]:
+              - [2]: 持っている,"1,240 pt"
+              - [2]: 1月31日で切れる,300 pt
+          - type: progress
+            label: 次の会員ランクまで（1,240 ／ 2,000 pt）
+            value: 1240
+            maximum: 2000
+      - type: bubbles
+        items[1]{who,text}:
+          🪙 あおばポイント,交換できる品です。数を選ぶと使うポイントが出ます
+      - type: screen
+        title: 🎁 交換できる品
+        close: true
+        blocks[1]:
+          - type: tally
+            label: 🎁 交換する品
+            unit: pt
+            note: 合計が 1240 pt を超えない分だけ交換できます（見本）
+            items[5]{icon,text,note,value,most,count,off}:
+              🎫,お買い物券 500円,次の買い物から,500,2,2,
+              👜,エコバッグ,店で受け取り,300,1,,
+              ☕,コーヒー 1杯,店内の喫茶で,150,5,,
+              🌱,寄付 1口,地域の花だん,100,9,,
+              🧸,ぬいぐるみ,2000 pt から,2000,1,,true
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,お買い物券 2枚にします,right,
+          🪙 あおばポイント,発行しました。残りは 240 pt です,,✨
+```
+
+---
+
+```toon
+ui-mock:
+  title: 予約注文（会話）
+  chrome: phone
+  window_title: 本のしおり堂（見本）
+  parts[9]:
+    - kind: bubble
+      text: 来月出る「海べの図鑑」を予約できますか
+      side: right
+    - kind: card
+      title: 📘 海べの図鑑（見本）
+      text: "2月12日 発売・2,640円"
+      note: 予約の特典 しおり1枚
+      tone: info
+    - kind: stepper
+      items[4]: 予約,入荷,発送,お届け
+      selected: 1
+    - kind: radio
+      items[2]: 店で受け取る,家に届ける
+      selected: 1
+    - kind: toggle
+      text: 入荷したら知らせる
+      on: true
+    - kind: chip
+      text: 予約する
+      on: true
+    - kind: chip
+      text: 発売日に考える
+    - kind: bubble
+      text: ご予約を承りました。お支払いは受け取りのときです
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📚 本のしおり堂（見本）とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,来月出る「海べの図鑑」を予約できますか,right
+          📚 しおり堂,できます。受け取り方で届く日が変わります,
+      - type: screen
+        title: 📘 海べの図鑑（見本）の予約
+        note: 2月12日 発売・2640円・特典 しおり1枚
+        close: true
+        blocks[3]:
+          - type: stepper
+            label: 予約の進み
+            current: 1
+            steps[4]{label,note}:
+              予約,いまここ
+              入荷,2月11日ごろ
+              発送,家に届ける場合
+              お届け,
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: 🏬 店で受け取る
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    label: 店で受け取る
+                    steps[3]{time,label,note}:
+                      2月11日,店に入荷,お知らせを送ります
+                      2月12日,発売日から受け取れる,レジで名前を伝える
+                      2月26日,取り置きの期限,すぎると予約は取り消し
+              - label: 🏠 家に届ける
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    label: 家に届ける
+                    steps[3]{time,label,note}:
+                      2月11日,倉庫に入荷,
+                      2月12日,発送,送料 330円
+                      2月13日,お届け,ポストに入ります
+          - type: switch
+            label: 🔔 入荷したら知らせる
+            on: true
+            blocks[1]:
+              - type: text
+                text: 入荷した日に、このトークへお知らせします
+            off[1]:
+              - type: text
+                text: お知らせは送りません。発売日にご来店ください
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,店で受け取ります,right
+          📚 しおり堂,ご予約を承りました。お支払いは受け取りのときです,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 領収書の発行（会話）
+  chrome: window
+  window_title: ひかり商店 サポート（見本）
+  parts[9]:
+    - kind: bubble
+      text: 12月の注文の領収書をお願いします
+      side: right
+    - kind: checklist
+      items[2]{text,checked}:
+        "12月27日 日用品 3,610円",true
+        "12月19日 くつ 6,480円",false
+    - kind: field
+      label: 宛名
+      text: みさき町内会 御中
+      note: 空欄なら注文した人の名前
+    - kind: radio
+      items[3]: お品代として,事務用品代として,書かない
+      selected: 1
+    - kind: pairs
+      items[3]{label,value,look}:
+        10% 対象,"3,282円",muted
+        消費税,328円,muted
+        領収金額,"3,610円",total
+    - kind: chip
+      text: 発行する
+      on: true
+    - kind: chip
+      text: 内容を直す
+    - kind: bubble
+      text: 発行しました。注文の履歴からも開けます
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🧾 ひかり商店 サポート（見本）
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,12月の注文の領収書をお願いします,right
+          🧾 サポート,承ります。領収書にする注文に印を付けてください,
+      - type: screen
+        title: 🗂 12月の注文
+        close: fold
+        blocks[1]:
+          - type: checklist
+            title: 領収書にする注文
+            items[3]{text,checked,note}:
+              12月27日 日用品 3点,true,3610円
+              12月19日 くつ 1点,,6480円
+              12月5日 文具 2点,,1284円（発行ずみ）
+      - type: bubbles
+        items[1]{who,text}:
+          🧾 サポート,但し書きを選ぶと、見本が入れ替わります
+      - type: screen
+        title: 🧾 領収書の見本
+        close: true
+        blocks[2]:
+          - type: tabs
+            look: select
+            tabs[3]:
+              - label: お品代として
+                blocks[1]:
+                  - type: kv
+                    rows[4]:
+                      - [2]: 宛名,みさき町内会 御中
+                      - [2]: 領収金額,"3,610円（うち消費税 328円）"
+                      - [2]: 但し書き,お品代として
+                      - [2]: 発行日,2026年12月28日
+              - label: 事務用品代として
+                blocks[1]:
+                  - type: kv
+                    rows[4]:
+                      - [2]: 宛名,みさき町内会 御中
+                      - [2]: 領収金額,"3,610円（うち消費税 328円）"
+                      - [2]: 但し書き,事務用品代として
+                      - [2]: 発行日,2026年12月28日
+              - label: 書かない
+                blocks[1]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 宛名,みさき町内会 御中
+                      - [2]: 領収金額,"3,610円（うち消費税 328円）"
+                      - [2]: 発行日,2026年12月28日
+          - type: accordion
+            one: true
+            items[2]{text,note}:
+              もう一度出せる？,2回目からは「再発行」と入ります
+              宛名を直したい,発行の前ならこのトークで伝えてください
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,お品代でお願いします,right
+          🧾 サポート,発行しました（見本）。注文の履歴からも開けます,
+```
+:::
+::::
+
+::::details 🚉 予約・移動・公共：13 画面（動く版 13）
+:::samples 🚉 予約・移動・公共（26）
+```toon
+ui-mock:
+  title: 映画の座席えらび（会話）
+  chrome: phone
+  window_title: 🎬 ほしぞらシネマ（見本）
+  parts[8]:
+    - kind: bubble
+      text: 土曜 14:20 の回、2席お願いします
+      side: right
+    - kind: bubble
+      text: スクリーン3の空きです。席を押してください
+    - kind: cells
+      header: true
+      rows[5]:
+        - [7]: "",1,2,3,4,5,6
+        - [7]: E,E1,E2,E3,E4,E5,E6
+        - [7]: F,F1,F2,F3,F4,F5,F6
+        - [7]: G,G1,G2,G3,G4,G5,G6
+        - [7]: H,H1,H2,H3,H4,H5,H6
+      chosen[2]: G3,G4
+      off[6]: E3,E4,F2,F3,F4,H1
+    - kind: pairs
+      items[2]{label,value,look}:
+        G3・G4 一般 2枚,"3,800円",
+        合計,"3,800円",total
+    - kind: chip
+      text: この席で決定
+      on: true
+    - kind: chip
+      text: 別の回を見る
+    - kind: bubble
+      text: G3・G4 を10分間おさえました
+    - kind: input
+      text: メッセージ
+      leading: ＋
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎬 ほしぞらシネマとのトーク
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,土曜 14:20 の回、2席お願いします,right
+          🎬 ほしぞらシネマ,スクリーン3の空きです。席を押してください,
+      - type: screen
+        title: 💺 スクリーン3　土曜 14:20
+        note: ⬆ 前がスクリーン。薄い席は予約ずみ
+        close: fold
+        blocks[1]:
+          - type: tally
+            label: 席
+            look: cells
+            columns: 6
+            unit: 円
+            note: 1席 1900円。見本なので予約は送られません
+            items[24]{text,value,count,off}:
+              E1,1900,,
+              E2,1900,,
+              E3,1900,,true
+              E4,1900,,true
+              E5,1900,,
+              E6,1900,,
+              F1,1900,,
+              F2,1900,,true
+              F3,1900,,true
+              F4,1900,,true
+              F5,1900,,
+              F6,1900,,
+              G1,1900,,
+              G2,1900,,
+              G3,1900,1,
+              G4,1900,1,
+              G5,1900,,
+              G6,1900,,
+              H1,1900,,true
+              H2,1900,,
+              H3,1900,,
+              H4,1900,,
+              H5,1900,,
+              H6,1900,,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,G3 と G4 でお願いします,right
+          🎬 ほしぞらシネマ,10分間おさえました。窓口で番号 0000 をお伝えください,
+      - type: screen
+        title: 🍿 売店の事前注文
+        close: true
+        blocks[1]:
+          - type: tally
+            label: 売店
+            unit: 円
+            items[3]{icon,text,note,value,most}:
+              🍿,ポップコーン,塩・M,480,4
+              🥤,ソーダ,M,350,4
+              🌭,ホットドッグ,,520,4
+```
+
+---
+
+```toon
+ui-mock:
+  title: 特急の列車変更（会話）
+  chrome: phone
+  window_title: 🚄 しおかぜ鉄道 窓口（見本）
+  parts[9]:
+    - kind: bubble
+      text: 9:12 の特急に間に合いません。後の列車に替えたいです
+      side: right
+    - kind: bubble
+      text: 手数料なしで替えられる列車です
+    - kind: segments
+      items[3]: "10:12","11:12","12:12"
+      selected: 2
+    - kind: pairs
+      items[4]{label,value,look}:
+        いまの列車,しらなみ7号 09:12,strike
+        替える列車,しらなみ11号 11:12,
+        席,3号車 6A（窓ぎわ）,
+        差額,0円,total
+    - kind: chip
+      text: この列車に替える
+      on: true
+    - kind: chip
+      text: 払い戻す
+    - kind: bubble
+      text: 替えました。きっぷは新しい番号で出ます
+      reaction: 👍
+    - kind: barcode
+      look: qr
+      text: しらなみ11号 3号車 6A
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🚄 しおかぜ鉄道 窓口とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,9:12 の特急に間に合いません。後の列車に替えたいです,right
+          🚄 窓口,手数料なしで替えられる列車です。見くらべてください,
+      - type: screen
+        title: 🔁 替えられる列車
+        note: いまのきっぷ：しらなみ7号 09:12 発・3号車 4A
+        close: true
+        blocks[1]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: "10:12"
+                blocks[2]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 列車,しらなみ9号
+                      - [2]: 着,みさき 12:40
+                      - [2]: 席,通路ぎわだけ（2号車 8B）
+                  - type: progress
+                    label: 混みぐあい
+                    value: 9
+                    maximum: 10
+              - label: "11:12"
+                blocks[2]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 列車,しらなみ11号
+                      - [2]: 着,みさき 13:40
+                      - [2]: 席,窓ぎわあり（3号車 6A）
+                  - type: progress
+                    label: 混みぐあい
+                    value: 4
+                    maximum: 10
+              - label: "12:12"
+                blocks[2]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 列車,しらなみ13号
+                      - [2]: 着,みさき 14:40
+                      - [2]: 席,窓ぎわあり（1号車 2D）
+                  - type: progress
+                    label: 混みぐあい
+                    value: 2
+                    maximum: 10
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          わたし,11:12 の窓ぎわでお願いします,right,
+          🚄 窓口,しらなみ11号 3号車 6A に替えました。差額は 0円です,,👍
+```
+
+---
+
+```toon
+ui-mock:
+  title: 宿の部屋と泊数（会話）
+  chrome: phone
+  window_title: 🏨 みさき荘（見本）
+  parts[9]:
+    - kind: bubble
+      text: 3月20日から海側の部屋は空いていますか
+      side: right
+    - kind: bubble
+      text: 空いています。泊数と人数を教えてください
+    - kind: quantity
+      text: 泊数
+      value: 2
+      note: 1泊 12,000円
+    - kind: quantity
+      text: 大人
+      value: 2
+    - kind: quantity
+      text: 夕食つき
+      value: 1
+      note: "1人1回 3,500円"
+    - kind: pairs
+      items[3]{label,value,look}:
+        部屋 2泊,"24,000円",
+        夕食 2人×1回,"7,000円",
+        合計,"31,000円",total
+    - kind: chip
+      text: 仮予約する
+      on: true
+    - kind: chip
+      text: 山側も見る
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🏨 みさき荘とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,3月20日から海側の部屋は空いていますか,right
+          🏨 みさき荘,空いています。泊数と人数を数えてください,
+      - type: screen
+        title: 🛏 海側の和室（見本）
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 宿泊
+            unit: 円
+            note: 値段は架空の見本です。予約は送られません
+            items[4]{icon,text,note,value,most,count}:
+              🌙,部屋,1泊,12000,5,2
+              🍱,夕食,1人1回,3500,9,2
+              🍚,朝食,1人1回,1200,9,
+              🚗,駐車場,1泊,500,5,
+          - type: accordion
+            one: true
+            items[2]{text,note,open}:
+              取り消しはいつまで？,3日前までは無料です。,
+              入れる時刻は？,15時から入れます。出るのは10時までです。,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,2泊、夕食は初日だけでお願いします,right
+          🏨 みさき荘,仮予約しました。当日は受付でお名前をどうぞ,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 美容院の空き時間（会話）
+  chrome: phone
+  window_title: 💇 髪の店 なみおと（見本）
+  parts[8]:
+    - kind: bubble
+      text: 土曜にカットをお願いしたいです
+      side: right
+    - kind: bubble
+      text: 土曜の空きです。× は埋まっています
+    - kind: cells
+      look: keys
+      rows[3]:
+        - [3]: "10:00","11:00","12:00"
+        - [3]: "13:00","14:00","15:00"
+        - [3]: "16:00","17:00","18:00"
+      chosen[1]: "14:00"
+      off[4]: "10:00","11:00","13:00","17:00"
+    - kind: radio
+      items[3]: おまかせ,うみの,そらの
+      selected: 2
+    - kind: chip
+      text: 14:00 で予約
+      on: true
+    - kind: chip
+      text: 日曜を見る
+    - kind: bubble
+      text: 土曜 14:00、うみのが担当します
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 💇 髪の店 なみおととのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,土曜にカットをお願いしたいです,right
+          💇 なみおと,担当を選ぶと空いている時刻だけ残ります,
+      - type: screen
+        title: 🕑 土曜の空き
+        close: fold
+        blocks[1]:
+          - type: filter
+            label: 担当
+            one: true
+            tags[2]: うみの,そらの
+            items[6]{icon,text,tags}:
+              🕛,"12:00",そらの
+              🕑,"14:00",うみの|そらの
+              🕒,"15:00",うみの
+              🕓,"16:00",うみの|そらの
+              🕔,"17:00",そらの
+              🕕,"18:00",うみの
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,うみのさんで 14:00 にします,right
+          💇 なみおと,メニューも選べます。目安の金額が出ます,
+      - type: screen
+        title: ✂️ メニュー
+        close: true
+        blocks[1]:
+          - type: tally
+            label: メニュー
+            unit: 円
+            items[4]{icon,text,note,value,most,count}:
+              ✂️,カット,約60分,4400,,1
+              🎨,カラー,約60分,7700,,
+              🧴,髪の手入れ,約20分,2200,,
+              💆,頭をほぐす,1回 10分,1100,3,
+      - type: bubbles
+        items[1]{who,text}:
+          💇 なみおと,土曜 14:00、うみのが担当します。お気をつけてどうぞ
+```
+
+---
+
+```toon
+ui-mock:
+  title: 食事の席の予約（会話）
+  chrome: browser
+  window_title: toudai-shokudo.example.com/chat
+  parts[9]:
+    - kind: bubble
+      text: 金曜の夜、4人で入れますか
+      side: right
+    - kind: bubble
+      text: 人数と時刻を選んでください
+    - kind: segments
+      items[4]: 2名,3名,4名,5名〜
+      selected: 3
+    - kind: cells
+      look: keys
+      rows[2]:
+        - [4]: "17:30","18:00","18:30","19:00"
+        - [4]: "19:30","20:00","20:30","21:00"
+      chosen[1]: "19:30"
+      off[3]: "18:30","19:00","20:00"
+    - kind: toggle
+      text: 子ども用のいす
+      on: true
+    - kind: chip
+      text: 予約する
+      on: true
+    - kind: chip
+      text: 電話で相談
+    - kind: card
+      title: 金曜 19:30　4名
+      text: 窓ぎわのテーブル・2時間まで
+      note: 予約番号 A-000
+    - kind: input
+      text: メッセージを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 🍽 灯台食堂（見本）の相談窓
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,金曜の夜、4人で入れますか,right
+          🍽 灯台食堂,席の種類ごとの空きです。子ども用のいすも選べます,
+      - type: screen
+        title: 🪑 金曜の空き（4名）
+        close: true
+        blocks[2]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: テーブル
+                blocks[1]:
+                  - type: table
+                    headers[2]: 時刻,空き
+                    rows[3]:
+                      - [2]: "17:30",⭕
+                      - [2]: "19:30",⭕ 窓ぎわ
+                      - [2]: "20:30",⭕
+              - label: 個室
+                blocks[1]:
+                  - type: table
+                    headers[2]: 時刻,空き
+                    rows[2]:
+                      - [2]: "18:00",⭕ 6名まで
+                      - [2]: "20:30",⭕ 6名まで
+              - label: カウンター
+                blocks[1]:
+                  - type: notice
+                    tone: warn
+                    title: 4名は並べません
+                    text: カウンターは2名までの席です。
+          - type: switch
+            label: 🧒 子ども用のいす
+            blocks[1]{type,text}:
+              text,いすを1脚用意します。足りなければお店でお伝えください。
+            off[1]{type,text,muted}:
+              text,いすは用意しません。,true
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,テーブルの 19:30、いすを1脚お願いします,right
+          🍽 灯台食堂,金曜 19:30 に4名でお取りしました。予約番号は A-000 です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: タクシーの手配（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🚕 かもめ交通（見本）
+  parts[8]:
+    - kind: bubble
+      text: みなと駅の北口まで1台お願いします
+      side: right
+    - kind: bubble
+      text: 手配しました。車のようすです
+    - kind: timeline
+      items[4]{time,text,note,state}:
+        "08:02",手配を受けました,,done
+        "08:04",車が決まりました,白のセダン・12号車,done
+        "08:09",お迎えに向かっています,あと約4分,now
+        "08:13",到着の予定,ご自宅の前,todo
+    - kind: stats
+      items[2]{label,value}:
+        目安の料金,"1,400円"
+        乗る時間,約12分
+    - kind: chip
+      text: 📍 乗る場所を変える
+    - kind: chip
+      text: 取り消す
+      tone: danger
+    - kind: bubble
+      text: 玄関の前で待っています
+      side: right
+    - kind: input
+      text: 運転手へひとこと
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🚕 かもめ交通とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,みなと駅の北口まで1台お願いします,right
+          🚕 かもめ交通,手配しました。車のようすをお知らせします,
+      - type: screen
+        title: 🚕 12号車のようす
+        note: 白のセダン・見本なので車は来ません
+        close: fold
+        blocks[2]:
+          - type: stepper
+            look: timeline
+            label: お迎えまで
+            current: 3
+            steps[4]{time,label,note}:
+              "08:02",手配を受けました,
+              "08:04",車が決まりました,白のセダン・12号車
+              "08:09",お迎えに向かっています,あと約4分
+              "08:13",到着の予定,ご自宅の前
+          - type: progress
+            shape: ring
+            label: 道のり
+            value: 6
+            maximum: 10
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,料金はどのくらいですか,right
+          🚕 かもめ交通,目安を出します。荷物や時間帯で変わります,
+      - type: screen
+        title: 🧾 料金の目安
+        close: true
+        blocks[1]:
+          - type: tally
+            label: 目安
+            unit: 円
+            items[4]{icon,text,note,value,most,count}:
+              🛣,走る分,約4km,1200,,1
+              📞,お迎え,1回,200,,1
+              🌙,深夜・早朝,22時〜5時,300,,
+              🧳,大きな荷物,1個,100,4,
+      - type: bubbles
+        items[1]{text,side}:
+          ありがとう。玄関の前で待っています,right
+```
+
+---
+
+```toon
+ui-mock:
+  title: 乗り換えの相談（会話）
+  chrome: phone
+  window_title: 🧭 のりかえ相談（見本）
+  parts[8]:
+    - kind: bubble
+      text: 10時までに市民ホールへ着きたいです
+      side: right
+    - kind: bubble
+      text: 早い順に3つあります
+    - kind: tabs
+      items[3]: 早い,安い,楽
+      selected: 1
+    - kind: timeline
+      items[4]{time,text,note,state}:
+        "09:05",みなと駅,3番線・急行,done
+        "09:21",はまかぜ駅で乗り換え,向かいのホーム・4分,now
+        "09:38",ひがし公園駅,出口2,todo
+        "09:46",市民ホール,歩いて8分,todo
+    - kind: stats
+      items[3]{label,value}:
+        かかる時間,41分
+        運賃,420円
+        乗り換え,1回
+    - kind: chip
+      text: 1本あとにする
+    - kind: chip
+      text: 🔔 出る時刻に知らせる
+      on: true
+    - kind: input
+      text: 行き先や時刻を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧭 のりかえ相談とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,10時までに市民ホールへ着きたいです,right
+          🧭 のりかえ相談,行き方を3つ出しました。札で見くらべてください,
+      - type: screen
+        title: 🗺 みなと駅 → 市民ホール
+        note: 駅も時刻も架空の見本です
+        close: true
+        blocks[1]:
+          - type: tabs
+            tabs[3]:
+              - label: ⚡ 早い
+                blocks[2]:
+                  - type: stats
+                    items[3]:
+                      - [2]: 時間,41分
+                      - [2]: 運賃,420円
+                      - [2]: 乗り換え,1回
+                  - type: stepper
+                    look: timeline
+                    label: 急行で行く
+                    steps[4]{time,label,note}:
+                      "09:05",🚉 みなと駅,3番線・急行
+                      "09:21",🔁 はまかぜ駅で乗り換え,向かいのホーム・4分
+                      "09:38",🚉 ひがし公園駅,出口2
+                      "09:46",🏛 市民ホール,歩いて8分
+              - label: 💴 安い
+                blocks[2]:
+                  - type: stats
+                    items[3]:
+                      - [2]: 時間,58分
+                      - [2]: 運賃,310円
+                      - [2]: 乗り換え,0回
+                  - type: stepper
+                    look: timeline
+                    label: バスで行く
+                    steps[3]{time,label,note}:
+                      "08:50",🚌 みなと駅前,2番のりば・市民ホール行き
+                      "09:44",🚏 市民ホール前,
+                      "09:48",🏛 市民ホール,歩いて4分
+              - label: 🪑 楽
+                blocks[2]:
+                  - type: stats
+                    items[3]:
+                      - [2]: 時間,49分
+                      - [2]: 運賃,420円
+                      - [2]: 乗り換え,1回
+                  - type: stepper
+                    look: timeline
+                    label: 各駅停車ですわって行く
+                    steps[4]{time,label,note}:
+                      "08:56",🚉 みなと駅,1番線・始発ですわれる
+                      "09:20",🔁 はまかぜ駅で乗り換え,昇降機あり・6分
+                      "09:37",🚉 ひがし公園駅,出口2
+                      "09:45",🏛 市民ホール,歩いて8分
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,急行のにします。ありがとう,right
+          🧭 のりかえ相談,9:05 の急行ですね。3番線は階段を上がって右です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 宅配の日時変更（会話）
+  chrome: phone
+  window_title: 📦 つばめ便（見本）
+  parts[8]:
+    - kind: bubble
+      text: 不在でした。受け取る日時を選んでください
+    - kind: cells
+      look: grid
+      header: true
+      rows[5]:
+        - [4]: "",12/29,12/30,12/31
+        - [4]: 午前,○,○,×
+        - [4]: 14-16時,○,○,○
+        - [4]: 16-18時,×,○,○
+        - [4]: 19-21時,○,◎,×
+      chosen[1]: r5c3
+      off[3]: r2c4,r4c2,r5c4
+    - kind: toggle
+      text: 玄関前に置いてもらう
+    - kind: chip
+      text: 12/30 19-21時
+      on: true
+    - kind: chip
+      text: 営業所で受け取る
+    - kind: bubble
+      text: 30日の夜でお願いします
+      side: right
+    - kind: toast
+      text: 12/30 19-21時に変えました
+      icon: ✓
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📦 つばめ便とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[1]{who,text}:
+          📦 つばめ便,不在でした。受け取る日時を選んでください
+      - type: screen
+        title: 🗓 受け取る日時
+        note: 1つだけ選びます。薄いところは満員
+        close: fold
+        blocks[2]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 12/29
+                blocks[1]:
+                  - type: checklist
+                    title: 29日（火）
+                    items[3]{text,checked}:
+                      午前,
+                      14-16時,
+                      19-21時,
+              - label: 12/30
+                blocks[1]:
+                  - type: checklist
+                    title: 30日（水）
+                    items[4]{text,checked}:
+                      午前,
+                      14-16時,
+                      16-18時,
+                      19-21時,true
+              - label: 12/31
+                blocks[1]:
+                  - type: checklist
+                    title: 31日（木）
+                    items[2]{text,checked}:
+                      14-16時,
+                      16-18時,
+          - type: switch
+            label: 🚪 玄関前に置いてもらう
+            blocks[1]{type,tone,title,text}:
+              notice,warn,置き配,受け取りの印はいりません。雨の日は袋に入れます。
+            off[1]{type,text,muted}:
+              text,手渡しでお届けします。,true
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,30日の夜でお願いします,right
+          📦 つばめ便,12/30 19-21時に変えました。荷物のようすです,
+      - type: screen
+        title: 🚚 荷物のようす
+        close: true
+        blocks[1]:
+          - type: stepper
+            look: timeline
+            label: 送り状 0000-0000
+            current: 3
+            steps[4]{time,label,note}:
+              12/27,📮 お預かり,みさき営業所
+              12/28,🚚 お届けに出ました,不在のため持ち帰り
+              12/28,🏢 営業所で保管中,みなと営業所
+              12/30,🏠 お届けの予定,19-21時
+      - type: bubbles
+        items[1]{text,side,reaction}:
+          助かります,right,🙏
+```
+
+---
+
+```toon
+ui-mock:
+  title: 粗大ごみの申込（会話）
+  chrome: phone
+  window_title: ♻️ みなと市 ごみ受付（見本）
+  parts[9]:
+    - kind: bubble
+      text: いすと棚を出したいです
+      side: right
+    - kind: bubble
+      text: 品と数を入れてください。シール代が出ます
+    - kind: quantity
+      text: いす
+      value: 2
+      note: 1脚 300円
+    - kind: quantity
+      text: 棚（高さ1mまで）
+      value: 1
+      note: 600円
+    - kind: quantity
+      text: ふとん
+      value: 0
+      note: 1枚 300円
+    - kind: pairs
+      items[2]{label,value,look}:
+        シール 300円券,4枚,
+        合計,"1,200円",total
+    - kind: chip
+      text: 1月8日（金）に出す
+      on: true
+    - kind: chip
+      text: ほかの日
+    - kind: input
+      text: 品の名前を書く
+      leading: 🔍
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: ♻️ みなと市 ごみ受付とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,いすと棚を出したいです,right
+          ♻️ ごみ受付,品と数を入れてください。シール代が出ます,
+      - type: screen
+        title: 🪑 出す品
+        note: 金額は架空の見本です。申込は送られません
+        close: fold
+        blocks[1]:
+          - type: tally
+            label: シール代
+            unit: 円
+            items[5]{icon,text,note,value,most,count}:
+              🪑,いす,1脚,300,5,2
+              🗄,棚,高さ1mまで,600,5,1
+              🛏,ふとん,1枚,300,5,
+              🚲,自転車,1台,600,5,
+              🧳,旅行かばん,1個,300,5,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,いす2つと棚1つです,right
+          ♻️ ごみ受付,1月8日（金）に集めます。出すまでの手順です,
+      - type: screen
+        title: 📋 出すまで
+        close: true
+        blocks[1]:
+          - type: checklist
+            title: 1月8日（金）の朝まで
+            items[4]{text,checked,note}:
+              受付番号をひかえる,true,G-0000
+              シールを買う,,300円券 4枚
+              シールに番号を書いてはる,,見えるところに
+              朝8時までに家の前へ出す,,
+      - type: bubbles
+        items[1]{text,side}:
+          わかりました。シールを買ってきます,right
+```
+
+---
+
+```toon
+ui-mock:
+  title: 図書館の本の予約（会話）
+  chrome: window
+  window_title: 📚 みなと市立図書館 相談（見本）
+  parts[8]:
+    - kind: bubble
+      text: 星の本を借りたいです
+      side: right
+    - kind: bubble
+      text: 3冊見つかりました。待っている人の数です
+    - kind: bars
+      items[3]{label,value,note,tone}:
+        夜空の歩きかた,0,すぐ借りられる,success
+        星の名前じてん,30,3人待ち,
+        流れ星を待つ夜,80,8人待ち,warning
+    - kind: select
+      text: 受け取る館
+      items[1]: 中央館
+    - kind: chip
+      text: 夜空の歩きかたを予約
+      on: true
+    - kind: chip
+      text: 3冊とも予約
+    - kind: card
+      title: 夜空の歩きかた
+      text: 中央館のカウンターで 1月5日まで取り置き
+      note: 貸出は2週間
+    - kind: input
+      text: 題名や作者を書く
+      leading: 🔍
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 📚 みなと市立図書館の相談
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,星の本を借りたいです,right
+          📚 図書館,3冊見つかりました。館を押すと棚にある本だけ残ります,
+      - type: screen
+        title: 🔭 「星」の本
+        note: 本も館も架空の見本です
+        close: true
+        blocks[2]:
+          - type: filter
+            label: 棚にある館
+            one: true
+            tags[3]: 中央館,みさき分館,移動図書館
+            items[3]{icon,text,tags}:
+              📗,夜空の歩きかた,中央館|みさき分館
+              📘,星の名前じてん,中央館
+              📙,流れ星を待つ夜,移動図書館
+          - type: table
+            caption: 待っている人
+            headers[3]: 本,待ち,目安
+            rows[3]:
+              - [3]: 夜空の歩きかた,0人,すぐ
+              - [3]: 星の名前じてん,3人,約6週間
+              - [3]: 流れ星を待つ夜,8人,約4か月
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,夜空の歩きかたを中央館でお願いします,right
+          📚 図書館,取り置きました。1月5日までにカウンターへどうぞ,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 施設の空きの確認（会話）
+  chrome: window
+  window_title: 🏛 みさき公民館 予約（見本）
+  parts[8]:
+    - kind: bubble
+      text: 1月10日に会議室を2時間使いたいです
+      side: right
+    - kind: bubble
+      text: 10日の空きです。使う時間を押してください
+    - kind: cells
+      look: grid
+      header: true
+      rows[4]:
+        - [6]: 部屋,9時,10時,11時,13時,14時
+        - [6]: 会議室A,×,○,○,×,○
+        - [6]: 会議室B,○,○,×,○,○
+        - [6]: 和室,○,×,×,○,○
+      chosen[2]: r2c3,r2c4
+      off[6]: r2c2,r2c5,r3c4,r4c3,r4c4,部屋
+    - kind: pairs
+      items[3]{label,value,look}:
+        会議室A 10〜12時,2時間,
+        1時間 400円,800円,
+        合計,800円,total
+    - kind: checklist
+      items[2]{text,checked}:
+        投影機を借りる,true
+        いすを足す,false
+    - kind: chip
+      text: 仮おさえする
+      on: true
+    - kind: chip
+      text: 別の日
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🏛 みさき公民館の予約相談
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,1月10日に会議室を2時間使いたいです,right
+          🏛 公民館,部屋ごとの空きです。使う時間を押すと料金が出ます,
+      - type: screen
+        title: 🗓 1月10日（日）の空き
+        note: 薄いところは予約ずみ。見本なので申込は送られません
+        close: true
+        blocks[1]:
+          - type: tabs
+            tabs[2]:
+              - label: 会議室A（12人）
+                blocks[1]:
+                  - type: tally
+                    label: 会議室A
+                    look: cells
+                    columns: 5
+                    unit: 円
+                    note: 1時間 400円
+                    items[5]{text,value,count,off}:
+                      9時,400,,true
+                      10時,400,1,
+                      11時,400,1,
+                      13時,400,,true
+                      14時,400,,
+              - label: 会議室B（8人）
+                blocks[1]:
+                  - type: tally
+                    label: 会議室B
+                    look: cells
+                    columns: 5
+                    unit: 円
+                    note: 1時間 300円
+                    items[5]{text,value,count,off}:
+                      9時,300,,
+                      10時,300,,
+                      11時,300,,true
+                      13時,300,,
+                      14時,300,,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,会議室Aの 10時から12時でお願いします,right
+          🏛 公民館,仮おさえしました。3日以内に窓口で 800円をお支払いください,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 催しの申込（会話）
+  chrome: phone
+  window_title: 🎪 みなと星まつり 受付（見本）
+  parts[9]:
+    - kind: bubble
+      text: 星を見る会に申し込みたいです
+      side: right
+    - kind: stepper
+      items[3]: 人数,確認,入場券
+      selected: 2
+    - kind: quantity
+      text: 大人
+      value: 2
+      note: 500円
+    - kind: quantity
+      text: 小学生
+      value: 1
+      note: 無料
+    - kind: checklist
+      items[2]{text,checked}:
+        雨の日は中止と分かった,true
+        あたたかい服で行く,true
+    - kind: chip
+      text: 申し込む
+      on: true
+    - kind: bubble
+      text: 受け付けました。当日はこの券を見せてください
+    - kind: barcode
+      look: qr
+      text: 1月16日 18:30　大人2・小学生1
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎪 みなと星まつり 受付とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,星を見る会に申し込みたいです,right
+          🎪 受付,1月16日 18:30 からです。人数を数えてください,
+      - type: screen
+        title: 🎟 人数
+        close: fold
+        blocks[2]:
+          - type: stepper
+            current: 1
+            steps[3]{label,note}:
+              人数,何人で来ますか
+              確認,当日の約束
+              入場券,受付で見せる
+          - type: tally
+            label: 参加費
+            unit: 円
+            note: あと 14人まで。見本なので申込は送られません
+            items[3]{icon,text,note,value,most,count}:
+              🧑,大人,,500,6,2
+              🧒,小学生,無料,0,6,1
+              🔭,双眼鏡を借りる,1台,200,3,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,大人2人と小学生1人です,right
+          🎪 受付,当日の約束を確かめてください,
+      - type: screen
+        title: ✅ 当日の約束
+        close: true
+        blocks[2]:
+          - type: checklist
+            title: 確かめる
+            items[3]{text,checked,note}:
+              雨の日は中止,,朝10時に知らせます
+              あたたかい服で行く,,外に1時間います
+              明かりは赤い光だけ,,目を暗さに慣らすため
+          - type: kv
+            rows[3]:
+              - [2]: 日時,1月16日（土）18:30
+              - [2]: 場所,みなと公園の丘（見本）
+              - [2]: 受付番号,E-000
+      - type: bubbles
+        items[1]{who,text,reaction}:
+          🎪 受付,受け付けました。当日は受付番号をお伝えください,🌟
+```
+
+---
+
+```toon
+ui-mock:
+  title: 忘れ物の問い合わせ（会話）
+  chrome: phone
+  window_title: 🧳 しおかぜ鉄道 忘れ物係（見本）
+  parts[10]:
+    - kind: bubble
+      text: きのうの夕方、電車に青い傘を忘れました
+      side: right
+    - kind: bubble
+      text: 似た届け物が2件あります
+    - kind: chip
+      text: ☂ 傘
+      on: true
+    - kind: chip
+      text: 👜 かばん
+    - kind: chip
+      text: 📱 電話
+    - kind: rows
+      items[2]{text,icon,note}:
+        青い長傘・木の持ち手,☂,みなと駅 18:40
+        紺の折りたたみ傘,☂,みさき駅 19:05
+    - kind: card
+      title: 青い長傘・木の持ち手
+      text: みなと駅の窓口で 1月12日まで保管
+      note: 受け取りには本人と分かるものを
+      action: これです
+    - kind: bubble
+      text: 1つ目です。あした取りに行きます
+      side: right
+    - kind: rating
+      value: 5
+      text: 案内はいかがでしたか
+    - kind: input
+      text: 色や形を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧳 しおかぜ鉄道 忘れ物係とのトーク
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,きのうの夕方、電車に青い傘を忘れました,right
+          🧳 忘れ物係,きのうの届け物です。札でしぼれます,
+      - type: screen
+        title: 🔎 きのうの届け物
+        note: 届け物は架空の見本です
+        close: fold
+        blocks[1]:
+          - type: filter
+            label: 種類と駅
+            tags[5]: ☂ 傘,👜 かばん,📱 電話,みなと駅,みさき駅
+            items[6]{icon,text,tags}:
+              ☂,青い長傘・木の持ち手 18:40,☂ 傘|みなと駅
+              ☂,紺の折りたたみ傘 19:05,☂ 傘|みさき駅
+              ☂,透明の傘 08:15,☂ 傘|みさき駅
+              👜,茶色の手さげ 12:30,👜 かばん|みなと駅
+              👜,黒いリュック 21:10,👜 かばん|みさき駅
+              📱,白いケースの電話 17:55,📱 電話|みなと駅
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,青い長傘がわたしのです,right
+          🧳 忘れ物係,みなと駅の窓口で 1月12日まで保管します。受け取り方です,
+      - type: screen
+        title: 📍 受け取り方
+        close: true
+        blocks[2]:
+          - type: kv
+            rows[3]:
+              - [2]: 場所,みなと駅 北口の窓口
+              - [2]: 時間,9時〜19時
+              - [2]: お問い合わせ番号,L-0000
+          - type: accordion
+            items[2]{text,note,open}:
+              持っていく物は？,本人と分かるものと、お問い合わせ番号です。,true
+              代わりの人でもいい？,はい。番号と、頼まれたことが分かるメモをお持ちください。,
+      - type: bubbles
+        items[1]{text,side,reaction}:
+          あした取りに行きます。助かりました,right,☂
+```
+:::
+::::
+
+::::details 💼 仕事・開発：12 画面（動く版 12）
+:::samples 💼 仕事・開発（24）
+```toon
+ui-mock:
+  title: 障害の一次対応（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🚨 当番ボット（見本）
+  parts[8]:
+    - kind: bubble
+      text: 注文APIの応答が遅くなっています。経過を出します
+    - kind: timeline
+      items[4]{time,text,note,state}:
+        "02:14",警報が鳴った,応答 3.2秒,done
+        "02:16",当番に通知,あなた,done
+        "02:19",原因を調べる,直前のリリースを確認,now
+        "02:30",状況を知らせる,,todo
+    - kind: checklist
+      items[3]{text,checked}:
+        影響の範囲を見た,true
+        直前のリリースを見た,true
+        巻き戻すか決めた,false
+    - kind: bubble
+      text: 私が持ちます。巻き戻しで進めます
+      side: right
+    - kind: chip
+      text: ⏪ 巻き戻す
+      on: true
+      tone: danger
+    - kind: chip
+      text: 👀 もう少し見る
+    - kind: chip
+      text: 📣 応援を呼ぶ
+    - kind: input
+      text: 状況を書く
+      leading: ＋
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🚨 当番ボットとのトーク
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text}:
+          🚨 当番ボット,注文APIの応答が遅くなっています（架空のサービスです）
+          🚨 当番ボット,経過と最初にやることを出します。終わったら ✕ で片づけてください
+      - type: screen
+        title: 🕑 経過
+        close: fold
+        blocks[2]:
+          - type: stepper
+            look: timeline
+            label: 02:14 からの流れ
+            current: 3
+            steps[4]{time,label,note}:
+              "02:14",🔔 警報が鳴った,応答 3.2秒（ふだんは 0.3秒）
+              "02:16",📟 当番に通知,あなたに届いた
+              "02:19",🔍 原因を調べる,直前のリリースを確認
+              "02:30",📣 状況を知らせる,30分ごとに更新
+          - type: stats
+            items[3]:
+              - [2]: 応答,3.2秒
+              - [2]: 失敗の割合,4%
+              - [2]: 影響,注文だけ
+      - type: screen
+        title: ☑️ 最初の5分
+        close: true
+        blocks[2]:
+          - type: checklist
+            title: 一次対応
+            items[5]{text,checked,note}:
+              影響の範囲を見た,true,注文だけ・閲覧は無事
+              直前のリリースを見た,true,01:50 に1件
+              巻き戻すか決めた,,迷ったら巻き戻す
+              連絡の部屋を開いた,,
+              次の更新の時刻を書いた,,
+          - type: switch
+            label: ⏪ 巻き戻しの手順を見る
+            blocks[1]:
+              - type: stepper
+                label: 巻き戻し
+                current: 1
+                steps[3]{label,note}:
+                  1つ前の版を選ぶ,01:50 の前の版
+                  半分だけ戻す,失敗の割合を見る
+                  全部戻す,5分ようすを見る
+            off[1]:
+              - type: text
+                text: 手順は閉じています。
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,私が持ちます。巻き戻しで進めます,right
+          🚨 当番ボット,担当をあなたにしました。次の更新は 02:30 です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: デプロイの承認（会話）
+  chrome: window
+  window_title: "# リリース（見本）"
+  parts[8]:
+    - kind: bubble
+      text: 会計画面 v2.8.0 を本番へ出します。承認をお願いします
+    - kind: pairs
+      items[5]{label,value,look}:
+        版,v2.8.0,
+        変更,12件,
+        テスト,214 / 214 合格,
+        止まる時間,なし,muted
+        出す時刻,"今日 15:00",total
+    - kind: checklist
+      items[3]{text,checked}:
+        検証環境で動かした,true
+        巻き戻しの手順がある,true
+        問い合わせ窓口に伝えた,false
+    - kind: toast
+      text: 窓口への連絡がまだです
+      tone: warning
+      icon: ⚠
+    - kind: bubble
+      text: 窓口には私から伝えました。承認します
+      side: right
+      reaction: 👍
+    - kind: chip
+      text: ✅ 承認
+      on: true
+      tone: success
+    - kind: chip
+      text: ⏸ 保留
+    - kind: input
+      text: ひとこと添える
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🚀 リリース係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🚀 リリース係,会計画面 v2.8.0 を本番へ出します。中身と条件を確かめてください
+      - type: screen
+        title: 📦 v2.8.0 の承認
+        note: 見本です。どこにも送られません
+        close: true
+        blocks[4]:
+          - type: kv
+            rows[5]:
+              - [2]: 版,v2.8.0
+              - [2]: 変更,12件（直し 9・新しい機能 3）
+              - [2]: テスト,214 / 214 合格
+              - [2]: 止まる時間,なし
+              - [2]: 出す時刻,"今日 15:00"
+          - type: checklist
+            title: 出す前の条件
+            items[4]{text,checked,note}:
+              検証環境で動かした,true,昨日 17:40
+              巻き戻しの手順がある,true,5分で戻せる
+              問い合わせ窓口に伝えた,,まだ
+              当番が席にいる,,15:00〜16:00
+          - type: accordion
+            items[2]{text,note}:
+              📝 変更の要点,請求書の絞り込みが速くなり、月をまたぐ集計の誤りを直しました。
+              ⏪ 戻すとき,1つ前の版 v2.7.4 に切り替えます。データの形は変わりません。
+          - type: switch
+            label: ✅ 承認する
+            blocks[1]:
+              - type: notice
+                tone: info
+                title: 承認ずみ
+                text: 15:00 に出します。取り消すにはスイッチを戻します。
+            off[1]:
+              - type: notice
+                tone: warn
+                title: 承認待ち
+                text: 条件を確かめてからスイッチを入れます。
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,窓口には私から伝えました。承認します,right,
+          🚀 リリース係,ありがとうございます。15:00 に出します,,👍
+```
+
+---
+
+```toon
+ui-mock:
+  title: プルリクの確認（会話）
+  chrome: browser
+  window_title: chat.example.com/review
+  parts[9]:
+    - kind: bubble
+      text: 検索の絞り込みを直しました。見てもらえますか
+    - kind: card
+      title: "#128 絞り込みの条件が消える不具合"
+      text: 青木 → main ・ 3ファイル
+      note: ＋42 −17
+      tone: accent
+    - kind: table
+      rows[4]:
+        - [3]: ファイル,足した,消した
+        - [3]: filter.py,"28","12"
+        - [3]: test_filter.py,"14","2"
+        - [3]: README.md,"0","3"
+    - kind: bars
+      items[3]{label,value,note,tone}:
+        単体テスト,100,86 / 86,success
+        画面テスト,92,23 / 25,warning
+        網羅率,81,81%,
+    - kind: bubble
+      text: 画面テストが2つ落ちているので、そこだけ直してください
+      side: right
+    - kind: chip
+      text: 👍 よい
+    - kind: chip
+      text: ✍️ 直してほしい
+      on: true
+      tone: warning
+    - kind: chip
+      text: 💬 質問
+    - kind: input
+      text: コメントを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 👩‍💻 青木さんとのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          👩‍💻 青木,検索の絞り込みを直しました。#128 を見てもらえますか
+      - type: screen
+        title: "🔀 #128 絞り込みの条件が消える不具合"
+        note: 青木 → main ・ ＋42 −17
+        close: true
+        blocks[1]:
+          - type: tabs
+            tabs[3]:
+              - label: 📄 変更
+                blocks[1]:
+                  - type: table
+                    caption: 3ファイル
+                    headers[3]: ファイル,足した,消した
+                    rows[3]:
+                      - [3]: filter.py,28,12
+                      - [3]: test_filter.py,14,2
+                      - [3]: README.md,0,3
+              - label: 🧪 テスト
+                blocks[3]:
+                  - type: progress
+                    label: 単体テスト
+                    value: 86
+                    maximum: 86
+                  - type: progress
+                    label: 画面テスト
+                    value: 23
+                    maximum: 25
+                  - type: accordion
+                    items[2]{text,note}:
+                      ❌ 戻るボタンのあと,絞り込みの札が外れたまま一覧が出る
+                      ❌ 2つ選んで読み込み直す,2つ目の条件だけ消える
+              - label: ☑️ 見るところ
+                blocks[1]:
+                  - type: checklist
+                    title: レビューの観点
+                    items[4]{text,checked,note}:
+                      題と説明で何を直したか分かる,true,
+                      テストが足されている,true,14行
+                      落ちているテストがない,,画面テスト 2件
+                      関係のない変更が混ざっていない,,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,画面テストが2つ落ちているので、そこだけ直してください,right
+          👩‍💻 青木,すぐ直します。終わったらまた声をかけます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 日程調整（会話）
+  chrome: phone
+  window_title: 📅 予定の係（見本）
+  parts[7]:
+    - kind: bubble
+      text: 設計の相談（30分・4人）の空きを出しました
+    - kind: cells
+      header: true
+      rows[5]:
+        - [6]: "",月,火,水,木,金
+        - [6]: 10時,○,×,○,×,○
+        - [6]: 13時,×,○,○,×,×
+        - [6]: 15時,○,○,×,○,×
+        - [6]: 17時,×,×,○,○,○
+      chosen[1]: r3c4
+      off[9]: r2c3,r2c5,r3c2,r3c5,r3c6,r4c4,r4c6,r5c2,r5c3
+    - kind: text
+      text: ○ は4人とも空き。× はだれかに予定
+      look: muted
+    - kind: bubble
+      text: 水曜の13時でお願いします
+      side: right
+    - kind: chip
+      text: 水 13時
+      on: true
+    - kind: chip
+      text: ほかの週
+    - kind: input
+      text: 希望を書く
+      leading: 📎
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📅 予定の係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          📅 予定の係,設計の相談（30分・4人）の空きを出しました。枠を1つ選んでください
+      - type: screen
+        title: 🗓 来週の空き
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 4人とも空いている枠
+            look: cells
+            columns: 5
+            unit: 分
+            note: 薄い枠はだれかに予定があります。選んだ枠の合計の時間が下に出ます
+            items[20]{text,note,value,count,off}:
+              月 10時,,30,,
+              火 10時,,30,,true
+              水 10時,,30,,
+              木 10時,,30,,true
+              金 10時,,30,,
+              月 13時,,30,,true
+              火 13時,,30,,
+              水 13時,会議室あり,30,1,
+              木 13時,,30,,true
+              金 13時,,30,,true
+              月 15時,,30,,
+              火 15時,,30,,
+              水 15時,,30,,true
+              木 15時,,30,,
+              金 15時,,30,,true
+              月 17時,,30,,true
+              火 17時,,30,,true
+              水 17時,,30,,
+              木 17時,,30,,
+              金 17時,,30,,
+          - type: list
+            items[4]{icon,text,note}:
+              青,青木,設計
+              林,林,画面
+              森,森,基盤
+              👤,あなた,進行
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,水曜の13時でお願いします,right
+          📅 予定の係,水曜 13:00〜13:30 で4人に知らせました,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 経費の承認（会話）
+  chrome: phone
+  window_title: 🧾 経費の係（見本）
+  parts[8]:
+    - kind: bubble
+      text: 林さんから出張の精算が届きました
+    - kind: pairs
+      items[5]{label,value,look}:
+        電車（往復）,"6,480円",
+        宿（1泊）,"9,800円",
+        昼食,"1,200円",
+        手みやげ,"3,240円",muted
+        合計,"20,720円",total
+    - kind: rows
+      items[2]{text,icon,note}:
+        領収書,📎,4枚
+        行き先,📍,みさき支店
+    - kind: bubble
+      text: 手みやげは対象外なので、そこを外して承認します
+      side: right
+    - kind: chip
+      text: ✅ 承認
+      on: true
+      tone: success
+    - kind: chip
+      text: ↩ 差し戻す
+    - kind: chip
+      text: ❓ 聞く
+    - kind: input
+      text: 理由を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧾 経費の係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🧾 経費の係,林さんから出張の精算が届きました。認める行を選ぶと合計が変わります
+      - type: screen
+        title: 🧾 林さんの精算
+        note: みさき支店へ 1泊2日・領収書 4枚
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 認める行
+            unit: 円
+            note: 金額は見本です。送信も保存もしません
+            items[4]{icon,text,note,value,count}:
+              🚆,電車（往復）,領収書あり,6480,1
+              🏨,宿（1泊）,上限 12000円,9800,1
+              🍱,昼食,上限 1500円,1200,1
+              🎁,手みやげ,決まりでは対象外,3240,
+          - type: accordion
+            one: true
+            items[2]{text,note}:
+              📏 決まり,宿は1泊 12000円まで、昼食は1日 1500円まで。贈り物は別の申請です。
+              ↩ 差し戻すとき,理由を1行書いて返します。申請した人は直して出し直せます。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,手みやげは対象外なので、そこを外して承認します,right
+          🧾 経費の係,17480円で承認しました。林さんに知らせます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 休暇の申請（会話）
+  chrome: phone
+  window_title: 🌴 休みの係（見本）
+  parts[8]:
+    - kind: bubble
+      text: 2月に2日休みたいです
+      side: right
+    - kind: bubble
+      text: 2月の表です。印の日はチームのだれかが休みです
+    - kind: cells
+      header: true
+      rows[5]:
+        - [5]: 月,火,水,木,金
+        - [5]: 1,2,3,4,5
+        - [5]: 8,9,10,11,12
+        - [5]: 15,16,17,18,19
+        - [5]: 22,23,24,25,26
+      chosen[2]: "18","19"
+      off[2]: "11","23"
+      tones[2]{cell,tone}:
+        "4",warning
+        "12",warning
+    - kind: quantity
+      text: 休む日数
+      value: 2
+      note: 残り 9日
+    - kind: select
+      text: 種類
+      items[1]: 有給（1日）
+    - kind: chip
+      text: 📨 申請する
+      on: true
+    - kind: chip
+      text: 選び直す
+    - kind: input
+      text: 連絡先や引き継ぎを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🌴 休みの係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,2月に2日休みたいです,right
+          🌴 休みの係,2月の表です。休む日を選ぶと日数が出ます,
+      - type: screen
+        title: 🗓 2月の休み
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 休む日
+            look: cells
+            columns: 5
+            unit: 日
+            note: 薄い日は祝日など。「だれか休み」の日は人が少なめです。残りは 11日
+            items[20]{text,note,value,count,off}:
+              1 月,,1,,
+              2 火,,1,,
+              3 水,,1,,
+              4 木,だれか休み,1,,
+              5 金,,1,,
+              8 月,,1,,
+              9 火,,1,,
+              10 水,,1,,
+              11 木,祝日,1,,true
+              12 金,だれか休み,1,,
+              15 月,,1,,
+              16 火,,1,,
+              17 水,,1,,
+              18 木,,1,1,
+              19 金,,1,1,
+              22 月,,1,,
+              23 火,祝日,1,,true
+              24 水,,1,,
+              25 木,,1,,
+              26 金,,1,,
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: 🌴 1日ずつ
+                blocks[1]:
+                  - type: kv
+                    rows[2]:
+                      - [2]: 種類,有給（1日）
+                      - [2]: 承認する人,森
+              - label: 🌤 半日
+                blocks[1]:
+                  - type: kv
+                    rows[2]:
+                      - [2]: 種類,有給（午前か午後）
+                      - [2]: 数え方,1回で 0.5日
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,18日と19日でお願いします,right
+          🌴 休みの係,2日ぶんを森さんに回しました。残りは 9日になります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 議事録の要点（会話）
+  chrome: window
+  window_title: "# 定例（見本）"
+  parts[8]:
+    - kind: bubble
+      text: 今日の定例（45分）をまとめました
+    - kind: stats
+      items[3]{label,value}:
+        決まったこと,"3"
+        宿題,"4"
+        持ち越し,"1"
+    - kind: accordion
+      items[3]{text,open}:
+        検索の公開は 2/10 にする,true
+        問い合わせの当番は週替わり,false
+        古い管理画面は 3月末に閉じる,false
+    - kind: checklist
+      items[3]{text,checked}:
+        青木：公開の手順を書く（2/3）,false
+        林：当番表を作る（1/30）,true
+        あなた：閉じる案内の文を出す（2/5）,false
+    - kind: bubble
+      text: 案内の文は私で合っています。2/5 までに出します
+      side: right
+    - kind: chip
+      text: 👌 合っている
+      on: true
+    - kind: chip
+      text: ✏️ 直す
+    - kind: input
+      text: 抜けを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 📝 記録の係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          📝 記録の係,今日の定例（45分）をまとめました。違うところがあれば教えてください
+      - type: screen
+        title: 📝 定例の要点
+        note: 1月27日・5人
+        close: true
+        blocks[3]:
+          - type: stats
+            items[3]:
+              - [2]: 決まったこと,3
+              - [2]: 宿題,4
+              - [2]: 持ち越し,1
+          - type: accordion
+            one: true
+            items[4]{text,note,open}:
+              ✅ 検索の公開は 2/10 にする,画面テストの残り2件が直ることが条件です。直らなければ1週間のばします。,true
+              ✅ 問い合わせの当番は週替わり,月曜の朝に交代します。当番表は林さんが作ります。,
+              ✅ 古い管理画面は 3月末に閉じる,2月のうちに使っている人へ案内を出します。,
+              ⏭ 持ち越し：通知の文面,案が2つあり、次回に決めます。,
+          - type: checklist
+            title: 宿題
+            items[4]{text,checked,note}:
+              青木：公開の手順を書く,,2/3
+              林：当番表を作る,true,1/30
+              森：画面テストを直す,,2/6
+              あなた：閉じる案内の文を出す,,2/5
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,案内の文は私で合っています。2/5 までに出します,right
+          📝 記録の係,ありがとうございます。この形で皆さんに配ります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: タスクの振り分け（会話）
+  chrome: window
+  window_title: "# 今週の計画（見本）"
+  parts[7]:
+    - kind: bubble
+      text: 今週の8件を3人に分けてみました
+    - kind: columns
+      items[3]:
+        - title: 青木（3）
+          parts[1]:
+            - kind: rows
+              items[3]{text,icon,note}:
+                検索の直し,🐞,2日
+                公開の手順,📄,1日
+                相談の準備,💬,半日
+        - title: 林（3）
+          parts[1]:
+            - kind: rows
+              items[3]{text,icon,note}:
+                当番表,📅,半日
+                画面の文言,✏️,1日
+                絞り込みの札,🎨,2日
+        - title: あなた（2）
+          parts[1]:
+            - kind: rows
+              items[2]{text,icon,note}:
+                案内の文,📣,1日
+                集計の誤り,🐞,2日
+    - kind: bars
+      items[3]{label,value,note,tone}:
+        青木,70,3.5日,
+        林,70,3.5日,
+        あなた,60,3日,
+    - kind: bubble
+      text: 「相談の準備」は私が持ちます。ほかはこのままで
+      side: right
+    - kind: chip
+      text: 👌 これで
+      on: true
+    - kind: chip
+      text: 🔀 入れ替える
+    - kind: input
+      text: 動かしたい件を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🗂 計画の係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🗂 計画の係,今週の8件を3人に分けてみました。人の札を押すとその人の分だけになります
+      - type: screen
+        title: 🗂 今週の振り分け
+        close: true
+        blocks[2]:
+          - type: filter
+            label: だれの分？
+            one: true
+            tags[3]: 青木,林,あなた
+            items[8]{icon,text,note,tags}:
+              🐞,検索の直し,2日,青木
+              📄,公開の手順,1日,青木
+              💬,相談の準備,半日,青木
+              📅,当番表,半日,林
+              ✏️,画面の文言,1日,林
+              🎨,絞り込みの札,2日,林
+              📣,案内の文,1日,あなた
+              🐞,集計の誤り,2日,あなた
+          - type: gallery
+            look: wide
+            label: 持ち時間
+            items[3]:
+              - title: 青木
+                blocks[1]{type,label,value,maximum}:
+                  progress,3.5日 / 5日,7,10
+              - title: 林
+                blocks[1]{type,id,label,value,maximum}:
+                  progress,hayashi-days,3.5日 / 5日,7,10
+              - title: あなた
+                blocks[1]{type,label,value,maximum}:
+                  progress,3日 / 5日,6,10
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,「相談の準備」は私が持ちます。ほかはこのままで,right
+          🗂 計画の係,移しました。青木さん 3日、あなた 3.5日です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 当番の交代（会話）
+  chrome: phone
+  window_title: 森（見本）
+  parts[9]:
+    - kind: bubble
+      text: 木曜の夜の当番、代わってもらえませんか
+    - kind: table
+      rows[6]:
+        - [3]: 日,昼,夜
+        - [3]: 月,青木,林
+        - [3]: 火,林,あなた
+        - [3]: 水,あなた,青木
+        - [3]: 木,青木,森
+        - [3]: 金,林,青木
+    - kind: radio
+      items[3]: 木の夜を引き受ける,火の夜と入れ替える,今回はむずかしい
+      selected: 2
+    - kind: toast
+      text: 入れ替えても連続2夜にはなりません
+      tone: success
+      icon: ✓
+    - kind: bubble
+      text: 火曜の夜と入れ替えならできます
+      side: right
+    - kind: bubble
+      text: 助かります！
+      reaction: 🙏
+    - kind: chip
+      text: 🔁 入れ替える
+      on: true
+    - kind: chip
+      text: ほかの人に聞く
+    - kind: input
+      text: メッセージ
+      leading: ＋
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧑‍🔧 森さんとのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🧑‍🔧 森,木曜の夜の当番、代わってもらえませんか。当番表を貼ります
+      - type: screen
+        title: 📟 今週の当番
+        close: true
+        blocks[2]:
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: 🔁 入れ替えたあと
+                blocks[1]:
+                  - type: table
+                    headers[3]: 日,昼,夜
+                    rows[5]:
+                      - [3]: 月,青木,林
+                      - [3]: 火,林,森
+                      - [3]: 水,あなた,青木
+                      - [3]: 木,青木,あなた
+                      - [3]: 金,林,青木
+              - label: 📋 いまの表
+                blocks[1]:
+                  - type: table
+                    headers[3]: 日,昼,夜
+                    rows[5]:
+                      - [3]: 月,青木,林
+                      - [3]: 火,林,あなた
+                      - [3]: 水,あなた,青木
+                      - [3]: 木,青木,森
+                      - [3]: 金,林,青木
+          - type: filter
+            label: 木の夜に入れる人
+            one: true
+            tags[2]: 入れ替えできる,むずかしい
+            items[3]{icon,text,note,tags}:
+              👤,あなた,火の夜と入れ替え,入れ替えできる
+              林,林,月の夜と入れ替え,入れ替えできる
+              青,青木,水・金が夜で3夜になる,むずかしい
+      - type: bubbles
+        items[3]{who,text,side,reaction}:
+          ,火曜の夜と入れ替えならできます,right,
+          🧑‍🔧 森,助かります！表は私が直しておきます,,🙏
+          ,お願いします,right,
+```
+
+---
+
+```toon
+ui-mock:
+  title: リリース前のチェック（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🚀 リリース係（見本）
+  parts[8]:
+    - kind: bubble
+      text: v2.8.0 の出す前の確認です。いま3段目です
+    - kind: stepper
+      items[4]: 凍結,テスト,確認,公開
+      selected: 3
+    - kind: checklist
+      items[4]{text,checked}:
+        変更の一覧を書いた,true
+        検証環境で一通りさわった,true
+        巻き戻しを試した,true
+        告知の文を用意した,false
+    - kind: progress
+      text: 確認
+      value: 75
+    - kind: bubble
+      text: 告知の文もできました
+      side: right
+    - kind: chip
+      text: ✅ 全部すんだ
+      on: true
+      tone: success
+    - kind: chip
+      text: ⏸ 止める
+      tone: danger
+    - kind: input
+      text: 気になる点を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🚀 リリース係とのトーク
+    blocks[4]:
+      - type: bubbles
+        items[1]{who,text}:
+          🚀 リリース係,v2.8.0 の出す前の確認です。いま3段目の「確認」です
+      - type: screen
+        title: 🧭 どこまで来たか
+        close: fold
+        blocks[2]:
+          - type: stepper
+            label: 公開まで
+            current: 3
+            steps[4]{label,note}:
+              凍結,新しい変更を止めた
+              テスト,214件 合格
+              確認,人の目で見る
+              公開,15:00
+          - type: progress
+            shape: ring
+            label: 確認
+            value: 3
+            maximum: 4
+      - type: screen
+        title: ☑️ 確認の4つ
+        close: true
+        blocks[2]:
+          - type: checklist
+            title: 出す前に
+            items[4]{text,checked,note}:
+              変更の一覧を書いた,true,12件
+              検証環境で一通りさわった,true,会計・請求・検索
+              巻き戻しを試した,true,4分で戻った
+              告知の文を用意した,,公開と同時に出す
+          - type: accordion
+            items[2]{text,note}:
+              ⏸ 止める目安,確認で1つでも直せないものが出たら、公開を1日のばします。
+              📣 告知の型,何が変わるか、いつからか、困ったときの窓口の3つを書きます。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,告知の文もできました,right
+          🚀 リリース係,4つともすみました。15:00 の公開に進みます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 問い合わせの振り分け（会話）
+  chrome: browser
+  window_title: support.example.com/inbox
+  parts[9]:
+    - kind: bubble
+      text: 朝までに届いた問い合わせは 14件です
+    - kind: stats
+      items[3]{label,value}:
+        待ち,"14"
+        急ぎ,"2"
+        平均の待ち,38分
+    - kind: segments
+      items[4]: すべて,請求,不具合,使い方
+      selected: 3
+    - kind: rows
+      items[3]{text,icon,note}:
+        一覧が開かない,🔥,急ぎ
+        絞り込みが消える,🐞,"#128 と同じ"
+        印刷がずれる,🐞,昨日から
+    - kind: bubble
+      text: 不具合の3件は開発チームへ回してください
+      side: right
+    - kind: chip
+      text: 🛠 開発へ
+      on: true
+    - kind: chip
+      text: 💴 経理へ
+    - kind: chip
+      text: 📚 案内を返す
+    - kind: input
+      text: 振り分けの指示を書く
+      leading: 🔍
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 📮 窓口の係とのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          📮 窓口の係,朝までに届いた問い合わせは 14件です。種類の札で絞れます（内容は見本です）
+      - type: screen
+        title: 📥 待っている問い合わせ
+        close: true
+        blocks[3]:
+          - type: stats
+            items[3]:
+              - [2]: 待ち,14
+              - [2]: 急ぎ,2
+              - [2]: 平均の待ち,38分
+          - type: filter
+            label: 種類
+            tags[4]: 💴 請求,🐞 不具合,📚 使い方,🔥 急ぎ
+            items[8]{icon,text,note,tags}:
+              🔥,一覧が開かない,"07:12",🐞 不具合|🔥 急ぎ
+              🐞,絞り込みが消える,"#128 と同じ",🐞 不具合
+              🐞,印刷がずれる,昨日から,🐞 不具合
+              🔥,請求書が2通届いた,"08:03",💴 請求|🔥 急ぎ
+              💴,宛名を変えたい,,💴 請求
+              💴,支払いの日を知りたい,,💴 請求
+              📚,担当者を増やす方法,,📚 使い方
+              📚,書き出しの形式,,📚 使い方
+          - type: accordion
+            one: true
+            items[3]{text,note}:
+              🛠 開発へ回すもの,動かない・表示がおかしい。画面の名前と起きた時刻を添えます。
+              💴 経理へ回すもの,請求書・支払い・宛名。契約の番号を添えます。
+              📚 案内を返すもの,手引きに答えがあるもの。該当のページを添えて返します。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,不具合の3件は開発チームへ回してください,right
+          📮 窓口の係,3件を開発へ回しました。残りは 11件です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: アンケートの集計（会話）
+  chrome: window
+  window_title: "# ふりかえり（見本）"
+  parts[9]:
+    - kind: bubble
+      text: 新しい検索のアンケートを締め切りました（回答 40人）
+    - kind: bars
+      items[4]{label,value,note,tone}:
+        とても使いやすい,45,18人,success
+        使いやすい,30,12人,
+        ふつう,15,6人,
+        使いにくい,10,4人,danger
+    - kind: rating
+      value: 4
+      text: 平均 4.1
+    - kind: progress
+      text: 回答した人
+      value: 80
+    - kind: bubble
+      text: チームごとの内訳も見せてください
+      side: right
+    - kind: segments
+      items[3]: 全体,開発,窓口
+      selected: 1
+    - kind: chip
+      text: 📊 内訳
+      on: true
+    - kind: chip
+      text: 📤 共有する
+    - kind: input
+      text: 知りたい切り口を書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 📊 集計の係とのトーク
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          📊 集計の係,新しい検索のアンケートを締め切りました（50人のうち 40人が回答）,
+          ,チームごとの内訳も見せてください,right
+      - type: screen
+        title: 📊 使いやすさ
+        note: 数字は見本です
+        close: fold
+        blocks[1]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 全体
+                blocks[5]:
+                  - type: progress
+                    label: とても使いやすい（18人）
+                    value: 18
+                    maximum: 40
+                  - type: progress
+                    label: 使いやすい（12人）
+                    value: 12
+                    maximum: 40
+                  - type: progress
+                    label: ふつう（6人）
+                    value: 6
+                    maximum: 40
+                  - type: progress
+                    label: 使いにくい（4人）
+                    value: 4
+                    maximum: 40
+                  - type: rating
+                    items[1]{label,value,note}:
+                      平均,4,40人
+              - label: 開発
+                blocks[2]:
+                  - type: table
+                    headers[2]: 答え,人数
+                    rows[4]:
+                      - [2]: とても使いやすい,12
+                      - [2]: 使いやすい,8
+                      - [2]: ふつう,3
+                      - [2]: 使いにくい,1
+                  - type: rating
+                    items[1]{label,value,note}:
+                      平均,4.5,24人
+              - label: 窓口
+                blocks[2]:
+                  - type: table
+                    headers[2]: 答え,人数
+                    rows[4]:
+                      - [2]: とても使いやすい,6
+                      - [2]: 使いやすい,4
+                      - [2]: ふつう,3
+                      - [2]: 使いにくい,3
+                  - type: rating
+                    items[1]{label,value,note}:
+                      平均,3.5,16人
+      - type: screen
+        title: 💬 自由に書かれた声
+        close: true
+        blocks[1]:
+          - type: accordion
+            items[3]{text,note}:
+              👍 速くなった（9人）,結果が出るまでの待ちが短くなった、という声が多めです。
+              🤔 絞り込みが分かりにくい（5人）,札を2つ選んだときの意味が伝わっていません。
+              🙏 履歴がほしい（3人）,前に探した言葉をもう一度使いたい、という要望です。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,窓口の点が低いですね。絞り込みの説明を足しましょう,right
+          📊 集計の係,宿題に入れました。この集計を定例の部屋に貼ります,
+```
+:::
+::::
+
+::::details 🛟 サポート・手続き：13 画面（動く版 13）
+:::samples 🛟 サポート・手続き（26）
+```toon
+ui-mock:
+  title: パスワード再設定の案内（会話）
+  chrome: phone
+  window_title: 🔑 あおば会員サポート（見本）
+  parts[8]:
+    - kind: bubble
+      text: パスワードを忘れました
+      side: right
+    - kind: bubble
+      text: 再設定の流れはこの4つです。いまは2番です
+    - kind: stepper
+      items[4]: 本人確認,メール,新しい合言葉,完了
+      selected: 2
+    - kind: checklist
+      items[3]{text,checked}:
+        登録のメールを開く（user@example.com）,true
+        届いたメールのボタンを押す,false
+        30分以内に新しいパスワードを決める,false
+    - kind: toast
+      icon: ⏳
+      tone: warning
+      text: メールは30分で使えなくなります
+    - kind: chip
+      text: 届いた
+      on: true
+    - kind: chip
+      text: 届かない
+    - kind: input
+      text: メッセージ
+      leading: ＋
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🔑 あおば会員サポート
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,パスワードを忘れました,right
+          🔑 サポート,再設定の流れをカードで出します。終わったら ✕ で片づけてください,
+      - type: screen
+        title: 🔑 再設定の流れ
+        note: メールは30分で使えなくなります
+        close: fold
+        blocks[2]:
+          - type: stepper
+            label: 再設定
+            current: 2
+            steps[4]{label,note}:
+              本人確認,登録のメールアドレスを入れる
+              メール,届いたメールのボタンを押す
+              新しいパスワード,8文字以上・前と違うもの
+              完了,ほかの端末は自動でログアウト
+          - type: checklist
+            title: いまやること
+            items[3]{text,checked,note}:
+              登録のメールを開く,true,user@example.com
+              届いたメールのボタンを押す,,件名は「再設定のご案内」
+              新しいパスワードを決める,,ここには書かないでください
+      - type: screen
+        title: 📭 届かないとき
+        close: true
+        blocks[1]:
+          - type: accordion
+            one: true
+            items[3]{text,note,open}:
+              迷惑メールの箱,「再設定」で探すと見つかることがあります,true
+              アドレスの打ち間違い,もう一度 1番からやり直せます,
+              5分待っても来ない,再送は1日に3回までです,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,届きました。変えられました,right
+          🔑 サポート,よかったです。カードは ✕ で消せます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: プランの変更（会話）
+  chrome: phone
+  theme: dark
+  window_title: 📶 そらまめ通信（見本）
+  parts[8]:
+    - kind: bubble
+      text: 毎月ギガが余るので、安くしたいです
+      side: right
+    - kind: bubble
+      text: 3つのプランです。太い枠がおすすめです
+    - kind: cells
+      look: grid
+      header: true
+      rows[4]:
+        - [4]: "",かるい,ふつう,たっぷり
+        - [4]: 容量,3GB,10GB,30GB
+        - [4]: 月額,980円,"1,980円","2,980円"
+        - [4]: 通話,30秒20円,5分無料,かけ放題
+      chosen[1]: r3c2
+      tones[1]{cell,tone}:
+        r1c3,info
+    - kind: pairs
+      items[3]{label,value,look}:
+        いま（ふつう）,"1,980円",strike
+        変更後（かるい）,980円,
+        毎月の差,"－1,000円",total
+    - kind: text
+      text: 切り替えは来月1日。手数料は0円
+      look: muted
+    - kind: chip
+      text: かるいにする
+      on: true
+    - kind: chip
+      text: このまま
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📶 そらまめ通信
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,毎月ギガが余るので、安くしたいです,right
+          📶 そらまめ通信,3つのプランを並べます。札を切り替えて見くらべてください,
+      - type: screen
+        title: 📶 プランをくらべる
+        note: 切り替えは来月1日。手数料は0円
+        close: true
+        blocks[2]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: かるい
+                blocks[2]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 容量,3GB
+                      - [2]: 月額,980円
+                      - [2]: 通話,30秒20円
+                  - type: revision
+                    old: "1,980円"
+                    new: 980円
+              - label: ふつう（いま）
+                blocks[1]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 容量,10GB
+                      - [2]: 月額,"1,980円"
+                      - [2]: 通話,5分無料
+              - label: たっぷり
+                blocks[2]:
+                  - type: kv
+                    rows[3]:
+                      - [2]: 容量,30GB
+                      - [2]: 月額,"2,980円"
+                      - [2]: 通話,かけ放題
+                  - type: revision
+                    old: "1,980円"
+                    new: "2,980円"
+          - type: progress
+            label: 先月使った量（10GB のうち）
+            value: 2
+            maximum: 10
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,かるいにします,right
+          📶 そらまめ通信,来月1日から「かるい」に変わります。受付番号は 000-0000 です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 解約の手続き（会話）
+  chrome: phone
+  window_title: 🎬 ひだまり動画（見本）
+  parts[8]:
+    - kind: bubble
+      text: 解約したいです
+      side: right
+    - kind: bubble
+      text: 承知しました。引き止めはしません。内容だけご確認ください
+    - kind: pairs
+      items[4]{label,value,look}:
+        見られる最後の日,1月31日,
+        次の請求,なし,
+        視聴の記録,90日残ります,muted
+        解約の手数料,0円,total
+    - kind: radio
+      items[3]: 理由は答えない,あまり見なかった,値段
+      selected: 1
+    - kind: chip
+      text: 解約する
+      on: true
+      tone: danger
+    - kind: chip
+      text: やめておく
+    - kind: toast
+      icon: ✓
+      tone: success
+      text: 解約を受け付けました（受付 000-0000）
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎬 ひだまり動画
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,解約したいです,right
+          🎬 ひだまり動画,承知しました。引き止めはしません。内容だけご確認ください,
+      - type: screen
+        title: 🚪 解約の内容
+        note: 理由は答えなくてかまいません
+        close: true
+        blocks[3]:
+          - type: kv
+            rows[4]:
+              - [2]: 見られる最後の日,1月31日
+              - [2]: 次の請求,なし
+              - [2]: 視聴の記録,90日残ります
+              - [2]: 解約の手数料,0円
+          - type: checklist
+            title: 出る前に
+            items[3]{text,checked,note}:
+              最後の日を確かめた,true,
+              続きが気になる作品をメモした,,
+              家族の端末にも伝えた,,
+          - type: switch
+            label: 💾 視聴の記録を残す
+            on: true
+            blocks[1]:
+              - type: notice
+                tone: info
+                title: 90日残します
+                text: 戻ってきたとき、続きから見られます。
+            off[1]:
+              - type: notice
+                tone: warn
+                title: すぐ消します
+                text: 消した記録は元に戻せません。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,これで解約してください,right
+          🎬 ひだまり動画,受け付けました（受付 000-0000）。1月31日まで見られます。ありがとうございました,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 住所変更の確認（会話）
+  chrome: browser
+  window_title: くるみ電力（見本）／ サポート
+  parts[7]:
+    - kind: bubble
+      text: 引っ越すので住所を変えたいです
+      side: right
+    - kind: columns
+      items[2]:
+        - title: いまの住所
+          parts[1]:
+            - kind: pairs
+              items[3]{label,value,look}:
+                郵便番号,000-0000,strike
+                住所,みどり市1丁目0-0,strike
+                部屋,000号,strike
+        - title: 新しい住所
+          parts[1]:
+            - kind: pairs
+              items[3]{label,value}:
+                郵便番号,000-0001
+                住所,はなぞの町2丁目0-0
+                部屋,000号
+    - kind: field
+      label: いつから
+      text: 2月1日（月）
+      note: この日から新しい住所で検針します
+    - kind: checklist
+      items[3]{text,checked}:
+        請求書の送り先も変える,true
+        いまの家の電気を止める,true
+        ガスも同じ住所にする,false
+    - kind: chip
+      text: この内容で変える
+      on: true
+    - kind: chip
+      text: 直す
+    - kind: input
+      text: メッセージを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 🏠 くるみ電力のサポート
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,引っ越すので住所を変えたいです,right
+          🏠 くるみ電力,いただいた住所を並べました。何を一緒に変えるか選んでください,
+      - type: screen
+        title: 🏠 住所の変更
+        note: 2月1日（月）から新しい住所で検針します
+        close: true
+        blocks[2]:
+          - type: table
+            caption: 前と後
+            headers[3]: 項目,いま,新しい
+            rows[3]:
+              - [3]: 郵便番号,000-0000,000-0001
+              - [3]: 住所,みどり市1丁目0-0,はなぞの町2丁目0-0
+              - [3]: 部屋,000号,000号
+          - type: checklist
+            title: 一緒に変えるもの
+            items[3]{text,checked,note}:
+              請求書の送り先,true,
+              いまの家の電気を止める,true,1月31日の夜まで使えます
+              ガスも同じ住所にする,,別の窓口につなぎます
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,この内容でお願いします,right
+          🏠 くるみ電力,変更を受け付けました。確認のはがきを新しい住所へ送ります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 故障の切り分けと訪問日（会話）
+  chrome: phone
+  window_title: 🛠 つばめ光サポート（見本）
+  parts[8]:
+    - kind: bubble
+      text: 朝からネットにつながりません
+      side: right
+    - kind: checklist
+      items[4]{text,checked}:
+        電源ランプは緑,true
+        線が抜けていない,true
+        電源を入れ直した,true
+        回線ランプが緑,false
+    - kind: toast
+      icon: 🔴
+      tone: danger
+      text: 回線ランプが赤：機器の交換が必要そうです
+    - kind: bubble
+      text: 訪問できる時間です。× は埋まっています
+    - kind: cells
+      look: keys
+      header: true
+      rows[3]:
+        - [4]: "",12/29,12/30,1/4
+        - [4]: 午前,×,○,○
+        - [4]: 午後,○,×,○
+      chosen[1]: r2c3
+      off[1]: ×
+    - kind: chip
+      text: 12/30 午前
+      on: true
+    - kind: chip
+      text: 電話がいい
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🛠 つばめ光サポート
+    blocks[5]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,朝からネットにつながりません,right
+          🛠 つばめ光,順に確かめましょう。できたものに印をつけてください,
+      - type: screen
+        title: 🔍 切り分け
+        close: fold
+        blocks[2]:
+          - type: checklist
+            title: 機器の前で
+            items[4]{text,checked,note}:
+              電源ランプは緑,,消えていたら差し直す
+              線が抜けていない,,壁と機器の両方
+              電源を入れ直した,,抜いて30秒待つ
+              回線ランプが緑,,赤なら下の「赤のとき」へ
+          - type: accordion
+            one: true
+            items[2]{text,note}:
+              🔴 回線ランプが赤のとき,機器か線の故障です。訪問で交換します（0円）
+              🟢 全部緑なのにつながらない,端末の無線を切って入れ直してください
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,回線ランプが赤です,right
+          🛠 つばめ光,訪問で交換します。空いている枠を1つ選んでください,
+      - type: screen
+        title: 📅 訪問の枠
+        note: 薄い枠は埋まっています。作業は約40分
+        close: true
+        blocks[1]:
+          - type: tally
+            label: 枠を1つ
+            look: cells
+            columns: 3
+            unit: 円
+            items[6]{text,note,value,most,off}:
+              12/29 午前,9〜12時,0,1,true
+              12/30 午前,9〜12時,0,1,
+              1/4 午前,9〜12時,0,1,
+              12/29 午後,13〜17時,0,1,
+              12/30 午後,13〜17時,0,1,true
+              1/4 午後,13〜17時,0,1,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,12/30 の午前でお願いします,right
+          🛠 つばめ光,12/30 午前で承りました。前日に担当から連絡します,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 初期設定の手伝い（会話）
+  chrome: phone
+  window_title: 🤖 おそうじロボ ころん（見本）
+  parts[7]:
+    - kind: bubble
+      text: 箱から出しました。次は？
+      side: right
+    - kind: progress
+      text: 初期設定 3 ／ 5
+      value: 60
+    - kind: timeline
+      items[5]{text,note,state}:
+        充電台を壁ぎわに置く,左右50cmあける,done
+        本体を台にのせる,ランプが点滅,done
+        家の無線につなぐ,ボタンを3秒押す,now
+        部屋の地図を作る,約20分,todo
+        掃除の時間を決める,,todo
+    - kind: image
+      art: 🤖📶
+      text: ランプが青く光ればつながっています
+    - kind: chip
+      text: 青く光った
+      on: true
+    - kind: chip
+      text: 光らない
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🤖 おそうじロボ ころん
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,箱から出しました。次は？,right
+          🤖 ころん,いっしょに進めましょう。終わったものに印をどうぞ,
+      - type: screen
+        title: 🧰 初期設定
+        note: 全部で約30分
+        close: true
+        blocks[3]:
+          - type: progress
+            shape: ticks
+            label: 進み具合
+            value: 3
+            maximum: 5
+          - type: stepper
+            look: timeline
+            label: 手順
+            current: 3
+            steps[5]{label,note}:
+              充電台を壁ぎわに置く,左右50cmあける
+              本体を台にのせる,ランプが点滅
+              家の無線につなぐ,ボタンを3秒押す
+              部屋の地図を作る,約20分
+              掃除の時間を決める,あとで変えられます
+          - type: switch
+            label: 💡 ランプが光らないとき
+            on: false
+            blocks[1]:
+              - type: list
+                items[3]{icon,text,note}:
+                  🔌,台の電源を差し直す,
+                  🔘,本体の底のスイッチを入れる,
+                  🔋,10分充電してからやり直す,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,青く光りました,right
+          🤖 ころん,つながりました。次は地図作りです。床の物を片づけて待っていてください,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 通知の設定（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🔔 かもめ家計簿（見本）
+  parts[9]:
+    - kind: bubble
+      text: 通知が多すぎます…
+      side: right
+    - kind: bubble
+      text: ここで切り替えられます。大事な2つだけ残す形にしました
+    - kind: toggle
+      text: 引き落としの前日
+      on: true
+    - kind: toggle
+      text: 予算をこえたとき
+      on: true
+    - kind: toggle
+      text: 毎日のまとめ
+    - kind: toggle
+      text: おすすめ・お知らせ
+    - kind: select
+      text: 鳴らさない時間
+      items[2]: "22:00","7:00"
+    - kind: chip
+      text: これでよい
+      on: true
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🔔 かもめ家計簿
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,通知が多すぎます…,right
+          🔔 かもめ家計簿,ここで切り替えられます。切ると何が来なくなるかも出ます,
+      - type: screen
+        title: 🔔 通知
+        note: "22:00〜7:00 は鳴らしません"
+        close: true
+        blocks[4]:
+          - type: switch
+            label: 💳 引き落としの前日
+            on: true
+            blocks[1]{type,text}:
+              output,🔔 前日の 9:00 に1回
+            off[1]{type,text}:
+              output,🔕 残高不足に気づきにくくなります
+          - type: switch
+            label: 📈 予算をこえたとき
+            on: true
+            blocks[1]{type,text}:
+              output,🔔 こえた日に1回
+            off[1]{type,text}:
+              output,🔕 月末のまとめだけになります
+          - type: switch
+            label: 🗓 毎日のまとめ
+            on: false
+            blocks[1]{type,text}:
+              output,🔔 毎晩 20:00
+            off[1]{type,text}:
+              output,🔕 来ません
+          - type: switch
+            label: 📣 おすすめ・お知らせ
+            on: false
+            blocks[1]{type,text}:
+              output,🔔 週に2〜3回
+            off[1]{type,text}:
+              output,🔕 来ません
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,静かになりそうです,right
+          🔔 かもめ家計簿,いつでも「通知」と送れば、このカードをまた出します,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 請求の内訳の説明（会話）
+  chrome: phone
+  window_title: 💧 みなも水道（見本）
+  parts[7]:
+    - kind: bubble
+      text: 今月、高くないですか？
+      side: right
+    - kind: bubble
+      text: 12月分の内訳です。使った量が先月より 6㎥ 多めでした
+    - kind: pairs
+      items[5]{label,value,look}:
+        基本料金,"1,200円",
+        使った分 24㎥,"3,360円",
+        下水道,"2,100円",
+        先月,"5,820円",muted
+        今月の合計,"6,660円",total
+    - kind: bars
+      items[3]{label,value,note,tone}:
+        10月,60,18㎥,
+        11月,60,18㎥,
+        12月,80,24㎥,warning
+    - kind: chip
+      text: わかった
+      on: true
+    - kind: chip
+      text: 漏れてないか調べたい
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 💧 みなも水道
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,今月、高くないですか？,right
+          💧 みなも水道,12月分の内訳です。月を切り替えてくらべられます,
+      - type: screen
+        title: 🧾 請求の内訳
+        close: true
+        blocks[3]:
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: 12月
+                blocks[1]:
+                  - type: table
+                    headers[2]: 項目,金額
+                    rows[4]:
+                      - [2]: 基本料金,"1,200円"
+                      - [2]: 使った分 24㎥,"3,360円"
+                      - [2]: 下水道,"2,100円"
+                      - [2]: 合計,"6,660円"
+              - label: 11月
+                blocks[1]:
+                  - type: table
+                    headers[2]: 項目,金額
+                    rows[4]:
+                      - [2]: 基本料金,"1,200円"
+                      - [2]: 使った分 18㎥,"2,520円"
+                      - [2]: 下水道,"2,100円"
+                      - [2]: 合計,"5,820円"
+          - type: progress
+            label: 12月の使用量（30㎥ のうち）
+            value: 24
+            maximum: 30
+          - type: accordion
+            items[2]{text,note}:
+              🚿 多くなりやすいとき,来客・冬の追いだき・水やり
+              🔧 漏れを自分で確かめる,蛇口を全部しめて、メーターの小さな羽根が回るか見る
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,年末に人が来ていました。納得です,right
+          💧 みなも水道,よかったです。気になるときは「内訳」と送ってください,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 保証の確認（会話）
+  chrome: phone
+  window_title: 🔌 こはる家電（見本）
+  parts[8]:
+    - kind: bubble
+      text: 炊飯器、まだ保証ききますか？
+      side: right
+    - kind: card
+      title: 🍚 炊飯器 KH-000
+      text: 製造番号 0000-0000
+      note: 保証はあと 142日
+      tone: success
+    - kind: timeline
+      items[3]{text,time,state}:
+        購入,2026/05/19,done
+        きょう,2026/12/28,now
+        保証の終わり,2027/05/19,todo
+    - kind: progress
+      text: 保証の残り
+      value: 39
+    - kind: barcode
+      text: 修理の受付で見せる番号（見本）
+    - kind: chip
+      text: 修理を頼む
+    - kind: chip
+      text: 確認だけ
+      on: true
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🔌 こはる家電
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,炊飯器、まだ保証ききますか？,right
+          🔌 こはる家電,登録の製品を調べました。保証の中です,
+      - type: screen
+        title: 🛡 保証書
+        note: 修理の受付でこのカードを見せてください
+        close: true
+        blocks[4]:
+          - type: badges
+            items[1]:
+              - text: 保証の中
+                status: pass
+          - type: kv
+            rows[3]:
+              - [2]: 製品,炊飯器 KH-000
+              - [2]: 製造番号,0000-0000
+              - [2]: 残り,142日
+          - type: stepper
+            look: timeline
+            label: 保証の期間
+            current: 2
+            steps[3]{time,label,note}:
+              2026/05/19,購入,
+              2026/12/28,きょう,
+              2027/05/19,保証の終わり,延長は終わりの30日前まで
+          - type: accordion
+            items[2]{text,note}:
+              ✅ 保証で直せる,ふつうに使っていて起きた故障
+              ⚠️ 保証の外,落とした・水をかけた・内がまの傷
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,安心しました。確認だけです,right
+          🔌 こはる家電,はい。カードは ✕ で片づけられます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: アカウントの引き継ぎ（会話）
+  chrome: phone
+  window_title: 🎮 どんぐり牧場（見本）
+  parts[8]:
+    - kind: bubble
+      text: 機種変更します。データを移したい
+      side: right
+    - kind: table
+      rows[4]:
+        - [2]: もの,移る？
+        - [2]: 牧場と動物,✓ 移る
+        - [2]: 買ったコイン,✓ 移る
+        - [2]: 端末に保存した写真,✕ 移らない
+    - kind: bubble
+      text: 新しい端末でこの番号を入れてください
+    - kind: cells
+      look: keys
+      rows[1]:
+        - [6]: 0,0,0,0,0,0
+    - kind: text
+      text: あと 9:41 で使えなくなります
+      look: muted
+    - kind: chip
+      text: 入れた
+      on: true
+    - kind: chip
+      text: 番号を出し直す
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎮 どんぐり牧場
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,機種変更します。データを移したい,right
+          🎮 どんぐり牧場,引き継ぎのカードです。古い端末は最後まで手元に置いてください,
+      - type: screen
+        title: 📦 引き継ぎ
+        note: 番号は10分で使えなくなります（見本：000000）
+        close: true
+        blocks[3]:
+          - type: table
+            headers[2]: もの,移る？
+            rows[3]:
+              - [2]: 牧場と動物,✅ 移る
+              - [2]: 買ったコイン,✅ 移る
+              - [2]: 端末に保存した写真,❌ 移らない
+          - type: stepper
+            label: 手順
+            current: 2
+            steps[3]{label,note}:
+              古い端末で番号を出す,このカードの番号
+              新しい端末で番号を入れる,最初の画面の「引き継ぐ」
+              古い端末は自動でログアウト,
+          - type: checklist
+            title: 先にやっておく
+            items[2]{text,checked,note}:
+              写真を自分で保存した,,移らないため
+              新しい端末にアプリを入れた,true,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,新しいほうで牧場が見えました,right
+          🎮 どんぐり牧場,おかえりなさい。動物たちも元気です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: アクセス権の依頼（会話）
+  chrome: window
+  window_title: 社内ヘルプ（見本）
+  parts[8]:
+    - kind: bubble
+      text: 「見積もり2027」フォルダが開けません
+      side: right
+    - kind: bubble
+      text: 権限がありません。どの権限を頼みますか？
+    - kind: radio
+      items[3]: 見るだけ,書きこめる,管理できる
+      selected: 1
+    - kind: rows
+      items[2]{text,icon,note}:
+        管理者：経理チーム,👥,承認する人
+        ふつう1営業日で返事,⏱,
+    - kind: field
+      label: 理由（ひとこと）
+      text: 1月の見積もりを確かめるため
+    - kind: chip
+      text: 依頼する
+      on: true
+    - kind: toast
+      icon: 📨
+      tone: info
+      text: 依頼を送りました（承認待ち）
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🗂 社内ヘルプ
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,「見積もり2027」フォルダが開けません,right
+          🗂 ヘルプ,権限がありません。どの権限を頼むか選ぶと、できることが出ます,
+      - type: screen
+        title: 🔐 権限の依頼
+        note: 承認は経理チーム。ふつう1営業日
+        close: true
+        blocks[2]:
+          - type: filter
+            label: 頼む権限
+            one: true
+            tags[3]: 👀 見るだけ,✏️ 書きこめる,🛠 管理できる
+            items[5]{icon,text,tags}:
+              📄,ファイルを開いて読む,👀 見るだけ|✏️ 書きこめる|🛠 管理できる
+              💬,コメントをつける,👀 見るだけ|✏️ 書きこめる|🛠 管理できる
+              ✏️,ファイルを直す・足す,✏️ 書きこめる|🛠 管理できる
+              🗑,ファイルを消す,🛠 管理できる
+              👥,ほかの人を招く,🛠 管理できる
+          - type: stepper
+            label: 依頼の進み
+            current: 1
+            steps[3]{label,note}:
+              依頼を送る,理由をひとこと添える
+              管理者が承認,経理チーム
+              使えるようになる,通知が届きます
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,見るだけで足ります。1月の見積もりを確かめたいので,right
+          🗂 ヘルプ,「見るだけ」で依頼を送りました。承認されたらここに知らせます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 利用状況の確認（会話）
+  chrome: phone
+  window_title: ☁️ わたぐも保管庫（見本）
+  parts[7]:
+    - kind: bubble
+      text: 容量、あとどれくらい？
+      side: right
+    - kind: stats
+      items[3]{label,value}:
+        使った量,38GB
+        残り,12GB
+        更新日,1月1日
+    - kind: bars
+      items[4]{label,value,from,note,tone}:
+        📷 写真,48,0,24GB,accent
+        🎞 動画,20,48,10GB,info
+        📄 書類,6,68,3GB,success
+        🗑 ごみ箱,2,74,1GB,warning
+    - kind: toast
+      icon: 💡
+      tone: info
+      text: ごみ箱を空にすると 1GB 戻ります
+    - kind: chip
+      text: 空にする
+    - kind: chip
+      text: 見るだけ
+      on: true
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: ☁️ わたぐも保管庫
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,容量、あとどれくらい？,right
+          ☁️ わたぐも,50GB のうち 38GB です。種類ごとの量も出します,
+      - type: screen
+        title: 📊 今月の利用
+        note: 更新日は1月1日
+        close: true
+        blocks[3]:
+          - type: stats
+            items[3]:
+              - [2]: 使った量,38GB
+              - [2]: 残り,12GB
+              - [2]: 上限,50GB
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: 種類ごと
+                blocks[4]{type,label,value,maximum}:
+                  progress,📷 写真 24GB,24,50
+                  progress,🎞 動画 10GB,10,50
+                  progress,📄 書類 3GB,3,50
+                  progress,🗑 ごみ箱 1GB,1,50
+              - label: 全体
+                blocks[1]{type,shape,label,value,maximum}:
+                  progress,ring,50GB のうち,38,50
+          - type: tally
+            label: 🧹 片づけると戻る量
+            unit: GB
+            items[3]{icon,text,note,value}:
+              🗑,ごみ箱を空にする,30日たった物,1
+              🎞,同じ動画の重なり,4本,3
+              📷,ぼけた写真,候補 120枚,2
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,まだ余裕がありますね。見るだけにします,right
+          ☁️ わたぐも,はい。80% をこえたらお知らせします,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 対応の評価アンケート（会話）
+  chrome: browser
+  theme: light
+  window_title: ひなた書店（見本）／ お問い合わせ
+  parts[8]:
+    - kind: chip
+      text: 解決済み
+      tone: success
+    - kind: bubble
+      text: 領収書を再発行しました。ほかにございますか？
+    - kind: bubble
+      text: 大丈夫です。助かりました
+      side: right
+      reaction: 👍
+    - kind: divider
+      text: 30秒のアンケート（任意）
+    - kind: rating
+      value: 4
+      text: 対応の速さ
+    - kind: rating
+      value: 5
+      text: 説明のわかりやすさ
+    - kind: segments
+      items[3]: 解決した,一部だけ,まだ
+      selected: 1
+    - kind: input
+      text: ひとこと（なくてもよい）
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 📚 ひなた書店のお問い合わせ
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          📚 ひなた書店,領収書を再発行しました。ほかにございますか？,,
+          ,大丈夫です。助かりました,right,👍
+      - type: screen
+        title: 📝 30秒のアンケート
+        note: 任意です。答えないときは ✕ で消してください
+        close: true
+        blocks[3]:
+          - type: tally
+            label: ⭐ 星をつける（5つまで）
+            unit: 点
+            items[2]{icon,text,most,value,count}:
+              ⏱,対応の速さ,5,1,4
+              💡,説明のわかりやすさ,5,1,5
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 解決した
+                blocks[1]:
+                  - type: notice
+                    tone: info
+                    title: ありがとうございます
+                    text: このお問い合わせを閉じます。
+              - label: 一部だけ
+                blocks[1]:
+                  - type: text
+                    text: 残っている点を、このまま下に書いてください。
+              - label: まだ
+                blocks[1]:
+                  - type: text
+                    text: 同じ担当が続けてお答えします。番号は 000-0000 です。
+          - type: rating
+            items[1]{label,value,note}:
+              みなさんの平均,4.5,先月 312件
+      - type: bubbles
+        items[1]{who,text}:
+          📚 ひなた書店,ご回答ありがとうございました。またどうぞ
+```
+:::
+::::
+
+::::details 🏠 学び・暮らし：12 画面（動く版 12）
+:::samples 🏠 学び・暮らし（24）
+```toon
+ui-mock:
+  title: 単語の小テスト（会話）
+  chrome: phone
+  window_title: 📖 ことね
+  parts[8]:
+    - kind: bubble
+      text: 明日の小テスト、5問だけ出すね
+    - kind: card
+      title: 📝 第3回 くだもの編
+      text: 意味を思い出してから開く
+      note: 5問・時間は決めない
+    - kind: accordion
+      items[3]{text,open}:
+        1. apple,true
+        2. grape,
+        3. peach,
+    - kind: progress
+      text: 言えた数
+      value: 60
+    - kind: bubble
+      text: 3つ言えた！
+      side: right
+      reaction: 👏
+    - kind: chip
+      text: もう1回
+      on: true
+    - kind: chip
+      text: 次の編へ
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📖 ことねとのトーク
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text}:
+          📖 ことね,明日の小テスト、5問だけ出すね
+          📖 ことね,意味を思い出してから開いてみて
+      - type: screen
+        title: 📝 第3回 くだもの編
+        note: 開くと答えが出ます
+        close: true
+        blocks[2]:
+          - type: accordion
+            one: true
+            items[5]{text,note}:
+              1. apple,りんご
+              2. grape,ぶどう
+              3. peach,もも
+              4. pear,なし
+              5. persimmon,かき
+          - type: checklist
+            title: 言えた単語
+            items[5]{text,checked}:
+              apple,true
+              grape,true
+              peach,true
+              pear,
+              persimmon,
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          わたし,3つ言えた！,right,👏
+          📖 ことね,残りの2つは朝にもう1回やろう,,
+      - type: badges
+        items[2]: ↺ もう1回,次の編へ
+```
+
+---
+
+```toon
+ui-mock:
+  title: 宿題の進み具合（会話）
+  chrome: phone
+  window_title: 🏠 うちのグループ
+  parts[7]:
+    - kind: bubble
+      text: 冬休みの宿題、どこまで進んだ？
+    - kind: bars
+      items[4]{label,value,note,tone}:
+        国語 読書感想文,100,済み,success
+        算数 ドリル,60,18/30ページ,accent
+        理科 観察,25,1/4回,warning
+        図工 ポスター,0,まだ,neutral
+    - kind: text
+      text: 残り 9日
+      look: muted
+    - kind: bubble
+      text: 算数は今日 3ページやる
+      side: right
+    - kind: chip
+      text: えらい
+      on: true
+    - kind: chip
+      text: 手伝う？
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🏠 うちのグループ
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          👩 おかあさん,冬休みの宿題、どこまで進んだ？
+      - type: screen
+        title: 📚 宿題の進み具合
+        note: 残り 9日
+        close: true
+        blocks[5]:
+          - type: progress
+            label: 国語 読書感想文
+            value: 1
+            maximum: 1
+          - type: progress
+            label: 算数 ドリル（ページ）
+            value: 18
+            maximum: 30
+          - type: progress
+            shape: ticks
+            label: 理科 観察（回）
+            value: 1
+            maximum: 4
+          - type: progress
+            label: 図工 ポスター
+            value: 0
+            maximum: 1
+          - type: checklist
+            title: 今日やる分
+            items[3]{text,checked,note}:
+              算数 ドリル 3ページ,true,19〜21
+              理科 観察 2回目,,朝のうちに
+              ポスターの下書き,,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,算数は今日 3ページやる,right
+          👩 おかあさん,えらい。観察は朝いっしょに見よう,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 献立と買い物の分担（会話）
+  chrome: phone
+  window_title: 🍳 今週のごはん
+  parts[8]:
+    - kind: bubble
+      text: 今週の夜ごはん、これでどう？
+    - kind: cells
+      look: grid
+      header: true
+      rows[2]:
+        - [5]: 月,火,水,木,金
+        - [5]: カレー,焼き魚,うどん,残りカレー,鍋
+      chosen[1]: 鍋
+    - kind: segments
+      items[2]: はると,みお
+      selected: 1
+    - kind: checklist
+      items[4]{text,checked}:
+        にんじん 3本,true
+        たまねぎ 2個,true
+        白身の魚 4切れ,
+        うどん 4玉,
+    - kind: bubble
+      text: 野菜は帰りに買ってくる
+      side: right
+    - kind: chip
+      text: 👍 これで
+      on: true
+    - kind: chip
+      text: 入れ替えたい
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🍳 今週のごはん（家族）
+    blocks[4]:
+      - type: bubbles
+        items[1]{who,text}:
+          🧑‍🍳 みお,今週の夜ごはん、これでどう？
+      - type: screen
+        title: 🗓 夜ごはん
+        close: fold
+        blocks[1]:
+          - type: table
+            headers[5]: 月,火,水,木,金
+            rows[1]:
+              - [5]: カレー,焼き魚,うどん,残りカレー,鍋
+      - type: screen
+        title: 🛒 買い物の分担
+        note: 買ったら印をつける
+        close: true
+        blocks[1]:
+          - type: tabs
+            look: segments
+            tabs[2]:
+              - label: はると
+                blocks[1]:
+                  - type: checklist
+                    title: 八百屋
+                    items[4]{text,checked,note}:
+                      にんじん 3本,true,
+                      たまねぎ 2個,true,
+                      じゃがいも 4個,,
+                      白菜 半分,,金曜の鍋
+              - label: みお
+                blocks[1]:
+                  - type: checklist
+                    title: 魚と麺
+                    items[3]{text,checked,note}:
+                      白身の魚 4切れ,,火曜
+                      うどん 4玉,,水曜
+                      カレールウ 1箱,true,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,野菜は帰りに買ってくる,right
+          🧑‍🍳 みお,助かる。魚は火曜に買うね,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 旅行の持ち物（会話）
+  chrome: phone
+  window_title: 🧳 みさき旅行
+  parts[9]:
+    - kind: bubble
+      text: 2泊の持ち物、数を合わせよう
+    - kind: quantity
+      text: 着替え
+      value: 2
+      note: 1日1組
+    - kind: quantity
+      text: タオル
+      value: 1
+      note: 宿にもある
+    - kind: quantity
+      text: 充電器
+      value: 1
+    - kind: toggle
+      text: ☔ 雨の日の物も足す
+      on: true
+    - kind: bubble
+      text: 傘は折りたたみにする
+      side: right
+    - kind: chip
+      text: 決定
+      on: true
+    - kind: chip
+      text: あとで
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧳 みさき旅行（4人）
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🧢 そうた,2泊の持ち物、数を合わせよう
+      - type: screen
+        title: 🎒 1人分の持ち物
+        note: 送信も保存もしません
+        close: true
+        blocks[2]:
+          - type: tally
+            label: かばんに入れる数
+            unit: 個
+            items[5]{icon,text,note,value,most,count}:
+              👕,着替え,1日1組,1,4,2
+              🧦,くつ下,,1,4,2
+              🧺,タオル,宿にもある,1,3,1
+              🔌,充電器,,1,2,1
+              📖,文庫本,電車で読む,1,3,
+          - type: switch
+            label: ☔ 雨の日の物も足す
+            on: true
+            blocks[1]:
+              - type: checklist
+                title: 雨の日
+                items[3]{text,checked}:
+                  折りたたみ傘,true
+                  ぬれた物を入れる袋,
+                  替えのくつ下,
+            off[1]:
+              - type: text
+                text: 晴れの予定のまま
+                muted: true
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,傘は折りたたみにする,right
+          🧢 そうた,了解。袋はぼくが人数分持つ,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 家事の当番（会話）
+  chrome: phone
+  window_title: 🧹 ひだまり荘
+  parts[7]:
+    - kind: bubble
+      text: 今週の当番表を貼るね
+    - kind: cells
+      look: grid
+      header: true
+      rows[4]:
+        - [4]: "",月,水,金
+        - [4]: ごみ出し,あおい,りく,ゆず
+        - [4]: ふろ掃除,りく,ゆず,あおい
+        - [4]: 夕食の皿,ゆず,あおい,りく
+      chosen[1]: r3c3
+      tones[1]{cell,tone}:
+        r3c3,warning
+    - kind: bubble
+      text: 水曜のふろ掃除、金曜と替わってほしい
+      side: right
+    - kind: chip
+      text: いいよ
+      on: true
+    - kind: chip
+      text: 別の日なら
+    - kind: toast
+      icon: 🔁
+      tone: success
+      text: 水曜 ⇄ 金曜を入れ替えました
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🧹 ひだまり荘の3人
+    blocks[4]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          🌻 あおい,今週の当番表を貼るね,
+          わたし,水曜のふろ掃除、金曜と替わってほしい,right
+      - type: screen
+        title: 🗓 今週の当番
+        close: true
+        blocks[1]:
+          - type: switch
+            label: 🔁 水曜と金曜のふろ掃除を入れ替える
+            on: true
+            blocks[1]:
+              - type: table
+                caption: 入れ替えたあと
+                headers[4]: 当番,月,水,金
+                rows[3]:
+                  - [4]: 🗑 ごみ出し,あおい,りく,ゆず
+                  - [4]: 🛁 ふろ掃除,りく,あおい,ゆず
+                  - [4]: 🍽 夕食の皿,ゆず,あおい,りく
+            off[1]:
+              - type: table
+                caption: もとの表
+                headers[4]: 当番,月,水,金
+                rows[3]:
+                  - [4]: 🗑 ごみ出し,あおい,りく,ゆず
+                  - [4]: 🛁 ふろ掃除,りく,ゆず,あおい
+                  - [4]: 🍽 夕食の皿,ゆず,あおい,りく
+      - type: notice
+        tone: info
+        title: 🔁 入れ替え
+        text: 水曜はあおい、金曜はゆずがふろ掃除です。
+      - type: bubbles
+        items[1]{who,text}:
+          🌻 あおい,いいよ。金曜はよろしくね
+```
+
+---
+
+```toon
+ui-mock:
+  title: お花見の出欠（会話）
+  chrome: phone
+  window_title: 🌸 つつじ公園の会
+  parts[9]:
+    - kind: bubble
+      text: 4月3日（土）11時、来られる？
+    - kind: stats
+      items[3]{label,value}:
+        行く,"5"
+        行けない,"2"
+        まだ,"3"
+    - kind: rows
+      items[3]{text,icon,note}:
+        なぎさ,な,行く
+        こうた,こ,行けない
+        ひより,ひ,まだ
+    - kind: chip
+      text: 行く
+      on: true
+    - kind: chip
+      text: 行けない
+    - kind: chip
+      text: まだ分からない
+    - kind: bubble
+      text: 行きます。敷物を持っていくね
+      side: right
+    - kind: toast
+      icon: ✓
+      tone: success
+      text: 「行く」で答えました
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🌸 つつじ公園の会（10人）
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🍡 なぎさ,4月3日（土）11時、来られる？
+      - type: screen
+        title: 🙋 出欠
+        note: 4月3日（土）11時・広場の時計の下
+        close: true
+        blocks[2]:
+          - type: stats
+            items[3]:
+              - [2]: 行く,5
+              - [2]: 行けない,2
+              - [2]: まだ,3
+          - type: filter
+            label: 答えで見る
+            one: true
+            tags[3]: ⭕ 行く,❌ 行けない,❓ まだ
+            items[10]{icon,text,note,tags}:
+              な,なぎさ,おにぎり,⭕ 行く
+              そ,そら,飲み物,⭕ 行く
+              み,みなと,,⭕ 行く
+              ち,ちはる,紙の皿,⭕ 行く
+              わ,わたし,敷物,⭕ 行く
+              こ,こうた,用事,❌ 行けない
+              あ,あかり,,❌ 行けない
+              ひ,ひより,,❓ まだ
+              れ,れん,,❓ まだ
+              ゆ,ゆうき,,❓ まだ
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,行きます。敷物を持っていくね,right
+          🍡 なぎさ,ありがとう！まだの3人には木曜にもう一度聞くね,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 合宿費の集金（会話）
+  chrome: phone
+  window_title: 🎺 吹奏楽サークル 会計
+  parts[8]:
+    - kind: bubble
+      text: 夏合宿の集金です。1人分はこちら
+    - kind: pairs
+      items[4]{label,value,look}:
+        宿 1泊,"4,800円",
+        バス,"1,500円",
+        練習室,700円,
+        1人分,"7,000円",total
+    - kind: progress
+      text: 集まった人数 5 / 8
+      value: 63
+    - kind: bubble
+      text: 金曜の練習で渡します
+      side: right
+    - kind: chip
+      text: 渡した
+    - kind: chip
+      text: 金曜に渡す
+      on: true
+    - kind: text
+      text: しめきり 7月10日（金）
+      look: muted
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎺 吹奏楽サークルの会計
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🧾 会計のつむぎ,夏合宿の集金です。1人分はこちら
+      - type: screen
+        title: 💰 夏合宿の集金
+        note: しめきり 7月10日（金）・手渡し
+        close: true
+        blocks[2]:
+          - type: kv
+            rows[4]:
+              - [2]: 宿 1泊,"4,800円"
+              - [2]: バス,"1,500円"
+              - [2]: 練習室,700円
+              - [2]: 1人分,"7,000円"
+          - type: tally
+            label: 受け取った人を押す
+            look: cells
+            columns: 4
+            unit: 円
+            note: 押すと人数と合計が変わります。記録は残りません
+            items[8]{text,value,count}:
+              つむぎ,7000,1
+              いつき,7000,1
+              さくら,7000,1
+              だいち,7000,1
+              ほのか,7000,1
+              かえで,7000,
+              しゅん,7000,
+              わたし,7000,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,金曜の練習で渡します,right
+          🧾 会計のつむぎ,了解です。おつりのないようにお願いします,
+```
+
+---
+
+```toon
+ui-mock:
+  title: プレゼント選びの投票（会話）
+  chrome: phone
+  window_title: 🎁 先生へのお礼
+  parts[9]:
+    - kind: bubble
+      text: 候補は3つ。どれがいい？
+    - kind: bars
+      items[3]{label,value,note,tone}:
+        💐 花束,50,6票,accent
+        📔 寄せ書きの本,33,4票,neutral
+        🖋 名入れのペン,17,2票,neutral
+    - kind: radio
+      items[3]: 花束,寄せ書きの本,名入れのペン
+      selected: 2
+    - kind: text
+      text: 12人中 12人が投票
+      look: muted
+    - kind: bubble
+      text: 本に1票。花は小さいのを添えたい
+      side: right
+      reaction: 💡
+    - kind: chip
+      text: 花束＋本にする
+      on: true
+    - kind: chip
+      text: もう一度投票
+    - kind: divider
+      text: 予算 1人 500円
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎁 先生へのお礼（12人）
+    blocks[4]:
+      - type: bubbles
+        items[1]{who,text}:
+          🎀 まひろ,候補は3つ。どれがいい？
+      - type: screen
+        title: 🗳 いまの票
+        note: 12人中 12人が投票
+        close: fold
+        blocks[3]:
+          - type: progress
+            label: 💐 花束
+            value: 6
+            maximum: 12
+          - type: progress
+            label: 📔 寄せ書きの本
+            value: 4
+            maximum: 12
+          - type: progress
+            label: 🖋 名入れのペン
+            value: 2
+            maximum: 12
+      - type: screen
+        title: 🔎 候補を予算で見る
+        close: true
+        blocks[1]:
+          - type: filter
+            label: 集める額（12人分）
+            one: true
+            tags[2]: "3,000円まで","6,000円まで"
+            items[4]{icon,text,note,tags}:
+              💐,花束 小,"2,500円","3,000円まで|6,000円まで"
+              📔,寄せ書きの本,"1,800円","3,000円まで|6,000円まで"
+              🖋,名入れのペン,"4,200円","6,000円まで"
+              💐,花束 小＋寄せ書きの本,"4,300円","6,000円まで"
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          わたし,本に1票。花は小さいのを添えたい,right,💡
+          🎀 まひろ,いいね。花束 小＋本で 1人 500円におさまるよ,,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 引っ越しの段取り（会話）
+  chrome: phone
+  window_title: 📦 あにき
+  parts[7]:
+    - kind: bubble
+      text: 土曜の流れ、こんな感じで
+    - kind: timeline
+      items[5]{text,time,note,state}:
+        箱づめを終える,前の日,台所は最後,done
+        トラック到着,"09:00",前の道に止める,now
+        積みこみ,"09:30",大きい家具から,todo
+        新居で荷おろし,"13:00",,todo
+        段ボールをたたむ,"16:00",,todo
+    - kind: checklist
+      items[3]{text,checked}:
+        冷蔵庫の中を空にする,true
+        洗濯機の水を抜く,
+        かぎを2本そろえる,
+    - kind: bubble
+      text: 9時前に行って手伝うよ
+      side: right
+    - kind: chip
+      text: 助かる
+      on: true
+    - kind: chip
+      text: 昼からでいい
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 📦 あにきとのトーク
+    blocks[4]:
+      - type: bubbles
+        items[1]{who,text}:
+          🚚 あにき,土曜の流れ、こんな感じで
+      - type: screen
+        title: 🗓 土曜の流れ
+        close: fold
+        blocks[1]:
+          - type: stepper
+            look: timeline
+            label: 引っ越しの日
+            current: 2
+            steps[5]{time,label,note}:
+              前の日,📦 箱づめを終える,台所は最後
+              "09:00",🚚 トラック到着,前の道に止める
+              "09:30",🛋 積みこみ,大きい家具から
+              "13:00",🏠 新居で荷おろし,部屋の名前を箱に書いておく
+              "16:00",♻️ 段ボールをたたむ,
+      - type: screen
+        title: ✅ トラックが来る前に
+        close: true
+        blocks[1]:
+          - type: checklist
+            title: 朝までにやること
+            items[5]{text,checked,note}:
+              冷蔵庫の中を空にする,true,
+              洗濯機の水を抜く,,前の晩
+              かぎを2本そろえる,,
+              掃除道具を最後の箱に,,
+              床にしく毛布を出す,,
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,9時前に行って手伝うよ,right
+          🚚 あにき,助かる。軍手は2組あるから手ぶらで来て,
+```
+
+---
+
+```toon
+ui-mock:
+  title: ペットの世話の引き継ぎ（会話）
+  chrome: phone
+  window_title: 🐈 となりのかなでさん
+  parts[8]:
+    - kind: bubble
+      text: 土日、むぎのお世話をお願いします
+      side: right
+    - kind: tabs
+      items[2]: 朝,夕方
+      selected: 1
+    - kind: rows
+      items[3]{text,icon,note}:
+        ごはんを皿に入れる,🍚,台所の棚
+        水をかえる,💧,2か所
+        トイレの砂をすくう,🧹,玄関わき
+    - kind: accordion
+      items[2]{text,open}:
+        かくれ場所,true
+        こまったとき,
+    - kind: bubble
+      text: わかりました。かぎは土曜の朝に
+    - kind: chip
+      text: 📷 写真を送る
+      on: true
+    - kind: chip
+      text: 📞 電話する
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🐈 となりのかなでさん
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text,side}:
+          わたし,土日、むぎのお世話をお願いします,right
+      - type: screen
+        title: 🐾 むぎのお世話メモ
+        note: 土曜の朝〜日曜の夕方
+        close: true
+        blocks[2]:
+          - type: tabs
+            tabs[2]:
+              - label: 🌅 朝
+                blocks[1]:
+                  - type: checklist
+                    title: 朝にすること
+                    items[3]{text,checked,note}:
+                      ごはんを皿に入れる,,台所の棚・青い袋
+                      水をかえる,,台所と窓ぎわ
+                      トイレの砂をすくう,,玄関わき
+              - label: 🌆 夕方
+                blocks[1]:
+                  - type: checklist
+                    title: 夕方にすること
+                    items[4]{text,checked,note}:
+                      ごはんを皿に入れる,,朝と同じ量
+                      水をかえる,,
+                      おもちゃで少し遊ぶ,,ひもは片づける
+                      窓とカーテンを閉める,,
+          - type: accordion
+            one: true
+            items[3]{text,note,open}:
+              🙈 かくれ場所,押し入れの上の段か、ソファのうしろにいます。,true
+              🔑 かぎ,帰りはポストに入れておいてください。,
+              ☎️ こまったとき,いつでも連絡してください。見つからないだけなら夕方に出てきます。,
+      - type: bubbles
+        items[2]{who,text,side}:
+          🌼 かなで,わかりました。かぎは土曜の朝に受け取りますね,
+          わたし,ありがとう！写真を送ってくれるとうれしいです,right
+```
+
+---
+
+```toon
+ui-mock:
+  title: 読書会の予定（会話）
+  chrome: window
+  window_title: 📚 月曜の読書会 — チャット
+  parts[7]:
+    - kind: bubble
+      text: 次の回、5月はいつにしましょう
+    - kind: columns
+      items[2]:
+        - title: 2027年5月
+          wide: true
+          parts[1]:
+            - kind: cells
+              header: true
+              rows[6]:
+                - [7]: 日,月,火,水,木,金,土
+                - [7]: "","","","","","",1
+                - [7]: 2,3,4,5,6,7,8
+                - [7]: 9,10,11,12,13,14,15
+                - [7]: 16,17,18,19,20,21,22
+                - [7]: 23,24,25,26,27,28,29
+              chosen[1]: "17"
+              off[3]: "3","4","5"
+        - title: 「灯台の手紙」
+          parts[2]:
+            - kind: pairs
+              items[3]{label,value,look}:
+                範囲,第4〜6章,
+                場所,公民館 2階,
+                時間,"19:00〜20:30",muted
+            - kind: rating
+              value: 4
+              text: 前回の本
+    - kind: bubble
+      text: 17日なら行けます
+      side: right
+    - kind: chip
+      text: 10日
+    - kind: chip
+      text: 17日
+      on: true
+    - kind: chip
+      text: 24日
+    - kind: input
+      text: メッセージを書く
+      leading: 📎
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 📚 月曜の読書会（6人）
+    blocks[4]:
+      - type: bubbles
+        items[1]{who,text}:
+          🕯 世話役のしおり,次の回、5月はいつにしましょう
+      - type: screen
+        title: 🗓 5月の候補
+        note: 月曜 19:00〜20:30・公民館 2階。3日は休み
+        close: fold
+        blocks[1]:
+          - type: tally
+            label: 行ける日を押す
+            look: cells
+            columns: 4
+            unit: 日
+            items[4]{text,note,value,count,off}:
+              3日,休み,1,,true
+              10日,3人,1,,
+              17日,5人,1,1,
+              24日,4人,1,,
+      - type: screen
+        title: 📖 「灯台の手紙」どこまで読んだ
+        close: true
+        blocks[2]:
+          - type: table
+            headers[3]: 名前,読んだ章,ひとこと
+            rows[4]:
+              - [3]: しおり,6章まで,手紙の場面がよかった
+              - [3]: たくみ,5章まで,
+              - [3]: わかな,4章まで,週末に進めます
+              - [3]: わたし,5章まで,
+          - type: rating
+            items[1]{label,value,note}:
+              前回の本,4,6人の平均
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,17日なら行けます,right
+          🕯 世話役のしおり,では 17日に。範囲は第4〜6章です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 練習メニューの記録（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🎷 木管パート
+  parts[8]:
+    - kind: bubble
+      text: 今日のメニューです。やった分を記録してね
+    - kind: stepper
+      items[4]: 音出し,音階,曲A,合わせ
+      selected: 3
+    - kind: table
+      rows[4]:
+        - [3]: メニュー,予定,やった
+        - [3]: 音出し,10分,10分
+        - [3]: 音階,15分,15分
+        - [3]: 曲A 前半,20分,10分
+    - kind: stats
+      items[2]{label,value}:
+        今日,35分
+        今週,3回
+    - kind: bubble
+      text: 曲Aの前半、まだ途中です
+      side: right
+    - kind: chip
+      text: 記録する
+      on: true
+    - kind: chip
+      text: メモを足す
+    - kind: input
+      text: メッセージ
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🎷 木管パートのトーク
+    blocks[3]:
+      - type: bubbles
+        items[1]{who,text}:
+          🎼 パートリーダーのりお,今日のメニューです。やった分を記録してね
+      - type: screen
+        title: 📒 今日の練習
+        note: 5分きざみで数えます。記録は残りません
+        close: true
+        blocks[3]:
+          - type: stepper
+            label: きょうの流れ
+            current: 3
+            steps[4]{label,note}:
+              音出し,ロングトーン
+              音階,変ロ長調
+              曲A,前半 1〜48小節
+              合わせ,全員で通す
+          - type: tally
+            label: やった時間（5分で1つ）
+            unit: 分
+            items[4]{icon,text,note,value,most,count}:
+              🌬,音出し,予定 10分,5,6,2
+              🎹,音階,予定 15分,5,6,3
+              🎵,曲A 前半,予定 20分,5,8,2
+              👥,合わせ,予定 15分,5,6,
+          - type: stats
+            items[2]:
+              - [2]: 今週の練習,3回
+              - [2]: 次の合奏,土曜
+      - type: bubbles
+        items[2]{who,text,side}:
+          わたし,曲Aの前半、まだ途中です,right
+          🎼 パートリーダーのりお,大丈夫。合わせの前に 33小節からもう一度やろう,
+```
+:::
+::::
+
+::::details 🤖 AI アシスタント：12 画面（動く版 12）
+:::samples 🤖 AI アシスタント（24）
+```toon
+ui-mock:
+  title: 調べものの出典カード（会話）
+  chrome: phone
+  window_title: 🫧 こだま（見本のアシスタント）
+  parts[8]:
+    - kind: bubble
+      text: 米を長く置くとき、どこにしまうのがいい？
+      side: right
+    - kind: bubble
+      text: 冷蔵庫の野菜室が向いています。読んだ先は下の4件です
+    - kind: rows
+      items[4]{text,icon,note}:
+        お米の保存のしかた,①,見本の協会・公式
+        野菜室と米びつの比べ,②,台所の手帖・解説
+        夏の米の虫よけ,③,くらし相談・解説
+        米びつの選び方,④,2019年・古い
+    - kind: text
+      text: 4件のうち 1〜3 を答えに使い、4 は古いので外しました
+      look: muted
+    - kind: chip
+      text: 公式だけ
+      on: true
+    - kind: chip
+      text: 解説も
+    - kind: chip
+      text: 古いものも
+    - kind: input
+      text: 続けて聞く
+      leading: ＋
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,米を長く置くとき、どこにしまうのがいい？,right
+          🫧 こだま,冷蔵庫の野菜室が向いています。読んだ先を並べます,
+      - type: screen
+        title: 📚 読んだ先 4件
+        close: true
+        blocks[2]:
+          - type: filter
+            label: どれを見る？
+            tags[3]: 🏛 公式,📖 解説,🕰 古い
+            items[4]{icon,text,tags}:
+              🏛,お米の保存のしかた（見本の協会）,🏛 公式
+              📖,野菜室と米びつの比べ（台所の手帖）,📖 解説
+              📖,夏の米の虫よけ（くらし相談）,📖 解説
+              🕰,米びつの選び方（2019年）,📖 解説|🕰 古い
+          - type: accordion
+            one: true
+            items[2]{text,note}:
+              答えに使ったところ,1 の「15度より低い所」と 2 の「野菜室なら2か月」を使いました
+              外したところ,4 は道具が今と違うので答えに入れていません
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,公式の1件だけで足りそう。ありがとう,right
+          🫧 こだま,では 1 を控えておきます。カードは ✕ でしまえます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 比較表のカード（会話）
+  chrome: window
+  window_title: 🫧 こだま ／ 机のあかり選び
+  parts[7]:
+    - kind: bubble
+      text: 机のあかり、3つの候補を比べて
+      side: right
+    - kind: bubble
+      text: 明るさ・値段・置きやすさで並べました。太い枠がおすすめです
+    - kind: cells
+      look: grid
+      header: true
+      rows[4]:
+        - [4]: "",ほたる,つきよ,ひなた
+        - [4]: 明るさ,ふつう,明るい,とても明るい
+        - [4]: 値段,"2,980円","4,480円","7,800円"
+        - [4]: 台の幅,12cm,16cm,24cm
+      chosen[1]: つきよ
+      tones[2]{cell,tone}:
+        "2,980円",success
+        24cm,warning
+    - kind: rating
+      value: 4
+      text: つきよ：机の幅 100cm に合う
+    - kind: chip
+      text: ほたる
+    - kind: chip
+      text: つきよにする
+      on: true
+    - kind: input
+      text: ほかの条件を足す
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,机のあかり、3つの候補を比べて,right
+          🫧 こだま,3つを並べました。見出しを押すと1つずつ詳しく見られます,
+      - type: screen
+        title: ⚖️ 机のあかり 3つ
+        close: true
+        blocks[2]:
+          - type: table
+            caption: 名前も値段も架空の見本
+            headers[4]: "",ほたる,つきよ,ひなた
+            rows[3]:
+              - [4]: 明るさ,ふつう,明るい,とても明るい
+              - [4]: 値段,"2,980円","4,480円","7,800円"
+              - [4]: 台の幅,12cm,16cm,24cm
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 💡 ほたる
+                blocks[1]:
+                  - type: rating
+                    items[2]{label,value,note}:
+                      明るさ,3,読書には少し足りない
+                      置きやすさ,5,いちばん小さい
+              - label: 🌙 つきよ
+                blocks[1]:
+                  - type: rating
+                    items[2]{label,value,note}:
+                      明るさ,4,手元まで届く
+                      置きやすさ,4,机の幅 100cm に合う
+              - label: ☀️ ひなた
+                blocks[1]:
+                  - type: rating
+                    items[2]{label,value,note}:
+                      明るさ,5,細かい作業向き
+                      置きやすさ,2.5,台が大きい
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,つきよにする,right
+          🫧 こだま,つきよで覚えておきます。表はもう要らなければ ✕ を押してください,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 手順のチェックリスト（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🫧 こだま
+  parts[7]:
+    - kind: bubble
+      text: 自転車の後ろのタイヤに空気を入れたい
+      side: right
+    - kind: bubble
+      text: 5つの手順にしました。済んだら印を付けてください
+    - kind: checklist
+      items[5]{text,checked}:
+        口のふたを外す,true
+        ポンプの口をまっすぐ差す,true
+        レバーを倒して固定する,false
+        横の数字まで入れる,false
+        ふたを戻す,false
+    - kind: progress
+      text: 2 ／ 5 まで済み
+      value: 40
+    - kind: chip
+      text: 次の手順は？
+    - kind: chip
+      text: うまく入らない
+    - kind: input
+      text: 困ったことを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,自転車の後ろのタイヤに空気を入れたい,right
+          🫧 こだま,5つの手順にしました。済んだら印を付けてください,
+      - type: screen
+        title: 🚲 空気を入れる
+        close: true
+        blocks[2]:
+          - type: checklist
+            title: 手順
+            items[5]{text,checked,note}:
+              口のふたを外す,true,なくさないようポケットへ
+              ポンプの口をまっすぐ差す,true,
+              レバーを倒して固定する,,シューと鳴ったら差し直す
+              横の数字まで入れる,,タイヤの横に書いてある数字
+              ふたを戻す,,
+          - type: accordion
+            items[1]{text,note}:
+              🔧 うまく入らないとき,口の形が合っていないことがあります。ポンプの口を裏返すと別の形になります
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          ,全部できた！,right,
+          🫧 こだま,おつかれさまでした。手順のカードは ✕ でしまえます,,👍
+```
+
+---
+
+```toon
+ui-mock:
+  title: 下書きの確認（会話）
+  chrome: browser
+  window_title: kodama.example ／ 下書き
+  parts[8]:
+    - kind: bubble
+      text: 町内会の掃除、来週に延ばすお知らせを書いて
+      side: right
+    - kind: bubble
+      text: 下書きです。まだどこにも送っていません
+    - kind: segments
+      items[3]: ていねい,短く,やわらかく
+      selected: 2
+    - kind: card
+      title: 掃除の日を変えます
+      text: 12日（土）の掃除は雨の予報のため 19日（土）9時に変えます。集まる所は同じ公園です。
+      note: 62字 ・ 宛先 町内会の皆さん
+      tone: info
+    - kind: pairs
+      items[2]{label,value,look}:
+        前の日,12日（土）,strike
+        新しい日,19日（土）9時,total
+    - kind: chip
+      text: これでよい
+      on: true
+    - kind: chip
+      text: 書き直す
+    - kind: input
+      text: 直したいところを書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,町内会の掃除、来週に延ばすお知らせを書いて,right
+          🫧 こだま,3つの調子で書きました。まだどこにも送っていません,
+      - type: screen
+        title: ✍️ お知らせの下書き
+        note: 送るのはあなたです。ここでは選ぶだけ
+        close: true
+        blocks[3]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: ていねい
+                blocks[2]:
+                  - type: text
+                    text: 12日（土）に予定しておりました清掃は、雨の予報のため 19日（土）9時に変更いたします。集合場所は変わらず公園です。
+                  - type: text
+                    text: 清掃日の変更について ・ 71字
+                    muted: true
+              - label: 短く
+                blocks[2]:
+                  - type: text
+                    text: 12日（土）の掃除は雨の予報のため 19日（土）9時に変えます。集まる所は同じ公園です。
+                  - type: text
+                    text: 掃除の日を変えます ・ 62字
+                    muted: true
+              - label: やわらかく
+                blocks[2]:
+                  - type: text
+                    text: 12日は雨になりそうなので、掃除は 19日（土）の9時からにしませんか。いつもの公園で待っています。
+                  - type: text
+                    text: 掃除は来週にしましょう ・ 66字
+                    muted: true
+          - type: revision
+            old: 12日（土）
+            new: 19日（土）9時
+          - type: checklist
+            title: 送る前に
+            items[3]{text,checked}:
+              日と時刻が合っている,true
+              集まる所が書いてある,true
+              宛先を自分で確かめた,
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,短いのにする。自分で貼るね,right
+          🫧 こだま,わかりました。下書きは ✕ でしまえます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 計画の候補（会話）
+  chrome: phone
+  window_title: 🫧 こだま
+  parts[7]:
+    - kind: bubble
+      text: 土曜の午後、3時間で部屋を片づけたい
+      side: right
+    - kind: bubble
+      text: 2つの案を作りました
+    - kind: tabs
+      items[2]: 案A 一気に,案B 休みながら
+      selected: 2
+    - kind: timeline
+      items[4]{time,text,note,state}:
+        "13:00",机の上,45分,now
+        "13:45",休む,15分,todo
+        "14:00",本だな,60分,todo
+        "15:00",床と掃除機,60分,todo
+    - kind: bars
+      items[3]{label,from,value,note,tone}:
+        机,0,25,45分,accent
+        本だな,33,33,60分,info
+        床,66,34,60分,success
+    - kind: chip
+      text: 案Bで始める
+      on: true
+    - kind: input
+      text: 時間を変える
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,土曜の午後、3時間で部屋を片づけたい,right
+          🫧 こだま,2つの案を作りました。見出しで見くらべてください,
+      - type: screen
+        title: 🗓 片づけの案
+        close: true
+        blocks[1]:
+          - type: tabs
+            tabs[2]:
+              - label: 案A 一気に
+                blocks[2]:
+                  - type: stepper
+                    look: timeline
+                    label: 休みなしで 2時間40分
+                    steps[3]{time,label,note}:
+                      "13:00",🗄 本だな,60分・重い物から
+                      "14:00",🖥 机の上,40分
+                      "14:40",🧹 床と掃除機,60分
+                  - type: kv
+                    rows[2]:
+                      - [2]: 終わり,"15:40"
+                      - [2]: 向く人,勢いで進めたいとき
+              - label: 案B 休みながら
+                blocks[2]:
+                  - type: stepper
+                    look: timeline
+                    label: 休みを入れて 3時間
+                    steps[4]{time,label,note}:
+                      "13:00",🖥 机の上,45分・軽い所から
+                      "13:45",🍵 休む,15分
+                      "14:00",🗄 本だな,60分
+                      "15:00",🧹 床と掃除機,60分
+                  - type: kv
+                    rows[2]:
+                      - [2]: 終わり,"16:00"
+                      - [2]: 向く人,疲れやすいとき
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,案Bで始める,right
+          🫧 こだま,13時に机の上からですね。45分たったら声をかけます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 画像の候補から選ぶ（会話）
+  chrome: phone
+  window_title: 🫧 こだま
+  parts[6]:
+    - kind: bubble
+      text: 読書会のちらしに使う絵がほしい
+      side: right
+    - kind: bubble
+      text: 4枚かきました。使うものを選んでください
+    - kind: gallery
+      columns: 2
+      items[4]{title,note,art,tone}:
+        1 本の山,暖かい色,📚,
+        2 窓ぎわ,静かな色,🪟,accent
+        3 湯のみ,和ふう,🍵,
+        4 ふくろう,夜の色,🦉,
+    - kind: chip
+      text: 2 を使う
+      on: true
+    - kind: chip
+      text: もう4枚
+    - kind: input
+      text: 色や向きを伝える
+      leading: 🖼
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,読書会のちらしに使う絵がほしい,right
+          🫧 こだま,4枚かきました。使うものを押してください。何枚でも選べます,
+      - type: screen
+        title: 🖼 絵の候補
+        close: true
+        blocks[2]:
+          - type: tally
+            label: 使う絵
+            unit: 枚
+            look: cells
+            columns: 2
+            note: 押すと選べます。絵は見本で、作られも保存されもしません
+            items[4]{icon,text,note,value,count}:
+              📚,1 本の山,暖かい色,1,
+              🪟,2 窓ぎわ,静かな色,1,1
+              🍵,3 湯のみ,和ふう,1,
+              🦉,4 ふくろう,夜の色,1,
+          - type: kv
+            rows[2]:
+              - [2]: 大きさ,たて長・A4 の上半分
+              - [2]: かき方,やわらかい線の絵
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,2 を使う。文字を入れる所を空けて,right
+          🫧 こだま,上の3分の1を空けてかき直します,
+```
+
+---
+
+```toon
+ui-mock:
+  title: ファイルの変更の確認（会話）
+  chrome: window
+  theme: dark
+  window_title: 🫧 こだま ／ 献立メモの整理
+  parts[7]:
+    - kind: bubble
+      text: 献立メモの表記をそろえて
+      side: right
+    - kind: bubble
+      text: 3つのファイルを直したいです。まだ何も書き換えていません
+    - kind: pairs
+      items[4]{label,value,look}:
+        献立-1月.txt,＋4 －4,
+        献立-2月.txt,＋2 －2,
+        買い物.txt,＋1 －0,
+        合わせて 3ファイル,＋7 －6,total
+    - kind: canvas
+      lines[4]:
+        - "  3  月曜  カレー"
+        - "- 4  火よう 焼き魚"
+        - "+ 4  火曜  焼き魚"
+        - "  5  水曜  うどん"
+      text: 献立-1月.txt の 4行目
+    - kind: checklist
+      items[3]{text,checked}:
+        献立-1月.txt,true
+        献立-2月.txt,true
+        買い物.txt,false
+    - kind: buttons
+      items[2]{label,tone,mark}:
+        やめる,neutral,
+        2つを書き換える,accent,cursor
+    - kind: input
+      text: 直し方を伝える
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,献立メモの表記をそろえて,right
+          🫧 こだま,3つのファイルを直したいです。まだ何も書き換えていません,
+      - type: screen
+        title: 📝 変更の確認
+        note: 3ファイル ・ ＋7 －6
+        close: true
+        blocks[3]:
+          - type: accordion
+            one: true
+            items[3]:
+              - text: 献立-1月.txt
+                note: ＋4 －4
+                open: true
+                blocks[2]:
+                  - type: revision
+                    old: 火よう 焼き魚
+                    new: 火曜 焼き魚
+                  - type: output
+                    text: "  3  月曜  カレー\n- 4  火よう 焼き魚\n+ 4  火曜  焼き魚\n  5  水曜  うどん"
+              - text: 献立-2月.txt
+                note: ＋2 －2
+                blocks[1]:
+                  - type: revision
+                    old: 土よう 鍋
+                    new: 土曜 鍋
+              - text: 買い物.txt
+                note: ＋1 －0
+                blocks[1]:
+                  - type: output
+                    text: "+ 9  しょうが 1かけ"
+          - type: checklist
+            title: 書き換えてよいファイル
+            items[3]{text,checked,note}:
+              献立-1月.txt,true,表記だけ
+              献立-2月.txt,true,表記だけ
+              買い物.txt,,行が増える
+          - type: notice
+            tone: info
+            title: まだ書き換えていません
+            text: 印を付けたものだけを、返事のあとで書き換えます。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,献立の2つだけお願い。買い物はそのまま,right
+          🫧 こだま,2つを書き換えました。買い物.txt には触れていません,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 実行の許可（会話）
+  chrome: window
+  window_title: 🫧 こだま ／ 写真フォルダ
+  parts[8]:
+    - kind: bubble
+      text: 写真の名前を撮った日にそろえて
+      side: right
+    - kind: bubble
+      text: 次の命令を動かしてよいですか？
+    - kind: canvas
+      lines[2]:
+        - "$ narabe --by-date ./写真/2026-夏"
+        - "  214枚の名前を変える（中身は変えない）"
+      tone: warning
+    - kind: pairs
+      items[3]{label,value}:
+        触れる所,写真/2026-夏 だけ
+        元に戻す,できる（控えを残す）
+        外への送信,なし
+    - kind: radio
+      items[3]: 今回だけ許す,この会話の間は許す,許さない
+      selected: 1
+    - kind: toggle
+      text: 先に5枚だけ試す
+      on: true
+    - kind: buttons
+      items[2]{label,tone,mark}:
+        許さない,neutral,
+        許す,warning,cursor
+    - kind: input
+      text: 条件を伝える
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: window
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,写真の名前を撮った日にそろえて,right
+          🫧 こだま,命令を1つ動かしたいです。中身を見て、よければ許してください,
+      - type: screen
+        title: 🔐 実行の許可
+        close: true
+        blocks[3]:
+          - type: output
+            text: "$ narabe --by-date ./写真/2026-夏\n  214枚の名前を変える（中身は変えない）"
+          - type: kv
+            rows[3]:
+              - [2]: 触れる所,写真/2026-夏 だけ
+              - [2]: 元に戻す,できる（控えを残す）
+              - [2]: 外への送信,なし
+          - type: switch
+            label: 🔓 今回だけ許す
+            on: false
+            blocks[2]:
+              - type: notice
+                tone: info
+                title: 許しました（見本）
+                text: この画面は見本なので、実際には何も動きません。
+              - type: progress
+                label: 名前を変えた枚数
+                value: 5
+                maximum: 214
+            off[1]:
+              - type: notice
+                tone: warn
+                title: 待っています
+                text: 許すまで何も動かしません。✕ でしまうと「許さない」と同じです。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,先に5枚だけ試して,right
+          🫧 こだま,5枚で試しました。名前は 2026-08-03-001 の形になります,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 進み具合のカード（会話）
+  chrome: phone
+  theme: dark
+  window_title: 🫧 こだま
+  parts[7]:
+    - kind: bubble
+      text: 去年の家計メモ12か月分を表にまとめて
+      side: right
+    - kind: bubble
+      text: 始めました。途中のようすはこのカードで見られます
+    - kind: timeline
+      items[4]{text,time,note,state}:
+        メモを読む,"10:02",12か月分,done
+        費目に分ける,"10:03",食費・光熱・ほか,done
+        月ごとに足す,"10:05",7月まで済み,now
+        表にする,,,todo
+    - kind: progress
+      text: 7 ／ 12 か月
+      value: 58
+    - kind: chip
+      text: 動いています
+      tone: info
+    - kind: chip
+      text: ⏸ 止める
+    - kind: input
+      text: 待つ間に別のことを聞く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,去年の家計メモ12か月分を表にまとめて,right
+          🫧 こだま,始めました。途中のようすはこのカードで見られます,
+      - type: screen
+        title: ⏳ 進み具合
+        note: 数字は見本で、止まったままです
+        close: true
+        blocks[3]:
+          - type: stepper
+            look: timeline
+            label: 家計メモのまとめ
+            current: 3
+            steps[4]{time,label,note}:
+              "10:02",📖 メモを読む,12か月分
+              "10:03",🗂 費目に分ける,食費・光熱・ほか
+              "10:05",➕ 月ごとに足す,7月まで済み
+              "",📊 表にする,
+          - type: progress
+            shape: ticks
+            label: 済んだ月
+            value: 7
+            maximum: 12
+          - type: accordion
+            items[1]{text,note}:
+              🔎 途中で気づいたこと,3月のメモに日付のない行が2つあります。その月の合計に入れておきます
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,日付のない行はそれでいいよ,right
+          🫧 こだま,わかりました。あと5か月分です,
+```
+
+---
+
+```toon
+ui-mock:
+  title: まとめのカード（会話）
+  chrome: browser
+  window_title: kodama.example ／ 引っ越しの相談
+  parts[7]:
+    - kind: bubble
+      text: ここまでの話をまとめて
+      side: right
+    - kind: stats
+      items[3]{label,value}:
+        決めたこと,4つ
+        まだのこと,2つ
+        話した時間,38分
+    - kind: pairs
+      items[4]{label,value}:
+        引っ越しの日,3月の第2土曜
+        箱の数,30箱ほど
+        先に運ぶ物,本と冬服
+        手伝い,家族2人
+    - kind: accordion
+      items[2]{text,open}:
+        まだ決めていないこと（2）,true
+        話の流れ,false
+    - kind: chip
+      text: 📋 写す
+    - kind: chip
+      text: やることにする
+      on: true
+    - kind: input
+      text: 足りないところを伝える
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: browser
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,ここまでの話をまとめて,right
+          🫧 こだま,決めたこと4つと、まだのこと2つです,
+      - type: screen
+        title: 🧾 引っ越しの相談のまとめ
+        close: true
+        blocks[3]:
+          - type: stats
+            items[3]:
+              - [2]: 決めたこと,4
+              - [2]: まだのこと,2
+              - [2]: 話した時間,38分
+          - type: kv
+            rows[4]:
+              - [2]: 引っ越しの日,3月の第2土曜
+              - [2]: 箱の数,30箱ほど
+              - [2]: 先に運ぶ物,本と冬服
+              - [2]: 手伝い,家族2人
+          - type: accordion
+            items[2]:
+              - text: ❓ まだ決めていないこと
+                note: 2つ
+                open: true
+                blocks[1]:
+                  - type: checklist
+                    items[2]{text,checked,note}:
+                      車を借りるか頼むか,,来週までに
+                      古い本だなをどうするか,,ゆずる先を探す
+              - text: 🧵 話の流れ
+                note: 3つの山
+                blocks[1]:
+                  - type: stepper
+                    look: timeline
+                    steps[3]{time,label,note}:
+                      はじめ,日を決めた,土曜がよいとのこと
+                      中ごろ,荷物を数えた,部屋ごとに箱を見積もった
+                      おわり,順番を決めた,重い物を先に
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,車は頼むことにする,right
+          🫧 こだま,では「まだのこと」は1つになります。まとめは ✕ でしまえます,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 次にすることの提案（会話）
+  chrome: phone
+  window_title: 🫧 こだま
+  parts[8]:
+    - kind: bubble
+      text: 旅行の持ち物の表ができました
+      reaction: 👍
+    - kind: bubble
+      text: ありがとう。次は何をするといい？
+      side: right
+    - kind: radio
+      items[3]: すぐ済む,少しかかる,あとで
+      selected: 1
+    - kind: rows
+      items[3]{text,icon,note}:
+        忘れやすい物に印を付ける,⭐,1分
+        家族ごとに分ける,👪,2分
+        前の旅の表と比べる,🔁,3分
+    - kind: card
+      title: 💡 いちばんのおすすめ
+      text: 雨の日の持ち物を足す
+      note: 行き先は雨が多い季節です
+      action: これをする
+      tone: accent
+    - kind: chip
+      text: 印を付けて
+      on: true
+    - kind: chip
+      text: きょうはここまで
+    - kind: input
+      text: 自分で決めて書く
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side,reaction}:
+          🫧 こだま,旅行の持ち物の表ができました,,👍
+          ,ありがとう。次は何をするといい？,right,
+      - type: screen
+        title: 💡 次にできること
+        close: true
+        blocks[2]:
+          - type: filter
+            label: どのくらい手間をかける？
+            one: true
+            tags[3]: ⚡ すぐ済む,🕐 少しかかる,📌 あとで
+            items[6]{icon,text,tags}:
+              ⭐,忘れやすい物に印を付ける,⚡ すぐ済む
+              👪,家族ごとに分ける,⚡ すぐ済む
+              ☔,雨の日の持ち物を足す,⚡ すぐ済む
+              🔁,前の旅の表と比べる,🕐 少しかかる
+              ⚖️,かばんの重さを見積もる,🕐 少しかかる
+              🧺,帰ってからの洗濯の段取り,📌 あとで
+          - type: card
+            title: ☔ いちばんのおすすめ
+            text: 雨の日の持ち物を足す
+            note: 行き先は雨が多い季節です（見本）
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,忘れやすい物に印を付けて,right
+          🫧 こだま,充電の線・薬・かぎの3つに ⭐ を付けました,
+```
+
+---
+
+```toon
+ui-mock:
+  title: 設定の切り替え（会話）
+  chrome: phone
+  theme: light
+  window_title: 🫧 こだま
+  parts[8]:
+    - kind: bubble
+      text: 答えが長いので、もっと短くして
+      side: right
+    - kind: bubble
+      text: 話し方の設定を出しました。ここで変えられます
+    - kind: segments
+      items[3]: 短く,ふつう,くわしく
+      selected: 1
+    - kind: toggle
+      text: 出典をいつも付ける
+      on: true
+    - kind: toggle
+      text: 絵文字を使う
+      on: false
+    - kind: slider
+      text: ことばのやさしさ
+      value: 70
+    - kind: toast
+      icon: ✓
+      tone: success
+      text: この会話から「短く」で答えます
+    - kind: input
+      text: ほかの設定を聞く
+      leading: ⚙
+```
+
+---
+
+```toon
+blocks[1]:
+  - type: screen
+    chrome: phone
+    title: 🫧 こだまとの会話
+    blocks[3]:
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,答えが長いので、もっと短くして,right
+          🫧 こだま,話し方の設定を出しました。押すと答えの見本が変わります,
+      - type: screen
+        title: ⚙️ 話し方の設定
+        note: 見本なので、設定は保存されません
+        close: true
+        blocks[3]:
+          - type: tabs
+            look: segments
+            tabs[3]:
+              - label: 短く
+                blocks[1]:
+                  - type: bubbles
+                    items[1]{who,text}:
+                      🫧 こだま,野菜室です。
+              - label: ふつう
+                blocks[1]:
+                  - type: bubbles
+                    items[1]{who,text}:
+                      🫧 こだま,冷蔵庫の野菜室が向いています。涼しくて湿り気が少ないからです。
+              - label: くわしく
+                blocks[1]:
+                  - type: bubbles
+                    items[1]{who,text}:
+                      🫧 こだま,冷蔵庫の野菜室が向いています。涼しくて湿り気が少なく、虫も出にくいからです。ふたの閉まる入れ物に移すと、においも移りません。
+          - type: switch
+            label: 📚 出典をいつも付ける
+            on: true
+            blocks[1]:
+              - type: badges
+                items[2]: 1 見本の協会,2 台所の手帖
+            off[1]:
+              - type: text
+                text: 出典は聞かれたときだけ出します。
+                muted: true
+          - type: switch
+            label: 😀 絵文字を使う
+            on: false
+            blocks[1]:
+              - type: text
+                text: 🥬 野菜室がおすすめです 👍
+            off[1]:
+              - type: text
+                text: 野菜室がおすすめです。
+      - type: bubbles
+        items[2]{who,text,side}:
+          ,短くで、出典は付けたままにして,right
+          🫧 こだま,はい。,
+```
+:::
+::::

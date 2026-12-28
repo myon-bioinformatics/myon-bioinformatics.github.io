@@ -70,6 +70,7 @@ DESIGN_CSS = """
 
 
 def map_document(ui, cities):
+    from pswlib import chrome as psw_chrome, page as psw_page
     from pswlib import coordinates
     # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
     source = _rich.read(MANUSCRIPT)
@@ -93,8 +94,8 @@ def map_document(ui, cities):
              'if(q.has("lat")&&q.has("lon")){r.querySelector("[data-route-start]").value=q.get("lat")+", "+q.get("lon");r.querySelector("[data-route-show]").click()}}}')
     bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
                             _rich.document_design_js(design, "map-design-panel", setup_js=setup))
-    chrome = ui.chrome_rows_script({"settings": design["settings"]})
-    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + coordinates.coordinate_route_css() + design["css"] + DESIGN_CSS)
+    chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
+    return psw_page.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + coordinates.coordinate_route_css() + design["css"] + DESIGN_CSS)
 
 
 def tokyo_links(ui, world, points):

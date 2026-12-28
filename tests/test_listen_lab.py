@@ -258,7 +258,12 @@ class ListenLabTests(unittest.TestCase):
                 names.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names.add(node.module.split(".")[0])
-        self.assertTrue(names <= set(sys.stdlib_module_names) | {"ssislib", "scripts"})   # scripts: this repository's own loader (cli_support)
+        # scripts: this repository's own loader (cli_support). pswlib: the page provider's parts, taken only inside the function
+        # that builds the page (the caller hands it the provider), never when the module is loaded
+        self.assertTrue(names <= set(sys.stdlib_module_names) | {"ssislib", "scripts", "pswlib"})
+        loaded = {(node.module or "").split(".")[0] for node in tree.body if isinstance(node, ast.ImportFrom)} | {
+            alias.name.split(".")[0] for node in tree.body if isinstance(node, ast.Import) for alias in node.names}
+        self.assertNotIn("pswlib", loaded)
         self.assertNotIn("numpy", names)
         self.assertNotIn("audioop", names)
         self.assertNotIn("sakanalytics", names)

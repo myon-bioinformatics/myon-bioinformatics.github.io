@@ -408,16 +408,17 @@ def progress_tool(path: str) -> dict:
 def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
     if 'class="ui-skip-content"' in page or not head:
         return page
-    lang = ui.page_language(page)
+    lang = psw_page.page_language(page)
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
+    return stamp_page_size(psw_page.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
 
 
 # The site's placement of existing chrome controls: no new clipboard or preset
@@ -553,14 +554,15 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     the cards), 🫧, 🏠 ⭐ ⚙️, 🗒️ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
     tools = {**(tools or {}), "🔔": progress_tool(path)}
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}
-    built = ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views, svg_icons=True)
-    built = ui.add_part(built, {'css': _DOOR_FOOT_CLEARANCE_CSS})          # 🚪 sticky foot is 57px; main's 16px pad leaves last controls under it (#830)
+    built = psw_chrome.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views, svg_icons=True)
+    built = psw_page.add_part(built, {'css': _DOOR_FOOT_CLEARANCE_CSS})          # 🚪 sticky foot is 57px; main's 16px pad leaves last controls under it (#830)
     return add_skip_link(built)
 
 
@@ -759,12 +761,13 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, 🗒️ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     front = _front_module()
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     for part in _rich().help_parts(ui, _rich().read(front.MANUSCRIPT, root), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
-        document = ui.add_part(document, part)
+        document = psw_page.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
     page = page.replace(
@@ -1248,6 +1251,7 @@ def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
 def molecule_panel(ui) -> dict[str, str]:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
     words.update(title=html.escape(MOLECULE_TITLE, quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
@@ -1306,8 +1310,8 @@ def molecule_panel(ui) -> dict[str, str]:
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT + rich.document_design_js(design, 'molecule-panel'), data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
-    page = ui.render_document(title=MOLECULE_TITLE,
-                              trusted_html=body + ui.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
+    page = psw_page.render_document(title=MOLECULE_TITLE,
+                              trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
                               css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
     return {'tools/#molecule': page, **rich.room_files(rooms)}
@@ -1498,8 +1502,9 @@ def shipped_modules() -> str:
 def sample_stand_in(title: str) -> str:
     """🖼 What a 🧰 Tools card's picture shows when its page could not be recorded: the page's name and ⏳, in the site's look,
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
-    return ui.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'github-like', 'blocks': [
+    return psw_page.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'github-like', 'blocks': [
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': _site()['not_recorded'], 'muted': True}]})
 
 
@@ -2213,8 +2218,9 @@ def chat_books() -> list[dict]:
 
 def chat_document(ui) -> str:
     """💬 One chat view: conversation and command index."""
+    from pswlib import page as psw_page
     words = _chat().WORDS
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': f"💬 {words['page_label']}", 'description': words['page_description'],
+    page = psw_page.page_document({'schema': 'pswb-page/1', 'title': f"💬 {words['page_label']}", 'description': words['page_description'],
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': words['page_index'], 'books': chat_books()}]}, module_base=shipped_modules())
     said = lambda name: html.escape(words[name], quote=False)
@@ -2251,6 +2257,7 @@ def chat_command_options(ui) -> str:
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
+    from pswlib import page as psw_page
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': [at(room) for room in chat_rooms()],
               'nli': at(ASSET_BASE + 'js/nli-judge.js'),
@@ -2342,7 +2349,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
              '[data-ui-design="investigation"][data-ui-design-scope="chat"] .ui-chat-msg[data-chat-verdict]{align-self:stretch;'
              'max-width:100%;border-inline-start:3px solid var(--ui-accent)}')
     wide += design["css"]
-    page = ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
+    page = psw_page.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
     return _chat_sheet_title_not_first_heading(page)
 
 
@@ -2770,6 +2777,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
     expose these named HTML elements.
     """
+    from pswlib import chrome as psw_chrome, page as psw_page
     ui = importlib.import_module(DISTRIBUTION)
     rich = _rich()
     manuscript = rich.read(source)
@@ -2843,17 +2851,17 @@ def simplex_cells_document(page: str, source: str) -> str:
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
     # may be detached. The shared provider owns the one design preference.
-    page = ui.add_part(page, {
+    page = psw_page.add_part(page, {
         'css': design['css'] + '[data-ui-design-scope=simplex-cells][data-ui-design=wide] [data-simplex-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-table-gap)}',
         'js': rich.document_design_js(design, 'simplex-design-panel'),
     })
-    own = ui.chrome_rows_of(page)
-    rows = ui.chrome_rows_script({**own, 'settings': [*own.get('settings', []), *design['settings']]})
+    own = psw_chrome.chrome_rows_of(page)
+    rows = psw_chrome.chrome_rows_script({**own, 'settings': [*own.get('settings', []), *design['settings']]})
     # Replace a future provider declaration rather than creating two copies.
     if own:
         page = re.sub(r'<script type="application/json" id="ui-chrome-rows">.*?</script>', lambda _: rows, page, count=1, flags=re.S)
     else:
-        page = ui.add_part(page, {'html': rows})
+        page = psw_page.add_part(page, {'html': rows})
     return page
 
 
@@ -3037,6 +3045,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
 def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, list[str]]]:
     """💾 ``documents`` (view → its document) with each tool's ``saves`` declared as rows of 💾 (what the screen's header reads; a view's
     own declaration is kept), and view → the keys this screen answers. A tool that is not on the screen (⏸) declares nothing."""
+    from pswlib import chrome as psw_chrome
     saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
     # DRAgoWing's native workbook action preserves formulae and source order;
     # the generic spreadsheet action would export the displayed CSV a second time.
@@ -3044,13 +3053,13 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     if 'simplex-cells' in saves and native_xlsx in documents['simplex-cells']:
         saves['simplex-cells'] = [key for key in saves['simplex-cells'] if key != 'xlsx']
     for view, keys in saves.items():
-        own = ui.chrome_rows_of(documents[view])
+        own = psw_chrome.chrome_rows_of(documents[view])
         existing = own.get('save', [])
         existing_keys = {row.get('key') for row in existing}
         existing_labels = {row.get('label') for row in existing}
         rows = [{'label': SAVES[key], 'key': key} for key in keys
                 if key not in existing_keys and SAVES[key] not in existing_labels]
-        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*existing, *rows]})}
+        documents = {**documents, view: psw_chrome.chrome_rows_script({**own, 'save': [*existing, *rows]})}
     return documents, saves
 
 
@@ -3160,6 +3169,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
     ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
     💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
+    from pswlib import page as psw_page, views as psw_views
     from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
@@ -3170,9 +3180,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         if group[0] in rank:
             rank.update({name: (rank[group[0]][0], i) for i, name in enumerate(group)})
     views = []
-    for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), (len(rank), 0))):
+    for source in sorted(panels, key=lambda source: rank.get(psw_views.view_name(source, SHELL_PAGE), (len(rank), 0))):
         data, repository = panels[source]
-        name = ui.view_name(source, SHELL_PAGE)
+        name = psw_views.view_name(source, SHELL_PAGE)
         tool = tools.get(name, {})
         page = data and data.decode('utf-8')
         if page and repository == 'myon-bioinformatics/Ironmate':
@@ -3181,7 +3191,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         views.append({'source': source, 'document': page, 'title': tool.get('title', ''), 'about': tool.get('text', ''),
                       'repository': repository})
     description = _site()['about']                                         # 📟 the board's first items while 🏠 is open
-    names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
+    names = {psw_views.view_name(view['source'], SHELL_PAGE) for view in views}
     asked = {'at': SHELL_PAGE, 'site': _site_url(), 'reserved': ('door', 'door-select', 'tools-chrome'),
              'groups': [group for group in groups if set(group) <= names],
              'home': {'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
@@ -3193,11 +3203,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     if files is not None:
         # 🧺 #853: 💬 chat stays in the screen, because the header's 💬 is that view.
         # 🎼 listen-compose stays too: a deferred view scrolls to the top while it loads, and #song-key leaves the 320 px viewport.
-        asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
+        asked['deferred'] = {psw_views.view_name(view['source'], SHELL_PAGE): f"views/{psw_views.view_name(view['source'], SHELL_PAGE)}.html"
                              for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
-                             and ui.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
+                             and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
-                  for address, markup in ui.view_files(views, **asked).items()}
+                  for address, markup in psw_views.view_files(views, **asked).items()}
     screen = ui.component_parts('views', views, **asked)
     _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
@@ -3209,7 +3219,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     css = screen['css'] + ('\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
                            '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS
     address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
-    page = ui.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
+    page = psw_page.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
     meta = (f'<meta name="description" content="{html.escape(description, quote=True)}">'
             '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">'
@@ -3230,16 +3240,16 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                             'addEventListener("hashchange",canonicalToolRoute,true)</script></head>', 1)
     # 🎞️ in <head>, so its hashchange listener runs before PSWB views.js binds the route (#841)
     page = page.replace('</head>', '<style>' + ROUTE_HOLD_CSS + '</style><script>' + ROUTE_HOLD_JS.strip() + '</script></head>', 1)
-    page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
+    page = psw_page.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
     for part in helps:
-        page = ui.add_part(page, {'css': part['css'], 'js': part['js']})
-    hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
+        page = psw_page.add_part(page, {'css': part['css'], 'js': part['js']})
+    hosted = {psw_views.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     # 💾 What answers the rows listens from the start (it looks for the header only when a row is pressed), on every screen: 📜 the
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
     config = ui.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
-    page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
-    page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
+    page = psw_page.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = psw_page.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
@@ -3873,6 +3883,7 @@ def japanese_tools_labels(page: str) -> str:
 
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
+    from pswlib import page as psw_page
     import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     samples = recorded_samples(output)
@@ -3899,7 +3910,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
              for name in sorted({*payload, SHELL_PAGE}) if posixpath.basename(name) == 'index.html']
     payload['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n'.encode()
     # 🧭 GitHub Pages serves /404.html for any missing address, at any depth: its links are whole addresses (#868)
-    payload['404.html'] = ui.render_document(
+    payload['404.html'] = psw_page.render_document(
         title='404 · myon-bioinformatics', stylesheets=(site + 'tools/vendor/pswb/css/core.css',),
         trusted_html=f'<main class="ui-page"><h1>🧭 404</h1><p><a class="ui-button" href="{html.escape(site)}">🏠 Home</a> '
                      f'<a class="ui-button" href="{html.escape(site)}tools/">🧰 Tools</a></p></main>').encode('utf-8')
@@ -4026,6 +4037,7 @@ def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty)
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     """🪞 セルフ正直工房's page with what this build measured (scripts/honesty.py) in place of its one line that says so: the
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
+    from pswlib import page as psw_page
     import ascii_artist as aa
     from pswlib import render_market as market
     rich, honesty = _rich(), load_module('honesty', 'scripts/honesty.py')
@@ -4061,7 +4073,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                     import pysaiyanweboo as ui
                     try:
                         data = rich._toon().parse_toon(sample)
-                        ui.page_document({'schema': ui.PAGE_SCHEMA, 'title': '手引きの検証', 'blocks': data['blocks']})
+                        psw_page.page_document({'schema': psw_page.PAGE_SCHEMA, 'title': '手引きの検証', 'blocks': data['blocks']})
                     except Exception:
                         known = False
                 (context if known else unsupported).add(kind)

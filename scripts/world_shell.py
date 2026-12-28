@@ -417,13 +417,14 @@ def tokyo_survey(points):
 def own_words(ui, body: str) -> str:
     """🛖 🕹️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's 🛖 and 🕹️ read "this
     world's" in every language 🌐 offers (words of its own, ``data-labels``, instead of the shared catalogue's "home" and "settings")."""
+    from pswlib import chrome as psw_chrome
     said = {'home': ('このワールドのホーム', "This world's home", 'Accueil de ce monde', 'Inicio de este mundo', 'Início deste mundo', 'بداية هذا العالم',
                      '本世界的首页', 'Начало этого мира', 'Beranda dunia ini', 'Start dieser Welt', 'Mwanzo wa ulimwengu huu'),
             'settings': ('このワールドの設定', "This world's settings", 'Réglages de ce monde', 'Ajustes de este mundo', 'Configurações deste mundo',
                          'إعدادات هذا العالم', '本世界的设置', 'Настройки этого мира', 'Pengaturan dunia ini', 'Einstellungen dieser Welt',
                          'Mipangilio ya ulimwengu huu')}
     for key, start in (('home', r'<a class="ui-world-home"[^>]*\sdata-home\s'), ('settings', r'<details class="ui-world-menu" data-menu="settings"[^>]*><summary\s')):
-        words = dict(zip((code for code, _ in ui.CHROME_LANGS), said[key]))
+        words = dict(zip((code for code, _ in psw_chrome.CHROME_LANGS), said[key]))
         labels = escape(json.dumps(words, ensure_ascii=False, separators=(",", ":")), quote=True)
         own = f'aria-label="{escape(words["ja"], quote=True)}" title="{escape(words["ja"], quote=True)}" data-labels="{labels}"'
         body = re.sub(f'({start})aria-label="[^"]*" title="[^"]*" data-t="{key}"', lambda m: m[1] + own, body, count=1)
@@ -431,6 +432,7 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
+    from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     manuscript = rich.read("docs/site.md#worlds")
     layout = rich.app_layout(manuscript, "worlds", "workspace")
@@ -467,7 +469,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
              + sprite + header + ''.join(sections) + '</div>')
     workspace = '<div data-ui-design-workspace>' + rich.region_html(layout["workspace"], {"world": scene}) + '</div>'
     body = (f'<main id="world-design-panel"{design["root"]}>' + design["chooser"] + workspace + '</main>'
-            + ui.chrome_rows_script({"settings": design["settings"]})
+            + psw_chrome.chrome_rows_script({"settings": design["settings"]})
             + ui.module_script(rich.document_design_js(design, "world-design-panel"))
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
             + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + ui.module_script(HEADER_JS))
@@ -476,5 +478,5 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher details[open]>div{line-height:1.7;padding:var(--ui-world-design-gap)}
 ''' + design["css"]
-    page = ui.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
+    page = psw_page.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)

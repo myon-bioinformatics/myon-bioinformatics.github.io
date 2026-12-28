@@ -11372,7 +11372,7 @@ panel:
 | `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`・`blocks`（カードの中の本物の部品）） | `label`（読み上げの名前）、`look`（ほかの部品の3つに加えて `wide`＝読むための広いカード） |
 | `accordion` | `items`（1〜100。1件は `text`、省ける `note`・`open`・`blocks`） | `one`（`true` で開くのは1つだけ）、`id`、`look` |
 | `dialog` | `title` | `label`（ボタンの文字。省くと `title`）、`note`、`blocks`、`id`、`look` |
-| `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look` |
+| `screen` | `title` | `chrome`（`window`・`phone`・`browser`）、`note`、`blocks`、`look`、`close`（`true` は ✕ で消える、`fold` は1行にしまって ↩ で戻す） |
 | `breadcrumb` | `items`（2〜8。文字か、`label` と省ける `href`。最後が今のページ） | `label`（読み上げ用の名前） |
 | `bubbles` | `items`（1〜100。1件は `text`、省ける `who`・`side`（`left`・`right`＝自分）・`reaction`） | |
 | `rating` | `items`（1〜10。1件は `label`・`value`（0.5刻み）、省ける `note`） | `maximum`（3〜10。省くと5） |

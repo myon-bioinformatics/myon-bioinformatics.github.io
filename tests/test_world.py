@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import pysaiyanweboo as ui
+from pswlib import chrome as psw_chrome
 from pswlib import coordinates
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -517,7 +518,7 @@ def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
     for key, words in W.WORLD_TEXT.items():                                   # every word in every language, none left as a stand-in
         assert len(words) == 11 and all(w.strip() for w in words), key
         assert len(set(words)) >= 6, key                                       # a few are the same word in several languages (Hotel-like), not all
-    shared = json.loads(ui.shell_js(page="").split("CHROME_TEXT=")[1].split(";\n")[0])
+    shared = json.loads(psw_chrome.shell_js(page="").split("CHROME_TEXT=")[1].split(";\n")[0])
     assert not set(W.WORLD_TEXT) & set(shared)                                 # a word is written once: 🏠 ⭐ ⚙️ 🫧 🚪 📦 "in N min" are PySaiyanWeBoo's
     assert not {w[0] for w in W.WORLD_TEXT.values()} & {w[0] for w in shared.values()}
     runtime = ("invalid", "camera", "photo", "clear", "unavailable")           # said by the script (a validity message, the ask() choices), not in the markup
@@ -528,7 +529,7 @@ def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
         path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py")) + WORLD_TEXT_MANUSCRIPT
     assert all(W.WORLD_TEXT[k][0] in scenes for k in by_words), [k for k in by_words if W.WORLD_TEXT[k][0] not in scenes]
     assert all(f"'{k}'" in W.WORLD_JS for k in runtime)
-    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.ISSUE_BULLETIN_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
+    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.ISSUE_BULLETIN_JS + psw_chrome.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
     assert "sayAround(to,around)" in W.WORLD_JS and "WORLD_TEXT" not in W.WORLD_JS                # the site's foot and 🚪 follow, the way a chrome does it
     assert 'lang="ar">العربية</option>' in W.world_html(_world())
 
@@ -2647,7 +2648,7 @@ def test_one_concept_one_emoji_and_no_visible_duplicates():
     for emoji, sharing in by_emoji.items():
         visible = [icon for icon in sharing if not icon["hidden_when"]]
         assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])
-    site = ui.chrome_html({"id": "site", "home": "/"})
+    site = psw_chrome.chrome_html({"id": "site", "home": "/"})
     world = W.world_html(_world(), embedded=True)
 
     def rendered(markup, key):

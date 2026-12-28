@@ -270,6 +270,7 @@ _COMMA = '<span class="json-punctuation">,</span>'
 
 
 def profile_html(profile: dict, notation: str) -> str:
+    from pswlib import page as psw_page
     if notation == 'xml':
         lines = [_xml(0, _tag('<Profile>')), _xml(1, _tag('<About>'), _e(profile['about']), _tag('</About>')), _xml(1, _tag('<Skills>'))]
         for group in profile['skills']:
@@ -299,7 +300,7 @@ def profile_html(profile: dict, notation: str) -> str:
     career = '<ol class="timeline">' + ''.join(
         f'<li class="timeline-item">{_year_time(entry["year"])}<div class="tl-body"><strong>{_e(entry["title"])}</strong>'
         f'<p>{_e(entry["desc"])}</p></div></li>' for entry in profile['career']) + '</ol>'
-    return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
+    return psw_page.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
 
 def project_card_labels(written: dict, projects: list[dict]) -> dict[str, str]:
@@ -519,8 +520,9 @@ def note(entry) -> str:
 def rows(ui) -> str:
     """⚙️ What this page asks the site's header for (PySaiyanWeBoo ``chrome_rows_script``; the header places it on its own): 🎛️ the
     notation the profile is shown in, beside 🌐 and 🎨, its name in 🌐's languages."""
+    from pswlib import chrome as psw_chrome
     names = ('Modern', 'XML-like', 'JSON', 'Markdown', 'GitHub-like')
-    return ui.chrome_rows_script({
+    return psw_chrome.chrome_rows_script({
         'settings': [{'label': '🎛️ Display mode', 'key': 'mode', 'options': [{'label': label, 'value': mode} for mode, label in zip(MODES, names)]}],
         'words': {'表示形式': ['Display mode', "Mode d'affichage", 'Modo de visualización', 'Modo de exibição', 'وضع العرض', '显示模式',
                               'Режим отображения', 'Mode tampilan', 'Anzeigemodus', 'Hali ya kuonyesha']}})

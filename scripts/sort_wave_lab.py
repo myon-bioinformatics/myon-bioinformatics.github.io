@@ -40,6 +40,7 @@ def _labels(ui, words, buttons):
 def _panel(ui, app, make, regions=("head", "stage", "controls")):
     """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words;
     ``regions``: the demo's head, stage and controls in the order ``make`` leaves them (the default design keeps it)."""
+    from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     manuscript = rich.read(f"docs/site.md#{app}")
     title, words, _ = rich.app_words(manuscript, app)
@@ -53,9 +54,9 @@ def _panel(ui, app, make, regions=("head", "stage", "controls")):
         + make(title, words)
         + f'<noscript><p>{html.escape(words["noscript"], quote=False)}</p></noscript></main>'
     )
-    page = ui.render_document(title=title, trusted_html=body + ui.chrome_rows_script({"settings": design["settings"]}),
+    page = psw_page.render_document(title=title, trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}),
                               css=ui.bundled_css() + design["css"])
-    return ui.add_part(page, {"js": rich.document_design_js(design, panel_id)})
+    return psw_page.add_part(page, {"js": rich.document_design_js(design, panel_id)})
 
 
 def graph_replay(manuscript, words):
