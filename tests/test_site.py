@@ -87,7 +87,8 @@ def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_orde
         main = page.index('<main')
         assert page.index('id="tools-chat-sheet"') < main, name   # 💬 PSWB still binds the sheet inside the chrome menu
     shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
-    assert 'canonicalToolRoute' in shell and '{"#search":"#judgment"}' in shell
+    assert 'canonicalToolRoute' in shell and '"#search":"#judgment"' in shell
+    assert '"#algorithm-visualizer":"#pyramid-sort-wave"' in shell   # 🔺 #902: the workshop's new name opens the same view
 
 
 def test_every_view_of_the_screen_has_one_h1():
