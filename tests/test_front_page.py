@@ -3432,6 +3432,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     open_document(page, rich.SOURCE)
     expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.SOURCE])
     frame = page.frame_locator("#rich-markdown-live")
+    frame.locator('.ui-navbar[data-ui-look="sticky sections"] a', has_text="直す所").click()       # 📖 its section opens in the frame too
     expect(frame.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
     row = frame.locator("table tr").filter(has_text="🧰 道具：🎬 動画・GIF工房")
     expect(row).to_contain_text("docs/site.md#motion")
