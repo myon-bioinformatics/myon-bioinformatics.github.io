@@ -3697,7 +3697,8 @@ def tools_readme() -> str:
         maker = ' · '.join(dict.fromkeys(makers))
         providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
-        rows.append(f"| {card['title']} | {card['text']} | {maker} | {providers} | {links} |")
+        description = card['text'] or ' / '.join(dict.fromkeys(tool['text'] for tool in card.get('with', ()) if tool.get('text')))
+        rows.append(f"| {card['title']} | {description} | {maker} | {providers} | {links} |")
     return '\n'.join(rows)
 
 
