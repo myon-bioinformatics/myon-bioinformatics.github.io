@@ -1007,7 +1007,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
     """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the handbook's ルビ: no voice is fetched before the press; one tap reads
-    from the heading on the screen with kome-tts and goes on by itself when each text ends; a pronunciation opens mame-tts; ⏹ stops."""
+    with kome-tts, 📍 from the heading brought to the screen, and it goes on by itself when each text ends; a pronunciation opens mame-tts; ⏹ stops."""
     origin = os.environ["STUDIO_ORIGIN"]
     options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
     if engine == "webkit":
@@ -1029,15 +1029,17 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         heading = page.locator("#rich-markdown-document [id='ルビ']")
         heading.wait_for(state="attached")
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
+        assert voices == []
+        panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
+        page.locator("[data-ui-read-start]").tap()
+        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
+        panel.locator("[data-read=play]").tap()                                                   # ⏸, go to the heading and 📍 read from there
         for _ in range(40):                                                                      # figures above it still take their places: bring it to the top until it stays
             if page.evaluate("e => { const top = e.getBoundingClientRect().top; scrollBy(0, top - 72); return Math.abs(top - 72) < 2 }", heading.element_handle()):
                 break
             page.wait_for_timeout(250)
-        assert voices == []
-        panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
-        page.locator("[data-menu=read] > summary").tap()
-        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
-        expect(reading).to_have_text("ルビ")
+        panel.locator("[data-read=here]").tap()
+        page.wait_for_function("e => e.hasAttribute('data-ui-reading')", arg=heading.element_handle())
         assert "voice.mjs" in voices and "kome-tts/kome.wasm" in voices, voices
         first = panel.locator("[data-read-at]").text_content()
         expect(panel.locator("[data-read-at]")).not_to_have_text(first, timeout=30000)           # a text ended and the next one began: it sounds
