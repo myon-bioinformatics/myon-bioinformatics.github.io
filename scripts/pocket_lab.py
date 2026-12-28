@@ -498,7 +498,9 @@ const ask = (card, name, ...args) => calls = calls.catch(() => {}).then(async ()
   } catch (error) { if (!room.ready) room = undefined; throw error; }
 });
 async function draw(card, answer) {
-  card.querySelector("[data-calculation]").innerHTML = answer.html;   // our own page's Python, every word in it escaped there
+  const calculation = card.querySelector("[data-calculation]");
+  const parsed = new DOMParser().parseFromString(answer.html, "text/html");
+  calculation.replaceChildren(...parsed.body.childNodes);   // our own page's Python, every word in it escaped there
   const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
   for (const [index, view] of views.entries()) {
     if (disposed) return;

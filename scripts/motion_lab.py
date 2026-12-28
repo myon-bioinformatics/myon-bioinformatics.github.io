@@ -965,7 +965,8 @@ const picture = (url, name) => {
 const mockPicture = async (markup, name) => {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-10000px;top:0;width:30rem;background:#111;color:#eee";
-  host.innerHTML = markup;
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  host.replaceChildren(...parsed.body.childNodes);
   document.body.append(host);
   try {
     const figure = host.querySelector("figure");

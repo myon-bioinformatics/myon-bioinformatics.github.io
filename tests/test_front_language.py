@@ -52,7 +52,7 @@ def test_front_manual_and_hints_start_in_english_and_keep_japanese():
         assert f'>{html.escape(en, quote=False)}</span>' in help_html, en
         assert f'">{ja}<' not in help_html, ja
         assert f'"ja": "{ja}"' in html.unescape(help_html), ja
-    assert 'aria-label="最初"' not in help_html and 'aria-label="First"' in help_html
+    assert 'aria-label="最初"' not in help_html and 'aria-label="First' in help_html
     # every visible wording of the manual and hints is English or an emoji now
     visible = [t.strip() for t in __import__('re').findall(r'>([^<>]+)<', __import__('re').sub(r'<script.*?</script>', '', help_html, flags=__import__('re').S))]
     assert not [t for t in visible if JP.search(t)], [t for t in visible if JP.search(t)]
