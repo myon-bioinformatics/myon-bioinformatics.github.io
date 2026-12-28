@@ -3921,6 +3921,57 @@ def test_a_draft_of_the_first_rows_comes_back_as_todays(staged_chromium, request
         assert kept["octave_shift"] == 1 and "octave" not in kept and kept["notes"][0] == {"degree": "I", "octave": 4, "note_value": 8}
 
 
+def test_the_studio_shows_its_song_without_python(staged_chromium, request):
+    """🎚 A first visit draws the manuscript's song before (and without) Python; only playing needs it, and says why it cannot."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
+        page = context.new_page()
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks.first.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        assert chips(tracks.nth(2)) == ["🥁kick♩", "🥁closed_hat♩", "🥁snare♩", "🥁closed_hat♩"]
+        expect(editor.locator("#song-status")).to_have_text("")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+
+
+@pytest.mark.parametrize("track", [
+    {"voice": "piano", "transpose": 12, "text": "C4 E4 G4 C5"},                                       # 📥 text, until 2026-12-27
+    {"voice": "piano", "octave": 1, "notes": [{"degree": degree, "octave": octave, "value": 8}        # the first rows
+                                               for degree, octave in (("I", 0), ("III", 0), ("V", 0), ("I", 1))]},
+], ids=["text", "first-rows"])
+def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, track):
+    """📥 An older draft needs Python to be read. Without it the track says it is waiting, and an edit elsewhere keeps the notes as
+    they were written; with Python back, the same song is there, the edit included."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    draft = {"key": "C", "bpm": 90, "order": "", "lyrics": "", "tracks": [{"id": "m", "name": "M", "chords": False, "loop": False, **track}]}
+    with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script(f"""if (!localStorage.getItem("portfolio-song")) localStorage.setItem("portfolio-song", {json.dumps(json.dumps(draft))})""")
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
+        box = editor.locator("[data-song-track]").first
+        expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+        editor.locator("#song-bpm").fill("77")
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 77')
+        kept = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0]')
+        assert {name: kept.get(name) for name in track} == track
+        expect(editor.locator("#song-status")).to_contain_text("以前の曲は残してあります")
+        expect(box.locator("[data-track-notes]")).to_have_text("⚠️ 🐍")
+        expect(box.locator("[data-track-octave]")).to_be_disabled()
+        page.unroute("**/pyodide*")
+        editor.locator("#song-play").click()                     # 🐍 asking again is enough: no reload
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"], timeout=180000)
+        assert heard(box) == ["C5", "E5", "G5", "C6"]
+        expect(box.locator("[data-track-octave]")).to_be_enabled()
+        page.reload()
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        expect(editor.locator("#song-bpm")).to_have_value("77")
+
+
 def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
@@ -4703,4 +4754,44 @@ def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
                     region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-left.png"))
                     region.evaluate("e=>e.scrollLeft=e.scrollWidth")
                     region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-right.png"))
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
+    """Actual Python room, role selection, gaze and cues at different positions."""
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
+        studio = page.locator("#stick-studio-panel")
+        expect(studio).to_be_visible()
+        def pick(name):
+            return studio.locator("#stick-studio-" + name)
+        expect(pick("sound")).to_contain_text("56.9 dB")
+        assert pick("scene").evaluate("e => e.complete && e.naturalWidth > 0")
+        def press(name):
+            pick(name).click()
+            expect(pick("status")).to_have_text("計算・図の更新完了", timeout=180000)
+        pick("role").select_option("performer")
+        expect(studio).to_have_attribute("data-selected","performer",timeout=180000)
+        expect(pick("sound")).to_contain_text("59.0 dB")
+        pick("role").select_option("audience")
+        expect(studio).to_have_attribute("data-selected","audience",timeout=180000)
+        press("left"); press("left"); press("forward")
+        press("turn_left"); press("turn_left")
+        expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","false")
+        pick("step").select_option("1")
+        expect(studio).to_have_attribute("data-step","1",timeout=180000)
+        expect(pick("sound")).to_have_attribute("data-status","no_source")
+        press("focus")
+        expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
+        expect(pick("scene")).to_be_visible()
+        press("reset")
+        expect(studio).to_have_attribute("data-step","0")
+        expect(pick("sound")).to_contain_text("56.9 dB")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors

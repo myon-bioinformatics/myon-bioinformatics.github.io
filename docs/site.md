@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
-tools[22]{id,in,title,text,text_en,from}:
+tools[23]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -218,10 +218,11 @@ tools[22]{id,in,title,text,text_en,from}:
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
   pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
+  stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
-  judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
+  judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -241,6 +242,7 @@ names[22]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   etch-sketch,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   virtual-toys,Virtual toys,Jouets virtuels,Juguetes virtuales,Brinquedos virtuais,ألعاب افتراضية,虚拟玩具,Виртуальные игрушки,Mainan virtual,Virtuelles Spielzeug,Vichezeo pepe
   pixel-toy,Virtual puzzle,Puzzle virtuel,Puzle virtual,Quebra-cabeça virtual,لغز افتراضي,虚拟拼图,Виртуальная головоломка,Teka-teki virtual,Virtuelles Puzzle,Fumbo pepe
+  stick-studio,Stick figure studio,Atelier de personnages,Taller de figuras,Estúdio de figuras,ورشة الشخصيات,火柴人工坊,Мастерская фигурок,Studio figur,Werkstatt für Strichfiguren,Studio ya michoro
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
@@ -867,7 +869,7 @@ montage:
           dhcp[2]: 4,0
         node_labels:
           pc: PC
-          dhcp: DHCPサーバ
+          dhcp: DHCPサーバー
         directed: true
         steps[4]{from,to,text,color}:
           pc,dhcp,Discover,null
@@ -890,7 +892,7 @@ montage:
         node_labels:
           pc: PC
           resolver: リゾルバ
-          auth: 権威サーバ
+          auth: 権威サーバー
         directed: true
         steps[4]{from,to,text,color}:
           pc,resolver,🔍 example.com は？,null
@@ -14245,6 +14247,7 @@ words:
       _: オクターブ移動（−2〜+2）
       of: {name} のオクターブ移動
     song_degrees_now: 📥 以前の曲を度数の表に直しました（キー {key}）。
+    song_older_waits: 📥 以前の曲は残してあります。Python を読み込めたら出ます（▶ 再生でもう一度試せます）。
     song_kit:
       _: 🥁 キットの音
       none: 🥁 このキットにその音はありません。
@@ -14595,7 +14598,7 @@ words:
   links: 候補線（推定相互作用）の表示切替
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、右端の 📂（ファイルを開く）で分子構造を開いてください。
+  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、メニューの 📂（ファイルを開く）で分子構造を開いてください。
   viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary: 原本・構成情報
   composition: 構成元素
@@ -15016,6 +15019,67 @@ hints[2]{target,title,text}:
 
 ---
 
+# 🧍 棒人間工房
+
+舞台の段取りを、演者・観客・進行係それぞれの立場から確認する。すべての人物は同じ感覚器の条件を持つと仮定する。視線・移動・発声・動作・照明の合図を変えて、視野と音の強さの違いを練習する。
+
+図は会場全体を上から確認する見取図であり、選択した人物の実際の視界ではない。数値と図は同じAoiの定義を使い、SSISの球面拡散モデルとDRAWの描画を使う。視野は練習用の模式条件、音は自由音場の音の強さレベルの模式値である。実際の聴覚、注意や理解、遮蔽・反射は予測しない。自分の視線は自分で選ぶ。以前の[姿勢・五感の模式図](#pixel-toy)も参照できる。
+
+```toon
+app: stick-studio
+words:
+  role: 体験する人物
+  step: 段取り
+  view: 視野と向き
+  movement: 立ち位置と目線
+  left: 左へ
+  right: 右へ
+  forward: 奥へ
+  back: 手前へ
+  turn_left: 左に45°向く
+  turn_right: 右に45°向く
+  focus: 合図へ視線を向ける
+  reset: 最初から
+  position: 現在の位置
+  actor: 相手
+  distance: 距離
+  relative: 視線からの角度
+  inside: 視野内
+  outside: 視野外
+  unknown: 未算出
+  sound: 音の強さレベル（模式値）
+  source: 発声元
+  no_source: 視覚の合図（音源なし）
+  self: 自分の声（未算出）
+  too_near: 近すぎるため未算出
+  booting: 計算室を準備中
+  failed: 操作できませんでした。範囲内の移動・別の合図を選んでください。
+  ready: 計算・図の更新完了
+  original: 正規の場面定義
+```
+
+
+## ❓ 使い方
+
+| 操作 | 観察すること |
+| --- | --- |
+| 体験する人物 | 演者・観客・進行係の立場を切り替える。 |
+| 段取り | 発声・動作・照明などの合図を順に選ぶ。 |
+| 移動と目線 | 位置や向きを変え、誰が仮定した視野内かを確認する。 |
+| 合図へ視線を向ける | 自分の操作で目線を変える。実際の注目や理解を予測する機能ではない。 |
+| 音の強さレベル | 距離に応じた模式値を読む。音源がない場合や近すぎる場合は未算出となる。 |
+| 最初から | 初期の配置と最初の段取りへ戻す。 |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#stick-studio-role",🧍 立場を選ぶ,同じ合図を別の人物の立場で見比べる。
+  "#stick-studio-focus",👀 視線を変える,位置を変えずに向きを変えると視野が変わる。音の模式値は距離が同じなら同じ。
+```
+
+---
+
 # 🌀 回転工房
 
 球（鉄球）・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末の中だけで開く。
@@ -15093,7 +15157,7 @@ hints[3]{target,title,text}:
 
 # ⚖️ 多角的判断工房
 
-質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果は TOON 形式で書き出せます。
+質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバーへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
 
 ```toon
 app: judgment
@@ -15207,7 +15271,7 @@ blocks[1]:
             items[3]{icon,text,note,href}:
               ✍️,質問を書く,"","#search-text"
               🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
-              🔎,根拠を探す,外部通信（MCP）,"#search-evidence"
+              🔎,根拠を探す,Wikipedia・Wikidata に問い合わせ,"#search-evidence"
           - type: notice
             text: 取得した出典と未取得を区別します。
       - label: ⚖️ 行を判定する
@@ -15225,7 +15289,7 @@ blocks[1]:
 
 ```toon
 hints[5]{target,title,text}:
-  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバへ送りません。
+  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバーへ送りません。
   "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
   "#search-concept-candidates",概念候補,抽出した候補の行を押すと選択と未選択が切り替わります。選んだ概念だけを検索します。
   "#search-evidence",根拠を探す,質問から抽出した概念を編集して Wikipedia と Wikidata の根拠候補を取得します。
@@ -15404,7 +15468,7 @@ commands:
   ask:
     icon: 🤖
     args: "[--nli|--no-nli|--lite] TEXT"
-    does: 小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
+    does: 小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約 491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
     book: 🧯 失敗 · 🤖 LLM
     examples[9]: "/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。",/ask TOONの配列の書き方は？,/ask TOONのchecklistのitemsに必要な項目は？,/ask TOONのgraphのedge_outlineは？,/ask TaxOntOy/otl-relations.toonのschemaは？,/ask オントロジーの台帳はどのリポジトリにある？,"/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類",/ask --no-nli ピカチュウのタイプは？,/ask --lite 一言で自己紹介して
 typos[3]: /flwo a > b,/find --kidn onto,/find --kind ont
@@ -15590,7 +15654,7 @@ words:
   script_lite_short: 軽量試行は256 UTF-8バイト以内の短い質問を指定してください。
   script_lite_blocked: ⚠️ 観測されたメモリが1 GiB未満なので軽量Qwenも起動しません。
   script_lite_wait: ⏳ 判定・生成の処理が終わってから軽量Qwenを試してください。
-  script_lite_consent: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+  script_lite_consent: "Qwen2.5-0.5B Q4_K_M（約 491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
   script_lite_keep_judge: 起動済みの判定モデルは保持します。
   script_lite_release_judge: 判定モデルも解放します。
   script_lite_cancel: 軽量Qwenの試行を取り消しました。モデルは読み込みません。
@@ -15598,7 +15662,7 @@ words:
   ask_compact_note: 🧠 短縮文脈で回答（通常モデル・外部道具呼出なし）。事実確認ではありません。
   ask_lite_system: 短く答えてください。分からない事柄は不明としてください。出典を確認していません。
   ask_lite_note: 🧪 軽量Qwen試行（根拠取得・道具呼出なし）。事実確認ではありません。
-  script_nli_loading: ⏳ ⚖️ 判定モデル（初回 約107 MB）…
+  script_nli_loading: ⏳ ⚖️ 判定モデル（初回 約 107 MB）…
   script_nli_verdict: "⚖️ 前提に対するモデル判定（推定）: {verdict}。含意 {entailment}・矛盾 {contradiction}・中立 {neutral}。事実確認ではありません。"
   script_nli_yes: Yes（含意）
   script_nli_no: No（矛盾）
@@ -15606,7 +15670,7 @@ words:
   script_nli_format: "⚖️ 前提と命題をそれぞれ一行で入力してください。例: /ask 前提: すべての猫は哺乳類\n命題: 猫は哺乳類"
   script_nli_verdict_failed: ⚠️ 判定できませんでした。前提と命題の関係は不明です。
   script_warm: 🔥 /ask の ⚖️ 判定モデル（約 107 MB）と 🤖 llama.cpp（約 560 MB）を順に温めますか？ 📶 大容量の取得には Wi-Fi 推奨。起動後は両方使えます。
-  script_warm_both_unknown: 🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。
+  script_warm_both_unknown: 🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約 491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。
   script_warm_judge_only: 🔥 判定モデル（約 107 MB）だけを温めますか？ 観測されたメモリが少ないため、LLMは必要な場合だけ読みます。
   script_warm_privacy: " 推論は端末内で行い、質問を推論サーバーへ送信しません。モデルや実行部品はCDN等から取得し、通常はキャッシュを再利用します。キャッシュ不足・削除・版更新時は再取得する場合があります。MCPや根拠検索の外部API呼出では必要な引数を送信します。"
   script_warm_next: " 一度温めると次回からチャットを開いた時に自動準備します。ヘッダーの 🔘 にある 🔥 のスイッチで、次回からの自動準備を止められます。進み具合は 🔔 に出ます。通信節約状態がブラウザから分かる場合は自動準備を見送ります。"
@@ -15635,7 +15699,7 @@ words:
   page_expect_guess: 🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する
   page_expect_guide: 🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）
   page_expect_typo: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
-  page_expect_ask: "📐 `/ask ジュールのSI基本単位は？` のように意味が一つに決まる単位の質問は、既存の単位計算器で答える（モデルの取得なし）。曖昧な記号や明示のオプションは従来の経路へ。🤖 そのほかの通常質問では初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
+  page_expect_ask: "📐 `/ask ジュールのSI基本単位は？` のように意味が一つに決まる単位の質問は、既存の単位計算器で答える（モデルの取得なし）。曖昧な記号や明示のオプションは従来の経路へ。🤖 そのほかの通常質問では初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約 428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約 491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
   page_label: 横断チャット
   page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末の中の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
   page_index: 📇 道具

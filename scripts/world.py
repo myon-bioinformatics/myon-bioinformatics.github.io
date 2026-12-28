@@ -3942,7 +3942,7 @@ export function bindWorldRpg(el){
    }catch{reply.textContent="今はうまくおしゃべりできないみたい。"}
    finally{send.disabled=false}
   };
-  return worldEl("details",{},worldEl("summary",{textContent:"もっと話す"}),worldEl("small",{textContent:"質問を送ると、初回だけ約560 MBのモデルを読み込みます。"}),form);
+  return worldEl("details",{},worldEl("summary",{textContent:"もっと話す"}),worldEl("small",{textContent:"質問を送ると、初回だけ約 560 MBのモデルを読み込みます。"}),form);
  }
  const closeModal=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
  const showCard=(card)=>{overlay.replaceChildren(card);overlay.hidden=false;const focusable=card.querySelector("[data-primary],button");focusable?.focus({preventScroll:true})};
