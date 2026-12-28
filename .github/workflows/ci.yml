@@ -66,6 +66,7 @@ jobs:
           suite_paths: >-
             {
               "assets": ["tests/test_assets.py"],
+              "ci-plan": [".github/scripts/test-plan.py"],
               "catalog": ["scripts/repos_catalog.py", "scripts/repos_catalog_delta.py", "tests/test_repos_catalog_delta.py", "api/honesty.json", ".github/workflows/repos-api.yml"],
               "flow": ["tests/test_daniell_markdown.py", "docs/daniell-cell.md"],
               "front": ["tests/test_front_page.py", "tests/test_maps.py"],
@@ -85,6 +86,7 @@ jobs:
         env:
           RUN_ALL: ${{ steps.classify.outputs.run_all }}
           SELECTED_SUITES: ${{ steps.classify.outputs.selected_suites }}
+          SUITE_SELECTION_REASON: ${{ steps.classify.outputs.suite_selection_reason }}
         run: python3 -S .github/scripts/test-plan.py
             
   static:

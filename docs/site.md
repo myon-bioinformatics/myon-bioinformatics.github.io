@@ -12133,9 +12133,18 @@ app: model-studio
 layout:
   page[2]: library,workspace
   workspace[2]: preview,source
-library[2]{case,note}:
+library[4]{case,note}:
   json,四角錐の JSON で、形の表示と編集を試せる
   toon,同じ四角錐を TOON の短い書き方で読む
+  hair-original,楕円体の頭皮に同じ規則で並べた直線の毛束
+  hair-cut,同じ毛束を水平面でカットした見本
+hair:
+  radii[3]: 0.9,0.72,1
+  angles[3]: 25,55,80
+  around: 8
+  length: 0.7
+  bundle_radius: 0.035
+  cut_z: 1.1
 design[3]{id,label,labels,model-gap,model-source}:
   standard,標準（プレビュー・アイコン）,iconic,0.75rem,1fr
   editing,編集優先（文字・広めの間隔）,words,1rem,1.5fr
@@ -12145,6 +12154,8 @@ words:
   source: メッシュ TOON / JSON
   apply: ▶️ プレビュー更新
   sample: 🔺 四角錐
+  hair_original: 毛束（カット前）
+  hair_cut: 毛束（水平カット後）
   replace_sample: 編集中のメッシュを選んだ見本に置き換えますか？
   open: 📂 メッシュ TOON / JSON
   save: 💾 メッシュ TOON
@@ -12172,6 +12183,14 @@ words:
 ⚙️ 画面デザインは標準・編集優先・観察優先を選べます。観察優先ではPCのプレビューを広く、メッシュ原稿と操作を一つのカードにまとめます。スマホではプレビューの下に操作カードが並びます。立体描画・入力途中の値・保存内容はそのままです。
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
+
+### 毛束の見本
+
+📚 ライブラリから「毛束（カット前）」と「毛束（水平カット後）」を切り替えて比べる。
+架空の楕円体の頭皮から外向きに並べた直線状の24束を、高さ z = 1.1 の水平面で切る。
+面より下の毛束はそのまま、面を越す毛束は根元を残して先端だけを短くする。
+生成条件は上の TOON 原本、メッシュはビルド時に生成した JSON で編集でき、既存の 💾 から TOON でも保存できる。
+水平面の固定例であり、任意方向の切断や髪の物理シミュレーションはまだ扱わない。
 
 ### 頂点と面の関係
 

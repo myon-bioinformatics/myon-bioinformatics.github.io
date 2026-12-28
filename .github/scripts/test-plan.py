@@ -11,6 +11,7 @@ SMOKE = "tests/test_fleet.py"
 STATIC = {
     "assets": ("tests/test_assets.py",),
     "catalog": ("tests/test_repos_catalog_delta.py",),
+    "ci-plan": (),  # Explicit CI-plan path: safe to narrow only on a matched PR.
     "flow": ("tests/test_daniell_markdown.py",),
     "front": (),  # These modules need the browser environment.
     "guides": ("tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"),
@@ -24,14 +25,21 @@ STATIC = {
 BROWSER = {"flow", "front", "studio", "world"}
 
 
-def test_plan(run_all, selected, event=""):
-    if run_all == "false":
+def test_plan(run_all, selected, event="", reason=""):
+    if run_all == "false" and reason == "matched":
         try:
             names = json.loads(selected)
         except ValueError:
             names = None
         if isinstance(names, list) and names and all(isinstance(name, str) and name in STATIC for name in names):
             names = set(names)
+            # Only the explicitly mapped planner change (optionally its existing
+            # smoke test/documentation paths) receives the PR-only fast path.
+            # Mixed product changes and non-PR runs keep the full browser gate.
+            if "ci-plan" in names:
+                if event == "pull_request" and names <= {"ci-plan", "smoke"}:
+                    return ["tests"], {"front"}, True, ["front"]
+                return ["tests"], BROWSER, True, browser_lanes(BROWSER)
             # Keep all static checks and front browser checks for portal content.
             # Shared inputs remain unmapped. Explicit World changes retain both lanes.
             if "portal" in names:
@@ -39,13 +47,6 @@ def test_plan(run_all, selected, event=""):
                 return ["tests"], browser, True, browser_lanes(browser)
             browser = BROWSER & names
             return [SMOKE, *(target for name in sorted(names) for target in STATIC[name])], browser, False, browser_lanes(browser)
-    if event == "pull_request":
-        # An unmapped pull-request change keeps the full static plan (cheap, and
-        # full=True keeps its catalog and front-lane home/chat checks) but runs
-        # only the front browser lane. The manuscript levels, Studio, World and
-        # flow checks are the production gate: they run in full on the main
-        # push after merge and on the weekly schedule, not on every PR sync.
-        return ["tests"], {"front"}, True, ["front"]
     return ["tests"], BROWSER, True, browser_lanes(BROWSER)
 
 
@@ -91,7 +92,8 @@ def main(argv=None):
     if args.junitxml:
         parser.error("--junitxml requires --run-static")
     targets, browser, full, lanes = test_plan(
-        os.environ["RUN_ALL"], os.environ["SELECTED_SUITES"], os.environ.get("GITHUB_EVENT_NAME", ""))
+        os.environ["RUN_ALL"], os.environ["SELECTED_SUITES"],
+        os.environ.get("GITHUB_EVENT_NAME", ""), os.environ.get("SUITE_SELECTION_REASON", ""))
     outputs = {
         "targets": " ".join(targets),
         "full": str(full).lower(),

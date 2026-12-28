@@ -106,6 +106,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert "GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}" in changes
     # 🧭 The plan runs in changes, so browser never waits for static's own checks.
     assert "id: plan" in changes and "python3 -S .github/scripts/test-plan.py" in changes
+    assert "SUITE_SELECTION_REASON: ${{ steps.classify.outputs.suite_selection_reason }}" in changes
     assert 'paths: "*"' in fleet.workflow_job(ROOT, "actionlint")
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "github.event_name != 'schedule'" in workflow and "  schedule:" in workflow
@@ -114,6 +115,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     # Written policy is not a shipped manuscript. Do not give the same
     # exemption to all of docs/, which includes rendered introductions.
     assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
+    assert mapping["ci-plan"] == [".github/scripts/test-plan.py"]
     assert "docs/site.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
@@ -127,7 +129,9 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert 'PORTFOLIO_REQUIRE_BLUEPROBE: "1"\n' in acceptance
 
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
-    prepare = plan["test_plan"]
+    def prepare(run_all, selected, event="", reason="matched"):
+        return plan["test_plan"](run_all, selected, event, reason)
+
     from unittest.mock import patch
     from types import SimpleNamespace
 
@@ -150,6 +154,9 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     for suite, paths in mapping.items():
         assert all((ROOT / path).is_file() for path in paths)
         targets, browser, full, _ = prepare("false", json.dumps([suite]))
+        if suite == "ci-plan":
+            assert full and targets == ["tests"] and browser == {"front", "flow", "studio", "world"}
+            continue
         if suite == "portal":
             assert full and targets == ["tests"] and browser == {"front", "flow", "studio"}
             assert not {"tools/rich_markdown.py", "scripts/project_pages.py", "uv.lock",
@@ -174,15 +181,51 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
-    # An unmapped pull-request change keeps the full static plan but only the
-    # front browser lane; levels/Studio/World/flow are the main-push and
-    # weekly-schedule production gate. An explicit front change keeps levels.
-    for run_all, suites in (("true", '["flow"]'), ("false", '["unknown"]'), ("false", "")):
-        assert prepare(run_all, suites, "pull_request") == (["tests"], {"front"}, True, ["front"])
+    full_plan = (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
+    front_plan = (["tests"], {"front"}, True, ["front"])
+    for suites in (["ci-plan"], ["smoke", "ci-plan"]):
+        assert prepare("false", json.dumps(suites), "pull_request") == front_plan
+        for event in ("push", "schedule", ""):
+            assert prepare("false", json.dumps(suites), event) == full_plan
+    for suite in ("portal", "world", "studio", "flow", "front", "unknown"):
+        assert prepare("false", json.dumps(["ci-plan", suite]), "pull_request") == full_plan
+    for reason in ("unmapped_path", "unreliable_diff", "invalid_mapping", "no_paths", "forced_path", ""):
+        assert prepare("true", "[]", "pull_request", reason) == full_plan
+        # Contradictory classifier outputs must not narrow either.
+        assert prepare("false", '["ci-plan"]', "pull_request", reason) == full_plan
+    for suites in ('["unknown"]', "[]", "", "{", '[null]', '["ci-plan", null]'):
+        assert prepare("false", suites, "pull_request") == full_plan
+    assert prepare("true", '["ci-plan"]', "pull_request") == full_plan
     assert prepare("false", '["front"]', "pull_request")[3] == ["front", "levels"]
+    world_plan = prepare("false", '["world"]', "pull_request")
+    assert world_plan[3] == ["levels"]
+    assert "junit-world-py3.15/world.xml" in plan["expected_reports"](world_plan[1])
+    assert "junit-world-py3.15/world.xml" in plan["expected_reports"](full_plan[1])
+    assert "junit-world-py3.15/world.xml" not in plan["expected_reports"](front_plan[1])
     for event in ("push", "schedule"):
-        assert prepare("true", "[]", event) == (
-            ["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
+        assert prepare("true", "[]", event, "unreliable_diff") == full_plan
+
+    # Exercise the real workflow's CLI outputs, not only the tuple API.
+    import os
+    import tempfile
+    for run_all, selected, reason, expected in (
+        ("false", '["ci-plan"]', "matched", front_plan),
+        ("true", "[]", "unmapped_path", full_plan),
+        ("true", "[]", "unreliable_diff", full_plan),
+        ("false", '["ci-plan","world"]', "matched", full_plan),
+    ):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "outputs"
+            with patch.dict(os.environ, RUN_ALL=run_all, SELECTED_SUITES=selected,
+                            GITHUB_EVENT_NAME="pull_request", SUITE_SELECTION_REASON=reason,
+                            GITHUB_OUTPUT=str(output)):
+                plan["main"]([])
+            values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+            assert values["targets"] == "tests" and values["full"] == "true"
+            assert json.loads(values["lanes"]) == expected[3]
+            assert json.loads(values["expected_reports"]) == plan["expected_reports"](expected[1])
+            assert all(values[name] == str(name in expected[1]).lower()
+                       for name in ("front", "world", "studio", "flow"))
 
 
 def test_browser_lane_installs_locked_python_playwright():
