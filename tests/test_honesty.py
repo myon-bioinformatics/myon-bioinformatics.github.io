@@ -130,6 +130,11 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
                            'labeled': [{'repo': 'Aoi', 'title': TRICKY, 'url': 'https://example.test/1',
                                         'labels': ['bug', 'a: "b", [c]']}]}]}
     drawn = write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert '各リポジトリで取得できた直近最大 20 件' in drawn
+    assert 'ワークフロー・イベントを限定しない' in drawn
+    assert '分子は結論が failure の実行だけ' in drawn
+    assert '実行中・取消なども分母に入り' in drawn
+    assert 'この値は成功率ではありません' in drawn
     known, metrics = parts(drawn, 'stats')[-2:]
     assert known['items'] == [['未解決 Issue', 2, '件'], ['うち bug / limitation', 1, '件']]
     assert '| `Aoi` | 2 | 1 |' in drawn
@@ -159,9 +164,45 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert '<b class="ui-stat-value">1</b><span class="ui-stat-label">直近 CI の失敗</span><span class="ui-stat-hint">/ 4 回</span>' in page
     assert '<a class="ui-list-row" href="https://example.test/1"><span>' + html.escape(TRICKY, quote=False).replace('`z`', '<code>z</code>') + '</span><small>Aoi · bug</small></a>' in page
     shown = rich.render_terminal(whole, color=False)
+    assert 'この値は成功率ではありません' in page and 'この値は成功率ではありません' in shown
     assert re.search(r'^直近 CI の失敗 +1  \(/ 4 回\)$', shown, re.M) and '1 / 17' in shown and 'blocks[' not in shown
     assert TRICKY.replace('`z`', 'z') + ' — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 測った結果を入れる前の画面' in shown
 
+
+
+def test_ci_sample_counts_failure_only_even_when_not_all_runs_succeed(monkeypatch):
+    from scripts import repos_catalog
+
+    monkeypatch.setattr(repos_catalog, 'fetch_all_repos', lambda owner: [
+        {'name': 'sample'}, {'name': 'unobserved'},
+        {'name': 'archived', 'archived': True}, {'name': 'fork', 'fork': True},
+    ])
+    monkeypatch.setattr(repos_catalog, '_search', lambda query: [])
+    calls = []
+
+    def optional(path):
+        calls.append(path)
+        if path == 'repos/example/sample/actions/runs?per_page=20':
+            return {'workflow_runs': [
+                {'conclusion': None, 'event': 'pull_request'},
+                {'conclusion': 'success', 'event': 'push'},
+                {'conclusion': 'failure', 'event': 'schedule'},
+                {'conclusion': 'cancelled', 'event': 'workflow_dispatch'},
+            ]}
+        return None
+
+    monkeypatch.setattr(repos_catalog, '_optional', optional)
+    observation = repos_catalog.build_honesty('example')
+    rows = {row['name']: row for row in observation['repos']}
+    assert rows['sample']['ci'] == {'sampled': 4, 'failed': 1, 'latest': None, 'observed': True}
+    assert rows['unobserved']['ci']['observed'] is False
+    assert rows['archived']['ci']['observed'] is False and 'fork' not in rows
+    assert [path for path in calls if '/actions/runs?' in path] == [
+        'repos/example/sample/actions/runs?per_page=20', 'repos/example/unobserved/actions/runs?per_page=20']
+    assert (observation['totals']['ciFailed'], observation['totals']['ciSampled']) == (1, 4)
+    text = write(honesty.measure({'index.html': GOOD.encode()}), [], [], {'all': 0, 'manuscript': 0}, observed=observation)
+    assert ['直近 CI の失敗', 1, '/ 4 回'] in parts(text, 'stats')[-1]['items']
+    assert 'この値は成功率ではありません' in text
 
 
 def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
