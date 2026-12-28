@@ -3163,7 +3163,7 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_SCREEN_BYTES = 192_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
+DEFERRED_SCREEN_BYTES = 48_000    # 🧺 #853: 単位・動き・テトリス盤面・分子などのビューも、開いたときに取る
 
 
 def view_markup(site: Path, name: str) -> str | None:
@@ -3233,7 +3233,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         # 🎼 listen-compose stays too: a deferred view scrolls to the top while it loads, and #song-key leaves the 320 px viewport.
         asked['deferred'] = {psw_views.view_name(view['source'], SHELL_PAGE): f"views/{psw_views.view_name(view['source'], SHELL_PAGE)}.html"
                              for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
-                             and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
+                             and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose', 'maps')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
                   for address, markup in psw_views.view_files(views, **asked).items()}
     screen = _psw_components.component_parts('views', views, **asked)
@@ -3466,7 +3466,9 @@ CHAT_PAGE_FILE = 'assets/site-chat.js'
 SITE_CONTROLS_FILE = 'assets/site-controls.js'
 SITE_DOOR_FILE = 'assets/site-door.js'
 SITE_FACE_FILE = 'assets/site-face.js'
+SITE_CHROME_CSS_FILE = 'assets/site-chrome.css'
 _SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.S)
+_STYLE = re.compile(r'<style>(.*?)</style>', re.S)
 
 
 def _module_scripts(page: str):
@@ -3572,6 +3574,29 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
         SITE_DOOR_FILE: door.encode('utf-8'),
         SITE_FACE_FILE: face.encode('utf-8'),
     }
+
+
+def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
+    """Move the contiguous run of byte-identical head <style> blocks into one shared stylesheet."""
+    front_head_end = front.index('</head>')
+    tools_head_end = tools.index('</head>')
+    front_head = front[:front_head_end]
+    tools_head = tools[:tools_head_end]
+    front_blocks = [m.group(1) for m in _STYLE.finditer(front_head)]
+    tools_blocks = [m.group(1) for m in _STYLE.finditer(tools_head)]
+    tools_set = set(tools_blocks)
+    shared = [css for css in front_blocks if css in tools_set]
+    if not shared:
+        raise ValueError('expected at least one shared head style block')
+    for css in shared:
+        if front_blocks.count(css) != 1 or tools_blocks.count(css) != 1:
+            raise ValueError('each shared head style block must be unique in both pages')
+    span = ''.join(f'<style>{css}</style>' for css in shared)
+    if front_head.count(span) != 1 or tools_head.count(span) != 1:
+        raise ValueError('shared head style blocks must appear as one contiguous run in both pages')
+    front_new = front_head.replace(span, f'<link rel="stylesheet" href="./{SITE_CHROME_CSS_FILE}">', 1) + front[front_head_end:]
+    tools_new = tools_head.replace(span, f'<link rel="stylesheet" href="../{SITE_CHROME_CSS_FILE}">', 1) + tools[tools_head_end:]
+    return front_new, tools_new, {SITE_CHROME_CSS_FILE: '\n'.join(shared).encode('utf-8')}
 
 # ♿ #866: 英語の / に残る日本語の aria-label と、日本語の /tools/ に残る英語の aria-label を、そのページの言語にそろえる。
 _FRONT_LABEL_EN = {
@@ -3974,8 +3999,10 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
                 xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')]}) + b'\n'
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
     front, tools, shared = share_site_scripts(payload['index.html'].decode('utf-8'), shell.decode('utf-8'))
+    front, tools, shared_css = share_site_styles(front, tools)
     payload['index.html'] = front.encode('utf-8')
     payload.update(shared)
+    payload.update(shared_css)
     shell = tools.encode('utf-8')
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():

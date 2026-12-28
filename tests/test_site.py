@@ -106,6 +106,35 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
                 PAGES.share_site_scripts(front.replace(tag, changed), tools)
 
 
+def test_shared_site_styles_preserve_the_exact_inline_css():
+    css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
+    assert len(css.encode('utf-8')) > 25_000
+    for marker in ('.ui-visually-hidden', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
+        assert marker in css, marker
+    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
+        page = (SITE / name).read_text(encoding='utf-8')
+        head = page[:page.index('</head>')]
+        link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
+        assert head.count(link) == 1 and page.count(link) == 1
+        assert '.ui-visually-hidden' not in head
+        assert '.ui-skip-content:not(:focus)' not in head
+
+    # Verify fail-closed behavior on missing, non-contiguous, or repeated style blocks.
+    a, b = '<style>.a{color:red}</style>', '<style>.b{color:blue}</style>'
+    doc_f = f'<html><head><style>.only-f{{margin:0}}</style>{a}{b}</head><body></body></html>'
+    doc_t = f'<html><head><style>.only-t{{padding:0}}</style>{a}{b}</head><body></body></html>'
+    out_f, out_t, assets = PAGES.share_site_styles(doc_f, doc_t)
+    assert assets[PAGES.SITE_CHROME_CSS_FILE] == b'.a{color:red}\n.b{color:blue}'
+    assert '<link rel="stylesheet" href="./assets/site-chrome.css">' in out_f
+    assert '<link rel="stylesheet" href="../assets/site-chrome.css">' in out_t
+    with pytest.raises(ValueError, match='shared head style block'):
+        PAGES.share_site_styles('<html><head><style>.x{}</style></head></html>', doc_t)
+    with pytest.raises(ValueError, match='contiguous'):
+        PAGES.share_site_styles(f'<html><head>{a}<style>.mid{{}}</style>{b}</head></html>', doc_t)
+    with pytest.raises(ValueError, match='unique'):
+        PAGES.share_site_styles(f'<html><head>{a}{a}{b}</head></html>', doc_t)
+
+
 def test_every_button_this_site_writes_says_its_type():
     # 🔘 type="button" outside a form, type="submit" for a form's send; PySaiyanWeBoo's buttons are checked in PySaiyanWeBoo.
     untyped = re.compile(r'<button(?![^>]*\btype=)[^>]*>')
