@@ -3642,25 +3642,22 @@ def share_once_helper(page: str, ui_js: str) -> str:
     return ''.join(parts)
 
 
+
+def _chrome_catalogue(chrome: str) -> dict:
+    """CHROME_TEXT from the shared chrome script, or an empty catalogue."""
+    if 'CHROME_TEXT=' not in chrome:
+        return {}
+    brace, end = _chrome_text_span(chrome)
+    data = json.loads(chrome[brace:end])
+    return data if isinstance(data, dict) else {}
+
+
 def restore_label_single_language(page: str, chrome: str) -> str:
     """♿ #866: /tools/ の「保存した JSON から戻す」は JSON がラテン文字なので、日本語だけの「保存した記録から戻す」にする.
 
     ``data-t="save-load"`` は 🌐 のときに語彙の文へ戻すので、``data-labels`` を付けてそちらを使わせる.
     """
-    row = None
-    start = chrome.find('CHROME_TEXT=')
-    if start >= 0:
-        brace = chrome.find('{', start)
-        depth = 0
-        for index in range(brace, len(chrome)):
-            if chrome[index] == '{':
-                depth += 1
-            elif chrome[index] == '}':
-                depth -= 1
-                if depth == 0:
-                    data = json.loads(chrome[brace:index + 1])
-                    row = data.get('save-load')
-                    break
+    row = _chrome_catalogue(chrome).get('save-load')
     langs = ['ja', 'en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw']
     words = {'ja': '保存した記録から戻す'}
     if isinstance(row, list):
@@ -3707,25 +3704,10 @@ def _set_attr(tag: str, name: str, value: str) -> str:
 
 
 def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
-    """♿ #866: 同じ aria-label が並ぶ操作に、そのシートやページ送りの名前を足す.
+    """♿ #866: 同じ aria-label が並ぶ操作に、そのシートやページ送りの名前を ``aria-description`` で足す.
 
-    ``data-labels`` も同じ文脈を持つ。``data-t`` だけの要素は、🌐 が語彙で上書きするので ``data-labels`` を足す.
+    ``aria-label`` と ``title`` は変えない。
     """
-    catalogue = {}
-    start = chrome.find('CHROME_TEXT=')
-    if start >= 0:
-        brace = chrome.find('{', start)
-        depth = 0
-        for index in range(brace, len(chrome)):
-            if chrome[index] == '{':
-                depth += 1
-            elif chrome[index] == '}':
-                depth -= 1
-                if depth == 0:
-                    catalogue = json.loads(chrome[brace:index + 1])
-                    break
-    langs = ['ja', 'en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw']
-
     protected = []
     def hide(match: re.Match) -> str:
         protected.append(match.group(0))
@@ -3740,7 +3722,6 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
         attrs = _attrs(tag)
         if 'aria-label' in attrs:
             labels.append(attrs['aria-label'])
-    from collections import Counter
     audit_duplicates = {
         '最初', 'ステップ', '最後', '前へ', '次へ', 'Close', '閉じる', 'Favorite', 'お気に入り', 'About', '自己紹介',
         'ステップ 1', 'ステップ 2', 'ステップ 3', 'ステップ 4', 'ステップ 5', 'ステップ 6',
@@ -3769,8 +3750,6 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
             continue
         attrs = _attrs(tag)
         # sheet titles carry both languages
-        if any(frame.get('title') == '1' for frame in stack) and 'data-texts' not in attrs and name not in {'span'}:
-            pass
         if 'data-texts' in attrs and any(frame.get('title') == '1' for frame in stack):
             try:
                 words = json.loads(attrs['data-texts'])

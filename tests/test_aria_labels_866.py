@@ -17,10 +17,10 @@ def test_built_pages_align_aria_label_language():
     japanese = [label for label in re.findall(r'aria-label="([^"]*)"', front)
                 if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', label)]
     assert japanese == []
-    assert 'aria-label="Close' in front
+    assert 'aria-label="Close"' in front
     for english in ('About', 'send', 'done', 'Views', '💬 message'):
         assert f'aria-label="{english}"' not in tools, english
-    assert 'aria-label="自己紹介' in tools
+    assert 'aria-label="自己紹介"' in tools
     assert 'aria-label="送る"' in tools
 
 
@@ -102,5 +102,6 @@ def test_tools_restore_label_is_japanese_and_duplicate_once_is_shared():
     assert 'far.innerHTML=text' not in tools
     assert 'far.content.replaceChildren' in tools
     assert 'aria-label="Close"' in front
-    assert front.count('aria-description=') >= 2
+    assert 'aria-label="Close" title="Close" data-t="close" aria-description="Chat"' in front
+    assert 'aria-label="About" aria-description="open"' in front
     assert 'parsed.head.childNodes' in tools
