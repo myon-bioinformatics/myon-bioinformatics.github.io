@@ -363,7 +363,7 @@ LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,
               ".listen-parts{display:inline-flex;gap:4px;align-items:center}[data-track-notes]{display:contents}"
               "[data-track-notes]:empty::before{content:attr(data-empty);opacity:.7}"
               ".listen-note{margin:0;padding:4px 8px;border:1px solid var(--ui-border);border-radius:8px;background:transparent;color:inherit;font:inherit;line-height:1.2;cursor:pointer}"
-              ".listen-note[aria-pressed=true]{outline:2px solid var(--ui-accent);outline-offset:1px}.listen-note sup{font-size:.7em}"
+              ".listen-note[aria-pressed=true]{outline:2px solid var(--ui-accent);outline-offset:1px}"
               "[data-song-track][data-current]{box-shadow:inset 0 0 0 1px var(--studio-track-color,var(--ui-accent))}"
               "[data-track-parts] [data-part-name]{inline-size:6rem}[data-track-parts] .ui-button{padding-inline:8px}"
               "#song-bpm{min-inline-size:96px}"   # 🥁 three digits beside the spinner and the presets' arrow (#620)
