@@ -2284,6 +2284,33 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 expect(cards.first).to_be_in_viewport()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 graph.locator("> summary").click()
+                for name, count, final_ja, final_en in (
+                    ("astar", 10, "最短経路：S → B → G · 距離 4.0", "Shortest path: S → B → G · distance 4.0"),
+                    ("forest", 6, "最小全域森の合計重み：4.0 · 成分数 2",
+                     "Minimum spanning forest weight: 4.0 · components 2"),
+                ):
+                    replay = root.locator(f"#pyramid-{name}-replay")
+                    assert not replay.evaluate("el=>el.open")
+                    replay.locator("> summary").click()
+                    frames = replay.locator(".markdown-card")
+                    expect(frames).to_have_count(count)
+                    expect(replay.locator(".markdown-cards")).to_have_css("overflow-x", "auto")
+                    frames.first.scroll_into_view_if_needed()
+                    expect(frames.first).to_contain_text("初期状態")
+                    frames.last.scroll_into_view_if_needed()
+                    expect(frames.last).to_be_in_viewport()
+                    receipt = replay.locator("[data-onto-trace]").text_content()
+                    expect(replay).to_contain_text(final_ja)
+                    # Existing PSWB language switch in the shared settings, not a new control.
+                    lang = page.locator(".ui-chrome select[data-lang]")
+                    lang.evaluate("s=>{s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+                    expect(replay).to_contain_text(final_en)
+                    expect(frames.first).to_contain_text("Initial state")
+                    lang.evaluate("s=>{s.value='ja';s.dispatchEvent(new Event('change',{bubbles:true}))}")
+                    expect(replay).to_contain_text(final_ja)
+                    assert replay.locator("[data-onto-trace]").text_content() == receipt
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                    replay.locator("> summary").click()
                 math = root.locator("#pyramid-math-replay")
                 assert not math.evaluate("el=>el.open")
                 math.locator("> summary").click()

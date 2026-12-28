@@ -9,6 +9,7 @@ duplicated here.
 import dataclasses
 import html
 import json
+import math
 import runpy
 from pathlib import Path
 
@@ -61,9 +62,8 @@ def _panel(ui, app, make, regions=("head", "stage", "controls")):
     return psw_page.add_part(page, {"js": rich.document_design_js(design, panel_id)})
 
 
-def graph_replay(manuscript, words):
-    """Place ONTO's actual event trace in existing Markdown cards and DRAW graphs."""
-    import markdown
+def _replay_graph(manuscript):
+    """One manuscript graph is the input to every existing ONTO replay."""
     from scripts.cli_support import onto_graph, rich_markdown as rich
 
     case = rich.app_data(manuscript, "pyramid-sort-wave")["graph_replay"]
@@ -76,7 +76,46 @@ def graph_replay(manuscript, words):
         edge = (row["source"], row["relation"], row["target"])
         graph.link(*edge)
         weights[edge] = row["weight"]
-    trace = algorithms.dijkstra_trace(graph, case["start"], weights=weights)
+    return case, algorithms, graph, weights
+
+
+def _replay_word(words, name, *, prefix="", **slots):
+    """PSWB's existing locale-switch contract, only escaped manuscript words."""
+    texts = {lang: prefix + words[name + suffix].format(**slots)
+             for lang, suffix in (("ja", ""), ("en", "_en"))}
+    encoded = html.escape(json.dumps(texts, ensure_ascii=False), quote=True)
+    return f'<span data-texts="{encoded}">{html.escape(texts["ja"])}</span>'
+
+
+def _trace_receipt(trace):
+    return json.dumps(trace, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+
+
+def _localized_replay_section(identifier, algorithm, words, cards, trace, result):
+    """Use the ordinary Markdown card strip with only the generated locale spans trusted."""
+    import markdown
+    from scripts.cli_support import rich_markdown as rich
+
+    source = ":::cards " + algorithm + "\n" + "\n---\n".join(cards) + "\n:::"
+    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}, raw_html=True))
+    return (f'<details id="pyramid-{identifier}-replay"><summary>{_replay_word(words, identifier + "_open")}</summary>'
+            f'<p>{_replay_word(words, identifier + "_help")}</p><style>{rich.notation_css(fragment, markdown)}</style>'
+            f'{fragment}<p><strong>{result}</strong></p>'
+            f'<script type="application/json" data-onto-trace="{identifier}">{_trace_receipt(trace)}</script></details>')
+
+
+def graph_replay(manuscript, words, algorithm="dijkstra"):
+    """Place ONTO's Dijkstra or A* event trace in the same Markdown and DRAW cards."""
+    import markdown
+    from scripts.cli_support import rich_markdown as rich
+
+    case, algorithms, graph, weights = _replay_graph(manuscript)
+    if algorithm not in ("dijkstra", "astar"):
+        raise ValueError("unknown weighted graph replay")
+    astar = algorithm == "astar"
+    trace = (algorithms.a_star_trace(graph, case["start"], case["goal"], weights=weights,
+                                      heuristic=case["heuristic"]) if astar else
+             algorithms.dijkstra_trace(graph, case["start"], weights=weights))
     # Each card displays the recorded state; it does not calculate a shortest path.
     distances = dict.fromkeys(trace["nodes"])
     distances[trace["start"]] = 0
@@ -85,11 +124,14 @@ def graph_replay(manuscript, words):
     arcs = [(e["source"], e["target"]) for e in trace["edges"]]
     cards = []
 
-    def card(label, active=None):
+    def card(label, active=None, event=None):
+        node_labels = ({n: f"{n}: g={distances[n] if distances[n] is not None else '—'} · h={trace['heuristic'][n]:g}"
+                        for n in trace["nodes"]} if astar else
+                       {n: f"{n}: {distances[n] if distances[n] is not None else words['graph_unknown']}"
+                        for n in trace["nodes"]})
         args = {
             "nodes": trace["nodes"], "edges": [list(edge) for edge in arcs], "directed": True,
-            "node_labels": {n: f"{n}: {distances[n] if distances[n] is not None else words['graph_unknown']}"
-                            for n in trace["nodes"]},
+            "node_labels": node_labels,
             "node_colors": ["#26834A" if n in settled else "#A0A0A0" for n in trace["nodes"]],
             "edge_labels": [str(e["weight"]) for e in trace["edges"]],
             "edge_colors": ["#B45309" if edge == active else "#667784" for edge in arcs],
@@ -97,33 +139,56 @@ def graph_replay(manuscript, words):
             "margin": {"l": 54, "r": 54, "t": 48, "b": 36},
         }
         predecessor = " · ".join(f"{n}: {p}" for n, p in parents.items() if p is not None)
-        cards.append(f"**{len(cards)}. {label}**\n\n" + rich.toon_fence("graph", args)
-                     + (f"\n\n{words['graph_parent']}：{predecessor}" if predecessor else ""))
+        heading = (_replay_word(words, label, prefix=f"{len(cards)}. ", **(event or {}))
+                   if astar else f"{len(cards)}. {label}")
+        parent_line = (_replay_word(words, "astar_parent", predecessor=predecessor) if astar
+                       else f"{words['graph_parent']}：{predecessor}") if predecessor else ""
+        cards.append(f"**{heading}**\n\n" + rich.toon_fence("graph", args)
+                     + (f"\n\n{parent_line}" if parent_line else ""))
 
-    card(words["graph_initial"])
+    card("astar_initial" if astar else words["graph_initial"])
     for event in trace["events"]:
         kind = event["kind"]
         active = None
         if kind == "settle":
             settled.add(event["node"])
-            label = words["graph_settle"].format(**event)
+            label = "astar_settle" if astar else words["graph_settle"].format(**event)
         elif kind == "stale":
-            label = words["graph_stale"].format(**event)
+            label = "astar_stale" if astar else words["graph_stale"].format(**event)
         elif kind == "relax":
             active = event["source"], event["target"]
             if event["improved"]:
                 distances[active[1]], parents[active[1]] = event["candidate"], active[0]
-            label = words["graph_relax_yes" if event["improved"] else "graph_relax_no"].format(**event)
+            name = ("astar" if astar else "graph") + ("_relax_yes" if event["improved"] else "_relax_no")
+            label = name if astar else words[name].format(**event)
         else:
             raise ValueError(f"unknown ONTO trace event {kind!r}")
-        card(label, active)
+        card(label, active, event)
+    if astar:
+        goal = trace["goal"]
+        path = None
+        if goal in settled:
+            if trace["events"][-1]["kind"] != "settle" or trace["events"][-1]["node"] != goal:
+                raise ValueError("A* trace does not end at the settled goal")
+            path = [goal]
+            while path[-1] != trace["start"]:
+                parent = parents[path[-1]]
+                if parent is None or parent in path:
+                    raise ValueError("A* trace has no complete predecessor chain")
+                path.append(parent)
+            path.reverse()
+        if {"path": path, "distance": distances[goal]} != trace["result"]:
+            raise ValueError("displayed A* trace does not reconstruct the provider result")
+        result = (_replay_word(words, "astar_result", path=" → ".join(path), cost=distances[goal])
+                  if path else _replay_word(words, "astar_unreachable", goal=goal))
+        return _localized_replay_section("astar", "A*", words, cards, trace, result)
     if {"distance": distances, "predecessor": parents} != trace["result"]:
         raise ValueError("displayed ONTO trace does not reconstruct the provider result")
     source = ":::cards " + words["graph_open"] + "\n" + "\n---\n".join(cards) + "\n:::"
     fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
     cost = distances[case["goal"]]
     result = words["graph_result"].format(goal=case["goal"], cost=words["graph_unknown"] if cost is None else cost)
-    receipt = json.dumps(trace, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    receipt = _trace_receipt(trace)
     return (f'<details id="pyramid-graph-replay"><summary>{html.escape(words["graph_open"])}</summary>'
             f'<p>{html.escape(words["graph_help"])}</p><style>{rich.notation_css(fragment, markdown)}</style>'
             f'{fragment}<p><strong>{html.escape(result)}</strong></p>'
@@ -138,15 +203,9 @@ def search_replay(manuscript, words, algorithm):
 
     ``algorithm`` is "bfs" or "dfs". Each card shows the recorded state after one event; it does not search."""
     import markdown
-    from scripts.cli_support import onto_graph, rich_markdown as rich
+    from scripts.cli_support import rich_markdown as rich
 
-    case = rich.app_data(manuscript, "pyramid-sort-wave")["graph_replay"]
-    Graph, algorithms = onto_graph()
-    graph = Graph()
-    for node in case["nodes"]:
-        graph.add(node, "Concept")
-    for row in case["edges"]:
-        graph.link(row["source"], row["relation"], row["target"])
+    case, algorithms, graph, _ = _replay_graph(manuscript)
     trace = getattr(algorithms, "breadth_first_trace" if algorithm == "bfs" else "depth_first_trace")(graph, case["start"])
     nodes = trace["nodes"]
     arcs = [(e["source"], e["target"]) for e in trace["edges"]]
@@ -198,12 +257,59 @@ def search_replay(manuscript, words, algorithm):
         raise ValueError("displayed ONTO trace differs from the provider's search order")
     source = ":::cards " + words[f"{algorithm}_open"] + "\n" + "\n---\n".join(cards) + "\n:::"
     fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
-    receipt = json.dumps(trace, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    receipt = _trace_receipt(trace)
     result = words["search_result"].format(order=" → ".join(order))
     return (f'<details id="pyramid-{algorithm}-replay"><summary>{html.escape(words[f"{algorithm}_open"])}</summary>'
             f'<p>{html.escape(words[f"{algorithm}_help"])}</p><style>{rich.notation_css(fragment, markdown)}</style>'
             f'{fragment}<p><strong>{html.escape(result)}</strong></p>'
             f'<script type="application/json" data-onto-trace="{algorithm}">{receipt}</script></details>')
+
+
+def forest_replay(manuscript, words):
+    """Show actual Kruskal decisions; no local connectivity or spanning-tree solver."""
+    from scripts.cli_support import rich_markdown as rich
+
+    _, algorithms, graph, weights = _replay_graph(manuscript)
+    trace = algorithms.minimum_spanning_forest_trace(graph, weights=weights)
+    nodes = trace["nodes"]
+    arcs = [(e["source"], e["target"]) for e in trace["edges"]]
+    accepted, cards = [], []
+    components = len(nodes)
+
+    def card(name, event=None):
+        active = (event["source"], event["target"]) if event is not None else None
+        included = {(s, t) for s, t, _ in accepted}
+        members = {n for s, t in included for n in (s, t)}
+        args = {
+            "nodes": nodes, "edges": [list(edge) for edge in arcs], "directed": False,
+            "node_colors": ["#26834A" if n in members else "#A0A0A0" for n in nodes],
+            "edge_labels": [str(e["weight"]) for e in trace["edges"]],
+            "edge_colors": ["#B45309" if edge == active else "#26834A" if edge in included else "#667784"
+                            for edge in arcs],
+            "width": 480, "height": 360, "font_size": 18,
+            "margin": {"l": 54, "r": 54, "t": 48, "b": 36},
+        }
+        heading = _replay_word(words, name, prefix=f"{len(cards)}. ", **(event or {}))
+        total = _replay_word(words, "forest_state", weight=math.fsum(w for _, _, w in accepted),
+                             components=components)
+        cards.append(f"**{heading}**\n\n" + rich.toon_fence("graph", args) + f"\n\n{total}")
+
+    card("forest_initial")
+    for event in trace["events"]:
+        kind = event["kind"]
+        if kind == "accept":
+            accepted.append((event["source"], event["target"], event["weight"]))
+        elif kind != "skip":
+            raise ValueError(f"unknown ONTO forest event {kind!r}")
+        components = event["components"]
+        if components != len(nodes) - len(accepted):
+            raise ValueError("displayed forest decision has inconsistent component count")
+        card("forest_" + kind, event)
+    result = {"edges": accepted, "weight": math.fsum(w for _, _, w in accepted), "components": components}
+    if result != trace["result"]:
+        raise ValueError("displayed forest trace does not reconstruct the provider result")
+    return _localized_replay_section("forest", "Kruskal", words, cards, trace,
+                                     _replay_word(words, "forest_result", **result))
 
 
 def pyramid_panel(ui):
@@ -255,7 +361,8 @@ def pyramid_panel(ui):
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
         from scripts.math_replay import algorithm_replay
         return (graph_replay(manuscript, words) + search_replay(manuscript, words, "bfs")
-                + search_replay(manuscript, words, "dfs") + algorithm_replay(words) + demo.replace(stage, controls + stage, 1))
+                + search_replay(manuscript, words, "dfs") + graph_replay(manuscript, words, "astar")
+                + forest_replay(manuscript, words) + algorithm_replay(words) + demo.replace(stage, controls + stage, 1))
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 

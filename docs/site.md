@@ -14793,6 +14793,23 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  astar_open: 🕸️ A* 探索
+  astar_help: "g は始点からの距離、h はゴールへの見積り、優先度は g+h です。緑は確定、橙の辺は調べた辺、— は未到達。見積りは ONTO が全辺について検証し、ゴール確定で終了します。横に送って処理順を追えます。"
+  astar_initial: 初期状態
+  astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
+  astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
+  astar_relax_yes: "{source} → {target} の距離を {candidate} に更新"
+  astar_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
+  astar_parent: "先行ノード：{predecessor}"
+  astar_result: "最短経路：{path} · 距離 {cost}"
+  astar_unreachable: "終点 {goal} に到達できません"
+  forest_open: 🕸️ 最小全域森（Kruskal）
+  forest_help: "無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑の辺は採用済み、橙は今回調べる辺。孤立節点も成分数に含みます。横に送って全判断を追えます。"
+  forest_initial: 初期状態
+  forest_accept: "{source} — {target}（重み {weight}）を採用"
+  forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
+  forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
+  forest_result: "最小全域森の合計重み：{weight} · 成分数 {components}"
   bfs_open: 🕸️ 幅優先探索（BFS）
   bfs_help: 始点から近い節点を先に訪れる探索です。緑の節点は訪問済み、青の節点はキューで待つ節点、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
   dfs_open: 🕸️ 深さ優先探索（DFS）
@@ -14832,9 +14849,33 @@ words:
   math_reject: 棄却
   math_after: 試行後の状態
   math_physical_link: 🪄 同じ原記録の物理量を見る
+en:
+  astar_open: 🕸️ A* search
+  astar_help: "g is the distance from the start, h is the estimate to the goal, and priority is g+h. Green nodes are settled, the orange edge is being examined, and — is unreached. ONTO validates the heuristic on all edges and stops at the settled goal. Swipe to follow the actual steps."
+  astar_initial: Initial state
+  astar_settle: "Settle {node} (g={cost}, g+h={priority})"
+  astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
+  astar_relax_yes: "Update distance {source} → {target} to {candidate}"
+  astar_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  astar_parent: "Predecessors: {predecessor}"
+  astar_result: "Shortest path: {path} · distance {cost}"
+  astar_unreachable: "Goal {goal} is unreachable"
+  forest_open: 🕸️ Minimum spanning forest (Kruskal)
+  forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green edges are accepted, orange is the edge being examined. The component count includes isolated vertices. Swipe to follow every actual decision."
+  forest_initial: Initial state
+  forest_accept: "Accept {source} — {target} (weight {weight})"
+  forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
+  forest_state: "Accepted weight: {weight} · components {components}"
+  forest_result: "Minimum spanning forest weight: {weight} · components {components}"
 graph_replay:
   start: S
   goal: G
+  heuristic:
+    S: 2
+    A: 1
+    B: 2
+    G: 0
+    Z: 0
   nodes[5]: S,A,B,G,Z
   edges[6]{source,relation,target,weight}:
     S,heavy,A,9
@@ -14845,7 +14886,7 @@ graph_replay:
     A,link,G,2
 ```
 
-グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra が実際に記録した確定・緩和・古いキュー項目を、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
+グラフ探索を開くと、[ONTO](https://github.com/myon-bioinformatics/ONTO) の Dijkstra・BFS・DFS・A*・Kruskal が実際に記録した確定・緩和・訪問・辺の採否などを、[DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の図で追えます。重みの異なる平行辺は最小のコストに投影します。同値の候補では先に選んだ先行ノードを保持し、孤立節点は未到達のままです。A* は同じグラフと検証済みの見積りでゴールまでの処理を、Kruskal は同じ辺の無向投影で閉路を避ける判断を表示し、最小全域森の成分数に孤立節点を含めます。グラフは手動の横送りで比較し、ソートの自動再生とは分けています。
 
 アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
 
