@@ -14,7 +14,8 @@ const root = document.getElementById("stick-studio-panel");
 const cfg = JSON.parse(document.getElementById("stick-studio-config").textContent);
 const $ = id => root.querySelector("#stick-studio-" + id);
 const controls = [...root.querySelectorAll("[data-stick-control]")];
-let state = cfg.initial, result = cfg.result, room, busy = false;
+let state = cfg.initial, result = cfg.result, room, busy = false, generation = 0;
+let settledStatus = $("status").textContent;
 const val = (v,n=1) => v === null ? cfg.words.unknown : Number(v).toFixed(n);
 const role = id => state.actors.find(a => a.id === id)?.role ?? cfg.words.unknown;
 const draw = got => {
@@ -44,22 +45,47 @@ const draw = got => {
   root.dataset.step = String(state.step);
   root.dataset.selected = state.selected;
 };
+const enableControls = () => {
+  controls.forEach(c => c.disabled = false); $("focus").disabled = !result.attention.can_turn;
+};
+const restoreControls = () => {
+  $("role").value = state.selected; $("step").value = String(state.step);
+  $("status").textContent = settledStatus;
+  busy = false; enableControls();
+};
+const leave = () => {
+  if (!room) return;
+  generation++;
+  room.close(); room = undefined;
+  restoreControls();
+};
+for (const event of ["ui-chrome-view", "ui-view-loading"]) {
+  document.addEventListener(event, ev => {
+    if (ev.detail?.name && ev.detail.name !== "stick-studio") leave();
+  });
+}
+addEventListener("pagehide", leave);
 async function act(action, reset = false) {
   if (busy) return;
+  const version = ++generation;
   busy = true; controls.forEach(c => c.disabled = true);
   try {
     $("status").textContent = cfg.words.booting;
     room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module:"makimono_pyodide"});
-    if (!room.ready) await room.boot();
-    const got = JSON.parse(await room.call("invoke_json", ["stick_layout","render_experience",
+    const currentRoom = room;
+    if (!currentRoom.ready) await currentRoom.boot();
+    if (version !== generation) return;
+    const got = JSON.parse(await currentRoom.call("invoke_json", ["stick_layout","render_experience",
       JSON.stringify({args: [reset ? cfg.initial : state, action]})]));
+    if (version !== generation) return;
     draw(got);
-    $("status").textContent = cfg.words.ready;
+    settledStatus = $("status").textContent = cfg.words.ready;
   } catch(error) {
+    if (version !== generation) return;
     $("role").value = state.selected; $("step").value = String(state.step);
-    $("status").textContent = cfg.words.failed;
+    settledStatus = $("status").textContent = cfg.words.failed;
   } finally {
-    busy = false; controls.forEach(c => c.disabled = false); $("focus").disabled = !result.attention.can_turn;
+    if (version === generation) { busy = false; enableControls(); }
   }
 }
 $("role").addEventListener("change", () => act({kind:"select",id:$("role").value}));

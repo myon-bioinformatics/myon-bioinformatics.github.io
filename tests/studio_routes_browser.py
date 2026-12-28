@@ -4805,3 +4805,70 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         expect(pick("sound")).to_contain_text("56.9 dB")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
+def test_the_workshop_releases_stick_room(staged_chromium):
+    """Actual Worker lifecycle on exit during boot and after a successful action."""
+    import time
+    with staged_chromium.new_context(viewport={"width": 320, "height": 900}, color_scheme="dark") as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
+        studio = page.locator("#stick-studio-panel")
+        role = studio.locator("#stick-studio-role")
+        status = studio.locator("#stick-studio-status")
+        expected = studio.locator("#stick-studio-position")
+        expect(studio).to_be_visible()
+        initial = expected.inner_text()
+        def leave(worker):
+            closed = []
+            worker.on("close", lambda _: closed.append(True))
+            page.evaluate("location.hash='unit-studio'")
+            expect(studio).not_to_be_visible()
+            deadline = time.monotonic() + 20
+            while not closed and time.monotonic() < deadline:
+                page.wait_for_timeout(50)
+            assert closed and worker not in page.workers
+        def back(position, selected):
+            page.evaluate("location.hash='stick-studio'")
+            expect(studio).to_be_visible()
+            expect(expected).to_have_text(position)
+            expect(role).to_have_value(selected)
+            expect(role).to_be_enabled()
+        # A new room must boot before a model action can be committed.
+        with page.expect_event("worker", timeout=180000) as first:
+            role.select_option("performer")
+        expect(status).to_have_text("計算室を準備中")
+        expect(studio).to_have_attribute("data-selected","audience")
+        leave(first.value)
+        workers = list(page.workers)
+        back(initial,"audience")
+        assert page.workers == workers
+        assert status.inner_text() == ""
+        started = time.monotonic()
+        with page.expect_event("worker", timeout=180000) as second:
+            role.select_option("performer")
+        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        expect(studio).to_have_attribute("data-selected","performer")
+        cold = time.monotonic() - started
+        position = expected.inner_text()
+        started = time.monotonic()
+        studio.locator("#stick-studio-forward").click()
+        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        warm = time.monotonic() - started
+        assert expected.inner_text() != position
+        position = expected.inner_text()
+        leave(second.value)
+        workers = list(page.workers)
+        back(position,"performer")
+        assert page.workers == workers
+        started = time.monotonic()
+        with page.expect_event("worker", timeout=180000) as third:
+            role.select_option("audience")
+        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        expect(studio).to_have_attribute("data-selected","audience")
+        assert third.value != second.value
+        print(f"stick room first/cached-action/reopen seconds: {cold:.3f}/{warm:.3f}/{time.monotonic()-started:.3f}")
+        assert not errors, errors
