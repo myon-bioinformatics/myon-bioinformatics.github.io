@@ -4773,6 +4773,9 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
             return studio.locator("#stick-studio-" + name)
         expect(pick("sound")).to_contain_text("56.9 dB")
         assert pick("scene").evaluate("e => e.complete && e.naturalWidth > 0")
+        # The static DRAW SVG has transparent paper and dark label ink. Keep its
+        # white canvas readable independently of the surrounding chrome theme.
+        assert pick("scene").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
         def press(name):
             pick(name).click()
             expect(pick("status")).to_have_text("計算・図の更新完了", timeout=180000)
@@ -4790,6 +4793,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         press("focus")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
         expect(pick("scene")).to_be_visible()
+        assert pick("scene").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
         press("reset")
         expect(studio).to_have_attribute("data-step","0")
         expect(pick("sound")).to_contain_text("56.9 dB")

@@ -77,7 +77,7 @@ CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel .stick-controls>*{min-width:0;max-width:100%}
 #stick-studio-panel select{font:inherit;max-width:100%}
 #stick-studio-panel .ui-button{min-height:44px}
-#stick-studio-scene{display:block;width:100%;height:auto;max-width:760px;margin:auto}
+#stick-studio-scene{display:block;width:100%;height:auto;max-width:760px;margin:auto;background:white}
 #stick-studio-panel .stick-table{overflow-x:auto}
 #stick-studio-panel table{width:100%;border-collapse:collapse}
 #stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
