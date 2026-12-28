@@ -384,12 +384,17 @@ const fill = (page, content) => {
   for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
     for (const {name, value} of from.attributes) to.setAttribute(name, value);
   // Parse final markup in the CSP-protected document, not by adopting live nodes.
-  // 🧭 The section of a nav that was open stays open while its document is typed (the frame's own, or the build's at the first key).
-  const body = page.body.firstElementChild, section = [body, article].map(at => at.querySelector('.ui-nav-section[open]')).find(Boolean),
-    whole = [body, article].some(at => at.querySelector('.ui-nav-every')?.checked);
+  // 🧭 The section of a nav that was open stays open while its document is typed (the frame's own, or the build's at the first key);
+  // text typed into another section opens that one, so what was written is seen.
+  const body = page.body.firstElementChild, all = at => [...at.querySelectorAll('.ui-nav-section')];
+  const held = [body, article].find(at => all(at).length), was = held ? all(held) : [], read = was.map(at => at.textContent),
+    open = was.findIndex(at => at.open), whole = held?.querySelector('.ui-nav-every').checked;
   body.innerHTML = shown = content;
-  const same = section && [...body.querySelectorAll('.ui-nav-section')].find(at => at.name === section.name && at.dataset.uiNavAt === section.dataset.uiNavAt);
-  if (same) { same.open = true; body.querySelector('.ui-nav-every').checked = whole; }
+  const now = all(body);
+  if (now.length && now.length === was.length) {
+    const typed = now.findIndex((at, n) => at.textContent !== read[n]);
+    now[typed < 0 ? Math.max(open, 0) : typed].open = true; body.querySelector('.ui-nav-every').checked = whole;
+  }
 };
 frame.addEventListener('load', () => {
   if (!built || frame.contentDocument === built) return;

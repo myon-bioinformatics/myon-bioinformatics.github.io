@@ -3184,6 +3184,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     expect(live).to_be_visible(timeout=180000)                    # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
+    expect(frame.locator(".ui-nav-section[open] > summary")).to_have_text("📏決まり")   # 📖 the words typed at the end show: their section opened
     expect(page.locator("#rich-markdown-document")).to_be_hidden()
     for selector, count in counts.items():
         assert frame.locator(selector).count() == count, selector          # the build's drawings again, new math, a refused figure as its words
