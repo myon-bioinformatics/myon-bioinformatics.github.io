@@ -1028,6 +1028,7 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         page.goto(origin + "/tools/#better-than-word")
         heading = page.locator("#rich-markdown-document [id='ルビ']")
         heading.wait_for(state="attached")
+        heading.evaluate("e => { e.closest('details').open = true }")                            # 📖 the section it stands in: a closed one is not read
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
@@ -3562,6 +3563,9 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.locator("#rich-markdown-workspace > details > summary").click()
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
+        # 📖 every section, and the preview keeps it while typed. Pressed beside the open manuscript on purpose: scroll-driven
+        # figures in the closed sections once kept Chromium too busy here to take a click (PySaiyanWeBoo #828 stills them).
+        page.locator("#rich-markdown-document .ui-nav-every").check()
         handbook = rich.preset_documents()[rich.SOURCE]                                # 📗 every Markdown and Python source it shows is colored
         colored = len(re.findall(r"^(`{3,})(?:markdown|python)[ \t]*$", handbook, re.M))
         assert colored >= 3                                                           # ❓💡, a tool page, Python, and 🧰 the notations
@@ -3746,6 +3750,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         open_document(page, "docs/site.md#handbook")
         expect(box).to_have_value(original)
         page.evaluate("window.releaseRichImport()")
+        frame.locator(".ui-nav-every").check(timeout=60000)
         expect(frame.locator("h3", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
         expect(box).to_have_value(original)
         page.locator("#rich-markdown-file").set_input_files({
@@ -3813,6 +3818,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
         open_document(page, "docs/site.md#handbook")
         frame = page.frame_locator("#rich-markdown-live")
+        frame.locator(".ui-nav-every").check(timeout=60000)
         first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')
         second = frame.locator('.dw-read[aria-label="波長 (µm)を動かす"]')
         expect(first).to_be_visible(timeout=60000)

@@ -1277,8 +1277,8 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     assert linked & pages and linked & headings and linked <= pages | headings
     everywhere = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', whole)}
     assert everywhere <= pages | headings, everywhere - pages - headings
-    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky">.*?</nav>', whole, re.S)
-    assert len(re.findall(r'href="#', bar)) == 9 and whole.index(bar) < whole.index("<h2 ")
+    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', whole, re.S)
+    assert len(re.findall(r'href="#', bar)) == 15 == whole.count('<details class="ui-nav-section"') and whole.index(bar) < whole.index("<h2 ")
     # 🔎 the finder names every figure the catalogue shows but the two GIF ones, each row leading to that figure's own heading
     finder = whole[whole.index("図の種類</"):whole.index("Markdown の記法</h3>")]
     named = re.findall(r'<li[^>]*><a class="ui-list-row" href="#([^"]+)">.*?<span>([a-z-]+)</span>', finder)

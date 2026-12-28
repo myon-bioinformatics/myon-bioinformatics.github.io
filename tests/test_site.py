@@ -1377,7 +1377,9 @@ def preview(source):
 for path, source, expected in json.load(sys.stdin):
     assert preview(source) == expected, path
     # Editing surrounding prose must keep the original, still-valid blocks.
-    assert expected in preview(source + '\n\nExtra prose.\n'), path
+    # A document shown one section at a time (nav look: sections) takes the new prose into its last section, before that closes.
+    kept = expected.rstrip().removesuffix('</details></div>') if 'class="ui-nav-sections"' in expected else expected
+    assert kept in preview(source + '\n\nExtra prose.\n'), path
 shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60')
 assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
 import toon_format

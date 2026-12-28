@@ -328,7 +328,11 @@ const box = at('source'), article = at('document'), frame = at('live'), status =
 const say = text => { status.textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
-const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
+// A heading in a closed fold (📗 a section of the handbook) opens it first: native <details> of one name close the last one.
+const jump = target => {
+  for (let fold = target?.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
+  target?.scrollIntoView({behavior: 'instant', block: 'start'});
+};
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
   const id = link.getAttribute('href').slice(1);
   if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) return;   // 🧰 another page of this screen: its route opens it
@@ -380,7 +384,18 @@ const fill = (page, content) => {
   for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
     for (const {name, value} of from.attributes) to.setAttribute(name, value);
   // Parse final markup in the CSP-protected document, not by adopting live nodes.
-  page.body.firstElementChild.innerHTML = shown = content;
+  // 🧭 The section of a nav that was open stays open while its document is typed (the frame's own, or the build's at the first key);
+  // words typed into another section open that one, so what was written is seen. The build ships its drawings slimmer: they are not words.
+  const body = page.body.firstElementChild, all = at => [...at.querySelectorAll('.ui-nav-section')];
+  const words = at => { const copy = at.cloneNode(true); copy.querySelectorAll('style, svg').forEach(drawn => drawn.remove()); return copy.textContent; };
+  const held = [body, article].find(at => all(at).length), was = held ? all(held) : [], read = was.map(words),
+    open = was.findIndex(at => at.open), whole = held?.querySelector('.ui-nav-every').checked;
+  body.innerHTML = shown = content;
+  const now = all(body);
+  if (now.length && now.length === was.length) {
+    const typed = now.findIndex((at, n) => words(at) !== read[n]);
+    now[typed < 0 ? Math.max(open, 0) : typed].open = true; body.querySelector('.ui-nav-every').checked = whole;
+  }
 };
 frame.addEventListener('load', () => {
   if (!built || frame.contentDocument === built) return;
@@ -853,12 +868,14 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
 
 
 def document_html(text, fence_renderers=None, words=None):
-    """Render a rich document through Markdown, each heading with an id no view id takes (☰ lists them)."""
+    """Render a rich document through Markdown, each heading with an id no view id takes (☰ lists them). A nav with
+    ``look: sections`` (📗 the handbook's) shows one of its sections at a time; what 💾 saves or prints is the whole."""
     import markdown as md
+    from pswlib import render_market as market
 
-    return md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
-                               fence_renderers=fence_renderers, definition_lists=True,
-                               **notation_options(words=readings(text) if words is None else words))
+    return market.nav_sections(md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
+                                                   fence_renderers=fence_renderers, definition_lists=True,
+                                                   **notation_options(words=readings(text) if words is None else words)))
 
 
 @functools.cache
