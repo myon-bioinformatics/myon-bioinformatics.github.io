@@ -4838,9 +4838,10 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
 def test_no_page_column_runs_under_the_side_bar(page):
     """📏 The side bar stands on the page from 961px: the front page's and each tool's column ends before it, in one line with the
     manuscript above, and is centred again where that leaves room; a view as wide as the window ends there too."""
-    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left, wide = document.body.getBoundingClientRect().right;   // the front page keeps a scrollbar's room beside it
+    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left;
       return [...document.querySelectorAll('.ui-page,.tool-manuscript,.container,[data-ui-view]>:is(main,iframe)')].filter(node => node.getClientRects().length).map(node => {
-        const box = node.getBoundingClientRect(); return {is: node.id || node.className, column: node.matches('.ui-page,.tool-manuscript,.container'), over: Math.max(0, box.right - side), off: Math.abs(box.left - (wide - box.right))} }) }"""
+        const box = node.getBoundingClientRect(), room = (node.closest('[data-ui-view]') || document.body).getBoundingClientRect();   // the front page keeps a scrollbar's room, an open 💬 its panel's
+        return {is: node.id || node.className, column: node.matches('.ui-page,.tool-manuscript,.container'), over: Math.max(0, box.right - side), off: Math.abs(box.left - room.left - (room.right - box.right))} }) }"""
     said = []
     for address in ("/", "/tools/#home"):
         page.goto(address)
