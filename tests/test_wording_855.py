@@ -35,7 +35,7 @@ def test_ask_help_is_not_the_long_repeated_explanation():
     text = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
     line = next(line for line in text.splitlines() if line.startswith('  page_expect_ask:'))
     assert len(line) < 320, len(line)
-    assert '107 MB' in line and 'fp32' in line
+    assert '107 MB' in line and '428 MB' not in line
     assert '単位の質問はモデルを読み込まずに単位計算機が答えます' in line
     assert '初回のみ約 560 MB' in line and '`--no-nli`' in line and '`--lite`' in line
     world = (ROOT / 'scripts/world.py').read_text(encoding='utf-8')
