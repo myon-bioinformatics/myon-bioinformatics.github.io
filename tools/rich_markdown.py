@@ -627,7 +627,17 @@ document.addEventListener('ui-chrome-action', async event => {
   if (!event.target.contains?.(box)) return;
   const path = key === 'note'
     ? (Object.hasOwn(cfg.note_paths, value) ? cfg.note_paths[value] : undefined)
-    : Object.keys(cfg.presets).find(p => p === `docs/${key}.md` || p.endsWith('#' + key));
+    : [...Object.keys(cfg.presets), ...Object.keys(cfg.far)].find(p => p === `docs/${key}.md` || p.endsWith('#' + key));
+  if (Object.hasOwn(cfg.far, path || '') && !Object.hasOwn(cfg.presets, path)) {   // 🧺 a heavy document comes when it is chosen
+    const report = action();
+    try {
+      const got = await fetch(new URL(cfg.far[path], location.href));
+      if (!got.ok) throw Error('文書を読み込めませんでした。');
+      const taken = await got.json();
+      cfg.presets[path] = taken.text; cfg.preset_fragments[path] = taken.fragment;
+      report('');
+    } catch (error) { report(failure(error)); selectManuscript(presetValue); return; }
+  }
   const next = cfg.presets[path];
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
@@ -2607,17 +2617,20 @@ def panel(ui):
                             selected=page_key(SOURCE), library=library)
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
+    # 🧺 a document drawn heavier than the one that opens is not shipped with the screen: it is fetched when it is chosen
+    far = {path: f"rich-markdown/{page_key(path)}.json" for path, markup in fragments.items()
+           if path != SOURCE and path not in whole_site and len(markup) > len(fragments[SOURCE])}
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                              "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
-                                         if path != SOURCE}, "source": SOURCE,
+                                         if path != SOURCE and path not in far}, "source": SOURCE, "far": far,
                              "note_paths": note_paths,
                              "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
                              "preset_fragments": {path: markup for path, markup in fragments.items()
-                                                  if path != SOURCE and path not in whole_site}})
+                                                  if path != SOURCE and path not in whole_site and path not in far}})
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
@@ -2703,6 +2716,8 @@ def panel(ui):
     shared = f"<style>{aa.figure_css('ui-mock')}</style>"
     kept = {fence: markup.replace(shared, MOCK_STYLE) for fence, markup in drawn.items()}
     return {**assets, f"tools/#{TOOL}": page,
+            **{f"tools/{address}": json.dumps({"text": presets_map[path], "fragment": fragments[path]}, ensure_ascii=False)
+               for path, address in far.items()},
             **room_files(room_bundles({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
                                       | {"rich_markdown_drawn.json": json.dumps(kept, ensure_ascii=False)}, ROOM))}
 
