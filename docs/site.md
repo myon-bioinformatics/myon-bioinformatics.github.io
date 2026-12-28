@@ -14595,7 +14595,7 @@ words:
   links: 候補線（推定相互作用）の表示切替
   status: 📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）
   view: 分子の 3D 表示
-  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、右端の 📂（ファイルを開く）で分子構造を開いてください。
+  preview_idle: PDB ID を入力して ⬇️ RCSB を押すか、メニューの 📂（ファイルを開く）で分子構造を開いてください。
   viewer_load_failed: 3D表示のライブラリを読み込めませんでした。通信を確認して再度お試しください。
   summary: 原本・構成情報
   composition: 構成元素
@@ -14747,6 +14747,18 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  bfs_open: 🕸️ 幅優先探索（BFS）
+  bfs_help: 始点から近い節点を先に訪れる探索です。緑の節点は訪問済み、青の節点はキューで待つ節点、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  dfs_open: 🕸️ 深さ優先探索（DFS）
+  dfs_help: 行けるところまで深く進み、行き止まりで戻る探索です。緑の節点は訪問済み、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  search_start: "{node} から探索を始める"
+  search_visit: "{parent} から {node} を訪れる（深さ {depth}）"
+  search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
+  search_seen_bfs: "{parent} の隣 {node} は発見済みなので入れない"
+  search_seen_dfs: "{parent} から積んだ {node} は訪問済みなので飛ばす"
+  search_order: 訪問順
+  search_none: まだなし
+  search_result: "訪問順：{order}"
   math_open: 🧮 数学の演算手順と収束
   math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
   math_sum: 総和 Σ
@@ -15081,7 +15093,7 @@ hints[3]{target,title,text}:
 
 # ⚖️ 多角的判断工房
 
-質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果は TOON 形式で書き出せます。
+質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
 
 ```toon
 app: judgment
@@ -15195,7 +15207,7 @@ blocks[1]:
             items[3]{icon,text,note,href}:
               ✍️,質問を書く,"","#search-text"
               🧩,概念候補を選ぶ,選んだ概念だけ送る,"#search-concept-extract"
-              🔎,根拠を探す,外部通信（MCP）,"#search-evidence"
+              🔎,根拠を探す,Wikipedia・Wikidata に問い合わせ,"#search-evidence"
           - type: notice
             text: 取得した出典と未取得を区別します。
       - label: ⚖️ 行を判定する
