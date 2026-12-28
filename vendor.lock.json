@@ -801,6 +801,15 @@
       "destination": "vendor/ssislib/sound_intensity_reference.py",
       "blob_sha": "319cf2b19858ea7aca585249dcd263c66597677a",
       "sha256": "35dda02a6e2d01cc3f2f8985aaaa78c9a4a102055eec467125a5269ce3e4ce7c"
+    },
+    {
+      "repository": "myon-bioinformatics/ascii_artist",
+      "ref": "main",
+      "commit": "4d67aa48af1faf03a04fd0842bf84dd3cfb8df28",
+      "source": "docs/ui-mock-screens.md",
+      "destination": "docs/ui-mock-screens.md",
+      "blob_sha": "7e76c3c251492055cf266751b96492ccf1061a34",
+      "sha256": "2b1b15719bbafa2e84753142c5d698997bc6c140ce297be11df4ad53627bb144"
     }
   ]
 }

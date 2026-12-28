@@ -342,10 +342,11 @@ app: better-than-word
 layout:
   page[6]: library,workspace,inspector,conversion,equation,providers
   workspace[2]: editor,preview
-library[10]{case,note}:
+library[11]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
   document-library,帳票の事例に値を入れて書類に仕上げる
   site-pages,サイト全ページの原稿を1つで見渡せる
+  ui-mock-screens,よく見る画面の型を写して、すぐ自分の画面にできる
   chemistry-physics-formulas,式と成立条件を数式の表示で確かめる
   git-merge-strategies,5つの合流の違いを図とコマンドで比べる
   ai-agent-design-patterns,効果の名前で頼む型が分かり、指示が短くなる
@@ -4607,7 +4608,7 @@ ui-mock:
       count: 3
 ```
 ---
-枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`）。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
+枠は `chrome` で選びます（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`（腕時計）・`tv`（大きな画面）・`paper`（紙の券や明細）・`panel`（券売機などの操作盤））。よく見る画面 200 枚余りは、📚 の「📱 UIモックの画面集」にそのまま写せる形で並んでいます。番号を押すと、枠と部品の組み合わせが切り替わります。値はどれも見本です。`handheld`（携帯機）と座標の線画は、その下の歩行の絵にあります。
 
 ```toon
 frames:
@@ -5716,7 +5717,8 @@ blocks[1]:
     label: 分野から文書を選ぶ
     one: true
     tags[5]: 🔬 科学,🤖 AI,🔧 開発,📄 書類,🎬 演出
-    items[8]{icon,text,note,tags,href}:
+    items[9]{icon,text,note,tags,href}:
+      📱,UIモックの画面集,よく見る画面の型と動く版,🔧 開発,"#better-than-word?edit=ui-mock-screens"
       ⚗️,化学と物理の代表的な式,式と成立条件を確かめる,🔬 科学,"#better-than-word?edit=chemistry-physics-formulas"
       🤖,AI エージェントの設計パターン,効果の名前で頼む型,🤖 AI,"#better-than-word?edit=ai-agent-design-patterns"
       📖,エージェント開発の用語集,頻出の12語,🤖 AI,"#better-than-word?edit=agent-terms-glossary"
@@ -10104,12 +10106,17 @@ blocks[1]:
 | `pagination` | `pager` | 続きものの前・次・上のページへ移る |
 | `input` | `search` | 書いた言葉を外の検索へ送り、新しいタブで開く |
 | `bubble`・`toast`・`chip` | `bubbles`・`notice`・`badges` | — |
+| `cells`・`pairs`（選んで足すもの） | `tally` | 席・品・点数を選ぶと、数と合計が変わる。JavaScript は使わない（保存も送信もしない） |
+| `timeline` | `stepper`（`look: timeline`） | 上から下へ、時刻と今の段が並ぶ |
+| `bars` | `progress` | — |
+| `columns` | `gallery`（`look: wide`） | 中に本物の部品が入る |
 | `stepper`・`breadcrumb`・`rating`・`divider`・`progress`・`stats`・`table`・`text`・`image` | 同じ名前 | `stepper` は `current`（1から）より前に ✓ |
 | `chrome` の `window`・`phone`・`browser` | `screen` | 枠の中に本物の部品が入る |
 | `chrome` の `dialog` | `dialog` | ボタンで開き、✕・Esc・外側で閉じる |
 | `statusbar`・`appbar`・`fab` | 絵のまま | ページには共通ヘッダーがある |
 | `field`・`slider` | 絵のまま | 書いた値を受け取る相手が要る。道具のページは `params` |
-| `canvas`・`lines`・`chrome` の `handheld`・`note`・`plain` | 絵のまま | 説明のための絵 |
+| `barcode` | 絵のまま | 本物の券や会員証と間違われないよう、読み取れない |
+| `canvas`・`lines`・`chrome` の `handheld`・`note`・`plain`・`watch`・`tv`・`paper`・`panel` | 絵のまま | 説明のための絵 |
 
 タブを押すと、種類ごとの実物が出ます。`look` は箱の見た目で、`clear`（透明）・`strong`（太枠）・`shadow`（影）を空白で区切って組み合わせます。
 
@@ -11173,7 +11180,7 @@ slides[1]:
 | └ `legend` の1件 | `key`・`label`・`tone`・`mark` | |
 | `algorithm` | `title`・`lines`（1〜40） | `input`、`output`、`caption` |
 | └ `lines` の1件 | `text` | `indent`（0〜4）、`mark`（`hot`） |
-| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`、既定 `window`）、`window_title`（`handheld`・`note`・`plain` では書けない）、`theme`（`auto`・`light`・`dark`、既定 `auto`。`note` では書けない） |
+| `ui-mock` | `title`・`parts`（1〜10） | `chrome`（`window`・`phone`・`browser`・`dialog`・`handheld`・`note`・`plain`・`watch`・`tv`・`paper`・`panel`、既定 `window`）、`window_title`（`handheld`・`note`・`plain`・`watch`・`tv`・`paper` では書けない）、`theme`（`auto`・`light`・`dark`、既定 `auto`。`note`・`paper` では書けない） |
 | └ `parts` の1件 | `kind` と、その種類の項目（下の表） | |
 | `bento` | `title`・`cards`（1〜16） | `columns`（1〜6、既定 4）、`narrow`（中は `columns`。1〜2 で上の `columns` 以下、既定 1）、`layout`（`grid`・`hub`、既定 `grid`）、`center`（`layout: hub` だけ） |
 | └ `cards` の1件 | `id`・`label` | `tone`、`col_span`（1〜`columns`）、`row_span`（1〜3）、`body`（`checklist`・`ui-mock`・`bits`・`layout: strip` の `diagram` のどれか1つ） |
@@ -11188,7 +11195,7 @@ slides[1]:
 :::details 📋 ui-mock の部品の項目
 | `kind` | 必ず書く | 省ける |
 | --- | --- | --- |
-| `text` | `text` | `look`（`muted`・`heading`） |
+| `text` | `text` | `look`（`muted`・`heading`・`display`（時計や番号の特大の数字）） |
 | `chip` | `text` | （続けて書いた札は1行に並び、入りきらなければ折り返す） |
 | `statusbar` | `time` | `icons`（1〜4、各1〜2文字） |
 | `appbar` | `title` | `leading`、`avatar`、`actions`（1〜3、各1〜2文字） |
@@ -11198,7 +11205,7 @@ slides[1]:
 | `menu` | `items`（1〜6） | `selected`（何番目か。省くと1番目が見出しに出るだけで ✓ は付かない） |
 | `checklist` | `items`（1〜6。1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
-| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個。`faces` と一緒に: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`。1〜8 個、`faces` と一緒に）。`art`・線画・`broken` はどれか1つ |
+| `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個。`faces` と一緒に: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`。1〜8 個、`faces` と一緒に）。`art`・線画・`broken` はどれか1つ、`labels`（線画に書く文字 1〜16 個。`x`・`y`・`text`） |
 | `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
@@ -11209,8 +11216,8 @@ slides[1]:
 | `rating` | `value`（0〜5） | `text` |
 | `toast` | `text` | `tone`、`icon` |
 | `field` | `label` | `text`、`note`、`invalid` |
-| `rows` | `items`（1〜5。1件は `text`、省ける `icon`・`note`） | |
-| `table` | `rows`（2〜6行。1行は同じ数の 2〜4 個、1行目が見出し） | |
+| `rows` | `items`（1〜8。1件は `text`、省ける `icon`・`note`） | |
+| `table` | `rows`（2〜8行。1行は同じ数の 2〜5 個、1行目が見出し） | |
 | `stats` | `items`（1〜4。1件は `label`・`value`） | |
 | `nav` | `items`（2〜5。1件は `label` または `icon`、両方も可） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
@@ -11221,6 +11228,12 @@ slides[1]:
 | `card` | `title` | `text`、`note`、`action`、`tone` |
 | `fab` | `icon` | `label`、`tone` |
 | `canvas` | `lines`（1〜8行、各1〜48文字） | `text`、`tone` |
+| `cells` | `rows`（1〜10行。1行は同じ数の 1〜12 ます。空はすき間） | `header`（1行目が見出し）、`chosen`・`off`（ますの文字か位置 `r2c3` の並び）、`tones`（1〜24 個。`cell`・`tone`）、`look`（`keys`・`grid`） |
+| `pairs` | `items`（1〜8。1件は `label`・`value`、省ける `look`（`total`・`muted`・`strike`）） | |
+| `timeline` | `items`（1〜8。1件は `text`、省ける `time`・`note`・`state`（`done`・`now`・`todo`）） | |
+| `bars` | `items`（1〜8。1件は `label`・`value`（長さ）、省ける `from`（始まり）・`note`・`tone`。目盛りは 0〜100） | |
+| `barcode` | | `look`（`bar`・`qr`）、`text`（いつも「見本」が重なり、読み取れない） |
+| `columns` | `items`（2〜4。1件は `parts`（1〜6）、省ける `title`・`wide`） | |
 :::
 
 `grid` は `items` と `colors` を併用できません。どちらもない数は、`matrix` だけなら数字の文字で並び、`show_values`・`cell_style: blocks`・`row_labels`・`column_labels` のどれかを足すと、小さい値の薄い青から大きい値の濃い青へ塗り分けたマスになります。`show_labels: true` はラベル付きの `items`、`cell_style: blocks` が必要で、`show_values: true` との併用はできません。部品の合成例（`panel`）では各子に部品名を付けます。
@@ -11347,7 +11360,8 @@ panel:
 | `stats` | `items`（1件は 名前・値・省ける補足 の並び） | |
 | `notice` | `text` | `title`、`tone`（`info`・`warn`・`block`） |
 | `face` | | `cheeks`（頬。`round`・`none`）、`style`（`flat`・`solid`＝立体・`kaomoji`＝顔文字）、`badge`（右下に小さく添える絵文字1つ）、`shape`（輪郭。`round`・`blob`・`cloud`＝雲・`flower`・`square`・`triangle`・`diamond`・`heart`・`drop`）、`mood`（気持ち・場面の言葉。`expression`・`emoji` と一緒には書けない）、`expression`（表情の名前）、`eyes`・`mouth`（目・口の種類）、`emoji`（絵文字1つを文字のまま。ほかの見た目の項目と一緒には書けない）、`wear`（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。かぶるものは `-left`・`-right`・`-eyes`・`-full` で置き方を選べる）、`colors`（部品か身につけたものごとの `#RRGGBB`）、`size`（32〜256 px、既定 96）、`label` |
-| `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label` |
+| `stepper` | `steps`（2〜8。文字か、`label` と省ける `note`） | `current`（今の手順。1から。手順の数+1で全部済み）、`label`、`look`（`timeline` で縦に並ぶ。`steps` は 30 まで、`time` も書ける。`current` を省くと今の印なし） |
+| `tally` | `items`（1〜120。1件は `text`、省ける `icon`・`note`・`value`（整数。負は割引）・`most`（選べる数 1〜9。省くとチェック）・`count`（最初の数）・`off`） | `label`、`unit`、`choices`（2〜9。全部の行に共通の答え。`text`・`value`）、`one`（`true` で選べるのは1つだけ）、`columns`（1〜12。省くと6）、`note`、`id`、`look`（`cells` で座席表のようなます） |
 | `list` | `items`（1〜100。1件は `text`、省ける `icon`・`note`・`value`（右端の短い値）・`href`） | `look` |
 | `checklist` | `items`（1〜100。1件は `text`、省ける `checked`・`note`） | `title`（既定 チェックリスト）、`look` |
 | `gallery` | `items`（1〜100。1件は `title`、省ける `note`・`art`（絵文字）・`src`（画像）・`href`・`blocks`（カードの中の本物の部品）） | `label`（読み上げの名前）、`look`（ほかの部品の3つに加えて `wide`＝読むための広いカード） |

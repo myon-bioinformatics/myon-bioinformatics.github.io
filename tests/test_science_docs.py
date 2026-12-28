@@ -1250,7 +1250,7 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     ticked = lambda text: re.findall(r"`([a-z][a-z-]*)`", text)  # noqa: E731
     rows = [line.strip("| ").split(" | ") for line in re.findall(r"^\| `.*$", section, re.M)]
     sketched = [name for row in rows for name in ticked(row[0]) if name != "chrome"]
-    chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain"}
+    chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain", "watch", "tv", "paper", "panel"}
     assert sorted(sketched) == sorted(set(sketched)) and set(sketched) == set(aa._MOCK_PART_FIELDS) | chromes
     real = {name for row in rows for name in (ticked(row[0]) if row[1] == "同じ名前" else ticked(row[1]))} - {"action", "href"}
     assert real <= set(ui.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)

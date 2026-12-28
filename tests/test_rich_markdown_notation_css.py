@@ -43,7 +43,8 @@ def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
         marked = SPAN_CSS if RICH.SPAN_MARK in shown else ""   # 📐 a document with a unit, or a colored word
         si = RICH.UNIT_SI_SWITCH_CSS if 'class="md-unit-si"' in shown else ""
-        assert RICH.notation_css(shown, md) == marked + si + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
+        cards = md.cards_stylesheet() if 'class="markdown-cards' in shown else ""   # ▦ a row of cards, as in the screens' own document
+        assert RICH.notation_css(shown, md) == cards + marked + si + (RICH.EQUATION_CSS if 'class="reviewed-equation"' in shown else ""), path
 
 
 def test_nine_slice_uses_the_same_source_in_the_editor_build_export_and_terminal(monkeypatch):
