@@ -399,12 +399,15 @@ def table_graph(data, shape=None, *, scope=""):
                 spelled.setdefault(f"{kind}:{_key(cell)}", str(cell))
             identity = f"{kind}:{_key(cell)}" if key else prefix + (f"{place['table']}-{number}" if empty else str(cell))
             add(identity, row, place["table"], kind, place["id"], place.get("name"), None if empty else _key(cell) if key else str(cell), key)
-            holders[id(row)] = identity
+            holders.setdefault(id(row), set()).add(identity)
             containment.append((identity, id(holder), place.get("relation") or "partOf"))
     # Resolve containment only after every declared row has an identity.
     for identity, holder_id, relation in containment:
         if holder_id in holders:
-            link(identity, relation, holders[holder_id])
+            parents = holders[holder_id]
+            if len(parents) != 1:
+                raise ValueError(f"{identity}: ambiguous containing row")
+            link(identity, relation, next(iter(parents)))
         elif record is not None:
             link(identity, "partOf", record)
     for node in nodes.values():
