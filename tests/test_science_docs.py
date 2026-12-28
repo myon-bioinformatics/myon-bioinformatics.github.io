@@ -1180,7 +1180,7 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
     assert tiles == {"滞留": f"{amounts['queue']}台", "通過率": "約67%", "台数保存": f"{amounts['in']}台"}
     assert chooser["type"] == "filter" and chooser["one"] is True and html.count('type="radio"') == 2 + len(chooser["tags"]) + 1
     documents = {rich_markdown.page_key(path): label for path, label in rich_markdown.preset_entries()}
-    assert len(chooser["items"]) == 9
+    assert len(chooser["items"]) == 10
     for row in chooser["items"]:                                   # each row opens a document the editor holds, by its own name
         view, _, key = row["href"].partition("?edit=")
         assert view == "#better-than-word" and row["text"] in documents[key], row
@@ -1250,7 +1250,7 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     ticked = lambda text: re.findall(r"`([a-z][a-z-]*)`", text)  # noqa: E731
     rows = [line.strip("| ").split(" | ") for line in re.findall(r"^\| `.*$", section, re.M)]
     sketched = [name for row in rows for name in ticked(row[0]) if name != "chrome"]
-    chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain"}
+    chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain", "watch", "tv", "paper", "panel"}
     assert sorted(sketched) == sorted(set(sketched)) and set(sketched) == set(aa._MOCK_PART_FIELDS) | chromes
     real = {name for row in rows for name in (ticked(row[0]) if row[1] == "同じ名前" else ticked(row[1]))} - {"action", "href"}
     assert real <= set(ui.PAGE_BLOCKS) and any(row[1] == "絵のまま" for row in rows)

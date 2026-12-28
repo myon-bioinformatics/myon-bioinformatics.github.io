@@ -865,7 +865,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     expect(article.locator(".ui-stats").filter(has_text="84台 = 56台 + 28台")).to_be_visible()
     # 🏷️ the chooser is a real filter: a field leaves its rows, and a row opens that document in the editor
     chooser = article.locator(".ui-filter").filter(has_text="分野から文書を選ぶ")
-    expect(chooser.locator("li").filter(visible=True)).to_have_count(9)
+    expect(chooser.locator("li").filter(visible=True)).to_have_count(10)
     chooser.locator("label").filter(has_text="🔧 開発").click()
     expect(chooser.locator("li").filter(visible=True)).to_have_count(2)
     assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")

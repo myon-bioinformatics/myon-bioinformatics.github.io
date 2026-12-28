@@ -766,20 +766,27 @@ def _dragowing():
     return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
 
 
-def figure_css_once(page):
+def figure_css_once(page, dragowing=None):
     """🧹 One assembled page (a view's whole document) with ascii_artist's and DRAgoWing's shared figure <style> kept once
     each (#620): each owner's ``figure_css_once``, where the pinned one has it. Not across views: each is its own inert
-    <template> until opened, so each keeps its first copy."""
+    <template> until opened, so each keeps its first copy. A Python room passes the ``dragowing`` it has."""
     import ascii_artist as aa
-    for owner in (aa, _dragowing()):
+    for owner in (aa, dragowing or _dragowing()):
         page = getattr(owner, "figure_css_once", lambda page: page)(page)
     return page
 
 
+MOCK_STYLE = "<style data-ui-mock></style>"
+
+
 @functools.cache
 def _drawn():
-    """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room."""
-    return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
+    """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room. The one stylesheet
+    every ui-mock carries is not kept with each of them (``MOCK_STYLE`` stands for it): the room's ascii_artist has it."""
+    import ascii_artist as aa
+    shared = f"<style>{aa.figure_css('ui-mock')}</style>"
+    kept = json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
+    return {fence: markup.replace(MOCK_STYLE, shared) for fence, markup in kept.items()}
 
 
 # IDs owned by the surrounding view, including controls after the article.
@@ -1323,7 +1330,7 @@ def preview(text, languages=(), paged=False):
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
     }
     if not paged:
-        return document_html(text, renderers)
+        return figure_css_once(document_html(text, renderers), dragowing)
     return _search_links(paged_fragment(text, lambda page: md.markdown_to_html(
         page, raw_html=False, fence_renderers=renderers, **notation_options())))
 
@@ -2521,7 +2528,7 @@ def panel(ui):
     drawn = {}
     # Cache every shipped document through RenderMarket, including static page
     # blocks. The editor reuses these bytes without loading the full PSWB host.
-    fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, heading_ids=True)
+    fragments = {path: figure_css_once(render_fragment(text, build_time=build_time, drawn=drawn, heading_ids=True))
                  for path, text in presets_map.items()}
     # 🪄 the moved notes stay out of the document pull-down; their named figures still belong in the room's drawing cache.
     for path, _ in simulation_entries():
@@ -2654,9 +2661,11 @@ def panel(ui):
         for name in ("shiki.mjs", "temml.mjs", "temml-bridge.mjs",
                      "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
             assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
+    shared = f"<style>{aa.figure_css('ui-mock')}</style>"
+    kept = {fence: markup.replace(shared, MOCK_STYLE) for fence, markup in drawn.items()}
     return {**assets, f"tools/#{TOOL}": page,
             **room_files(room_bundles({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
-                                      | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ROOM))}
+                                      | {"rich_markdown_drawn.json": json.dumps(kept, ensure_ascii=False)}, ROOM))}
 
 
 # 🪄 推定・推移工房: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it

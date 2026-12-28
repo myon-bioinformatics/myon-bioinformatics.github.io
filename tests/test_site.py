@@ -287,7 +287,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
     initial = {}
     rich.render_fragment(source, drawn=initial, heading_ids=True)
-    assert initial.items() <= drawn.items()
+    import ascii_artist as aa
+    mock_style = f"<style>{aa.figure_css('ui-mock')}</style>"   # 🧹 each ui-mock's own sheet, which the room's cache names instead of repeating
+    assert mock_style not in room['rich_markdown_drawn.json'] and any(rich.MOCK_STYLE in value for value in drawn.values())
+    assert {fence: markup.replace(mock_style, rich.MOCK_STYLE) for fence, markup in initial.items()}.items() <= drawn.items()
     # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
     # every rule of every figure's <style> is still in the view's.
     # 🆔 The view adds its name to the ids PSWB made for blocks without one (ui-tabs-…, ui-dialog-…).
@@ -754,7 +757,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert 'data-rich-studio=' in rich.preview(edited)
             assert marker in rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)
         else:
-            assert rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False) == rich.preview(edited)
+            assert rich.figure_css_once(rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -1216,7 +1219,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     expected = []
     for path in catalogue:
         source = config['presets'][path]
-        shown = rich.render_fragment(source, heading_ids=True)
+        shown = rich.figure_css_once(rich.render_fragment(source, heading_ids=True))   # 🧹 one stylesheet, however many figures
         assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
@@ -2517,7 +2520,7 @@ def test_the_honesty_page_says_what_this_build_measured():
     # that 💡 hints (written on every tool page) is there, and that every kind there has its real count
     assert len(rows) == 8 and hints in rows, rows
     for kind, count in set(rows) - {hints}:
-        assert int(count) == len(re.findall(rf'^```toon\n"?{kind}"?[:\[]', written, re.M)), (kind, count)
+        assert int(count) == len(re.findall(rf'^(?:```|~~~)toon\n"?{kind}"?[:\[]', written, re.M)), (kind, count)
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
