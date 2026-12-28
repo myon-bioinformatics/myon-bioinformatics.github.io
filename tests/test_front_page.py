@@ -4415,10 +4415,11 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
     expect(page.locator(CONSOLES).first).to_be_visible()
-    sheets = page.locator('link[rel="stylesheet"]')                    # 🎨 one shared sheet: tokens, base, components and modern
-    expect(sheets).to_have_count(1)
-    expect(sheets).to_have_attribute("href", "./tools/vendor/pswb/css/core.css")
-    assert sheets.evaluate("link => !!link.sheet") is True
+    sheets = page.locator('link[rel="stylesheet"]')                    # 🎨 shared core sheet + shared chrome/door/skip sheet (#853)
+    expect(sheets).to_have_count(2)
+    expect(sheets.nth(0)).to_have_attribute("href", "./tools/vendor/pswb/css/core.css")
+    expect(sheets.nth(1)).to_have_attribute("href", "./assets/site-chrome.css")
+    assert sheets.evaluate_all("links => links.every(link => !!link.sheet)") is True
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
     page.evaluate("document.body.style.setProperty('--ui-accent', 'rgb(1, 2, 3)')")
     page.locator(CONSOLES).first.focus()                               # 🎮 a console's ring is the shared accent
