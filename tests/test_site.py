@@ -2481,8 +2481,9 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     page = PAGES.whole_screen(SITE)
     chrome = (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')    # 🧺 #853: the chrome's module (💬 its chat's first) is the shared file
     assert '<script type="module" src="../assets/site-chat-chrome.js"></script>' in page
-    door = next(body for body in re.findall(r'<script type="module">(.*?)</script>', page, re.S) if body.lstrip().startswith('/* PSWB door'))
-    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool   # 🚪 bindDoor is the door module, still inline
+    door = (SITE / PAGES.SITE_DOOR_FILE).read_text(encoding='utf-8')        # 🧺 #853: door.js is now shared too
+    assert '<script type="module" src="../assets/site-door.js"></script>' in page
+    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
