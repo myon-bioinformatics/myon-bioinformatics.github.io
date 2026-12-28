@@ -2325,8 +2325,9 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
     import pysaiyanweboo as ui
     page = PAGES.whole_screen(SITE)
-    chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
-    assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
+    chrome = (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')    # 🧺 #853: the chrome's module (💬 its chat's first) is the shared file
+    assert '<script type="module" src="../assets/site-chat-chrome.js"></script>' in page
+    assert "bindChrome();" in chrome and "bindDoor()" in page and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
