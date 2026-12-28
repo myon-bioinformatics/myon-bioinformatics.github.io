@@ -10,7 +10,7 @@ from pathlib import Path
 
 from markdown import heading
 from ontautology import check
-from pysaiyanweboo import counter_garden
+from pswlib.play import counter_garden
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.world import detective_clue_profile, example_data, garden_step, world_validate

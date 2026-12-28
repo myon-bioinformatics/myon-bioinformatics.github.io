@@ -70,14 +70,15 @@ DESIGN_CSS = """
 
 
 def map_document(ui, cities):
+    from pswlib import coordinates
     # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
     source = _rich.read(MANUSCRIPT)
     layout = _rich.app_layout(source, "maps", "workspace")
     design = _rich.app_design(ui, source, "maps", layout["workspace"], **DESIGN_VOCABULARY)
     workspace = '<div data-ui-design-workspace>' + _rich.region_html(layout["workspace"], {
-        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + ui.coordinate_route_html(route_spec(cities))
+        "coordinates": '<div data-ui-design-region="coordinates" data-ui-design-live>' + coordinates.coordinate_route_html(route_spec(cities))
         + '<details id="map-legacy"><summary>' + html.escape(ROUTE_WORDS["legacy"]) + '</summary><div data-map-legacy-body hidden>'
-        + ui.coordinates_html(map_spec()) + '</div></details></div>',
+        + coordinates.coordinates_html(map_spec()) + '</div></details></div>',
     }) + '</div>'
     body = (f'<main id="map-design-panel" class="ui-page"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"] + workspace
@@ -93,13 +94,14 @@ def map_document(ui, cities):
     bind = ui.module_script('import {bindCoordinateRoutes} from "./vendor/pswb/js/coordinate-route.js";' +
                             _rich.document_design_js(design, "map-design-panel", setup_js=setup))
     chrome = ui.chrome_rows_script({"settings": design["settings"]})
-    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + ui.coordinate_route_css() + design["css"] + DESIGN_CSS)
+    return ui.render_document(title=TITLE, trusted_html=body + chrome + COORDINATES_MODULE + bind, css=ui.bundled_css() + coordinates.coordinate_route_css() + design["css"] + DESIGN_CSS)
 
 
 def tokyo_links(ui, world, points):
+    from pswlib import coordinates
     # Keep PSWB's world behaviour and favorites; add a real-coordinate link to each existing sheet.
     for p in points:
-        href = './?' + urlencode({'lat': ui.fixed(p['lat'], 6), 'lon': ui.fixed(p['lon'], 6), 'name': p['label']}) + '#maps'   # 🧰 the screen's map panel
+        href = './?' + urlencode({'lat': coordinates.fixed(p['lat'], 6), 'lon': coordinates.fixed(p['lon'], 6), 'name': p['label']}) + '#maps'   # 🧰 the screen's map panel
         link = f'<p><a class="ui-button map-point-link" href="{html.escape(href, quote=True)}">{html.escape(TOKYO)}</a></p>'
         pattern = r'(<article\b[^>]*\bid="cities-spot-' + re.escape(p['id']) + r'"[^>]*>.*?)(</article>)'
         world, count = re.subn(pattern, lambda m: m[1] + link + m[2], world, count=1, flags=re.S)

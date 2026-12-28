@@ -715,11 +715,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
+      "commit": "c3db3b2cda3091f4b746255e6154d664f1caebab",
       "source": "research/unitcalc.py",
       "destination": "vendor/unitcalc.py",
-      "blob_sha": "d72f70a23e788dbbd541c58b10b53b1280af2139",
-      "sha256": "d2ea4c11064942da85e0fee8462718eb77e5982b04fc928486323b90063b2cbd"
+      "blob_sha": "2e0b3d8a74d3cdaad041726950f2c18361b1a843",
+      "sha256": "a92be5938e09c798ff54711a3b4782316857d18f132204d21bcbbbeb89ce2716"
     },
     {
       "repository": "myon-bioinformatics/Aoi",

@@ -27,10 +27,12 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, bundled_css,
-                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, js_source, module_script,
-                           object_part_color_controls_html, object_part_colors_parts_json, parse_coordinate, play_random,
-                           render_document, script_json, shell_js, study_validate, tolerance_area, try_parse_maps_url)
+from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, OBJECT_PART_COLORS_JS, bundled_css,
+                           chrome_word, contrast_ratio, counter_effect, counter_label, dial_html, emoji_key, js_source, module_script,
+                           object_part_color_controls_html, object_part_colors_parts_json,
+                           render_document, script_json, shell_js, study_validate)
+from pswlib.coordinates import EARTH_RADIUS_M, parse_coordinate, tolerance_area, try_parse_maps_url
+from pswlib.play import GARDEN_GLYPHS, GARDEN_REWARDS, counter_garden, play_random
 
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
 # file finds it however the caller loaded it (by path, as a script, or as scripts.world).

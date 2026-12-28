@@ -111,7 +111,8 @@ def test_a_formula_is_drawn_with_the_structure_it_is_computed_with():
 
     def number(units):
         a, n = rng.randint(1, 9), rng.randint(-3, 3)
-        shown = rng.choice((str(a), f"{a}.{rng.randint(0, 99):02d}", f"{a}e{n}", f"{a}×10^{n}", f"{a}.5×10{str(n).translate(small)}", f"{a},{rng.randint(0, 999):03d}"))
+        shown = rng.choice((str(a), f"{a}.{rng.randint(0, 99):02d}", f"{a}e{n}", f"{a}×10^{n}", f"{a}.5×10{str(n).translate(small)}", f"{a},{rng.randint(0, 999):03d}",
+                            *((whole + rng.choice("¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞") + ten) for whole, ten in (("", ""), (str(a), ""), (f"{a},024", f"×10^{n}")))))
         return shown + (rng.choice(("", ' "s"', ' "m"^2', ' "kg"/"m"^3', '"m"*"s"^-2')) if units else "")
 
     def expression(depth, units):
@@ -139,7 +140,7 @@ def test_a_formula_is_drawn_with_the_structure_it_is_computed_with():
         assert quantity(source) == quantity(drawn), (source, drawn)
         said += isinstance(quantity(source), tuple)
     assert said > 1100
-    for refused in ("2^3^2", "1/", "2^", "1.2.3"):
+    for refused in ("2^3^2", "1/", "2^", "1.2.3", "2 ½", "½2", "½½", "2.5½", "½,000", "½e3", "(2)½", "10²½"):
         with pytest.raises(ValueError):
             formula_line(refused)
         assert isinstance(quantity(refused), type), refused

@@ -4440,7 +4440,7 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
-@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1000,"modern"),(1280,"modern"),(1280,"github-like")])
 def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_chromium, request, width,theme):
     """📐 The keys type, Aoi's unitcalc answers in the page's room, the pull-down changes the preview only, and 🐺 copies the question."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
@@ -4474,11 +4474,17 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
             expect(shown).to_contain_text(re.compile(rf"^= {re.escape(number)} "))
             expect(shown.locator("select").first).to_have_value(unit)
             expect(inside).to_contain_text("🔒 = 5 kg·m⁻³")
+        for text, preview in (("½ m", "= 0.5"), ("2½ kg", "= 2.5"), ("⅓ m * 3", "= 1")):   # ½ is one number, 2½ is two and a half
+            field.fill(text)
+            field.press("Enter")
+            expect(shown).to_contain_text(re.compile(rf"^{re.escape(preview)} "))
         field.fill("I = 2 A; R = 3 kΩ; V = I*R")
         field.press("Enter")
         expect(shown).to_contain_text("= 6000")
         page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => { window.copied = text; }}, configurable: true})")
         page.evaluate("document.querySelector('#unit-studio-wolfram').addEventListener('click', event => event.preventDefault())")   # the test stays here
+        assert page.evaluate("""() => { const at = document.querySelector('#unit-studio-wolfram'); at.scrollIntoView({block: 'center'});
+            const r = at.getBoundingClientRect(); return [r.left + 2, (r.left + r.right) / 2, r.right - 2].every(x => at.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2))) }""")
         page.locator("#unit-studio-wolfram").click()
         expect(page.locator("#unit-studio-status")).to_contain_text("コピーしました")
         assert page.evaluate("window.copied") == "I = 2 A, R = 3 kΩ, V = I * R"

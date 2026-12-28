@@ -4835,6 +4835,30 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
     expect(page.locator('[data-menu="clip"]')).to_have_count(1)
 
 
+def test_no_page_column_runs_under_the_side_bar(page):
+    """📏 The side bar stands on the page from 961px: the front page's and each tool's column ends before it, in one line with the
+    manuscript above, and is centred again where that leaves room."""
+    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left, wide = document.documentElement.clientWidth;
+      return [...document.querySelectorAll('.ui-page,.tool-manuscript,.container')].filter(node => node.getClientRects().length).map(node => {
+        const box = node.getBoundingClientRect(); return {is: node.id || node.className, over: Math.max(0, box.right - side), off: Math.abs(box.left - (wide - box.right))} }) }"""
+    said = []
+    for address in ("/", "/tools/#home"):
+        page.goto(address)
+        page.wait_for_selector(".ui-chrome[data-js]")
+        views = page.evaluate("[...document.querySelectorAll('section[data-ui-view]')].map(view => view.id)") or [""]
+        for view in views:
+            if view:
+                page.evaluate("id => { location.hash = id }", view)
+                page.wait_for_function("id => uiViews.current === id", arg=view, timeout=60_000)
+            for width in (968, 1000, 1104, 1280):
+                page.set_viewport_size({"width": width, "height": 800})
+                found = page.evaluate(columns)
+                said += [(address, view, width, box) for box in found if box["over"] > 0 or width == 1280 and view in ("", "unit-studio") and box["off"] > 1]
+                if not page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"):
+                    said.append((address, view, width, "↔️"))
+    assert not said, said
+
+
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
 def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme):
     page.set_viewport_size({"width": width, "height": 900})
