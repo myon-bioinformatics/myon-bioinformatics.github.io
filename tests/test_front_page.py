@@ -1062,6 +1062,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     cells = table.locator("td[contenteditable]")
     matrix_input = {"name": "fixture.json", "mimeType": "application/json",
                     "buffer": b"[[0,1,2],[3,null,4]]"}
+    expect(cells.first).to_be_visible()   # ⏳ the editor has drawn its own first table: from here it hears a chosen file
     page.locator("#simplex-cells #file").set_input_files(matrix_input)
     expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()

@@ -2831,10 +2831,12 @@ def simplex_cells_document(page: str, source: str) -> str:
     first = json.loads(library[1])['formulas']
     page = page.replace(empty[0], f'const DEFAULT_SOURCE = {_psw_shared.script_json(first)};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
-    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing
+    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing.
+    # Every earlier visit kept that white as a draft, so the choice is kept under its own name: a palette picked from now on comes back.
     palette = rich.app_data(manuscript, 'simplex-cells')['palette']
     for before, after in (('<option value="white" selected>白（既定・値で色分けしない）', '<option value="white">白（値で色分けしない）'),
                           (f'<option value="{palette}">', f'<option value="{palette}" selected>'),
+                          ('data-ui-draft="palette"', 'data-ui-draft="colours"'),
                           ('el("palette").value = "white";', f'el("palette").value = "{palette}";')):
         if page.count(before) != 1:
             raise ValueError('DRAgoWing palette changed: cannot assemble simplex-cells')
