@@ -252,7 +252,9 @@ def _known(observed: dict | None, dump) -> list[str]:
     missing = [row['name'] for row in rows if row.get('tests') is False]
     scans = [row for row in rows if isinstance(row.get('codeScanning'), int)]
     out += ['## 📉 客観指標', '',
-            f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。CI 失敗は直近の実行、滞留は最後の更新が 14 日 / 30 日より前の未解決です。', '',
+            f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。滞留は最後の更新が 14 日 / 30 日より前の未解決です。', '',
+            'CI 失敗の分母は、公開・非アーカイブ・非フォークの各リポジトリで取得できた直近最大 20 件のワークフロー実行数です（ワークフロー・イベントを限定しない）。'
+            '分子は結論が failure の実行だけです。実行中・取消なども分母に入り、取得できなかった実行は含まれません。この値は成功率ではありません。', '',
             *_fence(dump, _stats(
                 ('未解決 PR', totals.get('openPulls', 0), '件'),
                 ('14 日以上滞留した Issue', totals.get('staleIssues14', 0), '件'),
