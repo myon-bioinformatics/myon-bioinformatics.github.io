@@ -2014,6 +2014,8 @@ def test_the_service_catalog_names_where_the_cards_place_their_tools():
     same places."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
     assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
+    registry = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']
+    assert registry['portfolio']['tools'] == {'kind': 'pages', 'url': 'https://myon-bioinformatics.github.io/tools/'}   # 🧰 #871
     assert set(services['Ironmate']) == {'slides'}
     for project, endpoint, card in (('Ironmate', 'slides', 'slide-studio'),):
         assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
