@@ -7,11 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = "stick-studio"
-ROOM = "tools/python/stick.json"
+ROOM = "tools/stick-studio/python.json"
 
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 const root = document.getElementById("stick-studio-panel");
-const cfg = JSON.parse(root.querySelector("#stick-studio-config").textContent);
+const cfg = JSON.parse(document.getElementById("stick-studio-config").textContent);
 const $ = id => root.querySelector("#stick-studio-" + id);
 const controls = [...root.querySelectorAll("[data-stick-control]")];
 let state = cfg.initial, result = cfg.result, room, busy = false;
@@ -145,7 +145,7 @@ def stick_panel(ui):
             f'<label for="stick-studio-step">{w("step")}</label><select id="stick-studio-step" data-stick-control>{steps}</select></div>'
             f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{e(current["role"])}: ({current["x_m"]:.1f}, {current["y_m"]:.1f}) m / {current["heading_deg"]:.1f}°</output></p>'
-            f'<img id="stick-studio-scene" src="data:image/svg+xml;base64,{image}" alt="{e(current["role"])} / {e(got["step"]["cue"])}">'
+            f'<img id="stick-studio-scene" decoding="async" src="data:image/svg+xml;base64,{image}" alt="{e(current["role"])} / {e(got["step"]["cue"])}">'
             f'<h2>{w("movement")}</h2><div class="stick-controls">'
             + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
             + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")

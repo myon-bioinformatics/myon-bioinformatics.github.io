@@ -3212,7 +3212,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # ⚖️ Old #search bookmarks open the judgment workshop; the alias mechanism stays for explicitly retained routes (#830).
-    route_aliases = {'#search': '#judgment'}
+    route_aliases = {'#search': '#judgment', '#algorithm-visualizer': '#pyramid-sort-wave'}   # 🔺 #902: the workshop's new name opens the same view
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
