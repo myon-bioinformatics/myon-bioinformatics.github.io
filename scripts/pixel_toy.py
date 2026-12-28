@@ -37,6 +37,8 @@ CSS = """
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
 #stick-scene:has(#stick-fit:checked) .ui-preview-screen figure.dragowing-figure svg {max-width:100%!important;height:auto}
 #pixel-toy-panel .pixel-toy-target {margin-block:8px}
+#pixel-toy-panel .ui-shelf-row>li {display:block;width:min(100% - 32px,480px);min-width:0}
+#pixel-toy-panel .ui-shelf-row>li>.ui-card {margin-block:0;height:100%;box-sizing:border-box}
 #pixel-toy-random [data-quiz-controls] {gap:4px}
 #pixel-toy-random [data-quiz-controls] p {margin-block:0}
 """
@@ -311,8 +313,8 @@ def stick_scene():
     href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
     fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
     fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
-    return (f'<section id="stick-scene" class="ui-card" data-stick-source-sha="{digest}">'
-            f'{fragment}<p><a href="{html.escape(href, quote=True)}">Aoi Markdown＋TOON 原記録</a></p></section>',
+    return (f'<section id="stick-scene" class="ui-card ui-elements" data-stick-source-sha="{digest}">'
+            f'{fragment}<p><a href="{html.escape(href, quote=True)}">📄 元の記録</a></p></section>',
             render_market.fragment_css(fragment, ascii_artist=ascii_artist))
 
 
@@ -325,7 +327,7 @@ def pixel_toy_panel(ui):
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
     records = puzzle_records(rich.app_data(manuscript, APP))
-    sections = [_random_panel(words)]
+    sections, fixed = [_random_panel(words)], []
     component = None
     for record in records:
         key, criterion = record["id"], record["criterion"]
@@ -338,10 +340,13 @@ def pixel_toy_panel(ui):
             quiz = component["html"]
         else:
             quiz = quiz_html(spec)
-        sections.append(f'<section class="ui-card" id="pixel-toy-{key}">'
-                        + _target_picture(record["target"], record["target_label"], words["target"])
-                        + _picture_choices(quiz, record) + "</section>")
+        fixed.append(f'<li><section class="ui-card" id="pixel-toy-{key}">'
+                     + _target_picture(record["target"], record["target_label"], words["target"])
+                     + _picture_choices(quiz, record) + "</section></li>")
     assert component is not None
+    # ↔️ The same-shaped fixed puzzles go sideways in PSWB's ui-shelf-row (as rich_markdown.figure_strip), not down the page.
+    sections.append(f'<h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
+                    f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul>')
     stick, stick_css = stick_scene()
     sections.append(stick)
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"

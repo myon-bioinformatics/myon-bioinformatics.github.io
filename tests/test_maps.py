@@ -81,7 +81,7 @@ def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, bro
         page.locator("[data-route-end]").fill("0,-179")
         page.locator("[data-route-show]").click()
         expect(page.locator("[data-route-summary]")).to_contain_text("222.39 km / 東 90.0°")
-        expect(page.locator("[data-route-landmark-status]")).to_contain_text("目印候補はありません")
+        expect(page.locator("[data-route-landmark-status]")).to_contain_text("目印はありません")
         expect(page.locator("[data-route-marker]")).to_have_count(2)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.evaluate("[window.locationCalls,window.shareCalls]")==[0,0]

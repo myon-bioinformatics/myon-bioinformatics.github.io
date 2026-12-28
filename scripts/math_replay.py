@@ -53,7 +53,7 @@ def _section(identifier, title, help_text, source, sha, href, other_id, other_la
     return (f'<details id="{identifier}" data-math-source-sha="{sha}">'
             f'<summary>{html.escape(title)}</summary><p>{html.escape(help_text)}</p>'
             f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
-            f'<a href="{html.escape(href, quote=True)}">Aoi Markdown＋TOON 原記録</a></p>'
+            f'<a href="{html.escape(href, quote=True)}">📄 元の記録</a></p>'
             f'<style>{rich.notation_css(fragment, markdown)}</style>{fragment}</details>')
 
 

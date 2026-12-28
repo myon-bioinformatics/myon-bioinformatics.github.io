@@ -1425,7 +1425,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert not modules
         page.evaluate("location.hash='model-studio'")
         status, source = page.locator("#model-status"), page.locator("#model-source")
-        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+        expect(status).to_have_text("✅ 描画しました。", timeout=30000)
         assert len(modules) == 1
         assert page.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -1437,7 +1437,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         specimens = []
         for case in ("hair-original", "hair-cut"):
             choose_library(page, "model-case", case)
-            expect(status).to_have_text("頂点と三角形を描画しました。")
+            expect(status).to_have_text("✅ 描画しました。")
             expect(picker).to_have_value(case)
             expect(page.locator("#model-format")).to_have_text("JSON")
             data = json.loads(source.input_value())
@@ -1449,7 +1449,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert all(specimens[0][key] == specimens[1][key] for key in "ijk")
         assert not toon_sources and len(modules) == 1
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         expect(picker).to_have_value("json")
         assert json.loads(source.input_value()) == sample
         mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
@@ -1542,12 +1542,12 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         page.locator("#model-apply").click()
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert page.locator("#model-view").evaluate("el => el.data[0].z") == mesh["z"]
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator("> summary").click()
@@ -1561,19 +1561,19 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         for bad in ({**mesh, "i": [99] * len(mesh["i"])}, {**mesh, "x": [1]}, {**mesh, "k": mesh["i"]}):
             source.fill(json.dumps(bad))
             page.locator("#model-apply").click()
-            expect(status).to_contain_text("有効な三角形")
+            expect(status).to_contain_text("面の番号に誤りがあります")
             expect(page.locator("#model-save")).to_be_hidden()
         # Use the observation-card design for native JSON import and the following real TOON round trip.
         root.locator("#model-design-choice").evaluate("el=>{el.value='inspection';el.dispatchEvent(new Event('input',{bubbles:true}))}")
         expect(root).to_have_attribute("data-ui-design", "inspection")
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
                                                             "buffer": json.dumps(mesh).encode()}])
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == mesh
         expect(picker).to_have_value("")
         page.once("dialog", lambda dialog: dialog.accept())
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
         toon_sources.clear()
@@ -1582,7 +1582,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                          for key, value in mesh.items())
         source.fill(toon)
         page.locator("#model-apply").click()
-        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=60000)
+        expect(status).to_have_text("✅ 描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
         expect(page.locator('label[for="model-source"] > #model-format')).to_have_count(1)   # 🏷 #810: the format sits by the box it names
         assert len(toon_sources) == 1
@@ -1595,7 +1595,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         from scripts.cli_support import toon as structure
         assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
         assert len(toon_sources) == 1
-        for bad, message in (("type: mesh3d\nx[3]: 0,1", "有効な三角形"),
+        for bad, message in (("type: mesh3d\nx[3]: 0,1", "面の番号に誤りがあります"),
                              ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
             source.fill(bad)
             page.locator("#model-apply").click()
@@ -1603,7 +1603,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             expect(page.locator("#model-save")).to_be_hidden()
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.toon", "mimeType": "text/plain",
                                                             "buffer": toon.encode()}])
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         assert source.input_value() == toon
         assert len(modules) == 1 and not errors
 
@@ -1626,11 +1626,11 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium, failu
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
         page.goto(f"{origin}/tools/#model-studio")
         status = page.locator("#model-status")
-        expect(status).to_have_text("TOON・JSON の編集・保存は引き続きできます。", timeout=30000)
+        expect(status).to_have_text("編集と 💾 保存は続けられます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
         view = page.locator("#model-view")
         expect(view).to_have_attribute("data-state", "unavailable")
-        expect(view).to_contain_text("WebGL が使えません" if failure == "webgl" else "描画ライブラリを読み込めませんでした")
+        expect(view).to_contain_text("WebGL が必要です" if failure == "webgl" else "描画の部品を読み込めませんでした")
         assert view.inner_text() != status.inner_text()
         expect(view).to_have_attribute("aria-label", view.inner_text())
         assert page.locator("#model-view").bounding_box()["height"] >= 240
@@ -1968,7 +1968,7 @@ def test_switching_tools_audits_all_workshops(molecule_chromium, request, width,
                 # Plotly mesh render finished. Observe the same real ready state
                 # as the dedicated model test before sampling animation frames.
                 if name == "model-studio":
-                    expect(view.locator("#model-status")).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+                    expect(view.locator("#model-status")).to_have_text("✅ 描画しました。", timeout=30000)
                     expect(view.locator("#model-apply")).to_be_enabled(timeout=30000)
                     assert view.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
                     row["model_render_ready"] = True
@@ -2491,8 +2491,8 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
 
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_chromium, request, width):
-    """⚛️ #808: ⬇️ RCSB 1CRN fills 📄 原本 with the RCSB PDB ID and its official links as soon as the file arrives, also where 3D
-    cannot start (no WebGL here), instead of staying 原本未選択. RCSB is answered by a route: the test reaches no network."""
+    """⚛️ #808: ⬇️ RCSB 1CRN fills 📖 元のファイル with the RCSB PDB ID and its official links as soon as the file arrives, also where 3D
+    cannot start (no WebGL here), instead of staying まだ開いていません. RCSB is answered by a route: the test reaches no network."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     cif = b"data_1CRN\n#\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\nATOM 1 N\n"
     with staged_chromium.new_context(viewport={"width": width, "height": 937}) as context:
@@ -2505,7 +2505,7 @@ def test_molecule_fetch_names_its_rcsb_original_even_when_3d_cannot_draw(staged_
                                                                route.fulfill(status=200, content_type="text/plain", body=cif)))
         page.goto(f"{origin}/tools/#molecule")
         source = page.locator("#molecule-official-source")
-        expect(source).to_contain_text("原本未選択")
+        expect(source).to_contain_text("まだ開いていません")
         page.locator("#molecule-id").fill("1crn")
         page.locator("#molecule-fetch").click()
         expect(source).to_contain_text("RCSB PDB ID 1CRN")
@@ -2588,7 +2588,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
         # Local files are not attributed to RCSB; official sources never require opening details.
-        expect(page.locator("#molecule-official-source")).to_contain_text("端末から読み込んだ原本: salt.pdb")
+        expect(page.locator("#molecule-official-source")).to_contain_text("端末から開いたファイル: salt.pdb")
         expect(page.locator("#molecule-official-links a")).to_have_count(0)
         expect(page.locator("#molecule-color")).to_have_value("element")
         expect(page.locator("#molecule-element-total")).to_contain_text("3 原子")
@@ -2660,7 +2660,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         deposited = page.locator("#molecule-deposited-list li")
         expect(deposited_details).to_be_visible(timeout=180000)
         expect(deposited_details).not_to_have_attribute("open", "")
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 1 件")
         expect(deposited).to_have_count(1)
         expect(deposited.first).to_be_hidden()
         deposited_details.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
@@ -2669,7 +2669,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(deposited.first).to_contain_text("SSBOND")
         expect(deposited.first).to_contain_text("CYS B    2")
         # Input-declared SSBOND is never relabeled as verified chemistry.
-        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
+        expect(page.locator("#molecule-official-source")).to_contain_text("PDB の公式登録かは未確認")
         # A deposited _struct_conn also gets a one-line summary in the candidate
         # line's shape (registered, not 未確定), an evidence link, and the full fields.
         cif = (b"data_demo\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\n"
@@ -2687,7 +2687,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "disulf.cif", "mimeType": "chemical/x-mmcif", "buffer": cif}])
         expect(status).to_contain_text("disulf.cif")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続注釈（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=180000)
         deposited_details.locator("summary").click()
         summary = page.locator(".molecule-deposited-summary")
         expect(summary).to_have_count(1)
@@ -2695,7 +2695,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(summary).to_contain_text("CYS2")
         expect(summary).to_contain_text("2.004 Å ｜ 🟡 S–S（登録）")
         evidence = deposited.first.locator("a")
-        expect(evidence).to_contain_text("📖 証跡")
+        expect(evidence).to_contain_text("📖 参照先")
         expect(evidence).to_have_attribute(
             "href", "https://mmcif.wwpdb.org/dictionaries/mmcif_pdbx_v50.dic/Categories/struct_conn.html")
         expect(deposited.first).to_contain_text("_struct_conn.ptnr1_label_atom_id")
@@ -2703,7 +2703,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_contain_text("salt.pdb")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続注釈（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=180000)
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -2726,7 +2726,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
         assert page.evaluate("window.moleculeOptions[0].include_connections") is None
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
@@ -2821,7 +2821,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.evaluate("window.releaseMoleculeRequest()")
             page.wait_for_function("window.moleculeOldReply === true")
             expect(page.locator("#molecule-measure")).to_be_enabled()
-            expect(measured).to_contain_text("📏 で SSIS")
+            expect(measured).to_contain_text("📏 で原子どうしの距離")
             expect(figures).to_have_count(0)
             expect(relations).to_be_hidden()
             expect(rows).to_have_count(0)
@@ -2836,7 +2836,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "recover.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb},
         ])
         expect(status).to_contain_text("recover.pdb")
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 1 件")
         expect(figures).to_have_count(0)
         assert len(page.workers) == 1
         failed_worker = page.workers[0]
@@ -2866,7 +2866,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         measure.click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         expect(figures).to_have_count(2)
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
         assert page.evaluate("""window.moleculeRecoveryCalls.length === 2 &&
                                window.moleculeRecoveryCalls[0] !== window.moleculeRecoveryCalls[1]""")
         assert len(page.workers) == 1 and failed_worker not in page.workers
@@ -2902,7 +2902,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(status).to_have_text("⚛️ alt-model.pdb · 3 原子 · 🧬 2 鎖")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
         page.locator("#molecule-measure").click()
-        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 5 原子", timeout=180000)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 5 原子", timeout=180000)
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 2（40.00%）")
         expect(page.locator("#molecule-source-elements")).to_contain_text("Zn 1（20.00%）")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
@@ -2922,7 +2922,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(view).to_have_attribute("data-links", "3")
         expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
         expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
-        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 0 件")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 0 件")
         expect(figures).to_have_count(2)
         for key, title, color in (
                 ("phosphate-contact-candidate", "⚡ リン酸基", "#0e7490"),
@@ -4856,10 +4856,15 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         def pick(name):
             return studio.locator("#stick-studio-" + name)
         expect(pick("sound")).to_contain_text("56.9 dB")
-        assert pick("scene").evaluate("e => e.complete && e.naturalWidth > 0")
-        # The static DRAW SVG has transparent paper and dark label ink. Keep its
-        # white canvas readable independently of the surrounding chrome theme.
-        assert pick("scene").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+        # 🌗 The scene stands in the page on no paper of its own, and its words are the page's own ink: readable in light and dark,
+        # at first paint and after the Python room drew it again.
+        def follows_page():
+            assert pick("scene").evaluate("""e => {
+              const svg = e.querySelector("svg"), clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
+              return e.children.length === 1 && svg.getBoundingClientRect().width > 0 && clear(e) && clear(svg)
+                && getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color;
+            }""")
+        follows_page()
         def press(name):
             pick(name).click()
             expect(pick("status")).to_have_text("計算・図の更新完了", timeout=180000)
@@ -4877,7 +4882,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         press("focus")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
         expect(pick("scene")).to_be_visible()
-        assert pick("scene").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+        follows_page()
         press("reset")
         expect(studio).to_have_attribute("data-step","0")
         expect(pick("sound")).to_contain_text("56.9 dB")

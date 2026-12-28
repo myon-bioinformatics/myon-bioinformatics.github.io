@@ -2304,13 +2304,12 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    # 📄 #842: the repeated Tokyo lead left the studio panel; the note stays in the top explanation, folded by default
+    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details folded below
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
-    fold = page.locator('.tool-manuscript[data-at="top"] details.tool-manuscript-fold')
-    expect(fold).to_have_count(1)
-    expect(fold.locator(":scope > summary")).to_have_text("説明と規定")
+    expect(page.locator('.tool-manuscript[data-at="top"]:visible article')).to_contain_text("学習用の見本で、提出には使えません。")
+    fold = page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion > details').first
     assert fold.evaluate("el => el.open") is False
-    expect(fold.locator("article")).to_contain_text("この工房の様式は東京都版の複製です。")
+    expect(fold).to_contain_text("この工房の様式は東京都版の複製です。")
     expect(page.locator("#pdf-studio-source")).to_have_value(re.compile("東京都版の複製で、他県では書式が異なります。"))
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
@@ -3406,11 +3405,12 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam.hold(1200)
     page.goto("/tools/#chat")
     words = page.locator('.tool-manuscript[data-manuscript="docs/site.md#chat"]')
-    expect(words).to_have_count(2)
-    expect(words.nth(0)).to_have_attribute("data-at", "top")
-    expect(words.nth(1)).to_have_attribute("data-at", "bottom")
-    expect(words.nth(1)).to_contain_text("💬 横断チャットのコマンド")
-    words.nth(1).scroll_into_view_if_needed()
+    expect(words).to_have_count(1)                                      # no prose below its app: no empty section there
+    expect(words).to_have_attribute("data-at", "top")
+    expect(words).to_contain_text("質問を送ると")
+    row = page.locator("#chat .ui-steps.ui-shelf-row:visible").first     # ↔️ the examples go sideways, not down
+    assert row.evaluate("(row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).display === 'flex'")
+    words.scroll_into_view_if_needed()
     cam.hold(1200)
     from tools import rich_markdown as rich
     page.goto("/tools/#better-than-word")
@@ -3719,7 +3719,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(page.locator("#video-frame")).to_be_hidden()
     expect(page.locator("#video-canvas")).to_be_hidden()
     expect(page.locator("#video-idle")).to_be_visible()
-    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")
     def assert_preview_contains_text():
         stage = page.locator("#video-stage").bounding_box()
         assert stage
@@ -3735,7 +3735,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
     page.locator("#video-speech").fill("")
     expect(page.locator("#video-idle")).to_be_visible()
-    expect(page.locator("#video-idle")).to_contain_text("原稿をコマにする")
+    expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")
     expect(page.locator("#video-caption")).to_be_hidden()
     assert_preview_contains_text()
     page.locator("#video-speech").fill("hello|1200\nworld|1200")

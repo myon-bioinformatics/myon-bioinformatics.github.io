@@ -109,15 +109,19 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     noted = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=views)
     assert '## 🪞 サブページ' in noted and '## 📐 縦の長さ' in noted
     assert '| 短い画面 |' in noted and '| 長い\\|画面 |' in noted
-    owned, long = parts(noted, 'list')                                   # 📋 one row a screen; ⚠️ only where ``tall`` says so
+    fold, = parts(noted, 'accordion')                                    # 🪗 closed: one row a screen; ⚠️ only where ``tall`` says so
+    row, = fold['items']
+    owned, = row['blocks']
+    assert '反省すること' in row['text'] and 'open' not in row and owned['type'] == 'list' and not parts(noted, 'list')
     assert owned['items'] == [
         {'text': '短い画面', 'note': '測った範囲では、重さも縦の長さも線を越えていない'},
         {'icon': '⚠️', 'text': '長い|画面', 'note': '測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上'}]
-    assert long['items'] == [{'icon': '⚠️', 'text': '長い|画面', 'note': '見出し 1、段落 1、表の行 0、details 0、本文 4,002 字'}]
+    assert '| 長い\\|画面 | 12 KB | 1 | 1 | 0 | 0 | 4,002 |' in noted           # the counts are the table's; 📐 names the screens, longest first
+    assert '⚠️ 1 画面（長い順）: 長い\\|画面。' in noted
     assert 'いちばん縦に長い画面は 長い\\|画面 です（見出し 1、段落 1、表の行 0、details 0、本文 4,002 字）。' in noted
     wordy = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[{**views[1], 'title': '題' * 301}])
-    assert not parts(wordy, 'list')                                      # 📋 a row the part cannot hold whole is not cut short
-    assert f'- ⚠️ {"題" * 301}: 見出し 1、段落 1、表の行 0、details 0、本文 4,002 字。' in wordy
+    assert not parts(wordy, 'list') and not parts(wordy, 'accordion')    # 📋 a row the part cannot hold whole is not cut short
+    assert f'- ⚠️ {"題" * 301}: 測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上。' in wordy
     assert '## 🩹 既知の不具合' in text and '公開の観測 JSON がまだありません' in text
     observed = {'generatedAt': '2026-12-26T00:00:00Z',
                 'totals': {'openIssues': 2, 'labeled': 1, 'openPulls': 1, 'staleIssues14': 1, 'staleIssues30': 0,
@@ -132,7 +136,7 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert parts(drawn, 'list') == [{'type': 'list', 'items': [                 # 📜 the writer quotes what a title can hold
         {'text': TRICKY, 'note': 'Aoi · bug, a: "b", [c]', 'href': 'https://example.test/1'}]}]
     assert metrics['items'] == [
-        ['未解決 Issue', 2, '件'], ['未解決 PR', 1, '件'], ['14 日以上滞留した Issue', 1, '件'], ['30 日以上滞留した Issue', 0, '件'],
+        ['未解決 PR', 1, '件'], ['14 日以上滞留した Issue', 1, '件'], ['30 日以上滞留した Issue', 0, '件'],
         ['14 日以上滞留した PR', 0, '件'], ['30 日以上滞留した PR', 0, '件'], ['直近 CI の失敗', 1, '/ 4 回'],
         ['tests も test もないリポジトリ', 1, '個'], ['静的検査の警告', 3, '観測できた件数']]
     assert 'tests / test が見つからないリポジトリ: `Aoi`。' in drawn
@@ -150,13 +154,13 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     observed['repos'][0]['labeled'] = [{'repo': 'Aoi', 'title': TRICKY, 'url': 'https://example.test/1', 'labels': ['bug']}]
     whole = write(report, gains, [], {'all': 17, 'manuscript': 1}, observed=observed, views=views)
     page = rich.render_fragment(whole, build_time={})
-    assert page.count('class="ui-grid ui-stats"') == 4 and page.count('<ul class="ui-list">') == 3 and 'blocks[' not in page
+    assert page.count('class="ui-grid ui-stats"') == 4 and page.count('<ul class="ui-list">') == 2 and 'blocks[' not in page
     assert '<progress class="ui-progress-bar" id="honesty-manuscript-tools" max="17" value="1">1 / 17</progress>' in page
     assert '<b class="ui-stat-value">1</b><span class="ui-stat-label">直近 CI の失敗</span><span class="ui-stat-hint">/ 4 回</span>' in page
     assert '<a class="ui-list-row" href="https://example.test/1"><span>' + html.escape(TRICKY, quote=False).replace('`z`', '<code>z</code>') + '</span><small>Aoi · bug</small></a>' in page
     shown = rich.render_terminal(whole, color=False)
     assert re.search(r'^直近 CI の失敗 +1  \(/ 4 回\)$', shown, re.M) and '1 / 17' in shown and 'blocks[' not in shown
-    assert TRICKY.replace('`z`', 'z') + ' — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 見出し 1、段落 1、' in shown
+    assert TRICKY.replace('`z`', 'z') + ' — Aoi · bug <https://example.test/1>' in shown and '⚠️ 長い|画面 — 測った結果を入れる前の画面' in shown
 
 
 
