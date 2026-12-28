@@ -738,6 +738,20 @@ def english_front(page: str) -> str:
     return page.replace('</head>', FRONT_LANGUAGE_JS + '</head>', 1)
 
 
+def reduced_motion_posters(page: str, output: Path) -> str:
+    """🖼️ #866: a console's moving GIF keeps moving, but a reader who asks for reduced motion gets its still first frame.
+
+    CSS cannot stop a GIF, so each shelf thumbnail whose poster ``01.png`` this build published is wrapped in
+    ``<picture>`` with a ``<source media="(prefers-reduced-motion: reduce)">``. Without a poster the GIF stays as it is."""
+    def swap(match: re.Match) -> str:
+        tag, src = match.group(0), match.group(1)
+        poster = src.removeprefix('./').removesuffix('.gif') + '.png'
+        if not (output / poster).is_file():
+            return tag
+        return (f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="./{poster}">{tag}</picture>')
+    return re.sub(r'<''img src="(\./media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif)"[^>]*>', swap, page)
+
+
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from docs/site.md and api/repos.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, 🗒️ lists its sections).
@@ -1419,6 +1433,9 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_onl
                 file = output / row['file']
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(data)
+                poster = (root.resolve() / row['file']).with_suffix('.png')
+                if poster.is_file() and poster.resolve() != file.with_suffix('.png').resolve():
+                    shutil.copyfile(poster, file.with_suffix('.png'))   # 🖼️ first frame, for prefers-reduced-motion (#866)
             rows.extend(row for row, _ in ready)
             lines.append(f'🎞 {name}: {len(ready)} original GIFs @ {revision[:7]}')
         except Exception as exc:
@@ -2239,7 +2256,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     data = ui.script_json(config)
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
-            '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}}')
+            '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}'
+            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}}')
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
         marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
@@ -3032,9 +3050,11 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
 
 
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
-# padding on both sides). Leave that strip outside a world's own map rail.
+# padding on both sides). Leave that strip outside a world's own map rail, and end the manuscript above a tool where
+# PySaiyanWeBoo ends the tool's own column (.ui-page), so the two stay one column.
 TOOL_WORLD_RAIL_CSS = """
 @media (min-width: 961px) {
+  .ui-chrome ~ * .tool-manuscript { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
   [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
 }
 """
@@ -3431,7 +3451,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    payload['index.html'] = ui.stamp_page_size(payload['index.html'].decode('utf-8')).encode('utf-8')
+    payload['index.html'] = ui.stamp_page_size(reduced_motion_posters(payload['index.html'].decode('utf-8'), output)).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -3697,7 +3717,8 @@ def tools_readme() -> str:
         maker = ' · '.join(dict.fromkeys(makers))
         providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
-        rows.append(f"| {card['title']} | {card['text']} | {maker} | {providers} | {links} |")
+        description = card['text'] or ' / '.join(dict.fromkeys(tool['text'] for tool in card.get('with', ()) if tool.get('text')))
+        rows.append(f"| {card['title']} | {description} | {maker} | {providers} | {links} |")
     return '\n'.join(rows)
 
 
