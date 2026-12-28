@@ -532,9 +532,9 @@ LIBRARY_CHROME_CSS = (
     '#tools-chrome .ui-world-side .library-list small{display:block;opacity:.8}'   # 💬 under the name, one line of what it gives
     '#tools-chrome .ui-world-side [data-library-unavailable] > summary{opacity:.5}'
     '.library-picker[hidden]{display:none!important}'
-    # 📽️ The slide studio keeps its tool column (undo/redo among it) beside the dock: its 📚 opens over the slide instead (#808).
+    # 📽️ The slide studio's tool column (384px, undo/redo among it) stands beside the dock's 72px: its 📚 opens over the slide instead (#808).
     '@media not all and (max-width:960px){body:has(#slide-studio:not([hidden])) #tools-chrome .ui-world-side '
-    '.ui-world-menu:has([data-library-source])>.ui-world-panel{right:384px}}'
+    '.ui-world-menu:has([data-library-source])>.ui-world-panel{right:456px}}'
     # 📄 #842: while 📄 PDF工房 is on its way, keep the side bar it settles with: 📚 stays visible and
     # 📂 💾 ❓ 💡 keep their places (their rows arrive with the view), so the icon count does not jump.
     'html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}'
