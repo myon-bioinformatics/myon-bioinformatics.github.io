@@ -74,7 +74,9 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 - **Update repos API**（[`.github/workflows/repos-api.yml`](.github/workflows/repos-api.yml)）— 毎日 06:00 JST（`cron: "0 21 * * *"`）と、カタログ用スクリプトの変更時。`api/repos.json` を更新する（🗓️ 週次ノートは親リポジトリ myon-bioinformatics/myon-bioinformatics が書く）。`GITHUB_TOKEN` による commit は `push` workflow を起こさないため、成功時だけ **Pages** を `workflow_run` で起動する。失敗・キャンセルではサイトを出し直さない。
 - **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・推定・推移工房・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
-- **CI** など — 変更の検証。
+- **CI**（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）— pull request と `main` への push、週 1 回の定期実行で、変更を検証する。
+- **Vendor lock**（[`.github/workflows/vendor-lock.yml`](.github/workflows/vendor-lock.yml)）— pull request と `main` への push で `vendor.lock.json` の固定を確かめ、毎日の定期実行（follow-main）で取り込んだファイルを提供元の `main` に合わせる。
+- **Stagehand v4 dual-SDK reference**（[`.github/workflows/stagehand-v4-reference.yml`](.github/workflows/stagehand-v4-reference.yml)）— pull request と `main` への push で、Stagehand v4 の Node と Python の参照を確かめる。
 
 🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
 
@@ -109,7 +111,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 <!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書生成工房 |  | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 文書生成工房](https://myon-bioinformatics.github.io/tools/#better-than-word) |
+| 📝 文書生成工房 | 文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。 | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 文書生成工房](https://myon-bioinformatics.github.io/tools/#better-than-word) |
 | 📄 PDF工房 | 枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
@@ -204,7 +206,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | リポジトリ | 一言 | 🌐 Pages |
 | --- | --- | --- |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | Playwright のクロスブラウザ検証と、スクリーンショット証拠 | https://myon-bioinformatics.github.io/BrowserTestKit/ |
-| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | このポートフォリオの「推定・推移工房」の計算を担う公開リポジトリ（GitHub 説明文は未設定） | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
+| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | 標準ライブラリだけで動く Python の流体シミュレーター。固定小数点の整数で、タンク・管・堰などを流れる水などを計算する | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
 
 ### オントロジー
 
