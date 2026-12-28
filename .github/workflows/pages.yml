@@ -360,12 +360,13 @@ jobs:
   # 🎞️ main renews the README's 🪐 sample from this build's own recording (never a pull request; none when nothing was recorded).
   evidence:
     needs: build
-    if: github.event_name != 'pull_request' && needs.build.outputs.worlds_sample != ''
+    if: github.event_name != 'pull_request' && needs.build.outputs.worlds_sample != '' && needs.build.outputs.staged_checkout != ''
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@f90b444383dd8c2570d36f949285f28020bba322
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@ecde26b2cee596f9161ac72702f0329e207e0825
     with:
       artifact: ${{ format('tools-sample-worlds-{0}', github.run_attempt) }}
+      artifact_source_sha: ${{ needs.build.outputs.staged_checkout }}
       files: docs/evidence/tools-sample-worlds.gif=worlds.gif
 
   # Deployment job

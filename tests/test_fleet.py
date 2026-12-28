@@ -21,6 +21,7 @@ PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
 PARENT_EVIDENCE_COMMIT_PIN = "f90b444383dd8c2570d36f949285f28020bba322"  # 🔒 reviewed write-capable provider (waits out a late read-back)
+PARENT_PAGES_EVIDENCE_COMMIT_PIN = "ecde26b2cee596f9161ac72702f0329e207e0825"  # 🔒 source-guarded Pages evidence (#875)
 PARENT_JS_ADOPTION_PIN = "3387c52996e65bc8919a8f9015b790625b592f79 # 📌 canonical JS adoption retry (#837)"  # 📌 reviewed diagnostics provider
 
 
@@ -34,7 +35,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN, PARENT_JS_ADOPTION_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
+    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN, PARENT_PAGES_EVIDENCE_COMMIT_PIN,
+                         PARENT_JS_ADOPTION_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         assert "fleet_records.py" not in fleet.workflow_job(ROOT, job, workflow)      # 🧭 the operations view is retired
@@ -49,6 +51,13 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "enforce-rfp: true" in lint
     # 🎞️ One artifact per job: the home screen, the chat, the maps and the README's main GIF (a full run) from the front lane, the tool chrome
     # (a World run) from the levels lane, where those checks run. A glob without a match fails, so each is named only when recorded.
+    pages_build = fleet.workflow_job(ROOT, "build", "pages.yml")
+    pages_evidence = fleet.workflow_job(ROOT, "evidence", "pages.yml")
+    assert "staged_checkout: ${{ steps.checkout.outputs.commit }}" in pages_build
+    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_PAGES_EVIDENCE_COMMIT_PIN}" in pages_evidence
+    assert "artifact_source_sha: ${{ needs.build.outputs.staged_checkout }}" in pages_evidence
+    assert "needs.build.outputs.staged_checkout != \'\'" in pages_evidence
+
     recorded = {"evidence-front": ("portfolio-browser-evidence-front", [
                     "docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif", "docs/evidence/chat.gif=chat/chat-conversation-*.gif",
                     "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif",
