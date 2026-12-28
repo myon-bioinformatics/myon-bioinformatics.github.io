@@ -686,6 +686,12 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         if width == 1280:   # 🖼 #809: the slide keeps a gutter from the frame's left edge, and nothing scrolls sideways
             assert studio.locator("#slides-stage").evaluate("el => el.getBoundingClientRect().left") >= 16
             assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            for wide in (968, 1000, 1104, 1280):   # 📏 the frame, its tools and its scrollbar end before the side bar
+                page.set_viewport_size({"width": wide, "height": 900})
+                side = page.locator(".ui-chrome > .ui-world-side").bounding_box()["x"]
+                frame = page.locator("#slide-studio iframe").bounding_box()
+                assert frame["x"] == 0 and frame["x"] + frame["width"] <= side, (wide, frame, side)
+                assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), wide
         choice = studio.locator("#workbench-design")
         expect(choice).to_be_visible()
         choice.select_option("compact")

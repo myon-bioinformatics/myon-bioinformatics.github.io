@@ -39,7 +39,7 @@ def manuscript(text):
 TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich.read(MANUSCRIPT))
 
 SEARCH_CSS = """
-#search-workshop{display:grid;gap:var(--ui-search-gap,12px);max-width:72rem}
+#search-workshop{display:grid;gap:var(--ui-search-gap,12px);--ui-max:72rem}
 #search-workshop [data-ui-design-workspace],#search-workshop [data-ui-design-region]{display:grid;gap:var(--ui-search-gap,12px);min-width:0}
 #ask-check table{width:100%;table-layout:fixed;overflow-wrap:anywhere}#ask-check code{white-space:normal;overflow-wrap:anywhere}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

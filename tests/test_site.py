@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import pytest
+from pswlib.doors import emoji_path
 from pysaiyanweboo import UI_FONT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2235,7 +2236,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
                                         for key in keys if keys.count(key) > 1}
     for target in pages[1:]:
         emoji = ui.emoji_key(target['emoji'])
-        assert ui.emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
+        assert emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
     # Distinct public world areas have distinct normalized marks. The village's
     # panel entry is the 🪐 card; repeated decoration is not another route.
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')

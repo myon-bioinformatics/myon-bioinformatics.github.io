@@ -218,9 +218,10 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
     Internal destinations such as 🗼 パラレル東京 are not front-page links. A link text the page repeats under many headings (each project's
     🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
     import pysaiyanweboo as ui
+    from pswlib.doors import page_doors
     if document is None:
         document = _front_module().document(ROOT, samples=samples)
-    doors = tuple(ui.page_doors(document))
+    doors = tuple(page_doors(document))
     seen = Counter(door['label'] for door in doors)
     return tuple({**door, 'label': f"{door['path'][-1]} {door['label']}", 'path': door['path'][:-1]}
                  if seen[door['label']] > 1 and len(door['path']) > 1 else door for door in doors)
@@ -408,6 +409,7 @@ def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
     if 'class="ui-skip-content"' in page or not head:
         return page
@@ -415,7 +417,7 @@ def add_skip_link(page: str) -> str:
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
+    return stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS + LIBRARY_CHROME_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS + LIBRARY_CHROME_JS}))   # 📦 after the last part
 
 
 # The site's placement of existing chrome controls: no new clipboard or preset
@@ -758,6 +760,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     front = _front_module()
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     for part in _rich().help_parts(ui, _rich().read(front.MANUSCRIPT, root), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
@@ -770,7 +773,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         1,
     )
     page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
-    return {'index.html': ui.stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
+    return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
 def maps_panel(ui) -> str:
@@ -2257,7 +2260,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
             '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}'
-            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}}')
+            'body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main) :is(.ui-page,.tool-manuscript,.container){margin-inline-end:auto}'
+            'body:has(.ui-chrome [data-menu=chat][open])>[data-ui-view]>:is(.ui-view-frame,main:not(.ui-page)){width:100%}}')
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
         marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
@@ -3050,12 +3054,11 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
 
 
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
-# padding on both sides). Leave that strip outside a world's own map rail, and end the manuscript above a tool where
-# PySaiyanWeBoo ends the tool's own column (.ui-page), so the two stay one column.
+# padding on both sides). PySaiyanWeBoo ends a tool's column (.ui-page) and a view as wide as the window (🪐 the world,
+# 📽️ a framed app) before it; the manuscript above a tool ends where the column does, so the two stay one column.
 TOOL_WORLD_RAIL_CSS = """
 @media (min-width: 961px) {
   .ui-chrome ~ * .tool-manuscript { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
-  [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
 }
 """
 
@@ -3155,6 +3158,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once.
     🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_VIEW_BYTES`` is left out of the screen and put there as
     ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened."""
+    from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
     tools = {tool['id']: tool for tool in front.portal_tools()}
@@ -3234,7 +3238,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
-    return ui.stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
+    return stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
 
 
 @functools.lru_cache(maxsize=None)
@@ -3414,6 +3418,7 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
+    from pswlib.doors import stamp_page_size
     samples = recorded_samples(output)
     if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
         record_guide_demos(output, root, local_only=True)
@@ -3451,7 +3456,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
-    payload['index.html'] = ui.stamp_page_size(reduced_motion_posters(payload['index.html'].decode('utf-8'), output)).encode('utf-8')
+    payload['index.html'] = stamp_page_size(reduced_motion_posters(payload['index.html'].decode('utf-8'), output)).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -3621,7 +3626,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     else:
         filled = written(views)
     import pysaiyanweboo as ui
-    return ui.stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
+    from pswlib.doors import stamp_page_size
+    return stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:
