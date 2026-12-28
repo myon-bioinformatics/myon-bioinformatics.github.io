@@ -4838,7 +4838,7 @@ def test_library_sidebar_follows_the_visible_view_and_keeps_native_choice(page, 
 def test_no_page_column_runs_under_the_side_bar(page):
     """📏 The side bar stands on the page from 961px: the front page's and each tool's column ends before it, in one line with the
     manuscript above, and is centred again where that leaves room."""
-    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left, wide = document.documentElement.clientWidth;
+    columns = """() => { const side = document.querySelector('.ui-chrome > .ui-world-side').getBoundingClientRect().left, wide = document.body.getBoundingClientRect().right;   // the front page keeps a scrollbar's room beside it
       return [...document.querySelectorAll('.ui-page,.tool-manuscript,.container')].filter(node => node.getClientRects().length).map(node => {
         const box = node.getBoundingClientRect(); return {is: node.id || node.className, over: Math.max(0, box.right - side), off: Math.abs(box.left - (wide - box.right))} }) }"""
     said = []
