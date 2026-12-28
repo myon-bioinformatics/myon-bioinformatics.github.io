@@ -215,6 +215,8 @@ render();
 
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     manuscript = rich.read(SOURCE)
@@ -223,7 +225,7 @@ def model_panel(ui):
     design = rich.app_design(ui, manuscript, "model-studio", layout["workspace"],
                                 movable=(), variables=("--ui-model-gap","--ui-model-source"), key="model-design")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
-    values["apply_attrs"] = ui.design_label_attrs(words["apply"])
+    values["apply_attrs"] = psw_theme.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
     values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
@@ -268,5 +270,5 @@ def encode(text):
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
-                              css=ui.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
+                              css=psw_sources.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     return {"tools/#model-studio": page, **rich.room_files(rooms)}

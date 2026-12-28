@@ -164,13 +164,15 @@ def verify_pin(commit: str, root: Path = ROOT) -> None:
 def render(ui) -> dict[str, bytes]:
     """PySaiyanWeBoo's shared assets (tools/vendor/pswb/), keyed by their published paths; a tool's own files come with its card
     (``card_parts``)."""
+    from pswlib import sources as psw_sources, theme as psw_theme
     result = {}
     for name in ASSETS:
         kind, filename = name.split('/', 1)
-        source = ui.css_source(filename) if kind == 'css' else ui.js_source(filename)
+        source = psw_sources.css_source(filename) if kind == 'css' else psw_sources.js_source(filename)
         result[ASSET_BASE + name] = source.encode('utf-8')
+    builders = {"bundled_css": psw_sources.bundled_css, "core_css": psw_theme.core_css}
     for name, builder in STYLESHEET_BUNDLES.items():
-        result[ASSET_BASE + name] = getattr(ui, builder)().encode()
+        result[ASSET_BASE + name] = builders[builder]().encode()
     return result
 
 
@@ -1251,6 +1253,8 @@ def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
 def molecule_panel(ui) -> dict[str, str]:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
@@ -1264,7 +1268,7 @@ def molecule_panel(ui) -> dict[str, str]:
                              variables=('--ui-molecule-gap',))
     words['design_root'], words['design_chooser'] = design['root'], design['chooser']
     for name in ('measure', 'composition_title', 'sources_title'):
-        words[name + '_attrs'] = ui.design_label_attrs(MOLECULE_WORDS[name])
+        words[name + '_attrs'] = psw_theme.design_label_attrs(MOLECULE_WORDS[name])
     library = rich.app_data(manuscript, 'molecule')['library']
     words['picker'] = rich.library_picker(ui, [('', '🔎 PDB ID'), *((row['case'], f"🧬 {row['case']}") for row in library)],
                                           id='molecule-case', library=library)
@@ -1312,7 +1316,7 @@ def molecule_panel(ui) -> dict[str, str]:
         'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
     page = psw_page.render_document(title=MOLECULE_TITLE,
                               trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
-                              css=ui.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
+                              css=psw_sources.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
     return {'tools/#molecule': page, **rich.room_files(rooms)}
 
@@ -2243,13 +2247,15 @@ def chat_tool() -> dict:
 
 def chat_command_options(ui) -> str:
     """Reuse native PSWB selects, drawing command/option examples from the same TOON as /help and the runbook."""
+    from pswlib import forms as psw_forms
+    from pswlib import theme as psw_theme
     commands, words = _chat().COMMANDS, _chat().WORDS
     choices = tuple((name, f"{entry.book} · {entry.icon} /{name}") for name, entry in commands.items())
     examples = tuple((str(i), text.splitlines()[0]) for i, text in enumerate(commands["ask"].examples))
-    return (f'<details data-chat-command-picker><summary{ui.design_label_attrs(words["page_command_picker"])}>{html.escape(words["page_command_picker"])}</summary>'
-            + ui.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
+    return (f'<details data-chat-command-picker><summary{psw_theme.design_label_attrs(words["page_command_picker"])}>{html.escape(words["page_command_picker"])}</summary>'
+            + psw_forms.select(choices, id="chat-command-choice", label=words["page_command_choice"], selected="ask")
             + '<p class="ui-muted" data-chat-command-detail></p>'
-            + ui.select(examples, id="chat-command-example", label=words["page_command_example"])
+            + psw_forms.select(examples, id="chat-command-example", label=words["page_command_example"])
             + f'<button type="button" class="ui-button" data-chat-command-insert>{html.escape(words["page_command_insert"])}</button>'
             + f'<p class="ui-muted" data-chat-model-privacy>{html.escape(words["script_warm_privacy"])}</p></details>')
 
@@ -2777,6 +2783,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
     expose these named HTML elements.
     """
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     ui = importlib.import_module(DISTRIBUTION)
     rich = _rich()
@@ -2832,9 +2839,9 @@ def simplex_cells_document(page: str, source: str) -> str:
     # Only complete text-only presentation labels change. DRAW's controls,
     # formula/paint state, keyboard navigation and export scripts stay intact.
     summary = f'<summary>{escape(words["cells"])}</summary>'
-    page = page.replace(summary, f'<summary{ui.design_label_attrs(words["cells"])}>{escape(words["cells"])}</summary>', 1)
+    page = page.replace(summary, f'<summary{psw_theme.design_label_attrs(words["cells"])}>{escape(words["cells"])}</summary>', 1)
     page = re.sub(r'<button type="button"(?=[^>]*\bid="(?:add-row|add-col|paint-cell)")([^>]*)>([^<>]+)</button>',
-                  lambda m: f'<button type="button"{m[1]}{ui.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
+                  lambda m: f'<button type="button"{m[1]}{psw_theme.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
                         '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
@@ -3169,6 +3176,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
     ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
     💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
+    from pswlib import shared as psw_shared
     from pswlib import page as psw_page, views as psw_views
     from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
@@ -3253,7 +3261,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
-    return stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
+    return stamp_page_size(psw_shared.home_label(page, _site()['label'], **icons)).encode('utf-8')
 
 
 @functools.lru_cache(maxsize=None)

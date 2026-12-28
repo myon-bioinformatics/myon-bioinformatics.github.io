@@ -428,6 +428,8 @@ def abbr_html(text):
 
 def listen_document(ui, document, base="../" + SITE_FOLDER):
     """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     manuscript = _rm.read(MANUSCRIPT)
     layout = _rm.app_layout(manuscript, "listen-compose", "workspace")["workspace"]
@@ -448,11 +450,11 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
     body = (f'<main class="ui-page" id="listen-lab" data-words="{said}" data-music-design="{config}"{design["root"]}><h1>{html.escape(TITLE, quote=False)}</h1>'
             + design["chooser"] + '<div data-ui-design-workspace>'
             f'<details class="ui-panel listen-preview" data-listen-preview data-ui-design-region="listening" data-ui-design-live>'
-            f'<summary{ui.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
+            f'<summary{psw_theme.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
             f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></div></main>')
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     return psw_page.render_document(title=TITLE, trusted_html=body + chrome + ui.module_script(LISTEN_SCRIPT),
-                              css=ui.bundled_css() + LISTEN_CSS + design["css"])
+                              css=psw_sources.bundled_css() + LISTEN_CSS + design["css"])
 
 
 @functools.lru_cache(maxsize=1)

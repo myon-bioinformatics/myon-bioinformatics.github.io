@@ -287,6 +287,7 @@ def _random_script(ui, words):
 
 def stick_scene():
     """Project the verified record; Aoi owns the scene data and SSIS/DRAW own its geometry."""
+    from pswlib import forms as psw_forms
     import ascii_artist
     import pysaiyanweboo as ui
     from pswlib import render_market
@@ -307,7 +308,7 @@ def stick_scene():
         raise ValueError("unsupported stick scene")
     fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
     href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
-    fit = ui.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
+    fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
     fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
     return (f'<section id="stick-scene" class="ui-card" data-stick-source-sha="{digest}">'
             f'{fragment}<p><a href="{html.escape(href, quote=True)}">Aoi Markdown＋TOON 原記録</a></p></section>',
@@ -315,6 +316,7 @@ def stick_scene():
 
 
 def pixel_toy_panel(ui):
+    from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     from scripts.cli_support import rich_markdown as rich
 
@@ -341,5 +343,5 @@ def pixel_toy_panel(ui):
     stick, stick_css = stick_scene()
     sections.append(stick)
     body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
-    page = psw_page.render_document(title=title, trusted_html=body, css=ui.bundled_css() + CSS + stick_css)
+    page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS + stick_css)
     return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})

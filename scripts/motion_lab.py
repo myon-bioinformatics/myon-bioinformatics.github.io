@@ -1225,11 +1225,12 @@ refreshPreview();
 def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
+    from pswlib import theme as psw_theme
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
     for name in ("studio_play", "studio_stop", "draw", "script"):
-        text[name+"_attrs"] = ui.design_label_attrs(WORDS[name])
+        text[name+"_attrs"] = psw_theme.design_label_attrs(WORDS[name])
     scenes = _RM.motion(EXAMPLE, draw=lambda body: _RM.render_fragment(body, build_time={}))
     room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
@@ -1244,6 +1245,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
+    from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     manuscript = _RM.read(MANUSCRIPT)
     layout = _RM.app_layout(manuscript, "motion", "workspace")
@@ -1263,9 +1265,9 @@ def motion_document(ui) -> str:
     body = (
         f'<main class="ui-page"{design["root"]}>{editor_html(ui, design, maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"]})
-        + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
+        + ui.classic_script(psw_sources.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return psw_page.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
+    return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
 
 
 SPEECH_FILES = (

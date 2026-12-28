@@ -3,7 +3,7 @@ import json
 import re
 from html import escape
 
-from pysaiyanweboo import emoji_key
+from pswlib.shared import emoji_key
 
 # One declaration per map spec. Public routes remain independent of internal map IDs.
 # (spec, expose each floor as an area, ((route, label), ...)).
@@ -432,6 +432,8 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
+    from pswlib import sources as psw_sources
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
     manuscript = rich.read("docs/site.md#worlds")
@@ -455,9 +457,9 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     words = escape(json.dumps(site_words or {}, ensure_ascii=False, separators=(",", ":")), quote=True)   # 🌐 the site's names: they join the catalogue
     header = (f'<header class="ui-world-head" data-words="{words}"><div id="world-switcher" class="world-switcher"><nav class="ui-world-tools" aria-label="ワールド">'
               '<strong id="world-space-name">🌍 ワールド</strong>'
-              + f'<details><summary{ui.design_label_attrs("🧑 主人公")}>🧑 主人公</summary><div data-player-stats></div></details>'
+              + f'<details><summary{psw_theme.design_label_attrs("🧑 主人公")}>🧑 主人公</summary><div data-player-stats></div></details>'
               + relic_menu(world, specs.values()) +
-              f'<details data-world-guide><summary{ui.design_label_attrs("📖 攻略ガイド")}>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
+              f'<details data-world-guide><summary{psw_theme.design_label_attrs("📖 攻略ガイド")}>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
     knowledge = ui.script_json(dialogue_graph(world), separators=(",", ":"))
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
@@ -478,5 +480,5 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher details[open]>div{line-height:1.7;padding:var(--ui-world-design-gap)}
 ''' + design["css"]
-    page = psw_page.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
+    page = psw_page.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=psw_sources.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)

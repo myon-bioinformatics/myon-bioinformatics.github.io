@@ -23,7 +23,7 @@ from urllib.parse import quote, urlparse
 
 import pytest
 from pswlib.doors import emoji_path
-from pysaiyanweboo import UI_FONT
+from pswlib.shared import UI_FONT
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
@@ -944,6 +944,7 @@ def test_editor_workshops_use_their_authored_real_regions(monkeypatch):
 
 
 def test_search_and_chat_designs_leave_operative_regions_fixed():
+    from pswlib import theme as psw_theme
     import copy
     import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
@@ -960,7 +961,7 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
         bad = copy.deepcopy(spec)
         bad["presets"][1]["regions"] = list(reversed(regions))
         with pytest.raises(ValueError):
-            ui.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
+            psw_theme.validate_design_presets(bad, regions=regions, movable=(), variables=variables)
     search = shell_panel("judgment")
     assert search.count('id="judgment-design-choice"') == 1
     assert re.findall(r'data-ui-design-region="([^"]+)"', search) == ["question", "evidence", "materials", "result"]
@@ -979,6 +980,7 @@ def test_search_and_chat_designs_leave_operative_regions_fixed():
 
 
 def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads():
+    from pswlib import theme as psw_theme
     import copy
     import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
@@ -1002,7 +1004,7 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
                 invalid = copy.deepcopy(spec)
                 mutate(invalid["presets"][index])
                 with pytest.raises(ValueError):
-                    ui.validate_design_presets(invalid, **vocabulary)
+                    psw_theme.validate_design_presets(invalid, **vocabulary)
         page = shell_panel(tool)
         assert page.count(f'data-ui-design-region="{region}" data-ui-design-live') == 1
         assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
@@ -1428,6 +1430,7 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
 
 
 def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
+    from pswlib import theme as psw_theme
     import copy
     import pysaiyanweboo as ui
     from scripts import model_studio as model
@@ -1435,7 +1438,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     rich = PAGES._rich()
     spec = rich.app_designs(ui, SITE_READ(model.SOURCE), "model-studio")
     vocabulary = {"regions": ("preview", "source"), "movable": (), "variables": ("--ui-model-gap","--ui-model-source")}
-    design = ui.validate_design_presets(spec, **vocabulary)
+    design = psw_theme.validate_design_presets(spec, **vocabulary)
     assert [(p["id"], p["regions"], p["labels"], p["vars"]) for p in design["presets"]] == [
         ("standard", ["preview", "source"], "iconic", {"--ui-model-gap": "0.75rem","--ui-model-source":"1fr"}),
         ("editing", ["preview", "source"], "words", {"--ui-model-gap": "1rem","--ui-model-source":"1.5fr"}),
@@ -1449,7 +1452,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
             broken = copy.deepcopy(spec)
             mutate(broken["presets"][index])
             with pytest.raises(ValueError):
-                ui.validate_design_presets(broken, **vocabulary)
+                psw_theme.validate_design_presets(broken, **vocabulary)
     page = model.model_panel(ui)["tools/#model-studio"]
     assert page.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert page.count('data-ui-design-region="source" data-ui-design-live') == 1
@@ -1507,7 +1510,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
     assert f"font-family:{UI_FONT}}}" in panel and "system-ui" not in panel   # 🔤 PSWB's own default, Meiryo first
     _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
-    from pysaiyanweboo import design_label_attrs
+    from pswlib.theme import design_label_attrs
     for name in ("play", "next", "wave"):                       # 🔤 Japanese, emoji first (#808)
         assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
     for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
@@ -1585,7 +1588,7 @@ def test_tetris_board_panel_replays_the_vendored_ffss_trace():
     assert 'id="tetris-board-demo"' in panel and "data-tb-canvas" in panel and "data-tb-play" in panel
     assert "data-tb-title" not in panel                     # 🔢 the view's h1 alone names it, no second title in the board (#807)
     _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
-    from pysaiyanweboo import design_label_attrs
+    from pswlib.theme import design_label_attrs
     for name in ("play", "restart"):
         assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
     assert "Play / Pause" not in panel and ">Restart<" not in panel and "Speed " not in panel
@@ -1620,7 +1623,7 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     for axis, name, label in (("x", "dial_x", "horizontal"), ("y", "dial_y", "vertical")):
         assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
-    from pysaiyanweboo import design_label_attrs
+    from pswlib.theme import design_label_attrs
     for button, name, extra in (("es-shake", "shake", ""), ("es-motion", "sensor", f' title="{words["sensor_hint"]}"')):
         assert panel.count(f'<button type="button" class="es-btn {button}"{extra}{design_label_attrs(words[name])}>{words[name]}</button>') == 1, button
     assert f"<strong>{title}</strong>" not in panel        # 🔢 the view's h1 alone names it (#807)
@@ -1773,6 +1776,7 @@ def test_stick_experience_initial_html_supports_each_valid_sound_status(monkeypa
 
 def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
     """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
+    from pswlib import sources as psw_sources
     from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES
     import pysaiyanweboo as ui
     from scripts.pixel_toy import RANDOM_SCRIPT
@@ -1797,7 +1801,7 @@ for(const bad of [-1,1,NaN]){
 console.log(JSON.stringify(out));
 """
     result = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True,
-                            input=json.dumps(dict(pixel=ui.js_source("pixel-grid.js"), source=RANDOM_SCRIPT,
+                            input=json.dumps(dict(pixel=psw_sources.js_source("pixel-grid.js"), source=RANDOM_SCRIPT,
                                                   palettes=[PIXEL_GRID_PALETTES[k][1] for k in ("C01", "C02", "C09", "C10")])),
                             check=True, timeout=30)
 
@@ -1834,6 +1838,7 @@ console.log(JSON.stringify(out));
     assert len(seen_targets) > 20
 
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
@@ -1889,7 +1894,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     import pysaiyanweboo as ui
     assert psw_chrome.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
     for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
-        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{ui.design_label_attrs(label)}>{label}</button>'
+        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{psw_theme.design_label_attrs(label)}>{label}</button>'
         assert actual.count(expect) == 1
     # A provider regression must not be disguised by the presentation adapter.
     untyped = '<button class="ui-button" id="add-row">➕ 行</button>'
@@ -2308,6 +2313,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
 
 
 def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
+    from pswlib import shared as psw_shared
     from pswlib import chrome as psw_chrome
     import pysaiyanweboo as ui
 
@@ -2317,7 +2323,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     pages = [{'emoji': '🏠', 'href': './index.html#tools'}]
     for place in places:
         emoji = place['label'].partition(' ')[0]
-        assert ui.emoji_key(doors[place['href']]['emoji']) == ui.emoji_key(emoji), place
+        assert psw_shared.emoji_key(doors[place['href']]['emoji']) == psw_shared.emoji_key(emoji), place
         pages.append({'emoji': emoji, 'href': place['href']})
 
     # A route is named by one normalized emoji, not a generic external-link icon.
@@ -2329,11 +2335,11 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     labels = [row['label'] for row in about['links']]
     assert len(labels) == len(set(labels)) and all(row['href'].startswith('https://') for row in about['links'])
     marks += [row['label'].partition(' ')[0] for row in settings]
-    keys = [ui.emoji_key(mark) for mark in marks]
-    assert len(keys) == len(set(keys)), {key: [mark for mark in marks if ui.emoji_key(mark) == key]
+    keys = [psw_shared.emoji_key(mark) for mark in marks]
+    assert len(keys) == len(set(keys)), {key: [mark for mark in marks if psw_shared.emoji_key(mark) == key]
                                         for key in keys if keys.count(key) > 1}
     for target in pages[1:]:
-        emoji = ui.emoji_key(target['emoji'])
+        emoji = psw_shared.emoji_key(target['emoji'])
         assert emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
     # Distinct public world areas have distinct normalized marks. The village's
     # panel entry is the 🪐 card; repeated decoration is not another route.
@@ -2346,8 +2352,8 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
         assert f'./tools/#{route}' not in labels_by_href
         assert front._places[route] == label
         if spec == 'cities':
-            assert [ui.emoji_key(mark) for mark, tool in world.EXAMPLES[spec]['tools'].items()
-                    if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
+            assert [psw_shared.emoji_key(mark) for mark, tool in world.EXAMPLES[spec]['tools'].items()
+                    if tool.get('floor') == route] == [psw_shared.emoji_key(label.partition(' ')[0])]
 
 
 def test_gif_workshop_page_keeps_images_in_the_browser():
@@ -2650,6 +2656,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and 🗒️ ⋯
     for its own (☰ lists nothing of other pages); and 🚪 PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, each a #panel of it.
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
+    from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     import html
     import re
@@ -2659,7 +2666,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -4107,11 +4114,12 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     """⚙️ holds both: 🎨 the site's colours (the chrome's, so tools/ shares the choice) and 🎛️ this page's display mode; the header has neither."""
+    from pswlib import theme as psw_theme
     front = _front()
     ui = pytest.importorskip('pysaiyanweboo')
     page = PAGES.render_front()['index.html'].decode('utf-8')
     settings = page[page.index('data-menu="settings"'):page.index('data-menu="spots"')]
-    for name in ui.theme_palettes():
+    for name in psw_theme.theme_palettes():
         assert f'<option value="{name}">' in settings and f'body[data-ui-theme="{name}"]' in page, name
     assert set(front.MODES) == {'modern', 'xml-like', 'json', 'markdown', 'github-like'}
     mode_options = settings[settings.index('data-chrome-choice="mode"'):].split('</select>', 1)[0]
@@ -6326,6 +6334,7 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
 
 
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
+    from pswlib import sources as psw_sources
     import pysaiyanweboo as ui
     world = PAGES._world()
     css, js = PAGES.WORLD_ASSETS
@@ -6379,7 +6388,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 preview routes and translations use the same places
     for name in ('school', 'overworld', 'cities'):
         world_data = world.example_data(name)
-        records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
+        records_url = 'data:text/javascript,' + quote(psw_sources.js_source('records.js'), safe='') if world_data.get('rpg') else ''
         standalone = world.world_document(world_data)
         games = world.world_game_modules([world_data], records_url)
         module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
@@ -6950,6 +6959,7 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
 
 
 def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_regions():
+    from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome
     import copy
     import pysaiyanweboo as ui
@@ -6958,7 +6968,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
     rich = lab._rich()
     spec = rich.app_designs(ui, SITE_READ(lab.SOURCE), lab.TOOL)
     vocabulary = dict(regions=("conditions", "observation"), movable=("conditions",), variables=("--ui-pocket-space", "--ui-pocket-card"))
-    design = ui.validate_design_presets(spec, **vocabulary)
+    design = psw_theme.validate_design_presets(spec, **vocabulary)
     designs = design["presets"]
     assert design["default"] == 'iconic'
     assert [(row['id'], row['labels'], row['regions']) for row in designs] == [
@@ -6983,7 +6993,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
         {'value': row['id'], 'label': row['label']} for row in designs])]
     assert [(row['key'], row['on']) for row in settings if 'on' in row] == [('simulation-before', True)]   # 🔘 the last figure stays, dotted
     assert 'data-ui-design-iconic="🌊 物理・工学" data-ui-design-words="物理・工学" aria-label="🌊 物理・工学"' in panel
-    assert 'data-ui-design-words="長い名前の実験"' in ui.design_label_attrs('長い名前の実験')
+    assert 'data-ui-design-words="長い名前の実験"' in psw_theme.design_label_attrs('長い名前の実験')
     for changed in ('missing-region', 'duplicate-region', 'unknown-labels', 'css-injection', 'foreign-var', 'bad-default'):
         broken = copy.deepcopy(spec)
         if changed == 'missing-region':
@@ -6999,7 +7009,7 @@ def test_pocket_design_presets_use_one_provider_preference_and_fixed_live_region
         else:
             broken['default'] = 'not-a-design'
         with pytest.raises(ValueError):
-            ui.validate_design_presets(broken, **vocabulary)
+            psw_theme.validate_design_presets(broken, **vocabulary)
 
 
 def test_pocket_categories_bind_every_real_case_to_existing_library_and_refuse_broken_partitions():

@@ -712,6 +712,7 @@ if (askDiagnostic) {
 
 def search_panel(ui):
     """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#judgment."""
+    from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     config = ui.script_json({'words': WORDS, 'vlm': VLM, 'pdf': PDF, 'judge': JUDGE})
     manuscript_text = _rich.read(MANUSCRIPT)
@@ -719,7 +720,8 @@ def search_panel(ui):
     design = _rich.app_design(ui, manuscript_text, "judgment", layout["workspace"], movable=(),
                                  variables=("--ui-search-gap", "--ui-search-cards"))
     def label(name):
-        return ui.design_label_attrs(WORDS[name])
+        from pswlib import theme as psw_theme
+        return psw_theme.design_label_attrs(WORDS[name])
 
     question = (
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
@@ -759,4 +761,4 @@ def search_panel(ui):
             + f'<script type="application/json" id="search-config">{config}</script></main>'
             + psw_chrome.chrome_rows_script({"settings": design["settings"]}))
     binding = _rich.document_design_js(design, "search-workshop")
-    return psw_page.render_document(title=TITLE, trusted_html=body + ui.module_script(SEARCH_JS + binding + ASK_CHECK_JS), css=ui.bundled_css() + SEARCH_CSS + design['css'])
+    return psw_page.render_document(title=TITLE, trusted_html=body + ui.module_script(SEARCH_JS + binding + ASK_CHECK_JS), css=psw_sources.bundled_css() + SEARCH_CSS + design['css'])
