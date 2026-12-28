@@ -171,7 +171,7 @@ async function render(imported) {
   }
 }
 $("apply").addEventListener("click", () => render());
-picker.addEventListener("change", () => {   // 📚 the pull-down at the top: the pyramid as Plotly's JSON or as TOON
+picker.addEventListener("change", () => {   // 📚 the pull-down at the top: the existing pyramid and generated hair specimens.
   const next = input.samples[picker.value];
   if (next === undefined || (!currentSample() && !window.confirm(words.replace_sample))) {
     syncSample();
@@ -229,8 +229,15 @@ def model_panel(ui):
     values["apply_attrs"] = psw_theme.design_label_attrs(words["apply"])
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
-    values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
-                                              id="model-case", library=rich.app_data(manuscript, "model-studio").get("library"))   # 📚 as 📄 PDF工房's, at the top of the page
+    from scripts.hair_mesh import hair_mesh
+    data = rich.app_data(manuscript, "model-studio")
+    hair = data["hair"]
+    samples = {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n"),
+               "hair-original": json.dumps(hair_mesh(hair), indent=2),
+               "hair-cut": json.dumps(hair_mesh(hair, cut=True), indent=2)}
+    values["picker"] = rich.library_picker(ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）"),
+                                               ("hair-original", words["hair_original"]), ("hair-cut", words["hair_cut"])],
+                                              id="model-case", library=data.get("library"))   # 📚 as 📄 PDF工房's, at the top of the page
     preview = '<section data-ui-design-region="preview" data-ui-design-live aria-label="{preview}"><div id="model-view" data-state="pending" role="img" aria-label="{preview}">{ready}</div></section>'.format_map(values)
     editor = """<section data-ui-design-region="source" data-ui-design-live aria-label="{source}">
 <label for="model-source">{source} <output id="model-format" class="ui-tag" for="model-source"></output>
@@ -267,7 +274,7 @@ def encode(text):
 """
     rooms = rich.room_bundles(sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n")},
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": samples,
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(entry),
