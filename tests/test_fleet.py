@@ -132,7 +132,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     from types import SimpleNamespace
 
     with patch.object(plan["subprocess"], "run", return_value=SimpleNamespace(returncode=7)) as run:
-        targets, _, _ = prepare("false", '["smoke"]')
+        targets, _, _, _ = prepare("false", '["smoke"]')
         assert plan["run_static"](targets, "reports/portal.xml") == 7
         run.assert_called_once_with(
             ["uv", "run", "--locked", "--only-group", "smoke", "python", "-m", "pytest",
@@ -149,7 +149,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert run.call_count == 1
     for suite, paths in mapping.items():
         assert all((ROOT / path).is_file() for path in paths)
-        targets, browser, full = prepare("false", json.dumps([suite]))
+        targets, browser, full, _ = prepare("false", json.dumps([suite]))
         if suite == "portal":
             assert full and targets == ["tests"] and browser == {"front", "flow", "studio"}
             assert not {"tools/rich_markdown.py", "scripts/project_pages.py", "uv.lock",
@@ -159,20 +159,30 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert all((ROOT / target.split("::", 1)[0]).is_file() for target in targets)
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
-    assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
+    assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False, [])
     for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["levels"]),
                              (["portal", "world"], ["front", "levels"]), (["smoke"], []),
                              (["flow", "studio"], ["front", "levels"]), (["studio"], ["levels"]),
                              (["flow"], ["front"]), (["front"], ["front", "levels"]),
                              (["unknown"], ["front", "levels"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
-    assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
+    assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False, ["levels"])
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_daniell_markdown.py", "tests/test_publish_composition.py"], {"flow", "studio"}, False,
+        ["front", "levels"],
     )
-    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True)
+    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
-        assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
+        assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
+    # An unmapped pull-request change keeps the full static plan but only the
+    # front browser lane; levels/Studio/World/flow are the main-push and
+    # weekly-schedule production gate. An explicit front change keeps levels.
+    for run_all, suites in (("true", '["flow"]'), ("false", '["unknown"]'), ("false", "")):
+        assert prepare(run_all, suites, "pull_request") == (["tests"], {"front"}, True, ["front"])
+    assert prepare("false", '["front"]', "pull_request")[3] == ["front", "levels"]
+    for event in ("push", "schedule"):
+        assert prepare("true", "[]", event) == (
+            ["tests"], {"flow", "front", "studio", "world"}, True, ["front", "levels"])
 
 
 def test_browser_lane_installs_locked_python_playwright():

@@ -24,7 +24,7 @@ STATIC = {
 BROWSER = {"flow", "front", "studio", "world"}
 
 
-def test_plan(run_all, selected):
+def test_plan(run_all, selected, event=""):
     if run_all == "false":
         try:
             names = json.loads(selected)
@@ -35,9 +35,18 @@ def test_plan(run_all, selected):
             # Keep all static checks and front browser checks for portal content.
             # Shared inputs remain unmapped. Explicit World changes retain both lanes.
             if "portal" in names:
-                return ["tests"], BROWSER if "world" in names else BROWSER - {"world"}, True
-            return [SMOKE, *(target for name in sorted(names) for target in STATIC[name])], BROWSER & names, False
-    return ["tests"], BROWSER, True
+                browser = BROWSER if "world" in names else BROWSER - {"world"}
+                return ["tests"], browser, True, browser_lanes(browser)
+            browser = BROWSER & names
+            return [SMOKE, *(target for name in sorted(names) for target in STATIC[name])], browser, False, browser_lanes(browser)
+    if event == "pull_request":
+        # An unmapped pull-request change keeps the full static plan (cheap, and
+        # full=True keeps its catalog and front-lane home/chat checks) but runs
+        # only the front browser lane. The manuscript levels, Studio, World and
+        # flow checks are the production gate: they run in full on the main
+        # push after merge and on the weekly schedule, not on every PR sync.
+        return ["tests"], {"front"}, True, ["front"]
+    return ["tests"], BROWSER, True, browser_lanes(BROWSER)
 
 
 def run_static(targets, junitxml):
@@ -81,13 +90,14 @@ def main(argv=None):
         return run_static(os.environ["PYTEST_TARGETS"].split(), args.junitxml)
     if args.junitxml:
         parser.error("--junitxml requires --run-static")
-    targets, browser, full = test_plan(os.environ["RUN_ALL"], os.environ["SELECTED_SUITES"])
+    targets, browser, full, lanes = test_plan(
+        os.environ["RUN_ALL"], os.environ["SELECTED_SUITES"], os.environ.get("GITHUB_EVENT_NAME", ""))
     outputs = {
         "targets": " ".join(targets),
         "full": str(full).lower(),
         "catalog": str(full or "tests/test_repos_catalog_delta.py" in targets).lower(),
         "browser": str(bool(browser)).lower(),
-        "lanes": json.dumps(browser_lanes(browser)),
+        "lanes": json.dumps(lanes),
         "expected_reports": json.dumps(expected_reports(browser), separators=(",", ":")),
         **{name: str(name in browser).lower() for name in sorted(BROWSER)},
     }
