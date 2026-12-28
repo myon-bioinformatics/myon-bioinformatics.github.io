@@ -559,7 +559,8 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     from pswlib import chrome as psw_chrome, page as psw_page
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    tools = {**(tools or {}), "🔔": progress_tool(path)}
+    # 🔊 the page read aloud by the scroll's voice (kome-tts, mame-tts for a pronunciation): nothing of it is fetched before the press
+    tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs"}, **(tools or {}), "🔔": progress_tool(path)}
     if views is not None:
         tools["📚"] = {"label": "ライブラリから選択", "label_en": "Choose from library", "slot": "side",
                        "body": "この画面のライブラリ"}

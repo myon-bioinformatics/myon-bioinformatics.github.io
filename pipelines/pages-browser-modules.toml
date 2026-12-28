@@ -40,3 +40,16 @@ run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-too
 [[step]]
 name = "archify-viewer"
 run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "kome-tts"
+run = ["python3", "-S", "{builder}/build.py", "kome-tts", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "mame-tts"
+run = ["python3", "-S", "{builder}/build.py", "mame-tts", "{assets}", "--adopt-tool", "{adopt}"]
+
+# 🔊 The page's read-aloud button: MAKIMONO's voice_module() beside the two voices it opens.
+[[step]]
+name = "voice"
+run = ["python3", "-S", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from makimonolib.kome_tts import voice_module; open(sys.argv[2], 'w', encoding='utf-8').write(voice_module())", ".test-deps/makimono", "{assets}/voice.mjs"]
