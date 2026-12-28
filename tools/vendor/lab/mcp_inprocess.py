@@ -312,11 +312,11 @@ class Session:
 
 def browser_tools(get: Callable[[str], str]) -> dict:
     """This repository's readers a browser can use, for a ``Session``: ``tools`` (the Wikipedia tools as the FastMCP server
-    advertises them, the PokéAPI reader and the keyless API readers, ``adapters/keyless.py``), ``run``, ``families`` (which
+    advertises them, the PokéAPI reader and the keyless API readers, ``keyless.py``), ``run``, ``families`` (which
     tools a judgment backend's family means) and ``cues``. ``get(url) -> text`` is the only transport (a page's XMLHttpRequest:
     MediaWiki is asked with ``origin=*`` for CORS). ``keyless.BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed."""
     from makimonolib import catalog, wikipedia_tool
-    from makimonolib.adapters import keyless, pokeapi
+    from makimonolib import keyless, pokeapi
 
     def mediawiki(title: str, lang: str) -> dict:             # 🌐 the request wikipedia_tool makes, through ``get``
         query = urlencode({'action': 'query', 'format': 'json', 'prop': 'extracts', 'explaintext': 1, 'exsectionformat': 'wiki',
