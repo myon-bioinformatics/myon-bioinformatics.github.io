@@ -3187,9 +3187,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     asked['shared_css'] = (_rich().MANUSCRIPT_CSS, aa.figure_css('ui-mock').strip('\n'))
     if files is not None:
         # 🧺 #853: 💬 chat stays in the screen, because the header's 💬 is that view.
+        # 🎼 listen-compose stays too: a deferred view scrolls to the top while it loads, and #song-key leaves the 320 px viewport.
         asked['deferred'] = {ui.view_name(view['source'], SHELL_PAGE): f"views/{ui.view_name(view['source'], SHELL_PAGE)}.html"
                              for view in views if view['document'] and len(view['document'].encode('utf-8')) > DEFERRED_SCREEN_BYTES
-                             and ui.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home')}
+                             and ui.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
                   for address, markup in ui.view_files(views, **asked).items()}
     screen = ui.component_parts('views', views, **asked)
