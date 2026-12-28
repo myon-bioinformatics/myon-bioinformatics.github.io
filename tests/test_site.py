@@ -2990,15 +2990,18 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
         'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                      for name, entry in CHAT.COMMANDS.items()},
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
-    client = f'./{PAGES.ASSET_BASE}js/async-task.js'
-    assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
-    model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
-    assert front.count(f'import {{createLocalModel}} from "{model_module}";') == 1
-    assert (SITE / model_module).is_file()
+    shared = (SITE / PAGES.CHAT_PAGE_FILE).read_text(encoding='utf-8')
+    assert f'<script type="module" src="./{PAGES.CHAT_PAGE_FILE}"></script>' in front
+    client = f'../{PAGES.ASSET_BASE}js/async-task.js'
+    assert f'import {{pythonRoom}} from "{client}"' in shared and (SITE / PAGES.ASSET_BASE / 'js/async-task.js').is_file()
+    model_module = f'../{PAGES.ASSET_BASE}js/local-model.js'
+    assert shared.count(f'import {{createLocalModel}} from "{model_module}";') == 1
+    assert (SITE / PAGES.ASSET_BASE / 'js/local-model.js').is_file()
     screen = PAGES.whole_screen(SITE)
-    assert screen.count(PAGES.MODEL_IMPORT) == 2  # header chat and the world use the same generated module
-    assert 'function localModel(' not in front and 'function localModel(' not in screen
-    assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
+    assert screen.count(PAGES.MODEL_IMPORT) + shared.count('local-model.js') == 2  # header chat and the world use the same generated module
+    assert 'function localModel(' not in front and 'function localModel(' not in screen and 'function localModel(' not in shared
+    assert PAGES.CHAT_JS.partition('\n')[2] in shared
+    assert f'<script type="module" src="./{PAGES.CHAT_PAGE_FILE}"></script></body>' in front[-200:]
 
     with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
