@@ -131,14 +131,14 @@ def world_page(ui) -> str:
 
 
 def installed_commit(distribution: str = DISTRIBUTION) -> str:
-    """The git commit the installed generator came from (pysaiyanweboo.installed_commit, i.e. pip's install record)."""
+    """The git commit the installed generator came from (pswlib.shared.installed_commit, i.e. pip's install record)."""
     if distribution != DISTRIBUTION:
         raise ValueError(f'{distribution} is not installed (uv run --locked --only-group pages)')
     try:
-        import pysaiyanweboo
+        from pswlib import shared as psw_shared
     except ImportError as exc:
         raise ValueError(f'{distribution} is not installed (uv run --locked --only-group pages)') from exc
-    commit = pysaiyanweboo.installed_commit()
+    commit = psw_shared.installed_commit()
     if not commit:
         raise ValueError(f'{distribution} was not installed from its git source')
     return commit
@@ -1254,6 +1254,7 @@ def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
 def molecule_panel(ui) -> dict[str, str]:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -1316,7 +1317,7 @@ def molecule_panel(ui) -> dict[str, str]:
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': ['./' + posixpath.relpath(path, 'tools') for path in rooms], 'modules': shipped_modules()})   # 🧰 from tools/
     page = psw_page.render_document(title=MOLECULE_TITLE,
-                              trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + ui.module_script(source),
+                              trusted_html=body + psw_chrome.chrome_rows_script({"settings": design["settings"]}) + _psw_shared.module_script(source),
                               css=psw_sources.bundled_css() + MOLECULE_CSS + rich.LIBRARY_PICKER_CSS + design["css"] +
                               '[data-ui-design-scope=molecule][data-ui-design=study] [data-molecule-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-molecule-gap)}')
     return {'tools/#molecule': page, **rich.room_files(rooms)}
@@ -2265,6 +2266,7 @@ def chat_command_options(ui) -> str:
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
+    from pswlib import shared as _psw_shared
     from pswlib import page as psw_page
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': [at(room) for room in chat_rooms()],
@@ -2272,7 +2274,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
               'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': entry.examples}
                            for name, entry in _chat().COMMANDS.items()},
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
-    data = ui.script_json(config)
+    data = _psw_shared.script_json(config)
     wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
             # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
             '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}'
@@ -2785,6 +2787,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
     expose these named HTML elements.
     """
+    from pswlib import shared as _psw_shared
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
     ui = importlib.import_module(DISTRIBUTION)
@@ -2822,7 +2825,7 @@ def simplex_cells_document(page: str, source: str) -> str:
         raise ValueError('DRAgoWing header or library changed: cannot assemble simplex-cells')
     page = page[:theme.start()] + page[theme.end():]
     first = json.loads(library[1])['formulas']
-    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {ui.script_json(first)};', 1)
+    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {_psw_shared.script_json(first)};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
     # 🔰 the app fence's library rows: 数式の例 first (what the textarea now holds), each sample with its note
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
@@ -3178,7 +3181,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
     ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
     💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
-    from pswlib import shared as psw_shared
+    from pswlib import components as _psw_components, shared as psw_shared
     from pswlib import page as psw_page, views as psw_views
     from pswlib.doors import stamp_page_size
     places = {place['href']: place for place in tools_places()}
@@ -3218,7 +3221,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                              and psw_views.view_name(view['source'], SHELL_PAGE) not in ('chat', 'honesty', 'home', 'listen-compose')}
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): markup.encode('utf-8')
                   for address, markup in psw_views.view_files(views, **asked).items()}
-    screen = ui.component_parts('views', views, **asked)
+    screen = _psw_components.component_parts('views', views, **asked)
     _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
@@ -3257,7 +3260,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     # 💾 What answers the rows listens from the start (it looks for the header only when a row is pressed), on every screen: 📜 the
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
-    config = ui.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
+    config = psw_shared.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
     page = psw_page.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
     page = psw_page.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place

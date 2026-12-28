@@ -159,6 +159,7 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
 
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     from scripts.cli_support import rich_markdown as rich   # 📝 the site's rich Markdown, one per process (#622)
@@ -234,6 +235,6 @@ def unit_panel(ui) -> dict[str, str]:
         title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": [*design["settings"], rich.emoji_sign_row("switch.steps", "steps", False)]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
-        + ui.module_script(SCRIPT))
+        + _psw_shared.module_script(SCRIPT))
     page = psw_page.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

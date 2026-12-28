@@ -428,6 +428,7 @@ def abbr_html(text):
 
 def listen_document(ui, document, base="../" + SITE_FOLDER):
     """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -453,7 +454,7 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
             f'<summary{psw_theme.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
             f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></div></main>')
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
-    return psw_page.render_document(title=TITLE, trusted_html=body + chrome + ui.module_script(LISTEN_SCRIPT),
+    return psw_page.render_document(title=TITLE, trusted_html=body + chrome + _psw_shared.module_script(LISTEN_SCRIPT),
                               css=psw_sources.bundled_css() + LISTEN_CSS + design["css"])
 
 

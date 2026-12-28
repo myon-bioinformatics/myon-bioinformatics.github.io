@@ -432,6 +432,7 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -461,7 +462,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               + relic_menu(world, specs.values()) +
               f'<details data-world-guide><summary{psw_theme.design_label_attrs("📖 攻略ガイド")}>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
-    knowledge = ui.script_json(dialogue_graph(world), separators=(",", ":"))
+    knowledge = _psw_shared.script_json(dialogue_graph(world), separators=(",", ":"))
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
     sprite = (f'<template id="dragon-art"><img decoding="async" loading="lazy" class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}" data-chrome-io="🐉 原画 JSON">原画JSONを保存</a>'
@@ -472,9 +473,9 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     workspace = '<div data-ui-design-workspace>' + rich.region_html(layout["workspace"], {"world": scene}) + '</div>'
     body = (f'<main id="world-design-panel"{design["root"]}>' + design["chooser"] + workspace + '</main>'
             + psw_chrome.chrome_rows_script({"settings": design["settings"]})
-            + ui.module_script(rich.document_design_js(design, "world-design-panel"))
-            + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + ui.module_script(HEADER_JS))
+            + _psw_shared.module_script(rich.document_design_js(design, "world-design-panel"))
+            + _psw_shared.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
+            + _psw_shared.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + _psw_shared.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     css += '''
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}

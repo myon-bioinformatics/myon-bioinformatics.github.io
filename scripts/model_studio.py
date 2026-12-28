@@ -215,6 +215,7 @@ render();
 
 def model_panel(ui):
     """One joined panel: the manuscript orders real regions; Plotly and the editor keep their existing behavior."""
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -269,6 +270,6 @@ def encode(text):
         "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich._toon().dump_toon(SAMPLE).rstrip("\n")},
               "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
-    page = psw_page.render_document(title=title, trusted_html=body + chrome + ui.module_script(entry),
+    page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(entry),
                               css=psw_sources.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
     return {"tools/#model-studio": page, **rich.room_files(rooms)}

@@ -1245,6 +1245,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
+    from pswlib import shared as _psw_shared
     from pswlib import gif as psw_gif
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -1266,7 +1267,7 @@ def motion_document(ui) -> str:
     body = (
         f'<main class="ui-page"{design["root"]}>{editor_html(ui, design, maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"]})
-        + ui.classic_script(psw_sources.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
+        + _psw_shared.classic_script(psw_sources.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
     return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
 

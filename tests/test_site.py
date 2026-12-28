@@ -2658,17 +2658,18 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and 🗒️ ⋯
     for its own (☰ lists nothing of other pages); and 🚪 PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, each a #panel of it.
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
+    from pswlib import components as _psw_components, shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     import html
     import re
     import pysaiyanweboo as ui
-    chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
+    chrome = _psw_components.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + _psw_shared.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -6338,6 +6339,7 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
 
 
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     import pysaiyanweboo as ui
     world = PAGES._world()
@@ -6396,7 +6398,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         standalone = world.world_document(world_data)
         games = world.world_game_modules([world_data], records_url)
         module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
-        assert world.world_base_css() in standalone and ui.module_script(module) in standalone
+        assert world.world_base_css() in standalone and _psw_shared.module_script(module) in standalone
         assert 'worlds/' not in standalone and './vendor/pswb/' not in standalone
 
 

@@ -1067,10 +1067,11 @@ def _studio_scenes(name, value):
 
 def _studio_slides(scenes):
     """The static image and its text alternative share the studio's validated slide order."""
+    from pswlib import slide_deck as _psw_slide_deck
     import pysaiyanweboo as ui
     from pswlib import studio
 
-    slides = ui.slide_deck_validate({"schema": ui.SLIDE_DECK_SCHEMA, "slides": [
+    slides = _psw_slide_deck.slide_deck_validate({"schema": _psw_slide_deck.SLIDE_DECK_SCHEMA, "slides": [
         {"schema": studio.STUDIO_SCHEMA, **scene} for scene in scenes]})["slides"]
     for index, scene in enumerate(slides, 1):
         labels = [layer.get("text") or layer.get("name") or layer["id"] for layer in scene["layers"]]
@@ -2409,6 +2410,7 @@ update();
 
 def pdf_panel(ui):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
+    from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -2422,7 +2424,7 @@ def pdf_panel(ui):
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
     geometries = pdf_form_cases()
     geometry = geometries[0]
-    config = ui.script_json({"fields": fields, "paged": paged, "source": source,
+    config = _psw_shared.script_json({"fields": fields, "paged": paged, "source": source,
                              "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS})
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
@@ -2548,6 +2550,7 @@ def room_addresses():
 
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -2608,7 +2611,7 @@ def panel(ui):
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
-    config = ui.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+    config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
@@ -3118,9 +3121,10 @@ def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画�
 
 def document_design_js(design, panel_id, *, setup_js="null"):
     """Bind the provider design and optional local setup when the authored view is joined."""
+    from pswlib import shared as _psw_shared
     import pysaiyanweboo as ui
 
-    encoded = ui.script_json([panel_id, design["data"], design["key"]])
+    encoded = _psw_shared.script_json([panel_id, design["data"], design["key"]])
     return (r"""
 ;((panelId, spec, key, setup) => {
   import('./vendor/pswb/js/records.js').then(({bindDesignPresets}) => {
@@ -3261,6 +3265,7 @@ def help_parts(ui, text, key):
     section is the page's manual (``sheet_html``, its body rendered like the rest), a ``## 💡 …`` section its hints, one ``toon``
     fence of ``hints[n]{target,title,text}`` (``tour_html``: each ``target`` a selector on the page). Returns the manuscript without
     them and the parts to place; without the chrome their openers stay on the page."""
+    from pswlib import components as _psw_components
     import markdown as md
 
     lines = text.splitlines(keepends=True)
@@ -3291,7 +3296,7 @@ def help_parts(ui, text, key):
             shared_mock_css = mock_css if shared else ""
             for tag in reversed(shared):   # 🎨 only the provider's own <style> elements leave, never the same text shown as an example
                 fragment = fragment[:tag.start()] + fragment[tag.start() + len(embedded):]
-            sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
+            sheet = _psw_components.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
             from pswlib import render_market as market
             # 🎨 the manual is a rendered fragment like the page around it: its alerts, footnotes, badges and captioned figures bring their styles (#867)
             sheet["css"] += market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + studio_css(fragment) + shared_mock_css
@@ -3301,7 +3306,7 @@ def help_parts(ui, text, key):
             steps = _toon().parse_toon(fence[1]).get("hints") if fence else None
             if not isinstance(steps, list) or not steps:
                 raise ValueError(f"💡 {title}: one toon fence of hints[n]{{target,title,text}}")
-            parts.append(ui.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))
+            parts.append(_psw_components.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))
         # 🌐 A Japanese help says so on its opener and its sheet or tour, so it keeps its language on a page of another (the top is lang="en").
         if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", lines[start] + body):
             target = f'{key}-manual' if mark == "❓" else f'{key}-hint'

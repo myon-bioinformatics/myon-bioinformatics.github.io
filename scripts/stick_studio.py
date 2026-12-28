@@ -135,6 +135,7 @@ def initial_result(state=None):
     return got
 
 def stick_panel(ui):
+    from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     from scripts.cli_support import rich_markdown as rich
@@ -189,5 +190,5 @@ def stick_panel(ui):
                           sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
                      ensure_ascii=False).replace("</","<\\/")
     page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+CSS,
-        trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+ui.module_script(SCRIPT))
+        trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+_psw_shared.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

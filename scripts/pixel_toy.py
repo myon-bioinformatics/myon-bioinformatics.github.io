@@ -270,6 +270,7 @@ export function bindRandomShapeToy(root, {pixel, palettes, bindQuiz, words, rand
 def _random_script(ui, words):
     # Only the provider palettes and local module URL travel to the browser.
     # The freshly generated shape and quiz state live in the current DOM.
+    from pswlib import shared as _psw_shared
     words = {name: words[f"random_{name}"] for name in ("ready", "error", "correct", "row")} | {"target": words["target"]}
     palettes = [pixel_grid.PIXEL_GRID_PALETTES[key][1] for key in ("C01", "C02", "C09", "C10")]
     return RANDOM_SCRIPT + "\n" + r"""
@@ -282,7 +283,7 @@ def _random_script(ui, words):
     }).catch(() => {root.querySelector("[data-random-status]").textContent = words.error;});
   }
 }
-""".replace("RANDOM_WORDS", ui.script_json(words)).replace("RANDOM_PALETTES", ui.script_json(palettes))
+""".replace("RANDOM_WORDS", _psw_shared.script_json(words)).replace("RANDOM_PALETTES", _psw_shared.script_json(palettes))
 
 
 def stick_scene():
@@ -316,6 +317,7 @@ def stick_scene():
 
 
 def pixel_toy_panel(ui):
+    from pswlib import components as _psw_components
     from pswlib import sources as psw_sources
     from pswlib import page as psw_page
     from scripts.cli_support import rich_markdown as rich
@@ -332,7 +334,7 @@ def pixel_toy_panel(ui):
             answer=record["answer"], hint=words[f"hint_{criterion}"], explain=words[f"explain_{criterion}"])])
         if component is None:
             # A single provider CSS/module pair binds every quiz on this view.
-            component = ui.component_parts("quiz", spec)
+            component = _psw_components.component_parts("quiz", spec)
             quiz = component["html"]
         else:
             quiz = quiz_html(spec)

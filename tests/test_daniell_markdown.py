@@ -202,8 +202,9 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
     from btk import serve_static
     from btklib.platform_adapter import assert_in_view, horizontal_scroll_checkpoint, layout_checkpoint
     import pysaiyanweboo as ui
+    from pswlib import theme as _psw_theme
 
-    assert theme in ui.PARTS_THEMES, theme
+    assert theme in _psw_theme.PARTS_THEMES, theme
 
     dw, bp, _ = replay
     source = DOC.read_text(encoding="utf-8")
