@@ -103,6 +103,7 @@ def test_rich_markdown_editor_width_and_native_long_formula_scroll(page, width, 
     page.goto("/tools/#better-than-word")
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    every_section(page.locator("#rich-markdown-document"))
     editor = page.locator("#rich-markdown-source")
     page.locator("#rich-markdown-workspace details > summary").first.click()
     expect(editor).to_be_visible()
@@ -153,7 +154,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 }});""")
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
-    article = page.locator("#rich-markdown-document")
+    article = every_section(page.locator("#rich-markdown-document"))
     expect(article).to_be_visible()
     expect(page).to_have_title("📝 文書生成工房")
     choose(page, COLOURS, theme)
@@ -711,7 +712,7 @@ def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, wid
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word'")
     choose(page, COLOURS, theme)
-    article = page.locator("#rich-markdown-document")
+    article = every_section(page.locator("#rich-markdown-document"))
     expect(article).to_be_visible()
     later = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="キーボード表示／ステータスバー"]'))
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
@@ -836,7 +837,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word'")
     choose(page, COLOURS, theme)
-    article = page.locator("#rich-markdown-document")
+    article = every_section(page.locator("#rich-markdown-document"))
     # 🎞️ before and after are two steps of one figure: a press shows the other
     guide = article.locator(".aa-frames").filter(has_text="輝度計算を1つにまとめる前と後（模式図）")
     expect(guide).to_have_count(1)
@@ -870,14 +871,21 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     expect(chooser.locator("li").filter(visible=True)).to_have_count(2)
     assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
     # 🧭 the bar stays at the top and leads to a heading that shows below it; 🔎 the finder closes on the figure chosen
-    bar = article.locator('.ui-navbar[data-ui-look="sticky"]')
+    bar = article.locator('.ui-navbar[data-ui-look="sticky sections"]')
+    article.locator(".ui-nav-all > input").uncheck()
+    shown = article.locator(".ui-nav-section[open] > :is(h2, h3)").first
     clear = "([bar, name]) => { const top = document.getElementById(name).getBoundingClientRect().top; return top >= bar.getBoundingClientRect().bottom && top < innerHeight / 2; }"
     links = bar.locator("a")
-    expect(links).to_have_count(9)
+    expect(links).to_have_count(15)
     for link in links.all():
         link.click()
         assert page.evaluate(clear, [bar.element_handle(), link.get_attribute("href")[1:]]), link.get_attribute("href")
         expect(bar).to_be_in_viewport()
+        expect(article.locator(".ui-nav-section[open]")).to_have_count(1)               # 📖 only the section pressed shows, and its link is marked
+        expect(shown).to_have_id(link.get_attribute("href")[1:])
+        expect(link).to_have_css("border-block-end-width", "4px")
+    assert article.evaluate("e => e.scrollHeight") < 16_000                            # one section, not the 88,000px of them all
+    links.filter(has_text="部品を探す").click()
     article.get_by_role("button", name="🔎 見せたいことから探す").click()
     finder = article.locator(".ui-dialog:popover-open")
     finder.locator("label").filter(has_text="式と検証").click()
@@ -886,6 +894,8 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     rows.filter(has_text="hypothesis").locator("a").click()
     expect(finder).to_have_count(0)
     assert page.evaluate(clear, [bar.element_handle(), "hypothesis仮説変数軸をまとめた検証計画"])
+    expect(article.locator(".ui-nav-section[open] > summary")).to_have_text("🧱部品")   # a heading of another section opens that section
+    every_section(article)
     chooser.locator("li").filter(visible=True).filter(has_text="Git の合流と巻き戻し").locator("a").click()
     expect(page.locator("#rich-markdown-source")).to_have_value(re.compile("^# .*Git"))
     assert page.evaluate("uiViews.current") == "better-than-word" and not errors
@@ -1320,6 +1330,7 @@ def test_the_handbook_search_and_page_links_act_in_the_page_and_in_the_frame(pag
             open_document(page, "docs/agent-terms-glossary.md")
             expect(article).to_contain_text("エージェント開発の用語集")
             open_document(page, rich_markdown.SOURCE)
+        every_section(article)
         article.locator(".ui-tabs label").filter(has_text="🧭 進む").click()
         search = article.locator("form.ui-search")
         expect(search).to_be_visible()
@@ -3654,6 +3665,12 @@ def open_front(page, site, config_mode="modern"):
 
 
 MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🎛️ the display mode, 🎨 the colours (the site chrome's)
+
+
+def every_section(article):
+    """📖 The handbook shows one section at a time: 全部開く shows them all, as a reader of the whole does."""
+    article.locator(".ui-nav-all > input").check()
+    return article
 
 
 def edit_manuscript(page):

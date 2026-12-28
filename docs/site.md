@@ -443,18 +443,24 @@ hints[3]{target,title,text}:
 ```toon
 blocks[1]:
   - type: nav
-    look: sticky
+    look: sticky sections
     label: 手引きの見出し
-    items[9]{icon,label,href}:
+    items[15]{icon,label,href}:
       🧩,図と式,"#-図表数式の書き方"
       ✍️,TOON,"#toon-の書き方早見"
+      🕸️,関係と手順,"#手順と状態を並べる"
+      🌊,観測と波形,"#分光共振を観測位置で読む"
+      🌿,分岐と分類,"#分岐と合流を図にする"
+      🧮,数式とコード,"#表で比べカードで補足する"
+      🔎,部品を探す,"#-書ける部品の一覧総動員"
       🔤,記法,"#-markdown-の記法"
       ✏️,文字の図,"#️-文字で組む図ascii_artist"
       📈,グラフ,"#-グラフdragowing"
-      🧱,部品,"#blockspswb-のページ部品見出し表数値タイルなど"
+      🧱,部品,"#-そのほかの部品"
       📖,項目,"#-項目の一覧部品ごと全部"
       🧰,道具,"#-道具のページを足す作り直す"
       🗺️,直す所,"#️-どこを直すと何が変わるか"
+      📏,決まり,"#-決まりごと"
 ```
 
 ## 🧩 図・表・数式の書き方
@@ -10136,7 +10142,7 @@ blocks[1]:
 | `gallery` | `gallery` | 横に送る。`href` のカードはリンク。`blocks` を書くと中に本物の部品が入り、`look: wide` で読むための広いカードになる |
 | `rows` | `list` | `href` の行はリンク |
 | `card`・`buttons` | `card`（`action` と `href`）・`links`（`look: buttons`）・`screen` | 書いた先へ移る。中身を持つカードは `screen` にし、閉じる指定を `true` にすると ✕ でそのカードが消え、`fold` にすると1行にしまって ↩ で戻せる |
-| `nav` | `nav` | 見出しやページへ移る。`look: sticky` で上に残る（このページの上の帯） |
+| `nav` | `nav` | 見出しやページへ移る。`look: sticky` で上に残り、`look: sections` で押した見出しの節だけが出る（このページの上の帯は両方） |
 | `menu` | `menu` | ボタンの横に行き先の一覧が開き、選ぶと移る |
 | `pagination` | `pager` | 続きものの前・次・上のページへ移る |
 | `input` | `search` | 書いた言葉を外の検索へ送り、新しいタブで開く |
