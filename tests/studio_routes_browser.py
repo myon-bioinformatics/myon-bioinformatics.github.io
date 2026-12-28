@@ -4704,3 +4704,43 @@ def test_estimate_transition_projection_scrolls(staged_chromium, width, scheme):
                     region.evaluate("e=>e.scrollLeft=e.scrollWidth")
                     region.screenshot(path=str(output / f"{key}-{width}-{scheme}-{kind}-right.png"))
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
+    """Actual Python room, role selection, gaze and cues at different positions."""
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
+        studio = page.locator("#stick-studio-panel")
+        expect(studio).to_be_visible()
+        def pick(name):
+            return studio.locator("#stick-studio-" + name)
+        expect(pick("sound")).to_contain_text("56.9 dB")
+        assert pick("scene").evaluate("e => e.complete && e.naturalWidth > 0")
+        def press(name):
+            pick(name).click()
+            expect(pick("status")).to_have_text("計算・図の更新完了", timeout=180000)
+        pick("role").select_option("performer")
+        expect(studio).to_have_attribute("data-selected","performer",timeout=180000)
+        expect(pick("sound")).to_contain_text("59.0 dB")
+        pick("role").select_option("audience")
+        expect(studio).to_have_attribute("data-selected","audience",timeout=180000)
+        press("left"); press("left"); press("forward")
+        press("turn_left"); press("turn_left")
+        expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","false")
+        pick("step").select_option("1")
+        expect(studio).to_have_attribute("data-step","1",timeout=180000)
+        expect(pick("sound")).to_have_attribute("data-status","no_source")
+        press("focus")
+        expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
+        expect(pick("scene")).to_be_visible()
+        press("reset")
+        expect(studio).to_have_attribute("data-step","0")
+        expect(pick("sound")).to_contain_text("56.9 dB")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors
