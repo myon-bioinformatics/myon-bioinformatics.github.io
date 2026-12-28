@@ -2643,7 +2643,7 @@ def panel(ui):
         reset_all=False,
     )
     # 🎛️ PySaiyanWeBoo's row leaves its select, number and button to the host: give them the screen's own look
-    for bare, shared in (('<select ', '<select class="ui-input" '), ('<input type="number" ', '<input class="ui-input" type="number" '),
+    for bare, shared in (('<select ', '<select class="ui-input" '), ('type="number" ', 'class="ui-input" type="number" '),
                          ('class="ctrl-btn"', 'class="ui-button ctrl-btn"')):
         appearance = appearance.replace(bare, shared)
     inspector = studio_inspector_html(scope="rich-markdown-inspector", appearance_html=(

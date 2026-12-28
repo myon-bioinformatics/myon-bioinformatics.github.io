@@ -374,7 +374,7 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | HTML → Markdown | 文書の下にある。貼った HTML の見出し・本文・表・リンクを Markdown にする |
 | ⚙️ 画面デザイン | 標準・仕上がり優先（PC で仕上がりを広く）・カード操作（PC で編集欄を広く）を選ぶ。原稿は変わらない |
 
-Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末の中だけで扱い、どこにも送りません。
+Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末内だけで扱い、どこにも送りません。
 
 ### HTMLをページに分けて保存する
 
@@ -14404,7 +14404,7 @@ words:
   _cochlea:
     song_cochlea:
       _: 👂 聴覚器（蝸牛 ERB モデル）
-      about: "鳴らした音やマイクの音が、耳の奥（蝸牛）のどこを強く動かすかを、16 の ERB 帯域（100–3800 Hz）で表示するモデルです。"
+      about: "鳴らした音やマイクの音が、耳の奥（蝸牛）のどこを強く動かすかを、16 ERB 帯域: 100–3800 Hz で表示するモデルです。"
       map: 蝸牛 ERB 発火マップ
       hint: 鍵盤を押すかマイクを開くと、反応を表示します。
       python: 🐍 Python 蝸牛モデルで解析
@@ -15384,7 +15384,7 @@ blocks[1]:
               ⚖️,資料の行を判定,押したときだけ,"#search-accuracy"
               📜,TOON にする,"","#search-toon-button"
           - type: notice
-            text: 判定は端末の中で動き、資料を外部推論サーバーに送信しません。
+            text: 判定は端末内で動き、資料を外部推論サーバーに送信しません。
 ```
 
 ## 💡 ヒント
@@ -15414,7 +15414,7 @@ blocks[1]:
     label: 種類で絞る
     tags[3]: 📱 実行環境,🧱 負債,📦 移管中
     items[6]{text,note,href,tags}:
-      wllama,質問をサーバーへ送らず、端末の中だけで答える。メモリの量が分からない Safari では、軽いモデルと /find を案内する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      wllama,質問をサーバーへ送らず、端末内だけで答える。メモリの量が分からない Safari では、軽いモデルと /find を案内する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
       PySaiyanWeBoo,画面の部品は固定した版を使う。部品の不具合は、向こうで直して版を上げるまでこの画面にも残る。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
       vendor.lock.json,ほかのリポジトリの固定コピー。元が直っても、版を差し替えるまでここには届かない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
       markdown#271,Markdown の処理を移す途中。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
