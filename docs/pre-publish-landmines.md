@@ -15,7 +15,7 @@ blocks[1]:
       公開変数はブラウザへ届く,4. NEXT_PUBLIC_露出
       RLSオフはDB全開放と同じ,5. DBのRLSオフ
       許可はドメイン限定にする,6. CORS * 放置
-      権限確認は必ずサーバ側で行う,7. UIだけ隠す認証
+      権限確認は必ずサーバー側で行う,7. UIだけ隠す認証
       初回 commit 前に ignore を置く,8. node_modules混入
       共有ブランチは --force 禁止,9. 焦って --force
       push 前に git diff 全行確認,10. 検証用抜け道残存
@@ -156,7 +156,7 @@ card-board:
       badge: Auth
       lines[2]{text,tone}:
         画面を隠しても API 直叩きは通る,plain
-        **権限確認は必ずサーバ側で行う**,warn
+        **権限確認は必ずサーバー側で行う**,warn
       diagram:
         layout: strip
         nodes[3]{id,label,tone,icon}:

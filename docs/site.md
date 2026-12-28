@@ -220,7 +220,7 @@ tools[23]{id,in,title,text,text_en,from}:
   pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
   stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
-  judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
+  judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,点検・重さ・画面ごとの反省と縦の長さを、ビルドと公開JSONから出す。,"Checks, weight, each view's notes and length from the build and JSON.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
@@ -869,7 +869,7 @@ montage:
           dhcp[2]: 4,0
         node_labels:
           pc: PC
-          dhcp: DHCPサーバ
+          dhcp: DHCPサーバー
         directed: true
         steps[4]{from,to,text,color}:
           pc,dhcp,Discover,null
@@ -892,7 +892,7 @@ montage:
         node_labels:
           pc: PC
           resolver: リゾルバ
-          auth: 権威サーバ
+          auth: 権威サーバー
         directed: true
         steps[4]{from,to,text,color}:
           pc,resolver,🔍 example.com は？,null
@@ -15157,7 +15157,7 @@ hints[3]{target,title,text}:
 
 # ⚖️ 多角的判断工房
 
-質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
+質問から概念を選び、Wikipedia・Wikidata で根拠候補を探します。資料を置いた場合は、テキスト、HTML、画像、PDF を行ごとに判定します。資料の内容は判定用のサーバーへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果はまとめて書き出せます。
 
 ```toon
 app: judgment
@@ -15289,7 +15289,7 @@ blocks[1]:
 
 ```toon
 hints[5]{target,title,text}:
-  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバへ送りません。
+  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバーへ送りません。
   "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
   "#search-concept-candidates",概念候補,抽出した候補の行を押すと選択と未選択が切り替わります。選んだ概念だけを検索します。
   "#search-evidence",根拠を探す,質問から抽出した概念を編集して Wikipedia と Wikidata の根拠候補を取得します。
@@ -15468,7 +15468,7 @@ commands:
   ask:
     icon: 🤖
     args: "[--nli|--no-nli|--lite] TEXT"
-    does: 小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
+    does: 小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約 491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
     book: 🧯 失敗 · 🤖 LLM
     examples[9]: "/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。",/ask TOONの配列の書き方は？,/ask TOONのchecklistのitemsに必要な項目は？,/ask TOONのgraphのedge_outlineは？,/ask TaxOntOy/otl-relations.toonのschemaは？,/ask オントロジーの台帳はどのリポジトリにある？,"/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類",/ask --no-nli ピカチュウのタイプは？,/ask --lite 一言で自己紹介して
 typos[3]: /flwo a > b,/find --kidn onto,/find --kind ont
@@ -15654,7 +15654,7 @@ words:
   script_lite_short: 軽量試行は256 UTF-8バイト以内の短い質問を指定してください。
   script_lite_blocked: ⚠️ 観測されたメモリが1 GiB未満なので軽量Qwenも起動しません。
   script_lite_wait: ⏳ 判定・生成の処理が終わってから軽量Qwenを試してください。
-  script_lite_consent: "Qwen2.5-0.5B Q4_K_M（約491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
+  script_lite_consent: "Qwen2.5-0.5B Q4_K_M（約 491 MB、初回のみ）の短文試行を開始しますか？空きRAMは保証できず、失敗やタブ再読み込みの可能性があります。通常モデルを解放します。{judge} 外部MCPの道具は呼びません。TOONの質問では手引き・索引と、明示した公開ファイルの読取だけ使います。"
   script_lite_keep_judge: 起動済みの判定モデルは保持します。
   script_lite_release_judge: 判定モデルも解放します。
   script_lite_cancel: 軽量Qwenの試行を取り消しました。モデルは読み込みません。
@@ -15662,7 +15662,7 @@ words:
   ask_compact_note: 🧠 短縮文脈で回答（通常モデル・外部道具呼出なし）。事実確認ではありません。
   ask_lite_system: 短く答えてください。分からない事柄は不明としてください。出典を確認していません。
   ask_lite_note: 🧪 軽量Qwen試行（根拠取得・道具呼出なし）。事実確認ではありません。
-  script_nli_loading: ⏳ ⚖️ 判定モデル（初回 約107 MB）…
+  script_nli_loading: ⏳ ⚖️ 判定モデル（初回 約 107 MB）…
   script_nli_verdict: "⚖️ 前提に対するモデル判定（推定）: {verdict}。含意 {entailment}・矛盾 {contradiction}・中立 {neutral}。事実確認ではありません。"
   script_nli_yes: Yes（含意）
   script_nli_no: No（矛盾）
@@ -15670,7 +15670,7 @@ words:
   script_nli_format: "⚖️ 前提と命題をそれぞれ一行で入力してください。例: /ask 前提: すべての猫は哺乳類\n命題: 猫は哺乳類"
   script_nli_verdict_failed: ⚠️ 判定できませんでした。前提と命題の関係は不明です。
   script_warm: 🔥 /ask の ⚖️ 判定モデル（約 107 MB）と 🤖 llama.cpp（約 560 MB）を順に温めますか？ 📶 大容量の取得には Wi-Fi 推奨。起動後は両方使えます。
-  script_warm_both_unknown: 🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。
+  script_warm_both_unknown: 🔥 メモリ未観測です。判定モデル（約 107 MB）→軽量Qwen（約 491 MB、llama.cpp）の順で温め、両方を保持しますか？ RAMは保証できず、失敗やタブ再読み込みの可能性があります。大型モデルは起動しません。
   script_warm_judge_only: 🔥 判定モデル（約 107 MB）だけを温めますか？ 観測されたメモリが少ないため、LLMは必要な場合だけ読みます。
   script_warm_privacy: " 推論は端末内で行い、質問を推論サーバーへ送信しません。モデルや実行部品はCDN等から取得し、通常はキャッシュを再利用します。キャッシュ不足・削除・版更新時は再取得する場合があります。MCPや根拠検索の外部API呼出では必要な引数を送信します。"
   script_warm_next: " 一度温めると次回からチャットを開いた時に自動準備します。ヘッダーの 🔘 にある 🔥 のスイッチで、次回からの自動準備を止められます。進み具合は 🔔 に出ます。通信節約状態がブラウザから分かる場合は自動準備を見送ります。"
@@ -15699,7 +15699,7 @@ words:
   page_expect_guess: 🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する
   page_expect_guide: 🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）
   page_expect_typo: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
-  page_expect_ask: "📐 `/ask ジュールのSI基本単位は？` のように意味が一つに決まる単位の質問は、既存の単位計算器で答える（モデルの取得なし）。曖昧な記号や明示のオプションは従来の経路へ。🤖 そのほかの通常質問では初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
+  page_expect_ask: "📐 `/ask ジュールのSI基本単位は？` のように意味が一つに決まる単位の質問は、既存の単位計算器で答える（モデルの取得なし）。曖昧な記号や明示のオプションは従来の経路へ。🤖 そのほかの通常質問では初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約 428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約 491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
   page_label: 横断チャット
   page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末の中の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
   page_index: 📇 道具
