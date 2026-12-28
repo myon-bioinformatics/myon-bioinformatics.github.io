@@ -3959,7 +3959,7 @@ def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, trac
         page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 77')
         kept = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0]')
         assert {name: kept.get(name) for name in track} == track
-        expect(editor.locator("#song-status")).to_contain_text("前の曲")
+        expect(editor.locator("#song-status")).to_contain_text("以前の曲は残してあります")
         expect(box.locator("[data-track-notes]")).to_have_text("⚠️ 🐍")
         expect(box.locator("[data-track-octave]")).to_be_disabled()
         page.unroute("**/pyodide*")

@@ -777,7 +777,12 @@ if (editor) {
   // 🎼 What the page holds of a track's notes: {parts: [{name, notes: [row]}], at: the part shown, picked: the chip chosen}.
   const scores = new WeakMap();
   const scoreOf = box => scores.get(box) ?? scores.set(box, {parts: [{name: "", notes: []}], at: 0, picked: null}).get(box);
-  const setScore = (box, track = {}) => scores.set(box, {at: 0, picked: null, parts: Array.isArray(track.parts) && track.parts.length
+  // 📥 A track only Python can read: text and a transposition (until 2026-12-27), the first rows ("value"), or a degree with a
+  // sharp. The page holds it as it was written (``older``), shut (its fieldset disabled) until song_toon's degrees has read it.
+  const isOlder = track => Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")
+    || /"value":|"(degree|on)":"[^"]*[♯#]/.test(JSON.stringify([track.notes, track.parts]));
+  const setScore = (box, track = {}) => scores.set(box, isOlder(track) ? {at: 0, picked: null, parts: [{name: "", notes: []}], older: track}
+    : {at: 0, picked: null, parts: Array.isArray(track.parts) && track.parts.length
     ? track.parts.map(part => ({name: String(part.name ?? ""), notes: (part.notes ?? []).map(note => ({...note}))}))
     : [{name: "", notes: (Array.isArray(track.notes) ? track.notes : []).map(note => ({...note}))}]});
   const keptScore = box => {                                   // as an original keeps it: notes, or parts by name
@@ -833,7 +838,7 @@ if (editor) {
     loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
     octave_shift: octaveOf(box),
-    appearance: readAppearance(box.dataset.trackId),
+    appearance: readAppearance(box.dataset.trackId), older: scoreOf(box).older,
     ...keptScore(box), sounding: scoreOf(box).parts.some(part => part.notes.length)}));
   const addTrackBox = ({id, name, voice, appearance, pad, notes, parts, chords = false, loop = false, octave_shift = 0} = {}) => {
     const host = editor.querySelector("[data-song-tracks]");
@@ -904,6 +909,7 @@ if (editor) {
   };
   // 📂 A whole song into the editor: a TOON original, the 📝 draft, or MusicXML (which carries no appearance). Its notes are
   // rows by now: what was written as text or with note names went through song_toon's degrees where it was opened.
+  let olderKey;
   const applyScore = (score, {looks = true} = {}) => {
     const set = (field, value) => {
       if (value === undefined) return;
@@ -912,6 +918,7 @@ if (editor) {
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
     for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
+    olderKey = undefined;
     if (looks) songAppearance = explicitAppearance(score.appearance);
     ensureTrackBoxes(score.tracks.length);
     const boxes = trackBoxes();
@@ -966,10 +973,10 @@ if (editor) {
   // 🧾 The song as an original: what song_toon writes (appearance only where one is set) and the 📝 draft keeps.
   // A track's 🎛 pad is kept by the draft; an original keeps it only where the pad holds a 🎙 recording (``recorded``).
   const scoreDocument = recorded => ({
-    key: $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
+    key: olderKey ?? $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
     appearance: keptAppearance(songAppearance),
-    tracks: tracks().map(({id, name, voice, octave_shift, chords, loop, notes, parts, pad}) =>
-      ({id, name, voice, octave_shift, chords, loop, ...(parts ? {parts} : {notes}), ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
+    tracks: tracks().map(({id, name, voice, octave_shift, chords, loop, notes, parts, pad, older}) =>
+      older ? {...older, id, appearance: keptAppearance(trackAppearances.get(id))} : ({id, name, voice, octave_shift, chords, loop, ...(parts ? {parts} : {notes}), ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
         appearance: keptAppearance(trackAppearances.get(id))})),
   });
   // 📝 One draft for the whole song, in this browser (PySaiyanWeBoo's keeper), not one per field: it comes back on the next
@@ -980,6 +987,30 @@ if (editor) {
     tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
     return writeDraft(JSON.stringify(score));
   };
+  // 📥 The older tracks, read by Python: once at a time, again when the song was touched meanwhile, and asked for again by ▶ and 💾
+  // where Python could not be had. A song Python refuses is let go: the page is free, the draft stays as it is until an edit.
+  let reopening, stuck = false;
+  const waiting = () => olderKey !== undefined || trackBoxes().some(box => scoreOf(box).older);
+  const reopened = () => !waiting() ? undefined : reopening ??= (async () => {
+    try {
+      if (stuck) { stuck = false; drawAll(); }
+      await voicesLoaded;
+      while (waiting()) {
+        const read = scoreDocument(), before = JSON.stringify(read);
+        const score = await python("song_toon", "degrees", read, kits());
+        if (JSON.stringify(scoreDocument()) !== before) continue;
+        applyScore(score);
+        if (waiting()) throw new Error(words.song_check_input);   // not a song after all
+        saveDraft();
+        $("song-status").textContent = word("song_degrees_now", {key: score.key});
+      }
+    } catch (error) {
+      if (error.room) stuck = true;
+      else { olderKey = undefined; trackBoxes().filter(box => scoreOf(box).older).forEach(box => setScore(box)); }
+      drawAll();
+      throw error;
+    }
+  })().finally(() => { reopening = undefined; });
   let drafting;
   const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
@@ -995,6 +1026,7 @@ if (editor) {
   // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
   // longest track that does not loop (a track's last entry, note or rest, is where it ends).
   const song = async moved => {
+    await reopened();
     const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
     for (const track of tracks().filter(track => track.sounding))
       rows.push({...track, kept: track, ...await planned(track, moved)});   // the plan's notes take the place of the rows: ``kept`` has them
@@ -1597,6 +1629,8 @@ if (editor) {
     select.hidden = state.parts.length < 2;
     box.querySelector("[data-part-name]").value = part.name;
     box.querySelector("[data-track-octave]").disabled = Boolean(kitOf(voiceOf(box))?.length);   // 🥁 a kit has no octaves
+    box.disabled = Boolean(state.older);
+    if (state.older) return box.querySelector("[data-track-notes]").replaceChildren(stuck ? "⚠️ 🐍" : "⏳ 🐍");
     if (state.picked !== null && state.picked >= part.notes.length) state.picked = null;
     box.querySelector("[data-track-notes]").replaceChildren(...part.notes.map((note, index) => {
       const chip = Object.assign(document.createElement("button"), {type: "button", className: "listen-note", title: heard(note, box)});
@@ -1612,6 +1646,7 @@ if (editor) {
   // ✍️ A row at the end of the current track's part, with the chosen note value; ⌫ takes the chosen chip, else the last.
   const add = row => {
     const state = scoreOf(current), notes = state.parts[state.at].notes;
+    if (state.older) return $("song-status").textContent = words.song_older_waits;
     if (notes.length >= 256) return $("song-status").textContent = words.song_notes_full;
     notes.push({...row, note_value: Number($("song-unit").selectedOptions[0].dataset.value)});
     state.picked = null;
@@ -1619,6 +1654,7 @@ if (editor) {
   };
   const erase = () => {
     const state = scoreOf(current), notes = state.parts[state.at].notes;
+    if (state.older) return $("song-status").textContent = words.song_older_waits;
     notes.splice(state.picked ?? notes.length - 1, 1);
     state.picked = null;
     edited(current);
@@ -1858,6 +1894,7 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
+      await reopened();
       const text = await python("song_toon", "write_document", scoreDocument(true), kits());
       if (mine !== turn) return;
       const link = Object.assign(document.createElement("a"), {download: "song.toon",
@@ -1893,21 +1930,8 @@ if (editor) {
     const draft = JSON.parse(readDraft() ?? "null");
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
       applyScore(draft);
-      // 📥 a draft from before rows (its tracks carry "text" and "transpose") or flats: through the same door as an opened file,
-      // once, unless the song was touched while Python was starting
-      const worded = draft.tracks.some(track => track && (Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")))
-        || /"(key|degree|on)":"[^"]*[♯#]/.test(JSON.stringify(draft));   // ♭ or one that still spells a key or a degree with a sharp
-      // 📥 or the first rows ("value", an octave from 0): each row says which it is, so what was touched meanwhile is read as well
-      if (worded || JSON.stringify(draft.tracks).includes('"value":')) {
-        const reopen = (read, before) => voicesLoaded.then(() => python("song_toon", "degrees", read, kits())).then(score => {
-          const now = scoreDocument();
-          if (JSON.stringify(now) !== before) return worded ? undefined : reopen(now, JSON.stringify(now));
-          applyScore(score);
-          saveDraft();
-          $("song-status").textContent = word("song_degrees_now", {key: score.key});
-        });
-        reopen(draft, JSON.stringify(scoreDocument())).catch(error => { $("song-status").textContent = say(error, words.song_cannot_open); });
-      }
+      if (draft.key && $("song-key").value !== draft.key) olderKey = draft.key;   // 📥 F♯m: Python says it as the list does
+      if (waiting()) reopened().catch(error => { $("song-status").textContent = error.room ? words.song_older_waits + " " + error.message : say(error, words.song_cannot_open); });
     }
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
@@ -1917,6 +1941,7 @@ if (editor) {
   drawAll();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
+    if (target.id === "song-key") olderKey = undefined;       // a key chosen here is the song's
     if (target.id === "song-key" || target.matches("[data-track-octave], [data-track-chords]")) drawAll();   // 👀 the chips' titles follow the key
   });
 }
