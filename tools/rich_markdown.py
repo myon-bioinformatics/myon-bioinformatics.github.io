@@ -418,6 +418,17 @@ const framed = () => framing ??= (async () => {
 const studioImages = async pre => {
   const scenes = JSON.parse(pre.dataset.richStudio);
   const view = document.querySelector('#slide-studio[data-ui-view]');
+  // 🪶 a deferred view (template[data-src]) is an empty template until it is opened: take its file once, as the screen does
+  // when it shows it, so mount() has something to mount. Every illustration of the draft waits for the same fetch.
+  const far = view?.querySelector(':scope>template[data-src]');
+  if (far) await (studioImages.taken ||= fetch(new URL(far.dataset.src, document.baseURI)).then(got => {
+    if (!got.ok) throw Error('画像・スライド工房を読み込めませんでした。');
+    return got.text();
+  }).then(text => {
+    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    far.content.replaceChildren(...parsed.head.childNodes, ...parsed.body.childNodes);
+    far.removeAttribute('data-src');
+  }));
   if (view) globalThis.uiViews?.mount(view);
   const studio = view?.querySelector('iframe.ui-view-frame');
   if (!studio) throw Error('画像・スライド工房を利用できません。');
