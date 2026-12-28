@@ -2831,6 +2831,14 @@ def simplex_cells_document(page: str, source: str) -> str:
     first = json.loads(library[1])['formulas']
     page = page.replace(empty[0], f'const DEFAULT_SOURCE = {_psw_shared.script_json(first)};', 1)
     page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
+    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing
+    palette = rich.app_data(manuscript, 'simplex-cells')['palette']
+    for before, after in (('<option value="white" selected>白（既定・値で色分けしない）', '<option value="white">白（値で色分けしない）'),
+                          (f'<option value="{palette}">', f'<option value="{palette}" selected>'),
+                          ('el("palette").value = "white";', f'el("palette").value = "{palette}";')):
+        if page.count(before) != 1:
+            raise ValueError('DRAgoWing palette changed: cannot assemble simplex-cells')
+        page = page.replace(before, after, 1)
     # 🔰 the app fence's library rows: 数式の例 first (what the textarea now holds), each sample with its note
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
@@ -3082,10 +3090,10 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
 
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
 # padding on both sides). PySaiyanWeBoo ends a tool's column (.ui-page) and a view as wide as the window (🪐 the world,
-# 📽️ a framed app) before it; the manuscript above a tool ends where the column does, so the two stay one column.
+# 📽️ a framed app) before it; the manuscript below a tool ends where the column does, so the two stay one column.
 TOOL_WORLD_RAIL_CSS = """
 @media (min-width: 961px) {
-  .ui-chrome ~ * .tool-manuscript { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
+  .ui-chrome ~ * .tool-manuscript:not(main *) { margin-inline-end: max(72px, (100% - var(--ui-max)) / 2); }
 }
 """
 

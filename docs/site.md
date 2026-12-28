@@ -217,8 +217,8 @@ tools[23]{id,in,title,text,text_en,from}:
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
   tetris-board,virtual-toys,🧱 テトリス風盤面,記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。,"Replay falling pieces, clear a full row, then loop from the start.",PySaiyanWeBoo FluidFullSpeedSimulation
-  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。棒人間工房では舞台と五感の位置・方向を見比べる。,"Match random shapes or patterns; compare stick-figure scenes and sensory-organ positions.",PySaiyanWeBoo Aoi DRAgoWing SciSeqInfSuites
-  stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。,"Rehearse stage cues from performer, audience and staff perspectives.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
+  pixel-toy,virtual-toys,🧩 バーチャルパズル,毎回作る形や色・模様の見本から同じものを探す。,Match random shapes or patterns.,PySaiyanWeBoo DRAgoWing
+  stick-studio,"",🧍 棒人間工房,演者・観客・進行係の位置と目線を変えて舞台の合図と見聞きの違いを練習する。姿勢と五感の模式図も見比べる。,"Rehearse stage cues from performer, audience and staff perspectives; compare postures and sensory-organ positions.",Aoi SciSeqInfSuites DRAgoWing MAKIMONO PySaiyanWeBoo
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
@@ -11956,6 +11956,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: simplex-cells
+palette: cividis
 layout[2]: cells,preview
 library[3]{case,note}:
   formulas,数式がその場で計算され、ヒートマップに出る
@@ -11979,7 +11980,7 @@ words:
 | 🧮 セル | 数値か、`=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。➕ で行・列を足す |
 | 🎨 塗り | セルを選んで 🎨 で塗り、🧽 で消す。塗りは TOON と Excel のセル背景に残る |
 | 🌡️ 統計 | サイズ・色範囲・平均と中央値・欠測の数 |
-| 🌈 データ入力と配色 | 押すと開く。配色パレット・色の段階・色の範囲・転置・上下反転などを決め、「描画」で描き直す。はじめの配色は白で、値では色分けしない |
+| 🌈 データ入力と配色 | 押すと開く。配色パレット・色の段階・色の範囲・転置・上下反転などを決め、「描画」で描き直す。はじめの配色は Cividis 風。「白」にすると、値では色分けしない |
 | ⋯ 表示設定・中間データ | 行列・CSV・TSV・Plotly の JSON を貼る。表の色・書体・大きさを変える |
 | 📂 | TOON・CSV・Plotly の JSON・Excel を開く |
 | 💾 | CSV は見えている並びの計算値、Excel と行列 TOON は元の並びの式とラベル（A1 は Excel の B2）。📋 で CSV・Markdown 表をコピー |
@@ -15122,7 +15123,6 @@ graph:
 | ヒント | どこを見比べるかを確かめる |
 | もう一度 | 同じ問題をやり直す |
 | ↔️ 横に送る | 形・色合い・模様・絵の4つの問題を順に見る |
-| 🧍 棒人間工房 | 画面で場面を選び、位置と視線の向きを見比べる（模式図） |
 
 一期一会のかたちは保存しません。前に見た形がまた出ることもあります。
 
@@ -15171,13 +15171,14 @@ words:
   failed: 動かせませんでした。会場の中の移動か、別の合図を選んでください。
   ready: 計算・図の更新完了
   original: 📄 場面のデータ
+  plan: 会場の見取図
   poses: 🖼️ 姿勢と五感の模式図
 ```
 
 ```toon
 blocks[1]:
   - type: accordion
-    items[1]:
+    items[2]:
       - text: 📏 図と数値の前提
         blocks[1]:
           - type: list
@@ -15187,6 +15188,13 @@ blocks[1]:
               🔊,音,壁や反射のない場所を仮定した模式値。実際の聞こえ方や安全の評価ではありません
               🚫,予測しないこと,注意・理解・さえぎり・反射・聴力の差
               🎭,台本,架空の練習例。人のやりとりを採点しません
+      - text: 🖼️ 姿勢と五感の模式図の前提
+        blocks[1]:
+          - type: list
+            items[3]{icon,text,note}:
+              📐,角度,右向きが0°で、反時計回りが正。図の上の2点の位置から出した値です
+              👁️,五感,点線は体の部位と名前の対応です。感じ方や感度は表しません
+              🧍,人物,架空の棒人間。実際の体の寸法や見え方は示しません
 ```
 
 ## ❓ 使い方
@@ -15199,6 +15207,7 @@ blocks[1]:
 | 合図へ視線を向ける | 合図の相手のほうを向きます |
 | 音の強さレベル | 距離に応じた模式値です。音源がないとき、自分の声、0.5 m より近いときは数値を出しません |
 | 最初から | 最初の配置と段取りに戻します |
+| 🖼️ 姿勢と五感の模式図 | 場面を選び、位置と視線の向き、五感の場所を見比べます |
 
 ## 💡 ヒント
 

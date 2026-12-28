@@ -1,4 +1,5 @@
 """The rehearsal UI only: Aoi computes the state and DRAW draws it."""
+import hashlib
 import html
 import json
 import sys
@@ -104,12 +105,13 @@ CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel .stick-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #stick-studio-panel .stick-controls>*{min-width:0;max-width:100%}
 #stick-studio-panel :is(.ui-button,.ui-input){min-height:44px;max-width:100%}
-#stick-studio-scene{max-width:760px;margin:auto}
+#stick-studio-scene{width:clamp(704px,100%,760px);margin:auto}
 #stick-studio-scene svg{display:block;width:100%;height:auto}
 #stick-studio-panel .stick-table{overflow-x:auto}
 #stick-studio-panel table{width:100%;border-collapse:collapse}
 #stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
 #stick-studio-panel [data-visible=true]{font-weight:600}
+#stick-scene:has(#stick-fit:checked) .ui-preview-screen figure.dragowing-figure svg {max-width:100%!important;height:auto}
 """
 
 def python_sources():
@@ -136,6 +138,36 @@ def initial_result(state=None):
     role = next(a["role"] for a in got["state"]["actors"] if a["id"] == got["state"]["selected"])
     got["svg"] = draw.figure_themed_svg(draw.spatial_figure(**got["spatial"]), label=f'{role} / {got["step"]["cue"]}')   # 🌗 follows the page
     return got
+
+def stick_scene(title):
+    """🖼️ The five posture and sense scenes under ``title``: project the verified record; Aoi owns the scene data and SSIS/DRAW own its geometry."""
+    from pswlib import forms as psw_forms
+    import ascii_artist
+    import pysaiyanweboo as ui
+    from pswlib import render_market
+    from scripts.cli_support import rich_markdown as rich
+
+    destination = "vendor/stick-scene-replay.md"
+    raw = (ROOT / destination).read_bytes()
+    entries = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    entry, = [row for row in entries if row["destination"] == destination]
+    digest = hashlib.sha256(raw).hexdigest()
+    if (entry["repository"] != "myon-bioinformatics/Aoi"
+            or entry["source"] != "research/stick_scene_replay.md" or entry["sha256"] != digest):
+        raise ValueError("stick scene does not match locked Aoi record")
+    source = raw.decode("utf-8")
+    record = rich.toon_block(source, "expected one Aoi stick scene record")
+    if record.get("preview", {}).get("revision") != "stick-scene/1":
+        raise ValueError("unsupported stick scene")
+    # The record opens with this workshop's own name and its premises: here it is one section, whose premises docs/site.md folds below.
+    fragment = rich.figure_css_once(rich.render_fragment(f"## {title}\n\n" + source[source.index("```toon\n"):], build_time={}))
+    href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
+    fit = psw_forms.checkbox("図全体を表示（文字は縮小）", id="stick-fit")
+    fragment = fragment.replace('<section class="ui-preview"', fit + '<section class="ui-preview"', 1)
+    return (f'<section id="stick-scene" class="ui-card ui-elements" data-stick-source-sha="{digest}">'
+            f'{fragment}<p><a href="{html.escape(href, quote=True)}">📄 元の記録</a></p></section>',
+            render_market.fragment_css(fragment, ascii_artist=ascii_artist))
+
 
 def stick_panel(ui):
     from pswlib import shared as _psw_shared
@@ -171,12 +203,14 @@ def stick_panel(ui):
     lock = json.loads((ROOT / "vendor.lock.json").read_text())["files"]
     entry, = [r for r in lock if r["destination"] == "vendor/stick-experience.md"]
     link = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
+    poses, poses_css = stick_scene(words["poses"])
     body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
             f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select class="ui-input" id="stick-studio-role" data-stick-control>{roles}</select>'
             f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select></div>'
             f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{e(current["role"])}: ({current["x_m"]:.1f}, {current["y_m"]:.1f}) m / {current["heading_deg"]:.1f}°</output></p>'
-            f'<div id="stick-studio-scene">{got["svg"]}</div>'
+            # ↔️ a narrow screen moves the plan sideways, not shrinks its words
+            f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{got["svg"]}</div></div>'
             f'<h2>{w("movement")}</h2><div class="stick-controls">'
             + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
             + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
@@ -184,13 +218,13 @@ def stick_panel(ui):
             f'<section class="ui-card"><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
             f'<tbody id="stick-studio-rows">{rows}</tbody></table></div><h2>{w("sound")}</h2>'
             f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{sound_text}</output></section>'
-            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a> / <a href="#pixel-toy">{w("poses")}</a></p>'
+            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p>{poses}'
             f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     cfg = json.dumps(dict(initial=state,result={k:v for k,v in got.items() if k not in ("svg","spatial")},
                           pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                           sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
                      ensure_ascii=False).replace("</","<\\/")
-    page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+CSS,
+    page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+CSS+poses_css,
         trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+_psw_shared.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

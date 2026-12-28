@@ -1792,16 +1792,16 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
 
 def test_stick_scene_projects_the_locked_aoi_record():
     import hashlib
-    from scripts.pixel_toy import stick_scene
-    fragment, css = stick_scene()
+    from scripts.stick_studio import stick_scene
+    fragment, css = stick_scene("🖼️ 姿勢と五感の模式図")
     raw = (ROOT / "vendor/stick-scene-replay.md").read_bytes()
     assert f'data-stick-source-sha="{hashlib.sha256(raw).hexdigest()}"' in fragment
-    assert "棒人間工房" in fragment and fragment.count("data-frame=") == 5
+    assert "🖼️ 姿勢と五感の模式図</h2>" in fragment and "棒人間工房" not in fragment and fragment.count("data-frame=") == 5
     assert "視覚：眼" in fragment and "触覚：皮膚（手の例）" in fragment
     assert ".ui-preview-screen" in css and 'id="stick-fit"' in fragment
-    panel = shell_panel("pixel-toy")
-    assert 'id="pixel-toy-random"' in panel and 'id="stick-scene"' in panel
-    assert panel.count('class="ui-preview"') == 1
+    panel, toy = shell_panel("stick-studio"), shell_panel("pixel-toy")          # 🧍 the workshop holds its scenes; 🧩 holds only its puzzles
+    assert panel.count('id="stick-scene"') == 1 and panel.count('class="ui-preview"') == 1
+    assert 'id="pixel-toy-random"' in toy and "stick-scene" not in toy and 'class="ui-preview"' not in toy
 
 
 def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):

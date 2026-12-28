@@ -4762,17 +4762,17 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
 @pytest.mark.parametrize("width", [320, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromium, width, scheme):
-    """Keep the existing pixel-toy entry, native selection and font-sized local pan."""
+    """Keep the 🧍 workshop's one entry, native selection and font-sized local pan."""
     from btklib.platform_adapter import horizontal_scroll_checkpoint
 
     with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#pixel-toy").ok
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
         stick = page.locator("#stick-scene")
         expect(stick).to_be_visible()
-        expect(page.locator("#pixel-toy-random")).to_be_visible()
+        expect(page.locator("#stick-studio-scene")).to_be_visible()
         theme = "github-like" if scheme == "light" else "terminal"
         page.locator("[data-ui-theme-switch]").first.evaluate(
             "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)
@@ -4825,7 +4825,7 @@ def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromi
         expect(choice).to_have_value("4")
         page.evaluate("location.hash='home'")
         page.wait_for_function("uiViews.current==='home'")
-        page.evaluate("location.hash='pixel-toy'")
+        page.evaluate("location.hash='stick-studio'")
         expect(stick).to_be_visible()
         expect(choice).to_have_value("4")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
@@ -4916,6 +4916,11 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
               const svg = e.querySelector("svg"), clear = n => getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)";
               return e.children.length === 1 && svg.getBoundingClientRect().width > 0 && clear(e) && clear(svg)
                 && getComputedStyle(svg.querySelector("text")).fill === getComputedStyle(e).color;
+            }""")
+            # ↔️ On a narrow screen the plan keeps its size and moves sideways in its own box.
+            assert pick("scene").evaluate("""e => {
+              const box = e.parentElement, svg = e.querySelector("svg");
+              return svg.getBoundingClientRect().width >= 700 && (innerWidth > 900 || box.scrollWidth > box.clientWidth);
             }""")
         follows_page()
         def press(name):
