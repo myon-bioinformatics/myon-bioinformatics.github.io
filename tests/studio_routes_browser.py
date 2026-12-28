@@ -686,6 +686,12 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         if width == 1280:   # 🖼 #809: the slide keeps a gutter from the frame's left edge, and nothing scrolls sideways
             assert studio.locator("#slides-stage").evaluate("el => el.getBoundingClientRect().left") >= 16
             assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            for wide in (968, 1000, 1104, 1280):   # 📏 the frame, its tools and its scrollbar end before the side bar
+                page.set_viewport_size({"width": wide, "height": 900})
+                side = page.locator(".ui-chrome > .ui-world-side").bounding_box()["x"]
+                frame = page.locator("#slide-studio iframe").bounding_box()
+                assert frame["x"] == 0 and frame["x"] + frame["width"] <= side, (wide, frame, side)
+                assert studio.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), wide
         choice = studio.locator("#workbench-design")
         expect(choice).to_be_visible()
         choice.select_option("compact")
@@ -4544,7 +4550,7 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
             expect(shown).to_contain_text(re.compile(rf"^= {re.escape(number)} "))
             expect(shown.locator("select").first).to_have_value(unit)
             expect(inside).to_contain_text("🔒 = 5 kg·m⁻³")
-        for text, preview in (("½ m", "= 0.5"), ("2½ kg", "= 2.5"), ("⅓ m * 3", "= 1")):   # ½ is one number, 2½ is two and a half
+        for text, preview in (("½ m", "= 0.5"), ("2½ kg", "= 2.5"), ("⅓ m * 3", "= 1"), ("¹²/₉₇ m * 97", "= 12"), ("2¹/₇ m * 7", "= 15")):   # ½ and ¹²/₉₇ are one number, 2½ is two and a half
             field.fill(text)
             field.press("Enter")
             expect(shown).to_contain_text(re.compile(rf"^{re.escape(preview)} "))
