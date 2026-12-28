@@ -417,7 +417,10 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     assert {name for name in names if name in cached + rest} == set(names[3:])     # every step after temml, once
     assert "path: .test-deps/pinned-modules\n" in job and "cp -R .test-deps/pinned-modules/. _site/tools/vendor/" in job
     assert "ref: 956d394321b50442da450b825b9473aaa279f822" in job
-    assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    pages_yaml = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    assert 'pipelines/pages-browser-modules.toml' in pages_yaml
+    for entry_path in ("api/**", "profile.json", "projects.json", "services.json"):
+        assert f'- "{entry_path}"' in pages_yaml, entry_path
     from scripts import ci_checks
     assert job.count("format('github-pages-{0}', github.run_attempt)") == 2
     assert "pages-artifact.outputs" not in job and "id: pages-artifact" not in job

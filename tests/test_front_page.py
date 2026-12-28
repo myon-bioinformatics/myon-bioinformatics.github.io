@@ -402,7 +402,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
 
 @pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])   # each width once, each theme once
-def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, width, theme):
+def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, site, width, theme):
     """All authored presets keep their build rendering in the existing lightweight room."""
     from tools import rich_markdown as rich
 
@@ -426,7 +426,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     frame = page.frame_locator("#rich-markdown-live")
     article = frame.locator("#rich-markdown-document")
     config = json.loads(page.locator("#rich-markdown-config").text_content())
-    fragments = config["preset_fragments"] | {
+    fragments = config["preset_fragments"] | {   # 🧺 a heavy document is its own file, fetched when it is chosen
+        path: json.loads((site[0] / "tools" / address).read_text(encoding="utf-8"))["fragment"] for path, address in config["far"].items()} | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
     for path, _ in rich.preset_entries():

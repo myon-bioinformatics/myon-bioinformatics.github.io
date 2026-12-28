@@ -34,6 +34,7 @@ def test_sources_use_one_wording_for_first_load_and_device():
     site = (ROOT / 'docs/site.md').read_text(encoding='utf-8')
     assert 'llama.cpp をページの中で' not in site
     assert 'ブラウザの中の判定モデル' not in site
+    assert 'ページの中の MCP サーバー' not in site
 
 
 def test_ask_help_is_not_the_long_repeated_explanation():
@@ -43,6 +44,10 @@ def test_ask_help_is_not_the_long_repeated_explanation():
     assert '107 MB' in line and '428 MB' not in line
     assert '単位の質問はモデルを読み込まずに単位計算機が答えます' in line
     assert '初回のみ約 560 MB' in line and '`--no-nli`' in line and '`--lite`' in line
+    does = next(line for line in text.splitlines() if line.strip().startswith('does:') and 'llama.cpp' in line)
+    assert len(does) < 260, len(does)
+    for token in ('560 MB', '107 MB', '491 MB', '--nli', '--no-nli', '--lite'):
+        assert token in does, token
     world = (ROOT / 'scripts/world.py').read_text(encoding='utf-8')
     assert '約 560 MB のモデル' in world
     assert 'MBの' not in world

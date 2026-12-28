@@ -15527,7 +15527,7 @@ hints[3]{target,title,text}:
 `icon`・`does`（すること）・`book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・
 `examples`（📇 索引とページのチップに出る例。どれも `/名前` で始まる）を持ち、あるものだけ `args`（引数の書き方）と
 `chip: true`（ページの下部チップに出す）を書きます。横断チャットの「機能・オプション」でも同じ例を選択し、入力欄で編集してから送信できます。`typos` は入力ミスの例で、
-「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
+「もしかして」の見本として索引に出ます。`tools` は端末内の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto`）で、`does`（説明）と引数の表 `args`（`name`・`type`・`need` は必須／任意・`does`）を
 持ちます。`kinds` は `/find` のファイルの種類の表で、`aliases` はコマンドなしで
 打ったときの別名です（空白で区切る。無ければ `""`）。種類の名前そのものは
@@ -15599,7 +15599,7 @@ commands:
   mcp:
     icon: 🔌
     args: "[言葉 | TOOL 値 | TOOL {JSON} | log]"
-    does: ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）
+    does: 端末内の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）
     book: 🗂 圧縮 · 🔌 MCP
     examples[9]: /mcp,/mcp ditto のポケモン,"/mcp https://youtu.be/dQw4w9WgXcQ の題名",/mcp Q6607 って何,/mcp wikidata ギター,/mcp fetch_wikipedia_article 東京タワー,"/mcp fetch_pokemon {\"name\": \"ditto\"}","/mcp fetch_wikipedia_artcle {}",/mcp log
   find:
@@ -15641,7 +15641,7 @@ commands:
   ask:
     icon: 🤖
     args: "[--nli|--no-nli|--lite] TEXT"
-    does: 小さな LLM に聞く（llama.cpp を端末内で。初回のみ約 560 MB のモデルを読み込む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約 491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
+    does: 端末内の小さな LLM（llama.cpp、初回のみ約 560 MB を読み込む）に聞く。リポジトリ要約・台帳・直前の 🧯 を添え、⚖️ Jev 選択の 🔌 MCP 道具を呼ぶ。`--nli`（約 107 MB）は既定で有効（`--no-nli` で無効）、2 行入力は含意判定のみ（上限 256 トークン）。`--lite` は同意後 Qwen2.5 0.5B（約 491 MB、外部 MCP なし）。TOON は手引き・索引・明示公開ファイルのみ参照。
     book: 🧯 失敗 · 🤖 LLM
     examples[9]: "/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。",/ask TOONの配列の書き方は？,/ask TOONのchecklistのitemsに必要な項目は？,/ask TOONのgraphのedge_outlineは？,/ask TaxOntOy/otl-relations.toonのschemaは？,/ask オントロジーの台帳はどのリポジトリにある？,"/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類",/ask --no-nli ピカチュウのタイプは？,/ask --lite 一言で自己紹介して
 typos[3]: /flwo a > b,/find --kidn onto,/find --kind ont
@@ -15704,7 +15704,7 @@ words:
   index_none: ⏸ 索引なし
   compress_length: "{before} → {after} 文字"
   compress_unreadable: "⏸ TalkCompress を読めない（{error}）"
-  mcp_list_heading: "## 🔌 ページの中の MCP サーバー（tools/list）"
+  mcp_list_heading: "## 🔌 端末内の MCP サーバー（tools/list）"
   mcp_list_columns: 道具、⚖️ Jev、必須、説明
   mcp_lab_unreadable: ⏸ MAKIMONO の追加ツールを読めない（このビルドは記録していないか、オフライン）
   mcp_list_hint: 🗣️ `/mcp ditto のポケモン`・`/mcp 道具 値`（key=値 も、JSON も）で tools/call、`/mcp log` で記録（JSONL）
