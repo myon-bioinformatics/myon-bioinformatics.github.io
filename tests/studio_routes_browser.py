@@ -3921,6 +3921,57 @@ def test_a_draft_of_the_first_rows_comes_back_as_todays(staged_chromium, request
         assert kept["octave_shift"] == 1 and "octave" not in kept and kept["notes"][0] == {"degree": "I", "octave": 4, "note_value": 8}
 
 
+def test_the_studio_shows_its_song_without_python(staged_chromium, request):
+    """🎚 A first visit draws the manuscript's song before (and without) Python; only playing needs it, and says why it cannot."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
+        page = context.new_page()
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks.first.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        assert chips(tracks.nth(2)) == ["🥁kick♩", "🥁closed_hat♩", "🥁snare♩", "🥁closed_hat♩"]
+        expect(editor.locator("#song-status")).to_have_text("")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+
+
+@pytest.mark.parametrize("track", [
+    {"voice": "piano", "transpose": 12, "text": "C4 E4 G4 C5"},                                       # 📥 text, until 2026-12-27
+    {"voice": "piano", "octave": 1, "notes": [{"degree": degree, "octave": octave, "value": 8}        # the first rows
+                                               for degree, octave in (("I", 0), ("III", 0), ("V", 0), ("I", 1))]},
+], ids=["text", "first-rows"])
+def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, track):
+    """📥 An older draft needs Python to be read. Without it the track says it is waiting, and an edit elsewhere keeps the notes as
+    they were written; with Python back, the same song is there, the edit included."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    draft = {"key": "C", "bpm": 90, "order": "", "lyrics": "", "tracks": [{"id": "m", "name": "M", "chords": False, "loop": False, **track}]}
+    with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script(f"""if (!localStorage.getItem("portfolio-song")) localStorage.setItem("portfolio-song", {json.dumps(json.dumps(draft))})""")
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
+        box = editor.locator("[data-song-track]").first
+        expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+        editor.locator("#song-bpm").fill("77")
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 77')
+        kept = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0]')
+        assert {name: kept.get(name) for name in track} == track
+        expect(editor.locator("#song-status")).to_contain_text("前の曲")
+        expect(box.locator("[data-track-notes]")).to_have_text("⚠️ 🐍")
+        expect(box.locator("[data-track-octave]")).to_be_disabled()
+        page.unroute("**/pyodide*")
+        editor.locator("#song-play").click()                     # 🐍 asking again is enough: no reload
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"], timeout=180000)
+        assert heard(box) == ["C5", "E5", "G5", "C6"]
+        expect(box.locator("[data-track-octave]")).to_be_enabled()
+        page.reload()
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        expect(editor.locator("#song-bpm")).to_have_value("77")
+
+
 def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
