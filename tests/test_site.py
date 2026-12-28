@@ -2625,7 +2625,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     screen = PAGES.whole_screen(SITE)
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
-    module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+    module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
               '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
@@ -5659,7 +5659,9 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert 'errlib.guide' in CHAT.MODULES and not {'errlib/triage.py', 'errlib/squad.py', 'errlib/junit_redact.py', 'errlib/xml_structure.py'} & set(sources)   # 🧹 no chat command reads JUnit: those modules stay out of the room
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = PAGES.whole_screen(SITE)                   # 💬 the chat is the header's: what answers is the screen's, once
-    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
+    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith('<script type="module" src="../assets/site-chat.js"></script></body></html>')
+    shared = (SITE / PAGES.CHAT_PAGE_FILE).read_text(encoding='utf-8')
+    assert PAGES.CHAT_JS.strip().split('\n', 1)[1] in shared and '/* 💬 PSWB chat' in (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))

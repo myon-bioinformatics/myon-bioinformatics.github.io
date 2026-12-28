@@ -3411,6 +3411,100 @@ def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
     return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
 
 
+
+# 🧺 #853: / と /tools/ が同じチャットのスクリプトを、それぞれ約 100 KB ずつ埋め込んでいた。1 つの外部ファイルにする。
+CHAT_CHROME_FILE = 'assets/site-chat-chrome.js'
+CHAT_PAGE_FILE = 'assets/site-chat.js'
+_SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.S)
+
+
+def _module_scripts(page: str):
+    return list(_SCRIPT.finditer(page))
+
+
+def _chrome_chat_script(page: str) -> re.Match:
+    found = [m for m in _module_scripts(page) if m.group(1).lstrip().startswith('/* 💬 PSWB chat')]
+    if len(found) != 1:
+        raise ValueError('each page must carry one PSWB chat script')
+    return found[0]
+
+
+def _page_chat_script(page: str) -> re.Match:
+    found = [m for m in _module_scripts(page) if '#chat-config' in m.group(1)]
+    if len(found) != 1:
+        raise ValueError('each page must carry one page chat script')
+    return found[0]
+
+
+def _chrome_text_keys(script: str) -> set[str]:
+    start = script.index('CHROME_TEXT=')
+    brace = script.index('{', start)
+    depth = 0
+    for index in range(brace, len(script)):
+        if script[index] == '{':
+            depth += 1
+        elif script[index] == '}':
+            depth -= 1
+            if depth == 0:
+                return set(json.loads(script[brace:index + 1]))
+    raise ValueError('CHROME_TEXT is not closed')
+
+
+def _shared_chrome_chat(front: str, tools: str) -> str:
+    """The longer chrome script, when the shorter one differs only by missing CHROME_TEXT keys."""
+    if front == tools:
+        return front
+    longer, shorter = (front, tools) if len(front) >= len(tools) else (tools, front)
+    if not _chrome_text_keys(shorter) <= _chrome_text_keys(longer):
+        raise ValueError('the chat chrome scripts differ by more than extra chrome words')
+    # Rebuild the shorter text by dropping the extra keys is unnecessary: the only allowed difference is those keys.
+    # Confirm the rest matches by removing the CHROME_TEXT object from both and comparing.
+    def without_text(script: str) -> str:
+        start = script.index('CHROME_TEXT=')
+        brace = script.index('{', start)
+        depth = 0
+        for index in range(brace, len(script)):
+            if script[index] == '{':
+                depth += 1
+            elif script[index] == '}':
+                depth -= 1
+                if depth == 0:
+                    return script[:brace] + script[index + 1:]
+        raise ValueError('CHROME_TEXT is not closed')
+    if without_text(front) != without_text(tools):
+        raise ValueError('the chat chrome scripts differ outside CHROME_TEXT')
+    return longer
+
+
+def _shared_page_chat(front: str, tools: str) -> str:
+    """One module, with imports resolved from assets/ beside the site root."""
+    front_shared = front.replace('"./tools/vendor/pswb/', '"../tools/vendor/pswb/').replace("'./tools/vendor/pswb/", "'../tools/vendor/pswb/")
+    tools_shared = tools.replace('"./vendor/pswb/', '"../tools/vendor/pswb/').replace("'./vendor/pswb/", "'../tools/vendor/pswb/")
+    if front_shared != tools_shared:
+        raise ValueError('the page chat scripts differ by more than their vendor paths')
+    if '../tools/vendor/pswb/' not in front_shared:
+        raise ValueError('the page chat script has no vendor import to share')
+    return front_shared
+
+
+def share_chat_scripts(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
+    """Move the duplicated chat scripts of / and /tools/ into shared external modules."""
+    chrome = _shared_chrome_chat(_chrome_chat_script(front).group(1), _chrome_chat_script(tools).group(1))
+    page = _shared_page_chat(_page_chat_script(front).group(1), _page_chat_script(tools).group(1))
+
+    def replace(document: str, prefix: str) -> str:
+        chrome_match = _chrome_chat_script(document)
+        document = document[:chrome_match.start()] + f'<script type="module" src="{prefix}{CHAT_CHROME_FILE}"></script>' + document[chrome_match.end():]
+        page_match = _page_chat_script(document)
+        document = document[:page_match.start()] + f'<script type="module" src="{prefix}{CHAT_PAGE_FILE}"></script>' + document[page_match.end():]
+        return document
+
+    return replace(front, './'), replace(tools, '../'), {
+        CHAT_CHROME_FILE: chrome.encode('utf-8'),
+        CHAT_PAGE_FILE: page.encode('utf-8'),
+    }
+
+
 def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
@@ -3448,6 +3542,10 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         element('urlset', [element('url', [element('loc', [{'kind': 'text', 'text': page}])]) for page in pages],
                 xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')]}) + b'\n'
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
+    front, tools, shared = share_chat_scripts(payload['index.html'].decode('utf-8'), shell.decode('utf-8'))
+    payload['index.html'] = front.encode('utf-8')
+    payload.update(shared)
+    shell = tools.encode('utf-8')
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
