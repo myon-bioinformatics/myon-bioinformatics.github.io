@@ -385,14 +385,15 @@ const fill = (page, content) => {
     for (const {name, value} of from.attributes) to.setAttribute(name, value);
   // Parse final markup in the CSP-protected document, not by adopting live nodes.
   // 🧭 The section of a nav that was open stays open while its document is typed (the frame's own, or the build's at the first key);
-  // text typed into another section opens that one, so what was written is seen.
+  // words typed into another section open that one, so what was written is seen. The build ships its drawings slimmer: they are not words.
   const body = page.body.firstElementChild, all = at => [...at.querySelectorAll('.ui-nav-section')];
-  const held = [body, article].find(at => all(at).length), was = held ? all(held) : [], read = was.map(at => at.textContent),
+  const words = at => { const copy = at.cloneNode(true); copy.querySelectorAll('style, svg').forEach(drawn => drawn.remove()); return copy.textContent; };
+  const held = [body, article].find(at => all(at).length), was = held ? all(held) : [], read = was.map(words),
     open = was.findIndex(at => at.open), whole = held?.querySelector('.ui-nav-every').checked;
   body.innerHTML = shown = content;
   const now = all(body);
   if (now.length && now.length === was.length) {
-    const typed = now.findIndex((at, n) => at.textContent !== read[n]);
+    const typed = now.findIndex((at, n) => words(at) !== read[n]);
     now[typed < 0 ? Math.max(open, 0) : typed].open = true; body.querySelector('.ui-nav-every').checked = whole;
   }
 };
