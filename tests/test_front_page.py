@@ -3035,8 +3035,8 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
     test-results/rich-markdown/rich-markdown-ffss-<UTC>.gif."""
-    import pysaiyanweboo as ui
     from pswlib import gif as psw_gif
+    import pysaiyanweboo as ui
 
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -3905,11 +3905,11 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
 
 def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     """Keep measured layout and test expectations separate, including when evidence capture fails."""
+    from pswlib import gif as psw_gif
     selectors = ['.ui-chrome [data-menu="spots"] > summary', '.ui-door-foot [data-door-select]']
     duration = 250                                            # ⏱ ms each sample watches the page
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
-    from pswlib import gif as psw_gif
     from btklib.evidence_gif import clear_frame, layout_evidence
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -4254,9 +4254,9 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
     and 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions; the keyboard uses BTK's declared hit regions and pairs).
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
+    from pswlib import gif as psw_gif
     from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
-    from pswlib import gif as psw_gif
     from btklib.element_overlay import overlay_collisions
     from html import escape
     front = load_module("front_page", "scripts/front_page.py")
@@ -4328,9 +4328,9 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
     (in Japanese, the cards' language), no sideways scroll, the language and colours taken, ❓ and 💡 on the side exactly from the
     levels that hold them. Every view passed is a candidate: test-results/gradation/<level>.json lists each view and its verdict,
     and the frames, marked, are test-results/gradation/manuscript-<level>-<UTC>.gif."""
+    from pswlib import gif as psw_gif
     from pswlib import guide as psw_guide
     import pysaiyanweboo as ui
-    from pswlib import gif as psw_gif
     from btklib.element_overlay import overlay_collisions
     from html import escape
     from tools import rich_markdown as rich

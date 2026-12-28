@@ -1528,6 +1528,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     each owning its Playwright instance and encoder. Summaries retain input order; an injected browser and colliding
     output names stay serial.
     """
+    from pswlib import gif as psw_gif
     if type(workers) is not int or not 1 <= workers <= 4:
         raise ValueError("sample workers must be between 1 and 4")
     if browser is None:
@@ -1559,7 +1560,6 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
                 chromium.close()
     import base64
     import pysaiyanweboo as ui
-    from pswlib import gif as psw_gif
     folder = Path(output) / SAMPLES
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
@@ -3413,8 +3413,8 @@ CENTRALITY_LABELS = (
 
 def centrality_table(scores: dict[str, dict[str, float]]) -> str:
     """One audit table, not navigation-card decoration. Order by degree then page ID."""
-    import pysaiyanweboo as ui
     from pswlib import parts as psw_parts
+    import pysaiyanweboo as ui
     titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
     ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
     headers = ['画面']

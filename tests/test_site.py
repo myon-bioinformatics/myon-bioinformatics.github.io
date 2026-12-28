@@ -1225,6 +1225,7 @@ def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypat
 
 def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     """The shipped bundle must render every preset without the full PSWB host."""
+    from pswlib import parts as psw_parts
     rich = _front()._rich_markdown()
     shell = PAGES.whole_screen(SITE)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
@@ -1260,7 +1261,6 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
-    from pswlib import parts as psw_parts
     assert psw_parts.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
     room = room_of(rich.room_addresses())
     bundle = tmp_path / 'bundle'
@@ -1328,10 +1328,10 @@ print('every preset; live TOON; escaped fallback; no PSWB host')
 
 
 def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
+    from pswlib import parts as psw_parts
     from pswlib import page as psw_page
     import markdown as md
     import pysaiyanweboo as ui
-    from pswlib import parts as psw_parts
 
     rich = _front()._rich_markdown()
     block = {'type': 'params', 'title': 'TOON <script>',
@@ -4574,10 +4574,10 @@ def test_home_screen_in_chromium_with_a_gif():
 
     The frames, with a sketch of the home-screen tiles, go to test-results/home-screen/home-screen-shortcut-<UTC>.gif.
     """
+    from pswlib import gif as psw_gif
     from pswlib import page as psw_page
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
-    from pswlib import gif as psw_gif
     import base64
     from html import escape
     from btk import serve_static
@@ -5797,9 +5797,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     from DIR/model.gguf (or CHAT_MODEL_FIXTURE), otherwise the fixed test weights are staged before opening the context;
     TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
     test-results/chat/chat-conversation-<UTC>.gif."""
+    from pswlib import gif as psw_gif
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
-    from pswlib import gif as psw_gif
     import base64, os
     from btk import serve_static
     from btklib import gif_recorder

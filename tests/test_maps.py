@@ -96,8 +96,8 @@ def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, bro
 
 
 def test_map_links_pins_and_share_with_gif(site, browser):
-    import pysaiyanweboo as ui
     from pswlib import gif as psw_gif
+    import pysaiyanweboo as ui
 
     frames, passed = [], False
     context = browser.new_context(viewport={'width': 392, 'height': 840},
@@ -435,8 +435,8 @@ def test_maps_place_select_follows_the_live_point_apart_from_the_static_attribut
 
 
 def test_the_header_spell_restores_only_current_settings(site, browser):
-    import pysaiyanweboo as ui
     from pswlib import parts as psw_parts
+    import pysaiyanweboo as ui
 
     pins = 'portfolio-map-pins/1'
     kept = {pins: '[{"lat":35.681,"lon":139.767,"label":"Tokyo"}]', 'pswb-theme': 'green', 'pswb-labels': 'words'}

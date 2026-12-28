@@ -1245,6 +1245,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
+    from pswlib import gif as psw_gif
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
     manuscript = _RM.read(MANUSCRIPT)
@@ -1253,7 +1254,6 @@ def motion_document(ui) -> str:
         raise ValueError("motion preview and tracks stay in their fixed reading order")
     design = _RM.app_design(ui, manuscript, "motion", layout["workspace"], movable=(),
                                variables=("--ui-motion-gap","--ui-motion-tracks"))
-    from pswlib import gif as psw_gif
     gif = psw_gif.gif_maker_html(id="gif", filename="motion.gif", delay=1000, text_labels=True)
     # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
     library = _RM.app_data(manuscript, "motion").get("library")   # 🔰 the first row is the example the 📝 原稿 opens with

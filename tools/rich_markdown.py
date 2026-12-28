@@ -3096,7 +3096,8 @@ def app_designs(ui, text, tool, scope=None):
 
 def app_design(ui, manuscript, tool, layout, *, movable, variables, label="画面デザイン", key=None):
     """Build the same provider-owned preference, native selector and scoped CSS for an authored workshop."""
-    from pswlib import parts as psw_parts, theme as psw_theme
+    from pswlib import parts as psw_parts
+    from pswlib import theme as psw_theme
     vocabulary = {"regions": tuple(layout), "movable": movable, "variables": variables}
     spec = app_designs(ui, manuscript, tool)
     design = psw_theme.validate_design_presets(spec, **vocabulary)
