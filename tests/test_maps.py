@@ -96,6 +96,7 @@ def test_minimal_coordinate_reference_no_location_or_automatic_sharing(site, bro
 
 
 def test_map_links_pins_and_share_with_gif(site, browser):
+    from pswlib import gif as psw_gif
     import pysaiyanweboo as ui
 
     frames, passed = [], False
@@ -202,7 +203,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         if frames:
             # Reuse the same PSWB encoder as the existing home-screen test and BTK recorder.
             encoder = context.new_page()
-            encoder.set_content(ui.gif_recorder_document())
+            encoder.set_content(psw_gif.gif_recorder_document())
             encoder.evaluate('() => {window.rec=new UiGif.Recorder({width:392,height:840,caption:32})}')
             encoder.evaluate('items => rec.add(items)', frames)
             encoded = encoder.evaluate('() => rec.encodeBase64({})')
@@ -434,6 +435,7 @@ def test_maps_place_select_follows_the_live_point_apart_from_the_static_attribut
 
 
 def test_the_header_spell_restores_only_current_settings(site, browser):
+    from pswlib import parts as psw_parts
     import pysaiyanweboo as ui
 
     pins = 'portfolio-map-pins/1'
@@ -459,11 +461,11 @@ def test_the_header_spell_restores_only_current_settings(site, browser):
         original = storage()
         for values, spell_scope in (({**kept, 'unregistered': 'ignore'}, scope),
                                     (legacy, scope), (kept, 'another-site')):
-            box.fill(ui.save_text({'📜': values, 'scope': spell_scope}, 64))
+            box.fill(psw_parts.save_text({'📜': values, 'scope': spell_scope}, 64))
             cast.click()
             expect(status).to_contain_text('⚠️')
             assert storage() == original
-        box.fill(ui.save_text({'📜': kept, 'scope': scope}, 64))
+        box.fill(psw_parts.save_text({'📜': kept, 'scope': scope}, 64))
         with page.expect_navigation():
             cast.click()
         expect(header).to_be_visible()
@@ -473,7 +475,7 @@ def test_the_header_spell_restores_only_current_settings(site, browser):
         header.locator('[data-spell-kinds]').select_option('64')
         header.locator('[data-spell="write"]').click()
         expect(status).to_contain_text('📜')
-        exported = ui.save_state(box.input_value(), 64)
+        exported = psw_parts.save_state(box.input_value(), 64)
         assert exported['scope'] == scope and kept.items() <= exported['📜'].items()
         assert not {'web-ui-theme', 'web-ui-labels'} & exported['📜'].keys()
     finally:

@@ -1527,6 +1527,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     each owning its Playwright instance and encoder. Summaries retain input order; an injected browser and colliding
     output names stay serial.
     """
+    from pswlib import gif as psw_gif
     if type(workers) is not int or not 1 <= workers <= 4:
         raise ValueError("sample workers must be between 1 and 4")
     if browser is None:
@@ -1583,7 +1584,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             tool_site = tool_context.new_page()
         else:
             tool_site = repo_site
-        encoder.set_content(ui.gif_recorder_document())
+        encoder.set_content(psw_gif.gif_recorder_document())
         def save(name: str, frames: list[bytes]) -> int:
             encoder.evaluate('o => { window.rec = new UiGif.Recorder(o); }', {'width': size[0], 'height': size[1], 'caption': 24})
             encoder.evaluate('items => rec.add(items)', [{'png': base64.b64encode(png).decode('ascii'), 'caption': (captions or {}).get(name, f'🌐 {name}'),
@@ -3411,6 +3412,7 @@ CENTRALITY_LABELS = (
 
 def centrality_table(scores: dict[str, dict[str, float]]) -> str:
     """One audit table, not navigation-card decoration. Order by degree then page ID."""
+    from pswlib import parts as psw_parts
     import pysaiyanweboo as ui
     titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
     ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
@@ -3421,10 +3423,10 @@ def centrality_table(scores: dict[str, dict[str, float]]) -> str:
     rows = [[titles.get(page, page), *[{'text': (f'{scores[page][key]:.2f}'.rstrip('0').rstrip('.')
                  if key == 'betweenness' else _centrality_number(scores[page][key])), 'num': True}
                 for key, _, _ in CENTRALITY_LABELS]] for page in ordered]
-    table = ui.table(headers, rows, id='honesty-centrality', row_headers=True, row_ids=ordered, trusted_headers=True,
+    table = psw_parts.table(headers, rows, id='honesty-centrality', row_headers=True, row_ids=ordered, trusted_headers=True,
                      caption='公開リンクの中心性（次数の降順。同数は画面ID順）')
     return ('<h2>🔗 公開リンクの中心性</h2><p>画面間の公開リンク構造を測った値です。利用頻度・人気ではありません。</p>'
-            + ui.scroll_html(table, label='公開リンクの中心性', kind='table'))
+            + psw_parts.scroll_html(table, label='公開リンクの中心性', kind='table'))
 
 
 def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
