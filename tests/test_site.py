@@ -1845,7 +1845,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
-                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1>'
+                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1><p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>'
                 '<select id="table-library"><option value="empty">🧮 空の表（2×3）</option><option value="formulas">🧮 数式の例</option></select>'
                 '<script type="application/json" id="table-library-tables">'
                 '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
@@ -1873,6 +1873,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     assert '<option value="empty" title="空の2×3から自分の表を作る">' in actual
     assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
     assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
+    assert 'から表を作成しヒートマップをプレビュー' not in actual   # 💬 said once, above the app
     assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
     assert '#paint-target{box-sizing:border-box;min-height:48px;' in actual   # 🎯 as tall as the 🎨 🧽 buttons (#810)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
@@ -7490,7 +7491,7 @@ def test_slide_studio_composes_native_regions_from_its_manuscript(tmp_path, monk
     studio.publish(office.parent, output, manuscript=source)
     normal = (output / "index.html").read_bytes()
     assert normal.index(b'id="pixel-library"') < normal.index(b'id="slides-toolbar"')
-    assert '<option value="triangle" selected title="👾 を開くと最初に描かれる、基本の形">'.encode() in normal   # 🔰 the shape 👾 opens drawn
+    assert '<option value="triangle" selected title="傾いた辺にできるドットの段差を見る、基本の形">'.encode() in normal   # 🔰 the library's first shape
     changed = source.replace("deck[7]: library,editor,pager,status,toolbar,paste,pixel", "deck[7]: toolbar,library,editor,pager,status,paste,pixel")
     assert changed != source
     alternate = studio.slide_layout(changed)

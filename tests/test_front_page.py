@@ -2304,13 +2304,12 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    # 📄 #842: the repeated Tokyo lead left the studio panel; the note stays in the top explanation, folded by default
+    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details folded below
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
-    fold = page.locator('.tool-manuscript[data-at="top"] details.tool-manuscript-fold')
-    expect(fold).to_have_count(1)
-    expect(fold.locator(":scope > summary")).to_have_text("説明と規定")
+    expect(page.locator('.tool-manuscript[data-at="top"]:visible article')).to_contain_text("学習用の見本で、提出には使えません。")
+    fold = page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion > details').first
     assert fold.evaluate("el => el.open") is False
-    expect(fold.locator("article")).to_contain_text("この工房の様式は東京都版の複製です。")
+    expect(fold).to_contain_text("この工房の様式は東京都版の複製です。")
     expect(page.locator("#pdf-studio-source")).to_have_value(re.compile("東京都版の複製で、他県では書式が異なります。"))
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
