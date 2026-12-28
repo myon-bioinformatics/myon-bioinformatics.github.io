@@ -169,7 +169,8 @@ MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscr
                   ".manuscript-panel .ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
-                  "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}")
+                  "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}"
+                  "main .tool-manuscript{max-width:none;margin-inline:0;padding-inline:0}")   # 🏷️ under the title: already in the app's column
 
 # Shared styles remain with their drawing providers; this is only page layout.
 PAGED_CSS = """
@@ -3547,7 +3548,7 @@ def simulation_library_html(source=None):
 
 def around_app(ui, page, source, tool):
     """🧰 A tool's working app inside its manuscript (docs/site.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
-    goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
+    goes under the app's title (above an app that shows none), the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
     Content-Security-Policy), so its words, tables and figures are edited in Markdown＋TOON and the app stays the app.
     The ``# `` line is the card's title, which the app's screen already shows."""
     from pswlib import page as psw_page
@@ -3569,9 +3570,12 @@ def around_app(ui, page, source, tool):
             picker = tool == "simulation" and where == "bottom"
             if picker:
                 fragment = simulation_library_html(source) + fragment
-            page = psw_page.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
-                                              f'data-at="{where}">{edit_link(source) if where == "top" else ""}'
-                                              f'<article>{fragment}</article></section>',
+            section = (f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
+                       f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>')
+            headed = where == "top" and re.search(r"<main\b(?:(?!<script|<article|</main>).)*?</h1>", page, re.S)   # 🏷️ the title, then what the tool is
+            if headed:
+                page = page[:headed.end()] + section + page[headed.end():]
+            page = psw_page.add_part(page, {"html": "" if headed else section,
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
                                              + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
