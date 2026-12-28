@@ -1677,6 +1677,75 @@ def test_stick_scene_projects_the_locked_aoi_record():
     assert panel.count('class="ui-preview"') == 1
 
 
+def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
+    from scripts.stick_studio import initial_result, python_sources
+    initial = initial_result()
+    assert initial["state"]["selected"] == "audience"
+    assert len(initial["state"]["steps"]) == 6
+    assert initial["sound"]["status"] == "estimated"
+    assert initial["sound"]["level_db"] == pytest.approx(56.8825, abs=0.0001)
+    assert "<svg" in initial["svg"]
+    sources = python_sources()
+    for path in ("stick_layout.py", "ssislib/sound_intensity_reference.py", "ssislib/vacuum_validation.py"):
+        assert sources[path] == (ROOT / "vendor" / path).read_text(encoding="utf-8")
+    panel = shell_panel("stick-studio")
+    assert 'id="stick-studio-panel"' in panel and 'id="stick-studio-scene"' in panel
+    assert 'id="stick-studio-focus"' in panel and 'id="stick-studio-role"' in panel
+    assert 'data:image/svg+xml;base64,' in panel
+    assert not (SITE / "tools/stick-studio/index.html").exists()
+    # Materialize the exact room manifests like MAKIMONO, then call the actual
+    # provider via the same invoke_json boundary as the browser.
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.stick_studio import ROOM
+    for bundle in rich.room_bundles(sources, ROOM).values():
+        for name, value in bundle.items():
+            path = tmp_path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(value if isinstance(value, str) else (tmp_path / value["same"]).read_text(encoding="utf-8"), encoding="utf-8")
+    code = """import json,sys,makimono_pyodide
+state=json.load(sys.stdin)
+for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',index=1),dict(kind='focus')):
+    got=json.loads(makimono_pyodide.invoke_json('stick_layout','render_experience',json.dumps(dict(args=[state,action]))))
+    state=got['state']
+    assert '<svg' in got['svg']
+    print(json.dumps([got['view'][0]['in_view'],got['sound']['status']]))
+"""
+    result = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
+                            input=json.dumps(initial["state"]), text=True, capture_output=True, check=True)
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        [False, "estimated"], [False, "no_source"], [True, "no_source"]]
+
+
+def test_stick_experience_initial_html_supports_each_valid_sound_status(monkeypatch):
+    import copy
+    import pysaiyanweboo as ui
+    from scripts import stick_studio as studio
+    initial = studio.initial_result()
+    base = initial["state"]
+    project = studio.initial_result
+    for status in ("no_source", "self", "too_near"):
+        state = copy.deepcopy(base)
+        if status == "no_source":
+            state["step"] = 1
+        elif status == "self":
+            state["selected"] = "staff"
+        else:
+            listener = next(a for a in state["actors"] if a["id"] == state["selected"])
+            speaker = next(a for a in state["actors"] if a["id"] == state["steps"][0]["speaker"])
+            listener.update(x_m=speaker["x_m"], y_m=speaker["y_m"])
+        got = project(state)
+        assert got["sound"]["status"] == status
+        assert got["sound"]["level_db"] is None
+        monkeypatch.setattr(studio, "initial_result", lambda: got)
+        page = studio.stick_panel(ui)["tools/#stick-studio"]
+        assert f'data-step="{state["step"]}"' in page
+        assert f'id="stick-studio-sound" data-status="{status}"' in page
+        assert "未算出" in page if status != "no_source" else "音源なし" in page
+        if status == "too_near":
+            assert 'data-visible="null"' in page
+            assert re.search(r'id="stick-studio-focus"[^>]*disabled', page)
+
+
 def test_virtual_toys_random_shapes_are_connected_unique_and_bounded():
     """Exercise the actual browser generator with controlled draws and the real PSWB codec."""
     from pswlib.pixel_grid import pixel_grid_validate, PIXEL_GRID_PALETTES

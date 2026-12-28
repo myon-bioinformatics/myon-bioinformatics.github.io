@@ -774,6 +774,33 @@
       "destination": "vendor/estimate-transition-scrolls.md",
       "blob_sha": "a7043bd1ba4b13d034d7e09a15521d18f0999380",
       "sha256": "dd992421eb758861c68d3c712873539e346e3a199959d5a67f9a4ce65c16ba8d"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "0e0048ce73992bf90543262ef22391058ec6c6d8",
+      "source": "research/stick_layout.py",
+      "destination": "vendor/stick_layout.py",
+      "blob_sha": "83e89dc3df7ecb7ca2fd55bbf7279ef681478dc9",
+      "sha256": "3618e89c1de9ce8fb14187138d920695fd606080478407ef99ed4a251f8b228c"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "0e0048ce73992bf90543262ef22391058ec6c6d8",
+      "source": "research/stick_experience.md",
+      "destination": "vendor/stick-experience.md",
+      "blob_sha": "17d2604c0ac9e0cad10c7736292ae9fcc201f1be",
+      "sha256": "8115a3db98e365020b1dd59c9f4eb7aefa3572955e825c644113ec1e65503da0"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "eb8e6bbbac54da6830b7ef24a22e61e56e42d9bb",
+      "source": "ssislib/sound_intensity_reference.py",
+      "destination": "vendor/ssislib/sound_intensity_reference.py",
+      "blob_sha": "319cf2b19858ea7aca585249dcd263c66597677a",
+      "sha256": "35dda02a6e2d01cc3f2f8985aaaa78c9a4a102055eec467125a5269ce3e4ce7c"
     }
   ]
 }
