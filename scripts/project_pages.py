@@ -3123,7 +3123,6 @@ addEventListener('DOMContentLoaded', () => { shown = shown || globalThis.uiViews
 """
 
 
-DEFERRED_VIEW_BYTES = 256 * 1024   # 🪶 the original heavy-view line; the screen now defers from DEFERRED_SCREEN_BYTES
 DEFERRED_SCREEN_BYTES = 200_000   # 🧺 #853: 単位と動きのビューも、開いたときに取る
 
 
@@ -3154,8 +3153,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     document, gets ⏸). An app
     with its own Content-Security-Policy runs in a frame, the others' parts join the screen (views decides). Each is named, described and
     ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once.
-    🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_VIEW_BYTES`` is left out of the screen and put there as
-    ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened."""
+    🪶 With ``files`` (a dict to fill), a view heavier than ``DEFERRED_SCREEN_BYTES`` is left out of the screen and put there as
+    ``tools/views/<name>.html`` for the site to publish: PySaiyanWeBoo's views fetch it when that view is first opened.
+    💬 chat, 🪞 honesty, 🏠 home and 🎼 listen-compose stay in the screen even when they are heavier than that."""
     places = {place['href']: place for place in tools_places()}
     front = _front_module()
     tools = {tool['id']: tool for tool in front.portal_tools()}
