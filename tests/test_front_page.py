@@ -865,7 +865,7 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     expect(article.locator(".ui-stats").filter(has_text="84台 = 56台 + 28台")).to_be_visible()
     # 🏷️ the chooser is a real filter: a field leaves its rows, and a row opens that document in the editor
     chooser = article.locator(".ui-filter").filter(has_text="分野から文書を選ぶ")
-    expect(chooser.locator("li").filter(visible=True)).to_have_count(8)
+    expect(chooser.locator("li").filter(visible=True)).to_have_count(9)
     chooser.locator("label").filter(has_text="🔧 開発").click()
     expect(chooser.locator("li").filter(visible=True)).to_have_count(2)
     assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
@@ -5586,3 +5586,24 @@ def test_front_english_help_and_chat_controls_and_empty_filter(page):
     expect(empty).to_be_hidden()
     expect(page.locator("#project-search-input")).to_have_value("")
     expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
+
+
+def test_front_table_labels_return_to_japanese_when_language_is_ja(page):
+    """♿ #866: 🌐 で日本語に戻すと、英語にした設定の aria-label も日本語に戻る。"""
+    page.goto("/")
+    page.wait_for_selector(".ui-chrome[data-js]")
+    expected = {
+        '[data-chrome-switch="si"]': ("Value in SI base units", "SI 基本単位での値"),
+        '[data-chrome-switch="warm"]': ("Warm up ahead", "先に温める"),
+        '.object-part-colors[data-object-part-scope="tools-face"]': ("🫧 parts", "🫧 の部位"),
+        '#tools-face-part': ("Part", "部位"),
+        '#tools-face-part-color': ("Part color", "部位の色"),
+        '#tools-face-reset-part': ("Back to default", "既定に戻す"),
+        '#tools-face-reset-parts': ("All to default", "すべて既定に"),
+    }
+    for selector, (english, _japanese) in expected.items():
+        expect(page.locator(selector).first).to_have_attribute("aria-label", english)
+    page.locator('#tools-chrome [data-menu="settings"] > summary').click()
+    page.locator("#tools-chrome [data-lang]").select_option("ja")
+    for selector, (_english, japanese) in expected.items():
+        expect(page.locator(selector).first).to_have_attribute("aria-label", japanese)

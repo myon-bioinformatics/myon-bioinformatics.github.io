@@ -304,7 +304,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
-        assert bare(value) in bare(article) or bare(published) in bare(article)
+        # ♿ #866: the Japanese tools view says aria-label="done" as 完了, including the deferred file.
+        said = PAGES.japanese_tools_labels(value)
+        said_published = PAGES.japanese_tools_labels(published)
+        assert bare(value) in bare(article) or bare(published) in bare(article) or bare(said) in bare(article) or bare(said_published) in bare(article)
         assert all(rule.strip() in kept for css in re.findall(r'<style>(.*?)</style>', value, flags=re.S) for rule in css.split('}'))
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
@@ -1222,8 +1225,9 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         expected.append((path, source, shown))
     whole_site = {path for path, _, _ in expected if re.search(r'^\s*pages: site\s*$', SITE_READ(path), re.M)}
     assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
-    # 🆔 PSWB's views put the view's name after a filter's id, so two views' radios stay apart: only that differs from the bare drawing
-    named = lambda shown: re.sub(r'\bui-filter-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
+    # 🆔 PSWB's views put the view's name after a part's id (a filter, tabs, a switch, a dialog …), so two views' controls stay apart:
+    # only that differs from the bare drawing
+    named = lambda shown: re.sub(r'\bui-[a-z]+-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
     assert config['preset_fragments'] == {path: named(shown) for path, _, shown in expected
                                           if path != rich.SOURCE and path not in whole_site}
     # A newly typed matrix must use SakAnalytics in both projections,
@@ -2662,9 +2666,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
-        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="About" '
-                         r'aria-label="About">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
-                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></(?:div|footer)>', page)
+        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
+                         r'aria-label="自己紹介">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介">(.*?)</div></(?:div|footer)>', page)
         assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name

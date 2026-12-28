@@ -4808,7 +4808,7 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Pages artifact")
-def test_the_workshop_releases_stick_room(staged_chromium):
+def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
     """Actual Worker lifecycle on exit during boot and after a successful action."""
     import time
     with staged_chromium.new_context(viewport={"width": 320, "height": 900}, color_scheme="dark") as context:
