@@ -537,6 +537,21 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     assert 'ruby' not in rich.preview('漢字\n', paged=True)  # the notation needs its syntax; plain text is untouched
 
 
+def test_a_reading_registered_once_is_drawn_everywhere_the_word_stands(monkeypatch):
+    """🈁 One ``readings`` table: prose, headings, table cells and a figure's own text, in the build, the editor, its paged HTML and the terminal."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    text = ('# 東雲の章\n\n| 名前 |\n|---|\n| quinoa |\n\n```toon\ndocument-block:\n  id: a\n  text: 東雲の枠\n```\n\n{東雲|とううん}\n\n'
+            '```toon\nreadings[2]{text,reading}:\n  東雲,しののめ\n  quinoa,/ˈkiːnwɑː/\n```\n')
+    for place, shown in {'build': rich.render_fragment(text, build_time={}), 'room': rich.preview(text), 'paged': rich.preview(text, paged=True)}.items():
+        assert shown.count('<ruby>東雲<rt>しののめ</rt></ruby>') == 2, (place, shown)
+        assert '<ruby>quinoa<rt>/ˈkiːnwɑː/</rt></ruby>' in shown and '<rt>とううん</rt>' in shown and 'readings' not in shown, place
+    said = rich.render_terminal(text, color=False)
+    assert said.count('東雲(しののめ)') == 2 and 'quinoa(/ˈkiːnwɑː/)' in said and 'readings' not in said
+    half = text.replace('  quinoa,/ˈkiːnwɑː/\n', '')     # still being typed: the page draws, and its fence says what to fix
+    assert 'rich-fence-error' in rich.preview(half) and '<rt>とううん</rt>' in rich.preview(half)
+
+
 def test_rich_markdown_nested_code_delimiters_preserve_units(monkeypatch):
     """Actual handbook regression from BTK #464: code spans must not gain unit annotations."""
     rich = _front()._rich_markdown()
