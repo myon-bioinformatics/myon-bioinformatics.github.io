@@ -1956,6 +1956,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '</select></label></header>'
                 '<section class="ui-panel" aria-labelledby="input-heading"><h2 id="input-heading">データ入力</h2>'
                 '<form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
+                '<select id="palette"><option value="white" selected>白（既定・値で色分けしない）</option><option value="cividis">Cividis 風</option></select>'
                 '</form></section>'
                 '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
                 '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
@@ -1967,8 +1968,12 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
                 '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
                 '</details></section><div><p id="downloads"></p></div></section>'
                 '</main><script type="module">const literal="上の入力欄";</script>'
-                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";</script></body></html>')
+                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";'
+                'el("palette").value = "white";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
+    # 🌈 the figure opens in the app fence's palette, and 最初に戻す returns to it
+    assert '<option value="white">白（値で色分けしない）</option><option value="cividis" selected>' in actual
+    assert 'el("palette").value = "cividis";' in actual
     # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
     assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
     # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九 yet: its note waits unused)
