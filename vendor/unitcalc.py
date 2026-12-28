@@ -753,18 +753,24 @@ _MARKS = str.maketrans({**dict.fromkeys('−‐‑‒–—➖', '-'), **dict.fr
                         **dict.fromkeys('}]', ')'), '➕': '+', '🟰': '=', '\ufe0e': None, '\ufe0f': None, '℃': '°C', '℉': '°F'})
 _TIMES = '×✕✖⨯'
 _NUM = r'\d+(?:\.\d+)?(?:[eE][+-]?\d+)?'
-# ½ の 1 文字と、そのすぐ前に書いた整数（帯分数 2½）。名前（T½）・小数・上付きの続きと、すぐ後ろに数が続くもの（½2）は 1 つに決まらないので読まない
-_VULGAR = re.compile(r'(?<![\w.,)])(\d{1,3}(?:,\d{3})+|\d{1,999})?([¼-¾⅐-⅞↉])(?!\.|,?\d|[¼-¾⅐-⅞↉]|[eE][-+]?\d)(?:(%%(?=\s*(?:$|[-+*/),;=])))'
+# ½ の 1 文字か、上付き/下付きの分数（¹²/₉₇、⅟₇）と、そのすぐ前に書いた整数（帯分数 2½、2¹/₇）。名前（T½）・小数・上付きの続きと、
+# すぐ後ろに数が続くもの（½2）は 1 つに決まらないので読まない
+_VULGAR = re.compile(r'(?<![\w.,)⁻⁺])(\d{1,3}(?:,\d{3})+|\d{1,999})?([¼-¾⅐-⅞↉]|(?:[⁰¹²³⁴-⁹]{1,999}/|⅟)[₀-₉]{1,999})(?!\.|,?\d|[¼-¾⅐-⅞↉₀-₉]|[eE][-+]?\d)(?:(%%(?=\s*(?:$|[-+*/),;=])))'
                      r'|(\s*[xX%s]\s*10(?:\s*(?:\^|\*\*)\s*(?:\([-+]?\d+\)|[-+]?\d+)|[⁻⁺]?[⁰¹²³⁴-⁹]+)(?![\d.⁰¹²³⁴-⁹]|\s*(?:\^|\*\*))))?' % _TIMES)
 
 
 def _one_number(m):
-    """2½ → 2.5、⅓ → (1/3)。割り切れない分数は括弧で 1 つの数にまとめる（⅓ m は 1 ÷ (3 m) ではなく、⅓×10³ も 1.5×10³ と同じく 1 つの数）。"""
-    whole, (above, below), ten = (m[1] or '0').replace(',', ''), map(int, unicodedata.normalize('NFKC', m[2]).split('⁄')), m[4] or ''
-    if not 1000 % below:
-        number = ('%s.%03d' % (whole, 1000 * above // below)).rstrip('0') + ten
+    """2½ → 2.5、⅓ → (1/3)。割り切れない分数は括弧で 1 つの数にまとめる（⅓ m は 1 ÷ (3 m) ではなく、⅓×10³ も 1.5×10³ と同じく 1 つの数）。
+    整数に続く分数は、分子が分母より小さいときだけ帯分数。10²¹/₇ は 10 + ²¹/₇ とも 10²¹ ÷ 7 とも読めるので、そのまま残して断る。"""
+    above, below = map(int, unicodedata.normalize('NFKC', m[2]).replace('⁄', '/').split('/'))
+    whole, ten = int((m[1] or '0').replace(',', '')), m[4] or ''
+    if m[1] and above >= below > 0:
+        return m[0]
+    above += whole * below
+    if below and not 1000 % below:
+        number = ('%d.%03d' % (above // below, 1000 * above // below % 1000)).rstrip('0').rstrip('.') + ten
     else:
-        number = '(%d/%d)' % (int(whole) * below + above, below) + ten
+        number = '(%d/%d)' % (above, below) + ten
         if ten and not re.search(r'(?:\^|\*\*)[-+]?$', m.string[:m.start()]):
             number = '(%s)' % number
     return number + (' pct' if m[3] else '')
@@ -772,7 +778,8 @@ def _one_number(m):
 
 def plain(text):
     """✍️ 同じ意味の書き方を 1 つにそろえる（計算はしない）。全角と ㎏・㎡・㎖、× ✖️ ・ ∙ と ÷ ➗、− – ➖、上付きの指数、** と ^{…} と [ ]、
-    1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2、½ と 2½（1 つの数。½ m は 0.5 m、2½ は 2.5）。"""
+    1,000 の区切り、1.5×10³（1 つの数として読む。1.5*10^3 は掛け算のまま）、50% と ‰、30° と ′ ″、√2、
+    ½ と ¹²/₉₇ と 2½（1 つの数。½ m は 0.5 m、2½ は 2.5、2¹/₇ は 15/7）。"""
     text = ''.join(unicodedata.normalize('NFKC', ch) if '！' <= ch <= 'ﾟ' or '㌀' <= ch <= '㏿' or ch == '\u212a' else ch for ch in text).translate(_MARKS)
     text = re.sub('(?<=[)⁰¹²³⁴-⁹])(?=[¼-¾⅐-⅞↉])', ' ', _VULGAR.sub(_one_number, text))      # 10²½ は 10^2½ ではない
     text = re.sub('[⁻⁺⁰¹²³⁴-⁹]*[⁰¹²³⁴-⁹]', lambda m: '^' + ('%s' if re.fullmatch('⁻?[^⁻⁺]+', m[0]) else '(%s)') % m[0].translate(_SUPD), text).replace('**', '^')
@@ -800,7 +807,9 @@ def tokenize(text):
     out, pos = [], 0
     while text[pos:].strip():
         m = _TOK.match(text, pos)
-        if not m:
+        if not m or m[0].lstrip()[0] in '₀₁₂₃₄₅₆₇₈₉':
+            if re.match(r'\s*[₀-₉]', text[pos:]):
+                raise ParseError('どこまでが分子か決まらない分数。帯分数は 2¹/₇（分子が分母より小さい）、ほかは ¹⁵/₇ か 15/7 と書く')
             raise ParseError('読めない文字: %r' % text[pos:pos + 8].strip())
         pos = m.end()
         out.append((m.lastgroup, m.group(m.lastgroup)))
@@ -1154,6 +1163,8 @@ def render(x, label, sig, steps):
                 '-' if x.m < 0 else '+', _fs(frac), sup(-s), _bound(delta, delta > 0), label))
             if steps:
                 lines.append('🪜 (%s)×10%s = %d + %s' % (_fs(abs(x.m)), sup(s), q, _fs(frac)))
+            if len(_fs(abs(x.m))) <= min(sig, 15):             # 小数より短い分数なら、丸めない値も見せる
+                lines.append('🟰 ' + ('(%s) %s' % (_fs(x.m), label) if label else _fs(x.m)))
     else:
         rho = x.r / abs(x.m) if x.m else None
         n_ok = min(sig, max(1, -_e10(rho))) if rho else sig       # 誤差半径で保証できる桁まで
@@ -1895,7 +1906,9 @@ def _rewrites(text, error):
             tries.insert(0, re.sub(r'(?<=[/*(])\s*degC(?!\w)', 'K', plain(text)))                              # J/(kg·°C) = J/(kg·K)
             tries.insert(0, _TEMP.sub(lambda m: '(%s K)' % _fmt(*_cut((F(m[1]) + _ZERO[m[2]][1]) * _ZERO[m[2]][0], 15)[:2], True), plain(text)))
     tries += [glued, re.sub(r'(/[^\W\d]\w*(?:\^-?\d)?)\s+(?=[^\W\d])', r'\1/', text),   # L mol-1、J/mol K（→ J/mol/K）
-              re.sub(r'(?<=\d)\s+(?=[¼-¾⅐-⅞↉])', '', text)]                                                      # 2 ½ は 2½ とも 2*½ とも読める
+              re.sub(r'(?<=\d)\s+(?=[¼-¾⅐-⅞↉⅟]|[⁰¹²³⁴-⁹]+[/⁄∕／][₀-₉])', '', text),                                 # 2 ½ は 2½ とも 2*½ とも読める
+              re.sub(r'(?<=[\d)])(?=[⁰¹²³⁴-⁹]+[/⁄∕／][₀-₉])', '+', text),                                         # 10²¹/₇ は 10+²¹/₇ とも
+              re.sub(r'(?<=[/⁄∕／])[₀-₉]+(?!\s*[^\W\d₀-₉])', lambda m: unicodedata.normalize('NFKC', m[0]), text)]   # 10²¹/7 とも
     good = []
     for line in dict.fromkeys(tries):
         try:

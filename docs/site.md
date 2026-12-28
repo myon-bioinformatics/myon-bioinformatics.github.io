@@ -209,10 +209,10 @@ tools[23]{id,in,title,text,text_en,from}:
   maps,"",📍 地図・座標生成工房,2地点の直線距離・方角を北上の見取図で表示し、近くの公開地点を中継候補にする。,"Draw a north-up reference line between two coordinates with bearings and optional known landmarks.",PySaiyanWeBoo
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
-  motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
+  motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
   simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
-  molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+  molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末内だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo
   virtual-toys,"",🧸 バーチャル玩具,マジックスケッチ・盤面の再生・一期一会のパズルを気軽に楽しむ。,"Play with a magic sketch, a falling-block replay and matching puzzles.",""
   etch-sketch,virtual-toys,✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,Two dials draw X and Y lines; shake to recoat the powder and erase.,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
@@ -372,7 +372,7 @@ design[3]{id,label,labels,document-gap,document-preview}:
 | 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す。文書ライブラリの値入力から改ページHTML、PDF（印刷）を作成する |
 | 📋 | サイド | 原稿や中間データをコピー |
 
-HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末の中で描き、どこにも送りません。
+HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末内で描き、どこにも送りません。
 
 ### HTMLをページに分けて保存する
 
@@ -12207,7 +12207,7 @@ blocks[5]:
       📍,/here,横で開いている道具が何をするものか、どんな見出しがあるかを出す
       🔎,/find・👀 /show,リポジトリ横断で JSON / JSONL / TOON を探し、中身を表にまとめる
       🧭,/guide,エラー名や文の一部（文をそのまま貼っても同じ）から、対処の候補と横断 CI の事例を探す。モデルも通信も使わない
-      🤖,/ask,ページの中で動く LLM に聞く。通常・判定のみ・NLIなし・Qwen軽量試行。初回だけモデルを読み込む
+      🤖,/ask,ページの中で動く LLM に聞く。通常・判定のみ・NLIなし・Qwen軽量試行。初回のみモデルを読み込む
       ⌨️,もしかして,コマンドを打ち間違えると、近いものを出す
       💾,保存・📂 読み込み,やりとりの記録を JSON で
   - type: text
@@ -12233,7 +12233,7 @@ hints[3]{target,title,text}:
 
 # 🎬 動画・GIF工房
 
-📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末の中だけで、どこにも送りません。
+📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末内だけで、どこにも送りません。
 
 ⚙️ 画面デザイン（右上の ⚙ 全体設定の中）で標準と編集優先を切り替えます。PCでのトラック幅・操作ラベル・間隔が変わり、原稿・素材・再生位置・保存データは変わりません。
 
@@ -12316,7 +12316,7 @@ words:
   speech_note: 1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。再生と書き出しでは、その文を音声にします。
   speech_example: "画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx: 💿 効果音
-  sfx_note: 下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_note: 下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末内だけです。
   sfx_open: 📂 効果音
   sfx_io: 効果音を追加
   sfx_list: 効果音クリップ
@@ -14557,7 +14557,7 @@ hints[6]{target,title,text}:
 
 # ⚛️ 分子ビューア
 
-PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し、📏 SSIS が原子の距離を数えて DRAgoWing が図にします。ファイルは端末の中だけで読みます。
+PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し、📏 SSIS が原子の距離を数えて DRAgoWing が図にします。ファイルは端末内だけで読みます。
 
 ```toon
 app: molecule
@@ -14704,7 +14704,7 @@ blocks[1]:
   - type: gallery
     label: 構造を開いて調べる
     items[4]{art,title,note,href}:
-      📂,ファイル,端末の中だけで読む（上の 📂 から）,""
+      📂,ファイル,端末内だけで読む（上の 📂 から）,""
       🔎,PDB ID,⬇️ RCSB で外部から取り寄せる,"#molecule-id"
       📏,計測,原子の距離を図と表に,"#molecule-measure"
       🔗,候補線,結合の確定ではない,"#molecule-links"
@@ -15086,7 +15086,7 @@ hints[2]{target,title,text}:
 
 # 🌀 回転工房
 
-球（鉄球）・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末の中だけで開く。
+球（鉄球）・ハンドスピナー・任意の文字や画像を回して、軸の回転抵抗を比較する。文字・画像は外観だけであり、その形から質量や慣性モーメントを推定しない。画像は端末内だけで開く。
 
 - 球（鉄球）：鉄球風の外観を持つ汎用の一様な中実球の仮定（0.10 kg・半径 0.025 m）。この質量と半径は鉄の密度に基づく値ではない（密度は約 1.528 g/cm³、[NIST の鉄の密度](https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=026&refer=ap) 7.874 g/cm³ なら同じ半径で約 0.515 kg）。スピナーは3点質量の仮定（各 0.02 kg・中心軸から 0.03 m）。任意の外観は慣性モーメント 0.00005 kg m² の仮定である。いずれも実物を測った値ではない。
 - 固定軸・初期角速度 12 rad/s・観測時間 3 s。線形抵抗の係数 b と慣性モーメント I について、I dω/dt = −bω。運動エネルギー E(t) = Iω(t)²/2。b/I の4条件（0、0.001、0.4、2 s⁻¹）の損失 E(0)−E(t) を比較する。 物体間で揃えているのは減衰率 b/I であり、抵抗係数 b そのものではない。同じ初期角速度と減衰率では回転角・角速度が一致し、慣性が異なると運動エネルギー・損失エネルギーが異なる。
@@ -15240,7 +15240,7 @@ blocks[2]:
     one: true
     items[4]{text,note}:
       📎 テキスト・HTML,置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。
-      🖼️ 画像・PDF,"画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。\n\n⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。メモリの観測値が4 GiB未満または取得できない端末では、画像と PDF の読み取りを始めません。\n\nPDF の途中で読み取りが失敗したときは、完了したページの文字を残します。"
+      🖼️ 画像・PDF,"画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。\n\n⚖️ 資料の行を判定は押したときだけ動き、画像と PDF では 8bit のモデル（計約 2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。メモリの観測値が4 GiB未満または取得できない端末では、画像と PDF の読み取りを始めません。\n\nPDF の途中で読み取りが失敗したときは、完了したページの文字を残します。"
       🔎 根拠の集め方,"選んだ概念から Wikipedia の記事抜粋（出典リンク付き、CC BY-SA）と Wikidata の概念候補を取得します。候補は端末の単語境界から抽出するため、同義語や比較対象は編集して追加できます。取得した記事から他の指定概念を含む行があれば抜粋し、なければ冒頭を表示します。\n\n平均と最大、対象集団、単位、因果関係などは出典を照らし合わせて確認します。"
       📜 TOON の読み方,"判定していない行のスコアは null です。source_index は同じ記録内の entries の0始まりの位置で、選択中の資料を示します（資料がなければ null）。ページの read は成功が true、失敗が false、未実行が null です。\n\nresearch に質問、検索概念、観点、取得結果と出典を記録します。"
 ```
@@ -15318,7 +15318,7 @@ blocks[1]:
     label: 種類で絞る
     tags[3]: 📱 実行環境,🧱 負債,📦 移管中
     items[6]{text,note,href,tags}:
-      wllama,サーバーへ質問を送らず、端末の中の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      wllama,サーバーへ質問を送らず、端末内の重みだけで答える。メモリ未観測の Safari では軽量モデルと /find へ誘導する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
       pysaiyanweboo.py,画面部品の正本が 1 ファイルに集まっている。行数は観測時点の GitHub を正とし、ここでは移管中とだけ書く。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
       vendor.lock.json,他リポジトリの固定コピー。正本の更新は lock の差し替えで入り、このサイトに写しを増やさない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
       markdown#271,Markdown 側へ移す途中の作業。完了するまでこのサイトが呼び側のまま。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
@@ -15472,7 +15472,7 @@ commands:
   ask:
     icon: 🤖
     args: "[--nli|--no-nli|--lite] TEXT"
-    does: 小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約 491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
+    does: 小さな LLM に聞く（llama.cpp をページの中で。初回のみ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`（初回約 107 MB）は既定で有効。Jev が道具を決めかねたときは先に判定し、`--no-nli` で無効にできる。前提と命題を二行で渡すと含意・矛盾・不明を判定し、LLM を起動しない（256トークンを超える入力は判定しない）。 --lite は明示確認した時だけ Qwen2.5 0.5B（約 491 MB）で短文を試す。個別の試行では判定モデルと通常モデルを解放し、外部MCPの道具は呼ばない。TOONの質問には端末内の書き方の手引き・記録済み索引、明示された公開TOONファイルのみを資料として添える。メモリ未観測時にも同意した軽量Qwenと判定を先に温めて両方保持できる。通常の短い質問は同じ軽量試行となる。
     book: 🧯 失敗 · 🤖 LLM
     examples[9]: "/ask --nli 前提: TOONのchecklistのitemsのnoteは省略可能。\n命題: noteは必須。",/ask TOONの配列の書き方は？,/ask TOONのchecklistのitemsに必要な項目は？,/ask TOONのgraphのedge_outlineは？,/ask TaxOntOy/otl-relations.toonのschemaは？,/ask オントロジーの台帳はどのリポジトリにある？,"/ask --nli 前提: すべての猫は哺乳類\n命題: 猫は哺乳類",/ask --no-nli ピカチュウのタイプは？,/ask --lite 一言で自己紹介して
 typos[3]: /flwo a > b,/find --kidn onto,/find --kind ont
@@ -15703,9 +15703,9 @@ words:
   page_expect_guess: 🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する
   page_expect_guide: 🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）
   page_expect_typo: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
-  page_expect_ask: "📐 `/ask ジュールのSI基本単位は？` のように意味が一つに決まる単位の質問は、既存の単位計算器で答える（モデルの取得なし）。曖昧な記号や明示のオプションは従来の経路へ。🤖 そのほかの通常質問では初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。判定モデルは q8 で初回約 107 MB（fp32 の約 428 MB ではない）。NLI は既定で有効。候補を判断するときは先に判定モデルを読み込む（初回のみ約 107 MB）。`/ask --no-nli 質問` は判定を省く。二行の `前提: ...` と `命題: ...` を /ask に渡せば、判定モデルだけで含意・矛盾・不明を推定する（事実確認ではない）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる。 `--lite` は同意後に Qwen2.5 0.5B（約 491 MB）だけを使い、道具は呼ばない。メモリ未観測時（Safariなど）は同意した場合に判定→軽量Qwenを順に温めて両方保持する。温めていない場合も通常の短い /ask で確認後に軽量試行でき、判定へ戻る際に再確認できる。取り消したときやモデルを読めないときは /find と GitHub への案内を出す。"
+  page_expect_ask: "🤖 /ask は端末内のモデル（初回のみ約 560 MB）に聞きます。判定モデルは q8 で初回約 107 MB（fp32 の約 428 MB ではない）。`--no-nli` で判定を省き、`--lite` は同意後に約 491 MB の軽量モデルだけを使います。詳しい動きは /help の /ask にあります。"
   page_label: 横断チャット
-  page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末の中の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
+  page_description: 質問を書くか、/help でコマンドの一覧を出せます。Markdown や図、圧縮、索引の検索をこのページの中で試せます。🧭 /guide はエラーの手がかり、🔌 /mcp はページの中の道具への問い合わせ、🤖 /ask は端末内の小さな AI への質問です。送った質問は外部の推論サーバーへ送りません。
   page_index: 📇 道具
   page_open: 💬 チャットを開く
   page_open_note: （右側の共通ドックの 💬。どの道具の横でも開いたまま使える）
