@@ -229,11 +229,11 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "9d926150beb0f421629a165ca06d0315a18a103c",
+      "commit": "a8f081195f1fc3b21bc3b128d101ad1104008df6",
       "source": "makimonolib/mcp_inprocess.py",
       "destination": "tools/vendor/lab/mcp_inprocess.py",
-      "blob_sha": "873609462e880bb4ae46ce4c472d2bfefc5396e7",
-      "sha256": "aa3dbbe9f8aefbefbf85a953caee2e2acf9b61e25e41c21877cb295d3df904e6"
+      "blob_sha": "b605ffa0a9ed723b33386fae4a056fd1a0bcd3f4",
+      "sha256": "d48287919b3113225f9da9441cbbae05e61dd6acdd17e3abab8d9aecd40486da"
     },
     {
       "repository": "myon-bioinformatics/MAKIMONO",
@@ -310,11 +310,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0064d9090052153c8db0a6d18633544f848f3f25",
+      "commit": "c223c7c0c7a73c1f6bfbb05a6a884e2e717d3ff8",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironlib/json_structure.py",
-      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
-      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
+      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
+      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
@@ -517,11 +517,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0064d9090052153c8db0a6d18633544f848f3f25",
+      "commit": "c223c7c0c7a73c1f6bfbb05a6a884e2e717d3ff8",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/dragowing/vendor/ironmate/ironlib/json_structure.py",
-      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
-      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
+      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
+      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
@@ -598,11 +598,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "e214b35c387486a455d3a05da00a1531349a6267",
+      "commit": "c64d634aff8db40b8a3739f734908d76db39193c",
       "source": "markdown.py",
       "destination": "vendor/dragowing/vendor/markdown/markdown.py",
-      "blob_sha": "be3622eb8c64ae7ab4df8441dcb6fbea054c1064",
-      "sha256": "466679128a25d534fa3b2d9b4c1fdb32e05fe9c74509bf7db8b50d55da58c54e"
+      "blob_sha": "4463488dd927871947e5b5de985a2b4b17c3ddcd",
+      "sha256": "b9e65601f0cff18a9e82368aa967004badc85f0890b5cad091acae98f788a481"
     },
     {
       "repository": "myon-bioinformatics/markdown",
@@ -634,7 +634,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "adb388fca0c814e9301366fc862bd28db2fcbbb4",
+      "commit": "e158b0ad37f388d6e5394649e3da8f103505a9e4",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
       "blob_sha": "29c855764404e2d63356c5113eebe11fdde87c90",
@@ -643,7 +643,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "adb388fca0c814e9301366fc862bd28db2fcbbb4",
+      "commit": "e158b0ad37f388d6e5394649e3da8f103505a9e4",
       "source": "onto.py",
       "destination": "vendor/onto.py",
       "blob_sha": "e1b72b746e34a05a1eeff27e0676aa5c48c5eee9",
@@ -652,7 +652,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "adb388fca0c814e9301366fc862bd28db2fcbbb4",
+      "commit": "e158b0ad37f388d6e5394649e3da8f103505a9e4",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
       "blob_sha": "8c3e48b3cc8f3a1828e7772e8fcc2661524bf2d4",

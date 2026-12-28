@@ -407,7 +407,7 @@ source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModule
 [[package]]
 name = "ontautology"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#2b2b756920630496b59f2dbb6d9163d66640c635" }
+source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#3574073e68b1b2d64abdd3914365a2150e4cd77c" }
 
 [[package]]
 name = "opentelemetry-api"
