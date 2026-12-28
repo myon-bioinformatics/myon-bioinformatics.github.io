@@ -106,34 +106,44 @@ def test_shared_site_controls_preserve_the_exact_inline_script():
                 PAGES.share_site_scripts(front.replace(tag, changed), tools)
 
 
-def test_shared_site_styles_preserve_the_exact_inline_css():
-    css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
-    assert len(css.encode('utf-8')) > 25_000
-    for marker in ('.ui-visually-hidden', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
-        assert marker in css, marker
-    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
-        page = (SITE / name).read_text(encoding='utf-8')
-        head = page[:page.index('</head>')]
+def test_share_site_styles_extracts_identical_head_blocks_and_fails_closed():
+    """🧺 #853: contiguous identical <head> <style> blocks shared by / and /tools/ become one external CSS asset."""
+    front_html = (SITE / 'index.html').read_text(encoding='utf-8')
+    tools_html = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_bytes()
+    assert len(shared_css) > 25_000
+    for marker in ('.ui-visually-hidden', '.ui-pager', 'button.ui-gaze', '.ui-world[data-motion-paused]', '.ui-door', '.ui-skip-content', '[data-menu=chat]'):
+        assert marker.encode('utf-8') in shared_css
+    for page, prefix in ((front_html, './'), (tools_html, '../')):
         link = f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">'
-        assert head.count(link) == 1 and page.count(link) == 1
-        assert '<style>@layer components{.ui-visually-hidden' not in head
+        assert page.count(link) == 1
+        head = page[:page.index('</head>')]
+        assert link in head
+        assert '.ui-world[data-motion-paused]' not in head
         assert '.ui-world-tools .ui-world-panel{display:flex' not in head
         assert '.ui-skip-content:not(:focus)' not in head
 
-    # Verify fail-closed behavior on missing, non-contiguous, or repeated style blocks.
-    a, b = '<style>.a{color:red}</style>', '<style>.b{color:blue}</style>'
-    doc_f = f'<html><head><style>.only-f{{margin:0}}</style>{a}{b}</head><body></body></html>'
-    doc_t = f'<html><head><style>.only-t{{padding:0}}</style>{a}{b}</head><body></body></html>'
-    out_f, out_t, assets = PAGES.share_site_styles(doc_f, doc_t)
-    assert assets[PAGES.SITE_CHROME_CSS_FILE] == b'.a{color:red}\n.b{color:blue}'
-    assert '<link rel="stylesheet" href="./assets/site-chrome.css">' in out_f
-    assert '<link rel="stylesheet" href="../assets/site-chrome.css">' in out_t
-    with pytest.raises(ValueError, match='shared head style block'):
-        PAGES.share_site_styles('<html><head><style>.x{}</style></head></html>', doc_t)
-    with pytest.raises(ValueError, match='contiguous'):
-        PAGES.share_site_styles(f'<html><head>{a}<style>.mid{{}}</style>{b}</head></html>', doc_t)
-    with pytest.raises(ValueError, match='unique'):
-        PAGES.share_site_styles(f'<html><head>{a}{a}{b}</head></html>', doc_t)
+    # Verify exact bytes, position preservation, and fail-closed handling.
+    a = '<style>.shared-a{color:red}</style>'
+    b = '<style>.shared-b{color:blue}</style>'
+    only_f = '<style>.only-f{margin:0}</style>'
+    only_t = '<style>.only-t{padding:0}</style>'
+    front = f'<html><head>{only_f}{a}{b}</head><body></body></html>'
+    tools = f'<html><head>{only_t}{a}{b}<style>.after{{top:0}}</style></head><body></body></html>'
+    out_f, out_t, assets = PAGES.share_site_styles(front, tools)
+    assert assets == {PAGES.SITE_CHROME_CSS_FILE: b'.shared-a{color:red}\n.shared-b{color:blue}'}
+    assert out_f == f'<html><head>{only_f}<link rel="stylesheet" href="./{PAGES.SITE_CHROME_CSS_FILE}"></head><body></body></html>'
+    assert out_t == f'<html><head>{only_t}<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}"><style>.after{{top:0}}</style></head><body></body></html>'
+    with pytest.raises(ValueError, match='no identical'):
+        PAGES.share_site_styles(f'<html><head>{only_f}</head></html>', f'<html><head>{only_t}</head></html>')
+    with pytest.raises(ValueError, match='count or order'):
+        PAGES.share_site_styles(front, f'<html><head>{only_t}{b}{a}</head></html>')
+    with pytest.raises(ValueError, match='count or order'):
+        PAGES.share_site_styles(f'<html><head>{a}{a}{b}</head></html>', tools)
+    with pytest.raises(ValueError, match='not contiguous'):
+        PAGES.share_site_styles(f'<html><head>{a}{only_f}{b}</head></html>', tools)
+    with pytest.raises(ValueError, match='exactly once'):
+        PAGES.share_site_styles(f'<html><head>{only_f}{a}{b}</head><body>{a}</body></html>', tools)
 
 
 def test_every_button_this_site_writes_says_its_type():
@@ -147,8 +157,8 @@ def test_every_button_this_site_writes_says_its_type():
 
 def test_tools_screen_keeps_judgment_hash_footer_clearance_and_chat_heading_order():
     """⚖️ #830: old #search bookmarks canonicalize to #judgment; main clears the sticky foot; the closed chat title is not the first h1/h2."""
-    chrome_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
-    assert 'padding-bottom:calc(57px + 1.5rem)' in chrome_css and 'scroll-padding-bottom:calc(57px + 1.5rem)' in chrome_css
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
+    assert 'padding-bottom:calc(57px + 1.5rem)' in shared_css and 'scroll-padding-bottom:calc(57px + 1.5rem)' in shared_css
     for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
         page = (SITE / name).read_text(encoding='utf-8')
         assert f'<link rel="stylesheet" href="{prefix}{PAGES.SITE_CHROME_CSS_FILE}">' in page, name
@@ -2842,7 +2852,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
     assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
-    assert {'unit-studio', 'motion'} <= {view for view, _ in far} and 'listen-compose' not in {view for view, _ in far}   # 🧺 #853: 🎼 stays in the screen
+    assert {'unit-studio', 'motion', 'tetris-board', 'molecule'} <= {view for view, _ in far}
+    assert not {'listen-compose', 'maps'} & {view for view, _ in far}   # 🧺 #853: keep music and maps inline
     for view, address in far:                                             # each is that view whole and heavy; none is a page of its own
         piece = (SITE / 'tools' / address).read_text(encoding='utf-8')
         assert piece == PAGES.view_markup(SITE, view) and '<html' not in piece[:200] and len(piece.encode('utf-8')) > PAGES.DEFERRED_SCREEN_BYTES, view
@@ -4124,11 +4135,12 @@ def test_tools_screen_hides_the_panel_of_a_closed_chrome_menu():
     """⚙ #836: the shared sheet lays .ui-world-tools .ui-world-panel out with display:flex, which also shows the panel of a
     closed <details>. The hosted 画面デザイン select then sat in a panel squeezed to its padding, clipped, until the menu opened."""
     page = PAGES.whole_screen(SITE)
+    shared_css = (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')
     hide = '#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}'
     flex = '.ui-world-tools .ui-world-panel{display:flex'
-    assert hide in page
     assert f'<link rel="stylesheet" href="../{PAGES.SITE_CHROME_CSS_FILE}">' in page
-    assert flex in (SITE / PAGES.SITE_CHROME_CSS_FILE).read_text(encoding='utf-8')   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
+    assert hide in page
+    assert flex in shared_css   # 🎨 the shared sheet's display:flex is what shows a closed menu's panel; the id selector above wins over it
 
 
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════

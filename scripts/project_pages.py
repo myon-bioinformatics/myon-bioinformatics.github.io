@@ -3466,9 +3466,7 @@ CHAT_PAGE_FILE = 'assets/site-chat.js'
 SITE_CONTROLS_FILE = 'assets/site-controls.js'
 SITE_DOOR_FILE = 'assets/site-door.js'
 SITE_FACE_FILE = 'assets/site-face.js'
-SITE_CHROME_CSS_FILE = 'assets/site-chrome.css'
 _SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.S)
-_STYLE = re.compile(r'<style>(.*?)</style>', re.S)
 
 
 def _module_scripts(page: str):
@@ -3576,27 +3574,46 @@ def share_site_scripts(front: str, tools: str) -> tuple[str, str, dict[str, byte
     }
 
 
+SITE_CHROME_CSS_FILE = 'assets/site-chrome.css'
+_STYLE = re.compile(r'<style>(.*?)</style>', re.S)
+
+
+def _head_span(page: str, label: str) -> tuple[int, int]:
+    """Start and end of the document's <head> inner markup."""
+    match = re.search(r'<head\b[^>]*>(.*?)</head>', page, re.S)
+    if not match:
+        raise ValueError(f'{label} must carry one <head> element')
+    return match.start(1), match.end(1)
+
+
 def share_site_styles(front: str, tools: str) -> tuple[str, str, dict[str, bytes]]:
-    """Move the contiguous run of byte-identical head <style> blocks into one shared stylesheet."""
-    front_head_end = front.index('</head>')
-    tools_head_end = tools.index('</head>')
-    front_head = front[:front_head_end]
-    tools_head = tools[:tools_head_end]
-    front_blocks = [m.group(1) for m in _STYLE.finditer(front_head)]
-    tools_blocks = [m.group(1) for m in _STYLE.finditer(tools_head)]
-    tools_set = set(tools_blocks)
-    shared = [css for css in front_blocks if css in tools_set]
-    if not shared:
-        raise ValueError('expected at least one shared head style block')
-    for css in shared:
-        if front_blocks.count(css) != 1 or tools_blocks.count(css) != 1:
-            raise ValueError('each shared head style block must be unique in both pages')
-    span = ''.join(f'<style>{css}</style>' for css in shared)
-    if front_head.count(span) != 1 or tools_head.count(span) != 1:
-        raise ValueError('shared head style blocks must appear as one contiguous run in both pages')
-    front_new = front_head.replace(span, f'<link rel="stylesheet" href="./{SITE_CHROME_CSS_FILE}">', 1) + front[front_head_end:]
-    tools_new = tools_head.replace(span, f'<link rel="stylesheet" href="../{SITE_CHROME_CSS_FILE}">', 1) + tools[tools_head_end:]
-    return front_new, tools_new, {SITE_CHROME_CSS_FILE: '\n'.join(shared).encode('utf-8')}
+    """Move the contiguous identical chrome <style> blocks shared in <head> into one external stylesheet."""
+    f_start, f_end = _head_span(front, 'front page')
+    t_start, t_end = _head_span(tools, 'tools page')
+    f_blocks = list(_STYLE.finditer(front, f_start, f_end))
+    t_blocks = list(_STYLE.finditer(tools, t_start, t_end))
+    t_texts = {m.group(0) for m in t_blocks}
+    shared_f = [m for m in f_blocks if m.group(0) in t_texts]
+    if not shared_f:
+        raise ValueError('pages share no identical <head> <style> blocks')
+    shared_texts = [m.group(0) for m in shared_f]
+    shared_set = set(shared_texts)
+    shared_t = [m for m in t_blocks if m.group(0) in shared_set]
+    if [m.group(0) for m in shared_t] != shared_texts:
+        raise ValueError('shared <style> blocks differ in count or order between pages')
+    for text in shared_texts:
+        if front.count(text) != 1 or tools.count(text) != 1:
+            raise ValueError('each shared <style> block must appear exactly once per page')
+    for label, page, blocks in (('front page', front, shared_f), ('tools page', tools, shared_t)):
+        if any(page[a.end():b.start()] for a, b in zip(blocks, blocks[1:])):
+            raise ValueError(f'shared <style> blocks are not contiguous in {label}')
+    span = ''.join(shared_texts)
+    css = '\n'.join(m.group(1) for m in shared_f)
+    return (
+        front.replace(span, f'<link rel="stylesheet" href="./{SITE_CHROME_CSS_FILE}">', 1),
+        tools.replace(span, f'<link rel="stylesheet" href="../{SITE_CHROME_CSS_FILE}">', 1),
+        {SITE_CHROME_CSS_FILE: css.encode('utf-8')},
+    )
 
 # ♿ #866: 英語の / に残る日本語の aria-label と、日本語の /tools/ に残る英語の aria-label を、そのページの言語にそろえる。
 _FRONT_LABEL_EN = {
@@ -3999,10 +4016,10 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
                 xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')]}) + b'\n'
     shell = render_shell(ui, panels, samples, doors=snapshot[1], files=payload)   # 🪶 the heavy views beside it, as files
     front, tools, shared = share_site_scripts(payload['index.html'].decode('utf-8'), shell.decode('utf-8'))
-    front, tools, shared_css = share_site_styles(front, tools)
+    front, tools, shared_styles = share_site_styles(front, tools)
     payload['index.html'] = front.encode('utf-8')
     payload.update(shared)
-    payload.update(shared_css)
+    payload.update(shared_styles)
     shell = tools.encode('utf-8')
     payload[SHELL_PAGE] = honest(shell, output, payload)
     for name, text in _rich().room_files(_rich().room_bundles(save_sources(root), SAVE_SOURCES)).items():
