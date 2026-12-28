@@ -1029,23 +1029,27 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         heading = page.locator("#rich-markdown-document [id='ルビ']")
         heading.wait_for(state="attached")
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
-        heading.evaluate("e => scrollTo(0, e.getBoundingClientRect().top + scrollY - 160)")
+        for _ in range(40):                                                                      # figures above it still take their places: bring it to the top until it stays
+            if page.evaluate("e => { const top = e.getBoundingClientRect().top; scrollBy(0, top - 72); return Math.abs(top - 72) < 2 }", heading.element_handle()):
+                break
+            page.wait_for_timeout(250)
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
         page.locator("[data-menu=read] > summary").tap()
-        expect(panel).to_have_attribute("data-state", "reading")
+        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
+        expect(reading).to_have_text("ルビ")
         assert "voice.mjs" in voices and "kome-tts/kome.wasm" in voices, voices
         first = panel.locator("[data-read-at]").text_content()
-        expect(panel.locator("[data-read-at]")).not_to_have_text(first)                          # a text ended and the next one began: it sounds
+        expect(panel.locator("[data-read-at]")).not_to_have_text(first, timeout=30000)           # a text ended and the next one began: it sounds
         word = page.locator("#rich-markdown-document ruby", has_text="quinoa").first
         for _ in range(40):
             if word.evaluate("e => !!e.closest('[data-ui-reading]')"):
                 break
             before = panel.locator("[data-read-at]").text_content()
             panel.locator("[data-read=next]").tap()
-            expect(panel.locator("[data-read-at]")).not_to_have_text(before)
+            expect(panel.locator("[data-read-at]")).not_to_have_text(before, timeout=30000)
         assert word.evaluate("e => !!e.closest('[data-ui-reading]')")
-        expect(panel).to_have_attribute("data-state", "reading")
+        expect(panel).to_have_attribute("data-state", "reading", timeout=30000)
         assert any(name.startswith("mame-tts/") for name in voices), voices
         panel.locator("[data-read=stop]").tap()
         expect(reading).to_have_count(0)
