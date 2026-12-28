@@ -10110,7 +10110,7 @@ blocks[1]:
 | `pagination` | `pager` | 続きものの前・次・上のページへ移る |
 | `input` | `search` | 書いた言葉を外の検索へ送り、新しいタブで開く |
 | `bubble`・`toast`・`chip` | `bubbles`・`notice`・`badges` | — |
-| `cells`・`pairs`（選んで足すもの） | `tally` | 席・品・点数を選ぶと、数と合計が変わる。JavaScript は使わない（保存も送信もしない） |
+| `cells`・`pairs`（選んで足すもの）・`quantity` | `tally` | 席・品・点数を選ぶと、数と合計が変わる。JavaScript は使わない（保存も送信もしない） |
 | `timeline` | `stepper`（`look: timeline`） | 上から下へ、時刻と今の段が並ぶ |
 | `bars` | `progress` | — |
 | `columns` | `gallery`（`look: wide`） | 中に本物の部品が入る |
@@ -11200,7 +11200,7 @@ slides[1]:
 | `kind` | 必ず書く | 省ける |
 | --- | --- | --- |
 | `text` | `text` | `look`（`muted`・`heading`・`display`（時計や番号の特大の数字）） |
-| `chip` | `text` | （続けて書いた札は1行に並び、入りきらなければ折り返す） |
+| `chip` | `text` | `on`（`true` で選んでいる札）、`tone`（続けて書いた札は1行に並び、入りきらなければ折り返す） |
 | `statusbar` | `time` | `icons`（1〜4、各1〜2文字） |
 | `appbar` | `title` | `leading`、`avatar`、`actions`（1〜3、各1〜2文字） |
 | `bubble` | `text` | `side`（`left`・`right`）、`tone`、`reaction`（1〜2文字） |
@@ -11217,6 +11217,7 @@ slides[1]:
 | `pagination` | `count`（2〜9） | `selected` |
 | `toggle` | `text` | `on` |
 | `slider`・`progress` | `value`（0〜100。進み具合のほうは %） | `text` |
+| `quantity` | `text`、`value`（0〜999 の整数。－ と ＋ の間に出る） | `note`（単価など） |
 | `rating` | `value`（0〜5） | `text` |
 | `toast` | `text` | `tone`、`icon` |
 | `field` | `label` | `text`、`note`、`invalid` |
