@@ -1437,7 +1437,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         specimens = []
         for case in ("hair-original", "hair-cut"):
             choose_library(page, "model-case", case)
-            expect(status).to_have_text("頂点と三角形を描画しました。")
+            expect(status).to_have_text("✅ 描画しました。")
             expect(picker).to_have_value(case)
             expect(page.locator("#model-format")).to_have_text("JSON")
             data = json.loads(source.input_value())
@@ -1449,7 +1449,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert all(specimens[0][key] == specimens[1][key] for key in "ijk")
         assert not toon_sources and len(modules) == 1
         choose_library(page, "model-case", "json")
-        expect(status).to_have_text("頂点と三角形を描画しました。")
+        expect(status).to_have_text("✅ 描画しました。")
         expect(picker).to_have_value("json")
         assert json.loads(source.input_value()) == sample
         mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
