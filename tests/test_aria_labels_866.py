@@ -81,3 +81,27 @@ def test_external_chat_scripts_keep_their_own_language_labels():
     assert 'named(send,"送信","send")' in chrome
     page_chat = (site / pages.CHAT_PAGE_FILE).read_text(encoding='utf-8')
     assert 'aria-label="send"' not in page_chat and 'aria-label="done"' not in page_chat
+
+
+def test_tools_restore_label_is_japanese_and_duplicate_once_is_shared():
+    """♿ #866: /tools/ の戻すラベルは日本語だけにし、別々の module が持っていた once は ui.js から読む。"""
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location('project_pages', ROOT / 'scripts/project_pages.py')
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    site = pages.stage_once(Path(tempfile.mkdtemp(prefix='aria-866-left-')))
+    front = (site / 'index.html').read_text(encoding='utf-8')
+    tools = (site / 'tools/index.html').read_text(encoding='utf-8')
+    assert 'aria-label="保存した JSON から戻す"' not in tools
+    assert 'aria-label="保存した記録から戻す"' in tools
+    assert '保存した記録から戻す' in tools
+    assert front.count('function once(kind,el)') == 0
+    assert front.count('import {once}') == 2
+    assert 'import {once} from "./tools/vendor/pswb/js/ui.js"' in front
+    assert 'far.innerHTML=text' not in tools
+    assert 'far.content.replaceChildren' in tools
+    assert 'aria-label="Close"' in front
+    assert 'aria-label="Close" title="Close" data-t="close" aria-description="Chat"' in front
+    assert 'aria-label="About" aria-description="open"' in front
+    assert 'parsed.head.childNodes' in tools

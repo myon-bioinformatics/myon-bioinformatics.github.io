@@ -1136,7 +1136,8 @@ $("measure").addEventListener("click", () => {
     const figures = await invoke("dragowing", "contact_report_svgs",
                                  [{schema, contact_count, distance_histogram, contact_types}, input.labels]);
     if (shown !== mine) return;
-    $("figures").innerHTML = figures.join("");
+    const figureMarkup = new DOMParser().parseFromString(figures.join(""), "text/html");
+    $("figures").replaceChildren(...figureMarkup.body.childNodes);
     kinds = input.labels.filter(([key]) => contact_types[key]).map(([key, name]) => [key, name]);
     [0, 1].forEach(n => {
       for (const each of marks(n)) {
@@ -3602,6 +3603,259 @@ def english_front_labels(page: str, chrome: str | None = None) -> str:
     return _outside_script_and_style(page, lambda chunk: re.sub(r'<[a-zA-Z][^<>]*>', swap, chunk))
 
 
+
+_ONCE_FN = re.compile(
+    r'function once\(kind,el\)\{\n const seen=\(globalThis\[Symbol\.for\("pysaiyanweboo\.once"\)\]\?\?=\{\}\)\[kind\]\?\?=new WeakSet\(\);\n return!seen\.has\(el\)&&!!seen\.add\(el\)\}\n'
+)
+
+
+def share_once_helper(page: str, ui_js: str) -> str:
+    """♿ #866: separate module scripts each carried ``function once``. Import the one in ui.js instead.
+
+    A ``<template>`` copy stays, because that view can open on its own.
+    """
+    if page.count('function once(kind,el)') < 2:
+        return page
+
+    def rewrite_scripts(chunk: str) -> str:
+        def swap(match: re.Match) -> str:
+            body = match.group(2)
+            if 'function once(kind,el)' not in body:
+                return match.group(0)
+            body = _ONCE_FN.sub('', body, count=1)
+            if 'function once(kind,el)' in body:
+                return match.group(0)
+            if re.search(r'\bimport\s*\{[^}]*\bonce\b', body):
+                return match.group(0)
+            body = f'import {{once}} from "{ui_js}";\n' + body
+            return match.group(1) + body + match.group(3)
+        return re.sub(r'(<script\b[^>]*>)(.*?)(</script>)', swap, chunk, flags=re.S | re.I)
+
+    # Leave template contents alone: a deferred view is its own document when opened alone.
+    parts = []
+    last = 0
+    for found in re.finditer(r'<template\b[^>]*>.*?</template>', page, re.S | re.I):
+        parts.append(rewrite_scripts(page[last:found.start()]))
+        parts.append(found.group(0))
+        last = found.end()
+    parts.append(rewrite_scripts(page[last:]))
+    return ''.join(parts)
+
+
+
+def _chrome_catalogue(chrome: str) -> dict:
+    """CHROME_TEXT from the shared chrome script, or an empty catalogue."""
+    if 'CHROME_TEXT=' not in chrome:
+        return {}
+    brace, end = _chrome_text_span(chrome)
+    data = json.loads(chrome[brace:end])
+    return data if isinstance(data, dict) else {}
+
+
+def restore_label_single_language(page: str, chrome: str) -> str:
+    """♿ #866: /tools/ の「保存した JSON から戻す」は JSON がラテン文字なので、日本語だけの「保存した記録から戻す」にする.
+
+    ``data-t="save-load"`` は 🌐 のときに語彙の文へ戻すので、``data-labels`` を付けてそちらを使わせる.
+    """
+    row = _chrome_catalogue(chrome).get('save-load')
+    langs = ['ja', 'en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw']
+    words = {'ja': '保存した記録から戻す'}
+    if isinstance(row, list):
+        for lang, word in zip(langs, row):
+            if lang != 'ja':
+                words[lang] = word
+    else:
+        words['en'] = 'Restore from a saved JSON'
+    encoded = html.escape(json.dumps(words, ensure_ascii=False), quote=True)
+
+    def swap(match: re.Match) -> str:
+        tag = match.group(0)
+        if '保存した JSON から戻す' not in tag:
+            return tag
+        tag = tag.replace('aria-label="保存した JSON から戻す"', 'aria-label="保存した記録から戻す"')
+        tag = tag.replace('title="保存した JSON から戻す"', 'title="保存した記録から戻す"')
+        if ' data-labels=' not in tag:
+            if tag.endswith('/>'):
+                tag = tag[:-2].rstrip() + f' data-labels="{encoded}" />'
+            else:
+                tag = tag[:-1] + f' data-labels="{encoded}">'
+        return tag
+
+    return _outside_script_and_style(page, lambda chunk: re.sub(r'<[a-zA-Z][^<>]*>', swap, chunk))
+
+
+
+_VOID = {'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
+_TAG = re.compile(r'<!--.*?-->|</?([a-zA-Z][\w:-]*)\b[^>]*>', re.S)
+
+
+def _attrs(tag: str) -> dict[str, str]:
+    return {name: html.unescape(value) for name, value in re.findall(r'\s([\w:-]+)="([^"]*)"', tag)}
+
+
+def _set_attr(tag: str, name: str, value: str) -> str:
+    encoded = html.escape(value, quote=True)
+    pattern = rf'\s{name}="[^"]*"'
+    if re.search(pattern, tag):
+        return re.sub(pattern, f' {name}="{encoded}"', tag, count=1)
+    if tag.endswith('/>'):
+        return tag[:-2].rstrip() + f' {name}="{encoded}" />'
+    return tag[:-1] + f' {name}="{encoded}">'
+
+
+def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
+    """♿ #866: 同じ aria-label が並ぶ操作に、そのシートやページ送りの名前を ``aria-description`` で足す.
+
+    ``aria-label`` と ``title`` は変えない。
+    """
+    protected = []
+    def hide(match: re.Match) -> str:
+        protected.append(match.group(0))
+        return f'\x00{len(protected)-1}\x00'
+    visible = _PROTECTED_MARKUP.sub(hide, page)
+
+    labels = []
+    for match in _TAG.finditer(visible):
+        tag = match.group(0)
+        if tag.startswith('</') or tag.startswith('<!--'):
+            continue
+        attrs = _attrs(tag)
+        if 'aria-label' in attrs:
+            labels.append(attrs['aria-label'])
+    audit_duplicates = {
+        '最初', 'ステップ', '最後', '前へ', '次へ', 'Close', '閉じる', 'Favorite', 'お気に入り', 'About', '自己紹介',
+        'ステップ 1', 'ステップ 2', 'ステップ 3', 'ステップ 4', 'ステップ 5', 'ステップ 6',
+    }
+    duplicated = {label for label, count in Counter(labels).items() if count > 1 and label in audit_duplicates}
+
+    stack: list[dict[str, str]] = []
+    sheet_title: dict[str, str] | None = None
+    last_heading = ''
+    out = []
+    last = 0
+    for match in _TAG.finditer(visible):
+        out.append(visible[last:match.start()])
+        tag = match.group(0)
+        last = match.end()
+        name = (match.group(1) or '').lower()
+        if tag.startswith('<!--'):
+            out.append(tag)
+            continue
+        if tag.startswith('</'):
+            if stack and stack[-1].get('name') == name:
+                closed = stack.pop()
+                if closed.get('sheet') == '1':
+                    sheet_title = None
+            out.append(tag)
+            continue
+        attrs = _attrs(tag)
+        # sheet titles carry both languages
+        if 'data-texts' in attrs and any(frame.get('title') == '1' for frame in stack):
+            try:
+                words = json.loads(attrs['data-texts'])
+            except json.JSONDecodeError:
+                words = {}
+            if isinstance(words, dict) and ('ja' in words or 'en' in words):
+                sheet_title = {k: str(v) for k, v in words.items()}
+        context = None
+        if 'aria-label' in attrs and attrs['aria-label'] in duplicated:
+            label = attrs['aria-label']
+            pager = None
+            for frame in reversed(stack):
+                if frame.get('pager'):
+                    pager = json.loads(frame['pager'])
+                    break
+            if pager:
+                context = dict(pager)
+                pager_id = next((frame.get('pager_id') for frame in reversed(stack) if frame.get('pager_id')), '')
+                if pager_id.startswith('chat-'):
+                    context = {lang: f'{value} / chat' for lang, value in context.items()}
+                kind = attrs.get('data-ui-pager-part') or ('dial' if name == 'input' and attrs.get('name') == 'page' else '')
+                if attrs.get('data-ui-pager-to'):
+                    kind = 'dot'
+                kinds = {
+                    'up': {'en': 'd-pad', 'ja': '十字キー'},
+                    'down': {'en': 'd-pad', 'ja': '十字キー'},
+                    'first': {'en': 'ends', 'ja': '端'},
+                    'last': {'en': 'ends', 'ja': '端'},
+                    'slider': {'en': 'slider', 'ja': 'スライダー'},
+                    'dial': {'en': 'dial', 'ja': 'ダイヤル'},
+                    'dot': {'en': 'dots', 'ja': '点'},
+                    'prev': {'en': 'arrows', 'ja': '矢印'},
+                    'next': {'en': 'arrows', 'ja': '矢印'},
+                }
+                extra = kinds.get(kind)
+                if extra:
+                    context = {lang: f"{value} / {extra.get(lang) or extra['en']}" for lang, value in context.items()}
+                    for lang, word in extra.items():
+                        context.setdefault(lang, word)
+            elif label in {'Close', '閉じる', 'Favorite', 'お気に入り'} and (sheet_title or last_heading):
+                context = dict(sheet_title) if sheet_title else {'ja': last_heading, 'en': last_heading}
+                dialog_id = next((frame.get('dialog') for frame in reversed(stack) if frame.get('dialog')), '')
+                owner = dialog_id.removesuffix('-manual').removesuffix('-sheet')
+                if owner and owner not in {'home', 'tools-chat'}:
+                    context = {lang: f'{value} / {owner}' for lang, value in context.items()}
+            elif label == 'コピー' and last_heading:
+                context = {'ja': last_heading, 'en': last_heading}
+            elif label == '画面デザイン' and attrs.get('data-chrome-choice'):
+                context = {'ja': attrs['data-chrome-choice'].removesuffix('-design'), 'en': attrs['data-chrome-choice'].removesuffix('-design')}
+            elif label == 'この原稿を直す':
+                manuscript = next((frame.get('manuscript') for frame in reversed(stack) if frame.get('manuscript')), '')
+                if manuscript:
+                    context = {'ja': manuscript.split('#')[-1], 'en': manuscript.split('#')[-1]}
+            elif label == '表示':
+                owner = attrs.get('data-ui-view-group') or attrs.get('id') or ''
+                if owner:
+                    context = {'ja': owner, 'en': owner}
+            elif 'ui-door-card-open' in attrs.get('class', ''):
+                context = {'en': 'open', 'ja': '開く'}
+            elif name == 'div' and 'ui-door-card' in attrs.get('class', '').split():
+                context = {'en': 'card', 'ja': 'カード'}
+        if context:
+            shown = context.get(language) or context.get('en') or context.get('ja') or ''
+            shown = shown.strip()
+            if shown and 'aria-description' not in attrs:
+                tag = _set_attr(tag, 'aria-description', shown)
+        out.append(tag)
+        if name == 'h3' or any(frame.get('title') == '1' for frame in stack) or ('ui-sheet-title' in attrs.get('class', '').split()):
+            close = visible.find('<', match.end())
+            raw = visible[match.end():close if close >= 0 else match.end()]
+            plain = html.unescape(re.sub(r'<[^>]+>', '', raw)).strip()
+            if plain and any(frame.get('title') == '1' for frame in stack) or (plain and 'ui-sheet-title' in attrs.get('class', '').split()):
+                if 'data-texts' not in visible[match.end():match.end()+120] and not (sheet_title and sheet_title.get('en') != sheet_title.get('ja')):
+                    sheet_title = {'ja': plain, 'en': plain}
+            if plain and name == 'h3':
+                last_heading = plain
+        if name not in _VOID and not tag.endswith('/>'):
+            frame = {'name': name}
+            if 'data-ui-pager' in attrs and 'data-labels' in attrs:
+                frame['pager'] = attrs['data-labels']
+            elif 'data-ui-pager' in attrs and attrs.get('aria-label'):
+                frame['pager'] = json.dumps({'ja': attrs['aria-label'], 'en': attrs['aria-label']}, ensure_ascii=False)
+            if 'ui-sheet-title' in attrs.get('class', '').split() or attrs.get('id', '').endswith('-title'):
+                frame['title'] = '1'
+            if name in {'h3', 'h2'}:
+                frame['heading'] = '1'
+            if attrs.get('data-manuscript'):
+                frame['manuscript'] = attrs['data-manuscript']
+            if name == 'dialog' or 'ui-sheet' in attrs.get('class', '').split():
+                frame['sheet'] = '1'
+                if attrs.get('id'):
+                    frame['dialog'] = attrs['id']
+            if 'data-ui-pager' in attrs and attrs.get('id'):
+                frame['pager_id'] = attrs['id']
+            if name == 'section' and attrs.get('id'):
+                frame['section'] = attrs['id']
+            stack.append(frame)
+    out.append(visible[last:])
+    result = ''.join(out)
+    for index, block in enumerate(protected):
+        result = result.replace(f'\x00{index}\x00', block)
+    return result
+
+
+
+
 def japanese_tools_labels(page: str) -> str:
     """♿ #866: the Japanese tools screen uses Japanese names for controls that were English.
 
@@ -3664,11 +3918,22 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         payload[name] = text.encode()                                   # 🐍 beside the screen: fetched on the first 📄 📊
     chrome = payload.get(CHAT_CHROME_FILE, b'').decode('utf-8')
     payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output), chrome)).encode('utf-8')
-    payload[SHELL_PAGE] = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8')).encode('utf-8')
+    front_page = share_once_helper(payload['index.html'].decode('utf-8'), './tools/vendor/pswb/js/ui.js')
+    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en', chrome)).encode('utf-8')
+    tools_page = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8'))
+    tools_page = restore_label_single_language(tools_page, chrome)
+    tools_page = tools_page.replace(
+        "far.innerHTML=text;far.removeAttribute('data-src')",
+        "const parsed=new DOMParser().parseFromString(text,'text/html');far.content.replaceChildren(...parsed.head.childNodes,...parsed.body.childNodes);far.removeAttribute('data-src')",
+    )
+    tools_page = share_once_helper(tools_page, './vendor/pswb/js/ui.js')
+    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja', chrome)).encode('utf-8')
     views = posixpath.dirname(SHELL_PAGE) + '/views/'
     for name, data in list(payload.items()):
         if name.startswith(views) and name.endswith('.html'):
-            payload[name] = japanese_tools_labels(data.decode('utf-8')).encode('utf-8')
+            view = japanese_tools_labels(data.decode('utf-8'))
+            view = restore_label_single_language(view, chrome)
+            payload[name] = distinguish_duplicate_labels(view, 'ja', chrome).encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
