@@ -68,30 +68,42 @@ def test_stage_serves_published_static_files_verbatim():
 
 
 def test_shared_site_controls_preserve_the_exact_inline_script():
+    from pswlib.round_face import GAZE_AVATAR_JS
     from pswlib.shared import module_script
+    from pswlib import sources as psw_sources
 
-    source = PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS
-    tag = module_script(source)
-    assert (SITE / PAGES.SITE_CONTROLS_FILE).read_bytes() == source.encode('utf-8')
-    for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
-        page = (SITE / name).read_text(encoding='utf-8')
-        external = f'<script type="module" src="{prefix}{PAGES.SITE_CONTROLS_FILE}"></script>'
-        assert page.count(external) == 1 and tag not in page and 'const skipContent=' not in page
-        assert page.index(external) < page.index('id="chat-config"')
+    controls_source = PAGES._SKIP_JS + PAGES._NOTIFICATION_JS + PAGES.LIBRARY_CHROME_JS
+    door_source = psw_sources.js_source('door.js')
+    face_source = GAZE_AVATAR_JS
+    shared = (
+        (PAGES.SITE_CONTROLS_FILE, controls_source, module_script(controls_source), 'const skipContent=', 'one identical site controls script'),
+        (PAGES.SITE_DOOR_FILE, door_source, module_script(door_source), 'addEventListener("pageshow",fill)', 'one identical door script'),
+        (PAGES.SITE_FACE_FILE, face_source, module_script(face_source), "document.querySelectorAll('.ui-gaze')", 'one identical face script'),
+    )
+    for target, source, tag, marker, _ in shared:
+        assert (SITE / target).read_bytes() == source.encode('utf-8')
+        for name, prefix in (('index.html', './'), (PAGES.SHELL_PAGE, '../')):
+            page = (SITE / name).read_text(encoding='utf-8')
+            external = f'<script type="module" src="{prefix}{target}"></script>'
+            assert page.count(external) == 1 and tag not in page and marker not in page
+            if target in (PAGES.SITE_CONTROLS_FILE, PAGES.SITE_DOOR_FILE):
+                assert page.index(external) < page.index('id="chat-config"')
 
-    # Neither page may omit, alter or repeat the shared control module.
+    # Neither page may omit, alter or repeat any shared module.
     chrome = module_script('/* 💬 PSWB chat */')
     chat = lambda prefix: module_script(f"const config='#chat-config';import '{prefix}vendor/pswb/js/ui.js';")
-    front = chrome + tag + chat('./tools/')
-    tools = chrome + tag + chat('./')
+    all_tags = ''.join(tag for _, _, tag, _, _ in shared)
+    front = chrome + all_tags + chat('./tools/')
+    tools = chrome + all_tags + chat('./')
     first, second, assets = PAGES.share_site_scripts(front, tools)
-    assert assets[PAGES.SITE_CONTROLS_FILE] == source.encode('utf-8')
-    for rendered, original, prefix in ((first, front, './'), (second, tools, '../')):
-        assert rendered.index(f'<script type="module" src="{prefix}{PAGES.SITE_CONTROLS_FILE}"></script>') > 0
-        assert original.count(tag) == 1
-    for changed in ('', tag + tag, tag.replace('skipContent', 'other', 1)):
-        with pytest.raises(ValueError, match='one identical site controls script'):
-            PAGES.share_site_scripts(front.replace(tag, changed), tools)
+    for target, source, tag, _, match in shared:
+        assert assets[target] == source.encode('utf-8')
+        for rendered, original, prefix in ((first, front, './'), (second, tools, '../')):
+            assert rendered.index(f'<script type="module" src="{prefix}{target}"></script>') > 0
+            assert original.count(tag) == 1
+        for changed in ('', tag + tag, tag.replace('<script type="module">', '<script type="module"> ', 1)):
+            with pytest.raises(ValueError, match=match):
+                PAGES.share_site_scripts(front.replace(tag, changed), tools)
 
 
 def test_every_button_this_site_writes_says_its_type():
@@ -2475,8 +2487,9 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     page = PAGES.whole_screen(SITE)
     chrome = (SITE / PAGES.CHAT_CHROME_FILE).read_text(encoding='utf-8')    # 🧺 #853: the chrome's module (💬 its chat's first) is the shared file
     assert '<script type="module" src="../assets/site-chat-chrome.js"></script>' in page
-    door = next(body for body in re.findall(r'<script type="module">(.*?)</script>', page, re.S) if body.lstrip().startswith('/* PSWB door'))
-    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool   # 🚪 bindDoor is the door module, still inline
+    door = (SITE / PAGES.SITE_DOOR_FILE).read_text(encoding='utf-8')        # 🧺 #853: door.js is now shared too
+    assert '<script type="module" src="../assets/site-door.js"></script>' in page
+    assert "bindChrome();" in chrome and "bindDoor()" in door and "fetch(" not in tool and "XMLHttpRequest" not in tool
     for label in ("📐 サイズ", "⏱ 間隔", "🔁 再生順", "👆 ポインタ", "X 横位置", "Y 縦位置", "💬 吹き出し"):
         assert label in tool
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
@@ -2779,8 +2792,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = psw_page._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module" src="') + r'(?:\./|\.\./)' + re.escape(PAGES.CHAT_CHROME_FILE + '"></script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + psw_sources.js_source('door.js') + '</script>' + f'<script type="module" src="../{PAGES.SITE_CONTROLS_FILE}"></script>' + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
-    assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
+              f'</a></li></ul></div></footer><script type="module" src="../{PAGES.SITE_DOOR_FILE}"></script>' + f'<script type="module" src="../{PAGES.SITE_CONTROLS_FILE}"></script>' + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+    assert 'addEventListener("pageshow",fill)' in psw_sources.js_source('door.js')            # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
     for directory, subdirs, files in walk(SITE):
