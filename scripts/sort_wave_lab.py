@@ -127,6 +127,82 @@ def graph_replay(manuscript, words):
             f'<script type="application/json" data-onto-trace>{receipt}</script></details>')
 
 
+SEARCH_COLORS = {"unseen": "#A0A0A0", "waiting": "#3B82F6", "current": "#B45309", "visited": "#26834A"}
+
+
+def search_replay(manuscript, words, algorithm):
+    """Place ONTO's actual BFS or DFS events in the same Markdown cards and DRAW graphs as the Dijkstra replay.
+
+    ``algorithm`` is "bfs" or "dfs". Each card shows the recorded state after one event; it does not search."""
+    import markdown
+    from scripts.cli_support import onto_graph, rich_markdown as rich
+
+    case = rich.app_data(manuscript, "pyramid-sort-wave")["graph_replay"]
+    Graph, algorithms = onto_graph()
+    graph = Graph()
+    for node in case["nodes"]:
+        graph.add(node, "Concept")
+    for row in case["edges"]:
+        graph.link(row["source"], row["relation"], row["target"])
+    trace = getattr(algorithms, "breadth_first_trace" if algorithm == "bfs" else "depth_first_trace")(graph, case["start"])
+    nodes = trace["nodes"]
+    arcs = [(e["source"], e["target"]) for e in trace["edges"]]
+    state = dict.fromkeys(nodes, "unseen")
+    parents = dict.fromkeys(nodes)
+    order = []
+    cards = []
+
+    def card(label, active=None, current=None):
+        colors = [SEARCH_COLORS["current"] if n == current else SEARCH_COLORS[state[n]] for n in nodes]
+        args = {
+            "nodes": nodes, "edges": [list(edge) for edge in arcs], "directed": True,
+            "node_colors": colors,
+            "edge_colors": ["#B45309" if edge == active else "#667784" for edge in arcs],
+            "width": 480, "height": 360, "font_size": 18,
+            "margin": {"l": 54, "r": 54, "t": 48, "b": 36},
+        }
+        visited = " → ".join(order) if order else words["search_none"]
+        predecessor = " · ".join(f"{n}: {p}" for n, p in parents.items() if p is not None)
+        cards.append(f"**{len(cards)}. {label}**\n\n" + rich.toon_fence("graph", args)
+                     + f"\n\n{words['search_order']}：{visited}"
+                     + (f"\n\n{words['graph_parent']}：{predecessor}" if predecessor else ""))
+
+    card(words["graph_initial"])
+    for event in trace["events"]:
+        kind, node, parent = event["kind"], event["node"], event["parent"]
+        active = (parent, node) if parent is not None else None
+        current = None
+        if kind == "visit":
+            state[node] = "visited"
+            order.append(node)
+            if parent is not None:
+                parents[node] = parent
+            current = node
+            label = (words["search_start"] if parent is None else words["search_visit"]).format(**event)
+        elif kind == "discover":
+            state[node] = "waiting"
+            parents[node] = parent
+            label = words["search_discover"].format(**event)
+        elif kind == "seen":
+            label = words["search_seen_bfs" if algorithm == "bfs" else "search_seen_dfs"].format(**event)
+        else:
+            raise ValueError(f"unknown ONTO trace event {kind!r}")
+        card(label, active, current)
+    if order != trace["result"]["order"]:
+        raise ValueError("displayed ONTO trace does not reconstruct the provider result")
+    plain = getattr(algorithms, "breadth_first" if algorithm == "bfs" else "depth_first")(graph, case["start"])
+    if order != [case["start"], *plain]:
+        raise ValueError("displayed ONTO trace differs from the provider's search order")
+    source = ":::cards " + words[f"{algorithm}_open"] + "\n" + "\n---\n".join(cards) + "\n:::"
+    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
+    receipt = json.dumps(trace, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    result = words["search_result"].format(order=" → ".join(order))
+    return (f'<details id="pyramid-{algorithm}-replay"><summary>{html.escape(words[f"{algorithm}_open"])}</summary>'
+            f'<p>{html.escape(words[f"{algorithm}_help"])}</p><style>{rich.notation_css(fragment, markdown)}</style>'
+            f'{fragment}<p><strong>{html.escape(result)}</strong></p>'
+            f'<script type="application/json" data-onto-trace="{algorithm}">{receipt}</script></details>')
+
+
 def pyramid_panel(ui):
     """🧰 The 🔺 card's maker (project_pages.py card_parts): its #panel of the one screen."""
     from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
@@ -175,7 +251,8 @@ def pyramid_panel(ui):
         from scripts.cli_support import rich_markdown as rich
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
         from scripts.math_replay import algorithm_replay
-        return graph_replay(manuscript, words) + algorithm_replay(words) + demo.replace(stage, controls + stage, 1)
+        return (graph_replay(manuscript, words) + search_replay(manuscript, words, "bfs")
+                + search_replay(manuscript, words, "dfs") + algorithm_replay(words) + demo.replace(stage, controls + stage, 1))
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 

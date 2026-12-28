@@ -14706,6 +14706,18 @@ words:
   graph_unknown: 未到達
   graph_parent: 先行ノード
   graph_result: "終点 {goal} の最短距離：{cost}"
+  bfs_open: 🕸️ 幅優先探索（BFS）
+  bfs_help: 始点から近い節点を先に訪れる探索です。緑の節点は訪問済み、青の節点はキューで待つ節点、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  dfs_open: 🕸️ 深さ優先探索（DFS）
+  dfs_help: 行けるところまで深く進み、行き止まりで戻る探索です。緑の節点は訪問済み、橙の節点と辺はいま調べたところです。横に送ると実際の探索を1コマずつ追えます。
+  search_start: "{node} から探索を始める"
+  search_visit: "{parent} から {node} を訪れる（深さ {depth}）"
+  search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
+  search_seen_bfs: "{parent} の隣 {node} は発見済みなので入れない"
+  search_seen_dfs: "{parent} から積んだ {node} は訪問済みなので飛ばす"
+  search_order: 訪問順
+  search_none: まだなし
+  search_result: "訪問順：{order}"
   math_open: 🧮 数学の演算手順と収束
   math_help: 記録済みの例題。横に送って途中値を確認できます。実際の演算・検算はAoiの先行結合で済ませ、ここでは描画と閲覧のみを行います。
   math_sum: 総和 Σ
