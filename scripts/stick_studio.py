@@ -95,13 +95,14 @@ def python_sources():
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "vacuum_validation.py", "sound_intensity_reference.py")}}
 
-def initial_result():
+def initial_result(state=None):
     from scripts.cli_support import rich_markdown as rich
     if str(ROOT / "vendor") not in sys.path:
         sys.path.insert(0, str(ROOT / "vendor"))
     model = rich._module("stick_layout", ROOT / "vendor/stick_layout.py")
-    source = (ROOT / "vendor/stick-experience.md").read_text(encoding="utf-8")
-    state = model.experience_state(rich.toon_block(source, "expected Aoi experience TOON")["experience"])
+    if state is None:
+        source = (ROOT / "vendor/stick-experience.md").read_text(encoding="utf-8")
+        state = rich.toon_block(source, "expected Aoi experience TOON")["experience"]
     got = model.project_experience(state)
     draw = rich._dragowing()
     got["svg"] = draw.figure_svg(draw.spatial_figure(**got["spatial"])).decode("utf-8")
@@ -118,21 +119,28 @@ def stick_panel(ui):
         return f'<option value="{e(value)}"{" selected" if value == selected else ""}>{e(label)}</option>'
     def button(key, act):
         action = act if isinstance(act,str) else json.dumps(act,separators=(",",":"))
-        return f'<button type="button" class="ui-button" id="stick-studio-{key}" data-stick-control data-stick-action="{e(action)}">{w(key)}</button>'
+        disabled = " disabled" if key == "focus" and not got["attention"]["can_turn"] else ""
+        return f'<button type="button" class="ui-button" id="stick-studio-{key}" data-stick-control data-stick-action="{e(action)}"{disabled}>{w(key)}</button>'
     def move(x=0,y=0,t=0):
         return dict(kind="move",dx_m=x,dy_m=y,turn_deg=t)
     roles = "".join(opt(a["id"],a["role"],state["selected"]) for a in state["actors"])
     steps = "".join(opt(i,f'{i+1}. {s["cue"]}',state["step"]) for i,s in enumerate(state["steps"]))
     current = next(a for a in state["actors"] if a["id"] == state["selected"])
     image = base64.b64encode(got["svg"].encode()).decode()
-    rows = "".join(f'<tr data-actor="{e(v["actor"])}" data-visible="{str(v["in_view"]).lower()}"><td>{e(v["role"])}</td>'
-                   f'<td>{v["distance_m"]:.2f} m</td><td>{v["relative_deg"]:.1f}°</td><td>{w("inside" if v["in_view"] else "outside")}</td></tr>' for v in got["view"])
+    def relative(v):
+        return w("unknown") if v["relative_deg"] is None else f'{v["relative_deg"]:.1f}°'
+    def visibility(v):
+        return w("unknown" if v["in_view"] is None else "inside" if v["in_view"] else "outside")
+    rows = "".join(f'<tr data-actor="{e(v["actor"])}" data-visible="{json.dumps(v["in_view"])}"><td>{e(v["role"])}</td>'
+                   f'<td>{v["distance_m"]:.2f} m</td><td>{relative(v)}</td><td>{visibility(v)}</td></tr>' for v in got["view"])
     sound = got["sound"]
-    speaker = next(a["role"] for a in state["actors"] if a["id"] == sound["speaker"])
+    sound_text = w(sound["status"]) if sound["status"] != "estimated" else (
+        e(next(a["role"] for a in state["actors"] if a["id"] == sound["speaker"]))
+        + f' / {sound["distance_m"]:.2f} m / {sound["level_db"]:.1f} dB')
     lock = json.loads((ROOT / "vendor.lock.json").read_text())["files"]
     entry, = [r for r in lock if r["destination"] == "vendor/stick-experience.md"]
     link = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
-    body = (f'<main class="ui-page" id="stick-studio-panel" data-step="0" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
+    body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
             f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select id="stick-studio-role" data-stick-control>{roles}</select>'
             f'<label for="stick-studio-step">{w("step")}</label><select id="stick-studio-step" data-stick-control>{steps}</select></div>'
             f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
@@ -144,7 +152,7 @@ def stick_panel(ui):
             + f'</div><p>{w("focus")}: <output id="stick-studio-focus-name">{e(got["attention"]["role"])}</output></p></section>'
             f'<section class="ui-card"><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
             f'<tbody id="stick-studio-rows">{rows}</tbody></table></div><h2>{w("sound")}</h2>'
-            f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{e(speaker)} / {sound["distance_m"]:.2f} m / {sound["level_db"]:.1f} dB</output></section>'
+            f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{sound_text}</output></section>'
             f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a> / <a href="#pixel-toy">姿勢と五感の模式図</a></p>'
             f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)

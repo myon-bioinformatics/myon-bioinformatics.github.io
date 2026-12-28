@@ -1740,3 +1740,11 @@ def test_estimate_transition_scrolls_use_same_verified_examples_and_six_source_f
     rate = record["arrhenius"]
     assert [row["ramp"] for row in rate["cases"]] == [0,.8]
     assert [row["rows"][1]["temperature_k"] for row in rate["cases"]] == [290,298]
+
+
+def test_simulation_prose_keeps_a_wide_formula_inside_its_own_box() -> None:
+    """📱 #801: on a phone (320–390 px) the 🔊 うなり formula widened .pocket-prose past the card and the page scrolled sideways."""
+    from scripts import pocket_lab
+    css = pocket_lab.CSS
+    assert ".pocket-prose{min-width:0;max-width:100%}" in css
+    assert ".pocket-prose .ui-math-scroll{max-width:100%}" in css

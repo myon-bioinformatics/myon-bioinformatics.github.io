@@ -40,6 +40,8 @@ CSS = """
 .pocket-params input[type=number]{width:100%;min-width:0;min-height:40px;box-sizing:border-box}
 .pocket-params input[type=range]{grid-column:1/-1;width:100%;min-width:0;min-height:32px;margin:0}
 .pocket-prose>*{margin:0 0 8px}
+.pocket-prose{min-width:0;max-width:100%}   /* 📱 #801: a wide formula scrolls inside its own box instead of widening the page on a phone */
+.pocket-prose .ui-math-scroll{max-width:100%}
 .pocket-note{font-weight:bold}
 .pocket-view{width:100%;height:clamp(320px,56vh,440px);min-width:0;overflow:hidden}
 .pocket-observation .ui-shelf-row{margin:0;padding-inline:0}
