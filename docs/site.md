@@ -4763,7 +4763,8 @@ frames:
           - kind: text
             text: 棒人間の構成プレビュー
             look: muted
-          - kind: segments
+          - kind: tabs
+            look: segments
             items[3]: 発光,カラー,白黒
             selected: 1
           - kind: select
@@ -4846,7 +4847,8 @@ ui-mock:
       face_colors:
         head: "#93c5fd"
         hat: "#065f46"
-    - kind: segments
+    - kind: tabs
+      look: segments
       items[2]: 発光,カラー
       selected: 2
 ```
@@ -5068,7 +5070,7 @@ ui-mock:
       tone: danger
 ```
 ---
-選ぶ部品の `selected` を省いた形です。`radio` はどれも選ばれず、`menu` は1番目が見出しに出るだけで ✓ が付かず、`pagination` と `segments` は1番目が選ばれます。`select` は `text` を省くとプルダウンだけになり、`items` の数だけ並びます（3つまで）。
+選ぶ部品の `selected` を省いた形です。`radio` はどれも選ばれず、`menu` は1番目が見出しに出るだけで ✓ が付かず、`pagination` と `tabs`（`look: segments`）は1番目が選ばれます。`select` は `text` を省くとプルダウンだけになり、`items` の数だけ並びます（3つまで）。
 
 ```toon
 ui-mock:
@@ -5082,7 +5084,8 @@ ui-mock:
       items[2]: 置き配,手渡し
     - kind: select
       items[3]: 2026年,12月,28日
-    - kind: segments
+    - kind: tabs
+      look: segments
       items[2]: 通常,お急ぎ
     - kind: pagination
       count: 3
@@ -10119,7 +10122,7 @@ blocks[1]:
 
 | 絵（`ui-mock`） | 本物（`blocks` の `type`） | 押すと・書くと |
 | --- | --- | --- |
-| `tabs`・`segments`・`select` | `tabs`（つながった見た目は `look: segments`、プルダウンは `look: select`） | 中身が入れ替わる。タブが多いと1行のまま横に送る |
+| `tabs`・`select` | `tabs`（絵の `look: segments` はそのまま書ける。プルダウンは `look: select`） | 中身が入れ替わる。タブが多いと1行のまま横に送る |
 | `toggle` | `switch` | オンの間は `blocks`、オフの間は `off` が出る |
 | `radio` | `filter`（1つだけ選ぶなら `one: true`） | 札を押すと、下の一覧がその `tags` の行だけになり、件数も変わる |
 | `accordion` | `accordion` | 開閉する。`one: true` なら開くのは1つだけ |
@@ -11232,7 +11235,7 @@ slides[1]:
 | `checklist` | `items`（1〜6。1件は `text`、省ける `checked`） | |
 | `lines` | `count`（1〜6） | |
 | `image` | | `text`、`broken`、`art`（🖼 の代わりの 1〜4 文字）、`lines`（折れ線 1〜16 本。1本は x,y を 2〜16 点）、`dots`（円 1〜8 個。x,y,半径）、`faces`（頭 1〜8 個。x,y,半径。丸顔が描かれる）、`face_wear`（顔が身につけるもの 1〜4 個。`faces` と一緒に: `glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`tear`・`sweat`・`mask`・`heart`・`monocle`・`bowtie`・`headphones`・`beret`・`hat`・`cap`・`crown`・`ribbon`。表情は `look-happy`・`eyes-wide`・`eyes-oval`・`mouth-frown`・`cheeks-none` のように同じ並びに書く）、`face_colors`（丸顔の部品 `head`・`cheeks`・`eyes`・`mouth` と、身につけたものごとの `#RRGGBB`。1〜8 個、`faces` と一緒に）。`art`・線画・`broken` はどれか1つ、`labels`（線画に書く文字 1〜16 個。`x`・`y`・`text`） |
-| `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目） |
+| `tabs` | `items`（2〜5） | `selected`（何番目か。省くと1番目）、`look`（`segments` でつながった切り替えの見た目） |
 | `radio` | `items`（2〜5） | `selected`（省くとどれも選ばれていない） |
 | `breadcrumb` | `items`（2〜5。最後が今のページ） | |
 | `stepper` | `items`（2〜5） | `selected`（今の手順。それより前は ✓） |
@@ -11249,7 +11252,6 @@ slides[1]:
 | `nav` | `items`（2〜5。1件は `label` または `icon`、両方も可） | `selected` |
 | `accordion` | `items`（1〜5。1件は `text`、省ける `open`） | |
 | `divider` | | `text` |
-| `segments` | `items`（2〜4） | `selected`（省くと1番目） |
 | `select` | `items`（1〜3。1つが1個のプルダウン） | `text`（前に置くラベル） |
 | `gallery` | `items`（1〜8。1件は `title`、省ける `note`・`art`・`tone`） | `columns`（1〜4）、`thumb`（`image`・`handheld`） |
 | `card` | | `title`（中身を持たないカードでは必ず書く）、`text`、`note`、`action`、`tone`。または `parts`（1〜6 個の部品。`columns` は入れられる）と `close`（`true` でバーの右に ✕ を描く。会話の中のカード） |
