@@ -19548,7 +19548,6 @@ words:
     unknown: わからない
   _聞こえる:
     sound: 音のつよさ（練習用の値）
-    source: 声を出した人
     no_source: 音のないあいず
     self: じぶんの声
     too_near: ちかすぎてはかれない
@@ -23163,28 +23162,22 @@ words:
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ 最短経路（Dijkstra）
-  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印です。↔️ 横に送ると1コマずつ追えます。
+  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印、— は未到達です。↔️ 横に送ると1コマずつ追えます。
   graph_initial: 初期状態
   graph_settle: "{node} を確定（距離 {cost}）"
   graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
   graph_relax_yes: "{source} → {target} の距離を {candidate} に更新"
   graph_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
-  graph_unknown: 未到達
-  graph_parent: 先行ノード
+  graph_parent: "先行ノード：{predecessor}"
   graph_result: "終点 {goal} の最短距離：{cost}"
+  graph_unreachable: "終点 {goal} に到達できません"
   astar_open: 🕸️ A* 探索
   astar_help: "g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。"
-  astar_initial: 初期状態
   astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
   astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
-  astar_relax_yes: "{source} → {target} の距離を {candidate} に更新"
-  astar_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
-  astar_parent: "先行ノード：{predecessor}"
   astar_result: "最短経路：{path} · 距離 {cost}"
-  astar_unreachable: "終点 {goal} に到達できません"
   forest_open: 🕸️ 全域森（Kruskal）
   forest_help: "重みの合計が最小の全域森を作ります。無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。"
-  forest_initial: 初期状態
   forest_accept: "{source} — {target}（重み {weight}）を採用"
   forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
   forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
@@ -23198,8 +23191,7 @@ words:
   search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
   search_seen_bfs: "{parent} の隣 {node} は発見済みなので入れない"
   search_seen_dfs: "{parent} から積んだ {node} は訪問済みなので飛ばす"
-  search_order: 訪問順
-  search_none: まだなし
+  search_none: 訪問順：まだなし
   search_result: "訪問順：{order}"
   math_open: 🧮 数学
   math_help: 演算の手順と収束を見る、計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
@@ -23229,23 +23221,38 @@ words:
   math_after: 試行後の状態
   math_physical_link: 🪄 同じ記録の物理量を見る
 en:
+  graph_open: 🕸️ Shortest path (Dijkstra)
+  graph_help: The number on an arrow is the cost of that road. Green is settled, orange is the current arrow, and — is unreached. Swipe to follow each step.
+  graph_initial: Initial state
+  graph_settle: "Settle {node} (distance {cost})"
+  graph_stale: "Discard stale entry for {node} ({cost})"
+  graph_relax_yes: "Update distance {source} → {target} to {candidate}"
+  graph_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  graph_parent: "Predecessors: {predecessor}"
+  graph_result: "Shortest distance to {goal}: {cost}"
+  graph_unreachable: "Goal {goal} is unreachable"
   astar_open: 🕸️ A* search
   astar_help: "g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps."
-  astar_initial: Initial state
   astar_settle: "Settle {node} (g={cost}, g+h={priority})"
   astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
-  astar_relax_yes: "Update distance {source} → {target} to {candidate}"
-  astar_relax_no: "No improvement {source} → {target} (candidate {candidate})"
-  astar_parent: "Predecessors: {predecessor}"
   astar_result: "Shortest path: {path} · distance {cost}"
-  astar_unreachable: "Goal {goal} is unreachable"
   forest_open: 🕸️ Minimum spanning forest (Kruskal)
   forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision."
-  forest_initial: Initial state
   forest_accept: "Accept {source} — {target} (weight {weight})"
   forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
   forest_state: "Accepted weight: {weight} · components {components}"
   forest_result: "Minimum spanning forest weight: {weight} · components {components}"
+  bfs_open: 🕸️ Breadth-first search (BFS)
+  bfs_help: Visit the vertices nearest to the start first. Green is visited, blue is waiting in the queue, and orange is the current one. Swipe to follow each step.
+  dfs_open: 🕸️ Depth-first search (DFS)
+  dfs_help: Go as far as possible and turn back at a dead end. Green is visited and orange is the current one. Swipe to follow each step.
+  search_start: "Start the search from {node}"
+  search_visit: "Visit {node} from {parent} (depth {depth})"
+  search_discover: "Find {node} next to {parent} and add it to the queue (depth {depth})"
+  search_seen_bfs: "{node} next to {parent} is already found: not added"
+  search_seen_dfs: "{node} stacked from {parent} is already visited: skipped"
+  search_none: "Visited: none yet"
+  search_result: "Visited: {order}"
 graph_replay:
   start: S
   goal: G
@@ -23519,7 +23526,6 @@ words:
   outside: 視野外
   unknown: 未算出
   sound: 音の強さレベル（模式値）
-  source: 発声元
   no_source: 視覚の合図（音源なし）
   self: 自分の声（未算出）
   too_near: 近すぎるため未算出

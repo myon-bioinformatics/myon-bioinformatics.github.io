@@ -1,26 +1,12 @@
 """Rotation workshop: project the Aoi verified record using PSWB and DRAW."""
-import hashlib
 import html
-import json
-from pathlib import Path
 
 from scripts.sort_wave_lab import _in_english, _own_words, _panel
-
-ROOT = Path(__file__).resolve().parents[1]
-RECORD = "vendor/rotor-replay.md"
 
 
 def read_record():
     from scripts.cli_support import rich_markdown as rich
-    lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
-    rows = [row for row in lock if row["destination"] == RECORD]
-    raw = (ROOT / RECORD).read_bytes()
-    if len(rows) != 1 or rows[0]["repository"] != "myon-bioinformatics/Aoi" or rows[0]["source"] != "research/rotor_replay.md" or hashlib.sha256(raw).hexdigest() != rows[0]["sha256"]:
-        raise ValueError("rotation TOON does not match locked Aoi record")
-    record = rich.toon_block(raw.decode("utf-8"), "expected one verified rotor record")
-    if record.get("schema") != "aoi-rotor-replay/1":
-        raise ValueError("wrong rotor schema")
-    return record
+    return rich.locked_record("vendor/rotor-replay.md", "aoi-rotor-replay/1")[0]
 
 
 def comparisons(record, words):
