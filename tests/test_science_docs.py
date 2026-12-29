@@ -1818,3 +1818,9 @@ def test_contextual_unit_formulas_use_the_provider_for_values_roles_and_graph():
     rendered, terminal = rich.render_fragment(fence, build_time={}), rich.render_terminal(fence, color=False, width=160)
     for label in ("入力変数", "固定定数", "計算結果", "識別名", "ΔT", "specific_heat", "41840"):
         assert label in rendered and label in terminal
+    handbook = (ROOT / "docs/site.md").read_text(encoding="utf-8")
+    symbol_row, = [line for line in handbook.splitlines() if line.startswith("| └ `symbols` の1行 |")]
+    result_row, = [line for line in handbook.splitlines() if line.startswith("| └ `results` の1行 |")]
+    # The handbook covers the current canonical calculator's row fields, not a second schema.
+    assert all(f"`{key}`" in symbol_row for key in calc._SYMBOL_KEYS)
+    assert all(f"`{key}`" in result_row for key in calc._ROW_KEYS)

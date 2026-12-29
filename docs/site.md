@@ -11672,8 +11672,8 @@ panel:
 | `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
 | `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで）、`graph`（`true` で、量のつながりの図を表の下に描く。既定 `false`） |
-| └ `symbols` の1行 | `symbol`・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし） |
-| └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う名前）、`label`、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
+| └ `symbols` の1行 | `symbol`（式の記号。例：η・ΔT）・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし）、`id`（計算内で一意な英小文字 snake_case、128字まで）、`role`（`variable` 入力変数・`constant` モデル内の固定定数）、`minimum`・`maximum`（その単位での数値の包含範囲）。新しい4項目のいずれかを使う場合は、全行の `id`・`label` と入力行の `role` が必須 |
+| └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う記号）、`label`、`id`（識別名を用いる計算では `label` とともに必須。区分は結果から導出）、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
 | `song` | `key`（`C`・`D♭`・`Am` など）・`bpm`（30〜300。1分あたりの4分音符の数）と、`notes`・`parts`・`tracks` のどれか1つ | `title`、`chords`（`yes` で `degree` を和音として読み、その音を1つずつ鳴らす。`tracks` では各トラックに書く）、`voice`（工房で鳴らす音色。既定 `piano`、ドラムなら `drums`）、`order`（`parts` の名前を鳴らす順に並べる。`( … )*2` で繰り返し。省くと書いた順）、`lyrics` |
 | └ `notes` の1行 | `degree`（`I`〜`VII`、前に `♭`、和音なら `vi`・`I7` など。`null` は休符）・`octave`（-1〜9。`I` の高さの番号で、中央のドが `C4`）・`note_value`（1・2・4・8・16） | `dots`（付点の数。1・2）、`on`（和音の低音の度数） |
 | └ ドラムの `notes` の1行 | `sound`（`kick`・`snare`・`closed_hat`・`open_hat`・`low_tom`・`mid_tom`・`high_tom`・`crash`・`cowbell`。`null` は休符）・`note_value` | `dots` |
