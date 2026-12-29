@@ -1,6 +1,6 @@
 """📐 単位付き算出工房: Aoi's unitcalc, run in the page (Pyodide), on the one 🧰 Tools screen.
 
-The arithmetic, the unit table and the reading of names such as ``length_m`` are Aoi's ``unitcalc.answer`` (vendored at
+The arithmetic, the unit table and the reading of names such as ``length_meters`` are Aoi's ``unitcalc.answer`` (vendored at
 ``vendor/unitcalc.py``, pinned by vendor.lock.json); the list of units that SciSeqInfSuites, FluidFullSpeedSimulation and Aoi
 use is Aoi's record ``vendor/units-in-use.toon``. This site only places a pocket calculator around them -- the input and its keys,
 the preview, the value kept inside, and that list: its words, keys and examples are the manuscript's (``docs/site.md#unit-studio``).
@@ -61,6 +61,18 @@ const draw = (got, focus) => {
     pick.dataset.unitStudioRun = "";
     return pick;
   }));
+  tries.dataset.expanded = "false";
+  if ((got.try ?? []).length > 1) {
+    const more = make("button", {type: "button", className: "ui-button", textContent: "他の候補"});
+    more.dataset.unitMore = "";
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () => {
+      const open = tries.dataset.expanded !== "true";
+      tries.dataset.expanded = String(open); more.setAttribute("aria-expanded", String(open));
+      more.textContent = open ? "候補を閉じる" : "他の候補";
+    });
+    tries.append(more);
+  }
   shown.dataset.ok = String(got.ok);
   if (focus !== undefined) shown.children[focus]?.focus();
 };
@@ -107,7 +119,31 @@ $("digits").addEventListener("change", () => {
 });
 document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "steps") answer(); });
 input.addEventListener("input", typed);
-input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { clearTimeout(timer); answer(); } });
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) { clearTimeout(timer); answer(); }
+  if (event.key === "Tab" && !event.shiftKey && !event.isComposing && home.dataset.uiDesign === "standard") {
+    const first = tries.querySelector("[data-unit-studio-fill]");
+    if (first) {event.preventDefault(); first.focus();}
+  }
+});
+// Both modes use the same input and calculator; neither handwriting module is
+// fetched by a PC-only visitor. The recognizer is loaded only when requested.
+let handBinding;
+const mountHandwriting = () => {
+  if (home.dataset.uiDesign !== "reading" || handBinding) return;
+  const hand = home.querySelector("[data-unit-handwriting]");
+  handBinding = import("./vendor/pswb/js/handwriting.js").then(({bindHandwriting}) => {
+    bindHandwriting(hand, input, async ({ink, w, h, box}) => {
+      const {readLatin} = await import("./vendor/kana-power-number.mjs");
+      return readLatin(ink, w, h, box, "number");
+    }, {validate: text => /^-?\d+(?:\.\d+)?$/.test(text)});
+  }).catch(() => {
+    hand.querySelector("[data-hand-status]").textContent = "手書き入力を準備できませんでした。キーボードで入力できます。";
+    handBinding = undefined;
+  });
+};
+new MutationObserver(mountHandwriting).observe(home, {attributes: true, attributeFilter: ["data-ui-design"]});
+mountHandwriting();
 $("wolfram").addEventListener("click", () => {           // 🐺 copied inside the press; the link itself opens the site
   const text = input.value.trim();
   if (text) copyText(last?.expr === text ? last.ask : text).then(
@@ -176,7 +212,17 @@ home.addEventListener("click", event => {
 });
 """
 # 📐 ⚙️ 画面デザイン (docs/site.md#unit-studio design): only the gap and the answer's size change; the input, answer and list stay.
-CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0}"
+CSS = ("[data-unit-handwriting]{display:none}"
+       "[data-ui-design=reading] [data-unit-handwriting]{display:block;border:1px solid #8884;border-radius:8px;padding:8px;margin-block:8px}"
+       "[data-unit-handwriting] canvas{display:block;width:min(100%,320px);height:auto;touch-action:none;background:white;border:1px solid #8888;border-radius:8px}"
+       "#unit-hand-target{display:flex;flex-wrap:wrap;gap:4px;min-width:0}#unit-hand-target button{min-width:44px;min-height:44px}"
+       "#unit-hand-target button[aria-pressed=true]{outline:2px solid var(--ui-accent)}"
+       "[data-ui-design=reading] .unit-studio-pad{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}"
+       "[data-ui-design=reading] .unit-studio-pad .ui-button{min-width:0;min-height:48px}"
+       "[data-ui-design=reading] [data-unit-studio-workspace]>#unit-studio-keys{grid-template-columns:minmax(0,1fr)}"
+       "[data-unit-more]{display:none}[data-ui-design=reading] [data-unit-more]{display:inline-flex}"
+       "[data-ui-design=reading] #unit-studio-tries[data-expanded=false] [data-unit-studio-fill]:nth-child(n+2){display:none}"
+       "#unit-studio-expr{flex:1 1 16rem;min-width:0}"
        "[data-unit-studio-workspace],[data-unit-studio-workspace]>[data-ui-design-region]{display:grid;gap:var(--ui-unit-gap,8px);min-width:0}"
        # 📱 the wide unit list scrolls inside its box, never the page: a <details> lays its body out in ::details-content where the
        #    browser has it, and as direct children where it does not (two rules: an unknown pseudo-element drops its whole rule)
@@ -295,7 +341,7 @@ def unit_panel(ui) -> dict[str, str]:
     wolfram = rich._module("makimono_wolfram", ROOT / "vendor/wolfram.py")   # 🐺 how to call it is MAKIMONO's; the questions are the manuscript's
     layout = rich.app_layout(text, "unit-studio", "workspace")
     design = rich.app_design(ui, text, "unit-studio", layout["workspace"], movable=(),
-                                variables=("--ui-unit-gap", "--ui-unit-answer-size"))
+                                variables=("--ui-unit-gap", "--ui-unit-answer-size"), label="入力モード")
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
     labels = [source["label"] for source in record["sources"]]
@@ -333,6 +379,15 @@ def unit_panel(ui) -> dict[str, str]:
             f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'
+            '<section data-unit-handwriting aria-label="手書き数字入力"><h2>✍️ 手書き数字を認識</h2>'
+            '<p>置き換える文字を選んでから数字を書く。候補は確定するまで式に入りません。</p>'
+            '<div id="unit-hand-target" data-hand-target></div><button type="button" class="ui-button" data-hand-all>式全体を選択</button>'
+            '<p data-hand-selection role="status"></p>'
+            '<canvas width="320" height="128" data-hand-pad aria-label="手書き数字"></canvas>'
+            '<div class="ui-studio-row"><button type="button" class="ui-button" data-hand-clear>書き直す</button>'
+            '<button type="button" class="ui-button" data-hand-read>認識</button>'
+            '<label>認識した文字 <input type="text" class="ui-input" data-hand-draft inputmode="decimal" autocomplete="off" placeholder="例: 12.5"></label>'
+            '<button type="button" class="ui-button" data-hand-confirm disabled>確定</button></div><p data-hand-status role="status"></p></section>'
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<label for="unit-studio-digits" title="{said["digits_note"]}">{said["digits"]} '
             f'<select class="ui-input" id="unit-studio-digits">{digit_options}</select></label>'

@@ -153,7 +153,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: d9f5da4a8d223c49754cf10dabc29712629c0d54 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
+          ref: 956484ff5372b116b131a1e44199db534890ecc5 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
@@ -230,7 +230,7 @@ jobs:
         run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/
 
       - name: Build Composition Studio and deliver molecule, flow and 🔊 voice modules
-        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly kome-tts mame-tts voice
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly kome-tts mame-tts kana-power-number voice
       # 📦 Reuse this staged build for the per-browser clipboard jobs.
       - name: Upload the staged site for the clipboard regression
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

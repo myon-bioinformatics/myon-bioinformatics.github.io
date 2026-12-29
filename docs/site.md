@@ -20365,8 +20365,8 @@ hints[4]{target,title,text}:
 app: unit-studio
 layout[4]: answer,keys,formulas,units
 design[2]{id,label,labels,unit-gap,unit-answer-size}:
-  standard,標準（アイコン・コンパクト）,iconic,8px,16px
-  reading,読みやすさ優先（大きな答え・広めの間隔）,words,16px,24px
+  standard,💻 PCモード（式・候補一覧）,iconic,8px,16px
+  reading,📱 スマホモード（手書き・訂正）,words,12px,24px
 words:
   expression: 式か名前
   placeholder: 単位つきの式・等式を入力

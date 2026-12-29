@@ -1031,9 +1031,9 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     for kind in ("help", "hint"):
         expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_visible()
     expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)
-    if tool in {"unit-studio", "simulation", "pyramid-sort-wave"}:      # ⚙️ the same 画面デザイン row as the other tools (#808)
+    if tool in {"unit-studio", "simulation", "pyramid-sort-wave"}:      # ⚙️ input mode for the calculator; display design for the other tools
         expect(page.locator(f'.ui-chrome [data-menu="settings"] [data-chrome-choice="{tool}-design"]')).to_have_attribute(
-            "aria-label", "画面デザイン")
+            "aria-label", "入力モード" if tool == "unit-studio" else "画面デザイン")
     view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if page.locator(f"#{tool} iframe.ui-view-frame").count() else page
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
