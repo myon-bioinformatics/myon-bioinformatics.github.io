@@ -105,3 +105,68 @@ def test_tools_restore_label_is_japanese_and_duplicate_once_is_shared():
     assert 'aria-label="Close" title="Close" data-t="close" aria-description="Chat"' in front
     assert 'aria-label="About" aria-description="open"' in front
     assert 'parsed.head.childNodes' in tools
+
+
+def test_door_and_example_labels_identify_destinations_and_targets(tmp_path):
+    from collections import Counter
+    from html.parser import HTMLParser
+    from scripts import project_pages
+    from scripts.cli_support import rich_markdown
+
+    class Labels(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.copy_names = []
+            self.options = []
+            self.in_door = False
+            self.option = None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == 'button' and 'data-example-copy' in attrs:
+                self.copy_names.append(attrs['aria-label'])
+                assert attrs['title'] == '写す'
+            if tag == 'select' and attrs.get('id') == 'door-select':
+                self.in_door = True
+            if self.in_door and tag == 'option':
+                self.option = [attrs['value'], '']
+
+        def handle_data(self, text):
+            if self.option is not None:
+                self.option[1] += text
+
+        def handle_endtag(self, tag):
+            if tag == 'option' and self.option is not None:
+                self.options.append(self.option)
+                self.option = None
+            if tag == 'select':
+                self.in_door = False
+
+    site = project_pages.stage_once(tmp_path)
+    door = Labels()
+    door.feed((site / 'tools/index.html').read_text())
+    by_href = dict(door.options)
+    for name in ('Aoi', 'QueRyu', 'BlueProbe', 'ONTO', 'TaxOntOy', 'Ironmate'):
+        assert by_href[f'https://myon-bioinformatics.github.io/{name}/'].endswith(f'{name} · Pages')
+        assert by_href[f'https://github.com/myon-bioinformatics/{name}'].endswith(f'{name} · GitHub')
+    assert all(n == 1 for n in Counter(label for _, label in door.options).values())
+
+    # Include controls from lazily fetched markup, not just the initial shell.
+    examples = Labels()
+    for path in sorted((site / 'tools/views').glob('examples*.html')):
+        examples.feed(path.read_text())
+    assert len(examples.copy_names) >= 100
+    assert len(set(examples.copy_names)) == len(examples.copy_names)
+    assert all(name.startswith('写す：') and ('（各工房 ' in name or '（文書見本 ' in name)
+               for name in examples.copy_names)
+    assert any('単位付き算出' in name for name in examples.copy_names)
+
+    # Escaped code remains intact and does not become markup in the name.
+    rendered = rich_markdown.example_buttons(
+        '<h2>例 &amp; 条件</h2><pre><code>&lt;a &quot;x&quot;&gt;</code></pre>'
+        '<pre><code>&lt;a &quot;x&quot;&gt;</code></pre>', [], {})
+    sample = Labels()
+    sample.feed(rendered)
+    assert len(sample.copy_names) == 2 and len(set(sample.copy_names)) == 2
+    assert all('例 & 条件' in n and '<a "x">' in n for n in sample.copy_names)
+    assert rendered.count('&lt;a &quot;x&quot;&gt;</code>') == 2
