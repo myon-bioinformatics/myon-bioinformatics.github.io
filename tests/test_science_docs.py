@@ -1050,7 +1050,7 @@ def test_chat_and_motion_manuals_use_real_parts_and_real_targets():
 
     controls = set(re.findall(r'\bid="([^"]+)"', motion_lab.motion_document(ui)))
     for tool, steps, rows, links in (("chat", ["機能・オプション", "例を選ぶ", "入力欄へ", "送る"], 8, 0),
-                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 16, 9)):
+                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 15, 8)):
         _body, (manual, _hint) = rich_markdown.help_parts(ui, rich_markdown.read(f"docs/site.md#{tool}"), tool)
         sheet = manual["html"]
         stepper = re.search(r'<ol class="ui-stepper".*?</ol>', sheet, re.S)[0]

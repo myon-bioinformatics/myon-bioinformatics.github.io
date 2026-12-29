@@ -20762,10 +20762,6 @@ words:
   open_plan_io: 計画（TOON・JSON）または Archify の図（JSON）を読み込む
   ready: 📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
   stage: プレビュー
-  layers: 🔍 中間データ
-  layer_done: 📄 仕上がり（プレビュー）
-  layer_plan: 🧱 計画 JSON
-  layer_tracks: 🎚 トラック要約
   track_look: 🎨 見た目
   add_tracks: ➕ トラック
   add_display: ＋ 表示
@@ -20815,13 +20811,12 @@ blocks[3]:
     label: 原稿からタイムラインへ
     steps[4]: 📝 原稿,🎨 コマにする,▶ プレビュー,💾 必要な形式だけ書き出す
   - type: list
-    items[10]{icon,text,note,href}:
+    items[9]{icon,text,note,href}:
       📝,原稿 → 🎨,--- ごとに1場面。見出し・図・画面モック・コマが、🗣️ 読み上げ・🎞 映像・🎞 GIF にそろって入る,"#motion-script"
       🗣️,読み上げ,1行＝1フレーズ。|1200 で長さ（ms）を指定。なければ文字数から決まる。声のほうが長い行は、声が終わるまで映像・注釈ごと延びる,"#video-speech"
       💿,効果音,メニューの 📂 で追加し、開始秒を指定,"#video-sfx-list"
       🎞,GIF・画像,メニューの 📂 で追加した順に並ぶ。コマごとに表示時間（ms）を指定,"#video-hold-ms"
       ▶,再生・■ 停止,タイムラインを動かす,"#video-transport"
-      🔍,中間データ,計画 JSON などを表示,"#video-layer"
       🎞,GIF にする,📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存,"#gif-make"
       💾,WebM,字幕・注釈・読み上げ音声・効果音ごと書き出す。効果音だけなら映像のない WebM になる,""
       ➕,トラック,画面の文字・読み上げ・注釈を別々に足す。長さの書き方は 🗣️ と同じ,"#video-add-display"
@@ -23707,8 +23702,6 @@ design[2]{id,label,labels,search-gap,search-cards}:
   standard,標準（アイコン）,iconic,12px,16px
   compact,コンパクト（文字ラベル）,words,8px,12px
 words:
-  ask_check: 🧪 端末メモリの参考検査
-  ask_check_note: この端末でメモリの量が分かるかと、それに合わせた計画（仮のモデル名）を確かめます。2048トークンは参考値で、実際の /ask の経路ではありません。実際のチャットでの軽量モデルの選択・推論と、実iPhoneでの動作は未検証です。モデルは読み込まず、端末を特定できる情報は表示も送信もしません。
   paste: 📎 ファイルを選ぶ・落とす
   text: テキスト
   placeholder: 質問または判断したい文章

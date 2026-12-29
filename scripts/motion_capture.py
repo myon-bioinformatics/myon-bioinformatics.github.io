@@ -41,18 +41,18 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         for index, (_, start) in enumerate(effects):
             page.locator("#video-sfx-list li").nth(index).locator('input[type=number]').fill(str(start))
 
-    # The inspector is the workshop's canonical projection, not a second timeline.
-    page.locator("#video-layer").select_option("plan")
-    inspector = page.locator("#video-layer-view")
+    # The drawn timeline is the plan as written until a voice is made.
+    timeline = page.locator("#video-timeline [data-ui-media-timeline]")
     page.wait_for_function(
         """([visuals,sfx]) => {
-          try {
-            const p=JSON.parse(document.querySelector('#video-layer-view').textContent);
-            return p.visuals.length === visuals && p.sfx.length === sfx;
-          } catch { return false; }
+          const clips = track => document.querySelectorAll(`#video-timeline [data-track="${track}"] [data-clip]`).length;
+          return document.querySelector('#video-timeline [data-ui-media-timeline]')
+            && clips('gif') === visuals && clips('sfx') === sfx;
         }""", arg=[len(visuals), len(effects)], timeout=timeout_ms,
     )
-    projection = json.loads(inspector.text_content())
+    projection = {"duration_us": int(timeline.get_attribute("data-duration-us")),
+                  "sfx": timeline.locator('[data-track="sfx"] [data-clip]').evaluate_all(
+                      "clips => clips.map(clip => ({start_us: Number(clip.dataset.startUs)}))")}
     if not 0 < projection["duration_us"] <= (timeout_ms - 2000) * 1000:
         raise ValueError("Timeline is empty or too long for the requested timeout")
     if any(row["start_us"] != round(start * 1_000_000)
@@ -78,7 +78,7 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         with output.open("xb") as dest:
             shutil.copyfileobj(src, dest)
     # A line lasts until its voice ends, so the exported timeline can be longer than the written plan.
-    projection["duration_us"] = int(page.locator("#video-timeline [data-ui-media-timeline]").get_attribute("data-duration-us"))
+    projection["duration_us"] = int(timeline.get_attribute("data-duration-us"))
     return projection
 
 
