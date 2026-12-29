@@ -1111,6 +1111,7 @@ const guarded = task => task().catch(error => {
   say(message);
   if (!viewer) { view.dataset.state = "unavailable"; view.textContent = message; view.setAttribute("aria-label", message); }
 });
+$("open")?.addEventListener("click", () => $("file")?.click());
 $("file").addEventListener("change", () => guarded(async () => {
   const file = $("file").files[0];
   if (!file) return;
@@ -1292,6 +1293,7 @@ def molecule_panel(ui) -> dict[str, str]:
     words['default_id'] = html.escape(str(library[0]['case']), quote=True)
     body = ('<main id="molecule-panel" class="ui-page"{design_root}><h1>{title}</h1>{picker}{design_chooser}<div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
+            '<button type="button" class="ui-button" id="molecule-open">{open}</button>'
             '<input type="text" class="ui-input" id="molecule-id" value="{default_id}" maxlength="4" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
                         '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
             '<select class="ui-input" id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show

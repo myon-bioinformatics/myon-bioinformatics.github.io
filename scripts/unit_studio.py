@@ -131,6 +131,7 @@ CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0}"
        "[data-unit-studio-workspace]>[data-ui-design-region]>*{min-width:0}[data-unit-studio-workspace]>details::details-content{min-width:0}"
        ".unit-studio-display{padding:8px 16px;border:1px solid #8884;border-radius:8px;min-height:96px;min-width:0}"
        "#unit-studio-shown{display:block;font-size:calc(var(--ui-unit-answer-size,16px) * 1.5);overflow-wrap:anywhere;min-height:1.5em}"
+       "#unit-studio-shown:empty::before{content:attr(data-placeholder);color:var(--ui-muted);font-size:var(--ui-unit-answer-size,16px)}"
        "#unit-studio-shown select{font:inherit;color:inherit;background:transparent;border:1px solid #8884;border-radius:8px;padding:0 4px;min-height:40px}"
        "#unit-studio-shown select option{color:CanvasText;background:Canvas}"
        "#unit-studio-out{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-size:var(--ui-unit-answer-size,16px)}"
@@ -213,12 +214,12 @@ def unit_panel(ui) -> dict[str, str]:
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
             + picker + design["chooser"] + f'<div class="ui-studio-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
-            f'<button type="button" class="ui-button" id="unit-studio-run" aria-label="{said["run"]}">▶</button>'
+            f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
-            f'<div class="unit-studio-display" role="group" aria-label="{said["answer"]}" translate="no"><output id="unit-studio-shown" for="unit-studio-expr"></output>'
+            f'<div class="unit-studio-display" role="group" aria-label="{said["answer"]}" translate="no"><output id="unit-studio-shown" for="unit-studio-expr" data-placeholder="{said["answer_empty"]}"></output>'
             f'<pre id="unit-studio-out"></pre></div><div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div></div>'
             f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div><div class="unit-studio-drawers">{drawers}'
             f'<div class="unit-studio-row" id="unit-studio-asked" role="group" aria-label="{said["asked"]}"><span title="{said["asked"]}">🐺</span>{asked}</div></div></div>'
