@@ -2675,6 +2675,15 @@ def test_the_honesty_page_says_what_this_build_measured():
     honesty_json = json.loads((ROOT / 'api/honesty.json').read_text(encoding='utf-8'))
     assert honesty_json['owner'] == 'myon-bioinformatics' and honesty_json['totals']['openIssues'] >= 0
     assert 'wllama' in SITE_READ('docs/site.md#honesty') and 'vendor.lock.json' in SITE_READ('docs/site.md#honesty')
+    rows = honesty_json["repos"]
+    seen_ci = sum(row["ci"]["observed"] is True for row in rows)
+    assert f'CI を取得できたのは {seen_ci} / {len(rows)} 件' in panel
+    assert honesty_json["generatedAt"] in panel and '観測原本' in panel
+    assert '対象外・取得不能・未観測を正常やゼロ件とはみなしません' in panel
+    assert '自己計測の報告を挿入する前の公開ファイル' in panel
+    assert '📦 移管中' not in panel and '✅ 移管完了' in panel
+    for label in ('markdown#271', 'Err-o-RoadRunner#262', 'Ironmate#451', 'MAKIMONO#400', 'CaChereCyCle#94'):
+        assert f'<span>{label}</span>' in panel
     honesty = PAGES.load_module('honesty', 'scripts/honesty.py')
     score = re.search(r'🔎 点検 (\d+)/(\d+)</h2>', panel)
     pages = sorted(path.relative_to(SITE).as_posix() for path in SITE.rglob('*.html')
@@ -7791,6 +7800,13 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             page.goto(origin + "/tools/#honesty")
             table = page.locator("#honesty-centrality")
             sync_api.expect(table).to_be_visible()
+            debt = page.locator("#honesty .ui-filter").last
+            assert debt.locator('li[data-ui-tags]').count() == 11
+            done = debt.get_by_label('✅ 移管完了')
+            done.check()
+            sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(5)
+            done.uncheck()
+            sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(11)
             assert table.locator("a").count() == 0  # report-generated links never affect the measured graph
             assert table.locator("tbody tr").count() == len(PAGES._front_module().portal_tools()) + 2
             region = table.locator("xpath=ancestor::*[@data-ui-scroll='table']")

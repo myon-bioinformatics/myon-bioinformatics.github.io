@@ -160,15 +160,30 @@ def build(owner):
 
 
 def _search(query):
-    items, page = [], 1
-    while page <= 10:
+    """A complete result only; keep the last published observation if GitHub reports partial results."""
+    items, seen, total = [], set(), None
+    for page in range(1, 11):
         payload = get_json(f"search/issues?q={quote(query)}&per_page=100&page={page}")
-        batch = payload.get("items") or []
-        items.extend(batch)
-        if len(batch) < 100:
+        reported = payload.get("total_count")
+        if payload.get("incomplete_results") is True or type(reported) is not int or not 0 <= reported <= 1000:
+            raise ValueError("GitHub issue search incomplete or outside the 1000-result limit")
+        if total is not None and total != reported:
+            raise ValueError("GitHub issue search changed while paging")
+        total = reported
+        batch = payload.get("items")
+        if not isinstance(batch, list):
+            raise ValueError("GitHub issue search has no item list")
+        for item in batch:
+            key = (item.get("repository_url"), item.get("number"))
+            if key in seen:
+                raise ValueError("GitHub issue search repeated an item while paging")
+            seen.add(key)
+            items.append(item)
+        if len(items) == total:
             return items
-        page += 1
-    return items
+        if len(batch) < 100 or len(items) > total:
+            break
+    raise ValueError("GitHub issue search returned only part of its reported total")
 
 
 def _optional(path):
@@ -192,22 +207,12 @@ def build_honesty(owner, *, now=None):
     now = now or datetime.now(timezone.utc)
     day14 = (now - timedelta(days=14)).strftime("%Y-%m-%d")
     day30 = (now - timedelta(days=30)).strftime("%Y-%m-%d")
-    repos = [repo for repo in fetch_all_repos(owner) if not repo.get("fork")]
-    issues = _search(f"user:{owner} is:issue is:open")
-    pulls = _search(f"user:{owner} is:pr is:open")
-    labeled_items = _search(f"user:{owner} is:issue is:open label:bug") + _search(
-        f"user:{owner} is:issue is:open label:limitation")
-    labeled, seen = [], set()
-    for item in labeled_items:
-        key = (item.get("repository_url"), item.get("number"))
-        if key in seen:
-            continue
-        seen.add(key)
-        labels = [label["name"] if isinstance(label, dict) else str(label) for label in item.get("labels") or []]
-        repo = (item.get("repository_url") or "").rsplit("/", 1)[-1]
-        labeled.append({"repo": repo, "number": item.get("number"), "title": item.get("title") or "",
-                        "url": item.get("html_url") or "", "labels": labels, "updatedAt": item.get("updated_at")})
-    by_repo = {repo["name"]: {"name": repo["name"], "openIssues": 0, "openPulls": 0, "labeled": [],
+    repos = [repo for repo in fetch_all_repos(owner) if not repo.get("fork") and not repo.get("private")]
+    issues = _search(f"user:{owner} is:public is:issue is:open")
+    pulls = _search(f"user:{owner} is:public is:pr is:open")
+    labeled = []
+    by_repo = {repo["name"]: {"name": repo["name"], "archived": bool(repo.get("archived")),
+                              "openIssues": 0, "openPulls": 0, "labeled": [], "otherOpen": [],
                               "staleIssues14": 0, "staleIssues30": 0, "stalePulls14": 0, "stalePulls30": 0,
                               "ci": {"sampled": 0, "failed": 0, "latest": None, "observed": False},
                               "tests": None, "codeScanning": None} for repo in repos}
@@ -217,6 +222,15 @@ def build_honesty(owner, *, now=None):
         if not row:
             continue
         row["openIssues"] += 1
+        labels = [label["name"] if isinstance(label, dict) else str(label) for label in item.get("labels") or []]
+        if any(label.casefold() in {"bug", "limitation"} for label in labels):
+            detail = {"repo": name, "number": item.get("number"), "title": item.get("title") or "",
+                      "url": item.get("html_url") or "", "labels": labels, "updatedAt": item.get("updated_at")}
+            labeled.append(detail)
+            row["labeled"].append(detail)
+        else:
+            row["otherOpen"].append({"kind": "issue", "number": item.get("number"),
+                                     "title": item.get("title") or "", "url": item.get("html_url") or ""})
         age = _age_days(item.get("updated_at"), now)
         row["staleIssues14"] += age >= 14
         row["staleIssues30"] += age >= 30
@@ -226,12 +240,11 @@ def build_honesty(owner, *, now=None):
         if not row:
             continue
         row["openPulls"] += 1
+        row["otherOpen"].append({"kind": "pr", "number": item.get("number"),
+                                 "title": item.get("title") or "", "url": item.get("html_url") or ""})
         age = _age_days(item.get("updated_at"), now)
         row["stalePulls14"] += age >= 14
         row["stalePulls30"] += age >= 30
-    for item in labeled:
-        if item["repo"] in by_repo:
-            by_repo[item["repo"]]["labeled"].append(item)
     for repo in repos:
         if repo.get("archived"):
             continue
@@ -239,9 +252,16 @@ def build_honesty(owner, *, now=None):
         runs = _optional(f"repos/{owner}/{name}/actions/runs?per_page=20")
         if isinstance(runs, dict):
             workflow = runs.get("workflow_runs") or []
+            by_workflow = {}
+            for run in workflow:
+                name_ = run.get("name") or "(名称不明)"
+                counts = by_workflow.setdefault(name_, {"sampled": 0, "failed": 0})
+                counts["sampled"] += 1
+                counts["failed"] += run.get("conclusion") == "failure"
             row["ci"] = {"sampled": len(workflow),
                          "failed": sum(run.get("conclusion") == "failure" for run in workflow),
-                         "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True}
+                         "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True,
+                         "byWorkflow": by_workflow}
         tests = _optional(f"repos/{owner}/{name}/contents/tests")
         if tests is None:
             tests = _optional(f"repos/{owner}/{name}/contents/test")

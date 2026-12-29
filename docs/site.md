@@ -15494,24 +15494,31 @@ hints[5]{target,title,text}:
 
 # 🪞 セルフ正直工房
 
-このサイトが自分自身を数えた結果です。公開のたびに数え直し、うまくいっていない所もそのまま出します。
+このサイトが自分自身を数えた結果です。ビルド時の検査と、毎日更新する GitHub の公開観測を区別し、未観測・失敗・残る制約もそのまま出します。
 
 🪞 ここに、ビルドのたびに測った結果が入ります。
 
 ## 🧱 制約と負債
 
+現時点の制約と、解消した移管の記録（2026-12-29 確認）です。件数は上の観測原本に従います。
+
 ```toon
 blocks[1]:
   - type: filter
     label: 種類で絞る
-    tags[3]: 📱 実行環境,🧱 負債,📦 移管中
-    items[6]{text,note,href,tags}:
-      wllama,質問をサーバーへ送らず、端末内だけで答える。メモリの量が分からない Safari では、軽いモデルと /find を案内する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
-      PySaiyanWeBoo,画面の部品は固定した版を使う。部品の不具合は、向こうで直して版を上げるまでこの画面にも残る。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
-      vendor.lock.json,ほかのリポジトリの固定コピー。元が直っても、版を差し替えるまでここには届かない。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
-      markdown#271,Markdown の処理を移す途中。,"https://github.com/myon-bioinformatics/markdown/issues/271",📦 移管中
-      Err-o-RoadRunner#262,エラー案内を移す途中。終わるまで同じものが両方にある。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",📦 移管中
-      Ironmate#451 / MAKIMONO#400 / CaChereCyCle#94,表・実行・循環の処理を移す途中。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",📦 移管中
+    tags[4]: 📱 実行環境,🧱 負債,🔎 検証課題,✅ 移管完了
+    items[11]{text,note,href,tags}:
+      wllama,端末内推論。メモリ概算だけで拒否せず軽量経路と /find を案内する。実機の動作は別に確認が必要。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831",📱 実行環境
+      PySaiyanWeBoo,画面の共通部品は正規提供元の固定版を利用する。修正があっても利用側への同期と実ブラウザ検査が必要。,"https://github.com/myon-bioinformatics/PySaiyanWeBoo",🧱 負債
+      vendor.lock.json,固定コピーは再現性を保つが最新版とは異なりうる。SHA と実内容の照合後に更新する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/vendor.lock.json",🧱 負債
+      公開 HTML・通信量,重複資産の削減を進めている。容量・実際の通信量・表示速度は別指標。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/853",🔎 検証課題
+      CI と公開記録,実行中・取消・取得不能と失敗を区別する。正式 CI と本番の一致は別に確認する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/871",🔎 検証課題
+      工房の操作性,スマホ・複数ブラウザ・テーマの確認と実機確認を区別する。,"https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/848",🔎 検証課題
+      markdown#271,Markdown 処理の正規 API への移管 Issue は完了。,"https://github.com/myon-bioinformatics/markdown/issues/271",✅ 移管完了
+      Err-o-RoadRunner#262,JUnit 履歴・差分・報告機能の正規提供元への移管 Issue は完了。,"https://github.com/myon-bioinformatics/Err-o-RoadRunner/issues/262",✅ 移管完了
+      Ironmate#451,SVG 解析と検査境界の移管 Issue は完了。,"https://github.com/myon-bioinformatics/Ironmate/issues/451",✅ 移管完了
+      MAKIMONO#400,MCP・cURL 解析の移管 Issue は完了。,"https://github.com/myon-bioinformatics/MAKIMONO/issues/400",✅ 移管完了
+      CaChereCyCle#94,Base64 共通化の移管 Issue は完了。,"https://github.com/myon-bioinformatics/CaChereCyCle/issues/94",✅ 移管完了
 ```
 
 ## ❓ 使い方
@@ -15525,15 +15532,15 @@ blocks[1]:
 | 📏 TOON で短く書けた分 | 手引きの見本の、原稿と出力の字数の比 |
 | 🚧 TOON がまだ届いていないところ | 原稿だけで出来ている道具の数と、単体では描けない見本 |
 | 🩹 既知の不具合 | 未解決の Issue と、そのうち `bug` / `limitation` の付いたもの |
-| 📉 客観指標 | CI の失敗、14 日 / 30 日の滞留、テストの有無、静的検査の警告 |
+| 📉 客観指標 | CI の失敗と観測範囲、14 日 / 30 日の滞留、テストの取得状況、静的検査の警告 |
 | 🔗 公開リンクの中心性 | 画面どうしのリンクの集まり方。アクセス数や人気ではありません |
-| 🧱 制約と負債 | 都合の悪い制約・固定コピー・移管中の一覧。札で絞り、行を押すと Issue やリポジトリへ移ります |
+| 🧱 制約と負債 | 現行の制約・固定コピー・検証課題と完了した移管の一覧。札で絞り、行を押すと Issue やリポジトリへ移ります |
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#honesty h1",🪞 数字は手で書かない,公開のたびに数え直した結果です。
+  "#honesty h1",🪞 数字は手で書かない,現在のビルド計測と GitHub の観測時刻を区別します。
   "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
   "#honesty h2:nth-of-type(4)",📐 線を越えた画面,次に短くする候補です。いちばん長い画面から並びます。
 ```
