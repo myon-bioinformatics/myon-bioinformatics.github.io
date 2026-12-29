@@ -37,7 +37,9 @@ def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_it
     # In ❓: the whole note, closed.
     assert page.count("この工房の様式は東京都版の複製です。") == 1 and "この工房の様式は東京都版の複製です。" in manual and "他県では書式が異なります。" in manual
     assert "銃砲刀剣類の登録は都道府県ごとに行い" in manual and "m_shinsei_11_r0404" in manual
-    assert manual.count("<details") == 3 and not re.search(r"<details[^>]*\sopen", manual)
+    assert manual.count("<details") == 4 and not re.search(r"<details[^>]*\sopen", manual)
+    assert "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo" in manual
+    assert "research/tokyo_pdf_text_layer.md" in manual and "編集・印刷の対象には含みません" in manual
 
 
 def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():

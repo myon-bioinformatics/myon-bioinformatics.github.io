@@ -22659,6 +22659,9 @@ words:
     song_loop_title: 曲の長さまで繰り返す
     song_loop_label: 繰り返し
     song_loop_of: {name} を曲の長さまで繰り返す
+    song_input_track_title: 鍵盤・PC鍵盤の入力先にする（複数可、全てオフなら最後に触れたトラック）
+    song_input_track_label: 入力先
+    song_input_track_of: {name} を入力先にする
     song_solo_title: このトラックだけソロで再生する
     song_solo_label: ソロ
     song_solo_of: {name} をソロで再生する
@@ -22675,7 +22678,7 @@ words:
   _keyboard:
     song_keypad:
       _: 🎹 鍵盤
-      title: 鳴らして、押した音を度数で、最後に触れたトラックの終わりに足す
+      title: 鳴らして、押した音を度数で、入力先のトラックの終わりに足す
     song_ending:
       _: コード
       title: 🎹 コードのトラックで、押した度数に付ける形（7・m7 など）
@@ -22687,7 +22690,7 @@ words:
     song_octave: オクターブ
     song_unit: 音の長さ
     song_stamp: ✍️ 入力
-    song_stamp_title: 鍵盤を開き、押した音を度数でトラックに足す
+    song_stamp_title: 鍵盤を開き、押した音を度数で選んだ入力先に足す
     song_credit: "🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）"
   _pc_keys:
     song_pc:
@@ -22708,7 +22711,7 @@ words:
       _: ❓ 音の入れ方
       title: 音の入れ方と、曲に残る形の説明を開く
       heading: ✍️ 音の入れ方
-      notes: ✍️ 入力をオンにして、鍵盤・`I`〜`vii` のボタン・数字キーで、最後に触れたトラックに音を足します。音は札で並び、札を押して選ぶと ⌫ でその音を消せます。
+      notes: ✍️ 入力をオンにすると鍵盤・度数ボタン・数字キーの音を選択した入力先へ足します。入力先は複数選択でき、すべてオフなら最後に触れたトラックです。入力先の選択は再生のソロ・ミュートとは別です。札を押して選ぶと ⌫ でそのトラックの音を消せます。
       more: 曲はキーと度数で保存します（`degree` 度数・`octave` オクターブ・`note_value` 何分音符か 1 2 4 8 16）。札に触れると、いまのキーで鳴る音名が出ます。
       kit: 🥁 ドラムの行は `sound`（`kick`・`snare` などの名前）、💿 効果音は C の度数で読みます。どちらもキーを変えても同じ音です。
   _pads:

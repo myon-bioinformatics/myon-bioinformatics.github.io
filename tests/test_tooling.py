@@ -1328,7 +1328,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert b'<div class="listen-grid" data-song-tracks role="group"' in lab
 
     assert lab.count(b' data-track-loop checked aria-label="\xf0\x9f\xa5\x81') == 1 and lab.count(b' data-track-loop ') == 4   # 🔁 the rhythm loops to start with (the manuscript's song)
-    assert 'Math.min(64, Math.ceil(length / end(row)))' in player and '$("song-order").value, track.kit, moved, times);' in player
+    assert 'Math.min(64, Math.ceil(length / end(row)))' in player
+    assert 'const parameters = [$("song-key").value, Number($("song-bpm").value), $("song-order").value];' in player
+    assert '...parameters, track.kit, moved, times);' in player
     assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
     assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
     assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
