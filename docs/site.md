@@ -198,9 +198,10 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[23]{id,in,title,text,text_en,from}:
+tools[24]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
+  examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
@@ -222,9 +223,10 @@ tools[23]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
+  examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
@@ -11823,6 +11825,129 @@ hints[4]{target,title,text}:
   "#world-relics-btn",🐉 竜と秘宝,集めた秘宝の数です。開くと、まだの秘宝の取り方が分かります。
   "#overworld-map",地図,場所に近づくとイベントが起きます。🛗 で別の土地へ移れます。
   "#overworld-map [data-rpg-journal-btn]",📜 冒険手帳,クエストの進みと実績・図鑑・装備がここで分かります。まず 🌿 や 🎁 を探してみましょう。
+```
+
+---
+
+# 🗃️ 例の工房
+
+工房を選ぶと、書けるものの例が並びます。📋 で写し、▶ でその工房に入れて開けます。
+
+```toon
+app: examples
+words:
+  tools: 工房
+  replace: 工房に書きかけの内容があります。例に置き換えますか？
+  page: 📄 このページの原稿
+  page_note: 工房のページそのものも TOON で書いてあります。長い表は、はじめの数行だけを出しています。
+```
+
+## 📝 文書生成工房
+
+文章は Markdown、図や部品は `toon` フェンスで書きます。1つずつの見本です。残りは 📗 から開けます。
+
+### 📊 図
+
+```toon
+examples:
+  tool: better-than-word
+  into: "#rich-markdown-source"
+  fence: true
+```
+
+```toon
+gather:
+  examples: handbook-figures
+```
+
+### 🔤 Markdown の記法
+
+```toon
+gather:
+  examples: handbook-notations
+```
+
+### 🧱 ページの部品
+
+```toon
+gather:
+  examples: handbook-blocks
+```
+
+## 📐 単位付き算出工房
+
+式を1行で書きます。`->` の後ろは、見せたい単位です。
+
+```toon
+gather:
+  examples: unit-studio
+```
+
+## 🧊 3D工房
+
+頂点（x・y・z）と、頂点の番号を3つずつ並べた面（i・j・k）を書きます。
+
+```toon
+examples:
+  tool: model-studio
+  into: "#model-source"
+  run: "#model-apply"
+```
+
+:::samples 立体の例
+いちばん小さい形です。三角形が1枚出ます。
+
+```text
+type: mesh3d
+x[3]: 0,1,0
+y[3]: 0,0,1
+z[3]: 0,0,0
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
+:::
+
+## 💬 横断チャット
+
+`/` で始まるコマンドを書いて送ります。
+
+```toon
+gather:
+  examples: chat
+```
+
+## 🎬 動画・GIF工房
+
+```toon
+examples:
+  tool: motion
+  into: "#motion-script"
+  run: "#motion-draw"
+```
+
+```toon
+gather:
+  examples: motion
+```
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 上の見出し | 工房を選ぶ。📖 全部開く で、全部の工房の例が並ぶ |
+| 横に送る | 次の例へ移る。PC では出来上がりと原稿が隣どうし、スマホでは原稿が次のカード |
+| 📋 | 例を写す |
+| ▶ | その工房を開き、例を欄に入れる。書きかけの原稿があるときは、置き換える前に聞く |
+| 📄 このページの原稿 | 工房のページがどんな TOON で書いてあるかを見る |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#examples-panel .ui-navbar",工房を選ぶ,押した工房の例だけが出ます。
+  "#examples-panel [data-example-copy]",📋 写す,例をそのまま写します。
+  "#examples-panel [data-example-open]",▶ 工房で開く,工房を開いて、例を欄に入れます。
 ```
 
 ---

@@ -1777,3 +1777,35 @@ def test_simulation_prose_keeps_a_wide_formula_inside_its_own_box() -> None:
     css = pocket_lab.CSS
     assert ".pocket-prose{min-width:0;max-width:100%}" in css
     assert ".pocket-prose .ui-math-scroll{max-width:100%}" in css
+
+
+# 🗃️ 例の工房 (docs/site.md#examples): what is written there is what its tool takes.
+def example_entries(tool: str) -> list[dict]:
+    """Every example of a tool's section as ``{write, shows, note, into, run, file}``: the one-line rows, and the code blocks under
+    them (a figure's TOON too), each with where the ``examples`` above it says it goes."""
+    text = rich_markdown.help_parts(__import__("pysaiyanweboo"), rich_markdown.read("docs/site.md#examples"), "examples")[0]
+    section = rich_markdown.gathered_markdown(rich_markdown.example_sections(text)[tool][1], rich_markdown.catalog_notes())
+    found, at = [], {}
+    for _, language, body in rich_markdown.FENCE.findall(section):
+        if language.strip() == "toon" and body.startswith("examples:"):
+            value = rich_markdown.example_set(rich_markdown._toon().parse_toon(body)["examples"])
+            at = {key: value[key] for key in ("into", "run", "file")}
+            assert value["tool"] == tool
+            found += [{**row, **at} for group in value["groups"] for row in group["rows"]]
+        else:
+            found.append({"write": body.rstrip("\n"), "shows": "", "note": "", "language": language.strip(), **at})
+    return found
+
+
+def test_the_examples_page_has_a_section_for_every_tool_and_opens_each_where_that_tool_takes_it() -> None:
+    """🗃️ A tool without a section, a section without an example, or an address (``into``, ``run``) its page does not have fails here."""
+    from scripts import project_pages
+
+    tools = [row["id"] for row in rich_markdown._site_written()[1] if row["id"] != "examples"]
+    text = rich_markdown.read("docs/site.md#examples")
+    assert list(rich_markdown.example_sections(text)) == tools
+    site = ROOT / ".generated-site"
+    for tool in tools:
+        entries = example_entries(tool)
+        assert entries, tool
+        assert all(entry["write"].strip() for entry in entries), tool
