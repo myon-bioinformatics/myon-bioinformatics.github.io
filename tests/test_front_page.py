@@ -1091,6 +1091,10 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         assert shown["y"] < fold.bounding_box()["y"], (shown, cells_box)
     fold.locator(":scope > summary").click()
     expect(page.locator("#simplex-cells #palette")).to_be_visible()
+    # DRAgoWing owns the visible wording; its existing IDs and option values still drive the same controls.
+    expect(page.locator('#simplex-cells label[for="zmin"]')).to_have_text("色の下限（空欄は自動）")
+    expect(page.locator('#simplex-cells label[for="zmax"]')).to_have_text("色の上限（空欄は自動）")
+    expect(page.locator('#simplex-cells #palette option[value="viridis"]')).to_have_text("Viridis 風")
     actions = page.locator("#simplex-cells #heatmap-form .hm-actions:has(#draw-btn) > button").evaluate_all(
         "buttons => buttons.filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))")
     if width >= 800:   # ⚙️ the four setting buttons share one row, none left alone on a second
