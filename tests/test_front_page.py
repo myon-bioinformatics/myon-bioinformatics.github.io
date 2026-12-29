@@ -4746,6 +4746,113 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
 
 
 
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])
+def test_music_silent_arrangement_preview_uses_score_time_without_playing(page, width, theme):
+    """The real Pyodide planner, TOON draft and shared timeline; no audio playback."""
+    page.set_viewport_size({"width": width, "height": 848})
+    draft = {"key": "C", "bpm": 120, "order": "A B A", "lyrics": "",
+             "tracks": [{"id": "preview-one", "name": "検査", "voice": "sine", "octave_shift": 0,
+                         "parts": [{"name": "A", "notes": [{"degree": "I", "octave": 4, "note_value": 4}]},
+                                   {"name": "B", "notes": [{"degree": None, "note_value": 8}]}]}]}
+    page.add_init_script("localStorage.setItem('portfolio-song'," + json.dumps(json.dumps(draft)) + ");"
+                         "window.previewPlayRequests=0; document.addEventListener('studio-audio-play',()=>window.previewPlayRequests++);")
+    page.goto("/tools/#listen-compose")
+    page.wait_for_function("uiViews.current === 'listen-compose'")
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+    menu.locator("> summary").click()
+    expect(page.locator("#song-order")).to_have_value("A B A")
+    button = page.locator("#song-preview")
+    expect(button).to_be_enabled(timeout=180000)
+    button.click()
+    timeline = page.locator("#song-timeline figure")
+    expect(timeline).to_be_visible(timeout=180000)
+    expect(timeline).to_have_attribute("data-duration-us", "1250000")
+    expect(page.locator("#song-sections li")).to_have_text(["A", "B", "A"])
+    expect(timeline.locator('[aria-current="time"]')).to_have_count(0)
+    assert page.evaluate("window.previewPlayRequests") == 0
+    assert page.locator("#song-order").input_value() == "A B A"
+    assert page.locator("#song-bpm").input_value() == "120"
+    page.locator("#song-order").fill("B A")
+    button.click()
+    expect(timeline).to_have_attribute("data-duration-us", "750000", timeout=180000)
+    expect(page.locator("#song-sections li")).to_have_text(["B", "A"])
+    assert page.evaluate("window.previewPlayRequests") == 0
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_music_one_key_routes_to_selected_tracks(page, width, theme):
+    """Real UI and isolated pitch parameters, with oscillators prevented from sounding."""
+    page.set_viewport_size({"width": width, "height": 848})
+    # Exercise both loaded metadata and the real built-in-wave fallback when
+    # the optional receipt is unavailable. No instrument asset is acquired.
+    voices = {name: {"icon": "", "instrument": "Synth", "options": {}}
+              for name in ("sine", "triangle", "square", "sawtooth", "guitar", "piano", "organ", "flute")}
+    if theme == "github-like":
+        page.route("**/tools/vendor/tone-studio.build.json", lambda route: route.fulfill(json={"voices": voices}))
+    else:
+        page.route("**/tools/vendor/tone-studio.build.json", lambda route: route.abort())
+    draft = {"key": "C", "bpm": 120, "order": "", "lyrics": "",
+             "tracks": [{"id": name, "name": name, "voice": voice, "octave_shift": shift, "notes": []}
+                        for name, voice, shift in (("route-a", "sine", 0), ("route-b", "triangle", 1),
+                                                   ("route-c", "square", -1))]}
+    page.add_init_script("localStorage.setItem('portfolio-song'," + json.dumps(json.dumps(draft)) + ");" + """
+      window.routePitches=[];
+      const proto = (window.AudioContext || window.webkitAudioContext).prototype;
+      const create = proto.createOscillator;
+      proto.createOscillator = function() {
+        const osc = create.call(this), set = osc.frequency.setValueAtTime.bind(osc.frequency);
+        osc.frequency.setValueAtTime = (hz, time) => {window.routePitches.push([osc.type,hz]);return set(hz,time);};
+        osc.start = () => {}; osc.stop = () => {};
+        return osc;
+      };
+      """)
+    page.goto("/tools/#listen-compose")
+    page.wait_for_function("uiViews.current === 'listen-compose'")
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+    menu.locator("> summary").click()
+    a, b, c = (page.locator(f'[data-track-id="{name}"]') for name in ("route-a", "route-b", "route-c"))
+    expect(a).to_be_visible(timeout=180000)
+    for track, voice in ((a, "sine"), (b, "triangle"), (c, "square")):
+        field = track.locator("[data-track-voice]")
+        expect(field).to_have_attribute("data-track-voice", voice)
+        if theme == "github-like":
+            expect(field).to_have_value(voice)
+        else:
+            expect(field).to_have_value("")
+        assert field.evaluate("el => el.value || el.dataset.trackVoice") == voice
+    a.locator("[data-track-input]").check()
+    b.locator("[data-track-input]").check()
+    c.locator("[data-track-name]").focus()
+    page.locator("#song-key-stamp").check()
+    key = page.locator('#song-keys [data-note="C"]')
+    key.click()
+    for track, count in ((a, 1), (b, 1), (c, 0)):
+        expect(track.locator("[data-note-index]")).to_have_count(count)
+    page.keyboard.press("Digit1")
+    for track, count in ((a, 2), (b, 2), (c, 0)):
+        expect(track.locator("[data-note-index]")).to_have_count(count)
+    pitches = page.evaluate("window.routePitches")
+    assert len(pitches) == 4, pitches
+    assert [item[0] for item in pitches] == ["sine", "triangle"] * 2
+    for index, midi in enumerate((60, 72, 60, 72)):
+        assert pitches[index][1] == pytest.approx(440 * 2 ** ((midi-69)/12))
+    a.locator("[data-track-input]").uncheck()
+    b.locator("[data-track-input]").uncheck()
+    c.locator("[data-track-name]").focus()
+    key.click()
+    expect(c.locator("[data-note-index]")).to_have_count(1)
+    expect(a.locator("[data-note-index]")).to_have_count(2)
+    expect(b.locator("[data-note-index]")).to_have_count(2)
+    assert page.evaluate("window.routePitches.at(-1)[0]") == "square"
+
+
 def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     """Use the staged player and real WebAudio node creation; no microphone or acoustic claim."""
     import io
