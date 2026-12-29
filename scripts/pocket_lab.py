@@ -33,7 +33,7 @@ CSS = """
 .pocket-lab .ui-card{min-width:0;display:grid;gap:var(--ui-pocket-space);align-content:start}
 .pocket-lab :is(h2,h3,.pocket-note,.pocket-figure-title,.pocket-check),.pocket-navigation :is(h2,h3){margin:0}
 .pocket-lab .pocket-lead,.ui-studio-lead{margin:0 0 12px}
-.pocket-lab [role=status]{text-wrap:balance;overflow-wrap:anywhere;min-height:1.5em;margin:0}
+.pocket-lab [role=status]{flex:1 1 128px;text-wrap:balance;overflow-wrap:anywhere;margin:0}
 .ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .pocket-params{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr));gap:8px 16px}
 .pocket-params label{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:0 8px;align-items:center;font-size:.875em;min-width:0}
@@ -43,16 +43,24 @@ CSS = """
 .pocket-prose{min-width:0;max-width:100%}   /* 📱 #801: a wide formula scrolls inside its own box instead of widening the page on a phone */
 .pocket-prose .ui-math-scroll{max-width:100%}
 .pocket-note{font-weight:bold}
-.pocket-view{width:100%;height:clamp(320px,56vh,440px);min-width:0;overflow:hidden}
-.pocket-observation .ui-shelf-row{margin:0;padding-inline:0}
+.pocket-view{width:100%;height:clamp(320px,40vh,440px);min-width:0;overflow:hidden}
+[data-undrawn] .pocket-view:empty{height:16px}   /* 🫥 no drawing came: no room is kept for it */
+.pocket-observation .ui-shelf-row{margin:0;padding:0 0 8px}
 .pocket-observation .ui-shelf-row>.pocket-figure{flex:0 0 min(92%,640px);min-width:0}
 .pocket-scroll{overflow-x:auto;max-width:100%}
-.pocket-values{border-collapse:collapse;min-width:100%}
-.pocket-values :is(th,td){text-align:start;vertical-align:top;padding:8px;border-bottom:1px solid #8884}
-.pocket-values td:last-child{white-space:nowrap}
+/* 🧮 the answer, then each step beside the last, sideways in their own box: a card per value, not a tall table */
+.pocket-values,.pocket-values tbody{display:block;margin:0;border:0}
+.pocket-values thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.pocket-values tbody{display:flex;gap:8px;padding-bottom:8px}
+.pocket-values tbody tr{flex:0 0 auto;width:max-content;max-width:min(88%,400px);min-width:160px;box-sizing:border-box;display:grid;grid-template-rows:auto auto 1fr;gap:4px;padding:8px;border:1px solid #8884;border-radius:var(--ui-radius)}
+.pocket-values tbody :is(th,td){display:block;min-width:0;padding:0;border:0;text-align:start;overflow-wrap:anywhere}
 .pocket-filled{color:var(--ui-muted)}
-.pocket-values [data-result]>*{border-block:2px solid var(--ui-accent);font-size:1.0625em}
-.pocket-navigation{min-width:0;display:grid;gap:var(--ui-pocket-space);margin-bottom:16px}
+.pocket-values tbody tr[data-result]{border:2px solid var(--ui-accent)}
+.pocket-values tbody td:last-child{grid-row:2}   /* 👀 what it comes to, right under its name */
+.pocket-values [data-result]>td:last-child{font-size:1.25em}
+.pocket-navigation{min-width:0;display:grid;gap:var(--ui-pocket-space);margin:0}
+/* 🔇 the lead and the buttons say what the two rows are; the headings stay for a screen reader */
+.pocket-navigation :is(h2,h3){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* ↔️ fields and topics run sideways in their own box, never down the page */
 .pocket-nav-row,.pocket-experiments{display:flex;gap:var(--ui-pocket-space);overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
 .pocket-navigation .ui-button{flex:0 0 auto;max-width:var(--ui-pocket-card);min-height:44px;white-space:normal;text-align:start}
@@ -65,11 +73,12 @@ CSS = """
 #simulation-ising-replay{scroll-margin-top:64px}
 #simulation-ising-replay .ui-shelf-row>li{width:min(92%,640px);justify-items:stretch}
 .pocket-navigation [hidden]{display:none}
-.pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0;align-content:start}
+.pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-pocket-space);min-width:0;align-content:start}
+/* ↔️ on a wide screen the words and conditions stand beside the picture they move, in whichever order the design puts them */
 @media(min-width:901px){
-  [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace{
-    grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
-  [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-params{grid-template-columns:minmax(0,1fr)}
+  .pocket-workspace{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+  .pocket-workspace:has(>.pocket-observation:first-child){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  [data-ui-design-scope=simulation][data-ui-design=compact] .pocket-workspace{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 }
 """
 
@@ -395,14 +404,16 @@ def calculation_html(spec, names, run):
             f'<br><span class="pocket-filled">= {html.escape(put)}</span>' if put != plain else "")
 
     last = spec["values"][-1]["name"]
+    # 🏁 the answer first, then the steps in the order they are worked. Shown as cards in a row, it is still a table: the roles say so
     body = "".join(
-        f'<tr{" data-result" if row["name"] == last else ""}><th scope="row">{html.escape(row["label"])}</th><td>{steps(row)}</td>'
-        f'<td><strong>{html.escape(figures_of(names[row["name"]]))}</strong>{_unit(row.get("unit"))}</td></tr>' for row in spec["values"])
+        f'<tr role="row"{" data-result" if row["name"] == last else ""}><th scope="row" role="rowheader">{html.escape(row["label"])}</th><td role="cell">{steps(row)}</td>'
+        f'<td role="cell"><strong>{html.escape(figures_of(names[row["name"]]))}</strong>{_unit(row.get("unit"))}</td></tr>' for row in [spec["values"][-1], *spec["values"][:-1]])
     check = spec.get("check")
     proof = (f'<p class="pocket-check">🔎 {html.escape(check["label"])}: <strong>{html.escape(figures_of(number(check["formula"], names, run)))}</strong>'
              f'{_unit(check.get("unit"))}</p>') if check else ""
-    return (f'<div class="pocket-scroll" tabindex="0" role="group" aria-label="🧮 計算"><table class="pocket-values"><thead><tr><th scope="col">量</th>'
-            f'<th scope="col">式と代入</th><th scope="col">結果</th></tr></thead><tbody>{body}</tbody></table></div>{proof}')
+    return (f'<div class="pocket-scroll" tabindex="0" role="group" aria-label="🧮 計算（↔️ 横に送れます）"><table class="pocket-values" role="table">'
+            f'<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">量</th><th scope="col" role="columnheader">式と代入</th>'
+            f'<th scope="col" role="columnheader">結果</th></tr></thead><tbody role="rowgroup">{body}</tbody></table></div>{proof}')
 
 
 def evaluate(spec, given=None, before=None):
@@ -486,7 +497,7 @@ let disposeDesign = null;
 lib("records").then(({bindDesignPresets}) => {
   if (!disposed) disposeDesign = bindDesignPresets(root.closest("main"), input.design, {chromeKey:"simulation-design", view:"simulation"});
 }).catch(() => {});
-const say = (card, text) => { card.querySelector("[role=status]").textContent = text; };
+const say = (card, text) => { card.querySelector("[role=status]").textContent = text; if (text === words.unavailable) card.dataset.undrawn = ""; };
 const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
 const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
 const put = (card, given) => { for (const el of card.querySelectorAll("[data-param]")) if (el.dataset.param in given) el.value = given[el.dataset.param]; };
@@ -503,6 +514,7 @@ async function draw(card, answer) {
   const calculation = card.querySelector("[data-calculation]");
   const parsed = new DOMParser().parseFromString(answer.html, "text/html");
   calculation.replaceChildren(...parsed.body.childNodes);   // our own page's Python, every word in it escaped there
+  delete card.dataset.undrawn;   // 📐 a figure is drawn into its full height
   const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
   for (const [index, view] of views.entries()) {
     if (disposed) return;
@@ -878,11 +890,10 @@ def _card(ui, topic, words, answer, note, shown=True):
     return (f'<section class="ui-card" data-sim="{esc(topic["id"])}" data-answer="./{TOOL}/{esc(topic["id"])}.json" '
             f'data-library-of="simulation-case" data-library-case="{esc(topic["id"])}"{"" if shown else " hidden"}>'
             f'<h2{psw_theme.design_label_attrs(topic["title"])}>{esc(topic["title"])}</h2><p class="pocket-note">{esc(note)}</p>'
-            f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>'
             f'<div class="pocket-workspace" data-ui-design-workspace><div class="pocket-conditions" data-ui-design-region="conditions" data-ui-design-movable>'
-            f'{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
-            f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}</div>'
-            f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div>'
+            f'<div class="pocket-prose">{_rich().render_fragment(topic["prose"], build_time={})}</div>{said("conditions")}<div class="ui-studio-row pocket-params">{inputs}</div>'
+            f'<div class="ui-studio-row">{button("reset", "data-reset")}{saved("csv")}{extra}'
+            f'<p class="ui-studio-status" role="status" aria-live="polite"></p></div></div>'
             f'<div class="pocket-observation ui-studio-output" data-ui-studio-output data-ui-design-region="observation">{said("observation")}{figures}'
             f'{said("calculation")}<div data-calculation>{answer["html"]}</div></div></div></section>')
 
