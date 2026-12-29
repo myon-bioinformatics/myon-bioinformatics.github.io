@@ -3013,7 +3013,7 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
             _assert_preserved_native_controls(native)
             expect(field).to_have_value("120")
             first, second = regions.nth(0).bounding_box(), regions.nth(1).bounding_box()
-            if (design, width) == ("compact", 1280):
+            if width == 1280:   # ↔️ on a wide screen every design has the conditions beside the picture, in its own order
                 assert second["x"] >= first["x"] + first["width"] - 1 and abs(second["y"] - first["y"]) < 2
             else:
                 assert second["y"] >= first["y"] + first["height"] - 1

@@ -93,6 +93,9 @@ async function act(action, reset = false) {
 }
 $("role").addEventListener("change", () => act({kind:"select",id:$("role").value}));
 $("step").addEventListener("change", () => act({kind:"step",index:Number($("step").value)}));
+// 🗂️ A field filled from outside (例の工房の ▶) opens the tab it stands in.
+for (const [at, panel] of [...root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-panel")].entries())
+  panel.addEventListener("change", () => { root.querySelectorAll(":scope>[data-ui-tabs]>.ui-tab-row input")[at].checked = true; });
 root.addEventListener("click", ev => {
   const button = ev.target.closest("[data-stick-action]");
   if (!button) return;
@@ -111,6 +114,19 @@ CSS = """#stick-studio-panel{min-width:0}
 #stick-studio-panel table{width:100%;border-collapse:collapse}
 #stick-studio-panel th,#stick-studio-panel td{padding:6px;border-bottom:1px solid var(--ui-border);text-align:left}
 #stick-studio-panel [data-visible=true]{font-weight:600}
+#stick-studio-panel h2{margin:0 0 8px;font-size:1.125rem}
+#stick-studio-panel :is(.stick-rehearsal,.stick-rehearsal>div) p{margin:0 0 8px}
+#stick-studio-panel .stick-rehearsal{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:8px 0 0}
+#stick-studio-scene svg{margin-block:-32px 0}   /* the figure's own empty top */
+#stick-scene{margin:0}
+#stick-scene>h2{display:none}   /* 🗂️ its tab says it */
+/* ↔️ the buttons stand over the plan they move; on a wide screen the parts pair up in rows instead of one tall column */
+@media(min-width:901px){
+  #stick-studio-panel .stick-rehearsal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #stick-studio-panel .stick-rehearsal>.stick-table{grid-column:1/-1}
+  #stick-scene .ui-preview-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-items:end}
+  #stick-scene .ui-preview-controls>:is(.ui-params,label:has(textarea)){grid-row:span 3}
+}
 #stick-scene:has(#stick-fit:checked) .ui-preview-screen figure.dragowing-figure svg {max-width:100%!important;height:auto}
 """
 
@@ -204,27 +220,31 @@ def stick_panel(ui):
     entry, = [r for r in lock if r["destination"] == "vendor/stick-experience.md"]
     link = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
     poses, poses_css = stick_scene(words["poses"])
-    body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
+    rehearsal = (
             f'<div class="stick-controls"><label for="stick-studio-role">{w("role")}</label><select class="ui-input" id="stick-studio-role" data-stick-control>{roles}</select>'
             f'<label for="stick-studio-step">{w("step")}</label><select class="ui-input" id="stick-studio-step" data-stick-control>{steps}</select></div>'
-            f'<section class="ui-card"><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
+            f'<section class="ui-card stick-rehearsal"><div><strong id="stick-studio-cue">{e(got["step"]["cue"])}</strong><p id="stick-studio-reply">{e(got["step"]["reply"])}</p>'
             f'<p>{w("position")}: <output id="stick-studio-position">{e(current["role"])}: ({current["x_m"]:.1f}, {current["y_m"]:.1f}) m / {current["heading_deg"]:.1f}°</output></p>'
-            # ↔️ a narrow screen moves the plan sideways, not shrinks its words
-            f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{got["svg"]}</div></div>'
-            f'<h2>{w("movement")}</h2><div class="stick-controls">'
+            f'<p>{w("focus")}: <output id="stick-studio-focus-name">{e(got["attention"]["role"])}</output></p></div>'
+            f'<div><h2>{w("movement")}</h2><div class="stick-controls">'
             + button("left",move(x=-.5))+button("right",move(x=.5))+button("forward",move(y=.5))+button("back",move(y=-.5))
             + button("turn_left",move(t=45))+button("turn_right",move(t=-45))+button("focus",{"kind":"focus"})+button("reset","reset")
-            + f'</div><p>{w("focus")}: <output id="stick-studio-focus-name">{e(got["attention"]["role"])}</output></p></section>'
-            f'<section class="ui-card"><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
-            f'<tbody id="stick-studio-rows">{rows}</tbody></table></div><h2>{w("sound")}</h2>'
-            f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{sound_text}</output></section>'
-            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p>{poses}'
-            f'<noscript>{w("noscript")}</noscript></main>')
+            + '</div></div>'
+            # ↔️ a narrow screen moves the plan sideways, not shrinks its words
+            f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{got["svg"]}</div></div>'
+            f'<div><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
+            f'<tbody id="stick-studio-rows">{rows}</tbody></table></div></div><div><h2>{w("sound")}</h2>'
+            f'<output id="stick-studio-sound" data-status="{e(sound["status"])}">{sound_text}</output>'
+            f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p></div></section>')
+    # 🗂️ the plan and the posture scenes are each a page wide: a tab shows one of them
+    body = (f'<main class="ui-page" id="stick-studio-panel" data-step="{state["step"]}" data-selected="{e(state["selected"])}"><h1>{e(title)}</h1>'
+            + psw_page.tabs_html([(words["plan"], rehearsal), (words["poses"], poses)], id=TOOL)
+            + f'<noscript>{w("noscript")}</noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     cfg = json.dumps(dict(initial=state,result={k:v for k,v in got.items() if k not in ("svg","spatial")},
                           pyodide=rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                           sources=["./"+path.removeprefix("tools/") for path in rooms],words=words),
                      ensure_ascii=False).replace("</","<\\/")
-    page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+CSS+poses_css,
+    page = psw_page.render_document(title=title, css=psw_sources.bundled_css()+psw_page.tabs_css()+CSS+poses_css,
         trusted_html=body+f'<script type="application/json" id="stick-studio-config">{cfg}</script>'+_psw_shared.module_script(SCRIPT))
     return {"tools/#stick-studio":page, **rich.room_files(rooms)}

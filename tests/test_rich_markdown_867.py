@@ -12,7 +12,7 @@ TOPIC = "## 🧪 Topic\n\nprose\n\n```toon\nestimate:\n  id: one\n```\n\n"
 
 def test_a_topic_leaves_the_manuscript_for_its_card_and_one_shown_in_an_example_stays():
     shown = "## How\n\n````markdown\n" + TOPIC + "````\n\n"
-    text = "intro\n\n" + TOPIC + shown + "## ✍️ Write\n\nx\n\n## After\n\ny\n"
+    text = "intro\n\n" + TOPIC + shown + "## After\n\ny\n"
     assert RICH.estimate_sections(text) == [TOPIC]
     assert RICH.picked_out(text, "simulation") == "intro\n\n" + shown + "## After\n\ny\n"
     assert RICH.picked_out(text, "motion") == text

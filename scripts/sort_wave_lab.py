@@ -407,7 +407,8 @@ def etch_panel(ui):
 
     def make(title, words):
         # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
-        return etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
-                                design=True, show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
+        return (etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
+                                 design=True, show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
+                + '<style>#etch-sketch-demo{display:flex;width:fit-content;margin-inline:auto}</style>')   # 🎯 in the middle, as 🧱 is
 
     return _panel(ui, "etch-sketch", make)

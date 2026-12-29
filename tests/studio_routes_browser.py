@@ -4810,8 +4810,12 @@ def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromi
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
         stick = page.locator("#stick-scene")
-        expect(stick).to_be_visible()
+        # 🗂️ the plan and the posture scenes are two tabs: one shows at a time
         expect(page.locator("#stick-studio-scene")).to_be_visible()
+        expect(stick).to_be_hidden()
+        page.locator("#stick-studio-panel .ui-tab").filter(has_text="姿勢と五感").click()
+        expect(stick).to_be_visible()
+        expect(page.locator("#stick-studio-scene")).to_be_hidden()
         theme = "github-like" if scheme == "light" else "terminal"
         page.locator("[data-ui-theme-switch]").first.evaluate(
             "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)

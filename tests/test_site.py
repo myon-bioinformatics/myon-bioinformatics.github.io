@@ -1844,9 +1844,10 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
         assert pixel_grid_svg(record["target"], 6) in panel
         for i, grid in enumerate(record["choices"]):
             assert pixel_grid_svg(grid, 6).replace("<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{chr(65 + i)}" ', 1) in panel
-    # ↔️ The four fixed puzzles are one sideways row, in the manuscript's order, under its named heading.
+    # ↔️ The made-up puzzle, then the fixed ones in the manuscript's order, are one sideways row under its named heading: nothing is stacked beside it.
     row = re.search(r'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">(.*?)</ul>', panel, re.S)[1]
-    assert re.findall(r'<li><section class="ui-card" id="pixel-toy-([a-z]+)">', row) == [r["id"] for r in records]
+    assert re.findall(r'<li><section class="ui-card" id="pixel-toy-([a-z]+)">', row) == ["random", *(r["id"] for r in records)]
+    assert panel.count('class="ui-card" id="pixel-toy-') == len(records) + 1
     # The exact rendered choices, not handwritten answer numbers, must yield one answer.
     bad = copy.deepcopy(data)
     bad["choices"][0].update(mask="triangle", palette="C09")
@@ -7319,7 +7320,7 @@ def test_pocket_graded_categories_project_only_explicit_derivatives():
         assert all(cases for _, _, cases in groups)
         assert {k:v for k,v in current.items() if k not in ("categories", "library")} == {k:v for k,v in original.items() if k not in ("categories", "library")}
         if level == "bare":
-            assert len(options) == len(full) - len(lab.topics(text)) - 1   # no topic and no ✍️ section: the notes and the quiz stay
+            assert len(options) == len(full) - len(lab.topics(text))   # no topic: the notes and the quiz stay
             # A hand-authored broken short manuscript is not implicitly a projection.
             with pytest.raises(ValueError, match="unknown"):
                 lab.category_rows(original, options)

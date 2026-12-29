@@ -703,7 +703,7 @@ def test_every_written_topic_is_built_as_the_workshop_builds_its_own():
     assert not set(specs()) & {topic["id"] for topic in lab.topics()}   # none is a copy of a topic of the page
     for name, spec in specs().items():
         answer = lab.evaluate(spec)
-        assert answer["figures"] and "—" not in answer["html"].split("<tbody>")[1], name
+        assert answer["figures"] and "—" not in answer["html"].split("<tbody")[1], name
         assert lab.csv_text(spec).count("\r\n") > 10, name
         if "check" in spec:
             names, run = lab.worked(spec)
