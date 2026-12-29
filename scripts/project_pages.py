@@ -3316,13 +3316,35 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             + _front_module().structured('WebApplication', SHELL_TITLE, address, description))   # 🪞 what a crawler reads of the screen
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # ⚖️ Old #search bookmarks open the judgment workshop; the alias mechanism stays for explicitly retained routes (#830).
-    route_aliases = {'#search': '#judgment', '#algorithm-visualizer': '#pyramid-sort-wave'}   # 🔺 #902: the workshop's new name opens the same view
+    route_aliases = {'#search': '#judgment', '#algorithm-visualizer': '#pyramid-sort-wave',   # 🔺 #902: the workshop's new name opens the same view
+                     '#molecule-viewer': '#molecule', '#chat-rooms': '#chat',   # 🧭 #1060: old names the live audit found falling back silently
+                     '#music-studio': '#listen-compose', '#algo-viz': '#pyramid-sort-wave'}
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
                             + json.dumps(aliases, separators=(',', ':')) + '[location.hash];'
                             'if(next)history.replaceState(history.state,"",next)}canonicalToolRoute();'
                             'addEventListener("hashchange",canonicalToolRoute,true)</script></head>', 1)
+    # 🧭 #1060: an unknown hash used to fall back to the Tools list with no word; say so, with near names and a way back.
+    notice = ('<script>function unknownToolRoute(){setTimeout(()=>{const raw=location.hash.slice(1);let name=raw;'
+              'try{name=decodeURIComponent(raw)}catch{}'
+              'const known=new Set(' + json.dumps(sorted(names | {'home', 'door', 'door-select', 'tools-chrome'}), separators=(',', ':')) + ');'
+              'let box=document.getElementById("unknown-route-notice");'
+              'if(!/^[A-Za-z0-9_-]+$/.test(name)||known.has(name)||document.getElementById(name)'
+              '||(globalThis.uiViews?.current&&uiViews.current!=="home")){box?.remove();return}'
+              'if(!document.body)return;'
+              'if(!box){box=document.createElement("div");box.id="unknown-route-notice";box.setAttribute("role","status");'
+              'box.style.cssText="position:relative;z-index:50;margin:.5rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.5rem";'
+              'document.body.prepend(box)}'
+              'box.textContent="";const msg=document.createElement("span");'
+              'msg.textContent="「#"+name+"」という工房は見つかりませんでした。旧リンクの可能性があります。";box.append(msg);'
+              'for(const near of [...known].filter(k=>k.includes(name)||name.includes(k)).slice(0,3)){'
+              'const a=document.createElement("a");a.href="#"+near;a.textContent=" #"+near;box.append(a)}'
+              'const home=document.createElement("a");home.href="#home";home.textContent=" 🧰 Tools一覧へ";box.append(home);'
+              'const close=document.createElement("button");close.type="button";close.textContent="閉じる";'
+              'close.setAttribute("aria-label","案内を閉じる");close.onclick=()=>box.remove();box.append(close)},0)}'
+              'addEventListener("DOMContentLoaded",unknownToolRoute);addEventListener("hashchange",unknownToolRoute)</script>')
+    page = page.replace('</head>', notice + '</head>', 1)
     # 🎞️ in <head>, so its hashchange listener runs before PSWB views.js binds the route (#841)
     page = page.replace('</head>', '<style>' + ROUTE_HOLD_CSS + '</style><script>' + ROUTE_HOLD_JS.strip() + '</script></head>', 1)
     page = psw_page.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side

@@ -190,3 +190,12 @@ def test_library_menu_follows_a_held_view_when_it_is_opened_again(pages, site):
                 assert page.locator(f'#{view} .library-picker').evaluate('e => e.hidden')   # folded into 📚, as before
         finally:
             browser.close()
+
+def test_unknown_hash_notice_and_old_route_aliases_are_in_the_tools_shell(pages, site):
+    shell = (site / pages.SHELL_PAGE).read_text(encoding='utf-8')
+    assert 'unknown-route-notice' in shell   # 🧭 #1060: no silent fallback to the list
+    assert 'という工房は見つかりませんでした' in shell
+    assert 'Tools一覧へ' in shell
+    for old, new in (('#molecule-viewer', '#molecule'), ('#chat-rooms', '#chat'),
+                     ('#music-studio', '#listen-compose'), ('#algo-viz', '#pyramid-sort-wave')):
+        assert f'"{old}":"{new}"' in shell
