@@ -15299,8 +15299,8 @@ rescue:
     f-refill,水の補給,消火せんで水を入れる。,refill,"",2,5,""
     f-replenish,緑をもどす,焼けた所に緑をもどす。,replenish,"",3,10,""
     f-quiz,防火の問題,問題に正解する。,quiz,"",1,10,""
-  badges[1]{id,emoji,label,desc}:
-    first-fire,🎖️,はじめての消火,火を1つ消した。
+  badges[1]{id,kind,count,emoji,label,desc}:
+    first-fire,fire,1,🎖️,はじめての消火,火を1つ消した。
   quizzes[1]:
     - prompt: 天ぷら油の火に、してはいけないことは？
       choices[3]: 水をかける,火元を切る,消火器を使う

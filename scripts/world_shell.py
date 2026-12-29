@@ -195,7 +195,7 @@ shell.player={
 };
 // 🧭 the area a #name is in (an area itself, a spot of a world, a point of a city) and, for a city, its point
 function where(hash){
- const inside=(hash&&shell.querySelector('#'+CSS.escape(hash)))?.closest('[data-world-space]')?.dataset.worldSpace;   // ♻️ the shell's own nodes: in the page or held out of it while another view shows
+ const inside=(hash?shell.querySelector('#'+CSS.escape(hash)):null)?.closest('[data-world-space]')?.dataset.worldSpace;   // ♻️ the shell's own nodes: in the page or held out of it while another view shows
  const cityPoint=inside==='cities'?cities.querySelector('.ui-floor a[href="#'+CSS.escape(hash)+'"]'):null;
  const floor=cityPoint?.closest('.ui-floor')?.dataset.floor;
  return {name:linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world',cityPoint};
