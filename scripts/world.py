@@ -2328,12 +2328,14 @@ def registered_icon(concept: str) -> str:
     return _registered_icons()[concept]["emoji"]
 
 
-def _wt(key: str, labels: dict[str, str] | None = None) -> str:
+def _wt(key: str, labels: dict[str, str] | None = None, *, target: str = "") -> str:
     """aria-label and title of one word of the chrome in the page's own language (ja); ``data-t`` names the catalogue entry that 🌐 swaps in,
     or ``labels`` (language code → words) carries the words of a tool of your own."""
     ja = labels["ja"] if labels else WORLD_TEXT[key][0] if key in WORLD_TEXT else chrome_word(key)
     swap = f'data-labels="{escape(json.dumps(labels, ensure_ascii=False, separators=(",", ":")), quote=True)}"' if labels else f'data-t="{key}"'
-    return f'aria-label="{escape(ja, quote=True)}" title="{escape(ja, quote=True)}" {swap}'
+    name = f"{ja}：{target}" if target else ja
+    suffix = f' data-label-target="{escape(target, quote=True)}"' if target else ""
+    return f'aria-label="{escape(name, quote=True)}" title="{escape(name, quote=True)}" {swap}{suffix}'
 
 
 def _world_categories(floors: list[dict[str, Any]]) -> list[str]:
@@ -2576,7 +2578,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         return f'<ul class="ui-world-rows {ul_class}"{data}>' + "".join(
             f'<li data-category="{sp["category"]}"><a href="#{spot_fragment(wid, sp["id"])}" data-x="{sp["x"]}" data-y="{sp["y"]}" data-floor="{on_floor[sp["id"]]}">'
             f'<span class="ui-world-arrow" aria-hidden="true">{WORLD_HERE}</span>{escape(sp["label"])}</a>'
-            + (f'<button type="button" class="ui-world-star" aria-pressed="false" {_wt("star")}>☆</button>' if star else "") + '</li>' for sp in spots) + '</ul>'
+            + (f'<button type="button" class="ui-world-star" aria-pressed="false" {_wt("star", target=sp["label"])}>☆</button>' if star else "") + '</li>' for sp in spots) + '</ul>'
     by_id = {sp["id"]: sp for f in floors for sp in f["spots"]}
     def custom(emoji: str, tool: dict[str, Any]) -> str:
         return _tool_html(emoji, tool, wid=wid, spot_rows=lambda ids: rows("", [by_id[i] for i in ids]))
@@ -3066,7 +3068,7 @@ function bindShots(el){el.dataset.js="";const marks=[...el.querySelectorAll(".ui
 // ⭐ the ★ of a place lists it in the header's ⭐ panel, on any floor. A row is known by its href.
 function bindFavs(el,say,kept,save){const favs=el.querySelector('.ui-world-favs');if(!favs)return;const fav=new Set(),rows=()=>[...el.querySelectorAll('.ui-world-spots a')],key=a=>a.dataset.fav||a.getAttribute('href'),
  show=()=>{for(const a of rows()){const on=fav.has(key(a)),b=a.parentElement.querySelector('.ui-world-star');b.setAttribute('aria-pressed',String(on));b.textContent=on?'★':'☆'}
-  favs.replaceChildren(...rows().filter(a=>fav.has(key(a))).map(a=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='ui-world-star';b.setAttribute('aria-pressed','true');b.dataset.t='star';b.textContent='★';li.append(a.cloneNode(true),b);return li}));say(favs)};
+  favs.replaceChildren(...rows().filter(a=>fav.has(key(a))).map(a=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='ui-world-star';b.setAttribute('aria-pressed','true');b.dataset.t='star';b.dataset.labelTarget=a.parentElement.querySelector('.ui-world-star').dataset.labelTarget;b.textContent='★';li.append(a.cloneNode(true),b);return li}));say(favs)};
  el.addEventListener('click',e=>{const b=e.target.closest('.ui-world-star');if(!b)return;const h=key(b.parentElement.querySelector('a'));if(fav.has(h))fav.delete(h);else fav.add(h);show();save({fav:[...fav]})});
  for(const a of rows())if(Array.isArray(kept.fav)&&kept.fav.includes(key(a)))fav.add(key(a));if(fav.size)show()}
 function bindMap(el){el.dataset.js="";const view=el.querySelector(".ui-world-view"),cam=el.querySelector(".ui-world-cam"),zmax=Number(el.dataset.zoomMax||4),pts=new Map();let fx=0,fy=0,z=1,moved=0,onFloor=()=>{};
