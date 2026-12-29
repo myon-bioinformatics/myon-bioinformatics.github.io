@@ -3560,6 +3560,13 @@ def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_it
         expect(page.locator(field)).to_have_value(written, timeout=60000)
         assert page.evaluate("uiViews.current") == tool
         cam.hold(1200)
+        if tool == "unit-studio":   # 🔁 the next example takes the last one's place without a question (an unexpected dialog would be dismissed)
+            page.goto("/tools/#examples-unit-studio")
+            page.wait_for_function("uiViews.current === 'examples'")
+            after = page.locator("details:has(#examples-unit-studio) [data-example]:has([data-example-open])").nth(1)
+            following = after.locator("code").text_content()
+            after.locator("[data-example-open]").click()
+            expect(page.locator(field)).to_have_value(following, timeout=60000)
     assert errors == []
     gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
