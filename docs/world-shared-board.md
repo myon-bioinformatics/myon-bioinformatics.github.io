@@ -13,14 +13,10 @@ both GitHub URLs; no arbitrary feed URL or credentials are accepted. A second
 public Issue with the same contract needs only a new identifier. World remains
 one caller via its existing `board.shared_issue` field.
 
-Other providers can reuse `bulletin_html(post_url, title=..., notice=..., post_label=...)`
-and `bindBulletin(panel, read)`. The caller supplies a trusted absolute HTTPS
-post link and implements `read(signal, observeHeaders)` in code, not as a URL
-in untrusted data. Return `{lines: [{author, time, text}], more: boolean}` in
-display order, forward the abort signal to I/O, call `observeHeaders` with
-response headers when available, and reject on errors. The UI keeps the
-manual refresh and text limits. A different feed format needs its own adapter;
-GitHub Discussions has no built-in reader, and no token or backend is added.
+The reader itself is `bindBulletin(panel, read)`: `read(signal, observeHeaders)` is supplied in code, not as a URL
+in untrusted data, and returns `{lines: [{author, time, text}], more: boolean}` in display order. It keeps the
+manual refresh and text limits. A different feed format needs its own reader;
+GitHub Discussions has none, and no token or backend is added.
 
 The board includes an expandable shared section and a separate-tab GitHub link.
 The current world, villagers, player, clock, countdown and local Post stay open.

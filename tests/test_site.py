@@ -5080,7 +5080,7 @@ def _lab_fetch(url):
     """🔌 The lab's code as record_chat copies it (lab/…); PokéAPI and MediaWiki answered from the lab's own fixtures."""
     if url.startswith('lab/'):
         return (LAB_CHECKOUT / url[4:]).read_text(encoding='utf-8')
-    if url.startswith(CHAT.POKEAPI.format(name='')):
+    if url.startswith('https://pokeapi.co/api/v2/pokemon/'):
         if url.endswith('/ditto'):
             return (LAB_CHECKOUT / 'fixtures/pokeapi/ditto.json').read_text(encoding='utf-8')
         raise OSError(f'HTTP 404: {url}')
@@ -6112,7 +6112,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
         if answer is not None:                                             # 🌐 a keyless API, answered with CORS as it does
             return r.fulfill(body=json.dumps(answer), content_type='application/json', headers=cors)
-        if url.startswith(CHAT.POKEAPI.format(name='')) and LAB_CHECKOUT.exists():   # 🐾 PokéAPI answered from the lab's fixture
+        if url.startswith('https://pokeapi.co/api/v2/pokemon/') and LAB_CHECKOUT.exists():   # 🐾 PokéAPI answered from the lab's fixture
             try:
                 return r.fulfill(body=_lab_fetch(url), content_type='application/json', headers=cors)
             except OSError:

@@ -7,11 +7,12 @@
 
 道具ページの chrome と共通の言葉（🏠 ⭐ ⚙️ 🌐 🗒️ ⋯、🫧 🚪 📦、「あとN分」）は
 PySaiyanWeBoo のカタログ（`chrome_word`）が正本で、ここには書きません。
+`ownHome`・`ownSettings` は、サイトのヘッダーの 🏠 ⚙️ と並ぶ画面（`embedded`）でのワールド自身の 🛖 🕹️ です。
 言葉を直す・足すときはこの表だけを直します。`scripts/world.py` の `world_text` が読み、
 形（キーの重複なし、全言語そろっていること）を確かめて `WORLD_TEXT` になります。
 
 ```toon
-text[69]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   avatar,絵文字を変える,Change emoji,Changer d'emoji,Cambiar emoji,Mudar emoji,تغيير الرمز التعبيري,更换表情,Сменить эмодзи,Ganti emoji,Emoji ändern,Badilisha emoji
   zoom,ズーム（回して拡大・縮小）,Zoom (turn to zoom in or out),Zoom (tournez pour agrandir ou réduire),Zoom (gira para acercar o alejar),Zoom (gire para aproximar ou afastar),التكبير (أدر للتكبير أو التصغير),缩放（旋转以放大或缩小）,"Масштаб (поверните, чтобы приблизить или отдалить)",Zum (putar untuk memperbesar atau memperkecil),Zoom (drehen zum Vergrößern oder Verkleinern),Kuza (zungusha kukuza au kupunguza)
   overlay,地図の上の操作類の透け具合,How see-through the controls over the map are,Transparence des commandes sur la carte,Transparencia de los controles sobre el mapa,Transparência dos controles sobre o mapa,شفافية عناصر التحكم فوق الخريطة,地图上控件的透明度,Прозрачность элементов управления над картой,Transparansi kontrol di atas peta,Durchsichtigkeit der Bedienelemente über der Karte,Uwazi wa vidhibiti juu ya ramani
@@ -81,4 +82,80 @@ text[69]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   next,つぎへ,Next,Suivant,Siguiente,Próximo,التالي,下一句,Далее,Lanjut,Weiter,Inayofuata
   open_chest,宝箱をあける,Open chest,Ouvrir le coffre,Abrir el cofre,Abrir o baú,فتح الصندوق,打开宝箱,Открыть сундук,Buka peti,Truhe öffnen,Fungua sanduku
   quiz,クイズ,Quiz,Quiz,Cuestionario,Quiz,اختبار,问答,Викторина,Kuis,Quiz,Jaribio
+  ownHome,このワールドのホーム,This world's home,Accueil de ce monde,Inicio de este mundo,Início deste mundo,بداية هذا العالم,本世界的首页,Начало этого мира,Beranda dunia ini,Start dieser Welt,Mwanzo wa ulimwengu huu
+  ownSettings,このワールドの設定,This world's settings,Réglages de ce monde,Ajustes de este mundo,Configurações deste mundo,إعدادات هذا العالم,本世界的设置,Настройки этого мира,Pengaturan dunia ini,Einstellungen dieser Welt,Mipangilio ya ulimwengu huu
+```
+
+## 📜 会話の知識と探索の巻物
+
+「もっと話す」がたどる関係と、探索の巻物の決まりです。`scripts/world_shell.py` の `dialogue_graph` が読みます。
+
+- `terms` は呼び名（`aliases` は空白区切り）。並びは冒険に残る話題の番号なので、足すときは末尾へ。
+- `relations` は関係と、その両側に来てよい `type`。
+- `facts` の `text` が空なら `scroll` から作る説明、村人の id ならその人の `topic` の答え。`evidence` はその事実を書いた原稿で、空ならこの原稿です。
+
+```toon
+scroll:
+  id: meadow-drop-scroll
+  label: 探索の巻物
+  reusable: true
+  field:
+    context: 移動中
+    aliases: 移動 探索中 非戦闘
+    target: 未取得のどうぐ
+    radius_tiles: 6
+    duration_seconds: 3
+  battle:
+    context: 戦闘中
+    aliases: 戦闘 バトル
+    target: やくそう
+    item_id: meadow-drop-herb
+    chance_percent: 30
+    quantity: 1
+    uses_turn: true
+guide:
+  tactics[3]: 巻物を持っていて薬草を補充したいとき、次が通常攻撃でHPに余裕があれば、薬草を探す手があります。,次が強攻撃なら、まずぼうぎょを優先します。,次の攻撃が分からなければ、敵の予告や「💡 ヒント」を確認します。
+  links[1]{label,href}:
+    攻略判断の検証例（GitHub）,"https://github.com/myon-bioinformatics/OnTautoLogy/pull/72"
+terms[16]{name,type,aliases}:
+  昼ヶ丘,場所,ヒルガオカ
+  サツマイモ,道具,さつまいも おいも いも 🍠
+  ドラゴン,住人,竜 りゅう 🐉
+  木の看板,目印,看板 nogard
+  リバースロンドン,場所,ロンドン London
+  癒しの水,道具,いやしの水 マナのしずく
+  火,地形,炎 🔥
+  パリ,場所,Paris
+  MP,能力,魔力
+  設定,道具,⚙️ 歯車 セーブ
+  復活の呪文,形式,呪文 じゅもん
+  竜の巻物,道具,竜のまきもの
+  探索の巻物,道具,探索のまきもの
+  敵,相手,魔物
+  未取得のどうぐ,道具,未取得のアイテム
+  やくそう,道具,薬草
+relations[10]{relation,from,to}:
+  産物,場所,道具
+  好物,住人,道具
+  現れる,住人,目印
+  所在地,目印 地形,場所
+  消す,道具,地形
+  回復,道具,能力
+  保存形式,道具,形式
+  発見対象,道具,道具
+  呼べる,道具,住人
+  攻撃対象,道具,相手
+facts[12]{source,relation,target,text,evidence}:
+  竜の巻物,呼べる,ドラゴン,ロンドンで初めてドラゴンをなでると竜の巻物を受け取る。旅先でも同じドラゴンを呼べる。,""
+  探索の巻物,発見対象,未取得のどうぐ,"",""
+  探索の巻物,発見対象,やくそう,"",""
+  竜の巻物,攻撃対象,敵,戦闘中はドラゴンが敵1体を攻撃する。巻物は何度でも使える。,""
+  昼ヶ丘,産物,サツマイモ,昼ヶ丘でサツマイモが育つ。,docs/world-overworld.md
+  ドラゴン,好物,サツマイモ,meadow-npc-smith,docs/world-overworld.md
+  ドラゴン,現れる,木の看板,木の看板の陰にドラゴンがいるらしい。,docs/world-cities.md
+  木の看板,所在地,リバースロンドン,ロンドンには nogard と書かれた木の看板がある。,docs/world-cities.md
+  癒しの水,消す,火,癒しの水は正面の火を一つ消す。,docs/world-overworld.md
+  火,所在地,パリ,パリでは村で拾った水を火に使える。,docs/world-cities.md
+  癒しの水,回復,MP,人に使うとMPを10回復する。,docs/world-overworld.md
+  設定,保存形式,復活の呪文,冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。,README.md
 ```

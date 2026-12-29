@@ -1451,12 +1451,12 @@ rescue:
     q-hydrant-refill,消火栓で急速補給,街の給水栓やセーヌ水路で水タンクを満タンにする。,refill,1,15,10,""
     q-solve-quiz,巡回隊の補給,消火で水を使ったあと、消火栓か給水所でタンクを補充する。,replenish,1,20,15,""
     q-boss-inferno,大火災インフェルノ鎮火,"左岸奥地の大火災インフェルノ(21, 31)を完全鎮圧する！",boss_fire,1,80,60,""
-  badges[7]{id,emoji,label,desc}:
-    b-first-fire,🌱,初動消火,最初の火災を消火し街に花を咲かせた
-    b-fire-five,🌷,消火エキスパート,5箇所以上の火災を消火した
-    b-boss-down,🌋,インフェルノ制覇,最大規模の大火災インフェルノを鎮圧した
-    b-geared-up,⛑️,フル装備ヒーロー,宝箱からノズル・スーツ・タンク・ヘルメットを揃えた
-    b-hydrant-master,🚰,水脈マイスター,消火栓やセーヌ川で3回以上給水した
-    b-long-watch,🚒,街の消防隊,10箇所の火災を鎮火した
-    b-green-paris,🌳,緑化のグラン・エロー,ガーデン緑化セルが8マス以上に達した
+  badges[7]{id,kind,count,emoji,label,desc}:
+    b-first-fire,fire,1,🌱,初動消火,最初の火災を消火し街に花を咲かせた
+    b-fire-five,fire,5,🌷,消火エキスパート,5箇所以上の火災を消火した
+    b-boss-down,boss_fire,1,🌋,インフェルノ制覇,最大規模の大火災インフェルノを鎮圧した
+    b-geared-up,chest,4,⛑️,フル装備ヒーロー,宝箱からノズル・スーツ・タンク・ヘルメットを揃えた
+    b-hydrant-master,refill,3,🚰,水脈マイスター,消火栓やセーヌ川で3回以上給水した
+    b-long-watch,fire,10,🚒,街の消防隊,10箇所の火災を鎮火した
+    b-green-paris,garden,8,🌳,緑化のグラン・エロー,ガーデン緑化セルが8マス以上に達した
 ```
