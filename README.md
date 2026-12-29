@@ -321,17 +321,17 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ![Portfolio search and tag filter, the ⚙️ display modes and colours, then the tools (📍 map pins, 🧾 test report, 🎞 GIF, 📄 HTML import, 🪐 worlds) in Chromium](docs/evidence/browser.gif)
 
-🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · 🎞️ 2026-11-29 (Chromium 158) · receipt [`docs/evidence/browser.json`](docs/evidence/browser.json)
+🧾 The current recording's browser version, recording date, frame count,
+per-shot pass/fail summary and GIF SHA-256 are in
+[`docs/evidence/browser.json`](docs/evidence/browser.json).
+The receipt measures the recorded shots, not the full test suite. For the
+current static, browser (front/levels), and Pages checks, see
+[CI runs](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/actions/workflows/ci.yml)
+and [Pages runs](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/actions/workflows/pages.yml).
+These separately report failures and skips for each tested revision.
+Locally, the generated site is tested with `uv run --locked --only-group test python -m pytest tests`.
 
-| 🧪 Suite | ✅ | ⏭️ | 📝 |
-| --- | ---: | ---: | --- |
-| Playwright Test, generated site (`playwright.generated.config.js`) | 91 | 1 | |
-| Playwright Test, source tree (`playwright.config.js`) | 90 | 2 | |
-| `pytest tests` | 105 | 0 | +1 local-only: Python/Node browser path differed because this machine aliases Chromium revisions |
-| `tools/portable_playwright.py` / `.mjs` (project catalog) | 11 + 11 | | |
-| 🎞️ evidence GIF shots | 10 | | 🪄 推定・推移工房 needs Pages' Plotly, so it is not in the local GIF |
-
-🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
+🌐 External resource handling is recorded per shot in the receipt.
 📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it). The installed generator must match that pin. The build creates the shared assets and publishes their commit and SHA-256 receipt in `tools/vendor/pswb/generated.lock.json`; the receipt is not a source lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`; the 🧰 panels are built from this repository's source. None of these generated browser files are kept in git. CI compares independent generations byte for byte. `uv run --locked python scripts/project_pages.py --stage .generated-site` builds the whole site for tests and local previews. To move the pin, run `uv lock --upgrade-package pysaiyanweboo` and review the resolved commit in `uv.lock`. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 CI on `main` re-records it in the front lane from the receipt's plan (`evidence-gif … --plan docs/evidence/browser.json`) and commits the GIF and its receipt. By hand (the site as CI builds it; 🧾 the plan is the receipt's):
@@ -432,7 +432,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 [`tools/#simulation`](https://myon-bioinformatics.github.io/tools/#simulation) は、どの題材も図（推移）と計算（式・途中の値・結果）を1組で見せます。物理・化学・生命・地球・情報から資格試験の計算まで、同じ組み方です。
 
-- **原稿**：[`docs/site.md#simulation`](docs/site.md#simulation)。題材1つが `## ` の1節で、`estimate:` の TOON が条件・図の線・計算の式を持ちます。題材を足す・直すのは原稿だけで、モデルを新しく書くときだけ FFSS に足します。
+- **原稿**：[`docs/site.md`](docs/site.md) の最上位見出し「🪄 推定・推移工房」（`app: simulation`）。題材1つが `## ` の1節で、`estimate:` の TOON が条件・図の線・計算の式を持ちます。題材を足す・直すのは原稿だけで、モデルを新しく書くときだけ FFSS に足します。
 - **計算**：FluidFullSpeedSimulation の `fluidlib`（`model:` が指す関数）と、`estimate:` の式です。`scripts/pocket_lab.py` がビルドで原稿の条件の答えを作り、条件を動かしたときは同じ Python がページの中（Pyodide）で答えます。
 - **図**：DRAgoWing が作る Plotly の図で、時間はスライダーか x 軸の範囲で動かします。
 - **知識グラフ**：題材の表と、ノート・📐 の `calculation`、道具・リポジトリ・用語・単位・顔文字・操作の絵文字などの表は、そのまま1つのグラフになります（`docs/knowledge-graph.toon` と Turtle の `docs/knowledge-graph.ttl`。ビルドで作り、git には置きません）。どの列が何かは、表のある原稿の `graph:`（計算なら Aoi の `calculate`）に1回だけ書いてあります。絵文字の英語名は QueRyu の `emoji_names.toon`（もとは unicode-emoji-json、MIT、© 2019 Mu-An Chiou）から、サイトにある絵文字の分だけ付けます。グラフのためのデータは別に作りません。表をまたいで同じものをまとめるのは、`key` と宣言した列だけです。
