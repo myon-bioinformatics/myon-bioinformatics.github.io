@@ -188,7 +188,6 @@ LAB = tuple(f'makimonolib/{name}' for name in (
     'pokeapi.py', 'keyless.py')) + (
         'deploy/wikipedia-mcp/catalog.generated.json', 'LICENSE', 'vendor.lock.json',
         'vendor/cli_args.py', 'vendor/cli_args-LICENSE', 'vendor/markdown.py', 'vendor/markdown-LICENSE')
-POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 # ⚖️ Jev's tool families → the server's tools /ask offers ('none': no tool; another family or a low confidence: every tool)
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}

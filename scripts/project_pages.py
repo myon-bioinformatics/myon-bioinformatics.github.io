@@ -43,7 +43,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 import posixpath
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
@@ -220,7 +220,6 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア).
     Internal destinations such as 🗼 パラレル東京 are not front-page links. A link text the page repeats under many headings (each project's
     🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
-    import pysaiyanweboo as ui
     from pswlib.doors import page_doors
     if document is None:
         document = _front_module().document(ROOT, samples=samples)
@@ -306,15 +305,11 @@ skipContent.addEventListener('click',()=>{
  target.focus();
  target.scrollIntoView({block:'start'});
 });
-// 🗂️ A jump (❓ a manual's card, a #link) to a fold, or to a field inside closed folds, opens them and lands there: what the
-// browser's own fragment navigation does for a target inside <details>, said here for the fold itself and for every engine.
+// 🗂️ A jump (❓ a manual's card, a #link) to a fold shown as a button lands on its summary, for the fold has no box of its own.
+// PSWB's views.js opens the folds around any target and lands there.
 addEventListener('hashchange',()=>{
  let target=null;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}
- let fold=target?.closest('[data-ui-view] details:not([open])');
- const tab=target?.matches('.fold-tabs>details');   // 🗂️ a fold shown as a button has no box of its own: its summary does
- if(!fold&&!tab)return;
- for(;fold;fold=fold.parentElement.closest('[data-ui-view] details:not([open])'))fold.open=true;
- (tab?target.firstElementChild:target).scrollIntoView();
+ if(target?.matches('.fold-tabs>details'))target.firstElementChild.scrollIntoView();
 });
 """
 
@@ -413,7 +408,6 @@ def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
     from pswlib import page as psw_page
-    import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
     if 'class="ui-skip-content"' in page or not head:
@@ -569,7 +563,6 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     from pswlib import chrome as psw_chrome, page as psw_page
-    import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
     # 🔊 the page read aloud by the scroll's voice (kome-tts, mame-tts for a pronunciation): nothing of it is fetched before the press
     tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs"}, **(tools or {}), "🔔": progress_tool(path)}
@@ -804,11 +797,6 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         document = psw_page.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
-    page = page.replace(
-        '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs">',
-        '<p class="ui-world-empty"><span data-texts="{&quot;en&quot;: &quot;No favorites yet&quot;, &quot;ja&quot;: &quot;お気に入りはまだありません&quot;}">No favorites yet</span></p><ul class="ui-world-rows ui-world-favs">',
-        1,
-    )
     page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
     return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
@@ -1546,7 +1534,6 @@ def sample_stand_in(title: str) -> str:
     """🖼 What a 🧰 Tools card's picture shows when its page could not be recorded: the page's name and ⏳, in the site's look,
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
     from pswlib import page as psw_page
-    import pysaiyanweboo as ui
     return psw_page.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'github-like', 'blocks': [
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': _site()['not_recorded'], 'muted': True}]})
 
@@ -1597,7 +1584,6 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             finally:
                 chromium.close()
     import base64
-    import pysaiyanweboo as ui
     folder = Path(output) / SAMPLES
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
@@ -2670,101 +2656,42 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
 # from their default branches at deploy time; each lives at tools/<card id>/, not at the repository's name ──
 TOOLS = 'media/tools/receipt.json'       # what this build recorded; the pages live under their folders (not kept in git)
 CHECKOUTS = '.test-deps'   # 🧪 local checkouts (CI pins them) that --stage builds the tools from, one folder per repository
-_LINK_ATTR = re.compile(r'(?P<attr>\b(?:href|src)=)(?P<quote>["\'])(?P<url>[^"\']+)(?P=quote)')
-_FORWARD_ONLY = re.compile(r'<meta\s+http-equiv=["\']?refresh', re.IGNORECASE)   # 🗑 a page that only forwards is not published
 
 
-def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
-    """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → {page: card id}, one
-    build for the cards that share one, each placed at tools/<id>/."""
-    builds = {}
-    for card in _front_module().portal_tools():
-        if 'build' in card:
-            build = card['build']
-            builds.setdefault((build['repository'], tuple(build['run'])), {})[build.get('page', '')] = card['id']
-    return builds
-
-
-def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
-    """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
-    (``{'': 'tools/slide-studio/', 'tools/': 'tools/other/'}``), and the links between them, a web manifest's shortcuts and
-    scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
-    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out, and so is a page no card names
-    (a second address of the same tool, or one no card took: Ironmate's slides/ and tools/): a link to it leads to its card's."""
-    if '' not in routes:
-        raise ValueError('a build places its root somewhere (routes has "")')
-    missing = {page for page in routes if not (built / page / 'index.html').is_file()}
-    routes = {page: folder for page, folder in routes.items() if not page or page not in missing}
-    order, pages = sorted(routes, key=len, reverse=True), {page + 'index.html' for page in routes}
-    def moved(path: str) -> str:
-        prefix = next(prefix for prefix in order if path.startswith(prefix))
-        if (path.endswith('/') and (built / path / 'index.html').is_file() and path not in routes) or (path.endswith('.html') and path not in pages):
-            return routes[prefix] + ('' if path.endswith('/') else 'index.html')          # 🧰 an unnamed page: its card's page
-        return routes[prefix] + path[len(prefix):]
-    def link(source: str, url: str) -> str:
-        parts = urlsplit(url)
-        if not parts.path or parts.scheme or parts.netloc or parts.path.startswith('/'):
-            return url
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(source), parts.path))
-        if parts.path.endswith('/'):
-            target = '' if target == '.' else target + '/'
-        if target == '..' or target.startswith('../'):
-            return url
-        path = posixpath.relpath(moved(target), posixpath.dirname(moved(source))) + ('/' if parts.path.endswith('/') else '')
-        return urlunsplit(('', '', path, parts.query, parts.fragment))
-    for path in built.rglob('*'):
-        if not path.is_file() or path.name == '.nojekyll':
-            continue
-        source = path.relative_to(built).as_posix()
-        page = path.read_text(encoding='utf-8') if path.suffix == '.html' else ''
-        if _FORWARD_ONLY.search(page) or path.suffix == '.html' and source not in pages:
-            continue
-        target = mapped / moved(source)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix == '.html':
-            target.write_text(_LINK_ATTR.sub(lambda m: m['attr'] + m['quote'] + link(source, m['url']) + m['quote'], page), encoding='utf-8')
-        elif path.suffix == '.webmanifest':                    # 📱 one shared app opens its sibling tools under tools/
-            manifest = json.loads(path.read_text(encoding='utf-8'))
-            manifest['scope'] = posixpath.relpath('tools', posixpath.dirname(moved(source))) + '/'
-            for shortcut in manifest.get('shortcuts', []):
-                shortcut['url'] = link(source, shortcut['url'])
-            target.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        else:
-            shutil.copyfile(path, target)
-    return missing
+def tool_builds() -> dict[tuple[str, tuple[str, ...]], str]:
+    """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → the card's id, placed at tools/<id>/."""
+    return {(card['build']['repository'], tuple(card['build']['run'])): card['id'] for card in _front_module().portal_tools() if 'build' in card}
 
 
 def collect_tools(output: Path, checkouts: dict[str, Path], commits: dict[str, str]) -> dict:
-    """Build each repository's tools (``tool_builds``) from its checkout (``checkouts``: repository → path) with this ``python``
+    """Build each repository's tool (``tool_builds``) from its checkout (``checkouts``: repository → path) with this ``python``
     (📦 its pages group carries the locked PySaiyanWeBoo the tools render through) and place each at ``output/tools/<id>/`` (the 🧰
-    screen takes its page in: ``tool_panels``), then write the receipt; a build that fails is left out, what was there stays."""
+    screen takes its page in: ``tool_panels``), then write the receipt; a build that fails, or has no index.html, is left out and
+    what was there stays."""
     made, failed = [], {}
-    for (repository, run), pages in tool_builds().items():
+    for (repository, run), card in tool_builds().items():
         if repository not in checkouts:
             continue
         try:
             with tempfile.TemporaryDirectory() as tmp:       # build aside; what was there stays for a card the build did not make
-                built, mapped = Path(tmp) / 'site', Path(tmp) / 'mapped'
+                built, dest = Path(tmp) / 'site', Path(output) / 'tools' / card
                 if run == ('portfolio:slide-studio',):
                     # Only the Office model and shell come from Ironmate. No historical site builder is executed.
                     load_module('publish_slide_studio', 'scripts/publish_slide_studio.py').publish(checkouts[repository], built)
-                else:
-                    done = subprocess.run([sys.executable, *(str(built) if arg == '{out}' else arg for arg in run)], cwd=checkouts[repository],
-                                          check=True, capture_output=True, timeout=900, env=_their_env())
-                    if '{out}' not in run:                   # 🌡️ one page on stdout
-                        built.mkdir()
-                        (built / 'index.html').write_bytes(done.stdout)
-                missing = place_built(built, {page: f'tools/{card}/' for page, card in pages.items()}, mapped)
-                failed.update({card: 'no page' for page, card in pages.items() if page in missing})   # ⏸ that card only
-                for card in (card for page, card in pages.items() if page not in missing):
-                    dest = Path(output) / 'tools' / card
-                    if dest.exists():
-                        shutil.rmtree(dest)
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(mapped / 'tools' / card), str(dest))
-                    made.append(card)
+                else:                                        # 🌡️ one page on stdout
+                    told = {'{app}': lambda: simplex_cells_app('docs/site.md#simplex-cells')}
+                    done = subprocess.run([sys.executable, *(told[arg]() if arg in told else arg for arg in run)], cwd=checkouts[repository], check=True, capture_output=True, timeout=900, env=_their_env())
+                    built.mkdir()
+                    (built / 'index.html').write_bytes(done.stdout)
+                if not (built / 'index.html').is_file():
+                    raise FileNotFoundError('index.html')
+                if dest.exists():
+                    shutil.rmtree(dest)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(built, dest)
+                made.append(card)
         except (OSError, subprocess.SubprocessError, ValueError, ImportError) as exc:
-            failed.update({card: type(exc).__name__ for card in pages.values() if card not in made})
+            failed[card] = type(exc).__name__
     receipt = {'schema': 'portfolio-tools/2', 'commits': commits, 'made': made, 'failed': failed}
     path = Path(output) / TOOLS
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -2782,10 +2709,10 @@ def record_tools(output: Path, remote: str = 'https://github.com/', *, root: Pat
         except (OSError, subprocess.SubprocessError) as exc:
             lines.append(f'⏸ {repository}: checkout failed ({type(exc).__name__})')
     receipt = collect_tools(output, checkouts, commits)
-    for (repository, _), pages in tool_builds().items():
+    for (repository, _), card in tool_builds().items():
         if repository in checkouts:
-            lines += [f"✅ {card} @ {commits[repository][:7]} → tools/{card}/" if card in receipt['made'] else
-                      f"⏸ {card}: {receipt['failed'].get(card, 'not built')}" for card in pages.values()]
+            lines.append(f"✅ {card} @ {commits[repository][:7]} → tools/{card}/" if card in receipt['made'] else
+                         f"⏸ {card}: {receipt['failed'].get(card, 'not built')}")
     return lines
 
 
@@ -2834,106 +2761,37 @@ def stage_tools(output: Path, root: Path = ROOT) -> dict | None:
     return collect_tools(output, checkouts, {repository: _checkout_commit(path) for repository, path in checkouts.items()})
 
 
-def simplex_cells_document(page: str, source: str) -> str:
-    """Compose the provider's existing numeric editor as a table-first workshop.
-
-    🧮 | 🌡️ The intact table block and the preview panel (figure, legend, stats) share one row ahead of the data/colour
-    controls, so a cell edited is seen in the heatmap without scrolling (a narrow screen stacks them). DRAgoWing owns
-    parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
-    expose these named HTML elements.
-    """
-    from pswlib import shared as _psw_shared
-    from pswlib import theme as psw_theme
-    from pswlib import chrome as psw_chrome, page as psw_page
-    ui = importlib.import_module(DISTRIBUTION)
+def simplex_cells_app(source: str) -> str:
+    """🧮 What the provider's ``page()`` is told (``{app}`` of the card's build): the manuscript's title and headings, its palette and
+    the first 📚 table; the header's ⚙️ and the manual are this screen's (not ``alone``)."""
     rich = _rich()
     manuscript = rich.read(source)
-    title, words, _ = rich.app_words(manuscript, 'simplex-cells')
-    layout = rich.app_layout(manuscript, 'simplex-cells', 'workspace')
-    design = rich.app_design(ui, manuscript, 'simplex-cells', layout['workspace'], movable=(),
+    (title, words, _), data = rich.app_words(manuscript, 'simplex-cells'), rich.app_data(manuscript, 'simplex-cells')
+    return json.dumps({'title': title, **{name: words[name] for name in ('cells', 'data', 'preview')}, 'palette': data['palette'],
+                       'first': data['library'][0]['case'], 'alone': False}, ensure_ascii=False)
+
+
+def simplex_cells_document(page: str, source: str) -> str:
+    """Compose the provider's existing numeric editor as a table-first workshop: its 画面デザイン, the 📚 notes and the 💾 menu.
+
+    DRAgoWing owns the layout, parsing, formulas, SVG and persistence (``simplex_cells_app`` names it); Ironmate still owns its workbook."""
+    from pswlib import chrome as psw_chrome, page as psw_page
+    rich, ui = _rich(), importlib.import_module(DISTRIBUTION)
+    manuscript = rich.read(source)
+    design = rich.app_design(ui, manuscript, 'simplex-cells', rich.app_layout(manuscript, 'simplex-cells', 'workspace')['workspace'], movable=(),
                              variables=('--ui-table-gap',))
-    root = '<main class="ui-page">'
-    if page.count(root) != 1:
-        raise ValueError('DRAgoWing main layout changed: cannot assemble simplex-cells')
-    page = page.replace(root, '<main id="simplex-design-panel" class="ui-page"' + design['root'] + '>', 1)
-    table = re.search(r'<details class="hm-details" id="table-details" open hidden>.*?</details>', page, re.S)
-    if not table or not re.search(r'(?<=</header>)\s*', page):
-        raise ValueError('DRAgoWing table layout changed: cannot assemble simplex-cells')
-    block = table[0].replace('class="hm-details"', 'class="ui-panel hm-details" data-ui-design-region="cells" data-ui-design-live', 1)
-    page = page[:table.start()] + page[table.end():]
-    preview = re.search(r'<section class="ui-panel" aria-labelledby="preview-heading">.*?</section>', page, re.S)
-    if not preview:
-        raise ValueError('DRAgoWing preview layout changed: cannot assemble simplex-cells')
-    page = page[:preview.start()] + page[preview.end():]
-    target = re.search(r'(?<=</header>)\s*', page)
-    preview_block = preview[0].replace('<section class="ui-panel"', '<section class="ui-panel" data-ui-design-region="preview" data-ui-design-live', 1)
-    workspace = rich.region_html(layout['workspace'], {'cells': block, 'preview': preview_block})
-    page = (page[:target.end()] + design['chooser'] + f'<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>{workspace}</div>\n'
-            + page[target.end():])
-    escape = lambda value: html.escape(value, quote=True)
-    # 🎨 one colour picker: ⚙️'s このページの色 already sets pswb-theme, so the provider's own テーマ beside the h1 goes (#808)
-    theme = re.search(r'\s*<label class="ui-layout-switch">テーマ <select data-ui-theme-switch>.*?</select></label>', page, re.S)
-    # 🧮 opened on the provider's own 数式の例 (its 📚 library), not on a 2×3 of 欠測 that shows nothing yet (#808)
-    library = re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page, re.S)
-    empty = re.search(r'const DEFAULT_SOURCE = "(\[\[[^"<]*\]\])";', page)
-    if not theme or not library or not empty or page.count(f'spellcheck="false">{empty[1]}</textarea>') != 1:
-        raise ValueError('DRAgoWing header or library changed: cannot assemble simplex-cells')
-    page = page[:theme.start()] + page[theme.end():]
-    first = json.loads(library[1])['formulas']
-    page = page.replace(empty[0], f'const DEFAULT_SOURCE = {_psw_shared.script_json(first)};', 1)
-    page = page.replace(f'spellcheck="false">{empty[1]}</textarea>', f'spellcheck="false">{escape(first)}</textarea>', 1)
-    # 🌈 the app fence's palette is what the figure opens with and 最初に戻す returns to; the provider's own first one is white, which colours nothing.
-    # Every earlier visit kept that white as a draft, so the choice is kept under its own name: a palette picked from now on comes back.
-    palette = rich.app_data(manuscript, 'simplex-cells')['palette']
-    for before, after in (('<option value="white" selected>白（既定・値で色分けしない）', '<option value="white">白（値で色分けしない）'),
-                          (f'<option value="{palette}">', f'<option value="{palette}" selected>'),
-                          ('data-ui-draft="palette"', 'data-ui-draft="colours"'),
-                          ('el("palette").value = "white";', f'el("palette").value = "{palette}";')):
+    for before, after in (('<main class="ui-page">', '<main id="simplex-design-panel" class="ui-page"' + design['root'] + '>'),
+                          ('<div class="ui-grid" data-simplex-workspace', design['chooser'] + '<div class="ui-grid" data-simplex-workspace')):
         if page.count(before) != 1:
-            raise ValueError('DRAgoWing palette changed: cannot assemble simplex-cells')
+            raise ValueError('DRAgoWing layout changed: cannot assemble simplex-cells')
         page = page.replace(before, after, 1)
     # 🔰 the app fence's library rows: 数式の例 first (what the textarea now holds), each sample with its note
     page = rich.library_marked(page, rich.app_data(manuscript, 'simplex-cells').get('library'), id='table-library')
-    page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
-    page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
-    page = page.replace('<p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>', '', 1)   # the manuscript above the app says it
-    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview')):
-        page = page.replace(before, escape(words[name]), 1)
-    # ❓ which key moves where and how a formula is written are the manual's and 🗃️'s; the table keeps its controls
-    page = re.sub(r'\s*<p class="ui-muted">Tab で右へ[^<]*</p>|\s*<span class="ui-muted">例: <code>.*?</span>', '', page, count=2)
-    # 🗂️ the data and colour settings fold under their own heading (closed: 🧮 the cells and 🌡️ the figure are what is read first);
-    # the form stays in the page, so the figure still draws from its values and a draft still comes back
-    settings = re.search(r'(<section class="ui-panel" aria-labelledby="input-heading">\s*)(<h2 id="input-heading">[^<]*</h2>)(.*?)(</section>)', page, re.S)
-    if not settings:
-        raise ValueError('DRAgoWing settings layout changed: cannot assemble simplex-cells')
-    page = (page[:settings.start()] + f'{settings[1]}<details id="heatmap-settings"><summary>{settings[2]}</summary>{settings[3]}</details>{settings[4]}'
-            + page[settings.end():])
-    # Only complete text-only presentation labels change. DRAW's controls,
-    # formula/paint state, keyboard navigation and export scripts stay intact.
-    summary = f'<summary>{escape(words["cells"])}</summary>'
-    page = page.replace(summary, f'<summary{psw_theme.design_label_attrs(words["cells"])}>{escape(words["cells"])}</summary>', 1)
-    page = re.sub(r'<button type="button"(?=[^>]*\bid="(?:add-row|add-col|paint-cell)")([^>]*)>([^<>]+)</button>',
-                  lambda m: f'<button type="button"{m[1]}{psw_theme.design_label_attrs(html.unescape(m[2]))}>{m[2]}</button>', page)
-    # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
-    page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
-                        '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
-                        # 🧮 | 🌡️ one row of 8px steps; 🏷️ one legend: the figure draws its own while 軸ラベル・凡例 is on
-                        '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
-                        '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
-                        '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
-                        # 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it (#810)
-                        '#paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}'
-                        # 🗂️ the folded settings' heading reads as their summary; 📊 the four tiles stay small beside the figure
-                        '#heatmap-settings>summary{cursor:pointer}#input-heading{display:inline;margin:0}'
-                        '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#stats .ui-stat{margin:0;padding:8px}'
-                        '@media(max-width:600px){#stats .ui-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:144px;overflow-x:auto;padding-bottom:8px}}'   # ↔️ one row on a phone
-                        '#table-scroll{margin-block-start:8px}#table-details .hm-actions:last-child{margin-block-end:0}[aria-labelledby=preview-heading]>h2{margin:0 0 8px}'
-                        '#stats .ui-stat-value{font-size:24px;line-height:32px}'
-                        'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
     # may be detached. The shared provider owns the one design preference.
     page = psw_page.add_part(page, {
-        'css': design['css'] + '[data-ui-design-scope=simplex-cells][data-ui-design=wide] [data-simplex-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-table-gap)}',
+        'css': design['css'] + '[data-ui-design-scope=simplex-cells][data-ui-design=wide] [data-simplex-workspace]{grid-template-columns:minmax(0,1fr);gap:var(--ui-table-gap)}'
+               '#downloads a[download$=".csv"],#downloads a[download^="matrix."]{display:none!important}',   # 💾 has them as its rows
         'js': rich.document_design_js(design, 'simplex-design-panel'),
     })
     own = psw_chrome.chrome_rows_of(page)
@@ -2983,7 +2841,7 @@ def _named(name: str):
 @functools.cache
 def _sibling(path: str) -> ModuleType:
     """A repository script (a card's maker, 🪐 world_shell for the world page and spell keys, 📍 map_tool), loaded once per
-    build: 🔀 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
+    build: 🔺 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
     return load_module(Path(path).stem, path)
 
 
@@ -3041,13 +2899,13 @@ def _ironmate_frame_csp(page: str) -> str:
 SAVES = {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
 SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
 SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+import {downloadText} from "./vendor/pswb/js/records.js";
 const cfg = JSON.parse(document.querySelector("#save-config").textContent);
 const said = (text, show = true) => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
   if (out) { out.textContent = text; if (show) menu.open = true; } };   // 💾 stays open on what a 💾 press did: a room takes a moment to start;
                                                                          // a tool's own TOON ask (ui-toon) only writes, it never opens 💾 (#808)
 const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
-const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
+const keep = (name, held, type) => { downloadText(name, held, type); said("💾 " + name); };
 const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
 const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
@@ -3064,7 +2922,7 @@ const ironmate = async (module, name, args, show = false) => {                  
 };
 const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
   const made = await ironmate("ironlib.page_ooxml", "page_file", [kind, blocks, title, saved], true);
-  return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
+  return [Uint8Array.from(atob(made.base64), c => c.charCodeAt(0)), made.type]; };
 async function answer(event) {
   const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
   const view = (frame || scope).closest?.("[data-ui-view]")?.id;
@@ -3073,8 +2931,8 @@ async function answer(event) {
   try {
     const own = scope.querySelector('a[download$=".csv"][href]');                    // 🧮 a tool's own CSV is its table
     const table = "csv,xlsx".includes(d.key) && own ? await (await (scope.defaultView || window).fetch(own.href)).text() : null;
-    if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
-    else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
+    if (d.key === "csv") keep(name, table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n"), "text/csv;charset=utf-8");
+    else keep(name, ...await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
   } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
 }
 // 📜 PySaiyanWeBoo's ui-toon (the header's 🧾 → 📜 TOON, the slide editor's 📤 TOON / 📥 / 📤 PPTX): Ironmate's dump_toon / parse_toon
@@ -3494,7 +3352,6 @@ CENTRALITY_LABELS = (
 def centrality_table(scores: dict[str, dict[str, float]]) -> str:
     """One audit table, not navigation-card decoration. Order by degree then page ID."""
     from pswlib import parts as psw_parts
-    import pysaiyanweboo as ui
     titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
     ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
     headers = ['画面']
@@ -3710,23 +3567,6 @@ _TOOLS_LABEL_JA = {
 }
 
 
-def _chrome_english(page: str) -> dict[str, str]:
-    start = page.find('CHROME_TEXT=')
-    if start < 0:
-        return {}
-    brace = page.find('{', start)
-    depth = 0
-    for index in range(brace, len(page)):
-        if page[index] == '{':
-            depth += 1
-        elif page[index] == '}':
-            depth -= 1
-            if depth == 0:
-                data = json.loads(page[brace:index + 1])
-                return {key: row[1] for key, row in data.items() if isinstance(row, list) and len(row) > 1}
-    return {}
-
-
 _PROTECTED_MARKUP = re.compile(r'<(script|style)\b[^>]*>.*?</\1\s*>', re.S | re.I)
 
 
@@ -3748,7 +3588,7 @@ def english_front_labels(page: str, chrome: str | None = None) -> str:
     Labels taken from ``_FRONT_LABEL_EN`` also get ``data-labels`` with both languages, so 🌐 can put the Japanese back.
     ``<script>`` and ``<style>`` are not rewritten.
     """
-    english = _chrome_english(page) or (_chrome_english(chrome) if chrome else {})
+    english = {key: row[1] for key, row in (_chrome_catalogue(page) or _chrome_catalogue(chrome or '')).items() if isinstance(row, list) and len(row) > 1}
 
     def swap(match: re.Match) -> str:
         tag = match.group(0)
@@ -3884,7 +3724,7 @@ def _set_attr(tag: str, name: str, value: str) -> str:
     return tag[:-1] + f' {name}="{encoded}">'
 
 
-def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
+def distinguish_duplicate_labels(page: str, language: str) -> str:
     """♿ #866: 同じ aria-label が並ぶ操作に、そのシートやページ送りの名前を ``aria-description`` で足す.
 
     ``aria-label`` と ``title`` は変えない。
@@ -3976,18 +3816,6 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
                 owner = dialog_id.removesuffix('-manual').removesuffix('-sheet')
                 if owner and owner not in {'home', 'tools-chat'}:
                     context = {lang: f'{value} / {owner}' for lang, value in context.items()}
-            elif label == 'コピー' and last_heading:
-                context = {'ja': last_heading, 'en': last_heading}
-            elif label == '画面デザイン' and attrs.get('data-chrome-choice'):
-                context = {'ja': attrs['data-chrome-choice'].removesuffix('-design'), 'en': attrs['data-chrome-choice'].removesuffix('-design')}
-            elif label == 'この原稿を直す':
-                manuscript = next((frame.get('manuscript') for frame in reversed(stack) if frame.get('manuscript')), '')
-                if manuscript:
-                    context = {'ja': manuscript.split('#')[-1], 'en': manuscript.split('#')[-1]}
-            elif label == '表示':
-                owner = attrs.get('data-ui-view-group') or attrs.get('id') or ''
-                if owner:
-                    context = {'ja': owner, 'en': owner}
             elif 'ui-door-card-open' in attrs.get('class', ''):
                 context = {'en': 'open', 'ja': '開く'}
             elif name == 'div' and 'ui-door-card' in attrs.get('class', '').split():
@@ -4015,18 +3843,12 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
                 frame['pager'] = json.dumps({'ja': attrs['aria-label'], 'en': attrs['aria-label']}, ensure_ascii=False)
             if 'ui-sheet-title' in attrs.get('class', '').split() or attrs.get('id', '').endswith('-title'):
                 frame['title'] = '1'
-            if name in {'h3', 'h2'}:
-                frame['heading'] = '1'
-            if attrs.get('data-manuscript'):
-                frame['manuscript'] = attrs['data-manuscript']
             if name == 'dialog' or 'ui-sheet' in attrs.get('class', '').split():
                 frame['sheet'] = '1'
                 if attrs.get('id'):
                     frame['dialog'] = attrs['id']
             if 'data-ui-pager' in attrs and attrs.get('id'):
                 frame['pager_id'] = attrs['id']
-            if name == 'section' and attrs.get('id'):
-                frame['section'] = attrs['id']
             stack.append(frame)
     out.append(visible[last:])
     result = ''.join(out)
@@ -4072,7 +3894,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
-    if music.attach_music_view(panels):
+    if "tools/#listen-compose" in panels:   # 🎵 the listen panel holds the composer: its player and its song model
         rooms = _rich().room_bundles(music.python_sources(root), 'tools/listen/python.json')
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in rooms]).encode()
         payload.update({name: text.encode() for name, text in _rich().room_files(rooms).items()})
@@ -4103,7 +3925,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     chrome = payload.get(CHAT_CHROME_FILE, b'').decode('utf-8')
     payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output), chrome)).encode('utf-8')
     front_page = share_once_helper(payload['index.html'].decode('utf-8'), './tools/vendor/pswb/js/ui.js')
-    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en', chrome)).encode('utf-8')
+    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en')).encode('utf-8')
     tools_page = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8'))
     tools_page = restore_label_single_language(tools_page, chrome)
     tools_page = tools_page.replace(
@@ -4111,13 +3933,11 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         "const parsed=new DOMParser().parseFromString(text,'text/html');far.content.replaceChildren(...parsed.head.childNodes,...parsed.body.childNodes);far.removeAttribute('data-src')",
     )
     tools_page = share_once_helper(tools_page, './vendor/pswb/js/ui.js')
-    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja', chrome)).encode('utf-8')
+    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja')).encode('utf-8')
     views = posixpath.dirname(SHELL_PAGE) + '/views/'
     for name, data in list(payload.items()):
         if name.startswith(views) and name.endswith('.html'):
-            view = japanese_tools_labels(data.decode('utf-8'))
-            view = restore_label_single_language(view, chrome)
-            payload[name] = distinguish_duplicate_labels(view, 'ja', chrome).encode('utf-8')
+            payload[name] = distinguish_duplicate_labels(japanese_tools_labels(data.decode('utf-8')), 'ja').encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -4268,7 +4088,6 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                 if known and kind == 'blocks':
                     # A static-fragment rejection alone does not prove the nested quiz is well formed.
                     # Validate the exact written sample in its canonical page host, without publishing another page.
-                    import pysaiyanweboo as ui
                     try:
                         data = rich._toon().parse_toon(sample)
                         psw_page.page_document({'schema': psw_page.PAGE_SCHEMA, 'title': '手引きの検証', 'blocks': data['blocks']})
@@ -4324,7 +4143,6 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         current['partial'] = False
     else:
         filled = written(views)
-    import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     return stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
 

@@ -4,10 +4,7 @@ The manuscript defines the target/choice tuples, labels and matching criterion.
 The only local logic is choosing the unique matching answer from provider data;
 the browser's grading, feedback and retry remain PSWB's existing quiz.
 """
-import hashlib
 import html
-import json
-from pathlib import Path
 
 from pswlib import pixel_grid
 from pswlib.quiz import quiz_html

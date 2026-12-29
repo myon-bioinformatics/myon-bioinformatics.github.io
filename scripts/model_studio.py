@@ -62,6 +62,7 @@ async function mesh(text) {
 }
 """
 SCRIPT = r"""
+import {downloadText} from "./vendor/pswb/js/records.js";
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
@@ -70,30 +71,21 @@ const currentSample = () => Object.keys(input.samples).find(key => input.samples
 const syncSample = () => { picker.value = currentSample(); };
 const say = key => { status.textContent = words[key]; };
 const limit = 256 * 1024;
-let room;
 const formatLabel = $("format");
-// 📜 Ironmate's TOON reader and writer (ironlib.json_structure), in the Python room that starts on the first TOON read or 💾.
-async function toonRoom() {
-  if (!room) {
-    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-    if (disposed) return null;
-    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "mesh_toon"});
-  }
-  try { await room.boot(); }
-  catch (error) { room?.close(); room = undefined; throw error; }   // 🔁 a room that could not start is tried afresh next time
-  return room;
-}
+// 📜 Ironmate's TOON reader and writer, in the screen's own Python room (ui-toon), which starts on the first TOON read or 💾.
+const askToon = (op, input) => new Promise((resolve, reject) => {
+  if (document.dispatchEvent(new CustomEvent("ui-toon", {cancelable: true, detail: {op, input, resolve, reject}}))) reject(Error("no TOON host"));
+});
 async function decodeToon(text) {
-  try {
-    const booted = await toonRoom();
-    return booted && JSON.parse(await booted.call("decode", [text]));
-  } catch (error) {   // 🔎 with the reason: a room that did not start and a line it could not read otherwise look the same
-    throw Error(`${words.toon_unavailable} ⚠️ ${String(error?.message ?? error).trim().split("\n").at(-1)}`);
+  try { return await askToon("parse", text); }
+  catch (error) {   // 🔎 a room that can still write could not read this text (null); one that did not start is said, with the reason
+    return askToon("dump", {}).then(() => null, () => {
+      throw Error(`${words.toon_unavailable} ⚠️ ${String(error?.message ?? error).trim().split("\n").at(-1)}`); });
   }
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-let saved, plotly, webgl, disposeDesign, disposed = false, revision = 0;
+let saved, plotly, webgl, revision = 0;
 // 🧊 Plotly's mesh3d needs WebGL; without it Plotly writes its own notice in the frame and does not throw, so ask the browser once.
 const hasWebgl = () => webgl ??= (() => { const gl = document.createElement("canvas").getContext("webgl");
   gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); })();
@@ -110,22 +102,10 @@ save.addEventListener("click", async event => {
   event.preventDefault();
   const data = saved;
   if (!data) return;
-  let blob, name;
-  try {
-    const booted = await toonRoom();
-    const text = booted && JSON.parse(await booted.call("encode", [JSON.stringify(data)]));
-    if (typeof text !== "string") throw Error();
-    [blob, name] = [new Blob([text], {type: "text/plain"}), "mesh3d.toon"];
-  } catch {
-    [blob, name] = [new Blob([JSON.stringify(data, null, 2) + "\n"], {type: "application/json"}), "mesh3d.json"];
-    say("toon_unavailable");
-  }
-  if (disposed || saved !== data) return;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const text = await askToon("dump", data).catch(() => null);
+  if (saved !== data) return;
+  if (text === null) say("toon_unavailable");
+  downloadText(...text === null ? ["mesh3d.json", JSON.stringify(data, null, 2) + "\n"] : ["mesh3d.toon", text, "text/plain"]);
 });
 source.addEventListener("input", () => {
   revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");
@@ -141,33 +121,33 @@ async function render(imported) {
   try {
     try { data = await mesh(text); }
     catch (error) {
-      if (!disposed && revision === startedAt) status.textContent = error.message;
+      if (revision === startedAt) status.textContent = error.message;
       return;
     }
-    if (disposed || revision !== startedAt) return;
+    if (revision !== startedAt) return;
     if (imported !== undefined) { source.value = text; syncSample(); }
     formatLabel.textContent = format(text).toUpperCase();
     prepareSave(data);
     if (!hasWebgl()) throw Error();
     failure = "plotly_unavailable";
     plotly ??= await load();
-    if (disposed || revision !== startedAt) return;
+    if (revision !== startedAt) return;
     failure = "unavailable";
     if (view.dataset.state) { view.replaceChildren(); delete view.dataset.state; view.setAttribute("aria-label", words.preview); }
     await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],
       layout:{autosize:true, margin:{l:0,r:0,b:0,t:0}, scene:{aspectmode:"data"}, uirevision:"model-studio"},
       config:{responsive:true, displaylogo:false}}, {inheritTheme:true});
     for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
-    if (!disposed && revision === startedAt) say("rendered");
+    if (revision === startedAt) say("rendered");
   } catch {
-    if (!disposed && revision === startedAt) {
+    if (revision === startedAt) {
       say("editable");
       // The failed current preview is not the old mesh; keep the validated source and export.
       try { plotly?.purge(view); } catch {}
       view.dataset.state = "unavailable"; view.textContent = words[failure]; view.setAttribute("aria-label", words[failure]);
     }
   } finally {
-    if (!disposed) $("apply").disabled = $("case").disabled = $("file").disabled = false;
+    $("apply").disabled = $("case").disabled = $("file").disabled = false;
   }
 }
 $("apply").addEventListener("click", () => render());
@@ -190,24 +170,9 @@ $("file").addEventListener("change", async event => {
   try {
     if (file.size > limit) throw Error(words.too_large);
     const text = await file.text();
-    if (disposed || revision !== startedAt) return;
+    if (revision !== startedAt) return;
     render(text);
-  } catch (error) { if (!disposed && revision === startedAt) status.textContent = error.message; }
-});
-const shown = view.closest("[data-ui-view]") ?? view;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
-function leave(event) {
-  if (event.detail?.name === "model-studio" || shown.isConnected) return;
-  disposed = true;
-  disposeDesign?.();
-  clearSave();
-  room?.close();
-  plotly?.purge(view);
-  document.removeEventListener("ui-chrome-view", leave);
-}
-document.addEventListener("ui-chrome-view", leave);
-// The provider owns the only preference, settings projection, labels and existing-node placement.
-import(input.modules + "/js/records.js").then(({bindDesignPresets}) => {
-  if (!disposed) disposeDesign = bindDesignPresets(home,input.design,{chromeKey:"model-design",view:"model-studio"});
+  } catch (error) { if (revision === startedAt) status.textContent = error.message; }
 });
 render();
 """
@@ -252,31 +217,12 @@ def model_panel(ui):
     workspace = '<div class="ui-grid" data-model-workspace data-ui-design-workspace>' + rich.region_html(layout["workspace"], {
         "preview": preview, "source": editor,
     }) + '</div>'
-    body = ('<main class="ui-page"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
+    body = ('<main class="ui-page" id="model-design-panel"' + design["root"] + '><h1>{title}</h1>').format_map(values) + rich.region_html(layout["page"], {
         "library": values["picker"] + design["chooser"], "workspace": workspace,
     }) + '<noscript><p>{noscript}</p></noscript></main>'.format_map(values)
-    runtime = rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
-    sources = rich.toon_sources()
-    sources["mesh_toon.py"] = """import json
-from ironlib.json_structure import dump_toon, parse_toon
-
-def decode(text):
-    try:
-        return json.dumps(parse_toon(text), allow_nan=False)
-    except (ValueError, TypeError, OverflowError, RecursionError):
-        return "null"
-
-def encode(text):
-    try:
-        return json.dumps(dump_toon(json.loads(text)))
-    except (ValueError, TypeError, OverflowError, RecursionError):
-        return "null"
-"""
-    rooms = rich.room_bundles(sources, "tools/model/python.json")   # 📦 the TOON codec is the bundle other rooms load too
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.js", SCRIPT, data={"words": words, "design": design["data"], "samples": samples,
-              "sources": ["./" + path.removeprefix("tools/") for path in rooms], "modules": "./vendor/pswb", "pyodide": runtime})
+        "./vendor/plotly.js", SCRIPT, data={"words": words, "samples": samples})
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(entry),
                               css=psw_sources.bundled_css() + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
-    return {"tools/#model-studio": page, **rich.room_files(rooms)}
+    return {"tools/#model-studio": psw_page.add_part(page, {"js": rich.document_design_js(design, "model-design-panel")})}   # ⚙️ the shared preference binder

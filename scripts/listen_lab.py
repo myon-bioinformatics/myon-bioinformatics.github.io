@@ -10,9 +10,9 @@ WAV と clips.json は --output（省略時は media/listen/）へ。WAV は git
 y は窓付き DFT 振幅 |X[k]| の 20*log10（単位 dB）。-120 dB 未満（無音のビンを含む）は null。
 NaN や inf は出さない（json.dumps(..., allow_nan=False) で書き出す）。
 
-スペクトルの静止画は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を
-static_svg の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く（パネルはサイトのテーマ、なければ OS に合わせる）。文字・線と背景のコントラストは 4.5 以上。
-null の y は線を切る（null をはさむ区間ごとに別の線にする）。🧰 Tools の 🎧 カード（listen_panel）はビルド時に同じものを作る。
+スペクトルの図は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を figure_themed_svg の
+SVG 1枚にして 🎧 カードのページに直接置く（文字と線の色はページのテーマに従う）。
+null の y は線を切る（null をはさむ区間ごとに別の線にする）。
 🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
 🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
 
@@ -38,7 +38,7 @@ if str(_ROOT) not in sys.path:   # 📦 scripts/cli_support.py's loader, also wh
     sys.path.insert(0, str(_ROOT))
 # 📝 What the page says is the manuscript's (docs/site.md#listen-compose, its app: listen-compose fence), read with the site's rich Markdown.
 from scripts.cli_support import load_module, rich_markdown as _rm   # noqa: E402
-# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。static_svg はその隣の dragolib/static_svg.py から読む。
+# 🐉 DRAgoWing の図（series_figure → figure_themed_svg）。static_svg はその隣の dragolib/static_svg.py から読む。
 dw = load_module("portfolio_dragowing", "vendor/dragowing/dragowing.py")
 MANUSCRIPT = "docs/site.md#listen-compose"
 TITLE, WORDS, ABBR = _rm.app_words(_rm.read(MANUSCRIPT), "listen-compose")
@@ -87,19 +87,10 @@ SPECTRUM_Y_FLOOR = -120.0
 SPECTRUM_THRESHOLD = -40.0
 DEFAULT_OUTPUT = Path("media/listen")
 MANIFEST_NAME = "clips.json"
-SPECTRUM_DIR = "spectrum"
 SVG_WIDTH = 480
 SVG_HEIGHT = 320
 SVG_FONT_SIZE = 15
-# 🌗 ライトとダーク: サイト共通の auto テーマの2つ（PySaiyanWeBoo の auto_theme_tokens: light は github-like、dark は modern）。
-# 背景・文字（ink）・線（line）は --ui-bg・--ui-fg・--ui-accent。この CLI は標準ライブラリだけで動くので値を書くが、
-# 共通テーマと同じであることと WCAG のコントラスト比 4.5 以上はテストで確かめる。
-# グリッドとゼロ線は描かない（背景に近い色の線を残さない）。
-THEMES = {
-    "light": {"background": "#ffffff", "ink": "#1f2328", "line": "#0969da"},
-    "dark": {"background": "#0d1117", "ink": "#d1f7c4", "line": "#7ee787"},
-}
-MIN_CONTRAST = 4.5
+SPECTRUM_LINE = "#0969da"   # 🌗 figure_themed_svg lifts it where a page needs it
 SITE_FOLDER = "media/listen/"   # the site's copy, beside tools/ (the panel is built for tools/)
 PANEL = "tools/#listen-compose"
 SOURCE_LABELS = {name: WORDS[name] for name in SOURCES}
@@ -218,46 +209,26 @@ def _runs(x, y):
     return runs
 
 
-def spectrum_figure(x, y, *, theme, title):
-    """DRAgoWing's series_figure, coloured for ``theme``; a None in y breaks the line.
+def spectrum_figure(x, y, *, title):
+    """DRAgoWing's series_figure, with no page colour of its own (figure_themed_svg draws it for the page's theme); a None in y breaks the line.
 
     static_svg joins the points on either side of a None, so each stretch between Nones is its own trace (same colour, no
     legend; a stretch of one point is a dot). With no point at all, the axes are still drawn from x alone (y is empty)."""
-    colors = THEMES[theme]
     spec = dw.series_figure(x, y, name=title, title=title, x_title=WORDS["x_title"], y_title=WORDS["y_title"], mode="lines")
     trace = spec["data"][0]
     runs = _runs(trace["x"], trace["y"]) or [(list(trace["x"]), [])]
-    spec["data"] = [dict(trace, x=xs, y=ys, mode="lines" if len(ys) != 1 else "markers", line={"color": colors["line"], "width": 2},
-                         marker={"color": colors["line"], "size": 4}, showlegend=False) for xs, ys in runs]   # a lone point: a dot
+    spec["data"] = [dict(trace, x=xs, y=ys, mode="lines" if len(ys) != 1 else "markers", line={"color": SPECTRUM_LINE, "width": 2},
+                         marker={"color": SPECTRUM_LINE, "size": 4}, showlegend=False) for xs, ys in runs]   # a lone point: a dot
     layout = spec["layout"]
-    layout.update(width=SVG_WIDTH, height=SVG_HEIGHT, showlegend=False,
-                  paper_bgcolor=colors["background"], plot_bgcolor=colors["background"],
-                  margin={"l": 88, "r": 24, "t": 56, "b": 72})
-    layout["font"] = dict(layout["font"], color=colors["ink"], size=SVG_FONT_SIZE)
+    layout.update(width=SVG_WIDTH, height=SVG_HEIGHT, showlegend=False, margin={"l": 88, "r": 24, "t": 56, "b": 72})
+    layout["font"] = dict(layout["font"], size=SVG_FONT_SIZE)
     for axis in ("xaxis", "yaxis"):
         layout[axis].update(showgrid=False, zeroline=False)
     return spec
 
 
-def spectrum_name(clip_id, theme):
-    return f"{SPECTRUM_DIR}/{clip_id}-{theme}.svg"
-
-
-def write_spectra(output, document):
-    """Write every clip's spectrum for every theme with DRAgoWing's write_svg. Return the paths."""
-    output = Path(output)
-    x = document["spectrum"]["x"]
-    paths = []
-    for clip in document["clips"]:
-        for theme in THEMES:
-            path = output / spectrum_name(clip["id"], theme)
-            dw.write_svg(spectrum_figure(x, clip["spectrum_y"], theme=theme, title=clip["id"]), path)
-            paths.append(path)
-    return paths
-
-
 def write_clips(output=DEFAULT_OUTPUT):
-    """Write 16 WAV files, clips.json and the spectra (spectrum/) under ``output``. Return the JSON path."""
+    """Write 16 WAV files and clips.json under ``output``. Return the JSON path."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     clips = collect_clips()
@@ -272,7 +243,6 @@ def write_clips(output=DEFAULT_OUTPUT):
     document = build_document(public)
     path = output / MANIFEST_NAME
     path.write_text(render_json(document), encoding="utf-8")
-    write_spectra(output, document)
     return path
 
 
@@ -306,7 +276,7 @@ def filter_text(clip):
     return f"{label}（{number_text(clip['filter_cutoff_hz'])} Hz）"
 
 
-def clip_html(clip, rate, base):
+def clip_html(clip, rate, base, x):
     key = html.escape(clip["id"], quote=True)
     label = html.escape(filter_text(clip), quote=False)
     rows = ((WORDS["dominant"], value_text(clip["dominant_frequency_hz"], "Hz")),
@@ -314,14 +284,11 @@ def clip_html(clip, rate, base):
             ("rms", value_text(clip["rms_dbfs"], "dBFS")),
             (WORDS["silence"], silence_text(clip["silence"], rate)))
     facts = "".join(f"<dt>{html.escape(name, quote=False)}</dt><dd>{html.escape(text, quote=False)}</dd>" for name, text in rows)
-    dark, light = (html.escape(base + spectrum_name(clip["id"], theme), quote=True) for theme in ("dark", "light"))
+    spectrum = dw.figure_themed_svg(spectrum_figure(x, clip["spectrum_y"], title=clip["id"]), label=WORDS["spectrum"].format_map({"id": clip["id"]}))   # 🌗 follows the page
     return (f'<article class="listen-clip" data-clip="{key}"><h4>{label}</h4>'
             f'<audio preload="none" src="{html.escape(base + clip["wav"], quote=True)}"></audio>'
             f'<button type="button" class="ui-button" data-play aria-pressed="false">{html.escape(WORDS["studio_play"], quote=False)}</button>'
-            f'<dl>{facts}</dl>'
-            f'<picture><source media="{DARK_MEDIA}" srcset="{dark}">'
-            f'<img decoding="async" src="{light}" alt="{html.escape(WORDS["spectrum"].format_map({"id": clip["id"]}), quote=True)}" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
-            '</article>')
+            f'<dl>{facts}</dl>{spectrum}</article>')
 
 
 LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}"
@@ -333,7 +300,7 @@ LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4
               ".ui-studio-track-appearance input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}"
               ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-clip-min,18rem),100%),1fr));gap:var(--ui-music-gap,1rem)}"
               "[data-song-tracks].listen-grid{grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-track-min,18rem),100%),1fr))}"
-              ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
+              ".listen-clip svg{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
               ".listen-clip dd{margin:0}.listen-preview>summary{cursor:pointer;font-weight:600}"
               ".listen-piano{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:3.2rem 2.3rem;gap:2px;width:100%;max-width:28rem;margin:.5rem 0;user-select:none}"
               ".listen-piano button{min-width:0;padding:.25rem .1rem;margin:0;display:flex;align-items:flex-end;justify-content:center;font-size:.75rem;line-height:1.1;border-radius:0 0 6px 6px;cursor:pointer}"
@@ -374,30 +341,10 @@ LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4
               "#song-bpm{min-inline-size:96px}"   # 🥁 three digits beside the spinner and the presets' arrow (#620)
               "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
-# 🌗 The spectra follow the page they stand on, whoever chose its theme (the site's own default is dark on every device): a dark
-# background shows the dark SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With a
-# background that cannot be read, <source media> stays prefers-color-scheme (also what a page without JavaScript gets).
-DARK_MEDIA = "(prefers-color-scheme: dark)"
 LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
 if (root && !root.dataset.bound) {
   root.dataset.bound = 'true';
   const words = JSON.parse(root.dataset.words);
-  const chosenScheme = () => {
-    const rgba = (getComputedStyle(document.body).backgroundColor.match(/[\\d.]+/g) || []).map(Number);
-    if (rgba.length < 3 || rgba[3] === 0) return '';
-    const [r, g, b] = rgba.slice(0, 3).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18 ? 'dark' : 'light';
-  };
-  const followTheme = () => {
-    const scheme = chosenScheme();
-    const media = scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '""" + DARK_MEDIA + """';
-    for (const source of root.querySelectorAll('picture source')) if (source.media !== media) source.media = media;
-    root.dataset.spectrumScheme = scheme || 'system';
-  };
-  followTheme();
-  new MutationObserver(followTheme).observe(document.body, { attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style'] });
-  // Adaptive themes also change their computed background without a DOM mutation.
-  matchMedia('""" + DARK_MEDIA + """').addEventListener('change', followTheme);
   const clips = [...root.querySelectorAll('[data-clip]')].map(clip => [clip.querySelector('audio'), clip.querySelector('[data-play]')]);
   for (const [audio, button] of clips) {
     const idle = () => { button.textContent = words.play; button.setAttribute('aria-pressed', 'false'); };
@@ -432,34 +379,36 @@ def abbr_html(text):
 
 
 def listen_document(ui, document, base="../" + SITE_FOLDER):
-    """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
+    """The panel: 🎵 the composer (publish_composition.py's editor and its player), then each source, its four versions with ▶
+    (a click plays it), what clips.json says of it and its spectrum."""
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
+    composer = load_module("publish_composition", "scripts/publish_composition.py")
     manuscript = _rm.read(MANUSCRIPT)
     layout = _rm.app_layout(manuscript, "listen-compose", "workspace")["workspace"]
     if layout != ["composer", "listening"]:
         raise ValueError("The live composer and listening regions must retain their order")
     design = _rm.app_design(ui, manuscript, "listen-compose", layout, movable=(),
                             variables=("--ui-music-track-min", "--ui-music-clip-min", "--ui-music-gap"))
-    config = html.escape(json.dumps(design["data"], ensure_ascii=False), quote=True)
     rate = document["rate"]
     sections = []
     for source in SOURCES:
-        clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
+        clips = "".join(clip_html(clip, rate, base, document["spectrum"]["x"]) for clip in document["clips"] if clip["source"] == source)
         sections.append(f'<details name="listen-source"{"" if sections else " open"}><summary><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3></summary><div class="listen-grid">{clips}</div></details>')
     intro = f'<p>{abbr_html(WORDS["intro"].format_map({"rate": rate}))}</p>'
     said = html.escape(json.dumps({"play": WORDS["studio_play"], "stop": WORDS["studio_stop"]}, ensure_ascii=False), quote=True)
     text = lambda name: html.escape(WORDS[name], quote=False)
-    body = (f'<main class="ui-page" id="listen-lab" data-words="{said}" data-music-design="{config}"{design["root"]}><h1>{html.escape(TITLE, quote=False)}</h1>'
-            + design["chooser"] + '<div data-ui-design-workspace>'
+    body = (f'<main class="ui-page" id="listen-lab" data-words="{said}"{design["root"]}><h1>{html.escape(TITLE, quote=False)}</h1>'
+            + design["chooser"] + '<div data-ui-design-workspace>' + composer.editor_html() +
             f'<details class="ui-panel listen-preview" data-listen-preview data-ui-design-region="listening" data-ui-design-live>'
             f'<summary{psw_theme.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
             f'{intro}<div class="fold-tabs">{"".join(sections)}</div><noscript><p>{text("noscript")}</p></noscript></details></div></main>')
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
-    return psw_page.render_document(title=TITLE, trusted_html=body + chrome + _psw_shared.module_script(LISTEN_SCRIPT),
+    return psw_page.render_document(title=TITLE, trusted_html=body + chrome + _psw_shared.module_script(LISTEN_SCRIPT + _rm.document_design_js(design, "listen-lab"))
+                              + f'<script type="module" src="/{composer.PLAYER}"></script>',
                               css=psw_sources.bundled_css() + LISTEN_CSS + _rm.fold_tabs_css() + design["css"])
 
 
@@ -486,7 +435,7 @@ def main(argv=None):
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT,
-        help="directory for the WAV files, clips.json and spectrum/ SVGs (created if needed)",
+        help="directory for the WAV files and clips.json (created if needed)",
     )
     args = parser.parse_args(argv)
     path = write_clips(args.output)
