@@ -164,7 +164,7 @@ class ToolChromeTests(unittest.TestCase):
         cam.hold(600)
         self.assertEqual([url for url in self.requests if not url.startswith("http://tools.test/tools/")], [])    # the chrome asks for nothing
         self.assertEqual(self.errors, [])
-        target = gif_recorder.gif_targets(W.ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
+        target = gif_recorder.gif_targets(ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
         gif = gif_recorder.encode_gif(cam.shots, width=392)
         target["tools-chrome-star-and-language"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")

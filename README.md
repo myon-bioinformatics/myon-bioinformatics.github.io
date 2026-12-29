@@ -476,7 +476,6 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ```sh
 uv run --locked --only-group pages python scripts/world.py example school | uv run --locked --only-group pages python scripts/world.py page - > school.html
-uv run --locked --only-group samples python scripts/world.py record media/world --force     # 🎞 demo GIFs from real Chrome
 uv run --locked --only-group browser python tests/world_browser.py -v                      # 🧪 every world in Chromium
 ```
 

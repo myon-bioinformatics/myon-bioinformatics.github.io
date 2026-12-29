@@ -419,52 +419,6 @@ Worlds that set optional `"detective"` (`EXAMPLES["cities"]`, active on the Seya
 
 ## Not included
 
-## Demos
-
-Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, recorded by `scripts/world.py record` using BrowserTestKit's
-`btklib.gif_recorder` (`GifCamera`, `encode_gif`, and `launch_chromium`). They are regenerated, never edited by hand:
-
-```sh
-PSWB_CHROME=/path/to/chrome python scripts/world.py record media/world --force            # all scenes
-python scripts/world.py record media/world --only keys tap --force --width 400               # some, smaller (400 px wide)
-python scripts/world.py record runs --prefix ci- --suffix=-chrome --timestamp --git-commit # runs/ci-school-pick-chrome-20261108T113412Z-288cbed.gif …
-python scripts/world.py record runs --git-commit --timestamp                               # runs/school-pick-288cbed-20261108T113412Z.gif …
-```
-
-File names are `<prefix><world>-<scene><suffix>`, then the run details. `--prefix` and `--suffix` (letters, digits, `_ . -`; write
-`--suffix=-x` when it starts with `-`) are optional: the prefix is always leftmost and the suffix right after the base name, wherever they are given
-on the command line. The run details are added left to right in
-the order their options are given: `--timestamp` adds when the run started, in UTC as ISO 8601 basic format (`20261108T113412Z` is 20:34:12
-in Tokyo), so names sort in recording order and read the same in any time zone; `--git-commit` adds the git commit the pages were built from
-(`288cbed`, or `288cbed-dirty` when tracked files have uncommitted changes). A repeated option adds nothing. Every scene of one run shares
-the same timestamp and commit. Without `--timestamp` an existing file is refused unless `--force`, so a repeated run by hand or by an agent
-either keeps its own files or says so. `btklib.gif_recorder.add_gif_arguments`, `gif_targets` and `gif_targets_from` are these rules as functions
-(scripts/world.py imports them from BrowserTestKit; `ext=".png"` names stills, shared with BrowserTestKit's `evidence_gif`):
-the browser tests name their GIFs through them from `PSWB_GIFS="DIR [--prefix P] [--suffix S] [--timestamp] [--git-commit] [--force]"`.
-
-| File | Shows |
-|---|---|
-| `school-pick.gif` | the picker comes first; choosing 🦊 puts it in the room |
-| `school-avatar-text.gif` | **🙂✏️** (in ⚙️), then typing text and an emoji (`先生🍎`) as the character |
-| `school-keys.gif` | arrow keys and WASD, a held key repeating, desks stopping the walk |
-| `school-tap.gif` | tapping a chair (the path goes around the desks) and tapping a desk (nearest free tile) |
-| `school-phone.gif` | a phone-sized screen: tap a character, the on-screen pad, drag the map away, **🎯** (in ⋯) |
-| `school-menu.gif` | the ☰ list with its arrows; tap **黒板** and the arrow turns into 📍 as you arrive |
-| `school-header.gif` | the header: ⭐ stars on two floors and their list, the 🗺️ tool, 🌐 the language, 🏠 home |
-| `school-floors.gif` | the footer pulldown to the schoolyard, a spot's sheet, back to the classroom, the board spot |
-| `overworld-lands.gif` | six lands by the 🛗 pulldown (forest, mountain, desert, coast, castle), then walking to the castle town from the ☰ list |
-| `overworld-real.gif` | the real floor: ⋯ → 🖼️📷 → 🖼️ choose a photo, walk over it, then 🧹 (the photo is drawn by the recorder) |
-| `cities-tokyo.gif` | Parallel Tokyo: the 🚉 tool (the six exits of Tokyo Station), Marunouchi to Yaesu through the concourse, the electronic board's dot and text, on to Kanda by ☰ |
-| `cities-patrol.gif` | Parallel Tokyo: collect the Hibiya receipt, answer the keyed Kanda quiz, open its safe and check the shared progress report |
-| `cities-london.gif` | Reverse London: 🎡 in the header, King's Cross to Waterloo over the Thames bridge, the wooden **nogard** board: dot, text, 🐉, dot |
-| `cities-paris.gif` | Fake Paris: 🥖 in the header, a 🔥 in each block, west from Gare du Nord to Saint-Lazare |
-| `school-oneliner.gif` | the one command from another repository; the byte count and time shown are that run's real output |
-
-A scene may end with `cam.zoom((x, y))` (or an anchor name or arrow emoji such as `cam.zoom("↘️")`): a smooth zoom toward that point that stays (the easing of Ironmate's `png_zoom_gif.py`, taken into this
-tool and written by the same encoder rather than kept as a second tool), because the README shows the GIFs small.
-The frames are cropped to the world, not the whole page. A new operation is one `@scene` function in the tool; record the scenes again after a UI change (the browser job no longer records them). The page asks for Meiryo first; these were recorded on Linux, where it is absent, so the fallback
-face shows (record on Windows to get Meiryo).
-
 Other people's avatars. Showing several visitors at once needs a server or peer connection, which this static layer
 deliberately does not have. The shared GitHub board (`docs/world-shared-board.md`) remains the only shared channel.
 

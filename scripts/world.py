@@ -10,21 +10,17 @@ from __future__ import annotations
 
 import argparse
 import bisect
-import contextlib
 import functools
 import json
 import math
 import random
 import re
-import subprocess
 import sys
-import tempfile
-import time
 import unicodedata
 import zlib
 from html import escape
 from pathlib import Path
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable
 from urllib.parse import quote, urlsplit
 
 from pswlib.counter_orbs import COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, counter_effect, counter_label
@@ -6233,459 +6229,12 @@ def example_data(name: str) -> Any:
     except KeyError:
         raise ValueError(f"unknown example: {name} (one of {', '.join(EXAMPLES)})") from None
 
-# --- 🎞 World-specific demo scenes, recorded with PySaiyanWeBoo's shared GIF tools ---
-# python scripts/world.py record media/world --only pick keys --width 480
-
-ROOT = Path(__file__).resolve().parents[1]
-FRAME_MS = 80                                   # at most one screenshot per 80 ms while a scene waits
-SPEC = example_data("school")
-FLOOR = world_validate(SPEC)["floors"][0]
-W, H, T = FLOOR["width"], FLOOR["height"], FLOOR["tile"]
-CLASSROOM = f'.ui-floor[data-floor="{FLOOR["id"]}"]'
-PICKED = "() => !document.querySelector('.ui-world').hasAttribute('data-pick')"
-SETTLED = ("() => { const f = [...document.querySelectorAll('.ui-floor')].find(f => getComputedStyle(f).display !== 'none'), p = f.querySelector('.ui-player'), s = p.style;"
-           "return Math.abs(parseFloat(s.getPropertyValue('--px')) - +p.dataset.targetX) < .01 && Math.abs(parseFloat(s.getPropertyValue('--py')) - +p.dataset.targetY) < .01 }")   # the shown floor's player has arrived
-PLAYER = (0.48, 0.69)                           # where a character standing at the door is on screen: a zoom target
-WORLDS = {"school": SPEC, "overworld": example_data("overworld"), "cities": example_data("cities"), "nagoya": example_data("nagoya")}   # the specs a scene can open; a GIF is <world>-<scene>.gif
-
-
-class Scene(NamedTuple):
-    width: int
-    height: int
-    touch: bool
-    crop: str | None
-    fn: Callable
-    world: str
-
-
-SCENES: dict[str, Scene] = {}
-
-
-def scene(name, width=560, height=720, touch=False, crop=".ui-world", world="school"):
-    def add(fn):
-        SCENES[name] = Scene(width, height, touch, crop, fn, world)
-        return fn
-    return add
-
-
-def choose(page, emoji):
-    page.click(f'[data-emoji="{emoji}"]')
-    page.wait_for_function(PICKED)
-    page.wait_for_timeout(500)                  # the camera finishes its short glide
-
-
-def at(page, x, y):
-    """Page coordinates of the middle of tile (x, y) of the classroom, wherever the camera has put it."""
-    left, top, width, height = page.eval_on_selector(CLASSROOM, "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }")
-    return left + (x * T + T / 2) * width / W, top + (y * T + T / 2) * height / H
-
-
-def tap(page, cam, x, y):
-    page.mouse.click(*at(page, x, y))
-    cam.until(SETTLED)
-    cam.hold(500)
-
-
-def key(page, cam, name, repeat_ms=0):
-    """A key press; with repeat_ms the key is held and the browser repeats it."""
-    end = time.monotonic() + repeat_ms / 1000
-    page.keyboard.down(name)
-    while time.monotonic() < end:
-        cam.hold(FRAME_MS)
-        page.keyboard.down(name)                # a repeating keydown
-    page.keyboard.up(name)
-    cam.hold(300)
-
-
-def more(page, cam, name="more", ms=700):
-    """Open a menu: ``settings`` is the header's ⚙️ (pause, change emoji, language), ``favorites`` the header's ⭐, ``spots`` the side's ☰
-    list of places and ``more`` the side's ⋯ (walk to X/Y, find myself)."""
-    page.click(f'.ui-world-menu[data-menu="{name}"] summary')
-    cam.hold(ms)
-
-
-@scene("pick")
-def _pick(page, cam, tmp):
-    """The picker comes first; choosing a character puts it in the room."""
-    cam.hold(1200)
-    page.click('[data-emoji="🦊"]')
-    cam.until(PICKED)
-    cam.hold(600)
-    cam.zoom(PLAYER)
-
-
-@scene("avatar-text")
-def _avatar_text(page, cam, tmp):
-    """Change the character later: type any text, an emoji or both."""
-    choose(page, "🙂")
-    cam.hold(600)
-    more(page, cam, "settings")
-    page.click("[data-pick-open]")
-    cam.hold(900)
-    page.click(".ui-world-pick-form input")
-    for char in "先生🍎":                          # typed one character at a time so the GIF shows it
-        page.keyboard.type(char)
-        cam.hold(400)
-    page.keyboard.press("Enter")
-    cam.until(PICKED)
-    cam.hold(600)
-    cam.zoom(PLAYER)
-
-
-@scene("keys")
-def _keys(page, cam, tmp):
-    """Arrow keys and WASD, one tile per press, held keys repeat; desks stop the walk."""
-    choose(page, "🐱")
-    cam.hold(600)
-    key(page, cam, "ArrowUp", 1400)            # straight into a desk row: the cat stops
-    key(page, cam, "ArrowLeft")                 # sideways into the aisle
-    key(page, cam, "ArrowUp", 3200)             # along the aisle to the teacher's desk
-    for name in "ddd":
-        key(page, cam, name)
-    for name in "sss":
-        key(page, cam, name)
-    key(page, cam, "a")
-    cam.hold(900)
-
-
-@scene("tap")
-def _tap(page, cam, tmp):
-    """Tap a chair and the player walks around the desks to it; a desk itself ends on the nearest free tile."""
-    choose(page, "😎")
-    cam.hold(600)
-    tap(page, cam, 2, 8)
-    tap(page, cam, 9, 6)
-    tap(page, cam, 5, 11)                       # a desk: the nearest free tile
-    cam.hold(600)
-
-
-@scene("phone", width=360, height=640, touch=True)
-def _phone(page, cam, tmp):
-    """A phone: tap a character, walk with the arrow keys, drag the map away and come back with 自分の場所."""
-    cam.hold(900)
-    page.tap('[data-emoji="🐶"]')
-    cam.until(PICKED)
-    cam.hold(700)
-    key(page, cam, "ArrowUp", 1400)
-    key(page, cam, "ArrowLeft", 400)
-    key(page, cam, "ArrowUp", 2400)
-    key(page, cam, "ArrowRight", 700)
-    left, top, width, height = page.eval_on_selector(".ui-world-view", "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }")
-    page.mouse.move(left + width / 2, top + height / 2)
-    page.mouse.down()
-    for i in range(1, 9):                       # drag: the camera stops following
-        page.mouse.move(left + width / 2 - 12 * i, top + height / 2 + 24 * i)
-        cam.hold(FRAME_MS)
-    page.mouse.up()
-    cam.hold(700)
-    more(page, cam)
-    page.click("[data-me]")
-    cam.hold(1400)
-
-
-@scene("menu")
-def _menu(page, cam, tmp):
-    """The side menu: the ☰ list shows an arrow from you to each place; tap one and the arrow turns to 📍 as you arrive."""
-    choose(page, "🐱")
-    cam.hold(500)
-    key(page, cam, "ArrowUp", 900)
-    more(page, cam, "spots", 1800)
-    page.click('.ui-world-spots a[href="#school-spot-classroom-board"]')
-    cam.until(SETTLED)
-    cam.hold(800)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-    more(page, cam, "spots", 1600)
-
-
-@scene("header")
-def _header(page, cam, tmp):
-    """The header: ⭐ star two places (one on another floor), see them in the ⭐ list, 🗺️ an emoji tool, 🌐 the language, 🏠 back home."""
-    choose(page, "🦊")
-    cam.hold(500)
-    more(page, cam, "spots", 900)
-    page.click('.ui-world-spots[data-floor="classroom"] li:nth-child(1) .ui-world-star')
-    cam.hold(700)
-    page.keyboard.press("Escape")
-    page.select_option(".ui-world-goto", "yard")
-    cam.hold(700)
-    more(page, cam, "spots", 600)
-    page.click('.ui-world-spots[data-floor="yard"] li:nth-child(2) .ui-world-star')
-    cam.hold(700)
-    page.keyboard.press("Escape")
-    page.click('.ui-world-head .ui-world-menu[data-menu="favorites"] summary')
-    cam.hold(1500)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"]:has(summary:text("🗺️")) summary')
-    cam.hold(1500)
-    more(page, cam, "settings", 800)
-    page.select_option(".ui-world-head [data-lang]", "fr")
-    cam.hold(900)
-    page.select_option(".ui-world-head [data-lang]", "ja")
-    cam.hold(600)
-    page.keyboard.press("Escape")
-    page.click(".ui-world-head .ui-world-home")
-    cam.hold(700)
-    page.click('.ui-world-ask button[data-t="home"]')
-    cam.hold(1000)
-
-
-@scene("floors")
-def _floors(page, cam, tmp):
-    """Floors and spots: go to the schoolyard, tap a spot, read it, come back to the classroom."""
-    choose(page, "🐸")
-    cam.hold(500)
-    page.select_option(".ui-world-goto", "yard")
-    cam.hold(1200)
-    page.click('a.ui-spot[href="#school-spot-flowers"]')
-    cam.hold(1600)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-    page.select_option(".ui-world-goto", "classroom")
-    cam.hold(900)
-    page.click('a.ui-spot[href="#school-spot-classroom-board"]')
-    cam.hold(1600)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-
-
-@scene("quest")
-def _quest(page, cam, tmp):
-    """Educational RPG loop: pick up a dropped item on contact, talk to the teacher, open a quiz chest, check 🏆 study log and visit the lab."""
-    choose(page, "🤓")
-    cam.hold(400)
-    tap(page, cam, 10, 14)                      # walk right below dropped 📝 観察メモ
-    key(page, cam, "ArrowUp")                   # step onto (10, 13) -> auto-pickup on contact!
-    cam.hold(900)
-    page.click(".ui-talk-close:visible")
-    tap(page, cam, 6, 4)                        # walk right below 👩‍🏫 teacher -> item-aware contact dialogue!
-    cam.hold(900)
-    page.click(".ui-talk-next:visible")
-    cam.hold(900)
-    page.click(".ui-talk-close:visible")
-    tap(page, cam, 10, 3)                       # walk right below 🎁 quiz chest -> open quiz via contact action!
-    cam.hold(800)
-    page.click(".ui-talk-act:visible")
-    cam.hold(800)
-    page.locator('#school-spot-classroom-chest [data-ui-study] input[value="0"]').check()
-    page.click('#school-spot-classroom-chest [data-study-grade]')
-    cam.hold(1100)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(400)
-    more(page, cam, "progress", 1200)
-    page.keyboard.press("Escape")
-    page.select_option(".ui-world-goto", "lab")
-    cam.hold(900)
-
-
-@scene("lands", world="overworld")
-def _lands(page, cam, tmp):
-    """Lands side by side: the 🛗 pulldown travels from land to land (swapped objects, nothing else), then walk to the castle town by its ☰ row."""
-    choose(page, "🧙")
-    cam.hold(900)
-    for land in ("forest", "mountain", "desert", "coast", "castle"):
-        page.select_option(".ui-world-goto", land)
-        cam.hold(1000)
-    more(page, cam, "spots", 900)
-    page.click('.ui-world-spots[data-floor="castle"] a[href="#overworld-spot-castle-town"]')
-    page.click("#overworld-spot-castle-town .ui-world-go")
-    cam.until(SETTLED)
-    cam.hold(900)
-
-
-@scene("real", world="overworld")
-def _real(page, cam, tmp):
-    """Real x virtual: choose a photo (a camera feed is chosen the same way) and it sits behind the floor; walk over it, then 🧹. The photo is drawn here."""
-    from PIL import Image, ImageDraw
-    room = Image.new("RGB", (640, 480), (214, 226, 232))
-    draw = ImageDraw.Draw(room)
-    draw.rectangle((0, 336, 640, 480), fill=(176, 132, 96))
-    draw.rectangle((88, 64, 296, 232), fill=(150, 200, 240), outline=(96, 96, 104), width=8)
-    draw.rectangle((408, 144, 552, 336), fill=(120, 92, 72))
-    room.save(tmp / "room.png")
-    choose(page, "🧙")
-    page.select_option(".ui-world-goto", "real")
-    cam.hold(1000)
-    more(page, cam, "more", 800)
-    page.click("[data-real]")
-    cam.hold(1000)
-    with page.expect_file_chooser() as chooser:
-        page.click('.ui-world-ask button[data-t="photo"]')
-    chooser.value.set_files(str(tmp / "room.png"))
-    page.wait_for_function("() => document.querySelector('.ui-real')?.complete")
-    cam.hold(1000)
-    more(page, cam, "spots", 700)
-    page.click('.ui-world-spots[data-floor="real"] a[href="#overworld-spot-real-gate"]')
-    page.click("#overworld-spot-real-gate .ui-world-go")
-    cam.until(SETTLED)
-    cam.hold(800)
-    more(page, cam, "more", 600)
-    page.click("[data-real]")
-    cam.hold(700)
-    page.click('.ui-world-ask button[data-t="clear"]')
-    cam.hold(900)
-
-
-TERMINAL = ('<meta charset="utf-8"><body style="margin:0;background:#0d1117;color:#d1f7c4;font:20px/1.6 Meiryo,メイリオ,monospace">'
-            '<pre style="margin:0;padding:24px;white-space:pre-wrap;word-break:break-all"></pre>')
-
-
-def spot(page, cam, floor, spot_id, hold_ms=700):
-    """Walk to a spot of a city from its ☰ row: its sheet opens at once (read it, close it), then the walk is watched to the end."""
-    more(page, cam, "spots", 600)
-    page.click(f'.ui-world-spots[data-floor="{floor}"] a[href="#cities-spot-{spot_id}"]')
-    cam.hold(hold_ms)
-    page.click(".ui-sheet-close:visible")
-    cam.until(SETTLED, 40000)
-    cam.hold(500)
-
-
-def sign(page, cam, floor, spot_id, faces):
-    """Touch a sign board: the dot, its text, a second face if it has one, the dot again."""
-    marker = f'.ui-floor[data-floor="{floor}"] .ui-spot[href="#cities-spot-{spot_id}"]'
-    for _ in range(faces):
-        page.eval_on_selector(marker, "e => e.click()")
-        cam.hold(700)
-        page.click(".ui-sheet-close:visible")
-        cam.hold(500)
-
-
-@scene("tokyo", world="cities", width=560, height=720)
-def _tokyo(page, cam, tmp):
-    """Parallel Tokyo: 🚉 lists the six exits of Tokyo Station; walk from Marunouchi to Yaesu through the concourse, then on to Kanda by ☰; the electronic board lights up when touched."""
-    choose(page, "🧳")
-    cam.hold(800)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"] > summary')
-    cam.hold(1200)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"] a[href="#cities-spot-tokyo-yaesu-c"]')
-    cam.until(SETTLED, 40000)
-    cam.hold(700)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(300)
-    sign(page, cam, "tokyo", "tokyo-concourse", 2)
-    spot(page, cam, "tokyo", "tokyo-kanda")
-    cam.zoom(PLAYER, factor=1.6, hold_ms=1200)
-
-
-@scene("patrol", world="cities", width=560, height=720)
-def _patrol(page, cam, tmp):
-    """Tokyo's shared learning contract: a receipt, a keyed quiz, its safe and the progress report."""
-    choose(page, "🗼")
-    cam.hold(600)
-    spot(page, cam, "tokyo", "tokyo-hibiya", 600)
-    cam.until("() => document.querySelector('.ui-spot[href=\"#cities-spot-tokyo-hibiya\"]').hasAttribute('data-collected')")
-    cam.hold(700)
-    if page.is_visible(".ui-talk"):
-        page.click(".ui-talk-close")
-    spot(page, cam, "tokyo", "tokyo-kanda", 700)
-    cam.until("() => !document.querySelector('.ui-talk').hidden")
-    page.click(".ui-talk-next")
-    cam.hold(600)
-    page.click(".ui-talk-act")
-    cam.hold(700)
-    page.locator('#cities-spot-tokyo-kanda [data-ui-study] input[value="0"]').check()
-    page.click('#cities-spot-tokyo-kanda [data-study-grade]')
-    cam.hold(900)
-    page.click(".ui-sheet-close:visible")
-    more(page, cam, "progress", 1400)
-
-
-@scene("london", world="cities", width=560, height=720)
-def _london(page, cam, tmp):
-    """Reverse London: 🎡 opens it; walk from King's Cross to Waterloo over the Thames bridge, then the wooden nogard board: dot, text, 🐉, dot."""
-    choose(page, "🧳")
-    cam.hold(600)
-    page.click('.ui-world-tools label[for="cities-floor-london"]')
-    cam.hold(1000)
-    spot(page, cam, "london", "london-waterloo")
-    sign(page, cam, "london", "london-nogard", 3)
-    cam.zoom(PLAYER, factor=1.8, hold_ms=1200)
-
-
-@scene("paris", world="cities", width=560, height=720)
-def _paris(page, cam, tmp):
-    """Fake Paris: 🥖 opens it; a fire burns in each block; walk west from Gare du Nord to Saint-Lazare, terminus to terminus (one walk keeps the GIF under its 3 MiB bar)."""
-    choose(page, "🧳")
-    cam.hold(600)
-    page.click('.ui-world-tools label[for="cities-floor-paris"]')
-    cam.hold(1000)
-    spot(page, cam, "paris", "paris-saint-lazare")
-    cam.zoom(PLAYER, factor=1.6, hold_ms=1200)
-
-
-@scene("oneliner", crop=None)
-def _oneliner(page, cam, tmp):
-    """From another repository: one command writes the school page. The output shown is the real output of that run."""
-    spec = '{"schema":"world/1","avatars":["🙂","先生"],"floors":[{"classroom":{"rows":5,"groups":3}}]}'
-    command = f"echo '{spec}' | python scripts/world.py page - > school.html"
-    began = time.monotonic()
-    done = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "page", "-"], input=spec, text=True, capture_output=True,
-                          check=True, encoding="utf-8")
-    seconds = time.monotonic() - began
-    (tmp / "oneliner.html").write_text(done.stdout, encoding="utf-8")
-    page.set_content(TERMINAL)
-    show = lambda text: page.evaluate("t => { document.querySelector('pre').textContent = t }", text)  # noqa: E731
-    shell = "$ "
-    show(shell)
-    cam.hold(600)
-    for end in range(8, len(command) + 8, 8):
-        show(shell + command[:end])
-        cam.snap()
-        page.wait_for_timeout(FRAME_MS)
-    shell = f"$ {command}\n$ wc -c school.html\n"
-    show(shell)
-    cam.hold(500)
-    show(f"{shell}{len(done.stdout.encode('utf-8'))} school.html   ({seconds:.2f} s)\n$ open school.html")
-    cam.hold(1600)
-    page.goto((tmp / "oneliner.html").as_uri())
-    cam.hold(900)
-    choose(page, "先生")
-    cam.hold(1400)
-
 
 WORLD_MAX_INPUT = 2_000_000
 
 
-def record(out, names=None, *, chrome=None, width=None, force=False, browser=None, prefix="", suffix="", run_details=()):
-    """Record the named scenes (all by default) into out/<prefix><world>-<name><suffix>[-<run detail>...].gif (school-keys.gif,
-    overworld-lands.gif); returns the written paths. ``prefix``, ``suffix`` and ``run_details`` are ``btklib.gif_recorder.gif_targets``' name parts.
-
-    ``browser`` is an already running Playwright Chromium (the browser tests share theirs); otherwise one is launched and closed here.
-    """
-    names = list(names or SCENES)
-    unknown = [n for n in names if n not in SCENES]
-    if unknown:
-        raise ValueError("unknown scene: " + ", ".join(unknown) + " (have " + ", ".join(SCENES) + ")")
-    from btklib.gif_recorder import GifCamera, encode_gif, gif_targets, launch_chromium
-
-    out = Path(out)
-    stems = {n: f"{SCENES[n].world}-{n}" for n in names}
-    paths = gif_targets(out, stems.values(), prefix=prefix, suffix=suffix, run_details=run_details, force=force, root=ROOT)
-    targets = {n: paths[stems[n]] for n in names}
-    with tempfile.TemporaryDirectory() as tmp_name, contextlib.ExitStack() as stack:
-        tmp = Path(tmp_name)
-        for world in {SCENES[n].world for n in names}:
-            (tmp / f"{world}.html").write_text(world_document(WORLDS[world]), encoding="utf-8")
-        if browser is None:
-            from playwright.sync_api import sync_playwright
-            browser = launch_chromium(stack.enter_context(sync_playwright()), chrome)
-            stack.callback(browser.close)
-        for name in names:
-            sc = SCENES[name]
-            context = browser.new_context(viewport={"width": sc.width, "height": sc.height}, has_touch=sc.touch, is_mobile=sc.touch)
-            try:
-                page = context.new_page()
-                page.goto((tmp / f"{sc.world}.html").as_uri())
-                cam = GifCamera(page, sc.crop, frame_ms=FRAME_MS)
-                sc.fn(page, cam, tmp)
-                targets[name].write_bytes(encode_gif(cam.shots, width=width))
-            finally:
-                context.close()
-    return list(targets.values())
-
-
 def main(argv=None):
-    """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON · 🎞 ``record OUT`` records the demo GIFs."""
-    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
     page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 spec in JSON or 📜 TOON (`-` reads stdin)")
@@ -6694,51 +6243,26 @@ def main(argv=None):
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
     example.add_argument("name", choices=tuple(EXAMPLES))
     commands.add_parser("icons", help="print the decoded TOON icon registry as JSON for QueRyu emoji --use")
-    rec = commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome")
-    if raw_argv and raw_argv[0] == "record":
-        # --only is checked before BrowserTestKit, so a bad scene is refused even when the kit is absent.
-        rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
-        if "--only" in raw_argv:
-            only_at = raw_argv.index("--only") + 1
-            chosen = []
-            while only_at < len(raw_argv) and not raw_argv[only_at].startswith("-"):
-                chosen.append(raw_argv[only_at])
-                only_at += 1
-            unknown = [name for name in chosen if name not in SCENES]
-            if unknown:
-                parser.error("argument --only: invalid choice: " + ", ".join(unknown))
-        from btklib.gif_recorder import add_gif_arguments
-        add_gif_arguments(rec)
-        rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
-        rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
-    args = parser.parse_args(raw_argv)
+    args = parser.parse_args(argv)
     if args.command == "icons":
         print(json.dumps({"icons": list(_registered_icons().values())}, ensure_ascii=False))
         return 0
     if args.command == "example":
         print(json.dumps(example_data(args.name), ensure_ascii=False, indent=2))
         return 0
-    if args.command == "page":
-        try:
-            if args.spec == "-":
-                raw = sys.stdin.buffer.read(WORLD_MAX_INPUT + 1)
-                if len(raw) > WORLD_MAX_INPUT:
-                    raise ValueError(f"spec is larger than {WORLD_MAX_INPUT} bytes")
-                text = raw.decode("utf-8")
-            else:
-                text = Path(args.spec).read_text(encoding="utf-8")
-            # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
-            spec = _toon.parse_json_or_toon(text)
-            sys.stdout.write(world_document(spec, theme=args.theme))
-        except (OSError, ValueError) as exc:
-            parser.error(str(exc))
-        return 0
     try:
-        for path in record(args.out, args.only, chrome=args.chrome, width=args.width, force=args.force,
-                           prefix=args.prefix, suffix=args.suffix, run_details=args.run_details):
-            print(f"🎞️ {path}  📦 {path.stat().st_size // 1024} KiB")
-    except (ValueError, OSError, ImportError, TimeoutError) as exc:
-        parser.exit(1, f"⛔ {exc}\n")
+        if args.spec == "-":
+            raw = sys.stdin.buffer.read(WORLD_MAX_INPUT + 1)
+            if len(raw) > WORLD_MAX_INPUT:
+                raise ValueError(f"spec is larger than {WORLD_MAX_INPUT} bytes")
+            text = raw.decode("utf-8")
+        else:
+            text = Path(args.spec).read_text(encoding="utf-8")
+        # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
+        spec = _toon.parse_json_or_toon(text)
+        sys.stdout.write(world_document(spec, theme=args.theme))
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     return 0
 
 

@@ -1,4 +1,4 @@
-"""🌍 Worlds (scripts/world.py): the classroom, motion, real places, the shared board and the demo GIFs (browser behaviour: ``tests/world_browser.py``)."""
+"""🌍 Worlds (scripts/world.py): the classroom, motion, real places and the shared board (browser behaviour: ``tests/world_browser.py``)."""
 
 import copy
 import json
@@ -27,7 +27,7 @@ from scripts.cli_support import cli_args
 run_cli = cli_args.run_cli
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import world as W  # noqa: E402  (scripts/world.py: the engine, the specs and the demo recorder)
+import world as W  # noqa: E402  (scripts/world.py: the engine and the specs)
 
 
 def node26():
@@ -442,42 +442,6 @@ def test_world_from_stdin_reports_bad_specs_without_a_traceback(bad):
 def test_world_from_stdin_is_bounded():
     result = _cli("page", "-", stdin=" " * (W.WORLD_MAX_INPUT + 10))
     assert result.returncode == 2 and b"larger than" in result.stderr
-
-
-def test_demo_recorder_refuses_before_it_opens_a_browser(tmp_path, capsys):
-    assert set(W.SCENES) >= {"pick", "avatar-text", "keys", "tap", "phone", "menu", "header", "floors", "oneliner", "lands", "real", "tokyo", "london", "paris"}
-    assert {W.SCENES[n].world for n in ("tokyo", "london", "paris")} == {"cities"}
-    assert W.SCENES["lands"].world == "overworld" and W.SCENES["real"].world == "overworld" and W.SCENES["keys"].world == "school"
-    with pytest.raises(ValueError, match="unknown scene: nope"):
-        W.record(tmp_path, ["nope"])
-    (tmp_path / "school-pick.gif").write_bytes(b"GIF89a")
-    with pytest.raises(FileExistsError, match="--force"):
-        W.record(tmp_path, ["pick"])
-    assert (tmp_path / "school-pick.gif").read_bytes() == b"GIF89a"
-    with pytest.raises(SystemExit) as exit_info:
-        W.main(["record", str(tmp_path), "--only", "pick"])
-    assert exit_info.value.code == 1 and "refusing to overwrite" in capsys.readouterr().err
-
-
-def test_demo_recorder_cli_checks_before_a_browser(tmp_path):
-    """record: --only is a choice, and nothing touches a browser before the arguments are checked."""
-    with pytest.raises(SystemExit) as exit_info:
-        W.main(["record", str(tmp_path), "--only", "nope"])
-    assert exit_info.value.code == 2
-    seen = {}
-
-    def fake_record(out, names, **kwargs):
-        seen.update(out=out, names=names, **kwargs)
-        return []
-
-    monkeypatch = pytest.MonkeyPatch()
-    monkeypatch.setattr(W, "record", fake_record)
-    try:
-        W.main(["record", str(tmp_path), "--only", "pick", "--git-commit", "--prefix", "ci-", "--suffix=-chrome", "--timestamp"])
-    finally:
-        monkeypatch.undo()
-    assert seen == {"out": tmp_path, "names": ["pick"], "chrome": None, "width": None, "force": False, "prefix": "ci-", "suffix": "-chrome",
-                    "run_details": ["git-commit", "timestamp"]}
 
 
 def test_a_world_takes_link_tools_too():
