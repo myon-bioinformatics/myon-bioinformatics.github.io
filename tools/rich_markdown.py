@@ -3105,6 +3105,12 @@ def site_pages(notes):
     return "\n---\n\n".join(out)
 
 
+def tried_examples(tool):
+    """🧭 What to try with a tool and what to see: the table under ``### 📚 記載例`` in its own ❓, or nothing."""
+    help_text = next((section for section in _sections(read(f"{SITE}#{tool}")) if section.startswith("## ❓")), "")
+    return help_text.partition("\n### 📚 記載例\n")[2].partition("\n### ")[0].strip()
+
+
 def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
@@ -3804,18 +3810,18 @@ def handbook_examples(part):
         rows = [f"**{name}**\n\n{body.strip()}" for name, (above, body) in parts.items() if above.endswith("Markdown の記法")]
         return md.details(f"🔤 記法（{len(rows)}）", md.samples(rows, label="Markdown の記法"))
     if part == "blocks":
-        found = {}
+        found, drawn = {}, set()
         for _, lang, body in FENCE.findall(text):
             for inner in ([body] if lang.strip() == "toon" else [one[2] for one in FENCE.findall(body) if one[1].strip() == "toon"]):
                 if inner.startswith("blocks["):
                     for block in _toon().parse_toon(inner)["blocks"]:
                         found.setdefault(block["type"], block)
+                        if lang.strip() == "toon":
+                            drawn.add(block["type"])
         cards = []
         for kind, block in found.items():
             fence = toon_fence("blocks", [block])
-            try:
-                render_fragment(fence, build_time={})
-            except ValueError:   # 🧪 a block that only runs in a page of its own (a quiz) is shown as written
+            if kind not in drawn:   # 🧪 what the handbook only shows as written (a quiz, an image of the reader's own) stays so
                 fence = f"````markdown\n{fence}````"
             cards.append(f"**`{kind}`**\n\n{fence}")
         return md.details(f"🧱 部品（{len(cards)}）", md.samples(cards, label="ページの部品"))
@@ -3919,8 +3925,8 @@ def examples_panel(ui):
                      for icon, name in (name.split(" ", 1) for name in names.values())]}
     parts = [toon_fence("blocks", [nav])]
     for tool, (_, section) in sections.items():
-        page = example_page(tool)
-        parts.append(section.rstrip("\n") + (
+        page, tried = example_page(tool), tried_examples(tool)
+        parts.append(section.rstrip("\n") + (f"\n\n:::details {words['tried']}\n{tried}\n:::" if tried else "") + (
             f"\n\n```toon\nexamples:\n  tool: {tool}\n```\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else ""))
     fragment = figure_strips(render_fragment(gathered_markdown("\n\n".join(parts), catalog_notes()), build_time={}, heading_ids=True))
     # 🔑 a section's address is its tool's (#examples-maps); the other headings' ids stay the handbook's to give
