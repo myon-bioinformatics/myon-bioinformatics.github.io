@@ -387,7 +387,7 @@ class DegreeSongTests(unittest.TestCase):
         for row, said in (({"degree": "C4"}, "degree must be I to VII"), ({"degree": "♯IV"}, "degree must be I to VII"), ({"degree": "#IV"}, "degree must be I to VII"), ({"degree": "I7"}, "degree must be I to VII"),
                           ({"degree": "I", "octave": "1"}, "octave must be"), ({"degree": "I", "note_value": 3}, "value must be"),
                           ({"degree": "I", "note_value": 16, "dots": 1}, "dots must be"), ({"sound": 1}, "degree must be"),
-                          ({"degree": "VIII"}, "invalid note: VIII"), ({"degree": "VII", "octave": 9}, "outside MIDI"), ({"degree": "I", "value": 4}, "a note has degree"), ("I", "row of named fields")):
+                          ({"degree": "VIII"}, "degree must be I to VII"), ({"degree": "IIII"}, "degree must be I to VII"), ({"degree": "iV"}, "degree must be I to VII"), ({"degree": "VII", "octave": 9}, "outside MIDI"), ({"degree": "I", "value": 4}, "a note has degree"), ("I", "row of named fields")):
             with self.assertRaisesRegex(ValueError, said):
                 self.toon.note_plan([{"note_value": 8, **row} if isinstance(row, dict) else row])
         with self.assertRaisesRegex(ValueError, "note_value must be"):

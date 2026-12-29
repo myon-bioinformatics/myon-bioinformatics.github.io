@@ -1720,6 +1720,40 @@ def test_graph_replay_uses_onto_events_and_existing_cards():
     assert "S: 0" in cards[-1] and "G: 4" in cards[-1] and "先行ノード" in cards[-1]
 
 
+def test_a_graph_replay_names_what_it_cannot_draw():
+    """🕸️ Two arrows of one name kept only the later weight, and a graph without arrows failed far from its row."""
+    from scripts import sort_wave_lab
+    manuscript = "# 🔺\n\n```toon\napp: pyramid-sort-wave\ngraph_replay:\n  start: S\n  goal: G\n  nodes[2]: S,G\n  edges[%s\n```\n"
+    rows = "%s]{source,relation,target,weight}:\n    S,道,G,2\n    S,%s,G,5"
+    with pytest.raises(ValueError, match="S から G への「道」が2回"):
+        sort_wave_lab._replay_graph(manuscript % (rows % (2, "道")))
+    assert sorted(sort_wave_lab._replay_graph(manuscript % (rows % (2, "高速")))[3].values()) == [2, 5]
+    with pytest.raises(ValueError, match="矢印を1本以上"):
+        sort_wave_lab._replay_graph(manuscript % "0]:")
+
+
+@pytest.mark.parametrize("app, module, maker, name", [
+    ("tetris-board", "sort_wave_lab", "tetris_panel", "speed"), ("etch-sketch", "sort_wave_lab", "etch_panel", "horizontal"),
+    ("rotation-studio", "rotation_lab", "rotation_panel", "play")])
+def test_a_demo_takes_the_english_of_its_words(monkeypatch, app, module, maker, name):
+    """🌐 ``en:`` in 🧱 ✏️ 🌀's manuscript stopped the build; it is now what the page's language switch shows."""
+    import importlib
+    import pysaiyanweboo
+    rich, make = PAGES._rich(), getattr(importlib.import_module("scripts." + module), maker)
+    read, said = rich.app_words, {}
+
+    def with_english(text, tool):
+        title, words, abbr = read(text, tool)
+        said.update(ja=words[name], en="Say it <here>")
+        return title, {**words, name + "_en": said["en"]}, abbr
+    before = make(pysaiyanweboo)
+    monkeypatch.setattr(rich, "app_words", with_english)
+    page = make(pysaiyanweboo)
+    found = [json.loads(html.unescape(text)) for text in re.findall(r' data-(?:texts|labels)="([^"]*)"', page)]
+    assert found and all(row == said for row in found)
+    assert re.sub(r' data-(?:texts|labels)="[^"]*"|<span data-texts="[^"]*">([^<]*)</span>', r"\1", page) == before
+
+
 def test_math_replay_and_ising_share_the_verified_aoi_original():
     from scripts.math_replay import read_record
     original, sha, href = read_record()

@@ -40,6 +40,26 @@ def _labels(ui, words, buttons):
              f"{psw_theme.design_label_attrs(words[name])}>{html.escape(words[name], quote=False)}</button>") for name, english in buttons]
 
 
+def _own_words(words, *skip):
+    """🔤 What a provider's demo takes: the manuscript's own words, without the site's (``skip``) and without their English (``_in_english``)."""
+    return {name: said for name, said in words.items()
+            if name not in ("noscript", *skip) and not (name.endswith("_en") and name.removesuffix("_en") in words)}
+
+
+def _in_english(markup, words):
+    """🌐 Each word the manuscript also says in ``en:``, where the demo wrote it as an element's text or its name, with PySaiyanWeBoo's
+    locale contract (``data-texts``, ``data-labels``): the page's language switch shows it. A word a demo's script writes stays as it is."""
+    for name, said in _own_words(words).items():
+        if name + "_en" not in words:
+            continue
+        shown, both = html.escape(said, quote=True), html.escape(json.dumps({"ja": said, "en": words[name + "_en"]}, ensure_ascii=False), quote=True)
+        text = re.escape(html.escape(said, quote=False))
+        markup = re.sub(rf"<(\w+)([^<>]*)>({text})</\1>", lambda m: f'<{m[1]}{m[2]} data-texts="{both}">{m[3]}</{m[1]}>', markup)
+        markup = re.sub(rf"(?<=>)({text})(?=\s*<(?!/))", lambda m: f'<span data-texts="{both}">{m[1]}</span>', markup)
+        markup = markup.replace(f' aria-label="{shown}"', f' aria-label="{shown}" data-labels="{both}"')
+    return markup
+
+
 def _panel(ui, app, make, regions=("head", "stage", "controls")):
     """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words;
     ``regions``: the demo's head, stage and controls in the order ``make`` leaves them (the default design keeps it)."""
@@ -72,9 +92,13 @@ def _replay_graph(manuscript):
     graph = Graph()
     for node in case["nodes"]:
         graph.add(node, "Concept")
+    if not case.get("edges"):
+        raise ValueError("🕸️ graph_replay の edges には、矢印を1本以上書きます")
     weights = {}
     for row in case["edges"]:
         edge = (row["source"], row["relation"], row["target"])
+        if edge in weights:      # 🛣️ the same name twice would leave only the later weight
+            raise ValueError(f"🕸️ {edge[0]} から {edge[2]} への「{edge[1]}」が2回あります。道の名前を変えて書きます")
         graph.link(*edge)
         weights[edge] = row["weight"]
     return case, algorithms, graph, weights
@@ -393,8 +417,8 @@ def tetris_panel(ui):
         # 🧱 FFSS records the frames; the Canvas only draws them and loops.
         trace = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
         # 🧱 The provider owns heading, controls, labels and replay; the host only fits the canvas above its fixed footer.
-        return (tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace, design=True,
-                                  show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
+        return (_in_english(tetris_board_html(title=title, element_id="tetris-board-demo", trace=trace, design=True,
+                                              show_title=False, words=_own_words(words)), words)
                 + '<style>#tetris-board-demo canvas{width:auto;max-width:100%;'
                   'max-height:max(256px,100dvh - 464px);margin-inline:auto}</style>')
 
@@ -407,8 +431,8 @@ def etch_panel(ui):
 
     def make(title, words):
         # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
-        return (etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
-                                 design=True, show_title=False, words={name: said for name, said in words.items() if name != "noscript"})
+        return (_in_english(etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
+                                             design=True, show_title=False, words=_own_words(words)), words)
                 + '<style>#etch-sketch-demo{display:flex;width:fit-content;margin-inline:auto}</style>')   # 🎯 in the middle, as 🧱 is
 
     return _panel(ui, "etch-sketch", make)

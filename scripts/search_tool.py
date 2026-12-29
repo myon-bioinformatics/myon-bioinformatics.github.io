@@ -264,7 +264,10 @@ if (root) {
   });
   const visibleText = source => {
     const doc = new DOMParser().parseFromString(source, "text/html");
-    doc.querySelectorAll("script,style,noscript").forEach(node => node.remove());
+    doc.querySelectorAll("script,style,noscript,template,[hidden],dialog:not([open])").forEach(node => node.remove());
+    doc.querySelectorAll("[style]").forEach(node => {   // 🙈 what the page hides is not read as its words
+      if (node.style.display === "none" || ["hidden", "collapse"].includes(node.style.visibility)) node.remove();
+    });
     return (doc.body?.innerText || doc.body?.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
   };
   // 🖼️ The image as given, or its cropped region, as a PNG.
@@ -380,7 +383,7 @@ if (root) {
     if (type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
     if (type.startsWith("image/")) return "image";
     if (type === "text/html" || name.endsWith(".html") || name.endsWith(".htm")) return "html";
-    if (type.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".md")) return "text";
+    if (type.startsWith("text/") || /\.(txt|md|csv|tsv)$/.test(name)) return "text";   // 🧮 a spreadsheet program may call .csv its own
     return "";
   };
   const remember = entry => {
@@ -393,7 +396,7 @@ if (root) {
   };
   const addFile = async file => {
     const kind = kindOf(file);
-    if (!kind) return;
+    if (!kind) { say(cfg.words.material_unread.replace("{name}", file?.name || file?.type || "?")); return; }
     if (kind === "text" || kind === "html") { addText(kind, file.name || kind, await file.text()); return; }
     remember({
       kind, file, name: file.name || (kind === "pdf" ? "page.pdf" : "image.png"), text: "",
@@ -746,7 +749,7 @@ def search_panel(ui):
     materials = (
         f'<div class="search-row"><button type="button" class="ui-button" id="search-place"{label("place")}>{html.escape(WORDS["place"])}</button>'
         f'<label class="ui-button">{html.escape(WORDS["paste"])}'
-        f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,.txt,.md,.html,.htm,image/*,application/pdf" multiple hidden></label>'
+        f'<input id="search-file" type="file" accept="text/plain,text/html,text/markdown,text/csv,text/tab-separated-values,.txt,.md,.csv,.tsv,.html,.htm,image/*,application/pdf" multiple hidden></label>'
         f'<button type="button" class="ui-button" id="search-capture"{label("shot")}>{html.escape(WORDS["shot"])}</button>'
         f'<button type="button" class="ui-button" id="search-accuracy" data-ui-operation="多角的判断工房：資料判定" data-ui-operation-en="Judgment workshop: document judgment" disabled{label("accuracy")}>{html.escape(WORDS["accuracy"])}</button>'
         f'<button type="button" class="ui-button" id="search-toon-button"{label("toon")}>{html.escape(WORDS["toon"])}</button></div>'

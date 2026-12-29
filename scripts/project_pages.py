@@ -1058,7 +1058,8 @@ async function show(text, format, name, pdbId = null) {
   $("elements").replaceChildren();
   $("source-elements").textContent = "";
   $("measure").disabled = true;
-  const atoms = viewer.addModel(text, format).selectedAtoms({});
+  const atoms = viewer.addModel(text, format, {keepH: true})   // 💧 3Dmol drops the hydrogens of a PDB file unless told
+    .selectedAtoms({});
   if (!atoms.length) throw Error(words.no_atoms);
   paint();
   viewer.zoomTo();

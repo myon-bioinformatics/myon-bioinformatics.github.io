@@ -100,7 +100,7 @@ _ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
 _MARKS = {16: "♬", 8: "♪", 4: "♩", 2: "🎵", 1: "🎶"}          # a note value as SSIS's note mark
 DRUMS = {"kick": 36, "snare": 38, "closed_hat": 42, "low_tom": 45, "open_hat": 46, "mid_tom": 47, "crash": 49, "high_tom": 50,
          "cowbell": 56}                                       # 🥁 a drum's name → its General MIDI percussion number
-_DEGREE = re.compile(r"(♭?)([IViv]+)")                        # a degree as a song keeps it (SSIS reads a ♯ too; a song has none)
+_DEGREE = re.compile(r"(♭?)((?:VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(?![IViv]))")                        # a degree as a song keeps it (SSIS reads a ♯ too; a song has none)
 _FLAT = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}   # ♭ SSIS spells a pitch with a sharp; here it is the flat
 
 
