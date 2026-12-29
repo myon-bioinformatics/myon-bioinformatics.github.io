@@ -583,6 +583,14 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
         assert f"name: {name}" in build
         assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
     assert "github.run_attempt" not in clipboard
+    dictionary = "_site/tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"
+    staging = build.split("- name: Upload the staged site for the clipboard regression", 1)[1].split("- name:", 1)[0]
+    assert "path: |" in staging and "_site/" in staging and f"!{dictionary}" in staging
+    assert build.count(f"!{dictionary}") == 1
+    assert f"cmp vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz {dictionary}" in build
+    assert f"test ! -e {dictionary}" in clipboard
+    deployment = build.split("- name: Upload artifact", 1)[1]
+    assert "actions/upload-pages-artifact@" in deployment and dictionary not in deployment
     assert 'node-version: "26.15.1"' in clipboard
     chromium = clipboard.split("- name: Prepare Chromium for the staged-site checks", 1)[1].split("- name:", 1)[0]
     assert "if: matrix.browser == 'chromium'" in chromium
