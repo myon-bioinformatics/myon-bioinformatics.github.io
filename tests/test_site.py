@@ -2966,7 +2966,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         foot = page[page.index('class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
         assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#worlds">🪐 仮想・拡張エリア</option>' in foot, name
         assert not any(f'<option value="{prefix}tools/#{route}">' in foot for route in PAGES._front_module()._places), name
-        assert '<optgroup label="🚀 Repositories">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">⚾ Aoi</option>' in foot, name   # 🎮 a console: its screen's emoji and name
+        assert '<optgroup label="🚀 Repositories">' in foot, name
+        assert '<option value="https://myon-bioinformatics.github.io/Aoi/">⚾ Aoi · Pages</option>' in foot, name   # 🎮 guide
+        assert '<option value="https://github.com/myon-bioinformatics/Aoi">🚀 Aoi · GitHub</option>' in foot, name   # repository
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
