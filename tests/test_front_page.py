@@ -4787,6 +4787,14 @@ def test_music_silent_arrangement_preview_uses_score_time_without_playing(page, 
 def test_music_one_key_routes_to_selected_tracks(page, width, theme):
     """Real UI and isolated pitch parameters, with oscillators prevented from sounding."""
     page.set_viewport_size({"width": width, "height": 848})
+    # Exercise both loaded metadata and the real built-in-wave fallback when
+    # the optional receipt is unavailable. No instrument asset is acquired.
+    voices = {name: {"icon": "", "instrument": "Synth", "options": {}}
+              for name in ("sine", "triangle", "square", "sawtooth", "guitar", "piano", "organ", "flute")}
+    if theme == "github-like":
+        page.route("**/tools/vendor/tone-studio.build.json", lambda route: route.fulfill(json={"voices": voices}))
+    else:
+        page.route("**/tools/vendor/tone-studio.build.json", lambda route: route.abort())
     draft = {"key": "C", "bpm": 120, "order": "", "lyrics": "",
              "tracks": [{"id": name, "name": name, "voice": voice, "octave_shift": shift, "notes": []}
                         for name, voice, shift in (("route-a", "sine", 0), ("route-b", "triangle", 1),
@@ -4811,8 +4819,14 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
     menu.locator("> summary").click()
     a, b, c = (page.locator(f'[data-track-id="{name}"]') for name in ("route-a", "route-b", "route-c"))
     expect(a).to_be_visible(timeout=180000)
-    expect(b.locator("[data-track-voice]")).to_have_value("triangle")
-    expect(c.locator("[data-track-voice]")).to_have_value("square")
+    for track, voice in ((a, "sine"), (b, "triangle"), (c, "square")):
+        field = track.locator("[data-track-voice]")
+        expect(field).to_have_attribute("data-track-voice", voice)
+        if theme == "github-like":
+            expect(field).to_have_value(voice)
+        else:
+            expect(field).to_have_value("")
+        assert field.evaluate("el => el.value || el.dataset.trackVoice") == voice
     a.locator("[data-track-input]").check()
     b.locator("[data-track-input]").check()
     c.locator("[data-track-name]").focus()
