@@ -1148,12 +1148,13 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     if page.locator("#simplex-cells #export-axes").is_checked():   # 🏷️ the figure's own legend is the only one
         expect(page.locator("#simplex-cells #legend")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert page.locator("#simplex-cells [data-waiting]").count() == 0     # numbers alone are drawn at once
     cells.first.fill("=B1+C1")
     page.locator("#preview-heading").click()
-    expect(cells.first).to_have_text("3")
+    expect(cells.first).to_have_text("3", timeout=180000)                  # 🐍 the first formula starts the room (⏳ until then)
     assert "=B1+C1" in page.locator("#source").input_value()
     # The provider's computed CSV keeps its existing format, while the raw
-    # expression remains in the input; no additional formula engine is used.
+    # expression remains in the input.
     csv = page.locator('#downloads a[download$=".csv"]')
     expect(csv).to_have_count(1)
     data = csv.evaluate("async a => (await fetch(a.href)).text()")
@@ -1243,7 +1244,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         reopened_table = reopened.locator("#simplex-cells #table-details")
         formula = reopened_table.locator('td[title^="A1 "][data-formula="=B1+C1"]')
         expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=180000)
-        expect(formula).to_have_text("3")
+        expect(formula).to_have_text("3", timeout=180000)
         expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
         reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
         assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data
@@ -1259,6 +1260,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     cells.first.fill("=A1")
     page.locator("#preview-heading").click()
     expect(page.locator("#status")).to_contain_text("循環参照")
+    expect(cells.first).to_be_visible()                                    # ✏️ the cells stay there to put right
     page.locator("#simplex-cells #file").set_input_files(matrix_input)
     expect(cells.first).to_have_text("0")
     # Provider's own data reset must not overwrite the design's one preference.
