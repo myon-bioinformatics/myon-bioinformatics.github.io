@@ -31,7 +31,8 @@ from scripts import (chat, map_tool, model_studio, motion_lab, pixel_toy, pocket
                      search_tool, song_toon, sort_wave_lab, stick_studio, world, world_shell)
 from scripts.cli_support import load_module, rich_markdown
 from scripts.hair_mesh import hair_mesh
-from vendor import unitcalc
+
+unitcalc = rich_markdown._equation_unitcalc()
 
 
 @cache

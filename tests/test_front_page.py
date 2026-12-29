@@ -3532,6 +3532,37 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
 
+def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_its_tool_with_a_gif(page):
+    """🗃️ 例の工房: the 🗃️ beside a tool's ✏️ opens that tool's section alone, 📋 copies an example, and ▶ puts it into the field its tool
+    takes it in: a line (📐), a manuscript (🧊) and the chat's own field, which is beside the view (💬, nothing is sent). Frames go to
+    test-results/tools/tools-examples-open-in-their-tools-<UTC>.gif."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    cam = gif_recorder.GifCamera(page)
+    page.goto("/tools/#unit-studio")
+    page.locator("#unit-studio .manuscript-edit a[href='#examples-unit-studio']").click()
+    page.wait_for_function("uiViews.current === 'examples'")
+    expect(page.locator("#examples-unit-studio")).to_be_in_viewport()
+    for tool, field, begins in (("unit-studio", "#unit-studio-expr", ""), ("model-studio", "#model-source", "type: mesh3d"), ("chat", "#tools-chat-input", "/help")):
+        page.goto(f"/tools/#examples-{tool}")
+        page.wait_for_function("uiViews.current === 'examples'")
+        example = page.locator(f"details:has(#examples-{tool}) [data-example]:has([data-example-open])").first
+        expect(example).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), tool
+        written = example.locator("code").text_content().removesuffix("\n")
+        assert written.startswith(begins)
+        cam.hold(800)
+        example.locator("[data-example-open]").click()
+        expect(page.locator(field)).to_have_value(written, timeout=60000)
+        assert page.evaluate("uiViews.current") == tool
+        cam.hold(1200)
+    assert errors == []
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-examples-open-in-their-tools"], run_details=["timestamp"])
+    target["tools-examples-open-in-their-tools"].write_bytes(gif)
+
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
     """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),
     its own inputs are out of sight, its Base64 saved through 💾 opens back through 📂 as the same manuscript, and 🔍 中間データ by

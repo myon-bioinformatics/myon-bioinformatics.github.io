@@ -2637,6 +2637,19 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 
 
+def test_every_example_goes_to_a_field_and_a_button_its_tool_s_view_has():
+    """🗃️ 例の工房: where ▶ puts an example (``into``) and what it presses then (``run``) stand in the published view of that tool."""
+    config = json.loads(re.search(r'id="examples-config">(.*?)</script>', PAGES.view_markup(SITE, 'examples'), re.S)[1])
+    whole = PAGES.whole_screen(SITE)
+    aims = {(one['tool'], one[key]) for one in config['sets'] for key in ('into', 'run') if one.get(key)}
+    assert {tool for tool, _ in aims} >= {'better-than-word', 'unit-studio', 'model-studio', 'motion', 'chat', 'slide-studio'}
+    for tool, selector in sorted(aims):
+        view = whole if tool == 'chat' else shell_frame(tool) or PAGES.view_markup(SITE, tool)   # 💬 the chat's field is in the side panel
+        for mark, name, held in re.findall(r'([#.\[])([\w-]+)(?:=([^\]]*))?', selector):   # #id, .class, [name] or [name=value]
+            written = {'#': rf'\bid="{name}"', '.': rf'\bclass="[^"]*(?<![\w-]){name}(?![\w-])', '[': rf'(?<![\w-]){name}' + (f'="?{held}\\b' if held else r'(?![\w-])')}[mark]
+            assert re.search(written, view), (tool, selector, written)
+
+
 # 🧰 This site's own panels (render_pages: PySaiyanWeBoo's tool documents, 🌍 the world, …) and the other repositories' tools are panels of the screen.
 def shell_frame(name: str) -> str:
     """🖼️ The document the one screen's framed ``#name`` panel runs (its ``<iframe srcdoc>``), None for a joined one."""
