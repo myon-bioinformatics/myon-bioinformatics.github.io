@@ -4149,8 +4149,8 @@ def test_the_studio_shows_its_song_without_python(staged_chromium, request):
                                                for degree, octave in (("I", 0), ("III", 0), ("V", 0), ("I", 1))]},
 ], ids=["text", "first-rows"])
 def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, track):
-    """📥 An older draft needs Python to be read. Without it the track says it is waiting, and an edit elsewhere keeps the notes as
-    they were written; with Python back, the same song is there, the edit included."""
+    """📥 An older draft needs Python to be read. Without it the page says so and an edit is not written over the draft; the next
+    visit with Python has the same song, kept as rows from then on."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     draft = {"key": "C", "bpm": 90, "order": "", "lyrics": "", "tracks": [{"id": "m", "name": "M", "chords": False, "loop": False, **track}]}
     with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
@@ -4161,21 +4161,20 @@ def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, trac
         editor = page.locator("#listen-compose [data-music-editor]")
         box = editor.locator("[data-song-track]").first
         expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+        expect(editor.locator("#song-status")).to_contain_text("前回の曲は残してあります")
         editor.locator("#song-bpm").fill("77")
-        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 77')
-        kept = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0]')
-        assert {name: kept.get(name) for name in track} == track
-        expect(editor.locator("#song-status")).to_contain_text("以前の曲は残してあります")
-        expect(box.locator("[data-track-notes]")).to_have_text("⚠️ 🐍")
-        expect(box.locator("[data-track-octave]")).to_be_disabled()
+        page.wait_for_timeout(600)                               # 📝 longer than an edit waits to be kept
+        assert page.evaluate('JSON.parse(localStorage.getItem("portfolio-song"))') == draft
         page.unroute("**/pyodide*")
-        editor.locator("#song-play").click()                     # 🐍 asking again is enough: no reload
-        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"], timeout=180000)
-        assert heard(box) == ["C5", "E5", "G5", "C6"]
-        expect(box.locator("[data-track-octave]")).to_be_enabled()
         page.reload()
+        expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=180000)
         expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
-        expect(editor.locator("#song-bpm")).to_have_value("77")
+        assert heard(box) == ["C5", "E5", "G5", "C6"]
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0].octave_shift === 1')
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.reload()                                            # 🐍 read once: the next visit shows it without Python
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        expect(editor.locator("#song-bpm")).to_have_value("90")
 
 
 def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
@@ -4307,17 +4306,12 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         page.add_init_script("""(() => {
-          const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP', localService:true};
-          window.voiceFixtures = [voice, {voiceURI:'fixture-en', name:'Fixture EN', lang:'en-US', localService:false}];
           window.spoken = [];
           const start = AudioBufferSourceNode.prototype.start;
           AudioBufferSourceNode.prototype.start = function(...args) {
             if (this.buffer) window.spoken.push(this.buffer.duration);
             return start.apply(this, args);
           };
-          Object.defineProperty(window, 'speechSynthesis', {value: Object.assign(new EventTarget(), {
-            getVoices: () => voiceFixtures, cancel: () => {}, speak: () => {}
-          })});
         })()""")
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
@@ -4325,35 +4319,28 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         motion_fold(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
-        original_voice = page.locator("#video-speech-options select")
-        expect(original_voice).to_have_value("")
-        original_voice.select_option("fixture-ja")
-        original_voice.select_option("fixture-en")
-        expect(speech).to_have_value("既定の字幕|2000")
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
             motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
             page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
             expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
-        page.locator("[data-video-track='narration-3'] select").select_option("fixture-ja")
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         expect(page.locator("#video-caption")).to_have_text("既定の字幕")
         page.locator("#video-layer").select_option("plan")
         plan = json.loads(page.locator("#video-layer-view").text_content())
         assert [row["id"] for row in plan["text_tracks"]] == ["display-1", "display-2", "narration-3", "narration-4"]
         assert plan["duration_us"] == 2200000
-        assert plan["speech_voice"] == "fixture-en" and plan["speech"][0]["duration_us"] == 2000000
+        assert plan["speech"][0]["duration_us"] == 2000000
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
-        page.locator("#video-open-plan").set_input_files(
-            {"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
-        expect(page.locator("[data-video-track='narration-3'] select")).to_have_value("fixture-ja")
-        expect(original_voice).to_have_value("fixture-en")
-        page.evaluate("voiceFixtures.pop(); speechSynthesis.dispatchEvent(new Event('voiceschanged'))")
-        expect(original_voice.locator("option:checked")).to_contain_text("既定")
+        # 📂 a plan kept while a device's voice could be named (until 2026-12-29) opens as any other: the name is left out
+        page.locator("#video-open-plan").set_input_files({"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(
+            {**plan, "speech_voice": "fixture-en", "text_tracks": [{**row, "voice": "fixture-ja"} for row in plan["text_tracks"]]}).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
+        assert "voice" not in page.locator("#video-layer-view").text_content()
         page.evaluate("spoken.length = 0")
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
@@ -4412,8 +4399,6 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
           && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
         motion_fold(page, "#video-speech")
-        # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
-        page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
