@@ -1802,8 +1802,9 @@ def test_judgment_material_examples_are_the_kinds_the_page_takes() -> None:
     kinds = cut(js, "const kindOf = file =>", "const remember = entry")
     files = {entry["file"]: entry["write"] for entry in example_entries("judgment") if entry["into"] == "#search-file"}
     found = node(kinds + "const main=names=>names.map(name=>kindOf({name,type:''}))", list(files))
-    assert dict(zip(files, found)) == {"page.html": "html", "memo.md": "text", "sample.pdf": "pdf", "data.csv": ""}
-    for suffix in re.findall(r'name\.endsWith\("(\.\w+)"\)', kinds):   # 📎 every ending it knows is in the table
+    assert dict(zip(files, found)) == {"page.html": "html", "memo.md": "text", "sample.pdf": "pdf", "data.csv": "text"}
+    written = re.search(r"/\\\.\(([\w|]+)\)\$/", kinds)[1].split("|")
+    for suffix in [*re.findall(r'name\.endsWith\("(\.\w+)"\)', kinds), *("." + name for name in written)]:   # 📎 every ending it knows is in the table
         assert f"`{suffix}`" in example_section("judgment", gathered=True), suffix
     assert set(found) - {""} | {"image"} == set(re.findall(r'return "(\w+)"', kinds)) and "画像（PNG・JPEG など）" in example_section("judgment", gathered=True)
     pdf = files["sample.pdf"]

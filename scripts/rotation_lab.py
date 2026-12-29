@@ -4,7 +4,7 @@ import html
 import json
 from pathlib import Path
 
-from scripts.sort_wave_lab import _panel
+from scripts.sort_wave_lab import _in_english, _own_words, _panel
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = "vendor/rotor-replay.md"
@@ -57,8 +57,8 @@ def rotation_panel(ui):
             "@media(min-width:800px){#rotation-studio-demo .rotor-stage{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;padding:16px}"
             "#rotation-studio-demo dl{grid-column:2;grid-row:1/span 2}#rotation-studio-demo .rotor-stage>p{grid-column:1/-1}}")
         record = read_record()
-        chart_words = {"noscript", "comparisons", "time_axis", "energy_axis", "loss_axis"}
-        return (rotor_replay_html(title=title, element_id="rotation-studio-demo", record=record,
-                                  design=True, show_title=False, words={k: v for k, v in words.items() if k not in chart_words})
-                + f"<style>{style}</style>" + comparisons(record, words))
+        own = _own_words(words, "comparisons", "time_axis", "energy_axis", "loss_axis")
+        return _in_english(rotor_replay_html(title=title, element_id="rotation-studio-demo", record=record,
+                                             design=True, show_title=False, words=own)
+                           + f"<style>{style}</style>" + comparisons(record, words), words)
     return _panel(ui, "rotation-studio", make, ("head", "controls", "stage"))

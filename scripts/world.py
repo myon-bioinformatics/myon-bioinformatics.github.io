@@ -1408,7 +1408,7 @@ def detective_validate(detective_in: Any, *, floors: list[dict[str, Any]]) -> di
     """Checked copy of optional ``detective`` investigation & gamification spec."""
     allowed = {"composure", "walk_cost", "floor", "seed", "boss_cell", "start_cell", "hero", "nodes", "tactics", "shop", "quests", "badges", "quizzes"}
     if not isinstance(detective_in, dict) or set(detective_in) - allowed:
-        raise ValueError("detective has floor, seed, boss_cell, hero, nodes, tactics, shop, quests, badges and quizzes")
+        raise ValueError("detective has floor, seed, boss_cell, composure, walk_cost, hero, nodes, tactics, shop, quests, badges and quizzes")
     floor_id = detective_in.get("floor")
     fl = next((f for f in floors if f["id"] == floor_id), None)
     if fl is None:
@@ -1508,6 +1508,8 @@ def detective_validate(detective_in: Any, *, floors: list[dict[str, Any]]) -> di
             })
         if "usage" in base_node:
             base_node["effect"] = detective_item_effect(base_node)
+        if unknown := set(nd).difference(base_node, ("shop", "refill", "quiz") if nkind == "npc" else ()):   # a misspelt key is said, not dropped
+            raise ValueError(f"detective {nkind} node {nid!r} has no {', '.join(sorted(map(str, unknown)))}; it has {', '.join(base_node)}")
         if base_node.get("requires_clues", 0) > len(shadow_props):
             raise ValueError(f"unreachable clue lock: {nid}")
         nodes.append(base_node)

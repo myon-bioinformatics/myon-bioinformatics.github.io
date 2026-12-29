@@ -2427,6 +2427,9 @@ class OsakaDetectiveTests(unittest.TestCase):
             with self.subTest(bad=bad if isinstance(bad, str) else list(bad)):
                 with self.assertRaises(ValueError):
                     W.detective_validate(bad, floors=floors)
+        for node in valid["nodes"]:   # 🔑 a misspelt key of any kind of node is named, not dropped
+            with self.subTest(kind=node["kind"]), self.assertRaisesRegex(ValueError, f"{node['id']}.* has no greetings"):
+                W.detective_validate({**valid, "nodes": [{**node, "greetings": "a"}]}, floors=floors)
 
 
 # 📝 Worlds written as Markdown＋TOON: each variant of a manuscript, from as written to broken, is a world or is refused.

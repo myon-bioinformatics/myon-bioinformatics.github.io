@@ -623,7 +623,7 @@ class Reg:
     def spoken(s, name):
         """語で書いた単位の記号（kilograms → kg、ミリリットル → mL）。なければ ''。"""
         word = name.lower()
-        for word in (word, word[:-1] if len(word) > 3 and word.endswith('s') else word):
+        for word in (word, *(word[:-len(end)] for end in ('s', 'es') if len(word) > 3 and word.endswith(end))):   # meters, inches
             if word in _SPOKEN:
                 return _SPOKEN[word]
             for head, prefix in _SPOKEN_PREFIX.items():
@@ -1402,7 +1402,7 @@ def _name_tok(t, stem, lead, run=()):
         return base and '%s^%s' % (base, m.group(2))
     last = stem[-1]
     hit = lambda rx: any(re.search(rx, x) for x in stem)       # noqa: E731
-    if t == 'mm' and not hit(_LENGTH) or t == 'nm' and hit(_CONC):
+    if t == 'mm' and not hit(_LENGTH) and not hit(r'^(speed|velocity|v)$') or t == 'nm' and hit(_CONC):
         return t[0] + 'M'                                      # 濃度（km_mm は Km [mM]、ic50_nm は nM）
     if t == 'nm' and lead and hit(r'^(moment|torque|torsion|rigidity)$'):
         return 'N*m'
@@ -1410,12 +1410,14 @@ def _name_tok(t, stem, lead, run=()):
         return 'pA'
     if t in ('ms', 'ns') and hit(r'conductance|^g$'):
         return t[0] + 'S'
-    if t == 'km' and lead and run or t in _LEAD and lead and not re.search(_LEAD[t], last):
+    if t == 'km' and lead and run and 'per' not in run or t in _LEAD and lead and not re.search(_LEAD[t], last):
         return None
     if lead and t in _NOT_UNIT and (re.search(_NOT_UNIT[t], last) or t == 's' and 'yield' in stem):
         return None
     if t in _STRONG:
         return _STRONG[t]
+    if t in ('g', 'l', 'm') and lead and run[1:2] == ['per']:
+        return _SINGLE[t][0]                                   # yield_g_per_l, wave_m_per_s: per の直前なら分子（落とすと 1/L になる）
     if t not in _SINGLE:
         return None
     unit, noun = _SINGLE[t]
@@ -1434,6 +1436,11 @@ def _name_tok(t, stem, lead, run=()):
     if t == 's' and (last == 'conductance' or stem[0] == 'g' and len(stem) <= 2):
         return 'S'
     return unit if hit(noun) else None
+
+
+def _spells_unit(t):
+    """per の直前の語が、2 文字以上の単位の綴りか（mi, ft, km）。1 文字は係数や個数の名前でもある（k_per_s）。"""
+    return len(t) > 1 and (t in _STRONG or any(t == row[0].lower() for row in TABLE))
 
 
 def name_unit(name):
@@ -1456,6 +1463,8 @@ def name_unit(name):
         if bare and key not in _PRODUCT and (any(x in ('mps', 'mps2') for x in run[1:])
                                              or any('_'.join(run[j:]) in _PRODUCT for j in range(1, len(run)))):
             continue                                           # v_cm_mps は v_cm [m/s]、i_cm_kg_m2 は I_cm [kg·m²]
+        if k == 0 and _spells_unit(stem[-1]):
+            return None                                        # speed_mi_per_h: 読めない分子を落として 1/h とは答えない
         us = [_name_tok(x, stem, j == 0 and not (bare and key in _PAIRS), run[1:] and run) for j, x in enumerate(num)]
         ds = [_name_tok(x, stem + ['per'], False) for x in den]
         if None in us or None in ds:

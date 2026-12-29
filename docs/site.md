@@ -1618,6 +1618,22 @@ words:
   radius: "半径: {n} m"
   link: 地点リンク
   details: 範囲データ・すべての形式
+  deg: 十進の度
+  dms: 度・分・秒
+  google: Google Maps
+  apple: Apple Maps
+  osm: OpenStreetMap（静止画のプレビュー）
+  center: 範囲（中心と半径）
+  bounds: 範囲（南・西・北・東の端）
+  bbox: "範囲（bbox：西, 南, 東, 北）"
+  g_circle: Google Maps 用の円
+  m_circle: MapKit 用の円
+  g_rect: Google Maps 用の長方形
+  m_region: MapKit 用の領域
+  tile: XYZ タイル
+  meters: "{n} m"
+  bad_radius: 半径は0より大きい数を入力してください。
+  bad_zoom: ズームは0〜22の整数を入力してください。
   json: 範囲データ（JSON）
   g_area: Google Maps（範囲）
   a_area: Apple Maps（範囲）
@@ -12547,7 +12563,7 @@ examples:
         "2,3,4,=(A1+B1)*C1","20",掛ける。かっこが先
         "7,4,=A1/B1","1.75",割る
         "3,=A1^2","9",2乗
-        "2,=A1^3^2","512",⚠️ 右から計算して 2 の 9 乗。Excel は左からで 64
+        "2,=A1^3^2","64",左から計算して 8 の 2 乗（Excel と同じ）
     - title: ✍️ 式の書き方
       rows[6]{write,shows,note}:
         "=B1*2,=C1+1,4",10 5,式が別の式を見てもよい
@@ -13005,10 +13021,11 @@ examples:
         30 °C - 72 °F,≈ 7.77777777777777 K,温度どうしの差は K
         310.15 K -> °C,= 37 °C,ケルビンから
     - title: 🔖 名前の終わりから単位を読む
-      rows[7]{write,shows,note}:
+      rows[8]{write,shows,note}:
         gap_nm,🏷 gap_nm → nm  🧭 m,長さなので nm
         ligand_nm,🏷 ligand_nm → nM  🧭 m⁻³·mol,濃度なので nM
         room_temp_c,🏷 room_temp_c → degC  🧭 K,温度なので °C
+        speed_km_per_h,🏷 speed_km_per_h → km/h  🧭 m·s⁻¹,per の前が分子
         conc_mg_per_ml,🏷 conc_mg_per_ml → mg/mL  🧭 kg·m⁻³,per の後ろが分母
         area_cm2,🏷 area_cm2 → cm^2  🧭 m²,末尾の数は冪
         viscosity_pa_s,🏷 viscosity_pa_s → Pa*s  🧭 kg·m⁻¹·s⁻¹,掛け算で読む組
@@ -13021,7 +13038,7 @@ examples:
         90 秒 -> minutes,= 1.5 minutes,秒・分
         250 ミリリットル -> liter,= 0.25 liter,ミリリットル
         300 kelvin -> °C,= 26.85 °C,ケルビン
-        10 inch -> センチメートル,= 25.4 センチメートル,インチ
+        10 inches -> センチメートル,= 25.4 センチメートル,インチ
         26 miles -> km,= 41.842944 km,マイル
         150 pounds -> kg,= 68.0388555 kg,ポンド
     - title: 🗣️ 語で書く（もの・電気）
@@ -16415,8 +16432,10 @@ examples:
         "log_ratio_over_diff(0.8, 0.3)","対数差商（連続）(0.8, 0.3) = 1.962",ln(0.8 ÷ 0.3) ÷ (0.8 − 0.3)
         "log_ratio_over_diff(0.5, 0.5)","対数差商（連続）(0.5, 0.5) = 2",同じ数でも割れる
     - title: ➖ 値がない
-      rows[3]{write,shows,note}:
+      rows[5]{write,shows,note}:
         1/0,1 ÷ 0 = —,0 で割る
+        0**(-1),0^(−1) = —,0 のマイナス乗
+        (-8)**(1/3),(−8)^(1 ÷ 3) = —,マイナスの数の分数乗
         ln(0),ln(0) = —,0 の対数
         sqrt(-1),√−1 = —,マイナスの平方根
     - title: 👀 図から読む（📈 の 🌊 の例）
@@ -19815,7 +19834,7 @@ examples:
 ```
 
 :::samples HTML
-🌐 HTML は文字だけを取り出します。`style`・`script` は落ち、タグの間の改行が行の区切りになります。
+🌐 HTML は文字だけを取り出します。`style`・`script` と隠してある所は落ち、タグの間の改行が行の区切りになります。
 
 ```html
 <!doctype html>
@@ -19823,6 +19842,7 @@ examples:
 <style>p { color: teal }</style>
 <h1>図書室の案内</h1>
 <p>開室は 9 時から 17 時まで。</p>
+<p hidden>隠した文は入らない</p>
 <button>共有</button>
 <script>document.title = "動かない"</script>
 ```
@@ -19880,8 +19900,8 @@ examples:
   file: data.csv
 ```
 
-:::samples 置けないファイル
-⛔ `.csv` は、選んでも一覧に並びません。文字を写して 📥 で置きます。
+:::samples 表のファイル
+🧮 `.csv` と `.tsv` は、書いてある文字のまま行になります。
 
 ```text
 品名,個数
@@ -19891,7 +19911,7 @@ examples:
 
 | 入れるもの | 入れ方 |
 | --- | --- |
-| `.txt` `.md` `.html` `.htm` | 📎 で選ぶ・落とす・貼り付ける |
+| `.txt` `.md` `.csv` `.tsv` `.html` `.htm` | 📎 で選ぶ・落とす・貼り付ける |
 | 画像（PNG・JPEG など） | 📎・貼り付け・📸 画面を撮る。✂️ で範囲を残せる |
 | `.pdf` | 📎。ページごとに読む |
 ::::
@@ -20707,7 +20727,7 @@ blocks[3]:
     items[10]{icon,text,note,href}:
       📝,原稿 → 🎨,--- ごとに1場面。見出し・図・画面モック・コマが、🗣️ 読み上げ・🎞 映像・🎞 GIF にそろって入る,"#motion-script"
       🗣️,読み上げ,1行＝1フレーズ。|1200 で長さ（ms）を指定。なければ文字数から決まる,"#video-speech"
-      💿,効果音,メニューの 📂 で追加し、開始秒を指定,"#video-extra-speech"
+      💿,効果音,メニューの 📂 で追加し、開始秒を指定,"#video-sfx-list"
       🎞,GIF・画像,メニューの 📂 で追加した順に並ぶ。コマごとに表示時間（ms）を指定,"#video-hold-ms"
       ▶,再生・■ 停止,タイムラインを動かす,"#video-transport"
       🔍,中間データ,計画 JSON などを表示,"#video-layer"
@@ -23615,6 +23635,7 @@ words:
   material_read: 読み取り済み
   material_pending: 未判定
   material_failed: 失敗
+  material_unread: "⚠️ 読めない種類です: {name}（文字・HTML・CSV・画像・PDF が読めます）"
   evidence: 🔎 根拠を探す
   evidence_note: Wikipedia と Wikidata に送るのは、上の検索概念だけです。質問の全文と資料は送りません。
   facets: 🧭 確かめる観点：対象の範囲・似た概念・比べる相手・平均や最大などの指標・成り立つ条件・原因・反例

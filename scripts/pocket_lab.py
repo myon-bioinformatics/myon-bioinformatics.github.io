@@ -82,12 +82,21 @@ CSS = """
 }
 """
 
+def _power(base, exponent):
+    """🧮 0**-1, a power past counting and a root of a negative number have no value here, as 1/0 has none: shown as —."""
+    try:
+        value = base ** exponent
+    except (ZeroDivisionError, OverflowError):
+        return math.nan
+    return math.nan if isinstance(value, complex) else value
+
+
 # 🧮 The formulas a manuscript writes: arithmetic, these functions, and readings of the model's run (READINGS).
 FUNCTIONS = {"sqrt": math.sqrt, "ln": math.log, "log10": math.log10, "exp": math.exp, "sin": math.sin, "cos": math.cos,
              "abs": abs, "min": min, "max": max, "floor": math.floor, "ceil": math.ceil,
              "exp_diff_ratio": exp_diff_ratio, "log_ratio_over_diff": log_ratio_over_diff}
 OPERATORS = {ast.Add: (1, "+", lambda a, b: a + b), ast.Sub: (1, "−", lambda a, b: a - b), ast.Mult: (2, "×", lambda a, b: a * b),
-             ast.Div: (2, "÷", lambda a, b: a / b if b else math.nan), ast.Pow: (4, "^", lambda a, b: a ** b)}
+             ast.Div: (2, "÷", lambda a, b: a / b if b else math.nan), ast.Pow: (4, "^", _power)}
 READINGS = {"peak": "{0}の最大", "trough": "{0}の最小", "when_peak": "{0}が最大になる時", "first": "{0}の最初の値", "last": "{0}の最後の値", "at": "{1} のときの{0}",
             "crossing": "{0}が {1} になる時", "gap": "{0}と {1} の差の最大", "result": "{0}"}
 SPOKEN = {"sqrt": "√", "log10": "log₁₀", "exp": "e^", "floor": "切り捨て", "ceil": "切り上げ",

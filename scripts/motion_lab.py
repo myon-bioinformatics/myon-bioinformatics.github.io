@@ -991,7 +991,7 @@ const mockPicture = async (markup, name) => {
     const box = figure.getBoundingClientRect();
     const width = Math.max(1, Math.ceil(box.width)), height = Math.max(1, Math.ceil(box.height));
     const xml = new XMLSerializer().serializeToString(figure);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${xml}</div></foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="background:#111;color:#eee;color-scheme:dark">${xml}</div></foreignObject></svg>`;
     const image = new Image();
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     await image.decode();
