@@ -3483,14 +3483,28 @@ def centrality_table(scores: dict[str, dict[str, float]]) -> str:
 
 
 def published_tools_html(shell_html: str, files: dict[str, bytes]) -> str:
-    """The tools screen with each deferred view file put back, the links a visitor can follow."""
+    """Restore deferred markup (including nested kind fragments) for the link census only."""
     base = posixpath.dirname(SHELL_PAGE)
+    pattern = re.compile(r'<template data-src="([^"]*)"></template>')
+    active: set[str] = set()
+
+    @functools.cache
+    def fragment(name: str) -> str:
+        if name in active:
+            raise ValueError(f'cyclic deferred view: {name}')
+        active.add(name)
+        try:
+            return pattern.sub(restore, files[name].decode('utf-8'))
+        finally:
+            active.remove(name)
 
     def restore(found: re.Match[str]) -> str:
+        # The browser fetches these addresses relative to the tools document,
+        # not relative to the file that supplied the template.
         name = posixpath.normpath(posixpath.join(base, html.unescape(found[1])))
-        return '<template>' + files[name].decode('utf-8') + '</template>'
+        return '<template>' + fragment(name) + '</template>'
 
-    return re.sub(r'<template data-src="([^"]*)"></template>', restore, shell_html)
+    return pattern.sub(restore, shell_html)
 
 
 
