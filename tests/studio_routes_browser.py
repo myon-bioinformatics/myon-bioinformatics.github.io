@@ -4610,7 +4610,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
 
 def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, request, tmp_path):
     """🗣️ Lines whose written or guessed length is shorter than their voice: ▶ and 💾 WebM say one after the other, the pictures cut with
-    the lines, and 🧾 the plan keeps the written lengths. Frames go to test-results/tools/motion-voices-in-turn-<UTC>.gif."""
+    the lines, and 🧾 the plan keeps the written lengths. Frames go to motion-voices-in-turn-<UTC>.gif beside the studio's evidence."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 640, "height": 900}, accept_downloads=True) as context:
         page = context.new_page()
@@ -4676,7 +4676,7 @@ def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, reque
         page.locator("#video-layer").select_option("plan")
         plan = json.loads(page.locator("#video-layer-view").text_content())
         assert [clip["duration_us"] for clip in plan["speech"]] == [1350000, 700000, 1500000]
-        folder = Path(__file__).resolve().parents[1] / "test-results" / "tools"
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/tools")
         target = gif_recorder.gif_targets(folder, ["motion-voices-in-turn"], run_details=["timestamp"])
         target["motion-voices-in-turn"].write_bytes(gif_recorder.encode_gif(cam.shots, width=392))
 
