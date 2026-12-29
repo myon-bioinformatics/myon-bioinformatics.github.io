@@ -22518,6 +22518,7 @@ words:
     studio_stop: ■ 停止
     studio_stopped: 停止しました。
     song_repeat: 曲を繰り返し再生する
+    song_repeat_label: 繰り返し
     song_playing: {count}音を再生します。
     song_ended: 試聴が終わりました。
     song_timeline: 試聴タイムライン
@@ -22563,12 +22564,16 @@ words:
       remove: このパートを削除
       taken: パートの名前は、トラックの中で重ならないように付けてください。
     song_chords_title: コードを1音ずつ鳴らす
+    song_chords_label: コード
     song_chords_of: {name} をコードとして鳴らす
     song_loop_title: 曲の長さまで繰り返す
+    song_loop_label: 繰り返し
     song_loop_of: {name} を曲の長さまで繰り返す
     song_solo_title: このトラックだけソロで再生する
+    song_solo_label: ソロ
     song_solo_of: {name} をソロで再生する
     song_mute_title: このトラックをミュートする
+    song_mute_label: ミュート
     song_mute_of: {name} をミュートする
     song_track_octave:
       _: オクターブ移動（−2〜+2）
