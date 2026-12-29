@@ -231,12 +231,14 @@ def test_quantity_symbols_names_and_refusals_have_an_example(units) -> None:
             kinds.add(type(error).__name__)
     assert {kind.__name__ for kind in unitcalc.CalcError.__subclasses__()} - {"DimError"} <= kinds   # DimError is told as a CalcError: kg ≠ m
     assert any("kg ≠ m" in error for _, error in refused) and any("0 で割る" in error for _, error in refused)
-    # 🔖 names: one from each of the tables their ending is read with
-    ends = [entry["write"].lower().split("_")[1:] for entry, got in zip(entries, answers) if "name" in got]
-    tails = {"_".join(end[at:]) for end in ends for at in range(len(end))}
-    for table in (unitcalc._STRONG, unitcalc._SINGLE, unitcalc._PRODUCT, unitcalc._PAIRS):
-        assert tails & set(table)
-    assert any(unitcalc._POW.match(tail) for tail in tails) and any("per" in end for end in ends)
+    # Fixed-unit names use explicit English words, not inferred abbreviations.
+    names = {entry["write"] for entry, got in zip(entries, answers) if "name" in got}
+    assert names and all(unitcalc.name_unit(name) for name in names)
+    for marker in ("_times_", "_per_", "_squared"):
+        assert any(marker in name for name in names)
+    for name in ("energy_j", "power_w", "duration_s"):
+        assert not unitcalc.name_unit(name)
+        assert any(text == name and "固定単位名" in error for text, error in refused)
 
 
 # ---- 🧮 表作成工房 ----

@@ -1793,8 +1793,9 @@ def test_contextual_unit_formulas_use_the_provider_for_values_roles_and_graph():
     data = rich.app_data(rich.read("docs/site.md#unit-studio"), "unit-studio")
     cases = unit_studio.formula_cases(data, calc)
     assert list(cases) == ["electrical_energy", "heat_energy", "power_level", "wavelength_energy"]
-    for name, unit in (("estimated_energy_j", "J"), ("measured_energy_j", "J"), ("average_power_w", "W"), ("duration_s", "s")):
+    for name, unit in (("estimated_energy_joules", "J"), ("measured_energy_joules", "J"), ("average_power_watts", "W"), ("duration_seconds", "s"), ("specific_heat_capacity_joules_per_kilogram_per_kelvin", "J/(kg*K)")):
         assert calc.name_unit(name)[0] == unit
+    assert not calc.name_unit("energy_j") and not calc.answer("energy_j")["ok"]
     assert [[r["shown"] for r in checked["results"]] for _, checked in cases.values()] == [
         ["= 5400000 J", "= 4320000 J", "= 1080000 J", "= 1.5 kWh"],
         ["= 41840 J"], ["= 50"], ["= 599584916000000 Hz", "≈ 2.47968396866400 eV"]]

@@ -559,7 +559,7 @@ calculation:
 ```
 :::
 
-定数・変数・記号を区別する場合は、全行に `id`（計算内で一意な英小文字 snake_case の識別名）・`label` を書き、`symbols` に `role: variable`（入力変数）または `role: constant`（そのモデル内の固定定数）を添えます。記号は η や λ など式ごとの慣例に従います。入力の `minimum`・`maximum` はその単位での範囲（端を含む）です。結果の区分は自動で決まり、知識グラフは記号ではなく識別名で結びます。実際のフォームは 📐 単位付き算出工房にあります。
+定数・変数・記号を区別する場合は、全行に `id`（計算内で一意な英小文字の識別名。単語の間だけ1個のアンダースコア、先頭・末尾・連続は禁止）・`label` を書き、`symbols` に `role: variable`（入力変数）または `role: constant`（そのモデル内の固定定数）を添えます。記号は η や λ など式ごとの慣例に従います。入力の `minimum`・`maximum` はその単位での範囲（端を含む）です。結果の区分は自動で決まり、知識グラフは記号ではなく識別名で結びます。実際のフォームは 📐 単位付き算出工房にあります。
 
 表に書いた記号は、同じ綴りの単位より優先します（上の `T` は温度で、テスラではありません）。取り違えないよう、記号の前後の掛け算は `*` で書きます。`unit` の列はいつも単位で、`results` では見せる単位になります。前の行の記号は、丸める前の値のまま次の行で使えます。計算できない行には ❌ と理由が出ます。式の書き方と使える単位は 📐 単位付き算出工房と同じで、工房の見本もこの部品で書いてあります。
 
@@ -11672,7 +11672,7 @@ panel:
 | `math` | 式の木か、1行の式（`math:` のあとに文字で書くと、キーなしの1行の式と同じ読み方）。木の節は `frac`・`sub`・`sup`・`root`・`under`・`over`（子2つ）、`subsup`・`underover`（子3つ）、`sqrt`・`strike`（子1つ）、`row`（並び）、`matrix`（行の並び）、`op`・`text`（文字） | |
 | `checked-equation` | `title`・`condition`・`source`（HTTPS）・`equation`（1つの等式）・`symbols`（0〜6件、`symbol,label,unit`、任意の下限 `minimum` と厳密不等号 `exclusive`）・`examples`（記号あり2〜8件、`label,premise,values`、全記号を引用した数値で指定。記号なし0件） | |
 | `calculation` | `results`（1〜32 行。上から順に計算する） | `title`、`condition`、`digits`（見せる有効桁。既定 15、1〜100）、`symbols`（32 行まで）、`counts`（`円`・`個` のように数えるだけの単位。8 つまで）、`graph`（`true` で、量のつながりの図を表の下に描く。既定 `false`） |
-| └ `symbols` の1行 | `symbol`（式の記号。例：η・ΔT）・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし）、`id`（計算内で一意な英小文字 snake_case、128字まで）、`role`（`variable` 入力変数・`constant` モデル内の固定定数）、`minimum`・`maximum`（その単位での数値の包含範囲）。新しい4項目のいずれかを使う場合は、全行の `id`・`label` と入力行の `role` が必須 |
+| └ `symbols` の1行 | `symbol`（式の記号。例：η・ΔT）・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む） | `label`、`unit`（省くと単位なし）、`id`（計算内で一意な英小文字名、英単語の間を1個の _ で区切る。先頭・末尾・連続は禁止。128字まで）、`role`（`variable` 入力変数・`constant` モデル内の固定定数）、`minimum`・`maximum`（その単位での数値の包含範囲）。新しい4項目のいずれかを使う場合は、全行の `id`・`label` と入力行の `role` が必須 |
 | └ `results` の1行 | `expression`（📐 単位付き算出工房と同じ書き方の式） | `symbol`（次の行から使う記号）、`label`、`id`（識別名を用いる計算では `label` とともに必須。区分は結果から導出）、`premise`、`unit`（見せる単位。`"1"` は単位なし）、`expect`（書き手の見込み。違うと ⚠️。`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal` 等しくない・`rejected` 計算できない・`name` 変数名の単位） |
 | `song` | `key`（`C`・`D♭`・`Am` など）・`bpm`（30〜300。1分あたりの4分音符の数）と、`notes`・`parts`・`tracks` のどれか1つ | `title`、`chords`（`yes` で `degree` を和音として読み、その音を1つずつ鳴らす。`tracks` では各トラックに書く）、`voice`（工房で鳴らす音色。既定 `piano`、ドラムなら `drums`）、`order`（`parts` の名前を鳴らす順に並べる。`( … )*2` で繰り返し。省くと書いた順）、`lyrics` |
 | └ `notes` の1行 | `degree`（`I`〜`VII`、前に `♭`、和音なら `vi`・`I7` など。`null` は休符）・`octave`（-1〜9。`I` の高さの番号で、中央のドが `C4`）・`note_value`（1・2・4・8・16） | `dots`（付点の数。1・2）、`on`（和音の低音の度数） |
@@ -12977,7 +12977,7 @@ examples:
 ```
 :::
 
-:::details 🔤 変数・等式・温度・名前（58）
+:::details 🔤 変数・等式・温度・名前（57）
 ```toon
 examples:
   tool: unit-studio
@@ -13022,16 +13022,15 @@ examples:
         20 °C + 5 K -> °C,= 25 °C,温度に差を足す
         30 °C - 72 °F,≈ 7.77777777777777 K,温度どうしの差は K
         310.15 K -> °C,= 37 °C,ケルビンから
-    - title: 🔖 名前の終わりから単位を読む
-      rows[8]{write,shows,note}:
-        gap_nm,🏷 gap_nm → nm  🧭 m,長さなので nm
-        ligand_nm,🏷 ligand_nm → nM  🧭 m⁻³·mol,濃度なので nM
-        room_temp_c,🏷 room_temp_c → degC  🧭 K,温度なので °C
-        speed_km_per_h,🏷 speed_km_per_h → km/h  🧭 m·s⁻¹,per の前が分子
-        conc_mg_per_ml,🏷 conc_mg_per_ml → mg/mL  🧭 kg·m⁻³,per の後ろが分母
-        area_cm2,🏷 area_cm2 → cm^2  🧭 m²,末尾の数は冪
-        viscosity_pa_s,🏷 viscosity_pa_s → Pa*s  🧭 kg·m⁻¹·s⁻¹,掛け算で読む組
-        spring_constant_n_m,🏷 spring_constant_n_m → N/m  🧭 kg·s⁻²,割り算で読む組
+    - title: 🔖 新規の完全な単位名で書く
+      rows[7]{write,shows,note}:
+        estimated_energy_joules,🏷 estimated_energy_joules → J  🧭 kg·m²·s⁻²,推定エネルギー
+        measured_energy_joules,🏷 measured_energy_joules → J  🧭 kg·m²·s⁻²,実測エネルギー
+        power_watts,🏷 power_watts → W  🧭 kg·m²·s⁻³,仕事率
+        duration_seconds,🏷 duration_seconds → s  🧭 s,時間
+        acceleration_meters_per_second_squared,🏷 acceleration_meters_per_second_squared → m/s^2  🧭 m·s⁻²,各分母は per・直前の単位の2乗は squared
+        torque_newtons_times_meters,🏷 torque_newtons_times_meters → N*m  🧭 kg·m²·s⁻²,積は times
+        heat_capacity_joules_per_kelvin,🏷 heat_capacity_joules_per_kelvin → J/K  🧭 kg·m²·s⁻²·K⁻¹,熱容量と比熱容量を区別
     - title: 🗣️ 語で書く（日常）
       rows[9]{write,shows,note}:
         5 kilograms -> グラム,= 5000 グラム,英語・カタカナ
@@ -13201,13 +13200,13 @@ examples:
 ```
 :::
 
-:::details ❌ 断られる書き方（34）
+:::details ❌ 断られる書き方（41）
 ```toon
 examples:
   tool: unit-studio
   into: "#unit-studio-expr"
   run: "#unit-studio-run"
-  groups[6]:
+  groups[7]:
     - title: 🧭 次元が合わない
       rows[6]{write,shows,note}:
         5 kg + 2 m,❌ 🧭 kg ≠ m  (+),重さと長さは足せない
@@ -13238,6 +13237,15 @@ examples:
         1 Da -> kg,❌ Da は測定値で、誤差がある,ダルトン
         20 dB,❌ dB は比の対数で、何の比かで値が変わる（10*log10(…) と書く）,デシベル
         1 Np,❌ Np は比の対数（ln(…) と書く）,ネーパ
+    - title: 🔤 あいまいな単位名を断る
+      rows[7]{write,shows,note}:
+        heat_capacity_joules_per_kg_k,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,完全名と省略名を混ぜない
+        energy__joules,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,アンダースコアを連続させない
+        energy_joules_seconds,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,単位を並べるだけで積にしない
+        speed_meters_per_s,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,分母も完全名で書く
+        energy_j,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,旧略記を受理しない
+        power_w,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,旧略記を受理しない
+        duration_s,❌ 固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）,旧略記を受理しない
     - title: 🔤 名前が読めない
       rows[6]{write,shows,note}:
         5 KG -> g,"❌ 未知の単位: KG",大文字と小文字は別の文字
@@ -20425,7 +20433,7 @@ calculation:
     平方根,面積2 m²の正方形の辺の長さを求める。,sqrt(2 m^2),"",interval
     次元違反の拒否例,電力量だけから時間の指定なしに仕事率は求められない。,6 kWh,W,rejected
     等式の検算,電力量の単位の定義に基づいて左右を照合する。,1 kWh = 3.6e6 J,"",equality
-    変数名の単位,数値ではなく変数名から単位を読む。,heat_capacity_j_per_kg_k,"",name
+    変数名の単位,各単位の完全英語名と分母を明示する。,specific_heat_capacity_joules_per_kilogram_per_kelvin,"",name
     圧力換算,760 mmHgを仮定する。atmと丸めて同一視しない。,760 mmHg,Pa,exact
     薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
     一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s,K,exact
@@ -20493,7 +20501,7 @@ graph:
 | `sqrt(2 m^2)`・`180 deg -> rad` | 根と π は、真の値を必ず含む範囲 `δ ∈ [下限, 上限]` |
 | `6 kWh -> W`・`3 m + 2 s` | ❌ 次元が合わない計算は止まる |
 | `1 kWh = 3.6e6 J` | 両辺の次元と、等しいか・どちらが大きいか・差 |
-| `heat_capacity_j_per_kg_k` | 🏷 名前の末尾を単位として読む |
+| `specific_heat_capacity_joules_per_kilogram_per_kelvin` | 🏷 完全英語名で単位を読む。省略名は受理しない。 |
 | `L/mol`・`L×mol^-1`・`L✖️mol⁻¹`・`L mol^-1` | どれも同じ単位。全角・`㎏`・`^(-1)`・`1.5×10³` も読む |
 | `I = 2 A; R = 3 ohm; V = I*R` | 値に名前を付けて続ける。`I` のような量の記号は、先に値を決めて使う |
 | `25 °C -> °F`・`30 °C - 20 °C` | 温度。内部は K で、差も K で出る |
@@ -20519,7 +20527,16 @@ blocks[1]:
       📝 原稿に表として置く,"文書生成工房の原稿に `calculation` と書くと、同じ計算が表になります。書き方は 📗 書き方の手引きにあります。"
 ```
 
-量の記号はその式の定義の中で使います。たとえば P は仕事率 (W) か圧力 (Pa)、Q は熱量 (J) か電荷 (C) かを単位・意味で区別します。η は効率、ΔT は温度差など、慣例的な記号を使い、識別名は英小文字 snake_case（例: `input_power`）。固定単位のコード上の項目は `energy_j`・`power_w`・`duration_s` のように命名し、TOONでは単位を別列にします。推定エネルギーは `estimated_energy_j`、実測は `measured_energy_j` と区別し、未観測は 0 とせず未測定として扱います。既存の観測記録の名前は無断で変更しません。
+量の記号はその式の定義の中で使います。たとえば P は仕事率 (W) か圧力 (Pa)、Q は熱量 (J) か電荷 (C) かを単位・意味で区別します。η は効率、ΔT は温度差など、慣例的な記号を使います。
+
+| 種類 | 命名規則 | 例 |
+| --- | --- | --- |
+| 識別名 | 小文字の英単語の区切りに1個のアンダースコア。先頭・末尾・連続は禁止。TOON は単位を別列に持つ。 | `estimated_energy` |
+| 数式の記号 | その式で定義する。大文字・小文字とギリシャ文字を区別し、アンダースコアは数学的添字の表記。 | P、η、E_u |
+| 単位 | SI の記号・単位式。大文字と小文字を保持。 | J、W、s |
+| 固定単位の新規コード項目 | 量の名前の末尾に完全な英語名。分子は複数形、分母は単数形。 | `estimated_energy_joules`、`measured_energy_joules`、`power_watts`、`duration_seconds` |
+
+単位の積は `_times_`、各分母は `_per_`、直前の単位の2乗・3乗は `_squared`・`_cubed` と明記します。たとえば `specific_heat_capacity_joules_per_kilogram_per_kelvin` は J/(kg·K)。数式や単位の意味をアンダースコアだけで推測しません。固定単位名では省略形を受理しません。推定値と実測値を別名にし、未観測は 0 とせず未測定とします。過去の観測記録は改名しません。[正規の命名規則](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc/README.md#英語名とアンダースコアの命名規則)
 
 換算の比較先: [keisan エネルギー換算](https://keisan.site/ja/exec/system/1236239547)、[電力換算](https://keisan.site/ja/exec/system/1305510551)。熱化学カロリー・国際蒸気表カロリーは [NIST SP 811](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) に合わせます。電子ボルトは [BIPM の現行SI定義](https://www.bipm.org/en/measurement-units/si-defining-constants) を使います。
 
@@ -22713,6 +22730,7 @@ words:
     song_record: ⏺ 録音して鍵盤化（2秒）
     song_record_stop: ⏹ 録音停止
     song_recording: ⏺ 録音中（最大2秒）…
+    song_finding_note: 🎙 音の高さを調べています…
     song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
     song_sample_use: 🎹 録音音で弾く
     song_sample_title: 録音した音を鍵盤で鳴らす

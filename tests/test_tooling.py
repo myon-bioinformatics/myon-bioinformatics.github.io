@@ -626,7 +626,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert md.span_stylesheet() in page or re.search(r'\.md-unit\s*\{\s*--md-tone', page)
     assert 'const dim = got.dimensionless ? "" : got.dim;' in page and '...marked(line, [got.unit, dim])' in page
     # 🔁 the prefix pull-downs and 💡 the rewrites are unitcalc's own (parts, try); the page asks for another unit and never scales a number
-    assert 'kwargs: {steps: steps(), unit}' in page and 'got.parts.map(prefix)' in page and '(got.try ?? []).map(' in page
+    assert 'steps: steps(), unit}' in page and 'got.parts.map(prefix)' in page and '(got.try ?? []).map(' in page
     # ⌨️ the keys are the manuscript's, and each one is something unitcalc reads where it belongs
     from scripts.cli_support import rich_markdown as rich
     data = rich.app_data(rich.read('docs/site.md#unit-studio'), 'unit-studio')
@@ -656,7 +656,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert 'id="unit-studio-run" title="計算">▶ 計算</button>' in page
     assert 'id="unit-studio-shown" for="unit-studio-expr" data-placeholder="例: 5 mg / 1 mL → ▶ 計算"' in page
     assert '#unit-studio-shown:empty::before{content:attr(data-placeholder)' in page
-    assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'units']
+    assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'formulas', 'units']
     booting = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])['words']['booting']
     assert booting.startswith('⏳ 🐍 ') and 'Pyodide' in booting and len(booting) > len('⏳ 🐍 ') + 8
     sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
@@ -668,10 +668,11 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
 sys.path.insert(0, sys.argv[1])
 from makimono_pyodide import invoke_json
 ask = lambda text, **kw: json.loads(invoke_json('unitcalc', 'answer', json.dumps({'args': [text], 'kwargs': kw})))
-exact, cut, wrong, name = ask('3 kW * 2 h -> kWh'), ask('10 J / 3 s -> W', steps=True), ask('6 kWh -> W'), ask('heat_capacity_j_per_kg_k')
+exact, cut, wrong, name = ask('3 kW * 2 h -> kWh'), ask('10 J / 3 s -> W', steps=True), ask('6 kWh -> W'), ask('specific_heat_capacity_joules_per_kilogram_per_kelvin')
 assert exact['ok'] and exact['exact'] and exact['shown'] == '6' and exact['dim'] == 'kg·m²·s⁻²'
 assert cut['ok'] and cut['delta'] != '0' and len(cut['lines']) > 3
 assert wrong['ok'] is False and wrong['lines'][0].startswith('❌')
+assert not ask('heat_capacity_j_per_kg_k')['ok']
 assert name['unit'] == 'J/(kg*K)' and name['dim'] == 'm²·s⁻²·K⁻¹'
 # what was missing: ✖️ and a negative power, a current, and a prefix that changes the preview only
 for text in ('22.4 L/mol', '22.4 L×mol^-1', '22.4 L✖️mol^-1', '22.4 L mol⁻¹'):

@@ -1952,7 +1952,7 @@ class OverworldRpgTests(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node binary unavailable")
-        pure_js = W.WORLD_RADAR_JS + W.WORLD_RPG_JS.replace("bindRpgWorlds();\n", "")
+        pure_js = W.radar_module() + W.WORLD_RPG_JS.replace("bindRpgWorlds();\n", "")
         probe = (
             pure_js
             + "\nconsole.log(JSON.stringify({"
@@ -2157,7 +2157,7 @@ class NagoyaRpgTests(unittest.TestCase):
         self.assertFalse(purchased & helped, "a purchase deed has no help action: only rpg.deeds names it")
         self.assertLessEqual(helped, set(declared))
         self.assertEqual(set(declared), helped | purchased)
-        self.assertIn("...(rpg.deeds||[]).map(d=>d.id)", W.rpg_module("records.js"))
+        self.assertIn("...(rpg.deeds||[]).map(d=>d.id)", W.rpg_module())
 
     def test_fan_fame_rank_thresholds(self):
         self.assertEqual(W.rpg_fan_fame_rank(0)["rank"], "見習いファン")
@@ -2246,7 +2246,7 @@ class FakeParisRescueTests(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node binary unavailable")
-        pure_js = W.WORLD_RADAR_JS + W.WORLD_RESCUE_JS.replace("bindRescueWorlds();\n", "")
+        pure_js = W.radar_module() + W.WORLD_RESCUE_JS.replace("bindRescueWorlds();\n", "")
         probe = (
             pure_js
             + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => worldRandomWord(s));\n'
@@ -2322,6 +2322,18 @@ class OsakaDetectiveTests(unittest.TestCase):
         target = {"id": "target", "x": 80, "y": 0}
         self.assertEqual(W.nearest_target(0, 0, [target], 32)["tiles"], 3)
 
+    @unittest.skipUnless(shutil.which("node"), "node binary unavailable")
+    def test_the_radar_points_where_python_points(self):
+        """🧭 Every offset of a 31 × 31 tile field, and random ones between: the page's arrow and distance are ``nearest_target``'s."""
+        rng = random.Random(20261229)
+        spots = [[32 * x, 32 * y] for x in range(-15, 16) for y in range(-15, 16)] + [[rng.randint(-600, 600), rng.randint(-600, 600)] for _ in range(400)]
+        direction = re.search(r"^export (function direction\(.+)$", W.WORLD_MOTION_JS, re.M)[1]
+        probe = (W.radar_module() + direction + "\nglobalThis.webUiWorld={direction};\n"
+                 + f"console.log(JSON.stringify({json.dumps(spots)}.map(([x,y])=>nearestWorldTarget(0,0,[{{id:'t',x,y}}],32))))")
+        got = json.loads(subprocess.run(["node", "--input-type=module"], input=probe, capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got, [W.nearest_target(0, 0, [{"id": "t", "x": x, "y": y}], 32) for x, y in spots])
+        self.assertEqual([W.nearest_target(0, 0, [{"id": "t", "x": x, "y": 32}], 32)["arrow"] for x in (320, 64, 32)], ["➡️", "↘️", "📍"])
+
     def test_local_dogs_have_distinct_icons_and_areas(self):
         dogs = {}
         for scene in ("school", "overworld", "cities"):
@@ -2377,7 +2389,7 @@ class OsakaDetectiveTests(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node binary unavailable")
-        pure_js = W.WORLD_RADAR_JS + W.WORLD_DETECTIVE_JS.replace("bindDetectiveWorlds();\n", "")
+        pure_js = W.radar_module() + W.WORLD_DETECTIVE_JS.replace("bindDetectiveWorlds();\n", "")
         probe = (
             pure_js
             + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => worldRandomWord(s));\n'
