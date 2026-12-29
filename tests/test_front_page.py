@@ -1052,7 +1052,7 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 @pytest.mark.parametrize("tool,phrase", (("pdf-studio", "印刷では空欄"), ("slide-studio", "上のレイヤー"),
-                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "type: mesh3d")))
+                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "mesh3d の JSON")))
 def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool, phrase, width, theme):
     """❓ The parts of the 帳票・スライド・表・3D manuals work: each row or card shows its field on the same view, and 📄 slides fold."""
     receipt = site[0] / "media/tools/receipt.json"
@@ -1480,7 +1480,7 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
       window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
     start = field.input_value()
     card_selector = ('#rich-markdown-workspace>details' if tool == "better-than-word"
-                     else '#pdf-studio-field-form>label')
+                     else '#pdf-studio-field-form fieldset>label')
     card = root.locator(card_selector).first
     border0 = card.evaluate("el=>getComputedStyle(el).borderTopWidth")
     # The card design also styles the inspector and forms outside the editor/preview workspace.
@@ -2367,12 +2367,12 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details folded below
+    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details in the ❓ manual
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
     expect(page.locator('.tool-manuscript[data-at="top"]:visible article')).to_contain_text("学習用の見本で、提出には使えません。")
-    fold = page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion > details').first
-    assert fold.evaluate("el => el.open") is False
-    expect(fold).to_contain_text("この工房の様式は東京都版の複製です。")
+    expect(page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion')).to_have_count(0)   # ❓ the notes on the forms are the manual's
+    expect(page.locator("#pdf-studio-manual .ui-accordion > details")).to_contain_text(
+        ["この工房の様式は東京都版の複製です。", "回転した文字", "東京都教育委員会の PDF"])
     expect(page.locator("#pdf-studio-source")).to_have_value(re.compile("東京都版の複製で、他県では書式が異なります。"))
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
@@ -2722,8 +2722,12 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     if width <= 900:
         assert form_box["y"] >= preview_box["y"] + preview_box["height"] - 1
         assert preview_box["y"] < page.viewport_size["height"], "preview must be reachable in the first mobile view"
-    else:
-        assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1
+    else:                                                      # 📝 | 📑 side by side
+        assert preview_box["x"] >= form_box["x"] + form_box["width"] - 1 and abs(preview_box["y"] - form_box["y"]) <= 1
+    # 📏 the preview is a window of one height that scrolls inside; the fields' cards are sent sideways, not stacked
+    assert panel.locator("#pdf-studio-preview").bounding_box()["height"] <= (480 if width <= 900 else 640)
+    assert panel.locator("#pdf-studio-preview").evaluate("f => f.contentDocument.documentElement.scrollHeight > f.clientHeight")
+    assert fields.locator(".field-groups").evaluate("el => el.scrollWidth > el.clientWidth")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
 

@@ -1098,11 +1098,15 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         assert page.count(f'id="{field}"') == 1 and page.count(f'id="{frame}"') == 1
         assert 'bindDesignPresets(root,spec' in page
         assert '[data-ui-design=cards]' in page
-        assert 'form>label{border:1px solid var(--ui-border)' in page
+        assert ':is(form,fieldset)>label{border:1px solid var(--ui-border)' in page
         assert '.object-element-appearance{\n  display:grid' in page
         if tool == "pdf-studio":
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
+            # 🗂️ one card per heading of the casebook, holding the fields whose cells stand under it, each field once
+            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", page, re.S)
+            assert [title for title, _ in groups] == ["申請する免許状", "申請者の連絡先", "受付側の記録欄", "文化財資料：登録台帳のレイアウト見本"]
+            assert [name for _, inputs in groups for name in re.findall(r' name="(\w+)"', inputs)] == [row["name"] for row in rich.document_fields()]
             assert 'id="pdf-studio-field-form" data-chrome-private' in page
             assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in page
 
@@ -2106,6 +2110,9 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
         assert 'scope: "dragowing-heatmap/2"' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
+        body = panel[:panel.index('id="simplex-cells-manual"')] if 'id="simplex-cells-manual"' in panel else panel
+        assert 'Tab で右へ、Enter で下へ移動' not in body and '例: <code>' not in body   # ❓ the manual says it, the table keeps its controls
+        assert 'Tab で右、Enter で下' in panel
         assert all(f'id="{name}"' not in panel for name in ('export-heading', 'raster', 'b64panel', 'copy-scene', 'copy-svg'))
         assert 'Image Studio 連携' not in panel and 'href="#slide-studio"' not in panel
     assert not (SITE / "tools/simplex-cells/index.html").exists()

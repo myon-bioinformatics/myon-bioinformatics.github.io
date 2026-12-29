@@ -1740,7 +1740,7 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
         ("流線の静圧差", "(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa", "1500"),
     ):
         from html import escape
-        assert label in studio and f'data-unit-studio-fill="{escape(expr, quote=True)}"' in studio
+        assert re.search(rf'<option value="{re.escape(escape(expr, quote=True))}" title="[^"]+">{label}</option>', studio)   # 📚 a sample of the page
         answer = rich_markdown._equation_unitcalc().answer(expr)
         assert answer["ok"] and answer["exact"] and answer["mid"] == result
     assert not rich_markdown._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]

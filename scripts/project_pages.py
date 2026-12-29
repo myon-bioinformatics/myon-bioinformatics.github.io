@@ -1229,6 +1229,9 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
                 '#molecule-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;overflow-wrap:anywhere}'
                 '#molecule-view[data-state=unavailable]{color:var(--ui-fg);border-style:dashed;font-weight:600}'
+                # 📖 before anything is open there is no source to tell: the view stands alone, and low
+                '#molecule-view[data-state=idle]{height:280px}#molecule-view[data-state=idle]~[data-molecule-summary]{display:none}'
+                '[data-molecule-workspace]:has(>#molecule-view[data-state=idle]){grid-template-columns:minmax(0,1fr)}'
                 '#molecule-status:not(.ui-muted){color:var(--ui-fg);font-weight:600}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}.molecule-bar .ui-input{flex:0 1 auto}'
@@ -2866,9 +2869,10 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
     page = page.replace('<p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>', '', 1)   # the manuscript above the app says it
-    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
-                         ('式は上の入力欄にそのまま残ります。', 'formula_note')):
+    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview')):
         page = page.replace(before, escape(words[name]), 1)
+    # ❓ which key moves where and how a formula is written are the manual's and 🗃️'s; the table keeps its controls
+    page = re.sub(r'\s*<p class="ui-muted">Tab で右へ[^<]*</p>|\s*<span class="ui-muted">例: <code>.*?</span>', '', page, count=2)
     # 🗂️ the data and colour settings fold under their own heading (closed: 🧮 the cells and 🌡️ the figure are what is read first);
     # the form stays in the page, so the figure still draws from its values and a draft still comes back
     settings = re.search(r'(<section class="ui-panel" aria-labelledby="input-heading">\s*)(<h2 id="input-heading">[^<]*</h2>)(.*?)(</section>)', page, re.S)
@@ -2894,6 +2898,8 @@ def simplex_cells_document(page: str, source: str) -> str:
                         # 🗂️ the folded settings' heading reads as their summary; 📊 the four tiles stay small beside the figure
                         '#heatmap-settings>summary{cursor:pointer}#input-heading{display:inline;margin:0}'
                         '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#stats .ui-stat{margin:0;padding:8px}'
+                        '@media(max-width:600px){#stats .ui-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:144px;overflow-x:auto;padding-bottom:8px}}'   # ↔️ one row on a phone
+                        '#table-scroll{margin-block-start:8px}#table-details .hm-actions:last-child{margin-block-end:0}[aria-labelledby=preview-heading]>h2{margin:0 0 8px}'
                         '#stats .ui-stat-value{font-size:24px;line-height:32px}'
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
