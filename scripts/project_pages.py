@@ -772,7 +772,7 @@ def reduced_motion_posters(page: str, output: Path) -> str:
 
     CSS cannot stop a GIF, so each shelf thumbnail whose poster ``01.png`` this build published is wrapped in
     ``<picture>`` with a ``<source media="(prefers-reduced-motion: reduce)">``. When the poster has a valid PNG IHDR,
-    both ``<source>`` and ``<img>`` adopt its actual intrinsic dimensions instead of the generic 144×96 placeholder (#853)."""
+    both the ``source`` and ``img`` elements adopt its actual intrinsic dimensions instead of the generic 144×96 placeholder (#853)."""
     def swap(match: re.Match) -> str:
         tag, src = match.group(0), match.group(1)
         poster = src.removeprefix('./').removesuffix('.gif') + '.png'
