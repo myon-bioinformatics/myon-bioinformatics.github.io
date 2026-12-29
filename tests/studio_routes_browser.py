@@ -3704,6 +3704,9 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
                 toon_examples = source.split("\n### Markdown と TOON で書く\n", 1)[1].split("\n### 手順と状態を並べる\n", 1)[0]
+                kinds = SITE_READ("docs/site.md#examples")   # 🗃️ the chart and the diagram are 例の工房's
+                toon_examples += "".join("\n```toon\n" + next(body for body in re.findall(r"^```toon\n(.*?)^```$", kinds, re.M | re.S)
+                                                             if body.startswith(kind) and "（TOON）" in body) + "```\n" for kind in ("multi-series:", "diagram:"))
                 toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
