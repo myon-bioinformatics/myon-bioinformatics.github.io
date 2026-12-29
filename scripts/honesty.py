@@ -354,6 +354,45 @@ def _known(observed: dict | None, dump) -> list[str]:
             out += [f'| `{_cell(repo)}` | {_cell(name)} | {counts["failed"]} / {counts["sampled"]} |'
                     for repo, name, counts in detail]
             out.append('')
+    with_jobs = [row for row in rows if isinstance((row.get('ci') or {}).get('jobs'), dict)]
+    if ci_known and not with_jobs:
+        out += ['ジョブ別・failure-identity・デプロイ成否の観測記録は未取得です。', '']
+    elif with_jobs:
+        job_failures = sorted(
+            ((row['name'], jname, count)
+             for row in with_jobs
+             for jname, count in (row['ci']['jobs'].get('failedJobs') or {}).items()
+             if count > 0),
+            key=lambda item: (-item[2], item[0].lower(), item[1]),
+        )
+        if job_failures:
+            out += ['| リポジトリ | 失敗したジョブ | 失敗回数（標本内） |',
+                    '| --- | --- | ---: |']
+            out += [f'| `{_cell(repo)}` | {_cell(jname)} | {count} |'
+                    for repo, jname, count in job_failures]
+            out.append('')
+
+        def _counts_cell(bucket):
+            if not isinstance(bucket, dict) or not bucket.get('sampled'):
+                return '未観測'
+            return f'{bucket.get("succeeded", 0)} / {bucket.get("failed", 0)} / {bucket.get("skipped", 0)}（標本 {bucket["sampled"]}）'
+
+        job_trends = [
+            (row['name'], row['ci']['jobs'].get('failureIdentity'), row['ci']['jobs'].get('deploy'))
+            for row in with_jobs
+            if ((row['ci']['jobs'].get('failureIdentity') or {}).get('sampled')
+                or (row['ci']['jobs'].get('deploy') or {}).get('sampled'))
+        ]
+        if job_trends:
+            out += ['| リポジトリ | failure-identity（成功 / 失敗 / skip） | Pages deploy（成功 / 失敗 / skip） |',
+                    '| --- | --- | --- |']
+            out += [f'| `{_cell(repo)}` | {_counts_cell(fi)} | {_counts_cell(dep)} |'
+                    for repo, fi, dep in job_trends]
+            out.append('')
+
+        unobserved_job_runs = sum(int((row['ci']['jobs'].get('unobservedRuns') or 0)) for row in with_jobs)
+        if unobserved_job_runs > 0:
+            out += [f'ジョブ詳細を取得できなかった実行が {unobserved_job_runs} 件あり、未観測として扱います。', '']
     if missing:
         out += ['tests / test が見つからないリポジトリ: ' + '・'.join(f'`{_cell(name)}`' for name in missing) + '。', '']
     return out

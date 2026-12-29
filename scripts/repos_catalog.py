@@ -13,6 +13,8 @@ import gh_identity
 from cli_args import github_links
 
 TIMEOUT_SECONDS = 30
+MAX_FAILED_JOB_RUNS = 5
+MAX_DEPLOY_JOB_RUNS = 3
 SUMMARY_LIMIT = 300
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
@@ -202,6 +204,68 @@ def _age_days(stamp, now):
     return (now - then).days
 
 
+def _collect_ci_jobs(owner, name, workflow):
+    """Collect bounded job-level failure, failure-identity, and non-PR Pages deploy outcomes."""
+    selected = []
+    seen = set()
+    failed_picked = 0
+    deploy_picked = 0
+    for run in workflow:
+        run_id = run.get("id")
+        if not isinstance(run_id, int) or run_id in seen:
+            continue
+        is_failed = run.get("conclusion") == "failure"
+        is_deploy = (
+            run.get("name") == "Pages"
+            and run.get("event") != "pull_request"
+            and run.get("conclusion") is not None
+        )
+        pick = False
+        if is_failed and failed_picked < MAX_FAILED_JOB_RUNS:
+            failed_picked += 1
+            pick = True
+        if is_deploy and deploy_picked < MAX_DEPLOY_JOB_RUNS:
+            deploy_picked += 1
+            pick = True
+        if pick:
+            seen.add(run_id)
+            selected.append(run)
+
+    observed_runs = 0
+    unobserved_runs = 0
+    failed_jobs = {}
+    failure_identity = {"sampled": 0, "succeeded": 0, "failed": 0, "skipped": 0}
+    deploy = {"sampled": 0, "succeeded": 0, "failed": 0, "skipped": 0}
+    for run in selected:
+        payload = _optional(f"repos/{owner}/{name}/actions/runs/{run['id']}/jobs?per_page=100")
+        if not (isinstance(payload, dict) and isinstance(payload.get("jobs"), list)):
+            unobserved_runs += 1
+            continue
+        observed_runs += 1
+        for job in payload["jobs"]:
+            job_name = job.get("name") or "(名称不明)"
+            conclusion = job.get("conclusion")
+            if run.get("conclusion") == "failure" and conclusion == "failure":
+                failed_jobs[job_name] = failed_jobs.get(job_name, 0) + 1
+            if "failure-identity" in job_name.lower():
+                failure_identity["sampled"] += 1
+                failure_identity["succeeded"] += conclusion == "success"
+                failure_identity["failed"] += conclusion == "failure"
+                failure_identity["skipped"] += conclusion == "skipped"
+            if run.get("name") == "Pages" and job_name.lower() == "deploy":
+                deploy["sampled"] += 1
+                deploy["succeeded"] += conclusion == "success"
+                deploy["failed"] += conclusion == "failure"
+                deploy["skipped"] += conclusion == "skipped"
+    return {
+        "observedRuns": observed_runs,
+        "unobservedRuns": unobserved_runs,
+        "failedJobs": failed_jobs,
+        "failureIdentity": failure_identity,
+        "deploy": deploy,
+    }
+
+
 def build_honesty(owner, *, now=None):
     """Open issues, labeled limitations, stale work, CI failures, tests folders and scanning counts."""
     now = now or datetime.now(timezone.utc)
@@ -261,7 +325,8 @@ def build_honesty(owner, *, now=None):
             row["ci"] = {"sampled": len(workflow),
                          "failed": sum(run.get("conclusion") == "failure" for run in workflow),
                          "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True,
-                         "byWorkflow": by_workflow}
+                         "byWorkflow": by_workflow,
+                         "jobs": _collect_ci_jobs(owner, name, workflow)}
         tests = _optional(f"repos/{owner}/{name}/contents/tests")
         if tests is None:
             tests = _optional(f"repos/{owner}/{name}/contents/test")

@@ -219,8 +219,13 @@ def test_ci_sample_counts_failure_only_even_when_not_all_runs_succeed(monkeypatc
     monkeypatch.setattr(repos_catalog, '_optional', optional)
     observation = repos_catalog.build_honesty('example')
     rows = {row['name']: row for row in observation['repos']}
-    assert rows['sample']['ci'] == {'sampled': 4, 'failed': 1, 'latest': None, 'observed': True,
-                                    'byWorkflow': {'(名称不明)': {'sampled': 4, 'failed': 1}}}
+    assert rows['sample']['ci'] == {
+        'sampled': 4, 'failed': 1, 'latest': None, 'observed': True,
+        'byWorkflow': {'(名称不明)': {'sampled': 4, 'failed': 1}},
+        'jobs': {'observedRuns': 0, 'unobservedRuns': 0, 'failedJobs': {},
+                 'failureIdentity': {'sampled': 0, 'succeeded': 0, 'failed': 0, 'skipped': 0},
+                 'deploy': {'sampled': 0, 'succeeded': 0, 'failed': 0, 'skipped': 0}},
+    }
     assert rows['unobserved']['ci']['observed'] is False
     assert rows['archived']['ci']['observed'] is False and 'fork' not in rows
     assert [path for path in calls if '/actions/runs?' in path] == [
@@ -233,6 +238,70 @@ def test_ci_sample_counts_failure_only_even_when_not_all_runs_succeed(monkeypatc
     assert 'アーカイブ済み 1 / 3' in text and '| `sample` | 1 / 4 | 結論なし |' in text
     assert '| `sample` | (名称不明) | 1 / 4 |' in text
     assert '未観測を正常やゼロ件とはみなしません' in text
+
+
+def test_ci_job_level_failure_identity_and_deploy_drilldown(monkeypatch):
+    from scripts import repos_catalog
+
+    monkeypatch.setattr(repos_catalog, 'fetch_all_repos', lambda owner: [
+        {'name': 'sample'}, {'name': 'unobserved'},
+    ])
+    monkeypatch.setattr(repos_catalog, '_search', lambda query: [])
+    calls = []
+
+    def optional(path):
+        calls.append(path)
+        if path == 'repos/example/sample/actions/runs?per_page=20':
+            return {'workflow_runs': [
+                {'id': 101, 'name': 'CI', 'event': 'pull_request', 'conclusion': 'failure'},
+                {'id': 102, 'name': 'Pages', 'event': 'push', 'conclusion': 'success'},
+                {'id': 103, 'name': 'Pages', 'event': 'pull_request', 'conclusion': 'success'},
+            ]}
+        if path == 'repos/example/sample/actions/runs/101/jobs?per_page=100':
+            return {'jobs': [
+                {'name': 'static', 'conclusion': 'failure'},
+                {'name': 'failure-identity / collect', 'conclusion': 'success'},
+            ]}
+        if path == 'repos/example/sample/actions/runs/102/jobs?per_page=100':
+            return {'jobs': [
+                {'name': 'build', 'conclusion': 'success'},
+                {'name': 'deploy', 'conclusion': 'success'},
+            ]}
+        if path == 'repos/example/unobserved/actions/runs?per_page=20':
+            return {'workflow_runs': [
+                {'id': 201, 'name': 'CI', 'event': 'push', 'conclusion': 'failure'},
+            ]}
+        if path == 'repos/example/unobserved/actions/runs/201/jobs?per_page=100':
+            return None
+        return None
+
+    monkeypatch.setattr(repos_catalog, '_optional', optional)
+    observation = repos_catalog.build_honesty('example')
+    rows = {row['name']: row for row in observation['repos']}
+    assert 'repos/example/sample/actions/runs/103/jobs?per_page=100' not in calls
+    assert rows['sample']['ci']['jobs'] == {
+        'observedRuns': 2, 'unobservedRuns': 0,
+        'failedJobs': {'static': 1},
+        'failureIdentity': {'sampled': 1, 'succeeded': 1, 'failed': 0, 'skipped': 0},
+        'deploy': {'sampled': 1, 'succeeded': 1, 'failed': 0, 'skipped': 0},
+    }
+    assert rows['unobserved']['ci']['jobs'] == {
+        'observedRuns': 0, 'unobservedRuns': 1,
+        'failedJobs': {},
+        'failureIdentity': {'sampled': 0, 'succeeded': 0, 'failed': 0, 'skipped': 0},
+        'deploy': {'sampled': 0, 'succeeded': 0, 'failed': 0, 'skipped': 0},
+    }
+    text = write(honesty.measure({'index.html': GOOD.encode()}), [], [], {'all': 0, 'manuscript': 0}, observed=observation)
+    assert '| `sample` | static | 1 |' in text
+    assert '| `sample` | 1 / 0 / 0（標本 1） | 1 / 0 / 0（標本 1） |' in text
+    assert 'ジョブ詳細を取得できなかった実行が 1 件あり、未観測として扱います。' in text
+
+    legacy = {'generatedAt': '2026-12-28T21:07:20Z',
+              'totals': {'openIssues': 0, 'openPulls': 0, 'ciFailed': 0, 'ciSampled': 2},
+              'repos': [{'name': 'Aoi', 'openIssues': 0, 'openPulls': 0,
+                         'ci': {'observed': True, 'sampled': 2, 'failed': 0, 'latest': 'success'}}]}
+    legacy_text = write(honesty.measure({'index.html': GOOD.encode()}), [], [], {'all': 0, 'manuscript': 0}, observed=legacy)
+    assert 'ジョブ別・failure-identity・デプロイ成否の観測記録は未取得です。' in legacy_text
 
 
 def test_honesty_exposes_pr_only_repositories_and_unlabeled_work():
