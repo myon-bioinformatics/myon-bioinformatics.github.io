@@ -2183,7 +2183,7 @@ def chat_sources() -> dict[str, str]:
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
-               'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
+               'toon-guide.md': chat.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # 📗 🗃️ derived from the manuscript the site is made of
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
                'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
@@ -4161,14 +4161,14 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     centrality = centrality_table(scores)
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
-    # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
+    # 🧩 the kinds the handbook and 🗃️'s catalogue show as written only (inside a 4-backquote fence), and what each needs around it to be drawn
     solid = '立体の図。Plotly を載せたページだけで描ける'
     needs = {'grid-height': solid, 'xyz': solid, 'structure': solid, 'graph': solid, 'spatial': solid,
              'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
              'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる',
              'blocks': 'クイズを含むページ部品。対話用のページホストで描く'}
     drawn, context, unsupported = [], set(), set()
-    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
+    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE] + rich.catalogue()):
         written = len(ticks) > 3                               # 📄 a sample shown as written: tried, and not counted in 📏
         for sample in ([found[2] for found in rich.FENCE.findall(body) if found[1].strip() == 'toon'] if written
                        else [body] * (lang.strip() == 'toon')):
@@ -4192,10 +4192,11 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                 drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
-    # ✍️ count Markdown TOON fences eligible for rendering in docs/, except the handbook samples.
+    # ✍️ count Markdown TOON fences eligible for rendering in docs/, except the samples of the handbook and of 🗃️'s catalogue.
     used = sum((_honesty_toon_kinds(path.read_text(encoding='utf-8'))
                 for path in sorted((ROOT / 'docs').rglob('*.md'))), Counter())
     used.subtract(_honesty_toon_kinds(rich.read(rich.SOURCE)))
+    used.subtract(_honesty_toon_kinds(rich.catalogue()))
     if any(count < 0 for count in used.values()):
         raise ValueError('handbook TOON count exceeds the manuscript count')
     observed_path = ROOT / 'api/honesty.json'

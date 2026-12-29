@@ -1006,7 +1006,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's voice.mjs")
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
-    """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the handbook's ルビ: no voice is fetched before the press; one tap reads
+    """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the ルビ among 🗃️'s notations: no voice is fetched before the press; one tap reads
     with kome-tts, 📍 from the heading brought to the screen, and it goes on by itself when each text ends; a pronunciation opens mame-tts; ⏹ stops."""
     origin = os.environ["STUDIO_ORIGIN"]
     options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
@@ -1025,10 +1025,10 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
             page.add_init_script("""let clock; HTMLMediaElement.prototype.play = function () { clearTimeout(clock);
               clock = setTimeout(() => this.onended?.(), 1600); this.onplaying?.(); return Promise.resolve() };
               HTMLMediaElement.prototype.pause = () => clearTimeout(clock)""")
-        page.goto(origin + "/tools/#better-than-word")
-        heading = page.locator("#rich-markdown-document [id='ルビ']")
-        heading.wait_for(state="attached")
-        heading.evaluate("e => { e.closest('details').open = true }")                            # 📖 the section it stands in: a closed one is not read
+        page.goto(origin + "/tools/#examples--markdown-の記法")                                  # 📖 the section it stands in: a closed one is not read
+        heading = page.locator("[id='examples--markdown-の記法']")
+        heading.wait_for(state="visible")
+        page.locator("#examples-panel ruby").first.wait_for(state="attached")
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
@@ -1044,8 +1044,8 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         assert "voice.mjs" in voices and "kome-tts/kome.wasm" in voices, voices
         first = panel.locator("[data-read-at]").text_content()
         expect(panel.locator("[data-read-at]")).not_to_have_text(first, timeout=30000)           # a text ended and the next one began: it sounds
-        word = page.locator("#rich-markdown-document ruby", has_text="quinoa").first
-        for _ in range(40):
+        word = page.locator("#examples-panel ruby", has_text="quinoa").first
+        for _ in range(120):                                                                     # (the notations before it are read first)
             if word.evaluate("e => !!e.closest('[data-ui-reading]')"):
                 break
             before = panel.locator("[data-read-at]").text_content()
