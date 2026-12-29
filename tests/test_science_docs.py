@@ -991,7 +991,7 @@ def test_workshop_manuals_use_real_parts_where_a_mock_stood(tool, part, links):
     sheet = manual["html"]
     assert rich_markdown.app_named(body) == rich_markdown.app_named(source) == [tool]
     assert "（モック）" not in source and "aa-mock" not in sheet and "blocks[" not in sheet
-    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet) == links
+    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet.partition("📚 記載例")[0]) == links   # 🧭 the table of what to try below may link too
     assert sheet.count('<input type="checkbox">') == (3 if tool == "better-than-word" else 0)
 
 
