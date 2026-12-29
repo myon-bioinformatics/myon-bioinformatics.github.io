@@ -3326,7 +3326,8 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
     result = render(ui)
     if result.keys() != SHARED_ASSET_PATHS or not all(result.values()):
         raise ValueError('generated output paths or empty assets differ from the shared assets')
-    pages = render_pages(ui, root)
+    pages = {name: japanese_tools_labels(data.decode()).encode() if name.startswith('tools/views/') and '#' not in name else data   # 🗃️ a part of a view
+             for name, data in render_pages(ui, root).items()}
     if any(name.startswith(ASSET_BASE) for name in pages):
         raise ValueError('site pages may not replace shared assets')
     receipt = {
@@ -4266,7 +4267,7 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                '#honesty [data-ui-scroll=table] table{table-layout:auto;width:max-content;min-width:100%;max-width:none}'
                '#honesty [data-ui-scroll=table] :is(th,td){white-space:nowrap;padding-inline:8px}'
                '#honesty [data-ui-scroll=table] tr>:first-child{position:sticky;inset-inline-start:0;background:var(--ui-bg)}'
-               '#honesty .manuscript-panel{display:block}#honesty .manuscript-edit{float:inline-end}')
+               '#honesty .manuscript-panel{display:block}#honesty .manuscript-edit{text-align:end;line-height:24px}')
         filled = before + fragment + rest
         return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
 
