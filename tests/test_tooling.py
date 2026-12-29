@@ -161,6 +161,28 @@ def test_page_centrality_counts_example_sections_under_the_examples_panel(monkey
     assert assets._link_subpage('#examples-unit-studio', base, {'unit-studio'}, set()) is None
 
 
+def test_page_centrality_restores_nested_deferred_examples(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(assets, '_front_module', lambda: SimpleNamespace(
+        portal_tools=lambda: [{'id': 'examples'}]))
+    load = assets.load_module
+    monkeypatch.setattr(assets, 'load_module', lambda name, path: SimpleNamespace(SPACES={})
+                        if name == 'world_shell' else load(name, path))
+    shell = '<section id="examples" data-ui-view><template data-src="views/examples.html"></template></section>'
+    files = {'tools/views/examples.html': b'<template data-src="./views/examples-2.html"></template>' * 2,
+             'tools/views/examples-2.html': b'<a href="/">front</a>'}
+    restored = assets.published_tools_html(shell, files)
+    assert list(assets._navigation_links(restored)) == [('examples', '/'), ('examples', '/')]
+    scores = assets.measure_page_centrality('', restored)
+    assert {name: row['degree'] for name, row in scores.items()} == {'front': 1, 'tools': 0, 'examples': 1}
+    with pytest.raises(KeyError, match='examples-2.html'):
+        assets.published_tools_html(shell, {'tools/views/examples.html': files['tools/views/examples.html']})
+    with pytest.raises(ValueError, match='cyclic deferred view'):
+        assets.published_tools_html(shell, {**files, 'tools/views/examples-2.html':
+                                            b'<template data-src="views/examples.html"></template>'})
+
+
 def test_load_module_not_found():
     with pytest.raises(FileNotFoundError) as exc_info:
         load_module('nonexistent', 'tools/vendor/nonexistent.py')

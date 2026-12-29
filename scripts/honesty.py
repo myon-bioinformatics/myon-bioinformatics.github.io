@@ -171,7 +171,7 @@ def reflect(row: dict) -> str:
         notes.append('枠の中の別文書で、中の見出しと本文はこの HTML から数えられない')
     notes += tall(row)
     if not tall(row) and tall(row.get('whole', row)):
-        notes.append('隠れている分も全部開くと、縦の長さの線に届く')
+        notes.append('測った HTML 内の折りたたみ等を全部開くと、縦の長さの線に届く')
     return '・'.join(notes) if notes else '測った範囲では、重さも縦の長さも線を越えていない'
 
 
@@ -368,9 +368,9 @@ def _views(views: list[dict], dump) -> list[str]:
     """🪞 Each subpage's length and what it should own up to (⚠️ on the ones that are 縦長), then those with their counts."""
     line = '、'.join(label for _, label, _ in TALL)
     out = ['## 🪞 サブページ', '',
-           '公開する HTML から数えた、開いた時に出ている分です。折りたたみの中など、選ぶまで出ない本文は右端に分けました。'
-           '開いたあとにプログラムが出す分も右端です。画素の高さはブラウザで測っていません。', '',
-           '| 画面 | そのまま | 見出し | 段落 | 表の行 | 折りたたみ | 本文（字） | 隠れた本文（字） |',
+           '各画面の HTML に含まれる、開いた時に出ている分を数えました。折りたたみの中など、同じ HTML 内で隠れている本文は右端に分けました。'
+           '別途読み込むファイルや実行時に生成する本文は、この表の集計には含めません。画素の高さはブラウザで測っていません。', '',
+           '| 画面 | そのまま | 見出し | 段落 | 表の行 | 折りたたみ | 本文（字） | HTML 内の隠れた本文（字） |',
            '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| {_cell(row.get("title") or row["id"])} | {_size(row["bytes"])} | {row["h2"] + row["h3"]} | {row["p"]} | '
             f'{row["tr"]} | {row["details"]} | {row["text"]:,} | {row["folded"]:,} |' for row in views]
@@ -388,8 +388,8 @@ def _views(views: list[dict], dump) -> list[str]:
     else:
         out += ['開いた時に線に届く画面は、このビルドではありません。', '']
     if opened:
-        out += [f'📖 隠れている分も全部開くと {len(opened)} 画面（長い順）: ' + '、'.join(map(name, opened)) + '。', '',
-                f'全部開いていちばん長いのは {name(opened[0])} です（{_counts(opened[0]["whole"])}）。', '']
+        out += [f'📖 測った HTML 内の折りたたみ等を全部開くと {len(opened)} 画面（長い順）: ' + '、'.join(map(name, opened)) + '。', '',
+                f'同じ HTML 内を全部開いていちばん長いのは {name(opened[0])} です（{_counts(opened[0]["whole"])}）。', '']
     return out
 
 
