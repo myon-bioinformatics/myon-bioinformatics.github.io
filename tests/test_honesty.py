@@ -55,6 +55,16 @@ def test_measure_counts_what_the_files_say_and_nothing_else():
     counted = honesty.stretch(long + '<script>document.write("<h2>x</h2>")</script>')
     assert (counted['h2'], counted['p'], counted['tr'], counted['text']) == (12, 12, 40, len('題') + 12 * len('節本文') + 40)
     framed = honesty.stretch('<iframe srcdoc="&lt;h1&gt;枠&lt;/h1&gt;&lt;h2&gt;中&lt;/h2&gt;&lt;p&gt;本文&lt;/p&gt;"></iframe>')
+    # 📏 what a page holds but does not show as it opens is its folded text, not its length; ``whole`` opens everything
+    shut = ('<p>出</p><details><summary>題</summary><h2>中</h2><p>隠れた</p><details><summary>奥</summary></details></details>'
+            '<details open><summary>開</summary><p>見</p></details><div hidden><img src="a.png"><div><h2>後</h2></div><p>で</p></div>'
+            '<dialog><h2>窓</h2></dialog><template><h2>型</h2></template><details class="ui-nav-section" name="n"><summary>節</summary><h2>次</h2></details><p>末</p>')
+    seen, whole = honesty.stretch(shut), honesty.stretch(shut, whole=True)
+    assert (seen['h2'], seen['p'], seen['details'], seen['text'], seen['folded']) == (0, 3, 2, len('出題開見末'), len('中隠れた奥後で窓型節次'))
+    assert (whole['h2'], whole['p'], whole['details'], whole['folded']) == (5, 5, 4, 0) and whole['text'] == seen['text'] + seen['folded']
+    rooms = '<aside class="ui-sheet"><p>紙</p></aside><section data-room><p>一</p></section><section data-room><p>二</p></section><p>末</p>'
+    assert [honesty.stretch(rooms, shut=('ui-sheet',), turns=('data-room',))[key] for key in ('p', 'text', 'folded')] == [2, 2, 2]
+    assert honesty.reflect({**honesty.stretch('<p>a</p>'), 'whole': counted}) == '隠れている分も全部開くと、縦の長さの線に届く'
     assert (framed['iframe'], framed['h1'], framed['h2'], framed['p'], framed['text']) == (1, 1, 1, 1, len('枠中本文'))
     assert honesty.tall(counted) == ['見出し（h2・h3）が 12 以上', '表の行が 40 以上']
     assert '開くまで別ファイルを取る' in honesty.reflect({**counted, 'deferred': True})
@@ -116,9 +126,13 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert owned['items'] == [
         {'text': '短い画面', 'note': '測った範囲では、重さも縦の長さも線を越えていない'},
         {'icon': '⚠️', 'text': '長い|画面', 'note': '測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上'}]
-    assert '| 長い\\|画面 | 12 KB | 1 | 1 | 0 | 0 | 4,002 |' in noted           # the counts are the table's; 📐 names the screens, longest first
-    assert '⚠️ 1 画面（長い順）: 長い\\|画面。' in noted
-    assert 'いちばん縦に長い画面は 長い\\|画面 です（見出し 1、段落 1、表の行 0、details 0、本文 4,002 字）。' in noted
+    assert '| 長い\\|画面 | 12 KB | 1 | 1 | 0 | 0 | 4,002 | 0 |' in noted           # the counts are the table's; 📐 names the screens, longest first
+    assert '⚠️ 開いた時に 1 画面（長い順）: 長い\\|画面。' in noted and '全部開く' not in noted
+    folded = {**honesty.stretch('<p>短い</p>'), 'id': 'folded', 'title': '畳んだ画面', 'whole': views[1]}
+    apart = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[folded])
+    assert '開いた時に線に届く画面は、このビルドではありません。' in apart and '📖 隠れている分も全部開くと 1 画面（長い順）: 畳んだ画面。' in apart
+    assert '全部開いていちばん長いのは 畳んだ画面 です（見出し 1、段落 1、' in apart
+    assert 'いちばん縦に長い画面は 長い\\|画面 です（見出し 1、段落 1、表の行 0、折りたたみ 0、本文 4,002 字）。' in noted
     wordy = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[{**views[1], 'title': '題' * 301}])
     assert not parts(wordy, 'list') and not parts(wordy, 'accordion')    # 📋 a row the part cannot hold whole is not cut short
     assert f'- ⚠️ {"題" * 301}: 測った結果を入れる前の画面・開くまで別ファイルを取る・本文が 4,000 字以上。' in wordy

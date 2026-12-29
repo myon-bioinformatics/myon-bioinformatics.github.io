@@ -46,6 +46,12 @@ SEARCH_CSS = """
 #search-workshop :is(#search-evidence-status,#search-lines,#search-toon):empty{display:none}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #search-text{width:100%;min-height:6rem}
+#search-workshop textarea{display:block}
+@media(min-width:800px){#search-workshop [data-ui-design-region=question],#search-workshop [data-ui-design-region=evidence]{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
+#search-workshop [data-ui-design-region=question]>label{display:grid;grid-row:1;align-self:stretch;grid-template-rows:auto 1fr}
+#search-workshop [data-ui-design-region=evidence]>:is(p:nth-child(2),button){grid-column:2}
+#search-workshop [data-ui-design-region=evidence]>p:first-child{grid-row:1/span 2}
+#search-workshop :is(#search-concept-candidates,#search-evidence-status,#search-evidence-list){grid-column:1/-1}}
 #search-concepts{width:100%;line-height:1.5;min-block-size:calc(4lh + 24px);resize:vertical}
 #search-workshop :is(button,input,textarea,select,summary,a[href]){scroll-margin-block-end:4rem}
 #search-concept-candidates{display:grid;gap:6px;margin:0;padding:0;list-style:none;overflow-wrap:anywhere;min-width:0}

@@ -4125,6 +4125,12 @@ def _honesty_view_body(shell: str, name: str, output: Path, payload: dict[str, b
     return shell[start:]
 
 
+def _honesty_stretch(honesty, body: str) -> dict:
+    """📏 One view's length as it opens: a sheet (🗒️ a world's side panel) is closed, and of the worlds and of a runbook's panels one shows."""
+    return {**honesty.stretch(body, shut=('ui-sheet',), turns=('data-world-space', 'data-ui-choice-panel')),
+            'whole': honesty.stretch(body, whole=True)}
+
+
 def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty) -> list[dict]:
     """🪞 Each ``#name`` view of the screen, measured with ``honesty.stretch``: a 🪶 deferred view from the file ``payload``
     already holds, a framed view from its ``srcdoc`` (``stretch`` reads that). 🪞 The honesty view is still the manuscript
@@ -4141,8 +4147,26 @@ def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty)
                       'deferred': bool(re.search(
                           rf'<section id="{re.escape(name)}"[^>]*\bdata-ui-view\b[^>]*><template data-src="', shell)),
                       'partial': name == 'honesty', 'unbuilt': '⏸' in body[:500],
-                      **honesty.stretch(body)})
+                      **_honesty_stretch(honesty, body)})
     return views
+
+
+def _honesty_sections(fragment: str) -> str:
+    """🧭 The write-up one section at a time, as 📗 the handbook's: a nav made from its ``h2`` (so neither can miss a section), each
+    with the address ``#honesty-<its words>``, its counts left out so that a link to it outlives a build."""
+    import markdown as md
+    from pswlib import render_market as market
+    rich, items = _rich(), []
+
+    def named(heading):
+        icon, label = html.unescape(heading[1]).split(' ', 1)
+        address = 'honesty-' + md.slugify(re.sub(r' *\d+/\d+$', '', label))
+        items.append({'icon': icon, 'label': label, 'href': '#' + address})
+        return f'<h2 id="{address}">{heading[1]}</h2>'
+
+    body = re.sub(r'<h2>([^<]+)</h2>', named, fragment)
+    nav = {'type': 'nav', 'look': 'sticky sections', 'label': '測った結果の見出し', 'items': items}
+    return market.nav_sections(rich.render_fragment(rich.toon_fence('blocks', [nav]), build_time={}) + body)
 
 
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
@@ -4150,7 +4174,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
     from pswlib import page as psw_page
     import ascii_artist as aa
-    from pswlib import render_market as market
+    import markdown as md
+    from pswlib import parts as psw_parts, render_market as market
     rich, honesty = _rich(), load_module('honesty', 'scripts/honesty.py')
     page = shell.decode('utf-8')
     if page.count(HONESTY_SLOT) != 1:           # 📶 a level of the manuscript without its prose (--gradation) has no line to fill
@@ -4202,22 +4227,33 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     observed = json.loads(observed_path.read_text(encoding='utf-8')) if observed_path.is_file() else None
     report, gains = honesty.measure(files), honesty.gain(drawn)
     views = _honesty_views(page, output, payload, honesty)
-    keys = ('h2', 'h3', 'p', 'tr', 'details', 'text', 'bytes')
+    keys = ('h2', 'h3', 'p', 'tr', 'details', 'text', 'folded', 'bytes')
+    before, rest = page.split(HONESTY_SLOT)
+    owed, rest = rest[:(end := rest.index('</article>'))], rest[end:]         # 🧱 what the manuscript itself says after the line is a section too
 
     def written(views):
         text = honesty.manuscript(report, gains, sorted(unsupported),
                                   {'all': len(cards), 'manuscript': alone}, dump=rich._toon().dump_toon,
                                   context=[(kind, needs[kind]) for kind in needs if kind in context],
                                   used=dict(used), observed=observed, views=views)
-        fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
-        css = market.fragment_css(fragment, ascii_artist=aa)
-        filled = page.replace(HONESTY_SLOT, fragment + centrality, 1)
+        fragment = rich.render_fragment(text, build_time={})
+        fragment = re.sub(r'<table\b.*?</table>', lambda table: psw_parts.scroll_html(table[0], label='表（横送り）', kind='table'), fragment, flags=re.S)
+        fragment = _honesty_sections(fragment + centrality + owed)
+        css = (market.fragment_css(fragment, ascii_artist=aa) + rich.notation_css(fragment, md)
+               # 📐 a card is as wide as a checklist needs, a table keeps each row on one line and its first column in sight, the ✏️ takes no column
+               + '#honesty .markdown-card{flex-basis:min(416px,100% - 32px)}#honesty .markdown-card>figure{margin:0;padding:0;border:0}'
+               '#honesty .markdown-card>figure svg{max-width:100%!important;height:auto}'
+               '#honesty [data-ui-scroll=table] table{table-layout:auto;width:max-content;min-width:100%;max-width:none}'
+               '#honesty [data-ui-scroll=table] :is(th,td){white-space:nowrap;padding-inline:8px}'
+               '#honesty [data-ui-scroll=table] tr>:first-child{position:sticky;inset-inline-start:0;background:var(--ui-bg)}'
+               '#honesty .manuscript-panel{display:block}#honesty .manuscript-edit{float:inline-end}')
+        filled = before + fragment + rest
         return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
 
     filled = page
     for _ in range(3):                                         # 🪞 the honesty view grows by what it writes about itself
         filled = written(views)
-        measured = honesty.stretch(_honesty_view_body(filled, 'honesty', output, payload) or '')
+        measured = _honesty_stretch(honesty, _honesty_view_body(filled, 'honesty', output, payload) or '')
         current = next(view for view in views if view['id'] == 'honesty')
         if not current.get('partial') and all(current[key] == measured[key] for key in keys):
             break

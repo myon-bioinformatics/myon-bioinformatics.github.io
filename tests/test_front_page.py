@@ -3020,10 +3020,18 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
     expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-axis")).to_have_count(2)
     expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-state .ui-shelf-row")).to_have_count(0)
     page.goto("/tools/#honesty")
-    strip = page.locator("#honesty .ui-shelf-row")
+    strip = page.locator("#honesty .markdown-cards")                                    # 🔎 the score and its three checklists, one card each
     expect(strip).to_have_count(1)
-    expect(strip.locator(":scope > li > figure.ascii-artist-checklist")).to_have_count(3)
-    _assert_figure_strip(page, strip, 3)
+    expect(strip.locator(".markdown-card")).to_have_count(4)
+    expect(strip.locator(".markdown-card > figure.ascii-artist-checklist")).to_have_count(3)
+    assert strip.evaluate("s => new Set([...s.children].map(c => Math.round(c.getBoundingClientRect().top))).size === 1 && s.scrollWidth > s.clientWidth")
+    expect(page.locator("#honesty .ui-nav-section[open] > h2")).to_have_text(re.compile("^🔎 点検"))     # 🧭 and the only section that shows
+    page.locator("#honesty .ui-navbar a", has_text="サブページ").click()
+    expect(page.locator("#honesty .ui-nav-section[open] > h2")).to_have_text("🪞 サブページ")
+    expect(strip).to_be_hidden()
+    page.locator("#honesty .ui-nav-every").check()
+    expect(strip).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
 def test_ask_device_check_is_reachable_in_the_existing_judgment_view(page):
