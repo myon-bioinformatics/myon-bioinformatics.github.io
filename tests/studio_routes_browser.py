@@ -45,6 +45,19 @@ def motion_fold(page, inside):
     expect(fold).to_have_attribute("open", "")
 
 
+def saved_plan(page):
+    """🧾 The plan the 🎬 workshop saves: TOON, or JSON where the Python room cannot start. Its lengths stay as written."""
+    from scripts.cli_support import toon as structure
+    save = page.locator('.ui-chrome [data-menu="save"]')
+    if save.get_attribute("open") is None:
+        save.locator(":scope > summary").click()
+    with page.expect_download(timeout=180000) as saved:
+        save.locator("[data-chrome-io-row] :is(button, a)").filter(
+            has_text=page.locator("#video-save-plan").get_attribute("data-chrome-io")).click()
+    kept = saved.value.path().read_bytes()
+    return json.loads(kept) if saved.value.suggested_filename.endswith(".json") else structure.parse_toon(kept)
+
+
 def open_song(page, texts, name="notes.toon", said=None):
     """🎼 A track of the 🎵 composer has no text to type into: its notes come from the keypad, or from a song that is opened.
     This opens one as an older TOON original, each track's notes as the text songs used to keep (degrees, note names, chord
@@ -4334,8 +4347,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         expect(page.locator("#video-caption")).to_have_text("既定の字幕")
-        page.locator("#video-layer").select_option("plan")
-        plan = json.loads(page.locator("#video-layer-view").text_content())
+        plan = saved_plan(page)
         assert [row["id"] for row in plan["text_tracks"]] == ["display-1", "display-2", "narration-3", "narration-4"]
         assert plan["duration_us"] == 2200000
         assert plan["speech"][0]["duration_us"] == 2000000
@@ -4347,7 +4359,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.locator("#video-open-plan").set_input_files({"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(
             {**plan, "speech_voice": "fixture-en", "text_tracks": [{**row, "voice": "fixture-ja"} for row in plan["text_tracks"]]}).encode()})
         expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
-        assert "voice" not in page.locator("#video-layer-view").text_content()
+        assert "voice" not in json.dumps(saved_plan(page))
         page.evaluate("spoken.length = 0")
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
@@ -4430,8 +4442,7 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, reques
         expect(page.locator("#video-annotations [data-layer='annotation-3'] polygon")).to_have_count(1)
         page.locator("[data-video-track='annotation-3'] [data-annotation-field='at']").fill("1")
         expect(page.locator("#video-annotations polygon")).to_have_count(0)
-        page.locator("#video-layer").select_option("plan")
-        plan = json.loads(page.locator("#video-layer-view").text_content())
+        plan = saved_plan(page)
         assert not plan["speech"]
         assert plan["text_tracks"][2]["annotation"]["at"] == 1
         page.locator("#video-open-plan").set_input_files(
@@ -4665,8 +4676,7 @@ def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, reque
         }""", [list(Path(result.value.path()).read_bytes()), [start / 1e6 for start, _ in cuts["speech"][1:]]])
         assert abs(seconds - total / 1e6) < 1 and loud > 0.05
         assert max(between) < loud / 10, (loud, between)
-        page.locator("#video-layer").select_option("plan")
-        plan = json.loads(page.locator("#video-layer-view").text_content())
+        plan = saved_plan(page)
         assert [clip["duration_us"] for clip in plan["speech"]] == [1350000, 700000, 1500000]
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/tools")
         target = gif_recorder.gif_targets(folder, ["motion-voices-in-turn"], run_details=["timestamp"])

@@ -3096,26 +3096,6 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
-def test_ask_device_check_is_reachable_in_the_existing_judgment_view(page):
-    requests = []
-    page.on("request", lambda request: requests.append(request.url))
-    page.goto("/tools/#ask-check")
-    check = page.locator("#ask-check")
-    expect(check).to_be_visible()
-    expect(check).to_have_attribute("open", "")
-    expect(check.locator("[data-ask-check-summary]")).to_have_text(re.compile("項目(?:合格|不合格)"))
-    replay = check.locator("tbody tr").filter(has_text="【再現】")
-    expect(replay).to_have_count(4)
-    for row in replay.all():
-        expect(row).to_contain_text("✅ 合格")
-    expect(check.locator("tbody")).to_contain_text("lite 計画")
-    expect(check).to_contain_text("実際の /ask の経路ではありません")
-    expect(check).to_contain_text("実iPhoneでの動作は未検証")
-    expect(check.locator("[data-ask-check-summary]")).to_contain_text("参考検査")
-    assert not any(".gguf" in url.lower() or ".safetensors" in url.lower() for url in requests)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-
-
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
@@ -4051,12 +4031,9 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(timeline.locator('[data-track="speech"] [data-clip="speech-1"]')).to_have_attribute("aria-current", "time", timeout=5000)
     expect(page.locator("#video-caption")).to_have_text("world")
     expect(timeline).to_have_attribute("data-position-us", said, timeout=5000)
-    page.locator("#video-layer").select_option("plan")
-    layer = page.locator("#video-layer-view")
-    expect(layer).to_contain_text("portfolio-video-plan/1")
-    plan = json.loads(layer.inner_text())
-    assert plan["duration_us"] == 2_400_000
-    assert [clip["text"] for clip in plan["speech"]] == ["hello", "world"]
+    lines = timeline.locator('[data-track="speech"] [data-clip]')
+    cuts = lines.evaluate_all("es=>es.map(e=>({...e.dataset}))")
+    assert [cut["clip"] for cut in cuts] == ["speech-0", "speech-1"]
     current = timeline.locator("[aria-current=time]").evaluate_all("es=>es.map(e=>e.dataset.clip)")
     choose(page,'[data-chrome-choice="motion-design"]',"editing")
     menu.locator("> summary").click()
@@ -4064,7 +4041,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     expect(timeline).to_have_attribute("data-position-us",said)
     expect(timeline).to_have_attribute("data-duration-us",said)
     assert timeline.locator("[aria-current=time]").evaluate_all("es=>es.map(e=>e.dataset.clip)") == current
-    assert json.loads(layer.inner_text()) == plan
+    assert [cut["startUs"] for cut in lines.evaluate_all("es=>es.map(e=>({...e.dataset}))")] == [cut["startUs"] for cut in cuts]
     assert page.evaluate("Object.entries(window.motionNodes).every(([id,node])=>node===document.getElementById(id))")
     page.locator("#video-stop").click()
     expect(page.locator("#video-status")).to_have_text("停止しました。")

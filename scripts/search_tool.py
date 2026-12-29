@@ -41,7 +41,6 @@ TITLE, WORDS, VLM, PDF, JUDGE = manuscript(_rich.read(MANUSCRIPT))
 SEARCH_CSS = """
 #search-workshop{display:grid;gap:var(--ui-search-gap,12px);--ui-max:72rem}
 #search-workshop [data-ui-design-workspace],#search-workshop [data-ui-design-region]{display:grid;gap:var(--ui-search-gap,12px);min-width:0}
-#ask-check table{width:100%;table-layout:fixed;overflow-wrap:anywhere}#ask-check code{white-space:normal;overflow-wrap:anywhere}
 #search-workshop :is(p,h1){margin-block:0}
 #search-workshop :is(#search-evidence-status,#search-lines,#search-toon):empty{display:none}
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -628,99 +627,6 @@ if (root) {
 """
 
 
-ASK_CHECK_JS = r"""
-async function checkAskDevice(diagnostic) {
-
-
-// 通常プロンプトの参考長（scripts/project_pages.py の注記と2026-12-21監査の実測値）。実チャットの経路はここでは判定しない。
-const PROMPT_TOKENS = 1349;
-const RESERVE_TOKENS = 256; // 生成上限ぶんの余白
-const rows = [];
-const add = (item, ok, measured, expected) => rows.push({item, ok, measured, expected});
-const show = value => value === undefined ? "undefined（非対応）" : String(value);
-
-try {
-  const {createLocalModel, deviceMemoryGb} = await import("./vendor/pswb/js/local-model.js");
-  const dm = navigator.deviceMemory;
-  add("navigator.deviceMemory の有無で落ちない", true, show(dm), "有無どちらでも判定が続くこと");
-
-  const pm = performance.memory?.jsHeapSizeLimit;
-  add("performance.memory の有無で落ちない", true,
-      pm === undefined ? "undefined（非対応）" : `${(pm / 2**30).toFixed(2)} GiB`,
-      "有無どちらでも判定が続くこと");
-
-  const gb = deviceMemoryGb();
-  add("deviceMemoryGb() が例外なく値を返す", true, show(gb),
-      "両API非対応なら undefined（未観測）。数値なら GB");
-
-  // 実機の観測値でPSWBの汎用計画を検査する。仮のモデル名であり実際の /ask の設定ではない。
-  const runtime = {wllama: "", model: "model", lite: "lite"};
-  const plan = createLocalModel(runtime).plan();
-  add("汎用 plan() が最後まで返る（lite あり）", !!plan,
-      `level=${plan.level}, gb=${show(plan.gb)}, n_ctx=${plan.n_ctx}, model=${plan.model}`,
-      "メモリ未観測なら level=none で lite を選ぶこと");
-  if (gb === undefined) {
-    add("汎用計画がメモリ未観測時に lite を選ぶ", plan.level === "none" && plan.model === "lite",
-        `level=${plan.level}, model=${plan.model}`, "level=none, model=lite");
-  }
-  add("汎用計画の n_ctx が通常プロンプト参考長＋余白を収める", plan.n_ctx >= PROMPT_TOKENS + RESERVE_TOKENS,
-      `n_ctx=${plan.n_ctx}, プロンプト約${PROMPT_TOKENS} + 余白${RESERVE_TOKENS} = ${PROMPT_TOKENS + RESERVE_TOKENS}`,
-      `n_ctx >= ${PROMPT_TOKENS + RESERVE_TOKENS}（1024では収まらない）`);
-
-  // 制約再現: 両API欠如を固定して同じ判定を回す（実機が対応環境でも罠の条件を再現する）
-  const absent = {navigator: {}, performance: {}};
-  const gbAbsent = deviceMemoryGb(absent);
-  add("【再現】両API欠如で deviceMemoryGb() が undefined", gbAbsent === undefined,
-      show(gbAbsent), "undefined（未観測を不足と誤判定しない）");
-  const planAbsent = createLocalModel(runtime, {memory: () => gbAbsent}).plan();
-  add("【再現】両API欠如でも汎用 lite 計画が返る",
-      planAbsent.level === "none" && planAbsent.model === "lite" && planAbsent.n_ctx >= PROMPT_TOKENS + RESERVE_TOKENS,
-      `level=${planAbsent.level}, n_ctx=${planAbsent.n_ctx}, model=${planAbsent.model}`,
-      `level=none, model=lite, n_ctx >= ${PROMPT_TOKENS + RESERVE_TOKENS}`);
-  const planNoLite = createLocalModel({wllama: "", model: "model"}, {memory: () => gbAbsent}).plan();
-  add("【再現】lite 無し・未観測では読み込まない（fail closed）", planNoLite.model === null,
-      `level=${planNoLite.level}, n_ctx=${planNoLite.n_ctx}, model=${planNoLite.model}`,
-      "model=null（例外ではなく計画として返る）");
-  const planLean = createLocalModel({wllama: "", model: "model"}, {memory: () => 2}).plan();
-  add("【再現】lean で通常重み保持時は n_ctx 半減を検出できる",
-      planLean.n_ctx === 1024 && planLean.n_ctx < PROMPT_TOKENS,
-      `level=${planLean.level}, n_ctx=${planLean.n_ctx}, プロンプト約${PROMPT_TOKENS}`,
-      "n_ctx=1024 < 通常プロンプト参考長");
-} catch (error) {
-  add("判定が最後まで完了する", false, String(error?.message ?? error), "例外なく全項目を表示");
-}
-
-const body = diagnostic.querySelector("tbody");
-body.replaceChildren(...rows.map(r => {
-  const tr = document.createElement("tr");
-  for (const [text, isCode] of [[r.item, false], [r.ok ? "✅ 合格" : "❌ 不合格", false],
-                                [r.measured, true], [r.expected, false]]) {
-    const td = document.createElement("td");
-    if (isCode) { const code = document.createElement("code"); code.textContent = text; td.append(code); }
-    else td.textContent = text;
-    tr.append(td);
-  }
-  return tr;
-}));
-const failed = rows.filter(r => !r.ok).length;
-diagnostic.querySelector("[data-ask-check-summary]").textContent =
-  failed === 0 ? `✅ 参考検査 全${rows.length}項目合格` : `❌ 参考検査 ${failed}/${rows.length}項目不合格`;
-}
-const askDiagnostic = document.getElementById("ask-check");
-if (askDiagnostic) {
-  const check = () => {
-    if (location.hash === "#ask-check") askDiagnostic.open = true;
-    if (!askDiagnostic.open || askDiagnostic.dataset.checked) return;
-    askDiagnostic.dataset.checked = "true";
-    void checkAskDevice(askDiagnostic);
-  };
-  askDiagnostic.addEventListener("toggle", check);
-  addEventListener("hashchange", check);
-  check();
-}
-"""
-
-
 def search_panel(ui):
     """⚖️ The judgment panel. Manuscript prose around it comes from docs/site.md#judgment."""
     from pswlib import shared as _psw_shared
@@ -765,12 +671,7 @@ def search_panel(ui):
     body = (f'<main class="ui-page" id="search-workshop"{design["root"]}><h1>{html.escape(TITLE)}</h1>'
             + design["chooser"]
             + '<div data-ui-design-workspace>' + _rich.region_html(layout["workspace"], regions) + '</div>'
-            + f'<details id="ask-check"><summary>{html.escape(WORDS["ask_check"])}</summary>'
-            + f'<p>{html.escape(WORDS["ask_check_note"])}</p>'
-            + '<p data-ask-check-summary role="status">判定中…</p>'
-            + '<table><thead><tr><th>項目</th><th>合否</th><th>測定値</th><th>期待値・根拠</th></tr></thead>'
-            + '<tbody></tbody></table></details>'
             + f'<script type="application/json" id="search-config">{config}</script></main>'
             + psw_chrome.chrome_rows_script({"settings": design["settings"]}))
     binding = _rich.document_design_js(design, "search-workshop")
-    return psw_page.render_document(title=TITLE, trusted_html=body + _psw_shared.module_script(SEARCH_JS + binding + ASK_CHECK_JS), css=psw_sources.bundled_css() + SEARCH_CSS + design['css'])
+    return psw_page.render_document(title=TITLE, trusted_html=body + _psw_shared.module_script(SEARCH_JS + binding), css=psw_sources.bundled_css() + SEARCH_CSS + design['css'])

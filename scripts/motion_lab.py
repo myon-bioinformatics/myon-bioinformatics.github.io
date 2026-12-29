@@ -84,8 +84,7 @@ CSS = """
 #video-clips li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--ui-border);border-radius:6px}
 #video-lab #video-clips input{width:88px}
 #video-clips img{width:40px;height:40px;object-fit:cover;border-radius:4px;background:#222}
-#video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
-#video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
+#video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace]){display:none}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-annotations svg)){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]){background:var(--ui-panel)}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none;color:var(--ui-fg);text-shadow:none;overflow-wrap:anywhere}
@@ -129,14 +128,6 @@ EDITOR_HTML = """
     <div id="video-overlays"></div>
     <div id="video-annotations" aria-hidden="true"></div>
   </div>
-  <label class="ui-field"><span>{layers}</span>
-    <select class="ui-input" id="video-layer">
-      <option value="">{layer_done}</option>
-      <option value="plan">{layer_plan}</option>
-      <option value="tracks">{layer_tracks}</option>
-    </select>
-  </label>
-  <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
     </section>
     <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{studio_track_choose}">
   <div class="fold-tabs">
@@ -218,7 +209,6 @@ const timeline = timelineHost && createMediaTimeline(timelineHost);
 const frame = $("video-frame");
 const canvas = $("video-canvas");
 const caption = $("video-caption");
-const layerView = $("video-layer-view");
 const ctx = canvas.getContext("2d", {alpha: false});
 
 const state = {visuals: [], sfx: [], playing: null, turn: null, source: null, story: null, job: null};
@@ -258,7 +248,7 @@ const speechPlan = () => textPlan($("video-speech").value, "speech");
 const voiceUs = new Map();
 const narrationOf = plan => [...plan.speech, ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration").flatMap(row => row.clips)];
 // The plan as it is heard: a line shorter than its voice is stretched to it, and the pictures, texts and marks over that line
-// with it; a 💿 keeps its own length. 🧾 and 🔍 keep the lengths as written.
+// with it; a 💿 keeps its own length. 🧾 keeps the lengths as written.
 const voicedPlan = plan => {
   const lines = narrationOf(plan), ends = clip => clip.start_us + clip.duration_us;
   const points = [...new Set([0, ...lines.flatMap(clip => [clip.start_us, ends(clip)])])].sort((a, b) => a - b);
@@ -429,16 +419,6 @@ const buildPlan = ({assets = false} = {}) => {
 };
 
 const keep = (name, blob) => downloadText(name, blob, blob.type);
-
-const showLayer = () => {
-  const kind = $("video-layer").value;
-  if (!kind) { layerView.hidden = true; layerView.textContent = ""; return; }
-  const plan = buildPlan();
-  layerView.hidden = false;
-  layerView.textContent = kind === "tracks"
-    ? plan.tracks.map(track => `${track.label}: ${track.clips.length} clips`).join("\n") + `\nduration_us=${plan.duration_us}`
-    : JSON.stringify(plan, null, 2);
-};
 
 const activeClip = (clips, position_us) => clips.find(c => c.start_us <= position_us && position_us < c.start_us + c.duration_us) || null;
 const heldClip = (clips, position_us) => activeClip(clips, position_us) || (clips.length && position_us >= clips.at(-1).start_us ? clips.at(-1) : null);
@@ -631,7 +611,6 @@ const updateMp4Option = plan => {
   control.disabled = Boolean(state.job || state.playing?.record);
 };
 const refreshPreview = () => {
-  showLayer();
   if (state.playing) return;
   const plan = voicedPlan(buildPlan({assets:true}));
   renderTimeline(plan);
@@ -645,7 +624,6 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const turn = state.turn = {};
   const written = buildPlan({assets:true});
   let plan = voicedPlan(written);
-  showLayer();
   if (!plan.duration_us) return say(words.empty);
   const mp4 = record && format === "mp4";
   const audioOnly = record && !mp4 && soundOnly(plan);
@@ -1033,7 +1011,6 @@ libraryPicker?.addEventListener("change", event => {   // 📚 an example picked
   drawScenes();
 });
 $("video-hold-ms").addEventListener("input", refreshPreview);
-$("video-layer").addEventListener("change", showLayer);
 const panel = $("video-archify"), host = $("video-document");
 const archify = () => import("../vendor/archify-viewer.mjs");
 const controls = () => {

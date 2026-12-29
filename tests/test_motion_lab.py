@@ -164,7 +164,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual(card["from"], ("markdown", "DRAgoWing", "MAKIMONO", "PySaiyanWeBoo"))
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
 
-    def test_panel_groups_sound_visual_and_intermediate_data(self):
+    def test_panel_groups_sound_and_visual(self):
         self.assertIn('class="ui-grid" data-video-workspace', self.page)
         self.assertIn('data-video-preview', self.page)
         self.assertIn('data-video-tracks', self.page)
@@ -175,7 +175,6 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('data-video-visual', self.page)
         self.assertIn('id="video-speech"', self.page)
         self.assertIn('id="video-clips"', self.page)
-        self.assertIn('id="video-layer"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
         self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, "tools/motion/speech.mjs",

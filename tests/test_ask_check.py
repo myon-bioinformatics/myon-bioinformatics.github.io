@@ -1,4 +1,4 @@
-"""🧪 端末メモリ観測・汎用PSWB計画の参考検査。実際の /ask 経路・推論は対象外。
+"""端末メモリ観測と汎用PSWB計画の約束。実際の /ask 経路・推論は対象外。
 
 2026-12-21 の iPhone Safari 監査の罠を固定する: navigator.deviceMemory /
 performance.memory が無い環境で plan() が level "none" になり、lite が無いと
@@ -9,35 +9,11 @@ github.io #677 以降）が外れたらここが失敗する。
 
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
 PROMPT_TOKENS = 1349
 RESERVE_TOKENS = 256
-
-
-def test_ask_check_is_in_existing_judgment_view_with_all_items():
-    from scripts.search_tool import ASK_CHECK_JS, search_panel
-    import pysaiyanweboo as ui
-    page = search_panel(ui)
-    assert 'id="ask-check"' in page
-    assert not (ROOT / 'ask-check.html').exists()
-    assert "'ask-check.html'" not in (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
-    assert "実際の /ask の経路ではありません" in page
-    assert "実iPhoneでの動作は未検証" in page
-    page = ASK_CHECK_JS
-    assert "汎用計画の n_ctx が通常プロンプト参考長＋余白を収める" in page
-    assert "参考検査" in page
-    for item in ('navigator.deviceMemory', 'performance.memory', 'deviceMemoryGb()',
-                 'plan()', 'n_ctx', 'fail closed'):
-        assert item in page, item
-    # 判定結果に端末を特定できる情報を含めない
-    for identifying in ('userAgent', 'hardwareConcurrency', 'platform', 'language'):
-        assert identifying not in page, identifying
-    # モデルは読み込まない（計画の判定だけ）
-    assert 'loadModelFromUrl' not in page
 
 
 def test_memory_api_absence_constraints_are_reproduced_without_a_device(tmp_path):
