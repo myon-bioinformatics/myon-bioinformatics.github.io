@@ -1,6 +1,6 @@
 # リッチMarkdownの書き方
 
-記法と作例は [📗 書き方の手引き](https://myon-bioinformatics.github.io/tools/#better-than-word?edit=handbook) にまとまりました。
+書き方は [📗 書き方の手引き](https://myon-bioinformatics.github.io/tools/#better-than-word?edit=handbook)、種類ごとの見本は [🗃️ 例の工房](https://myon-bioinformatics.github.io/tools/#examples-better-than-word) にあります。
 
 ## HTMLとターミナルの対応表（実描画）
 
