@@ -3685,7 +3685,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                     expect(item.locator("svg text")).to_have_text(["A", "B"])
                 for index, labels in ((2, ("楽器全体", "弦楽器", "電子楽器", "エレキギター")),
                                       (3, ("分類A1", "分類A2", "分類BC", "分割", "統合")),
-                                      (4, ("ONTO — 12分類", "TopOntoLogy — 8分類", "TaxOntOy — 10分類"))):
+                                      (4, ("つながり — 12分類", "かたち — 8分類", "分類 — 10分類"))):
                     for label in labels:
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
