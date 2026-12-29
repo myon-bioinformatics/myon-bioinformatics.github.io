@@ -3741,6 +3741,8 @@ const put = async ({set, text}, root) => {
   if (!active() || !field.isConnected) return;
   const {Event, DataTransfer, File} = field.ownerDocument.defaultView;
   if (field.type === "file") {
+    // These importers replace a project, not just a field; the file input itself is always empty.
+    if (field.matches("#video-open-plan,#song-open-toon,#song-open") && !confirm(words.replace)) return;
     const held = new DataTransfer();
     held.items.add(new File([text], set.file));
     field.files = held.files;
