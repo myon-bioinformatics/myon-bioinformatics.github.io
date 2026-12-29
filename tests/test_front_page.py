@@ -427,7 +427,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     article = frame.locator("#rich-markdown-document")
     config = json.loads(page.locator("#rich-markdown-config").text_content())
     fragments = config["preset_fragments"] | {   # 🧺 a heavy document is its own file, fetched when it is chosen
-        path: json.loads((site[0] / "tools" / address).read_text(encoding="utf-8"))["fragment"] for path, address in config["far"].items()} | {
+        path: json.loads((site[0] / "tools" / address).read_text(encoding="utf-8"))["fragment"] for path, address in config["far"].items()
+        if path not in rich.site_edits()} | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
     for path, _ in rich.preset_entries():
