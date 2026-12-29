@@ -1,33 +1,16 @@
 """Project one Aoi-verified Markdown+TOON record into the two existing workshops."""
 from __future__ import annotations
 
-import hashlib
 import html
-import json
 import re
-from pathlib import Path
 
 import markdown
 
 from scripts.cli_support import rich_markdown as rich
 
-ROOT = Path(__file__).resolve().parents[1]
-DESTINATION = "vendor/math-replay.md"
-
 
 def read_record():
-    rows = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
-    entry, = [r for r in rows if r["destination"] == DESTINATION]
-    raw = (ROOT / DESTINATION).read_bytes()
-    if (entry["repository"] != "myon-bioinformatics/Aoi"
-            or entry["source"] != "research/math_replay.md"
-            or hashlib.sha256(raw).hexdigest() != entry["sha256"]):
-        raise ValueError("math replay is not the verified Aoi record")
-    data = rich.toon_block(raw.decode("utf-8"), "expected one Aoi math replay record")
-    if data.get("schema") != "aoi-math-replay/1":
-        raise ValueError("unsupported math replay")
-    href = f'https://github.com/{entry["repository"]}/blob/{entry["commit"]}/{entry["source"]}'
-    return data, entry["sha256"], href
+    return rich.locked_record("vendor/math-replay.md", "aoi-math-replay/1")
 
 
 def _cards(title, cards):
@@ -52,12 +35,12 @@ def _spin(values):
 def _section(identifier, title, help_text, source, sha, href, other_id, other_label, *, case="", note=""):
     """A fold of its own, or with ``case`` one of 推定・推移工房's library entries: a card like the topics', shown when it is picked."""
     fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={})))
-    opened, closed = (f'<details id="{identifier}" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
+    opened, closed = (f'<details id="{identifier}" name="pyramid-replays" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
         f'<article id="{identifier}" class="ui-card" data-math-source-sha="{sha}" data-library-of="simulation-case" data-library-case="{case}" hidden>'
         f'<h2>{html.escape(title)}</h2><p class="pocket-note">{html.escape(note)}</p>', "</article>")
-    if not case:      # 🏷️ its topics side by side as labels, one open at a time (the row's look is sort_wave_lab's ``data-replays``)
+    if not case:      # 🏷️ its topics side by side as labels, one open at a time (rich.fold_tabs_css, as the row it stands in)
         before, *topics = re.split(r"<h3[^>]*>(.*?)</h3>", fragment, flags=re.S)
-        fragment = before + '<div data-replays>' + "".join(
+        fragment = before + '<div class="fold-tabs">' + "".join(
             f'<details name="{identifier}-topic"{"" if at else " open"}><summary>{title}</summary>{body}</details>'
             for at, (title, body) in enumerate(zip(topics[::2], topics[1::2]))) + "</div>"
     return (f'{opened}<p>{html.escape(help_text)}</p>'

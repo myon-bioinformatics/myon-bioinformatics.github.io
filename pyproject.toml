@@ -24,7 +24,7 @@ pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "ca
 # Chromium checks (scripts/ci_checks.py pages-clipboard) over two processes.
 test = [{ include-group = "smoke" }, { include-group = "pages" }, "stagehand>=4.2.1", "pytest-xdist>=3.8", "browsertestkit",
         "rdflib>=7.6.0"]   # 🐢 reads the published docs/knowledge-graph.ttl back
-# 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
+# 🎥 project_pages.py --record-samples: the generator, Playwright, Pillow (the GIF encoder) and
 # BrowserTestKit (overlay_collisions for the recorded frames).
 # Staging and serving use BTK only. Node Playwright owns Stagehand screenshots.
 preview = [{ include-group = "pages" }, "browsertestkit"]

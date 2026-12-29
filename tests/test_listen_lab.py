@@ -91,7 +91,7 @@ class ListenLabTests(unittest.TestCase):
         _write(other)
         once_files = sorted(path.relative_to(self.out).as_posix() for path in self.out.rglob("*") if path.is_file())
         self.assertEqual(once_files, sorted(path.relative_to(other).as_posix() for path in other.rglob("*") if path.is_file()))
-        self.assertEqual(len(once_files), 16 + 1 + 32)   # WAV, clips.json and spectrum/ (light and dark)
+        self.assertEqual(len(once_files), 16 + 1)   # WAV and clips.json
         for name in once_files:
             self.assertEqual((self.out / name).read_bytes(), (other / name).read_bytes(), name)
 
@@ -472,54 +472,38 @@ class ListenPanelTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmpdir.cleanup()
 
-    def test_theme_colors_meet_contrast_floor(self):
+    def spectra(self):
+        """Every clip's one inline spectrum, by its id, parsed."""
+        return {clip["id"]: _svg_root(re.search(rf'data-clip="{clip["id"]}">.*?(<svg .*?</svg>)</article>', self.page, re.S)[1])
+                for clip in self.doc["clips"]}
+
+    def test_each_clip_has_one_named_spectrum_that_follows_the_page(self):
+        """🌗 Words in the page's own colour; the line reads (3:1) on both of the site's shared auto themes; no script and no second drawing."""
         from pswlib import theme as psw_theme
-        self.assertEqual(lab.MIN_CONTRAST, 4.5)
-        self.assertEqual(set(lab.THEMES), {"light", "dark"})
-        import pysaiyanweboo as ui   # 🌗 the site's shared auto theme: the spectra are drawn in its two palettes
-        self.assertEqual(lab.THEMES, {scheme: {"background": t["--ui-bg"], "ink": t["--ui-fg"], "line": t["--ui-accent"]}
-                                      for scheme, t in psw_theme.auto_theme_tokens().items()})
-        for colors in lab.THEMES.values():
-            for role in ("ink", "line"):
-                self.assertGreaterEqual(contrast_ratio(colors[role], colors["background"]), lab.MIN_CONTRAST)
-
-    def test_every_spectrum_is_written_for_both_themes(self):
-        names = sorted(path.relative_to(self.out).as_posix() for path in (self.out / lab.SPECTRUM_DIR).iterdir())
-        expected = sorted(lab.spectrum_name(clip["id"], theme) for clip in self.doc["clips"] for theme in ("light", "dark"))
-        self.assertEqual(names, expected)
-        self.assertEqual(len(names), 32)
-
-    def test_svg_text_and_lines_meet_the_contrast_floor(self):
-        for theme, colors in lab.THEMES.items():
-            for clip in self.doc["clips"]:
-                root = _svg_root((self.out / lab.spectrum_name(clip["id"], theme)).read_bytes())
-                background = root.find("{http://www.w3.org/2000/svg}rect").get("fill")
-                self.assertEqual(background, colors["background"])
-                seen = set()
-                for element in root.iter():
-                    tag = element.tag.rpartition("}")[2]
-                    for attr in ("fill", "stroke"):
-                        value = element.get(attr)
-                        if value is None or value == "none" or (tag == "rect" and attr == "fill"):
-                            continue
-                        seen.add(value)
-                        self.assertGreaterEqual(contrast_ratio(value, background), lab.MIN_CONTRAST, (theme, clip["id"], tag, value))
-                    if tag == "rect" and element.get("fill") is not None:
-                        self.assertEqual(element.get("fill"), background)   # 🎨 every filled box is the background
-                self.assertEqual(seen, {colors["ink"], colors["line"]}, (theme, clip["id"]))
-                self.assertTrue(root.findall(".//{http://www.w3.org/2000/svg}text"))
-                self.assertTrue(root.findall(".//{http://www.w3.org/2000/svg}path"))
+        pages = {scheme: tokens["--ui-bg"] for scheme, tokens in psw_theme.auto_theme_tokens().items()}
+        self.assertEqual(len(self.spectra()), 16)
+        for clip, root in self.spectra().items():
+            self.assertEqual((root.get("role"), root.get("aria-label")), ("img", lab.WORDS["spectrum"].format_map({"id": clip})))
+            words = root.findall(".//text")
+            self.assertTrue(words and all(word.get("fill") == "currentColor" for word in words), clip)
+            lines = [path for path in root.findall(".//path") if path.get("stroke") not in (None, "none", "currentColor")]
+            self.assertTrue(lines, clip)
+            for path in lines:
+                painted = re.search(r"stroke:light-dark\(([^,]+),([^)]+)\)", path.get("style") or "")
+                for scheme, color in zip(("light", "dark"), painted.groups() if painted else (path.get("stroke"),) * 2):
+                    self.assertGreaterEqual(contrast_ratio(color, pages[scheme]), 3, (clip, scheme))
+        self.assertNotIn("<picture", self.page)
+        self.assertNotIn("matchMedia", lab.LISTEN_SCRIPT)
 
     def test_svg_numbers_are_finite(self):
-        for path in sorted((self.out / lab.SPECTRUM_DIR).iterdir()):
-            text = path.read_text(encoding="utf-8")
-            self.assertNotRegex(text.lower(), r"\bnan\b|\binf(inity)?\b")
+        for clip, root in self.spectra().items():
             count = 0
-            for name, value, numbers in _numbers_in(_svg_root(text.encode("utf-8"))):
+            for name, value, numbers in _numbers_in(root):
+                self.assertNotRegex(value.lower(), r"\bnan\b|\binf(inity)?\b")
                 for number in numbers:
-                    self.assertTrue(math.isfinite(number), (path.name, name, value))
+                    self.assertTrue(math.isfinite(number), (clip, name, value))
                     count += 1
-            self.assertGreater(count, 100, path.name)
+            self.assertGreater(count, 100, clip)
 
     def test_null_breaks_the_line(self):
         x = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
@@ -527,21 +511,21 @@ class ListenPanelTests(unittest.TestCase):
         self.assertEqual(lab._runs(x, y), [([1.0, 2.0], [-1.0, -2.0]), ([4.0], [-3.0]), ([6.0, 7.0], [-4.0, -5.0])])
         self.assertEqual(lab._runs(x, [None] * 8), [])
         self.assertEqual(lab._runs([0.0, 1.0], [-1.0, -2.0]), [([0.0, 1.0], [-1.0, -2.0])])
-        spec = lab.spectrum_figure(x, y, theme="dark", title="gap")
+        spec = lab.spectrum_figure(x, y, title="gap")
         self.assertEqual([trace["mode"] for trace in spec["data"]], ["lines", "markers", "lines"])
         self.assertTrue(all(trace["connectgaps"] is False and trace["showlegend"] is False for trace in spec["data"]))
         self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
         root = _svg_root(lab.dw.figure_svg(spec))
         paths = root.findall(".//{http://www.w3.org/2000/svg}path")
-        drawn = [p for p in paths if p.get("stroke") == lab.THEMES["dark"]["line"]]
+        drawn = [p for p in paths if p.get("stroke") == lab.SPECTRUM_LINE]
         self.assertEqual(len(drawn), 2)
         self.assertTrue(all(p.get("d").count("M") == 1 and p.get("d").count("L") == 1 for p in drawn))
         dots = root.findall(".//{http://www.w3.org/2000/svg}circle")
         self.assertEqual(len(dots), 1)
         # all null: the axes alone, still finite
-        empty = lab.dw.figure_svg(lab.spectrum_figure(x, [None] * 8, theme="light", title="empty"))
+        empty = lab.dw.figure_svg(lab.spectrum_figure(x, [None] * 8, title="empty"))
         root = _svg_root(empty)
-        self.assertFalse([p for p in root.findall(".//{http://www.w3.org/2000/svg}path") if p.get("stroke") == lab.THEMES["light"]["line"]])
+        self.assertFalse([p for p in root.findall(".//{http://www.w3.org/2000/svg}path") if p.get("stroke") == lab.SPECTRUM_LINE])
         for _name, _value, numbers in _numbers_in(root):
             self.assertTrue(all(math.isfinite(number) for number in numbers))
 
@@ -549,7 +533,7 @@ class ListenPanelTests(unittest.TestCase):
         files = {key for key in self.parts if key != lab.PANEL}
         on_disk = {lab.SITE_FOLDER + path.relative_to(self.out).as_posix() for path in self.out.rglob("*") if path.is_file()}
         self.assertEqual(files, on_disk)
-        self.assertEqual(len(files), 16 + 1 + 32)
+        self.assertEqual(len(files), 16 + 1)
         self.assertEqual(self.parts[lab.SITE_FOLDER + lab.MANIFEST_NAME], self.manifest.read_bytes())
         self.assertIs(lab.site_files(), lab.site_files())   # made once per process
         for src in re.findall(r'(?:src|srcset)="([^"]+)"', self.page):
@@ -586,18 +570,6 @@ class ListenPanelTests(unittest.TestCase):
         self.assertIn("for (const fold of [preview, ...preview.querySelectorAll('details')])", lab.LISTEN_SCRIPT)
         self.assertIn("if (!fold.open) pauseClips();", lab.LISTEN_SCRIPT)
 
-    def test_spectra_follow_the_page_background_else_the_os(self):
-        script = lab.LISTEN_SCRIPT
-        self.assertEqual(lab.DARK_MEDIA, "(prefers-color-scheme: dark)")
-        sources = re.findall(r"<source [^>]*>", self.page)
-        self.assertEqual(len(sources), 16)
-        self.assertTrue(all(f'media="{lab.DARK_MEDIA}"' in tag and "-dark.svg" in tag for tag in sources))   # no JavaScript: the OS
-        self.assertNotIn("uiThemeChosen", script)                               # 🌗 the page's own dark default counts too
-        self.assertIn("scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '" + lab.DARK_MEDIA + "'", script)
-        self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
-        self.assertIn("matchMedia('" + lab.DARK_MEDIA + "').addEventListener('change', followTheme)", script)
-        self.assertLess(script.index("followTheme();"), script.index("const clips"))
-
     def test_panel_reads_its_numbers_from_clips_json(self):
         for clip in self.doc["clips"]:
             start = self.page.index(f'data-clip="{clip["id"]}"')
@@ -607,8 +579,6 @@ class ListenPanelTests(unittest.TestCase):
             self.assertIn(f"<dd>{lab.value_text(clip['peak_dbfs'], 'dBFS')}</dd>", block)
             self.assertIn(f"<dd>{lab.value_text(clip['rms_dbfs'], 'dBFS')}</dd>", block)
             self.assertIn(f"<dd>{lab.silence_text(clip['silence'], self.doc['rate'])}</dd>", block)
-            for theme in ("light", "dark"):
-                self.assertIn(f'../media/listen/{lab.spectrum_name(clip["id"], theme)}', block)
         for source, label in lab.SOURCE_LABELS.items():
             self.assertIn(f'<h3 id="listen-{source}">{label}</h3>', self.page)
 

@@ -268,10 +268,6 @@ def python_sources(root: Path) -> dict[str, str]:
     return sources | _rm.toon_sources(root)
 
 
-PAD_SLOTS = 1024
-_WAVE_VOICES = frozenset({"sine", "triangle", "square", "sawtooth"})
-
-
 @functools.cache
 def _signal(root: Path = Path(__file__).resolve().parents[1]):
     """SSIS pitch names, from the vendored signal module the composer already uses for ``note_plan`` (loaded once per root,
@@ -285,101 +281,10 @@ def cochlea_bands() -> list[dict[str, float]]:
             for band in _signal().cochlear_bands(rate=8000, channels=16, low_hz=100, high_hz=3800)]
 
 
-def note_label(midi: int, root: Path = Path(__file__).resolve().parents[1]) -> str:
-    """♭ The one name of a MIDI number as a reader sees it (``D♭4``: song_toon's ``flat_name``, from SSIS), so a pad, a chip and
-    a planned note agree."""
-    return _song_toon().flat_name(midi, "♭")
-
-
 @functools.cache
 def _song_toon():
     """🎼 The song model beside this script (scripts/song_toon.py), loaded once."""
     return _beside("song_toon")
-
-
-def voice_kind(name: str, spec: dict) -> str:
-    """Family of one MAKIMONO voice: wave, instrument, drum kit, or one-shot effect."""
-    if name == "drums":
-        return "drum"
-    urls = (spec.get("options") or {}).get("urls") or {}
-    if spec.get("instrument") == "Sampler" and len(urls) <= 1:
-        return "sfx"
-    if name in _WAVE_VOICES or spec.get("instrument") == "Synth":
-        return "wave"
-    return "instrument"
-
-
-def _drum_midis(spec: dict, root: Path) -> set[int]:
-    """🥁 The MIDI numbers a drum kit's recordings sit on (its Sampler's ``urls`` keys)."""
-    return {_signal(root).note_number(str(key)) for key in (spec.get("options") or {}).get("urls") or {}}
-
-
-def _home_midi(name: str, spec: dict, kind: str, root: Path) -> int:
-    return min(_drum_midis(spec, root), default=60) if kind == "drum" else 60
-
-
-def _extra_pitches(name: str, spec: dict, kind: str, home: int, root: Path) -> list[int]:
-    if kind == "drum":
-        return sorted(_drum_midis(spec, root) - {home})
-    return [midi for midi in range(36, 96) if midi != home]
-
-
-def sound_bank(voices: dict, root: Path = Path(__file__).resolve().parents[1]) -> list[dict]:
-    """1024 virtual pads filled from the Tone receipt's voices: each registered voice once, then pitch variants.
-
-    A pad is one playable sound (voice + MIDI pitch). Composition tracks still keep a registered voice name;
-    assigning a pad sets that track's voice. The page builds the same bank from the receipt after it loads.
-    """
-    if not isinstance(voices, dict) or not voices:
-        raise ValueError("sound bank needs the registered voices")
-    ordered = [(name, spec if isinstance(spec, dict) else {}) for name, spec in voices.items()]
-    pads: list[dict] = []
-
-    def push(name: str, spec: dict, midi: int, kind: str) -> None:
-        if len(pads) >= PAD_SLOTS or not 0 <= midi <= 127:
-            return
-        icon = str(spec.get("icon") or "")
-        note = note_label(midi, root)
-        index = len(pads)
-        pads.append({
-            "index": index, "voice": name, "midi": midi, "note": note, "kind": kind,
-            "label": f"{index} · {icon} {name} · {note}".strip(),
-        })
-
-    kinds = {name: voice_kind(name, spec) for name, spec in ordered}
-    homes = {}
-    for name, spec in ordered:
-        homes[name] = _home_midi(name, spec, kinds[name], root)
-        push(name, spec, homes[name], kinds[name])
-    queues = [(name, spec, kinds[name], _extra_pitches(name, spec, kinds[name], homes[name], root)) for name, spec in ordered]
-    cursor = [0] * len(queues)
-    while len(pads) < PAD_SLOTS:
-        progressed = False
-        for index, (name, spec, kind, pitches) in enumerate(queues):
-            if cursor[index] < len(pitches):
-                push(name, spec, pitches[cursor[index]], kind)
-                cursor[index] += 1
-                progressed = True
-                if len(pads) >= PAD_SLOTS:
-                    break
-        if not progressed:
-            break
-    # Widen the pitch range only when the registered voices cannot fill 1024 on C2–B6.
-    low, high = 35, 96
-    while len(pads) < PAD_SLOTS and (low >= 0 or high <= 127):
-        for name, spec in ordered:
-            if kinds[name] == "drum":
-                continue
-            if low >= 0:
-                push(name, spec, low, kinds[name])
-            if len(pads) < PAD_SLOTS and high <= 127:
-                push(name, spec, high, kinds[name])
-            if len(pads) >= PAD_SLOTS:
-                break
-        low, high = low - 1, high + 1
-    if len(pads) != PAD_SLOTS:
-        raise RuntimeError(f"sound bank filled {len(pads)} pads, expected {PAD_SLOTS}")
-    return pads
 
 
 def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[list[int]]]:
@@ -415,7 +320,7 @@ def audition_js(pyodide: str, sources: tuple[str, ...] = ("./python.json",)) -> 
     editor is first touched; ``sources`` are its bundles, in order, from this module's folder. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     from pswlib.element_appearance import TRACK_COLORS   # 🎨 the palette element-appearance.js is handed
     return (r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
-import {bindDesignPresets} from "../vendor/pswb/js/records.js";
+import {downloadText} from "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
@@ -530,14 +435,15 @@ const sampleForTrack = trackId => {
   return index === undefined || index === "" ? null : padSamples.get(Number(index)) ?? null;
 };
 const PAD_SLOTS = 1024;
+const WAVE_VOICES = new Set(["sine", "triangle", "square", "sawtooth"]);
 // ♭ One spelling a pitch, as song_toon's flat_name says it: these for a reader; a plan's own names (Db4) are a machine's.
-const FLAT_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+const FLAT_NAMES = """ + json.dumps(OCTAVE, ensure_ascii=False) + r""";
 const noteOfMidi = midi => FLAT_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
 const shownNote = name => typeof name === "string" ? name.replace(/^([A-G])b/, "$1♭") : name;
 const midiOfNote = name => {
   const match = /^([A-G])([#b]?)(-?[0-9])$/.exec(name);
   if (!match) return null;
-  const step = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[match[1]] + ({"": 0, "#": 1, b: -1}[match[2]]);
+  const step = FLAT_NAMES.indexOf(match[1]) + ({"": 0, "#": 1, b: -1}[match[2]]);
   const midi = (Number(match[3]) + 1) * 12 + step;
   return midi >= 0 && midi <= 127 ? midi : null;
 };
@@ -545,7 +451,7 @@ const voiceKind = (name, spec) => {
   if (name === "drums") return "drum";
   const urls = spec?.options?.urls ?? {};
   if (spec?.instrument === "Sampler" && Object.keys(urls).length <= 1) return "sfx";
-  if (["sine", "triangle", "square", "sawtooth"].includes(name) || spec?.instrument === "Synth") return "wave";
+  if (WAVE_VOICES.has(name) || spec?.instrument === "Synth") return "wave";
   return "instrument";
 };
 const buildSoundPads = voices => {
@@ -730,18 +636,6 @@ document.getElementById("song-audio").hidden = false;
 
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
-  // Design only changes scoped CSS and static labels; no live audio or editor node moves.
-  if (home.dataset?.musicDesign) {
-    const disposeDesign = bindDesignPresets(home, JSON.parse(home.dataset.musicDesign),
-      {chromeKey:"listen-compose-design",view:"listen-compose"});
-    const view = home.closest("[data-ui-view]") ?? home;
-    const releaseDesign = () => {
-      if (view.isConnected) return;
-      disposeDesign?.();
-      document.removeEventListener("ui-chrome-view", releaseDesign);
-    };
-    document.addEventListener("ui-chrome-view", releaseDesign);
-  }
   const $ = id => home.querySelector("#" + id);
   // PSWB localizes surrounding text but deliberately leaves textarea content alone.
   const hintLyrics = lang => {
@@ -772,12 +666,7 @@ if (editor) {
   // 🎼 What the page holds of a track's notes: {parts: [{name, notes: [row]}], at: the part shown, picked: the chip chosen}.
   const scores = new WeakMap();
   const scoreOf = box => scores.get(box) ?? scores.set(box, {parts: [{name: "", notes: []}], at: 0, picked: null}).get(box);
-  // 📥 A track only Python can read: text and a transposition (until 2026-12-27), the first rows ("value"), or a degree with a
-  // sharp. The page holds it as it was written (``older``), shut (its fieldset disabled) until song_toon's degrees has read it.
-  const isOlder = track => Object.hasOwn(track, "transpose") || Object.hasOwn(track, "text")
-    || /"value":|"(degree|on)":"[^"]*[♯#]/.test(JSON.stringify([track.notes, track.parts]));
-  const setScore = (box, track = {}) => scores.set(box, isOlder(track) ? {at: 0, picked: null, parts: [{name: "", notes: []}], older: track}
-    : {at: 0, picked: null, parts: Array.isArray(track.parts) && track.parts.length
+  const setScore = (box, track = {}) => scores.set(box, {at: 0, picked: null, parts: Array.isArray(track.parts) && track.parts.length
     ? track.parts.map(part => ({name: String(part.name ?? ""), notes: (part.notes ?? []).map(note => ({...note}))}))
     : [{name: "", notes: (Array.isArray(track.notes) ? track.notes : []).map(note => ({...note}))}]});
   const keptScore = box => {                                   // as an original keeps it: notes, or parts by name
@@ -833,7 +722,7 @@ if (editor) {
     loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
     octave_shift: octaveOf(box),
-    appearance: readAppearance(box.dataset.trackId), older: scoreOf(box).older,
+    appearance: readAppearance(box.dataset.trackId),
     ...keptScore(box), sounding: scoreOf(box).parts.some(part => part.notes.length)}));
   const addTrackBox = ({id, name, voice, appearance, pad, notes, parts, chords = false, loop = false, octave_shift = 0} = {}) => {
     const host = editor.querySelector("[data-song-tracks]");
@@ -904,7 +793,6 @@ if (editor) {
   };
   // 📂 A whole song into the editor: a TOON original, the 📝 draft, or MusicXML (which carries no appearance). Its notes are
   // rows by now: what was written as text or with note names went through song_toon's degrees where it was opened.
-  let olderKey;
   const applyScore = (score, {looks = true} = {}) => {
     const set = (field, value) => {
       if (value === undefined) return;
@@ -913,7 +801,6 @@ if (editor) {
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
     for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
-    olderKey = undefined;
     if (looks) songAppearance = explicitAppearance(score.appearance);
     ensureTrackBoxes(score.tracks.length);
     const boxes = trackBoxes();
@@ -939,6 +826,7 @@ if (editor) {
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
     syncChannels();
+    older = false;
   };
   editor.querySelector("[data-song-tracks]").addEventListener("input", ({target}) => {
     const box = target.closest("[data-song-track]");
@@ -968,44 +856,22 @@ if (editor) {
   // 🧾 The song as an original: what song_toon writes (appearance only where one is set) and the 📝 draft keeps.
   // A track's 🎛 pad is kept by the draft; an original keeps it only where the pad holds a 🎙 recording (``recorded``).
   const scoreDocument = recorded => ({
-    key: olderKey ?? $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
+    key: $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
     appearance: keptAppearance(songAppearance),
-    tracks: tracks().map(({id, name, voice, octave_shift, chords, loop, notes, parts, pad, older}) =>
-      older ? {...older, id, appearance: keptAppearance(trackAppearances.get(id))} : ({id, name, voice, octave_shift, chords, loop, ...(parts ? {parts} : {notes}), ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
+    tracks: tracks().map(({id, name, voice, octave_shift, chords, loop, notes, parts, pad}) =>
+      ({id, name, voice, octave_shift, chords, loop, ...(parts ? {parts} : {notes}), ...(pad === "" || (recorded && !padSamples.has(Number(pad))) ? {} : {pad: Number(pad)}),
         appearance: keptAppearance(trackAppearances.get(id))})),
   });
   // 📝 One draft for the whole song, in this browser (PySaiyanWeBoo's keeper), not one per field: it comes back on the next
   // visit, and the manuscript's song is what a cleared browser opens with.
   const [readDraft, writeDraft] = keeper("portfolio-song");
+  let older = false;   // 📥 a draft only Python can read is waiting (openOlder): nothing is written over it
   const saveDraft = () => {
+    if (older) return;
     const score = scoreDocument();
     tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
     return writeDraft(JSON.stringify(score));
   };
-  // 📥 The older tracks, read by Python: once at a time, again when the song was touched meanwhile, and asked for again by ▶ and 💾
-  // where Python could not be had. A song Python refuses is let go: the page is free, the draft stays as it is until an edit.
-  let reopening, stuck = false;
-  const waiting = () => olderKey !== undefined || trackBoxes().some(box => scoreOf(box).older);
-  const reopened = () => !waiting() ? undefined : reopening ??= (async () => {
-    try {
-      if (stuck) { stuck = false; drawAll(); }
-      await voicesLoaded;
-      while (waiting()) {
-        const read = scoreDocument(), before = JSON.stringify(read);
-        const score = await python("song_toon", "degrees", read, kits());
-        if (JSON.stringify(scoreDocument()) !== before) continue;
-        applyScore(score);
-        if (waiting()) throw new Error(words.song_check_input);   // not a song after all
-        saveDraft();
-        $("song-status").textContent = word("song_degrees_now", {key: score.key});
-      }
-    } catch (error) {
-      if (error.room) stuck = true;
-      else { olderKey = undefined; trackBoxes().filter(box => scoreOf(box).older).forEach(box => setScore(box)); }
-      drawAll();
-      throw error;
-    }
-  })().finally(() => { reopening = undefined; });
   let drafting;
   const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
@@ -1021,7 +887,6 @@ if (editor) {
   // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
   // longest track that does not loop (a track's last entry, note or rest, is where it ends).
   const song = async moved => {
-    await reopened();
     const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
     for (const track of tracks().filter(track => track.sounding))
       rows.push({...track, kept: track, ...await planned(track, moved)});   // the plan's notes take the place of the rows: ``kept`` has them
@@ -1070,10 +935,7 @@ if (editor) {
   };
   // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
   // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
-  const SEMITONES = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
   const COCHLEA_BANDS = """ + json.dumps(cochlea_bands()) + r""";   // 👂 SSIS's bands, the ones 🐍 answers with
-  const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
-  const WAVE_VOICES = new Set(["sine", "triangle", "square", "sawtooth"]);
   let keyCtx = null, cochleaAnalyser = null, cochleaBins = null, cochleaTimer = 0, cochleaHoldUntil = 0, micStream = null, micSource = null;
   let keyTone = null, toneAnalyser = null, toneBins = null, activeAnalyser = null, activeSampleRate = 48000;
   const toneSynths = new Map();
@@ -1319,8 +1181,8 @@ if (editor) {
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
   };
   const playKey = async (note, octave, transpose = 0, voice = "triangle", useTrackSample = true) => {
-    const semi = SEMITONES[note];
-    if (semi === undefined) return;
+    const semi = FLAT_NAMES.indexOf(note);
+    if (semi < 0) return;
     const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
     const held = useTrackSample ? sampleForTrack(current?.dataset.trackId) : null;
     if (held) { playPadSample(midi, held); return; }
@@ -1346,7 +1208,7 @@ if (editor) {
         toneSynths.set(voice, synth);
       }
       if (keyTone.loaded) await keyTone.loaded();
-      const noteName = NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+      const noteName = noteOfMidi(midi).replace("♭", "b");
       activeAnalyser = toneAnalyser;
       activeSampleRate = keyTone.getContext().rawContext.sampleRate;
       synth.triggerAttackRelease(noteName, 0.35);
@@ -1470,7 +1332,7 @@ if (editor) {
       const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
       const semi = NUMBER_ROW[$("song-key").value][0][step % 7];   // 🎼 from C, the ⌨️ row's scale: 12 and more is the next octave's note, in the sound and in what is shown
       const octave = Number($("song-octave").value) + Math.floor(step / 7) + Math.floor(semi / 12);
-      const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi % 12);
+      const note = FLAT_NAMES[semi % 12];
       const yCut = 400 * (15 ** ny);
       if (filterNode && ctx) filterNode.frequency.setTargetAtTime(yCut, ctx.currentTime, 0.02);
       if (step !== lastStep) {
@@ -1572,7 +1434,7 @@ if (editor) {
   const DEGREES = """ + json.dumps(degree_names(), ensure_ascii=False) + r""";
   // 🎚 Transposing moves the key: each key's neighbours a semitone [down, up] (Python's semitone_keys, from SSIS).
   const KEY_STEPS = """ + json.dumps(semitone_keys(), ensure_ascii=False) + r""";
-  const PITCHES = Object.keys(SEMITONES), ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
+  const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
   const keyOf = box => kitOf(voiceOf(box)) ? "C" : $("song-key").value;       // 💿 one recording reads its degrees in C
   // 🎹 A MIDI number as the row a track keeps: a degree of the key and its octave; on a kit, which of its sounds (or null).
   const rowOf = (midi, box) => {
@@ -1616,8 +1478,6 @@ if (editor) {
     select.hidden = state.parts.length < 2;
     box.querySelector("[data-part-name]").value = part.name;
     box.querySelector("[data-track-octave]").disabled = Boolean(kitOf(voiceOf(box))?.length);   // 🥁 a kit has no octaves
-    box.disabled = Boolean(state.older);
-    if (state.older) return box.querySelector("[data-track-notes]").replaceChildren(stuck ? "⚠️ 🐍" : "⏳ 🐍");
     if (state.picked !== null && state.picked >= part.notes.length) state.picked = null;
     box.querySelector("[data-track-notes]").replaceChildren(...part.notes.map((note, index) => {
       const chip = Object.assign(document.createElement("button"), {type: "button", className: "listen-note", title: heard(note, box)});
@@ -1633,7 +1493,6 @@ if (editor) {
   // ✍️ A row at the end of the current track's part, with the chosen note value; ⌫ takes the chosen chip, else the last.
   const add = row => {
     const state = scoreOf(current), notes = state.parts[state.at].notes;
-    if (state.older) return $("song-status").textContent = words.song_older_waits;
     if (notes.length >= 256) return $("song-status").textContent = words.song_notes_full;
     notes.push({...row, note_value: Number($("song-unit").selectedOptions[0].dataset.value)});
     state.picked = null;
@@ -1641,7 +1500,6 @@ if (editor) {
   };
   const erase = () => {
     const state = scoreOf(current), notes = state.parts[state.at].notes;
-    if (state.older) return $("song-status").textContent = words.song_older_waits;
     notes.splice(state.picked ?? notes.length - 1, 1);
     state.picked = null;
     edited(current);
@@ -1654,7 +1512,7 @@ if (editor) {
   // sound it is in the kit). The answer is that row, or null where a kit has no such sound.
   const enter = midi => {
     const box = current;
-    playKey(PITCHES[midi % 12], Math.floor(midi / 12) - 1, 12 * octaveOf(box), voiceOf(box) || "triangle");
+    playKey(FLAT_NAMES[midi % 12], Math.floor(midi / 12) - 1, 12 * octaveOf(box), voiceOf(box) || "triangle");
     const row = rowOf(midi, box);
     if (row === null) $("song-status").textContent = words.song_kit_none;
     else if ($("song-key-stamp").checked) add("degree" in row ? {...row, ...chord(row.degree)} : row);
@@ -1664,7 +1522,7 @@ if (editor) {
   // single note (upper case), in the chosen octave; on a kit, that sound; ⌫ takes a note off.
   const press = key => {
     const octave = Number($("song-octave").value), token = key.dataset.token, kit = kitOf(voiceOf(current));
-    if (key.dataset.note) return enter(12 * (octave + 1) + SEMITONES[key.dataset.note]);
+    if (key.dataset.note) return enter(12 * (octave + 1) + FLAT_NAMES.indexOf(key.dataset.note));
     if (!token) return erase();
     if (token === "null") return rest();
     if (kit?.length) return add({sound: DRUMS[kit[ROMAN.indexOf(token.toUpperCase())]] ?? null});
@@ -1750,7 +1608,7 @@ if (editor) {
     const above = NUMBER_ROW[keyOf(box)]?.[flat ? 1 : 0][digit - 1];
     const midi = kit?.length ? (flat ? undefined : kit[digit - 1]) : above === undefined ? undefined : (Number($("song-octave").value) + 1) * 12 + above;
     return midi === undefined ? undefined : {midi, label: (flat ? "♭" : "") + digit,
-      sound: kit?.length ? kitNames(voiceOf(box))[digit - 1] : PITCHES[midi % 12] + (Math.floor(midi / 12) - 1)};
+      sound: kit?.length ? kitNames(voiceOf(box))[digit - 1] : noteOfMidi(midi)};
   };
   const step = (select, by, wrap) => {      // the next option (⭕ within the key's own group); a change the draft keeps
     const options = [...(wrap ? select.selectedOptions[0].parentElement : select).querySelectorAll("option")];
@@ -1823,7 +1681,7 @@ if (editor) {
     const digit = digitOf(event.code, event.shiftKey);
     if (!digit) return;
     event.preventDefault();
-    const btn = $("song-keys")?.querySelector(digit.token ? `[data-token="${digit.token}"]` : `[data-note="${PITCHES[digit.midi % 12]}"]`);
+    const btn = $("song-keys")?.querySelector(digit.token ? `[data-token="${digit.token}"]` : `[data-note="${FLAT_NAMES[digit.midi % 12]}"]`);
     if (!btn) return;
     btn.classList.add("is-active");
     held.set(event.code, btn);
@@ -1851,10 +1709,7 @@ if (editor) {
       const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
-      const link = Object.assign(document.createElement("a"), {download: "song.musicxml",
-        href: URL.createObjectURL(new Blob([text], {type: "application/vnd.recordare.musicxml+xml"}))});
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      downloadText("song.musicxml", text, "application/vnd.recordare.musicxml+xml");
       report("💾 song.musicxml");
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
   };
@@ -1881,13 +1736,9 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
-      await reopened();
       const text = await python("song_toon", "write_document", scoreDocument(true), kits());
       if (mine !== turn) return;
-      const link = Object.assign(document.createElement("a"), {download: "song.toon",
-        href: URL.createObjectURL(new Blob([text], {type: "text/plain"}))});
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      downloadText("song.toon", text, "text/plain");
       report(words.song_saved_toon);
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
   };
@@ -1912,13 +1763,30 @@ if (editor) {
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
   trackBoxes().forEach((box, index) => setScore(box, SONG.tracks[index]));   // 🎚 the manuscript's song, as rows
+  // 📥 A draft from before 2026-12-27 (text, a transposition, "value", a sharp) is read by song_toon's degrees, as a 📂 file is.
+  const openOlder = async draft => {
+    const report = text => { $("song-status").textContent = text; };
+    editor.inert = true;
+    report("⏳ 🐍");
+    try {
+      await voicesLoaded;
+      const score = await python("song_toon", "degrees", draft, kits()).finally(() => { editor.inert = false; });
+      if (!older) return;                  // 📂 a file opened meanwhile took its place
+      applyScore(score);
+      keepDraft();
+      report("");
+    } catch (error) {
+      if (!older) return;
+      older = Boolean(error.room);         // a song Python refuses is let go with the next edit, as a broken draft is
+      report(older ? words.song_older_waits + " " + error.message : say(error, words.song_cannot_open));
+    }
+  };
   // 📝 Last visit's draft, if this browser kept one (a broken one is let go); then every edit keeps the song again.
   try {
-    const draft = JSON.parse(readDraft() ?? "null");
+    const kept = readDraft() ?? "null", draft = JSON.parse(kept);
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
-      applyScore(draft);
-      if (draft.key && $("song-key").value !== draft.key) olderKey = draft.key;   // 📥 F♯m: Python says it as the list does
-      if (waiting()) reopened().catch(error => { $("song-status").textContent = error.room ? words.song_older_waits + " " + error.message : say(error, words.song_cannot_open); });
+      older = /"(text|transpose|value)":|"(degree|on|key)":"[^"]*[♯#]/.test(kept);
+      if (older) openOlder(draft); else applyScore(draft);
     }
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
@@ -1928,30 +1796,12 @@ if (editor) {
   drawAll();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
-    if (target.id === "song-key") olderKey = undefined;       // a key chosen here is the song's
     if (target.id === "song-key" || target.matches("[data-track-octave], [data-track-chords]")) drawAll();   // 👀 the chips' titles follow the key
   });
 }
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SOURCES", json.dumps(list(sources))).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
        ).replace("SONG_DEFAULT", json.dumps(song(), ensure_ascii=False)
        ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith(("song_", "studio_"))}))
-
-
-def attach_music_view(panels):
-    """Mount the composer in the music view (``tools/#listen-compose``); False when that view is not staged or the composer is already
-    there. No other tool's page is read: the model comes from QueRyu and SSIS, the player from PySaiyanWeBoo."""
-    music = "tools/#listen-compose"
-    lab, owner = panels.get(music, (None, None))
-    # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
-    if not lab or b"data-music-editor data-ui-records>" in lab:
-        return False
-    panel = b'<details class="ui-panel listen-preview"'
-    if panel not in lab or b"</body>" not in lab:
-        raise ValueError("The staged music view needs the listening disclosure and closing body")
-    player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
-    editor = editor_html()
-    panels[music] = (lab.replace(panel, editor.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
-    return True
 
 
 def publish(site):

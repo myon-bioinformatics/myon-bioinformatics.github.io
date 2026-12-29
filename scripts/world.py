@@ -10,22 +10,18 @@ from __future__ import annotations
 
 import argparse
 import bisect
-import contextlib
 import functools
 import json
 import math
 import random
 import re
-import subprocess
 import sys
-import tempfile
-import time
 import unicodedata
 import zlib
 from html import escape
 from pathlib import Path
-from typing import Any, Callable, NamedTuple
-from urllib.parse import quote, urlsplit
+from typing import Any, Callable
+from urllib.parse import quote
 
 from pswlib.counter_orbs import COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, counter_effect, counter_label
 from pswlib.object_part_colors import OBJECT_PART_COLORS_JS, object_part_color_controls_html, object_part_colors_parts_json
@@ -1345,7 +1341,7 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
         if kind != "talk" or target not in npcs:
             raise ValueError("talk target must identify a rescue NPC")
     quests = _world_quests("rescue", rescue_in, RESCUE_QUEST_KINDS, "reward_medals", npc_target)
-    badges = _world_badges("rescue", rescue_in)
+    badges = _world_badges("rescue", rescue_in, conditions=True)
     quizzes = _world_quizzes("rescue", rescue_in)
     return {"floor": floor_id, "seed": seed, "boss_cell": list(boss_cell), "start_cell": list(start_cell),
             "hero": hero, "kit": kit, "nodes": nodes, "jets": jets, "shop": shop,
@@ -1657,8 +1653,8 @@ def world_validate(spec: Any) -> dict[str, Any]:
     """Checked copy of a ``world/1`` spec: optional ``shots`` (scroll scenes) and ``floors`` (maps with spots)."""
     if not isinstance(spec, dict) or spec.get("schema") != WORLD_SCHEMA:
         raise ValueError(f"expected schema {WORLD_SCHEMA}")
-    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "shell", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
-        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, shell, tools, names, mark_scale, move, rpg, rescue, detective and education")
+    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
+        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, tools, names, mark_scale, move, rpg, rescue, detective and education")
     move = spec.get("move", "direct")
     if move not in ("direct", "confirm"):
         raise ValueError("move is direct or confirm")
@@ -1668,9 +1664,6 @@ def world_validate(spec: Any) -> dict[str, Any]:
     names = spec.get("names", "names")
     if names not in WORLD_NAMES:
         raise ValueError("names is names (every spot shows its name), dots (a dot; the name beside the player, under the pointer or focused) or off (dots only)")
-    shell = spec.get("shell", False)
-    if not isinstance(shell, bool):
-        raise ValueError("shell is true or false")
     avatars = spec.get("avatars", [])
     if not isinstance(avatars, list) or len(avatars) > 24 or len(set(map(str, avatars))) != len(avatars):
         raise ValueError("avatars is a list of up to 24 different emoji or short texts")
@@ -1815,7 +1808,7 @@ def world_validate(spec: Any) -> dict[str, Any]:
     detective = detective_validate(spec["detective"], floors=floors) if spec.get("detective") is not None else None
     return {"schema": WORLD_SCHEMA, "id": world_id, "title": _world_text(spec.get("title", "World"), "title", 80),
             "shots": shots, "floors": floors, "zoom_max": zoom_max, "board": board, "names": names, "move": move, "mark_scale": [float(v) for v in mark_scale], **({"avatars": avatars} if avatars else {}),
-            **({"shell": True} if shell else {}), **({"tools": tools} if tools else {}), **({"rpg": rpg} if rpg is not None else {}),
+            **({"tools": tools} if tools else {}), **({"rpg": rpg} if rpg is not None else {}),
             **({"rescue": rescue} if rescue is not None else {}),
             **({"detective": detective} if detective is not None else {}),
             **({"education": education} if education is not None else {})}
@@ -2213,35 +2206,16 @@ def issue_bulletin_urls(target: str) -> tuple[str, str]:
             f"https://github.com/{owner}/{repo}/issues/{number}#new_comment_field")
 
 
-def bulletin_html(post_url: str, *, title: str, notice: str, post_label: str) -> str:
-    """Render a bulletin with a trusted HTTPS destination; never accept a feed URL here."""
-    return _bulletin_html(post_url, title=title, notice=notice, post_label=post_label)
-
-
-def _bulletin_html(post_url: str, *, title: str, notice: str, post_label: str, issue_api: str | None = None) -> str:
-    if not isinstance(post_url, str) or any(ord(c) <= 32 or ord(c) == 127 or c == "\\" for c in post_url):
-        raise ValueError("bulletin post URL must be an absolute HTTPS URL without credentials")
-    parts = urlsplit(post_url)
-    if parts.scheme != "https" or not parts.hostname or parts.username is not None:
-        raise ValueError("bulletin post URL must be an absolute HTTPS URL without credentials")
-    api_attr = f' data-api="{escape(issue_api, quote=True)}"' if issue_api else ""
-    return (f'<details class="ui-board-shared"{api_attr}>'
-            f'<summary>{escape(title)}</summary><p>{escape(notice)}</p>'
-            f'<a href="{escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer">{escape(post_label)}</a> '
-            '<button type="button" data-shared-refresh>共有コメントを取得・更新</button>'
-            '<p role="status" data-shared-status>未取得。自動更新なし。更新間隔は最低120秒。</p>'
-            '<ul data-shared-comments></ul></details>')
-
-
 def issue_bulletin_html(target: str, *, extra_notice: str = "") -> str:
     """Render a public, GitHub-posted bulletin independent of any World."""
     api_url, post_url = issue_bulletin_urls(target)
-    return _bulletin_html(
-        post_url, title="共有掲示板（GitHub公開コメント）",
-        notice="投稿はGitHubへのログインが必要です。本文・アカウント名・投稿時刻はインターネットに公開されます。"
-               "個人情報や秘密の待ち合わせ情報は書かないでください。" + extra_notice,
-        post_label="GitHubで公開投稿（別タブ）", issue_api=api_url,
-    )
+    return (f'<details class="ui-board-shared" data-api="{escape(api_url, quote=True)}">'
+            '<summary>共有掲示板（GitHub公開コメント）</summary><p>投稿はGitHubへのログインが必要です。本文・アカウント名・投稿時刻はインターネットに公開されます。'
+            f'個人情報や秘密の待ち合わせ情報は書かないでください。{extra_notice}</p>'
+            f'<a href="{escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer">GitHubで公開投稿（別タブ）</a> '
+            '<button type="button" data-shared-refresh>共有コメントを取得・更新</button>'
+            '<p role="status" data-shared-status>未取得。自動更新なし。更新間隔は最低120秒。</p>'
+            '<ul data-shared-comments></ul></details>')
 
 
 def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
@@ -2300,7 +2274,7 @@ WORLD_NAMES = ("names", "dots", "off")   # the name layer of a map: see docs/wor
 def world_text(text: str) -> dict[str, tuple[str, ...]]:
     """🌐 The chrome's words from their manuscript (docs/world-text.md): one ```toon table ``text``, a key and its word in
     each of CHROME_LANGS in order; a key written twice or a word missing in a language is refused here."""
-    data = _toon_block(text, "🌐 a world-text manuscript has one ```toon text table")
+    data = _toon_block(text.split("\n## ")[0], "🌐 a world-text manuscript has one ```toon text table under its title")
     codes = [code for code, _ in CHROME_LANGS]
     if not isinstance(data, dict) or set(data) != {"text"} or not isinstance(data["text"], list) or not data["text"]:
         raise ValueError("🌐 the block is a text table, a row per word")
@@ -2315,7 +2289,10 @@ def world_text(text: str) -> dict[str, tuple[str, ...]]:
     return words
 
 
-WORLD_TEXT = world_text((Path(__file__).resolve().parents[1] / "docs/world-text.md").read_text(encoding="utf-8"))
+_words = (Path(__file__).resolve().parents[1] / "docs/world-text.md").read_text(encoding="utf-8")
+WORLD_TEXT = world_text(_words)
+WORLD_TALK = _toon_block(_words.split("\n## ")[1], "📜 its ## section has one ```toon block: scroll, terms, relations and facts")
+EXPLORATION_SCROLL = WORLD_TALK["scroll"]
 
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
@@ -2357,11 +2334,6 @@ def _wt(key: str, labels: dict[str, str] | None = None) -> str:
     ja = labels["ja"] if labels else WORLD_TEXT[key][0] if key in WORLD_TEXT else chrome_word(key)
     swap = f'data-labels="{escape(json.dumps(labels, ensure_ascii=False, separators=(",", ":")), quote=True)}"' if labels else f'data-t="{key}"'
     return f'aria-label="{escape(ja, quote=True)}" title="{escape(ja, quote=True)}" {swap}'
-
-
-def _world_shell(world: dict[str, Any]) -> bool:
-    """Header, side and footer instead of chips on top and controls below: every grid world, or any world with ``"shell": true``."""
-    return bool(world.get("shell") or world.get("tools") or world.get("education") or any(f.get("tile") or f.get("real") for f in world["floors"]))
 
 
 def _world_categories(floors: list[dict[str, Any]]) -> list[str]:
@@ -2424,10 +2396,15 @@ def _blackboard_lessons() -> str:
     return '<section aria-label="黒板の練習問題"><h4>黒板の練習問題</h4><span data-school-progress></span>' + "".join(topics) + '</section>'
 
 
-def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = False,
-                rpg: dict[str, Any] | None = None, rescue: dict[str, Any] | None = None,
-                detective: dict[str, Any] | None = None) -> tuple[str, list[str]]:
+# 🚒 🕵️ The games played on one floor of a city (worldField in the page): the prop that is their target, the attribute of a cleared one, where one
+# rests and its colour, and a target's colours (hover, the boss's pulse).
+WORLD_FIELDS = {"rescue": ("fire", "data-extinguished", "hydrant", "#3b82f6", "#ef4444", "#d946ef", "#f43f5e"),
+                "detective": ("shadow", "data-cleared", "stand", "#14b8a6", "#6366f1", "#e11d48", "#fb7185")}
+
+
+def _floor_html(world: dict[str, Any], f: dict[str, Any], close: str) -> tuple[str, list[str]]:
     """One floor's stage (props, spots, actors, player) and the info sheet articles of its spots and actors (``close`` is their closing link)."""
+    wid, rpg, confirm = world["id"], world.get("rpg"), world["move"] == "confirm"
     flip = lambda s: (f' data-flip="{escape(s["flip"], quote=True)}"' if s.get("flip") else "") + (f' data-sign="{s["sign"]}"' if s.get("sign") else "") + (f' data-named="{"" if s["always_named"] is True else s["always_named"]}"' if s.get("always_named") else "")   # noqa: E731
     mark = lambda s: f';--mark:\'{escape(s["mark"], quote=True)}\'' if s.get("mark") else ""   # noqa: E731  (the dot's replacement, read by CSS content)
     def rpg_kind(sid: str) -> str:
@@ -2448,24 +2425,14 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
     actors = "".join(
         f'<a class="ui-actor" id="{wid}-actor-{a["id"]}" href="#{spot_fragment(wid, a["id"])}"{rpg_kind(a["id"])} aria-label="{escape(a["label"], quote=True)}">'
         f'<span>{escape(a["emoji"])}</span></a>' for a in f["actors"])
-    on_rescue = bool(rescue and f["id"] == rescue["floor"])
-    rescue_nodes = "".join(
-        f'<button type="button" class="ui-rescue-node" data-rescue-id="{nd["id"]}" data-rescue-kind="{nd["kind"]}" '
+    played = [(key, world[key]) for key in WORLD_FIELDS if world.get(key) and f["id"] == world[key]["floor"]]
+    nodes = "".join(
+        f'<button type="button" class="ui-{key}-node" data-{key}-id="{nd["id"]}" data-{key}-kind="{nd["kind"]}" '
         f'data-x="{nd["x"]}" data-y="{nd["y"]}" style="left:{nd["x"]}px;top:{nd["y"]}px" '
         f'aria-label="{escape(nd["emoji"] + " " + nd["label"], quote=True)}">'
-        f'<span class="ui-rescue-glyph" aria-hidden="true">{escape(nd["emoji"])}</span>'
-        f'<span class="ui-rescue-label">{escape(nd["label"])}</span></button>'
-        for nd in (rescue["nodes"] if on_rescue else ())
-    )
-    on_detective = bool(detective and f["id"] == detective["floor"])
-    detective_nodes = "".join(
-        f'<button type="button" class="ui-detective-node" data-detective-id="{nd["id"]}" data-detective-kind="{nd["kind"]}" '
-        f'data-x="{nd["x"]}" data-y="{nd["y"]}" style="left:{nd["x"]}px;top:{nd["y"]}px" '
-        f'aria-label="{escape(nd["emoji"] + " " + nd["label"], quote=True)}">'
-        f'<span class="ui-detective-glyph" aria-hidden="true">{escape(nd["emoji"])}</span>'
-        f'<span class="ui-detective-label">{escape(nd["label"])}</span></button>'
-        for nd in (detective["nodes"] if on_detective else ())
-    )
+        f'<span class="ui-{key}-glyph" aria-hidden="true">{escape(nd["emoji"])}</span>'
+        f'<span class="ui-{key}-label">{escape(nd["label"])}</span></button>'
+        for key, game in played for nd in game["nodes"])
     pl = f["player"]
     player = (f'<span class="ui-player" data-x="{pl["x"]}" data-y="{pl["y"]}" data-speed="{pl["speed"]}" '
               f'style="--px:{pl["x"]};--py:{pl["y"]}" role="img" aria-label="自分" data-t="self"><span>{escape(pl["emoji"])}</span></span>') if pl else ""
@@ -2474,7 +2441,11 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
                     f'style="left:{q["x"]}px;top:{q["y"]}px;width:{q["w"]}px;height:{q["h"]}px"></div>' for q in f.get("props", []))
     grid = (f' data-tile="{tile}" data-blocked="{",".join(world_blocked(f["width"], f["height"], tile, f["props"]))}"') if tile else ""
     stage = (f'<div class="ui-floor" data-floor="{f["id"]}" data-w="{f["width"]}" data-h="{f["height"]}"{grid}{" data-real" if f.get("real") else ""} '
-             f'style="width:{f["width"]}px;height:{f["height"]}px{f";--tile:{tile}px" if tile else ""}">{props}{rescue_nodes}{detective_nodes}{spots}{actors}{player}</div>')
+             f'style="width:{f["width"]}px;height:{f["height"]}px{f";--tile:{tile}px" if tile else ""}">{props}{nodes}{spots}{actors}{player}</div>')
+    def take_btn(item_id: str, emoji: str, label: str, at: str = "") -> str:
+        return (f'<button type="button" class="ui-world-take" data-item-id="{item_id}" '
+                f'data-item-emoji="{escape(emoji, quote=True)}" data-item-label="{escape(label, quote=True)}" {at}'
+                f'aria-pressed="false" hidden {_wt("take")}>{escape(emoji)} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>')
     def take(s: dict[str, Any]) -> str:
         dragon = (rpg or {}).get("dragons", {}).get(s["id"])
         item = (dict(emoji=dragon["relic_emoji"], label=dragon["relic_label"], body=dragon["relic_desc"])
@@ -2482,10 +2453,7 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
         if not item:
             return ""
         note = f'{escape(item["emoji"])} {escape(item["label"])}' + (f': {escape(item["body"])}' if item["body"] else "")
-        return (f'<p class="ui-world-item-note">{note}</p>'
-                f'<button type="button" class="ui-world-take" data-item-id="{spot_fragment(wid, s["id"])}" '
-                f'data-item-emoji="{escape(item["emoji"], quote=True)}" data-item-label="{escape(item["label"], quote=True)}" '
-                f'aria-pressed="false" hidden {_wt("take")}>{escape(item["emoji"])} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>')
+        return f'<p class="ui-world-item-note">{note}</p>' + take_btn(spot_fragment(wid, s["id"]), item["emoji"], item["label"])
     def go_btn(s: dict[str, Any]) -> str:
         if not (confirm and pl and "x" in s and "y" in s):
             return ""
@@ -2493,65 +2461,24 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
                 f'data-go-x="{s["x"]}" data-go-y="{s["y"]}" hidden {_wt("walk")}>🚶</button>')
     sheet = [f'<article class="ui-sheet-item" id="{spot_fragment(wid, s["id"])}"><h3>{escape(s["label"])}</h3><p>{escape(s["body"])}</p>{_blackboard_lessons() if wid == "school" and s["id"] == "classroom-board" else ""}{education_sheet(wid, s)}{take(s)}{go_btn(s)}{close}</article>'
              for s in [*f["spots"], *f["actors"]]]
-    if on_rescue:
-        rescue_takes = "".join(
-            f'<button type="button" class="ui-world-take" data-item-id="{wid}-rescue-{nd["id"]}" '
-            f'data-item-emoji="{escape(nd["item_emoji"], quote=True)}" data-item-label="{escape(nd["item_label"], quote=True)}" '
-            f'data-item-floor="{f["id"]}" data-item-x="{nd["x"]}" data-item-y="{nd["y"]}" '
-            f'aria-pressed="false" hidden {_wt("take")}>{escape(nd["item_emoji"])} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>'
-            for nd in rescue["nodes"] if nd["kind"] in ("drop", "chest")
-        ) + "".join(
-            f'<button type="button" class="ui-world-take" data-item-id="{wid}-rescue-shop-{sh["id"]}" '
-            f'data-item-emoji="{escape(sh["emoji"], quote=True)}" data-item-label="{escape(sh["label"], quote=True)}" '
-            f'data-item-floor="{f["id"]}" data-item-x="{pl["x"] if pl else 0}" data-item-y="{pl["y"] if pl else 0}" '
-            f'aria-pressed="false" hidden {_wt("take")}>{escape(sh["emoji"])} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>'
-            for sh in rescue["shop"]
-        )
-        if rescue_takes:
-            sheet.append(f'<div class="ui-sheet-item ui-rescue-items" id="{wid}-rescue-items" hidden>{rescue_takes}</div>')
-    if on_detective:
-        detective_takes = "".join(
-            f'<button type="button" class="ui-world-take" data-item-id="{wid}-detective-{nd["id"]}" '
-            f'data-item-emoji="{escape(nd["item_emoji"], quote=True)}" data-item-label="{escape(nd["item_label"], quote=True)}" '
-            f'data-item-floor="{f["id"]}" data-item-x="{nd["x"]}" data-item-y="{nd["y"]}" '
-            f'aria-pressed="false" hidden {_wt("take")}>{escape(nd["item_emoji"])} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>'
-            for nd in detective["nodes"] if nd["kind"] in ("drop", "chest")
-        ) + "".join(
-            f'<button type="button" class="ui-world-take" data-item-id="{wid}-detective-shop-{sh["id"]}" '
-            f'data-item-emoji="{escape(sh["emoji"], quote=True)}" data-item-label="{escape(sh["label"], quote=True)}" '
-            f'data-item-floor="{f["id"]}" data-item-x="{pl["x"] if pl else 0}" data-item-y="{pl["y"] if pl else 0}" '
-            f'aria-pressed="false" hidden {_wt("take")}>{escape(sh["emoji"])} <span class="ui-world-take-mark" aria-hidden="true">＋</span></button>'
-            for sh in detective["shop"]
-        )
-        if detective_takes:
-            sheet.append(f'<div class="ui-sheet-item ui-detective-items" id="{wid}-detective-items" hidden>{detective_takes}</div>')
+    for key, game in played:
+        at = lambda x, y: f'data-item-floor="{f["id"]}" data-item-x="{x}" data-item-y="{y}" '   # noqa: E731
+        takes = "".join(take_btn(f'{wid}-{key}-{nd["id"]}', nd["item_emoji"], nd["item_label"], at(nd["x"], nd["y"])) for nd in game["nodes"] if "item_label" in nd)
+        takes += "".join(take_btn(f'{wid}-{key}-shop-{sh["id"]}', sh["emoji"], sh["label"], at(pl["x"], pl["y"])) for sh in game["shop"])
+        sheet.append(f'<div class="ui-sheet-item ui-{key}-items" id="{wid}-{key}-items" hidden>{takes}</div>')
     return stage, sheet
 
 
-def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
+def _pick_html(wid: str, avatars: list[str]) -> str:
     """The emoji picker (a plain ``div`` in the map, shown by the script): visible instructions and a dismiss action."""
     if not avatars:
         return ""
     grid = '<div class="ui-world-pick-grid">' + "".join(f'<button type="button" data-emoji="{escape(e, quote=True)}">{escape(e)}</button>' for e in avatars) + '</div>'
     title, other, confirm = (escape(WORLD_TEXT[key][0]) for key in ("pick", "other", "ok"))
     close = f'<button type="button" class="ui-button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
-    if shell:
-        return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-                f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
-                f'{_wt("other")}></label><button type="submit" class="ui-button" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
     return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-            f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀"></label>'
-            f'<button type="submit" class="ui-button">{confirm}</button>{close}</form></div></div>')
-
-
-def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str, view: str, tail: str) -> str:
-    """A world without a grid, tools or ``shell``: chips on top, the map, the controls below (the markup older worlds keep)."""
-    extra = '<button type="button" class="ui-button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
-    controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-button ui-world-pause" aria-pressed="false">動きを停止</button>'
-                '<form class="ui-world-walk"><label>X <input class="ui-input" name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input class="ui-input" name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" class="ui-button">ここへ歩く</button></form>{extra}</div>'
-                if _world_playable(world) else "")
-    return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
+            f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
+            f'{_wt("other")}></label><button type="submit" class="ui-button" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
 
 
 def _menu_html(wid: str, kind: str, glyph: str, attrs: str, panel: str, hidden: bool = False) -> str:
@@ -2607,54 +2534,39 @@ def _rpg_hud_html(rpg: dict[str, Any] | None) -> str:
     )
 
 
-def _rescue_hud_html(rescue: dict[str, Any] | None, floors: list[dict[str, Any]]) -> str:
-    """Compact firefighting hero HUD shown only on the ``rescue`` floor (hidden until script binds)."""
-    if not rescue:
+def _field_hud_html(world: dict[str, Any], key: str) -> str:
+    """The status bar of a city game (🚒 ``rescue``, 🕵️ ``detective``), hidden until its script binds, which writes the numbers (worldField)."""
+    game = world.get(key)
+    if not game:
         return ""
-    hero = rescue["hero"]
-    total_q = len(rescue["quests"])
-    total_fires = sum(1 for f in floors if f["id"] == rescue["floor"] for q in f.get("props", []) if q["kind"] == "fire")
+    glyph, vital, icon, full, count, gear, near = (
+        ("🦸 Lv.1 " + RESCUE_RANK_TITLES[0], "water", "💧", game["kit"]["water"], "🔥 鎮火", f'🚿 {game["kit"]["power"]} 🛡️ {game["kit"]["shield"]}', "📍 火災へ")
+        if key == "rescue" else
+        ("🕵️‍♂️ Lv.1 " + DETECTIVE_RANK_TITLES[0], "stamina", "⚡", game["hero"]["stamina"], "🔍 解決", f'💡 {game["hero"]["wisdom"]} 🛡️ {game["composure"]}', "📍 現場へ"))
+    total = sum(1 for f in world["floors"] if f["id"] == game["floor"] for q in f.get("props", []) if q["kind"] == WORLD_FIELDS[key][0])
     return (
-        f'<div class="ui-rescue-hud" hidden {_wt("rescueStatus")}>'
-        '<span class="ui-rpg-stat ui-rpg-hero" data-rescue-hero>🦸 Lv.1 見習い消防士</span>'
-        + _hud_meter("rescue-hp", "❤️", hero["hp"])
-        + _hud_meter("rescue-water", "💧", rescue["kit"]["water"], secondary=True)
-        + f'<span class="ui-rpg-stat" data-rescue-fires>🔥 鎮火 0/{total_fires} (0%)</span>'
-        f'<span class="ui-rpg-stat" data-rescue-medals>🪙 {hero["medals"]}</span>'
-        f'<span class="ui-rpg-stat" data-rescue-gear>🚿 {rescue["kit"]["power"]} 🛡️ {rescue["kit"]["shield"]}</span>'
-        f'<button type="button" class="ui-rpg-pill" data-rescue-journal-btn {_wt("rescueJournal")}>📋 <span data-rescue-qcount>0/{total_q}</span></button>'
-        f'<button type="button" class="ui-rpg-pill" data-rescue-radar-btn {_wt("rescueRadar")}>🧭 <span data-rescue-radar>📍 火災へ</span></button>'
+        f'<div class="ui-{key}-hud" hidden {_wt(key + "Status")}>'
+        f'<span class="ui-rpg-stat ui-rpg-hero" data-{key}-hero>{glyph}</span>'
+        + _hud_meter(key + "-hp", "❤️", game["hero"]["hp"])
+        + _hud_meter(f"{key}-{vital}", icon, full, secondary=True)
+        + f'<span class="ui-rpg-stat" data-{key}-count>{count} 0/{total} (0%)</span>'
+        f'<span class="ui-rpg-stat" data-{key}-medals>🪙 {game["hero"]["medals"]}</span>'
+        f'<span class="ui-rpg-stat" data-{key}-gear>{gear}</span>'
+        f'<button type="button" class="ui-rpg-pill" data-{key}-journal-btn {_wt(key + "Journal")}>📋 <span data-{key}-qcount>0/{len(game["quests"])}</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-{key}-radar-btn {_wt(key + "Radar")}>🧭 <span data-{key}-radar>{near}</span></button>'
         '</div>'
     )
 
 
-def _detective_hud_html(detective: dict[str, Any] | None, floors: list[dict[str, Any]]) -> str:
-    """Compact Osaka detective investigation HUD shown only on the ``detective`` floor (hidden until script binds)."""
-    if not detective:
-        return ""
-    hero = detective["hero"]
-    total_q = len(detective["quests"])
-    total_shadows = sum(1 for f in floors if f["id"] == detective["floor"] for q in f.get("props", []) if q["kind"] == "shadow")
-    return (
-        f'<div class="ui-detective-hud" hidden {_wt("detectiveStatus")}>'
-        '<span class="ui-rpg-stat ui-rpg-hero" data-detective-hero>🕵️‍♂️ Lv.1 見習い浪速調査員</span>'
-        + _hud_meter("detective-hp", "❤️", hero["hp"])
-        + _hud_meter("detective-stamina", "⚡", hero["stamina"], secondary=True)
-        + f'<span class="ui-rpg-stat" data-detective-clues>🔍 解決 0/{total_shadows} (0%)</span>'
-        f'<span class="ui-rpg-stat" data-detective-medals>🪙 {hero["medals"]}</span>'
-        f'<span class="ui-rpg-stat" data-detective-gear>💡 {hero["wisdom"]} 🛡️ {detective["composure"]}</span>'
-        f'<button type="button" class="ui-rpg-pill" data-detective-journal-btn {_wt("detectiveJournal")}>📋 <span data-detective-qcount>0/{total_q}</span></button>'
-        f'<button type="button" class="ui-rpg-pill" data-detective-radar-btn {_wt("detectiveRadar")}>🧭 <span data-detective-radar>📍 現場へ</span></button>'
-        '</div>'
-    )
-
-
-def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool) -> str:
-    """A shell world keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
+def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool, lift: str) -> str:
+    """A world's map keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
     header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
     side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
+
+    ``embedded``: a screen's header has its own 🏠 ⚙️ and 🌐, so 🛖 and 🕹️ say "this world's" and there is no second 🌐
+    (``el.world.setLang`` follows the header's); ``lift``, 🛗's options there (every area, not this world's floors only).
     """
     wid, floors, avatars, tools = world["id"], world["floors"], world.get("avatars", []), world.get("tools", {})
     categories, playable, tiled = _world_categories(floors), _world_playable(world), any(f.get("tile") for f in floors)
@@ -2682,76 +2594,65 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         side += icon(wid, "more", escape(registered_icon("world.more")), _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-button ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" class="ui-button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
-                f'<label class="ui-world-lang">🌐 <select data-lang class="ui-input" {_wt("language")}>' +
+                ("" if embedded else f'<label class="ui-world-lang">🌐 <select data-lang class="ui-input" {_wt("language")}>' +
                 "".join(f'<option value="{code}" lang="{code}"{" selected" if i == 0 else ""}>{name}</option>' for i, (code, name) in enumerate(CHROME_LANGS)) +
-                '</select></label>' +
+                '</select></label>') +
                 f'<label class="ui-world-zoom">🔍 {dial_html("zoom", minimum=0.1, maximum=world["zoom_max"], step=0.05, value=1, attrs=_wt("zoom"))}</label>' +
                 f'<label class="ui-world-alpha">🫥 <input type="range" data-alpha min="0.2" max="1" step="0.1" value="0.9" {_wt("overlay")}></label>' +
                 (f'<label class="ui-world-names">🏷️ <select data-names-pick class="ui-input" {_wt("names")}>' +
                  "".join(f'<option value="{v}"{" selected" if v == world["names"] else ""}>{t}</option>' for v, t in zip(WORLD_NAMES, ("🏷️", "●", "✖️"))) +
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
     bag = (icon(wid, "bag", escape(registered_icon("world.bag")), _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
-           if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
-    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>{escape(registered_icon("world.home"))}</a>' +
+           if any("item" in s for f in floors for s in f["spots"]) or any(world.get(key) for key in WORLD_FIELDS) else "")
+    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("ownHome" if embedded else "home")}>{escape(registered_icon("world.home"))}</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
                     icon(wid, "favorites", escape(registered_icon("world.favorites")), _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
                     (icon(wid, "progress", escape(registered_icon("world.progress")), _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon(wid, "settings", escape(registered_icon("world.settings")), _wt("settings"), settings, hidden=True))
+                    icon(wid, "settings", escape(registered_icon("world.settings")), _wt("ownSettings" if embedded else "settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
-            "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
+            (lift or "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors))) +
             '</select></label></footer>') if len(floors) > 1 else ""
-    rpg_hud = _rpg_hud_html(world.get("rpg"))
-    rescue_hud = _rescue_hud_html(world.get("rescue"), floors)
-    detective_hud = _detective_hud_html(world.get("detective"), floors)
+    huds = _rpg_hud_html(world.get("rpg")) + "".join(_field_hud_html(world, key) for key in WORLD_FIELDS)
     toolbar = "div" if embedded else "header"
     return (f'{head}{radios}<{toolbar} class="ui-world-head">{_board_html(world["board"])}<nav class="ui-world-tools">{header_tools}</nav></{toolbar}>'
-            f'{rpg_hud}{rescue_hud}{detective_hud}<div class="ui-world-body">{view}<div class="ui-world-side">{side}</div></div>{foot}{tail}')
+            f'{huds}<div class="ui-world-body">{view}<div class="ui-world-side">{side}</div></div>{foot}{tail}')
 
 
-def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
-    wid, floors, shell = world["id"], world["floors"], _world_shell(world)
-    rpg, rescue, detective = world.get("rpg"), world.get("rescue"), world.get("detective")
-    categories = _world_categories(floors)
-    cat_ids = [""] + categories
+def _map_html(world: dict[str, Any], *, embedded: bool = False, lift: str = "") -> str:
+    wid, floors = world["id"], world["floors"]
+    rpg, fields = world.get("rpg"), [(key, world[key]) for key in WORLD_FIELDS if world.get(key)]
     radios = "".join(
         f'<input class="ui-world-radio" type="radio" name="{wid}-floor" id="{wid}-floor-{f["id"]}" value="{f["id"]}"'
         f'{" checked" if i == 0 else ""}>' for i, f in enumerate(floors))
     radios += "".join(
         f'<input class="ui-world-radio" type="radio" name="{wid}-cat" id="{wid}-cat-{"value-" + c if c else "all"}" value="{c}"'
-        f'{" checked" if not c else ""}>' for c in cat_ids)
-    floor_labels = labels = "".join(f'<label for="{wid}-floor-{f["id"]}">{escape(f["label"])}</label>' for f in floors)
-    if categories:
-        labels += "".join(f'<label for="{wid}-cat-{"value-" + c if c else "all"}" data-cat="{c}">{escape(c or "all")}</label>' for c in cat_ids)
-    close = f'<a class="ui-sheet-close" href="#{wid}-map"' + (f' {_wt("close")}>✖️</a>' if shell else ">Close</a>")          # an icon in a shell world
-    confirm = world["move"] == "confirm"
-    built = [_floor_html(wid, f, close, confirm=confirm, rpg=rpg, rescue=rescue, detective=detective) for f in floors]
+        f'{" checked" if not c else ""}>' for c in ["", *_world_categories(floors)])
+    floor_labels = "".join(f'<label for="{wid}-floor-{f["id"]}">{escape(f["label"])}</label>' for f in floors)
+    close = f'<a class="ui-sheet-close" href="#{wid}-map" {_wt("close")}>✖️</a>'
+    built = [_floor_html(world, f, close) for f in floors]
     scale = "" if world["mark_scale"] == [1, 1] else f' style="--mark-x:{world["mark_scale"][0]:g};--mark-y:{world["mark_scale"][1]:g}"'
-    move_attr = ' data-move="confirm"' if confirm else ""
+    move_attr = ' data-move="confirm"' if world["move"] == "confirm" else ""
     education_attr = ' data-education' if world.get("education") else ""
     rpg_attr = ' data-rpg' if rpg else ""
-    rescue_attr = f' data-rescue="{rescue["floor"]}"' if rescue else ""
-    detective_attr = f' data-detective="{detective["floor"]}"' if detective else ""
+    field_attrs = "".join(f' data-{key}="{game["floor"]}"' for key, game in fields)
     if rpg and rpg["quizzes"] and not any(n.get("quiz") for n in rpg["npcs"].values()):
         rpg = {**rpg, "quizzes": []}                                       # no one asks them: none to solve, none to save
-    rpg_json = ('<script type="application/json" class="ui-rpg-data">' + script_json(rpg, separators=(",", ":")) + '</script>') if rpg else ""
-    rescue_json = ('<script type="application/json" class="ui-rescue-data">' + script_json(rescue, separators=(",", ":")) + '</script>') if rescue else ""
-    detective_json = ('<script type="application/json" class="ui-detective-data">' + script_json(detective, separators=(",", ":")) + '</script>') if detective else ""
+    games_json = "".join(f'<script type="application/json" class="ui-{key}-data">{script_json(game, separators=(",", ":"))}</script>'
+                         for key, game in [*([("rpg", rpg)] if rpg else []), *fields])
     head = (f'<section class="ui-world ui-world-map" id="{wid}-map" data-ui-world="map" data-zoom-max="{world["zoom_max"]}" data-names="{world["names"]}"'
-            f'{move_attr}{rpg_attr}{rescue_attr}{detective_attr}{education_attr}{scale}'
-            f'{" data-grid" if any(f.get("tile") for f in floors) else ""}{" data-shell" if shell else ""} aria-label="{escape(world["title"], quote=True)}">')
+            f'{move_attr}{rpg_attr}{field_attrs}{education_attr}{scale}'
+            f'{" data-grid" if any(f.get("tile") for f in floors) else ""} data-shell aria-label="{escape(world["title"], quote=True)}">')
     view = f'<div class="ui-world-view" tabindex="0"><div class="ui-world-cam" style="--fx:0;--fy:0;--z:1">{"".join(stage for stage, _ in built)}</div></div>'
-    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []), shell)}{rpg_json}{rescue_json}{detective_json}{education_tail(world)}</section>'
-    if shell:
-        return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded)
-    return _classic_html(world, head=head, radios=radios, labels=labels, view=view, tail=tail)
+    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []))}{games_json}{education_tail(world)}</section>'
+    return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded, lift=lift)
 
 
-def world_html(spec: Any, *, embedded: bool = False) -> str:
+def world_html(spec: Any, *, embedded: bool = False, lift: str = "") -> str:
     """Semantic HTML for a world; every label and body is escaped. Works without JavaScript (scroll, :target, radios)."""
     world = world_validate(spec)
-    return (_shots_html(world) if world["shots"] else "") + (_map_html(world, embedded=embedded) if world["floors"] else "")
+    return (_shots_html(world) if world["shots"] else "") + (_map_html(world, embedded=embedded, lift=lift) if world["floors"] else "")
 
 
 
@@ -2968,55 +2869,36 @@ _WORLD_RPG_CSS = (
     "@media(prefers-reduced-motion:reduce){.ui-rpg-orb,.ui-rpg-meter>i{animation:none!important;transition:none!important}}"
 )
 
-_WORLD_RESCUE_CSS = (
-    ".ui-rescue-hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--ui-border);background:var(--ui-panel);font-size:.78rem;line-height:1.2}"
-    ".ui-rescue-hud[hidden]{display:none}"
-    ".ui-rescue-node{position:absolute;transform:translate(-50%,-50%);z-index:3;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:1px 5px;border-radius:999px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .12s ease,border-color .12s ease}"
-    ".ui-rescue-node:hover,.ui-rescue-node:focus-visible{border-color:var(--ui-accent);transform:translate(-50%,-50%) scale(1.12);outline:none}"
-    "[data-rescue-kind=\"npc\"]{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent)}"
-    "[data-rescue-kind=\"hydrant\"]{border-color:#3b82f6;box-shadow:0 0 0 2px color-mix(in srgb,#3b82f6 28%,transparent)}"
-    "[data-rescue-kind=\"chest\"]{border-color:#f59e0b;box-shadow:0 0 0 2px color-mix(in srgb,#f59e0b 28%,transparent)}"
-    "[data-rescue-kind=\"drop\"]{border-color:#10b981;box-shadow:0 0 0 2px color-mix(in srgb,#10b981 28%,transparent)}"
-    ".ui-rescue-node[data-rescue-collected=\"true\"],.ui-rescue-node[data-rescue-opened=\"true\"]{opacity:.52;box-shadow:none}"
-    ".ui-rescue-glyph{font-size:1.15rem;line-height:1}"
-    ".ui-rescue-label{display:none}"
-    ".ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"]{cursor:pointer;pointer-events:auto;border-radius:4px;transition:box-shadow .15s ease}"
-    ".ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"]:hover{outline:2px solid #ef4444;outline-offset:1px}"
-    ".ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"][data-fire-tier=\"3\"]{outline:2px solid #d946ef;box-shadow:0 0 10px color-mix(in srgb,#d946ef 60%,transparent);animation:ui-fire-pulse 1.4s ease-in-out infinite}"
-    "@keyframes ui-fire-pulse{0%,100%{outline-color:#d946ef}50%{outline-color:#f43f5e}}"
-    ".ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"][data-extinguished]{pointer-events:none;opacity:.88;outline:none!important;box-shadow:none!important;animation:none!important}"
-    ".ui-rescue-garden{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);max-width:320px;margin:0 auto}"
-    ".ui-rescue-cell{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;font-size:1.05rem;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:4px;line-height:1}"
-    ".ui-rescue-rewards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);font-size:.82rem}"
-    "@media(max-height:450px){.ui-rescue-hud{padding:2px 6px;gap:2px 6px;font-size:.70rem}}"
-    "@media(max-width:600px){.ui-rescue-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
-    "@media(prefers-reduced-motion:reduce){.ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"][data-fire-tier=\"3\"]{animation:none!important}}"
-)
+def _field_css(wid: str, key: str, floor: str) -> str:
+    """A city game's rules: its bar (and the shorter map) on its floor, its people and finds, its targets and its garden."""
+    kind, done, rest, ring, hover, boss, pulse = WORLD_FIELDS[key]
+    prop, here = f'.ui-floor[data-floor="{floor}"] .ui-prop[data-kind="{kind}"]', f"#{wid}-map[data-shell]:has(#{wid}-floor-{floor}:checked)"
+    edge = lambda what, colour: (f'[data-{key}-kind="{what}"]{{border-color:{colour};box-shadow:0 0 0 2px color-mix(in srgb,{colour} 28%,transparent)}}')   # noqa: E731
+    return (
+        f".ui-{key}-hud{{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--ui-border);background:var(--ui-panel);font-size:.78rem;line-height:1.2}}"
+        f".ui-{key}-hud[hidden]{{display:none}}"
+        f".ui-{key}-node{{position:absolute;transform:translate(-50%,-50%);z-index:3;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:1px 5px;border-radius:999px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .12s ease,border-color .12s ease}}"
+        f".ui-{key}-node:hover,.ui-{key}-node:focus-visible{{border-color:var(--ui-accent);transform:translate(-50%,-50%) scale(1.12);outline:none}}"
+        f'[data-{key}-kind="npc"]{{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent)}}'
+        + edge(rest, ring) + edge("chest", "#f59e0b") + edge("drop", "#10b981") +
+        f'.ui-{key}-node[data-{key}-collected="true"],.ui-{key}-node[data-{key}-opened="true"]{{opacity:.52;box-shadow:none}}'
+        f".ui-{key}-glyph{{font-size:1.15rem;line-height:1}}"
+        f".ui-{key}-label{{display:none}}"
+        f"{prop}{{cursor:pointer;pointer-events:auto;border-radius:4px;transition:box-shadow .15s ease}}"
+        f"{prop}:hover{{outline:2px solid {hover};outline-offset:1px}}"
+        f'{prop}[data-{kind}-tier="3"]{{outline:2px solid {boss};box-shadow:0 0 10px color-mix(in srgb,{boss} 60%,transparent);animation:ui-{kind}-pulse 1.4s ease-in-out infinite}}'
+        f"@keyframes ui-{kind}-pulse{{0%,100%{{outline-color:{boss}}}50%{{outline-color:{pulse}}}}}"
+        f"{prop}[{done}]{{pointer-events:none;opacity:.88;outline:none!important;box-shadow:none!important;animation:none!important}}"
+        f".ui-{key}-garden{{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);max-width:320px;margin:0 auto}}"
+        f".ui-{key}-cell{{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;font-size:1.05rem;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:4px;line-height:1}}"
+        f".ui-{key}-rewards{{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);font-size:.82rem}}"
+        f"@media(max-height:450px){{.ui-{key}-hud{{padding:2px 6px;gap:2px 6px;font-size:.70rem}}}}"
+        f"@media(max-width:600px){{.ui-{key}-hud{{padding:2px 4px;gap:2px 4px;font-size:.68rem}}}}"
+        f'@media(prefers-reduced-motion:reduce){{{prop}[data-{kind}-tier="3"]{{animation:none!important}}}}'
+        f"#{wid}-map:not(:has(#{wid}-floor-{floor}:checked)) .ui-{key}-hud{{display:none!important}}"
+        f"{here}{{--ui-world-h:min(44vh,452px)}}@media(max-height:450px){{{here}{{--ui-world-h:min(36vh,160px)}}}}"
+    )
 
-_WORLD_DETECTIVE_CSS = (
-    ".ui-detective-hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 8px;border-bottom:1px solid var(--ui-border);background:var(--ui-panel);font-size:.78rem;line-height:1.2}"
-    ".ui-detective-hud[hidden]{display:none}"
-    ".ui-detective-node{position:absolute;transform:translate(-50%,-50%);z-index:3;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:1px 5px;border-radius:999px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .12s ease,border-color .12s ease}"
-    ".ui-detective-node:hover,.ui-detective-node:focus-visible{border-color:var(--ui-accent);transform:translate(-50%,-50%) scale(1.12);outline:none}"
-    "[data-detective-kind=\"npc\"]{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent)}"
-    "[data-detective-kind=\"stand\"]{border-color:#14b8a6;box-shadow:0 0 0 2px color-mix(in srgb,#14b8a6 28%,transparent)}"
-    "[data-detective-kind=\"chest\"]{border-color:#f59e0b;box-shadow:0 0 0 2px color-mix(in srgb,#f59e0b 28%,transparent)}"
-    "[data-detective-kind=\"drop\"]{border-color:#10b981;box-shadow:0 0 0 2px color-mix(in srgb,#10b981 28%,transparent)}"
-    ".ui-detective-node[data-detective-collected=\"true\"],.ui-detective-node[data-detective-opened=\"true\"]{opacity:.52;box-shadow:none}"
-    ".ui-detective-glyph{font-size:1.15rem;line-height:1}"
-    ".ui-detective-label{display:none}"
-    ".ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"]{cursor:pointer;pointer-events:auto;border-radius:4px;transition:box-shadow .15s ease}"
-    ".ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"]:hover{outline:2px solid #6366f1;outline-offset:1px}"
-    ".ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"][data-shadow-tier=\"3\"]{outline:2px solid #e11d48;box-shadow:0 0 10px color-mix(in srgb,#e11d48 60%,transparent);animation:ui-shadow-pulse 1.4s ease-in-out infinite}"
-    "@keyframes ui-shadow-pulse{0%,100%{outline-color:#e11d48}50%{outline-color:#fb7185}}"
-    ".ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"][data-cleared]{pointer-events:none;opacity:.88;outline:none!important;box-shadow:none!important;animation:none!important}"
-    ".ui-detective-garden{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);max-width:320px;margin:0 auto}"
-    ".ui-detective-cell{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;font-size:1.05rem;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:4px;line-height:1}"
-    ".ui-detective-rewards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);font-size:.82rem}"
-    "@media(max-height:450px){.ui-detective-hud{padding:2px 6px;gap:2px 6px;font-size:.70rem}}"
-    "@media(max-width:600px){.ui-detective-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
-    "@media(prefers-reduced-motion:reduce){.ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"][data-shadow-tier=\"3\"]{animation:none!important}}"
-)
 
 def world_base_css() -> str:
     """Fixed world rules, shared by the Portfolio web build."""
@@ -3032,20 +2914,10 @@ def world_css(spec: Any, *, base: bool = True) -> str:
     wid, rules = world["id"], [world_base_css()] if base else []
     if world.get("education"):
         rules.append(EDUCATION_CSS)
-    if world.get("rpg") or world.get("rescue") or world.get("detective"):
+    fields = [key for key in WORLD_FIELDS if world.get(key)]
+    if world.get("rpg") or fields:
         rules.append(_WORLD_RPG_CSS)
-    if world.get("rescue"):
-        rules.append(_WORLD_RESCUE_CSS)
-        rfloor = world["rescue"]["floor"]
-        rules.append(f'#{wid}-map:not(:has(#{wid}-floor-{rfloor}:checked)) .ui-rescue-hud{{display:none!important}}')
-        rules.append(f'#{wid}-map[data-shell]:has(#{wid}-floor-{rfloor}:checked){{--ui-world-h:min(44vh,452px)}}')
-        rules.append(f'@media(max-height:450px){{#{wid}-map[data-shell]:has(#{wid}-floor-{rfloor}:checked){{--ui-world-h:min(36vh,160px)}}}}')
-    if world.get("detective"):
-        rules.append(_WORLD_DETECTIVE_CSS)
-        dfloor = world["detective"]["floor"]
-        rules.append(f'#{wid}-map:not(:has(#{wid}-floor-{dfloor}:checked)) .ui-detective-hud{{display:none!important}}')
-        rules.append(f'#{wid}-map[data-shell]:has(#{wid}-floor-{dfloor}:checked){{--ui-world-h:min(44vh,452px)}}')
-        rules.append(f'@media(max-height:450px){{#{wid}-map[data-shell]:has(#{wid}-floor-{dfloor}:checked){{--ui-world-h:min(36vh,160px)}}}}')
+    rules += [_field_css(wid, key, world[key]["floor"]) for key in fields]
     for f in world["floors"]:
         radio = f"#{wid}-floor-{f['id']}"
         rules.append(f'.ui-world:has({radio}:checked) .ui-floor[data-floor="{f["id"]}"]{{display:block}}')
@@ -3057,11 +2929,10 @@ def world_css(spec: Any, *, base: bool = True) -> str:
             picture = f'url("data:image/svg+xml,{quote(GLYPH_TILE_SVG.format(glyph=glyph))}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
         rules.append(f".ui-prop[data-kind={kind}]{{border:0;border-radius:0;background:{picture}{colour or 'transparent'}}}")
     categories = _world_categories(world["floors"])
-    if _world_shell(world):
-        for f in world["floors"]:
-            rules.append(f'.ui-world:has(#{wid}-floor-{f["id"]}:checked) .ui-world-spots[data-floor="{f["id"]}"]{{display:block}}')
-        for c in categories:
-            rules.append(f'.ui-world:has(#{wid}-cat-value-{c}:checked) .ui-world-spots li:not([data-category="{c}"]){{display:none}}')
+    for f in world["floors"]:
+        rules.append(f'.ui-world:has(#{wid}-floor-{f["id"]}:checked) .ui-world-spots[data-floor="{f["id"]}"]{{display:block}}')
+    for c in categories:
+        rules.append(f'.ui-world:has(#{wid}-cat-value-{c}:checked) .ui-world-spots li:not([data-category="{c}"]){{display:none}}')
     for f in world["floors"]:
         for a in f["actors"]:
             path = villager_path(a["seed"] if a["seed"] is not None else zlib.crc32(f"{wid}:{a['id']}".encode()),
@@ -3250,7 +3121,7 @@ const save=patch=>{if(unified&&Array.isArray(patch.fav)){
 let lang='ja';const sel=el.querySelector('[data-lang]'),
  say=root=>sayIn(root,lang),
  around=n=>!n.closest('[data-ui-world]')?.querySelector('[data-lang]'),   // the page around the scenes (the switcher, the way back, the site's foot) and a scene without a 🌐 of its own
- setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;if(sel)sel.value=to;say(el);sayIn(document.body,to,around);sayAround(to,around);spreadNames()};
+ setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;say(el);if(sel){sel.value=to;sayIn(document.body,to,around);sayAround(to,around)}spreadNames()};   // without a 🌐 of its own (embedded) the page's calls el.world.setLang and says the rest
 sel?.addEventListener('change',()=>{setLang(sel.value);save({lang})});
 // 🎒 items collected from spots (kept in localStorage beside fav, lang, names, alpha).
 const spotRows=()=>[...el.querySelectorAll('.ui-world-spots a')],bagList=el.querySelector('.ui-world-bag'),bag=new Set(),takeBtns=()=>[...el.querySelectorAll('.ui-sheet-item .ui-world-take')],
@@ -3274,7 +3145,7 @@ if(bagList){for(const b of takeBtns())b.hidden=false;
 const kept=load();
 bindFavs(el,say,kept,save);
 if(bagList){for(const b of takeBtns())if(Array.isArray(kept.bag)&&kept.bag.includes(b.dataset.itemId))bag.add(b.dataset.itemId);if(bag.size)showBag()}
-if(typeof kept.lang==='string'&&kept.lang!=='ja')setLang(kept.lang);
+if(sel&&typeof kept.lang==='string'&&kept.lang!=='ja')setLang(kept.lang);
 // 🏷️ the name layer (names / dots / off) switches without a reload and is kept with the language.
 const namesPick=el.querySelector('[data-names-pick]'),setNames=to=>{if(!['names','dots','off'].includes(to))return;el.dataset.names=to;if(namesPick)namesPick.value=to;spreadNames()};
 if(typeof kept.names==='string')setNames(kept.names);
@@ -3344,7 +3215,7 @@ if(typeof ResizeObserver!=="undefined")new ResizeObserver(apply).observe(view);
 const fromHash=()=>{const hash=location.hash.slice(1),a=hash&&el.querySelector(`.ui-spot[href="#${CSS.escape(hash)}"],.ui-actor[href="#${CSS.escape(hash)}"]`);if(a){open(hash);if(a.dataset.x!==undefined)focusSpot(a)}else open(null)};
 addEventListener("hashchange",fromHash);home();fromHash();
 // Behaviors consume the same controller instead of copying the camera, movement or inventory.
-el.world={floor,where:()=>walk.where?.(),load,save,close,
+el.world={floor,where:()=>walk.where?.(),load,save,close,setLang,
  open(id){shut();open(id);const mark=[...el.querySelectorAll('.ui-spot,.ui-actor')].find(a=>a.getAttribute('href')==='#'+id);if(mark?.dataset.x!==undefined)focusSpot(mark);history.replaceState(null,'','#'+id);if(unified)unified.dispatchEvent(new Event('world-location'));},
  bag:{has:id=>bag.has(id),take:takeItem}};
 return el}
@@ -3352,16 +3223,6 @@ export function bindWorlds(root=document){return[...root.querySelectorAll("[data
 globalThis.webUiWorld={fitZoom,clampFocus,travelSeconds,minutesUntil,boardClock,boardSeconds,bindBoard,gaugeState,gaugeCells,clockLabel,utcOffsetLabel,zoneOffset,cleanMessage,motionWalk,motionSample,motionRoute,routeSample,gridPath,gridRoute,direction,cleanAvatar,bindWorlds};
 bindWorlds();
 """
-
-EXPLORATION_SCROLL = {
-    "id": "meadow-drop-scroll",
-    "label": "探索の巻物",
-    "reusable": True,
-    "field": {"context": "移動中", "target": "未取得のどうぐ", "radius_tiles": 6, "duration_seconds": 3},
-    "battle": {"context": "戦闘中", "target": "やくそう", "item_id": "meadow-drop-herb",
-               "chance_percent": 30, "quantity": 1, "uses_turn": True},
-}
-
 
 def exploration_scroll_text() -> dict[str, str]:
     field, battle = EXPLORATION_SCROLL["field"], EXPLORATION_SCROLL["battle"]
@@ -3376,6 +3237,7 @@ def exploration_scroll_text() -> dict[str, str]:
 
 # 🎲 The RPG's dice, DOM builder and level ladder are WORLD_RADAR_JS's (world_game_modules puts it first); its numbers are the Python ones.
 WORLD_RPG_JS = ("export const RPG_LEVEL_THRESHOLDS=" + json.dumps(RPG_LEVEL_THRESHOLDS) + ";\n"
+                + "export const FAN_FAME_RANKS=" + json.dumps(FAN_FAME_RANKS, ensure_ascii=False) + ";\n"
                 + "const DEFAULT_ORBS=" + json.dumps({"attack": COUNTER_ATTACK_ORBS, "heal": COUNTER_HEAL_ORBS, "max": COUNTER_MAX_ORBS}, ensure_ascii=False) + ";\n" + r"""
 export function rpgOrbEffect(amount,heal=false,orbs=DEFAULT_ORBS){
  const amt=Math.max(0,Math.floor(Number(amount)||0));
@@ -3401,13 +3263,6 @@ export function rpgDragonStage(bond,bondMax=30){
  if(b<bm)return{stage:2,label:"若竜",emoji:"🐲",desc:"力強い翼が育ち、魔力が高まっている。"};
  return{stage:3,label:"契約・相棒竜",emoji:"🐉",desc:"真の力を覚醒させ、秘宝の加護を授けてくれた！"};
 }
-export const FAN_FAME_RANKS=[
- [0,"見習いファン","🥉","ドラ魂を胸に宿したばかりの見習い。まずは街の空気に親しもう。"],
- [20,"熱心な応援団員","🥈","応援歌もバッチリ！街やファンの仲間からも頼られる存在。"],
- [45,"聖地ナゴヤの名物ファン","🥇","ドームや大須でも顔が知られ始めた、情熱あふれる名物サポーター。"],
- [70,"全国に轟くファンの鑑","💎","全国の野球ファン・街の人々から敬愛される模範的サポーター！"],
- [95,"世界一のファンの鑑","👑","国境を越え全ドラゴンズファン・生命の頂点に立つ至高のファンの鑑！"]
-];
 export function rpgFanFameRank(fame){
  const f=Math.max(0,Math.floor(Number(fame)||0));
  let cur=FAN_FAME_RANKS[0];
@@ -3417,16 +3272,10 @@ export function rpgFanFameRank(fame){
  return{fame:f,rank:cur[1],emoji:cur[2],desc:cur[3],threshold:cur[0],next_threshold:nextThresh};
 }
 export function bindWorldRpg(el){
- if(el.hasAttribute("data-rpg-bound"))return el;
- const dataEl=el.querySelector(".ui-rpg-data");if(!dataEl)return el;
- let rpg=null;try{rpg=JSON.parse(dataEl.textContent)}catch{return el}
- el.setAttribute("data-rpg-bound","");
+ const rpg=worldGame(el,"rpg");if(!rpg)return el;
  const wid=el.id.replace(/-map$/,""),hud=el.querySelector(".ui-rpg-hud");
  const active=()=>!rpg.floors||rpg.floors.includes(el.querySelector("input[name$='-floor']:checked")?.value);
- const overlay=worldEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
- el.append(overlay,toast);
- let toastTimer=0;
- const showToast=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true},3200)};
+ const cards=worldCards(el),{overlay,say:showToast,close:closeModal}=cards;
  const state={
   stamina:48,schoolSolved:new Set(),exp:0,hp:rpg.hero.hp,mp:rpg.hero.mp,gold:rpg.hero.gold,seed:rpg.seed>>>0||20261126,
   talked:new Set(),looted:new Set(),defeated:new Set(),quizSolved:new Set(),quizIdx:0,
@@ -3522,7 +3371,7 @@ export function bindWorldRpg(el){
  for(const it of rpg.shop)stock.set("shop:"+it.id,{...it,atk:0});
  const flags=Object.entries(groups).flatMap(([group,ids])=>[...new Set(ids)].sort().map(id=>[group,id,group+":"+id]));
  // Slot 1 is the most recent exchange.
- const topics=["","昼ヶ丘","サツマイモ","ドラゴン","木の看板","リバースロンドン","癒しの水","火","パリ","MP","設定","復活の呪文","竜の巻物","探索の巻物","敵","未取得のどうぐ","やくそう"];
+ const topics=["",...(typeof worldKnowledge==="undefined"?[]:Object.keys(worldKnowledge.terms))];
  const memoryKeys=["topic1","topic2","topic3"];
  const remember=name=>{   // 🧙 kept at once: what the talk remembers travels in ⚙️ 📜 like the rest
   state.topic3=state.topic2;state.topic2=state.topic1;state.topic1=Math.max(0,topics.indexOf(name));keepAdventure();
@@ -3951,45 +3800,10 @@ export function bindWorldRpg(el){
   };
   return worldEl("details",{},worldEl("summary",{textContent:"もっと話す"}),worldEl("small",{textContent:"質問を送ると、初回のみ約 560 MB のモデルを読み込みます。"}),form);
  }
- const closeModal=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
- const showCard=(card)=>{overlay.replaceChildren(card);overlay.hidden=false;const focusable=card.querySelector("[data-primary],button");focusable?.focus({preventScroll:true})};
- const renderOrbs=effect=>{
-  const wrap=worldEl("div",{className:"ui-rpg-orbs"});
-  if(!effect||effect.idle){wrap.append(worldEl("span",{textContent:"✨ オーブ待機中…"}));return wrap}
-  for(const orb of effect.orbs)wrap.append(worldEl("span",{className:"ui-rpg-orb",textContent:orb}));
-  wrap.append(worldEl("span",{textContent:` ${effect.label}`}));
-  return wrap;
- };
- const openQuizView=(npc,spotId)=>{
-  const qz=rpg.quizzes[state.quizIdx%rpg.quizzes.length];
-  state.quizIdx=(state.quizIdx+1)%rpg.quizzes.length;
-  const resultBox=worldEl("div",{className:"ui-rpg-subpanel",hidden:true});
-  const choiceBtns=[];
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"ポートフォリオ・クイズ"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}のポートフォリオクイズ`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   qz.repo?worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${qz.repo}`}):null,
-   worldEl("p",{className:"ui-rpg-text",textContent:qz.prompt}),
-   worldEl("div",{className:"ui-rpg-actions"},...qz.choices.map((c,idx)=>{
-    const btn=worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${idx+1}. ${c}`,onclick:()=>{
-     for(const b of choiceBtns)b.disabled=true;
-     const ok=idx===qz.correct;
-     resultBox.hidden=false;
-     const qKey=qz.prompt;let rewardNote="";
-     if(ok&&!state.quizSolved.has(qKey)){state.quizSolved.add(qKey);gainExp(20);state.gold+=25;rewardNote=" (+20 EXP / +25G)";checkQuests()}
-     resultBox.replaceChildren(
-      worldEl("p",{className:"ui-rpg-text",textContent:(ok?"⭕ せいかい！":"❌ おしい！")+rewardNote}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:qz.explanation}),
-      worldEl("div",{className:"ui-rpg-actions"},
-       worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"つぎの問題 ▶",onclick:()=>openQuizView(npc,spotId)}),
-       worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
-    }});
-    choiceBtns.push(btn);return btn;
-   })),
-   resultBox);
-  showCard(card);
- };
+ const renderOrbs=effect=>worldOrbs(effect,"✨ オーブ待機中…");
+ const openQuizView=(npc,spotId)=>worldQuiz(cards,rpg.quizzes,state,state.quizSolved,{title:`${npc.emoji} ${npc.speaker}のポートフォリオクイズ`,label:"ポートフォリオ・クイズ",
+  right:"⭕ せいかい！",wrong:"❌ おしい！",reward:()=>{gainExp(20);state.gold+=25;checkQuests();return" (+20 EXP / +25G)"},
+  again:()=>openQuizView(npc,spotId),back:()=>openNpcDialog(spotId)});
  const openShopView=(npc,spotId)=>{
   const list=worldEl("div",{className:"ui-rpg-list"});
   const goldTag=worldEl("p",{className:"ui-rpg-subnote",textContent:`所持金: 🪙 ${state.gold}G`});
@@ -4014,13 +3828,8 @@ export function bindWorldRpg(el){
     }})))));
   };
   rebuildShop();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${npc.speaker}のお店`},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`🛒 ${npc.speaker}の道具屋`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   goldTag,list,
-   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(spotId)})));
-  showCard(card);
+  cards.show(`🛒 ${npc.speaker}の道具屋`,`${npc.speaker}のお店`,[goldTag,list,
+   worldEl("div",{className:"ui-rpg-actions"},worldBtn("会話にもどる",()=>openNpcDialog(spotId),PRIMARY))]);
  };
  const openNpcDialog=(spotId,pageIdx=-1)=>{
   const npc=rpg.npcs[spotId];if(!npc)return;
@@ -4075,27 +3884,18 @@ export function bindWorldRpg(el){
    }
    actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",...(idx===pages.length-1?{"data-primary":""}:{}),textContent:"とじる",onclick:closeModal}));
   };
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":npc.speaker},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${npc.emoji} ${npc.speaker}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   textEl,orbsWrap,actionsEl,
+  renderPage();cards.show(`${npc.emoji} ${npc.speaker}`,npc.speaker,[textEl,orbsWrap,actionsEl,
    npc.topic?worldEl("button",{type:"button",className:"ui-button",textContent:npc.topic.question,onclick:()=>{idx=pages.length-1;renderPage();if(typeof worldKnowledge!=="undefined")remember(queryTopics(npc.topic.question)[0])}}):null,
-   talkMore(npc.speaker,()=>[npc.greeting,...npc.lines].join(" ")));
-  renderPage();showCard(card);
+   talkMore(npc.speaker,()=>[npc.greeting,...npc.lines].join(" "))]);
  };
  const openLootDialog=spotId=>{
   const entry=rpg.loot[spotId];if(!entry)return;
   const meta=spotMeta(spotId);
   if(entry.requires_enemy&&!state.defeated.has(entry.requires_enemy)){
    const guard=rpg.enemies[entry.requires_enemy];
-   const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"封印された宝箱"},
-    worldEl("div",{className:"ui-rpg-card-head"},worldEl("h3",{className:"ui-rpg-card-title",textContent:`🔒 ${meta.label}`}),worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-    worldEl("p",{className:"ui-rpg-text",textContent:`強力な気配が宝箱を守っている！ まずは ${guard?guard.emoji+" "+guard.name:"番人"} をたおそう。`}),
-    worldEl("div",{className:"ui-rpg-actions"},
-     worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"⚔️ いどむ",onclick:()=>startBattle(entry.requires_enemy)}),
-     worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"とじる",onclick:closeModal})));
-   showCard(card);return;
+   cards.show(`🔒 ${meta.label}`,"封印された宝箱",[worldP(`強力な気配が宝箱を守っている！ まずは ${guard?guard.emoji+" "+guard.name:"番人"} をたおそう。`,"ui-rpg-text"),
+    worldEl("div",{className:"ui-rpg-actions"},worldBtn("⚔️ いどむ",()=>startBattle(entry.requires_enemy),PRIMARY),worldBtn("とじる",closeModal))]);
+   return;
   }
   const already=state.looted.has(spotId),res=already?null:addLoot(spotId);
   const bonuses=[];
@@ -4105,14 +3905,10 @@ export function bindWorldRpg(el){
   if(entry.mp)bonuses.push(`💧 MP +${entry.mp}`);
   if(entry.gold)bonuses.push(`🪙 +${entry.gold}G`);
   if(entry.exp)bonuses.push(`✨ +${entry.exp}EXP`);
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":meta.label},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${meta.emoji} ${meta.itemLabel}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+  cards.show(`${meta.emoji} ${meta.itemLabel}`,meta.label,[
    worldEl("p",{className:"ui-rpg-text",textContent:already?`${meta.label} はすでに入手済みだ！（🎒 バッグで確認できる）`:(entry.kind==="chest"?`宝箱をあけた！ ${meta.emoji} ${meta.itemLabel} を手に入れた！`:`${meta.emoji} ${meta.itemLabel} をひろった！ 🎒 バッグにしまった。`)}),
    bonuses.length?worldEl("p",{className:"ui-rpg-subnote",textContent:(entry.consumable?"どうぐ効果: ":"装備ボーナス: ")+bonuses.join(" / ")+(res?.lvUp?` 🎉 Lv.${res.lvUp}に上がった！`:"")}):null,
-   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"やったね！",onclick:closeModal})));
-  showCard(card);
+   worldEl("div",{className:"ui-rpg-actions"},worldBtn("やったね！",closeModal,PRIMARY))]);
  };
  const openDragonDialog=spotId=>{
   const d=rpg.dragons?.[spotId];if(!d)return;
@@ -4169,18 +3965,14 @@ export function bindWorldRpg(el){
    }}));
    careActions.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"またね！",onclick:closeModal}));
   };
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":d.name},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${d.emoji} 守護龍 ${d.name}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
+  syncDragon();cards.show(`${d.emoji} 守護龍 ${d.name}`,d.name,[
    repoLine,loreLine,
    worldEl("div",{className:"ui-rpg-row"},
     worldEl("div",{className:"ui-rpg-row-top"},stageBadge,meterText),
     worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-bond"},meterFill),
     stageDesc),
    worldEl("p",{className:"ui-rpg-subnote",textContent:"🐉 お世話アクション:"}),
-   careActions);
-  syncDragon();showCard(card);
+   careActions]);
  };
  const gainDragonBond=(sid,gain)=>{
   const dragon=dragons[sid];
@@ -4315,109 +4107,85 @@ export function bindWorldRpg(el){
    foe.hp=Math.max(0,foe.hp-damage.damage);orbState=damage.effect;
    logLines.push(`🐉 ドラゴンの加勢！ ${damage.damage} ダメージ！`);subMode="";rebuildSub();enemyTurn(false);
   }}));
-  const card=worldEl("div",{className:"ui-rpg-card ui-rpg-battle",role:"dialog","aria-modal":"true","aria-label":`${foe.name}との戦闘`},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`⚔️ バトル ${foe.boss?"【BOSS】":""}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"にげてとじる",textContent:"✖️",onclick:closeModal})),
+  syncBattle();cards.show(`⚔️ バトル ${foe.boss?"【BOSS】":""}`,`${foe.name}との戦闘`,[
    worldEl("div",{className:"ui-rpg-foe-box"},
     worldEl("div",{className:"ui-rpg-foe-sprite",textContent:foe.emoji}),
     worldEl("div",{className:"ui-rpg-foe-info"},
      worldEl("div",{className:"ui-rpg-foe-meta"},worldEl("strong",{textContent:`${foe.name} Lv.${foe.level}`}),foe.weakness?worldEl("span",{className:"ui-rpg-subnote",textContent:`弱点:${foe.weakness}`}):null),
      worldEl("div",{className:"ui-rpg-foe-meta"},worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-foe"},foeHpFill),foeHpText),
      intentBadge)),
-   orbBox,logBox,subPanel,cmdBox);
-  syncBattle();showCard(card);
+   orbBox,logBox,subPanel,cmdBox],{name:" ui-rpg-battle",leave:"にげてとじる"});
  };
  const openJournal=(activeTab="quests")=>{
-  const tabs=[["quests","📋 クエスト"]];
-  if(rpg.dragons)tabs.push(["dragons","🐉 竜の手帳"]);
-  if(rpg.fame)tabs.push(["fame","📣 ファンの鑑"]);
-  tabs.push(["badges","🏅 実績"],["status","🧙 ステータス"],["bestiary","👾 図鑑"]);
-  const body=worldEl("div"),tabBtns=[];
-  const drawBody=()=>{
-   if(activeTab==="quests"){
-    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
-     const done=state.completedQuests.has(q.id),p=done?q.count:Math.min(q.count,questProgress(q));
-     return worldEl("li",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${done?"✅":"◻️"} ${q.title}`}),worldEl("span",{textContent:`${p}/${q.count}`})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`${q.desc} ｜ 報酬: +${q.reward_exp}EXP / +${q.reward_gold}G`}));
-    })));
-   }else if(activeTab==="dragons"&&rpg.dragons){
-    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.dragons).map(([sid,d])=>{
-     const seen=state.discoveredDragons.has(sid),bond=state.dragonBond.get(sid)||0;
-     const stg=rpgDragonStage(bond,d.bond_max);
-     return worldEl("li",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},
-       worldEl("strong",{textContent:seen?`${stg.emoji} ${d.name}（${d.title}）`:"🥚 ？？？（未知の龍）"}),
-       worldEl("span",{textContent:seen?`絆 ${bond}/${d.bond_max}`:"未発見"})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
-      seen?worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🐉 お世話・話す",onclick:()=>{closeModal();openDragonDialog(sid)}})):null);
-    })));
-   }else if(activeTab==="fame"&&rpg.fame){
-    const r=rpgFanFameRank(state.fanFame);
-    const deedsList=rpg.deeds||[];
-    const isMax=state.fanFame>=95;
-    body.replaceChildren(
-     worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},
-       worldEl("strong",{textContent:`${r.emoji} 称号: ${r.rank}`}),
-       worldEl("span",{textContent:`知名度: ${state.fanFame}pt`})),
-      worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-fame"},worldEl("i",{style:`width:${Math.min(100,Math.round(100*state.fanFame/95))}%`})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:r.desc}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:isMax?"👑 最高峰のファンの鑑に到達！ 全国のファンと竜の誇りです。":`次ランクまで: あと ${Math.max(0,r.next_threshold-state.fanFame)}pt`})),
-     worldEl("div",{className:"ui-rpg-row"},
-      worldEl("strong",{textContent:"🤝 聖地のお手伝い・評判一覧"}),
-      worldEl("ul",{className:"ui-rpg-list"},...deedsList.map(d=>{
-       const done=state.helpedDeeds.has(d.id);
-       return worldEl("li",{className:"ui-rpg-row"},
-        worldEl("div",{className:"ui-rpg-row-top"},
-         worldEl("span",{textContent:`${done?"✅":"◻️"} ${d.title}${d.cost?` (🪙 ${d.cost}G)`:""}`}),
-         worldEl("span",{textContent:`+${d.fame}pt`})),
-        worldEl("p",{className:"ui-rpg-subnote",textContent:`${d.desc} ｜ ${d.reward_label||""}`}));
-      }))));
-   }else if(activeTab==="badges"){
-    body.replaceChildren(worldEl("div",{className:"ui-rpg-badges"},...rpg.badges.map(b=>{
-     const on=state.badges.has(b.id);
-     return worldEl("div",{className:"ui-rpg-badge","data-unlocked":String(on)},
-      worldEl("strong",{textContent:`${on?b.emoji:"❔"} ${b.label}`}),
-      worldEl("span",{className:"ui-rpg-subnote",textContent:b.desc}));
-    })));
-   }else if(activeTab==="status"){
-    const st=stats(),eqList=equipIds().map(id=>{const m=spotMeta(id);return `${m.emoji} ${m.itemLabel}`});
-    const synList=activeSynergies().map(({sid,entry})=>`${entry.emoji} ${entry.label}: ATK+${entry.atk||0} DEF+${entry.def||0} HP+${entry.hp||0} MP+${entry.mp||0}`);
-    const bagItems=[...state.consumables.values()];
-    body.replaceChildren(
-     worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`Lv.${st.lv.level} 冒険者`}),worldEl("span",{textContent:`🪙 ${state.gold}G`})),
-      worldEl("p",{className:"ui-rpg-text",textContent:`❤️ HP ${state.hp}/${st.maxHp}  💧 MP ${state.mp}/${st.maxMp}  ⚔️ ATK ${st.atk}  🛡️ DEF ${st.def}`}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`✨ 累計EXP ${state.exp} (次Lvまで ${Math.max(0,st.lv.next_exp-state.exp)})`}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`🛡️ そうび品: ${eqList.length?eqList.join("・"):"なし（宝箱を探そう！）"}`}),
-      synList.length?worldEl("p",{className:"ui-rpg-subnote",textContent:`🔗 異界共鳴: ${synList.join(" ｜ ")}`}):null),
-     worldEl("div",{className:"ui-rpg-row"},
-      worldEl("strong",{textContent:"🎒 つかえるどうぐ"}),
-      bagItems.length?worldEl("div",{className:"ui-rpg-actions"},...bagItems.map(it=>worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{const result=useConsumable(it.key);if(result?.scan)closeModal();else drawBody();if(result)showToast(result.text)}}))):worldEl("p",{className:"ui-rpg-subnote",textContent:"まだ消費アイテムがないよ"})));
-   }else{
-    body.replaceChildren(worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.enemies).map(([id,f])=>{
-     const seen=state.defeated.has(id);
-     return worldEl("li",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${f.emoji} ${f.name} Lv.${f.level}`}),worldEl("span",{textContent:seen?"✓ 討伐済み":"未討伐"})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`HP ${f.hp} / ATK ${f.atk} / DEF ${f.def} / +${f.exp}EXP +${f.gold}G`+(f.weakness?` / 弱点:${f.weakness}`:"")}),
-      worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"⚔️ 戦ってみる",onclick:()=>startBattle(id)})));
-    })));
-   }
+  const quests=()=>[worldEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
+   const done=state.completedQuests.has(q.id),p=done?q.count:Math.min(q.count,questProgress(q));
+   return worldEl("li",{className:"ui-rpg-row"},
+    worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${done?"✅":"◻️"} ${q.title}`}),worldEl("span",{textContent:`${p}/${q.count}`})),
+    worldEl("p",{className:"ui-rpg-subnote",textContent:`${q.desc} ｜ 報酬: +${q.reward_exp}EXP / +${q.reward_gold}G`}));
+  }))];
+  const dragonRows=()=>[worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.dragons).map(([sid,d])=>{
+   const seen=state.discoveredDragons.has(sid),bond=state.dragonBond.get(sid)||0;
+   const stg=rpgDragonStage(bond,d.bond_max);
+   return worldEl("li",{className:"ui-rpg-row"},
+    worldEl("div",{className:"ui-rpg-row-top"},
+     worldEl("strong",{textContent:seen?`${stg.emoji} ${d.name}（${d.title}）`:"🥚 ？？？（未知の龍）"}),
+     worldEl("span",{textContent:seen?`絆 ${bond}/${d.bond_max}`:"未発見"})),
+    worldEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
+    seen?worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🐉 お世話・話す",onclick:()=>{closeModal();openDragonDialog(sid)}})):null);
+  }))];
+  const fame=()=>{
+   const r=rpgFanFameRank(state.fanFame);
+   const deedsList=rpg.deeds||[];
+   const isMax=state.fanFame>=95;
+   return[
+    worldEl("div",{className:"ui-rpg-row"},
+     worldEl("div",{className:"ui-rpg-row-top"},
+      worldEl("strong",{textContent:`${r.emoji} 称号: ${r.rank}`}),
+      worldEl("span",{textContent:`知名度: ${state.fanFame}pt`})),
+     worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-fame"},worldEl("i",{style:`width:${Math.min(100,Math.round(100*state.fanFame/95))}%`})),
+     worldEl("p",{className:"ui-rpg-subnote",textContent:r.desc}),
+     worldEl("p",{className:"ui-rpg-subnote",textContent:isMax?"👑 最高峰のファンの鑑に到達！ 全国のファンと竜の誇りです。":`次ランクまで: あと ${Math.max(0,r.next_threshold-state.fanFame)}pt`})),
+    worldEl("div",{className:"ui-rpg-row"},
+     worldEl("strong",{textContent:"🤝 聖地のお手伝い・評判一覧"}),
+     worldEl("ul",{className:"ui-rpg-list"},...deedsList.map(d=>{
+      const done=state.helpedDeeds.has(d.id);
+      return worldEl("li",{className:"ui-rpg-row"},
+       worldEl("div",{className:"ui-rpg-row-top"},
+        worldEl("span",{textContent:`${done?"✅":"◻️"} ${d.title}${d.cost?` (🪙 ${d.cost}G)`:""}`}),
+        worldEl("span",{textContent:`+${d.fame}pt`})),
+       worldEl("p",{className:"ui-rpg-subnote",textContent:`${d.desc} ｜ ${d.reward_label||""}`}));
+     })))];
   };
-  const card=worldEl("div",{className:"ui-rpg-card ui-rpg-journal-card",role:"dialog","aria-modal":"true","aria-label":"冒険手帳"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:"📜 冒険手帳（クエスト・実績・図鑑）"}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   worldEl("div",{className:"ui-rpg-tabs"},...tabs.map(([k,lbl])=>{
-    const b=worldEl("button",{type:"button",className:"ui-rpg-btn","aria-selected":String(k===activeTab),textContent:lbl,onclick:()=>{
-     activeTab=k;for(const[tk,tb]of tabBtns)tb.setAttribute("aria-selected",String(tk===k));drawBody();
-    }});
-    tabBtns.push([k,b]);return b;
-   })),
-   body);
-  drawBody();showCard(card);
+  const badges=()=>[worldEl("div",{className:"ui-rpg-badges"},...rpg.badges.map(b=>{
+   const on=state.badges.has(b.id);
+   return worldEl("div",{className:"ui-rpg-badge","data-unlocked":String(on)},
+    worldEl("strong",{textContent:`${on?b.emoji:"❔"} ${b.label}`}),
+    worldEl("span",{className:"ui-rpg-subnote",textContent:b.desc}));
+  }))];
+  const status=again=>{
+   const st=stats(),eqList=equipIds().map(id=>{const m=spotMeta(id);return `${m.emoji} ${m.itemLabel}`});
+   const synList=activeSynergies().map(({sid,entry})=>`${entry.emoji} ${entry.label}: ATK+${entry.atk||0} DEF+${entry.def||0} HP+${entry.hp||0} MP+${entry.mp||0}`);
+   const bagItems=[...state.consumables.values()];
+   return[
+    worldEl("div",{className:"ui-rpg-row"},
+     worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`Lv.${st.lv.level} 冒険者`}),worldEl("span",{textContent:`🪙 ${state.gold}G`})),
+     worldEl("p",{className:"ui-rpg-text",textContent:`❤️ HP ${state.hp}/${st.maxHp}  💧 MP ${state.mp}/${st.maxMp}  ⚔️ ATK ${st.atk}  🛡️ DEF ${st.def}`}),
+     worldEl("p",{className:"ui-rpg-subnote",textContent:`✨ 累計EXP ${state.exp} (次Lvまで ${Math.max(0,st.lv.next_exp-state.exp)})`}),
+     worldEl("p",{className:"ui-rpg-subnote",textContent:`🛡️ そうび品: ${eqList.length?eqList.join("・"):"なし（宝箱を探そう！）"}`}),
+     synList.length?worldEl("p",{className:"ui-rpg-subnote",textContent:`🔗 異界共鳴: ${synList.join(" ｜ ")}`}):null),
+    worldEl("div",{className:"ui-rpg-row"},
+     worldEl("strong",{textContent:"🎒 つかえるどうぐ"}),
+     bagItems.length?worldEl("div",{className:"ui-rpg-actions"},...bagItems.map(it=>worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${it.emoji} ${it.label} ×${it.count}`,onclick:()=>{const result=useConsumable(it.key);if(result?.scan)closeModal();else again();if(result)showToast(result.text)}}))):worldEl("p",{className:"ui-rpg-subnote",textContent:"まだ消費アイテムがないよ"}))];
+  };
+  const bestiary=()=>[worldEl("ul",{className:"ui-rpg-list"},...Object.entries(rpg.enemies).map(([id,f])=>{
+   const seen=state.defeated.has(id);
+   return worldEl("li",{className:"ui-rpg-row"},
+    worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${f.emoji} ${f.name} Lv.${f.level}`}),worldEl("span",{textContent:seen?"✓ 討伐済み":"未討伐"})),
+    worldEl("p",{className:"ui-rpg-subnote",textContent:`HP ${f.hp} / ATK ${f.atk} / DEF ${f.def} / +${f.exp}EXP +${f.gold}G`+(f.weakness?` / 弱点:${f.weakness}`:"")}),
+    worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"⚔️ 戦ってみる",onclick:()=>startBattle(id)})));
+  }))];
+  cards.tabbed("📜 冒険手帳（クエスト・実績・図鑑）","冒険手帳",[["quests","📋 クエスト",quests],...(rpg.dragons?[["dragons","🐉 竜の手帳",dragonRows]]:[]),
+   ...(rpg.fame?[["fame","📣 ファンの鑑",fame]]:[]),["badges","🏅 実績",badges],["status","🧙 ステータス",status],["bestiary","👾 図鑑",bestiary]],activeTab);
  };
  const interactSpot=sid=>{
   if(!active())return;
@@ -4497,13 +4265,7 @@ export function bindWorldRpg(el){
   if(g)goTarget={floor:g.dataset.goFloor,x:Number(g.dataset.goX),y:Number(g.dataset.goY)};
  },true);
  el.addEventListener("keydown",e=>{
-  if(!active())return;
-  if(!overlay.hidden){
-   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeModal();return}
-   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))e.stopPropagation();
-   return;
-  }
-  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))goTarget=null;
+  if(active()&&WORLD_KEYS.includes(e.key.length>1?e.key:e.key.toLowerCase()))goTarget=null;
  },true);
  el.addEventListener("change",e=>{
   // A card met on one floor does not follow the hero to another (🛗, a link or the shell's route moved the floor under it).
@@ -4738,6 +4500,237 @@ function nearestWorldTarget(px,py,targets,tile=32){
  return{id:best.id,x:best.x,y:best.y,arrow:globalThis.webUiWorld.direction([px,py],[best.x,best.y],tile),
         tiles:Math.round(Math.hypot(best.x-px,best.y-py)/Math.max(1,tile))};
 }
+
+// 🔘 A game's button, and its text line.
+const PRIMARY={"data-primary":""};
+const worldBtn=(textContent,onclick,more={})=>worldEl("button",{type:"button",className:"ui-rpg-btn",textContent,onclick,...more});
+const worldP=(textContent,className="ui-rpg-subnote")=>worldEl("p",{className,textContent});
+
+// 🪟 A map's one card (a dialog over it, whichever of its games opens it) and one toast. Focus goes into the card and back to the map;
+// Escape closes it, also when the pressed button went away and the focus fell to the page. What stands outside the card stays usable (📜).
+function worldCards(el){
+ if(el.worldCards)return el.worldCards;
+ const overlay=worldEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
+ el.append(overlay,toast);let timer=0;
+ const say=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{toast.hidden=true},3200)};
+ const close=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
+ const show=(title,label,kids,{name="",leave="とじる"}={})=>{
+  const card=worldEl("div",{className:"ui-rpg-card"+name,role:"dialog","aria-modal":"true","aria-label":label},
+   worldEl("div",{className:"ui-rpg-card-head"},worldEl("h3",{className:"ui-rpg-card-title",textContent:title}),
+    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":leave,textContent:"✖️",onclick:close})),...kids);
+  overlay.replaceChildren(card);overlay.hidden=false;card.querySelector("[data-primary],button")?.focus({preventScroll:true});return card;
+ };
+ // 📖 a card of tabs [[key, words, draw(again) → nodes]]
+ const tabbed=(title,label,tabs,active)=>{
+  const body=worldEl("div"),draw=()=>body.replaceChildren(...tabs.find(([key])=>key===active)[2](draw));
+  const buttons=tabs.map(([key,words])=>worldBtn(words,()=>{active=key;tabs.forEach(([k],i)=>buttons[i].setAttribute("aria-selected",String(k===key)));draw()},{"aria-selected":String(key===active)}));
+  draw();show(title,label,[worldEl("div",{className:"ui-rpg-tabs"},...buttons),body],{name:" ui-rpg-journal-card"});
+ };
+ document.addEventListener("keydown",e=>{
+  if(overlay.hidden||!el.isConnected||el.closest("[data-world-space][hidden]")||!(el.contains(e.target)||e.target===document.body))return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}
+  else if(WORLD_KEYS.includes(e.key.length>1?e.key:e.key.toLowerCase()))e.stopPropagation();   // the hero stays where the card found them
+ },true);
+ return el.worldCards={overlay,say,close,show,tabbed};
+}
+const WORLD_KEYS=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"];
+
+// 📦 A game's data, once: null when it is already bound, missing or broken.
+function worldGame(el,key){
+ const data=el.querySelector(`.ui-${key}-data`);if(!data||el.hasAttribute(`data-${key}-bound`))return null;
+ try{const game=JSON.parse(data.textContent);el.setAttribute(`data-${key}-bound`,"");return game}catch{return null}
+}
+
+function worldOrbs(effect,idle){
+ const wrap=worldEl("div",{className:"ui-rpg-orbs"});
+ if(!effect||effect.idle){wrap.append(worldEl("span",{textContent:idle}));return wrap}
+ wrap.append(...effect.orbs.map(orb=>worldEl("span",{className:"ui-rpg-orb",textContent:orb})),worldEl("span",{textContent:` ${effect.label}`}));
+ return wrap;
+}
+
+// 🎓 The next of a game's quizzes: its answers, then right or wrong with the explanation; the first right answer to each earns reward() → its words.
+function worldQuiz(cards,quizzes,state,solved,{title,label,right,wrong,next="つぎの問題 ▶",reward,again,back}){
+ const qz=quizzes[state.quizIdx%quizzes.length];state.quizIdx=(state.quizIdx+1)%quizzes.length;
+ const result=worldEl("div",{className:"ui-rpg-subpanel",hidden:true});
+ const answers=qz.choices.map((choice,idx)=>worldBtn(`${idx+1}. ${choice}`,()=>{
+  for(const b of answers)b.disabled=true;
+  const ok=idx===qz.correct,first=ok&&!solved.has(qz.prompt);result.hidden=false;
+  if(first)solved.add(qz.prompt);
+  const earned=first?reward():"";
+  result.replaceChildren(worldP((ok?right:wrong)+earned,"ui-rpg-text"),worldP(qz.explanation),
+   worldEl("div",{className:"ui-rpg-actions"},worldBtn(next,again),worldBtn("会話にもどる",back,PRIMARY)));
+ }));
+ cards.show(title,label,[qz.repo?worldP(`📦 関連リポジトリ: ${qz.repo}`):null,worldP(qz.prompt,"ui-rpg-text"),worldEl("div",{className:"ui-rpg-actions"},...answers),result]);
+}
+
+// 🏙️ What the city games share (🚒 Paris puts out fires, 🕵️ Osaka clears shadows): targets scattered over one floor, people and finds to touch,
+// medals, supplies, quests, a notebook and the 🧭 to the nearest target. ``own`` is what differs: the target's prop kind and profile, the second
+// gauge (``vital``: water, stamina), the stats and the words. Each game keeps its battle (own.face), its 🧭 press and how a step meets a target.
+function worldField(el,key,game,own){
+ const wid=el.id.replace(/-map$/,""),hud=el.querySelector(`.ui-${key}-hud`),cards=worldCards(el),{vital,target,words}=own;
+ if(hud)hud.hidden=false;
+ const state={exp:0,hp:game.hero.hp,[vital]:own.start,medals:game.hero.medals,seed:game.seed>>>0||20261127,composure:0,
+  talked:new Set(),looted:new Set(),openedChests:new Set(),cleared:new Set(),quizzesSolved:new Set(),completedQuests:new Set(),badges:new Set(),
+  quizIdx:0,rests:0,refills:0,consumables:new Map(),equipment:new Set(),gardenActions:[]};
+ const shared=el.closest("[data-world-shell]")?.player;
+ shared?.bind(state,game.floor,()=>render());
+ const nodeOf=id=>game.nodes.find(n=>n.id===id),worn=stat=>[...state.equipment].reduce((sum,id)=>sum+(nodeOf(id)?.[stat]||0),0);
+ const stats=()=>{const rank=own.rank(state.exp);return{rank,maxHp:game.hero.hp+(shared?.growth().bonus_hp??rank.bonus_hp)+worn("hp"),...own.stats(rank,worn,shared)}};
+ const fill=()=>{const st=stats();state.hp=st.maxHp;state[vital]=st.maxVital;return st};
+ const nextRoll=()=>{state.seed=worldRandomWord(state.seed);return state.seed};
+ const floor=()=>el.querySelector(`.ui-floor[data-floor="${CSS.escape(game.floor)}"]`),tile=Number(floor()?.dataset.tile)||32;
+ const player=()=>el.querySelector("input[name$='-floor']:checked")?.value===game.floor?floor()?.querySelector(".ui-player"):null;
+ const at=pl=>[parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0,parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0];
+ const targets=new Map([...(floor()?.querySelectorAll(`.ui-prop[data-kind="${target}"]`)||[])].map((prop,index)=>{
+  const tx=Math.floor(parseFloat(prop.style.left)/tile),ty=Math.floor(parseFloat(prop.style.top)/tile);
+  const prof=own.profile(index,tx,ty,game.seed,{bossCell:game.boss_cell,startCell:game.start_cell});
+  prop.setAttribute(`data-${target}-id`,prof.id);prop.setAttribute(`data-${target}-tier`,String(prof.tier));
+  if(prof.boss)prop.setAttribute(`data-${target}-boss`,"true");
+  return[prof.id,{id:prof.id,prop,prof,tx,ty,x:tx*tile+tile/2,y:ty*tile+tile/2}];
+ }));
+ // A hidden prop is a fire the village's water put out (saved by its coordinates): it counts with this game's own.
+ const isClear=id=>state.cleared.has(id)||targets.get(id).prop.hidden,left=()=>[...targets.values()].filter(t=>!isClear(t.id)),clearCount=()=>targets.size-left().length;
+ const nearest=()=>{const pl=player();return pl?nearestWorldTarget(...at(pl),left(),tile):null};
+ const garden=()=>worldGarden(game.seed,state.gardenActions);
+ const radar=()=>{
+  const span=hud?.querySelector(`[data-${key}-radar]`);if(!span||!player())return;
+  const near=nearest();span.textContent=near?`${near.arrow} ${near.tiles}マス`:words.allClear;
+ };
+ const render=()=>{
+  const st=stats();
+  if(!shared||shared.active(state)){state.hp=clampWorld(state.hp,st.maxHp);state[vital]=clampWorld(state[vital],st.maxVital)}
+  if(!hud)return;
+  const put=(name,text)=>{hud.querySelector(`[data-${key}-${name}]`).textContent=text};
+  const gauge=(name,icon,n,max)=>{put(name,`${icon} ${n}/${max}`);hud.querySelector(`[data-${key}-${name}-bar]`).style.width=`${Math.round(100*n/Math.max(1,max))}%`};
+  put("hero",`${el.querySelector(".ui-player span")?.textContent||own.glyph} Lv.${st.rank.level} ${st.rank.title}`);
+  gauge("hp","❤️",state.hp,st.maxHp);gauge(vital,own.icon,state[vital],st.maxVital);
+  put("count",`${words.count} ${clearCount()}/${targets.size} (${Math.round(100*clearCount()/Math.max(1,targets.size))}%)`);
+  put("medals",`🪙 ${state.medals}`);put("gear",own.gear(st));put("qcount",`${state.completedQuests.size}/${game.quests.length}`);
+  radar();
+ };
+ const earn=(exp,medals)=>{
+  const before=own.rank(state.exp).level;state.exp+=exp;state.medals+=medals;
+  const rank=own.rank(state.exp);if(rank.level>before){fill();cards.say(words.rankUp(rank))}
+ };
+ const progress=({kind,target:who})=>kind==="talk"&&who?Number(state.talked.has(who)):kind===own.deed?clearCount():
+  kind==="boss_"+own.deed?left().some(t=>t.prof.boss)?0:1:
+  {talk:state.talked.size,drop:state.looted.size,chest:state.openedChests.size,refill:state.rests,replenish:state.refills,quiz:state.quizzesSolved.size}[kind]
+  ??(kind==="garden"?garden().cells.length:0);
+ const check=()=>{
+  for(const q of game.quests)if(!state.completedQuests.has(q.id)&&progress(q)>=q.count){
+   state.completedQuests.add(q.id);earn(q.reward_exp,q.reward_medals);cards.say(words.questDone(q));
+  }
+  for(const b of game.badges)if(!state.badges.has(b.id)&&b.kind&&progress(b)>=b.count){state.badges.add(b.id);cards.say(words.badge(b))}
+  render();
+ };
+ const clear=(prof,cost=0)=>{
+  if(isClear(prof.id))return;
+  state.cleared.add(prof.id);state[vital]=Math.max(0,state[vital]-cost);earn(prof.exp,prof.medals);
+  state.gardenActions.push(worldGardenStep(garden().value,prof.garden_step));
+  const{prop}=targets.get(prof.id);prop.setAttribute(own.cleared,"true");worldBloom(prop,prof.bloom);check();
+ };
+ const bag=(itemId,on)=>{const take=el.querySelector(`.ui-world-take[data-item-id="${CSS.escape(itemId)}"]`);if(take&&(take.getAttribute("aria-pressed")==="true")!==on)take.click()};
+ const stock=(key,itemId,item,emoji,label)=>{
+  bag(itemId,true);const kept=state.consumables.get(key)||{...item,key,itemId,emoji,label,count:0};
+  kept.count+=1;state.consumables.set(key,kept);
+ };
+ const use=key=>{
+  const item=state.consumables.get(key);if(!item||item.count<=0)return null;
+  item.count-=1;if(item.count===0){state.consumables.delete(key);bag(item.itemId,false)}
+  const st=stats();state.hp=Math.min(st.maxHp,state.hp+(item.hp||0));state[vital]=Math.min(st.maxVital,state[vital]+(item[vital]||0));
+  render();return item;
+ };
+ const rest=()=>{if(state[vital]<stats().maxVital)state.refills+=1;state.rests+=1;const st=fill();shared?.rest();return st};
+ const talk=id=>{
+  const n=nodeOf(id);state.talked.add(id);check();
+  const pages=[n.greeting,...(n.lines||[])],last=pages.length-1,text=worldP("","ui-rpg-text"),orbs=worldEl("div"),actions=worldEl("div",{className:"ui-rpg-actions"});
+  let idx=0;const turn=by=>{idx+=by;draw()};
+  const draw=()=>{
+   text.textContent=`[${idx+1}/${pages.length}] ${pages[idx]}`;
+   actions.replaceChildren(...[idx>0&&worldBtn("◀ もどる",()=>turn(-1)),idx<last&&worldBtn("つぎへ ▶",()=>turn(1),PRIMARY),
+    n.refill&&worldBtn(words.rest(n),()=>{orbs.replaceChildren(own.orbs(own.effect(rest().maxVital,true)));text.textContent=words.rested;check()}),
+    n.shop&&worldBtn("🛒 "+words.shop,()=>shop(n)),n.quiz&&game.quizzes.length&&worldBtn(words.quizButton,()=>quiz(n)),
+    worldBtn("とじる",cards.close,idx===last?PRIMARY:{})].filter(Boolean));
+  };
+  draw();cards.show(`${n.emoji} ${n.speaker}`,`${n.label}との対話`,[text,orbs,actions]);
+ };
+ const shop=n=>{
+  const list=worldEl("div",{className:"ui-rpg-list"}),purse=worldP("");
+  const buy=it=>{
+   if(state.medals<it.cost)return;
+   state.medals-=it.cost;stock("shop:"+it.id,`${wid}-${key}-shop-${it.id}`,it,it.emoji,it.label);cards.say(words.bought(it));check();draw();
+  };
+  const draw=()=>{
+   purse.textContent=`所持メダル: 🪙 ${state.medals}`;
+   list.replaceChildren(...game.shop.map(it=>worldEl("div",{className:"ui-rpg-row"},...own.shelf(it,label=>worldBtn(label,()=>buy(it),{disabled:state.medals<it.cost})))));
+  };
+  draw();cards.show(`🛒 ${n.speaker}の${words.shop}`,words.shop,[purse,list,worldEl("div",{className:"ui-rpg-actions"},worldBtn("会話にもどる",()=>talk(n.id),PRIMARY))]);
+ };
+ const quiz=n=>{
+  const{witness}=game.quizzes[state.quizIdx%game.quizzes.length];
+  if(witness&&!state.talked.has(witness)){cards.say(nodeOf(witness).label+"に目撃通報を聞いてから戻ろう。");return}
+  worldQuiz(cards,game.quizzes,state,state.quizzesSolved,{title:`📚 ${n.speaker}の${words.quiz}`,label:words.quiz,right:"⭕ 正解！",wrong:"❌ 残念！",next:own.nextQuiz,
+   reward:()=>{earn(20,20);check();return" (+20 EXP / +20🪙)"},again:()=>quiz(n),back:()=>talk(n.id)});
+ };
+ const touch=id=>{
+  const n=nodeOf(id);
+  if(n.kind==="npc")return talk(id);
+  if(n.kind!=="drop"&&n.kind!=="chest"){rest();cards.say(words.restAt(n));check();return}
+  const chest=n.kind==="chest",done=chest?state.openedChests:state.looted,need=(n.requires_fires||n.requires_clues||0)-clearCount();
+  if(done.has(id))return;
+  if(need>0){cards.say(words.locked(need));return}
+  done.add(id);
+  const mark=floor()?.querySelector(`.ui-${key}-node[data-${key}-id="${CSS.escape(id)}"]`),itemId=`${wid}-${key}-${id}`;
+  mark?.setAttribute(`data-${key}-${chest?"opened":"collected"}`,"true");
+  if(mark&&n.opened_emoji)mark.querySelector(`.ui-${key}-glyph`).textContent=n.opened_emoji;
+  if(chest||n.usage==="equipment"){bag(itemId,true);state.equipment.add(id)}else stock("drop:"+id,itemId,n,n.item_emoji,n.item_label);
+  earn(n.exp,n.medals);
+  cards.say((chest?`🎁 宝箱を開けた！ ${n.item_emoji} ${n.item_label} を装備！`:`✨ ${n.item_emoji} ${n.item_label}を拾った！`)+` (+${n.exp}EXP / +${n.medals}🪙)`);check();
+ };
+ const questRows=()=>[worldEl("div",{className:"ui-rpg-list"},...game.quests.map(q=>{
+  const done=state.completedQuests.has(q.id);
+  return worldEl("div",{className:"ui-rpg-row"},
+   worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:(done?"✅ ":"⏳ ")+q.title}),worldEl("span",{textContent:`${done?q.count:Math.min(progress(q),q.count)}/${q.count}`})),
+   worldP(q.desc),worldP(`報酬: +${q.reward_exp}EXP / +${q.reward_medals}🪙`));
+ }))];
+ const gardenRows=()=>{
+  const g=garden(),cells=new Map(g.cells),said=own.garden(g);
+  return[worldP(said.intro,"ui-rpg-text"),
+   worldEl("div",{className:`ui-${key}-garden`},...Array.from({length:64},(_,i)=>worldEl("span",{className:`ui-${key}-cell`,textContent:cells.get(i)||own.blank}))),
+   worldEl("div",{className:`ui-${key}-rewards`},worldEl("strong",{textContent:said.head}),...said.stamps.map(textContent=>worldEl("span",{textContent})))];
+ };
+ const notebook=()=>cards.tabbed("📋 "+words.notebook,words.notebook,
+  [["quests",words.quests,questRows],["badges",words.badges,own.badgeRows],["gear",words.gear,own.gearRows],["garden",words.garden,gardenRows]],"quests");
+ hud?.querySelector(`[data-${key}-journal-btn]`)?.addEventListener("click",notebook);
+ el.addEventListener("click",e=>{
+  const n=e.target.closest(`.ui-${key}-node`),id=e.target.closest(`[data-${target}-id]`)?.getAttribute(`data-${target}-id`);
+  if(n)touch(n.getAttribute(`data-${key}-id`));else if(id&&!isClear(id))own.face(id);
+ });
+ // 👣 Every 0.11 s on this floor: step(x, y, player) → [target, node] in reach, or null while something else has the visitor's attention.
+ let contact="";
+ const steps=(step,away)=>{
+  const watch=()=>{
+   if(!el.isConnected)return;
+   const pl=player();
+   if(pl){
+    const busy=!cards.overlay.hidden||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||el.querySelector(".ui-sheet-item[data-open]");
+    const hit=step(...at(pl),pl);
+    if(hit&&!busy)meet(...hit);
+    radar();
+   }else away?.();
+   setTimeout(()=>requestAnimationFrame(watch),110);
+  };
+  check();requestAnimationFrame(watch);
+ };
+ const meet=(t,n)=>{
+  const id=t?.id??n?.id??"";if(id===contact)return;
+  contact=id;
+  if(t){const cost=t.prof.tier===1&&own.walkCost();if(cost){clear(t.prof,cost);cards.say(words.walked(t.prof))}else own.face(id)}
+  else if(n&&n.on_contact!==false)touch(id);
+ };
+ return{state,shared,cards,stats,nextRoll,targets,tile,isClear,left,nearest,clear,use,render,check,player,steps};
+}
+const clampWorld=(n,max)=>Math.max(0,Math.min(max,n));
 """)
 
 WORLD_RESCUE_JS = ("export const RESCUE_RANK_THRESHOLDS=" + json.dumps(RESCUE_RANK_THRESHOLDS) + ";\n"
@@ -4771,612 +4764,111 @@ export function rescueFlareHit(flare,shield,rollWord,{guarding=false}={}){
 
 
 export function bindWorldRescue(el){
- if(el.hasAttribute("data-rescue-bound"))return el;
- const dataEl=el.querySelector(".ui-rescue-data");if(!dataEl)return el;
- let rescue=null;try{rescue=JSON.parse(dataEl.textContent)}catch{return el}
- el.setAttribute("data-rescue-bound","");
- const wid=el.id.replace(/-map$/,""),hud=el.querySelector(".ui-rescue-hud");
- if(hud)hud.hidden=false;
- const overlay=el.querySelector(".ui-rpg-overlay")||worldEl("div",{className:"ui-rpg-overlay",hidden:true});
- if(!overlay.isConnected)el.append(overlay);
- const toast=el.querySelector(".ui-rpg-toast")||worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
- if(!toast.isConnected)el.append(toast);
- let toastTimer=0;
- const showToast=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true},3200)};
+ const rescue=worldGame(el,"rescue");if(!rescue)return el;
+ const{kit}=rescue,orbs=effect=>worldOrbs(effect,"💦 放水準備完了…");
+ const g=worldField(el,"rescue",rescue,{target:"fire",cleared:"data-extinguished",deed:"fire",vital:"water",icon:"💧",start:kit.water,glyph:"🦸",blank:"·",
+  profile:rescueFireProfile,rank:rescueRankForExp,effect:rescueOrbEffect,orbs,face:id=>openFire(id),
+  walkCost:()=>state.water>=6&&(!shared||shared.spend())?6:0,
+  stats:(rank,worn)=>({maxVital:kit.water+worn("water"),power:kit.power+worn("power"),shield:kit.shield+worn("shield")}),
+  gear:st=>`🚿 ${st.power} 🛡️ ${st.shield}`,
+  shelf:(it,button)=>[worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${it.emoji} ${it.label}`}),worldEl("span",{textContent:`🪙 ${it.cost}`})),worldP(it.desc),
+   worldEl("div",{className:"ui-rpg-actions"},button(state.medals<it.cost?"メダル不足":"補給する"))],
+  badgeRows:()=>[worldEl("div",{className:"ui-rpg-badges"},...rescue.badges.map(b=>{
+   const on=state.badges.has(b.id);
+   return worldEl("div",{className:"ui-rpg-badge","data-unlocked":String(on)},worldEl("span",{style:"font-size:1.6rem;line-height:1",textContent:on?b.emoji:"🔒"}),
+    worldEl("strong",{textContent:b.label}),worldEl("span",{textContent:b.desc}));
+  }))],
+  gearRows:again=>{
+   const st=stats(),items=[...state.consumables.values()];
+   return[worldEl("div",{className:"ui-rpg-subpanel"},worldP(`🦸 階級: Lv.${st.rank.level} ${st.rank.title}\n❤️ 最大HP: ${st.maxHp} | 💧 装備タンク容量: ${st.maxVital}\n🚿 放水威力: ${st.power} | 🛡️ 耐熱シールド: ${st.shield}\n🪙 レスキューメダル: ${state.medals}`,"ui-rpg-text")),
+    worldEl("h4",{textContent:"🎒 所持アイテム"}),
+    items.length?worldEl("div",{className:"ui-rpg-list"},...items.map(c=>worldEl("div",{className:"ui-rpg-row"},
+     worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${c.emoji} ${c.label} ×${c.count}`})),
+     worldEl("div",{className:"ui-rpg-actions"},worldBtn(c.item_type==="bomb"?"火災現場専用":"つかう",()=>{use(c.key);again()},{disabled:c.item_type==="bomb"}))))):
+    worldP("使えるアイテムはありません。街のドロップやパン屋で補給しましょう。")];
+  },
+  garden:grown=>({intro:`消火活動により ${grown.cells.length}/64 セルが緑化されました！（進捗値: ${grown.value}）`,head:"解放スタンプ: ",
+   stamps:[grown.rewards.length?grown.rewards.join(" "):"8セル緑化ごとにスタンプが解放されます"]}),
+  words:{count:"🔥 鎮火",allClear:"✅ 全鎮火達成！",shop:"補給ショップ",quiz:"技術クイズ",quizButton:"🎓 クイズに挑戦",rested:"✨ セーヌ水路の清流により、水タンクと体力が満タンまで急速補給された！",
+   notebook:"消防ヒーロー手帳",quests:"📋 ミッション",badges:"🏅 勲章バッジ",gear:"🦸 装備・どうぐ",garden:"🌱 パリ緑化",
+   rankUp:rank=>`🎉 ランクアップ！ Lv.${rank.level}「${rank.title}」！`,questDone:q=>`📜 任務達成「${q.title}」 +${q.reward_exp}EXP +${q.reward_medals}🪙`,
+   badge:b=>`🏅 勲章獲得: ${b.emoji} ${b.label}`,rest:()=>"💧 給水＆点検（全快）",restAt:n=>`🚰 ${n.label}で満タン急速給水！ (水・体力全快)`,
+   bought:it=>`${it.emoji} ${it.label} を補給した！`,locked:n=>`🔒 炎が燃え盛っていて開かない！（あと ${n} 箇所の鎮火が必要）`,
+   walked:p=>`💦 ${p.name}を消火！${p.bloom}が咲いた！ +${p.exp}EXP +${p.medals}🪙`}});
+ const{state,shared,cards,stats,nextRoll,targets,tile,isClear,left,nearest,clear,use,render}=g;
 
- const hero=rescue.hero;
- const state={
-  exp:0,hp:hero.hp,water:rescue.kit.water,medals:hero.medals,seed:rescue.seed>>>0||20261127,
-  talked:new Set(),looted:new Set(),openedChests:new Set(),extinguished:new Set(),
-  hydrantUses:0,waterRefills:0,quizzesSolved:new Set(),quizIdx:0,
-  consumables:new Map(),equipment:new Set(),completedQuests:new Set(),badges:new Set(),
-  boughtCount:0,gardenActions:[]
- };
-
- const shared=el.closest("[data-world-shell]")?.player;
- shared?.bind(state,"paris",()=>renderHud());
- const equipBonus=()=>[...state.equipment].reduce((acc,nid)=>{
-  const n=rescue.nodes.find(nd=>nd.id===nid);if(!n)return acc;
-  acc.hp+=n.hp||0;acc.water+=n.water||0;acc.power+=n.power||0;acc.shield+=n.shield||0;return acc;
- },{hp:0,water:0,power:0,shield:0});
-
- const stats=()=>{
-  const r=rescueRankForExp(state.exp),eq=equipBonus();
-  return{rank:r,maxHp:hero.hp+(shared?.growth().bonus_hp??r.bonus_hp)+eq.hp,maxWater:rescue.kit.water+eq.water,
-         power:rescue.kit.power+eq.power,shield:rescue.kit.shield+eq.shield};
- };
-
- const clampVitals=()=>{
-  if(shared&&!shared.active(state))return;
-  const st=stats();state.hp=Math.max(0,Math.min(st.maxHp,state.hp));state.water=Math.max(0,Math.min(st.maxWater,state.water));
- };
- const nextRoll=()=>{state.seed=worldRandomWord(state.seed);return state.seed};
-
- const curFloorEl=()=>el.querySelector(`.ui-floor[data-floor="${CSS.escape(rescue.floor)}"]`);
- const tile=Number(curFloorEl()?.dataset.tile)||32;
-
- const fireMap=new Map();
- const refreshFireProps=()=>{
-  const f=curFloorEl();if(!f)return;
-  const props=[...f.querySelectorAll('.ui-prop[data-kind="fire"]')];
-  props.forEach((prop,idx)=>{
-   const tx=Math.floor(parseFloat(prop.style.left)/tile),ty=Math.floor(parseFloat(prop.style.top)/tile);
-   const prof=rescueFireProfile(idx,tx,ty,rescue.seed,{bossCell:rescue.boss_cell,startCell:rescue.start_cell});
-   prop.setAttribute("data-fire-id",prof.id);prop.setAttribute("data-fire-tier",String(prof.tier));
-   if(prof.boss)prop.setAttribute("data-fire-boss","true");
-   fireMap.set(prof.id,{prop,prof,tx,ty,x:tx*tile+tile/2,y:ty*tile+tile/2});
-  });
- };
- refreshFireProps();
- // Village water is saved by coordinates. Re-evaluate it together with the firefighter's local progress.
- const isOut=id=>state.extinguished.has(id)||Boolean(fireMap.get(id)?.prop.hidden);
- const outCount=()=>[...fireMap.keys()].filter(isOut).length;
- const bossIsOut=()=>[...fireMap.values()].some(f=>f.prof.boss&&isOut(f.prof.id));
-
- const updateRadar=()=>{
-  const checkedFloor=el.querySelector("input[name$='-floor']:checked")?.value||"";
-  if(checkedFloor!==rescue.floor)return;
-  const pl=curFloorEl()?.querySelector(".ui-player");if(!pl)return;
-  const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-  const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-  const activeFires=[...fireMap.values()].filter(f=>!isOut(f.prof.id));
-  const radarSpan=hud?.querySelector("[data-rescue-radar]");
-  if(!radarSpan)return;
-  if(!activeFires.length){radarSpan.textContent="✅ 全鎮火達成！";return}
-  const nr=nearestWorldTarget(px,py,activeFires.map(f=>({id:f.prof.id,x:f.x,y:f.y})),tile);
-  if(nr)radarSpan.textContent=`${nr.arrow} ${nr.tiles}マス`;
- };
-
- const renderHud=()=>{
-  clampVitals();if(!hud)return;
-  const st=stats(),playerGlyph=el.querySelector(".ui-player span")?.textContent||"🦸";
-  const totalFires=fireMap.size||25,extCount=outCount();
-  const pct=totalFires?Math.round(100*extCount/totalFires):0;
-  const qDone=state.completedQuests.size,qTotal=rescue.quests.length;
-  hud.querySelector("[data-rescue-hero]").textContent=`${playerGlyph} Lv.${st.rank.level} ${st.rank.title}`;
-  hud.querySelector("[data-rescue-hp]").textContent=`❤️ ${state.hp}/${st.maxHp}`;
-  hud.querySelector("[data-rescue-hp-bar]").style.width=`${Math.round(100*state.hp/Math.max(1,st.maxHp))}%`;
-  hud.querySelector("[data-rescue-water]").textContent=`💧 ${state.water}/${st.maxWater}`;
-  hud.querySelector("[data-rescue-water-bar]").style.width=`${Math.round(100*state.water/Math.max(1,st.maxWater))}%`;
-  hud.querySelector("[data-rescue-fires]").textContent=`🔥 鎮火 ${extCount}/${totalFires} (${pct}%)`;
-  hud.querySelector("[data-rescue-medals]").textContent=`🪙 ${state.medals}`;
-  hud.querySelector("[data-rescue-gear]").textContent=`🚿 ${st.power} 🛡️ ${st.shield}`;
-  hud.querySelector("[data-rescue-qcount]").textContent=`${qDone}/${qTotal}`;
-  updateRadar();
- };
-
- const gainExp=amount=>{
-  if(!amount)return false;
-  const before=rescueRankForExp(state.exp).level;state.exp+=amount;
-  const after=rescueRankForExp(state.exp);
-  if(after.level>before){
-   const st=stats();state.hp=st.maxHp;state.water=st.maxWater;
-   showToast(`🎉 ランクアップ！ Lv.${after.level}「${after.title}」！`);return after.level;
-  }
-  return false;
- };
-
- const questProgress=q=>{
-  if(q.kind==="talk")return q.target?Number(state.talked.has(q.target)):state.talked.size;
-  if(q.kind==="drop")return state.looted.size;
-  if(q.kind==="chest")return state.openedChests.size;
-  if(q.kind==="fire")return outCount();
-  if(q.kind==="boss_fire")return bossIsOut()?1:0;
-  if(q.kind==="refill")return state.hydrantUses;
-  if(q.kind==="replenish")return state.waterRefills;
-  if(q.kind==="quiz")return state.quizzesSolved.size;
-  return 0;
- };
-
- const evalBadges=()=>{
-  const checks={
-   "b-first-fire":outCount()>=1,
-   "b-fire-five":outCount()>=5,
-   "b-boss-down":bossIsOut(),
-   "b-geared-up":["chest-nozzle","chest-suit","chest-tank","chest-helm"].every(id=>state.equipment.has(id)),
-   "b-hydrant-master":state.hydrantUses>=3,
-   "b-long-watch":outCount()>=10,
-   "b-green-paris":worldGarden(rescue.seed,state.gardenActions).cells.length>=8
+ const openFire=fireId=>{
+  const{prof}=targets.get(fireId);
+  let foeHeat=prof.heat,dispatched=false;
+  const heatMeter=worldEl("i",{style:"width:100%"}),heatText=worldEl("b",{textContent:`🔥 熱量 ${foeHeat}/${prof.heat}`}),orbsWrap=worldEl("div");
+  const logEl=worldP(`🚨 ${prof.name}が発生中！放水モードを選択して消火活動を開始してください。`,"ui-rpg-log"),actions=worldEl("div",{className:"ui-rpg-cmd-grid"});
+  const only=(label)=>actions.replaceChildren(worldBtn(label,cards.close,PRIMARY));
+  const cool=amount=>{
+   foeHeat=Math.max(0,foeHeat-amount);
+   heatMeter.style.width=`${Math.round(100*foeHeat/prof.heat)}%`;heatText.textContent=`🔥 熱量 ${foeHeat}/${prof.heat}`;
+   if(foeHeat>0)return false;
+   clear(prof);only("消火完了！街へもどる");return true;
   };
-  for(const b of rescue.badges){
-   if(!state.badges.has(b.id)&&checks[b.id]){
-    state.badges.add(b.id);showToast(`🏅 勲章獲得: ${b.emoji} ${b.label}`);
-   }
-  }
- };
-
- const checkQuests=()=>{
-  for(const q of rescue.quests){
-   if(state.completedQuests.has(q.id))continue;
-   if(questProgress(q)>=q.count){
-    state.completedQuests.add(q.id);
-    gainExp(q.reward_exp);state.medals+=q.reward_medals;
-    showToast(`📜 任務達成「${q.title}」 +${q.reward_exp}EXP +${q.reward_medals}🪙`);
-   }
-  }
-  evalBadges();renderHud();
- };
-
- const closeModal=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
- const showCard=card=>{overlay.replaceChildren(card);overlay.hidden=false;const f=card.querySelector("[data-primary],button");f?.focus({preventScroll:true})};
-
- const renderOrbs=effect=>{
-  const wrap=worldEl("div",{className:"ui-rpg-orbs"});
-  if(!effect||effect.idle){wrap.append(worldEl("span",{textContent:"💦 放水準備完了…"}));return wrap}
-  for(const orb of effect.orbs)wrap.append(worldEl("span",{className:"ui-rpg-orb",textContent:orb}));
-  wrap.append(worldEl("span",{textContent:` ${effect.label}`}));
-  return wrap;
- };
-
- const syncBagTake=itemId=>{
-  const take=el.querySelector(`.ui-world-take[data-item-id="${CSS.escape(itemId)}"]`);
-  if(take&&take.getAttribute("aria-pressed")!=="true")take.click();
- };
-
- const extinguishFire=(prof,waterUsed=0)=>{
-  if(isOut(prof.id))return;
-  state.extinguished.add(prof.id);state.water=Math.max(0,state.water-waterUsed);
-  state.medals+=prof.medals;gainExp(prof.exp);
-  const curG=worldGarden(rescue.seed,state.gardenActions);
-  const step=worldGardenStep(curG.value,prof.garden_step);
-  state.gardenActions.push(step);
-  const item=fireMap.get(prof.id);
-  if(item&&item.prop){
-   item.prop.setAttribute("data-extinguished","true");
-   worldBloom(item.prop,prof.bloom);
-  }
-  checkQuests();renderHud();
- };
-
- const useConsumable=key=>{
-  const item=state.consumables.get(key);if(!item||item.count<=0)return null;
-  item.count-=1;
-  if(item.count===0){
-   state.consumables.delete(key);
-   const take=el.querySelector(`.ui-world-take[data-item-id="${CSS.escape(item.itemId)}"]`);
-   if(take&&take.getAttribute("aria-pressed")==="true")take.click();
-  }
-  const st=stats();
-  if(item.hp)state.hp=Math.min(st.maxHp,state.hp+item.hp);
-  if(item.water)state.water=Math.min(st.maxWater,state.water+item.water);
-  renderHud();
-  return item;
- };
-
- const openFireModal=fireId=>{
-  const item=fireMap.get(fireId);if(!item||isOut(fireId))return;
-  const prof=item.prof;
-  let foeHeat=prof.heat;
-  const heatMeter=worldEl("i",{style:`width:100%`});
-  const heatText=worldEl("b",{textContent:`🔥 熱量 ${foeHeat}/${prof.heat}`});
-  const orbsWrap=worldEl("div");
-  const logEl=worldEl("p",{className:"ui-rpg-log",textContent:`🚨 ${prof.name}が発生中！放水モードを選択して消火活動を開始してください。`});
-  const actionBtnsWrap=worldEl("div",{className:"ui-rpg-cmd-grid"});
-
-  const updateHeatUI=()=>{
-   const pct=Math.max(0,Math.round(100*foeHeat/prof.heat));
-   heatMeter.style.width=`${pct}%`;heatText.textContent=`🔥 熱量 ${foeHeat}/${prof.heat}`;
-  };
-
-  let dispatched=false;
   const dispatch=()=>{
-   if(dispatched)return true;
-   if(shared&&!shared.spend()){logEl.textContent="スタミナが足りません。給水所で休憩しましょう。";return false}
-   dispatched=true;return true;
+   if(!dispatched&&shared&&!shared.spend()){logEl.textContent="スタミナが足りません。給水所で休憩しましょう。";return false}
+   return dispatched=true;
   };
   const executeRound=jet=>{
-   if(state.water<jet.water){
-    logEl.textContent=`💧 水タンクの水が足りない！（必要: ${jet.water} 💧） 給水栓🚰で補給するか、アイテムを使ってください。`;
-    return;
-   }
+   if(state.water<jet.water){logEl.textContent=`💧 水タンクの水が足りない！（必要: ${jet.water} 💧） 給水栓🚰で補給するか、アイテムを使ってください。`;return}
    if(!dispatch())return;
    state.water-=jet.water;
    const splash=rescueSplash(stats().power,nextRoll(),{multPct:jet.mult_pct});
-   foeHeat=Math.max(0,foeHeat-splash.cooling);
-   if(jet.heal_hp){state.hp=Math.min(stats().maxHp,state.hp+jet.heal_hp)}
-   orbsWrap.replaceChildren(renderOrbs(splash.effect));
-   updateHeatUI();renderHud();
-
-   if(foeHeat<=0){
-    extinguishFire(prof,0);
-    logEl.textContent=`🎉 完全鎮火！ ${prof.name}を制圧した！ 街に${prof.bloom}が咲き誇った！ (+${prof.exp}EXP / +${prof.medals}🪙)`;
-    actionBtnsWrap.replaceChildren(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"消火完了！街へもどる",onclick:closeModal}));
-    return;
-   }
-
+   state.hp=Math.min(stats().maxHp,state.hp+jet.heal_hp);
+   orbsWrap.replaceChildren(orbs(splash.effect));
+   if(cool(splash.cooling)){logEl.textContent=`🎉 完全鎮火！ ${prof.name}を制圧した！ 街に${prof.bloom}が咲き誇った！ (+${prof.exp}EXP / +${prof.medals}🪙)`;return}
    const flare=rescueFlareHit(prof.flare,stats().shield,nextRoll(),{guarding:jet.kind==="guard"});
    state.hp-=flare.damage;
    logEl.textContent=`${jet.emoji} ${jet.label}！ 冷却力 ${splash.cooling}${splash.crit?" (会心の一撃！)":""}！\n🔥 炎の熱波反撃！ ${flare.damage} の熱波ダメージを受けた！`;
-   renderHud();
-
    if(state.hp<=0){
-    state.hp=10;state.water=0;renderHud();
+    state.hp=10;state.water=0;only("退避する");
     logEl.textContent="⚠️ 高熱に耐えきれず緊急退避！水路技師や給水栓で急速補給してください！";
-    actionBtnsWrap.replaceChildren(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"退避する",onclick:closeModal}));
    }
+   render();
   };
-
-  const rebuildCmds=()=>{
-   actionBtnsWrap.replaceChildren(...rescue.jets.map(jt=>worldEl("button",{
-    type:"button",className:"ui-rpg-btn",
-    textContent:`${jt.emoji} ${jt.label} (${jt.water}💧)`,
-    onclick:()=>executeRound(jt)
-   })));
-   if(state.consumables.size){
-    actionBtnsWrap.append(worldEl("button",{
-     type:"button",className:"ui-rpg-btn",textContent:"🎒 どうぐを使う",
-     onclick:()=>{
-      actionBtnsWrap.replaceChildren(
-       ...[...state.consumables.values()].map(c=>worldEl("button",{
-        type:"button",className:"ui-rpg-btn",textContent:`${c.emoji} ${c.label} (${c.count})`,
-        onclick:()=>{
-         if(c.item_type==="bomb"&&!dispatch())return;
-         const used=useConsumable(c.key);
-         if(used){
-          if(used.item_type==="bomb"){
-           foeHeat=Math.max(0,foeHeat-used.power);
-           orbsWrap.replaceChildren(renderOrbs(rescueOrbEffect(used.power,true)));
-           logEl.textContent=`🧊 ${used.label}を投下！ 瞬時に ${used.power} の超冷却ダメージ！`;
-           updateHeatUI();
-           if(foeHeat<=0){
-            extinguishFire(prof,0);
-            actionBtnsWrap.replaceChildren(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"消火完了！街へもどる",onclick:closeModal}));
-            return;
-           }
-          }else{
-           logEl.textContent=`✨ ${used.label}を使用！ HP+${used.hp||0} 水+${used.water||0}`;
-          }
-         }
-         rebuildCmds();
-        }
-       })),
-       worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"◀ もどる",onclick:rebuildCmds})
-      );
-     }
-    }));
-   }
-   actionBtnsWrap.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"💨 退避",onclick:closeModal}));
+  const supply=c=>{
+   if(c.item_type==="bomb"&&!dispatch())return;
+   const used=use(c.key);
+   if(used.item_type==="bomb"){
+    orbsWrap.replaceChildren(orbs(rescueOrbEffect(used.power,true)));
+    logEl.textContent=`🧊 ${used.label}を投下！ 瞬時に ${used.power} の超冷却ダメージ！`;
+    if(cool(used.power))return;
+   }else logEl.textContent=`✨ ${used.label}を使用！ HP+${used.hp||0} 水+${used.water||0}`;
+   commands();
   };
-  rebuildCmds();
-
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"消火ミッション"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${prof.emoji} ${prof.name} 消火ミッション`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   worldEl("div",{className:"ui-rpg-foe-box"},
-    worldEl("span",{className:"ui-rpg-foe-sprite",textContent:prof.emoji}),
+  const commands=()=>{
+   actions.replaceChildren(...rescue.jets.map(jet=>worldBtn(`${jet.emoji} ${jet.label} (${jet.water}💧)`,()=>executeRound(jet))));
+   if(state.consumables.size)actions.append(worldBtn("🎒 どうぐを使う",()=>actions.replaceChildren(
+    ...[...state.consumables.values()].map(c=>worldBtn(`${c.emoji} ${c.label} (${c.count})`,()=>supply(c))),worldBtn("◀ もどる",commands))));
+   actions.append(worldBtn("💨 退避",cards.close));
+  };
+  commands();
+  cards.show(`${prof.emoji} ${prof.name} 消火ミッション`,"消火ミッション",[
+   worldEl("div",{className:"ui-rpg-foe-box"},worldEl("span",{className:"ui-rpg-foe-sprite",textContent:prof.emoji}),
     worldEl("div",{className:"ui-rpg-foe-info"},
-     worldEl("div",{className:"ui-rpg-foe-meta"},
-      worldEl("span",{className:"ui-rpg-intent",textContent:`Lv.${prof.tier}`}),
-      worldEl("span",{textContent:prof.name})),
-     worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-foe",style:"width:100%"},heatMeter),
-     heatText)),
-   orbsWrap,logEl,actionBtnsWrap);
-  showCard(card);
+     worldEl("div",{className:"ui-rpg-foe-meta"},worldEl("span",{className:"ui-rpg-intent",textContent:`Lv.${prof.tier}`}),worldEl("span",{textContent:prof.name})),
+     worldEl("span",{className:"ui-rpg-meter ui-rpg-meter-foe",style:"width:100%"},heatMeter),heatText)),
+   orbsWrap,logEl,actions]);
  };
 
- const refillTank=()=>{
-  const st=stats();
-  if(state.water<st.maxWater)state.waterRefills+=1;
-  state.hp=st.maxHp;state.water=st.maxWater;state.hydrantUses+=1;shared?.rest();
-  return st;
- };
-
- const openNpcDialog=(nodeId,pageIdx=0)=>{
-  const node=rescue.nodes.find(nd=>nd.id===nodeId);if(!node)return;
-  state.talked.add(nodeId);checkQuests();
-  const pages=[node.greeting,...(node.lines||[])];
-  let idx=Math.min(pageIdx,pages.length-1);
-  const textEl=worldEl("p",{className:"ui-rpg-text"}),orbsWrap=worldEl("div"),actionsEl=worldEl("div",{className:"ui-rpg-actions"});
-  const renderPage=()=>{
-   textEl.textContent=`[${idx+1}/${pages.length}] ${pages[idx]}`;
-   actionsEl.replaceChildren();
-   if(idx>0)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"◀ もどる",onclick:()=>{idx-=1;renderPage()}}));
-   if(idx<pages.length-1)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"つぎへ ▶",onclick:()=>{idx+=1;renderPage()}}));
-   if(node.refill)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"💧 給水＆点検（全快）",onclick:()=>{
-    const st=refillTank();
-    orbsWrap.replaceChildren(renderOrbs(rescueOrbEffect(st.maxWater,true)));
-    textEl.textContent="✨ セーヌ水路の清流により、水タンクと体力が満タンまで急速補給された！";checkQuests();
-   }}));
-   if(node.shop)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🛒 補給ショップ",onclick:()=>openShopDialog(nodeId)}));
-   if(node.quiz&&rescue.quizzes.length)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🎓 クイズに挑戦",onclick:()=>openQuizDialog(nodeId)}));
-   actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",...(idx===pages.length-1?{"data-primary":""}:{}),textContent:"とじる",onclick:closeModal}));
-  };
-  renderPage();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${node.label}との対話`},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${node.emoji} ${node.speaker}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   textEl,orbsWrap,actionsEl);
-  showCard(card);
- };
-
- const openShopDialog=nodeId=>{
-  const node=rescue.nodes.find(nd=>nd.id===nodeId);
-  const list=worldEl("div",{className:"ui-rpg-list"});
-  const medalTag=worldEl("p",{className:"ui-rpg-subnote",textContent:`所持メダル: 🪙 ${state.medals}`});
-  const rebuild=()=>{
-   medalTag.textContent=`所持メダル: 🪙 ${state.medals}`;
-   list.replaceChildren(...rescue.shop.map(sh=>worldEl("div",{className:"ui-rpg-row"},
-    worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${sh.emoji} ${sh.label}`}),worldEl("span",{textContent:`🪙 ${sh.cost}`})),
-    worldEl("p",{className:"ui-rpg-subnote",textContent:sh.desc}),
-    worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{
-     type:"button",className:"ui-rpg-btn",disabled:state.medals<sh.cost,
-     textContent:state.medals<sh.cost?"メダル不足":"補給する",
-     onclick:()=>{
-      if(state.medals<sh.cost)return;
-      state.medals-=sh.cost;state.boughtCount+=1;
-      const itemId=`${wid}-rescue-shop-${sh.id}`;syncBagTake(itemId);
-      const key="shop:"+sh.id,cur=state.consumables.get(key)||{key,itemId,emoji:sh.emoji,label:sh.label,item_type:sh.item_type,hp:sh.hp,water:sh.water,power:sh.power,count:0};
-      cur.count+=1;state.consumables.set(key,cur);
-      showToast(`${sh.emoji} ${sh.label} を補給した！`);
-      checkQuests();rebuild();
-     }
-    })))));
-  };
-  rebuild();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"補給ショップ"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`🛒 ${node.speaker}の補給ショップ`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   medalTag,list,
-   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(nodeId)})));
-  showCard(card);
- };
-
- const openQuizDialog=nodeId=>{
-  const node=rescue.nodes.find(nd=>nd.id===nodeId);
-  const qz=rescue.quizzes[state.quizIdx%rescue.quizzes.length];
-  state.quizIdx=(state.quizIdx+1)%rescue.quizzes.length;
-  const resultBox=worldEl("div",{className:"ui-rpg-subpanel",hidden:true});
-  const choiceBtns=[];
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"技術ポートフォリオクイズ"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`📚 ${node.speaker}の技術クイズ`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   qz.repo?worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${qz.repo}`}):null,
-   worldEl("p",{className:"ui-rpg-text",textContent:qz.prompt}),
-   worldEl("div",{className:"ui-rpg-actions"},...qz.choices.map((c,idx)=>{
-    const btn=worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${idx+1}. ${c}`,onclick:()=>{
-     for(const b of choiceBtns)b.disabled=true;
-     const ok=idx===qz.correct;resultBox.hidden=false;
-     let rewardNote="";
-     if(ok&&!state.quizzesSolved.has(qz.prompt)){
-      state.quizzesSolved.add(qz.prompt);gainExp(20);state.medals+=20;rewardNote=" (+20 EXP / +20🪙)";checkQuests();
-     }
-     resultBox.replaceChildren(
-      worldEl("p",{className:"ui-rpg-text",textContent:(ok?"⭕ 正解！":"❌ 残念！")+rewardNote}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:qz.explanation}),
-      worldEl("div",{className:"ui-rpg-actions"},
-       worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"つぎの問題 ▶",onclick:()=>openQuizDialog(nodeId)}),
-       worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(nodeId)})));
-    }});
-    choiceBtns.push(btn);return btn;
-   })),
-   resultBox);
-  showCard(card);
- };
-
- const interactNode=nodeId=>{
-  const node=rescue.nodes.find(nd=>nd.id===nodeId);if(!node)return;
-  if(node.kind==="npc")return openNpcDialog(nodeId);
-  if(node.kind==="hydrant"){
-   refillTank();
-   showToast(`🚰 ${node.label}で満タン急速給水！ (水・体力全快)`);checkQuests();return;
-  }
-  if(node.kind==="drop"){
-   if(state.looted.has(nodeId))return;
-   state.looted.add(nodeId);
-   const nodeEl=curFloorEl()?.querySelector(`.ui-rescue-node[data-rescue-id="${CSS.escape(nodeId)}"]`);
-   if(nodeEl)nodeEl.setAttribute("data-rescue-collected","true");
-   const itemId=`${wid}-rescue-${nodeId}`;syncBagTake(itemId);
-   const key="drop:"+nodeId,cur=state.consumables.get(key)||{key,itemId,emoji:node.item_emoji,label:node.item_label,item_type:node.item_type,hp:node.hp,water:node.water,power:node.power,count:0};
-   cur.count+=1;state.consumables.set(key,cur);
-   gainExp(node.exp);state.medals+=node.medals;
-   showToast(`✨ ${node.item_emoji} ${node.item_label}を拾った！ (+${node.exp}EXP / +${node.medals}🪙)`);
-   checkQuests();return;
-  }
-  if(node.kind==="chest"){
-   if(state.openedChests.has(nodeId))return;
-   if(node.requires_fires&&outCount()<node.requires_fires){
-    const left=node.requires_fires-outCount();
-    showToast(`🔒 炎が燃え盛っていて開かない！（あと ${left} 箇所の鎮火が必要）`);return;
-   }
-   state.openedChests.add(nodeId);state.equipment.add(nodeId);
-   const nodeEl=curFloorEl()?.querySelector(`.ui-rescue-node[data-rescue-id="${CSS.escape(nodeId)}"]`);
-   if(nodeEl){
-    nodeEl.setAttribute("data-rescue-opened","true");
-    const glyph=nodeEl.querySelector(".ui-rescue-glyph");if(glyph&&node.opened_emoji)glyph.textContent=node.opened_emoji;
-   }
-   const itemId=`${wid}-rescue-${nodeId}`;syncBagTake(itemId);
-   gainExp(node.exp);state.medals+=node.medals;
-   showToast(`🎁 宝箱を開けた！ ${node.item_emoji} ${node.item_label} を装備！ (+${node.exp}EXP / +${node.medals}🪙)`);
-   checkQuests();return;
-  }
- };
-
- const openJournal=(defaultTab="quests")=>{
-  let activeTab=defaultTab;
-  const tabs=[["quests","📋 ミッション"],["badges","🏅 勲章バッジ"],["gear","🦸 装備・どうぐ"],["garden","🌱 パリ緑化"]];
-  const tabBtns=[];
-  const body=worldEl("div",{className:"ui-rpg-journal-body"});
-
-  const drawBody=()=>{
-   body.replaceChildren();
-   if(activeTab==="quests"){
-    body.append(worldEl("div",{className:"ui-rpg-list"},...rescue.quests.map(q=>{
-     const done=state.completedQuests.has(q.id),cur=done?q.count:questProgress(q);
-     return worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},
-       worldEl("span",{textContent:(done?"✅ ":"⏳ ")+q.title}),
-       worldEl("span",{textContent:`${Math.min(cur,q.count)}/${q.count}`})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:q.desc}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`報酬: +${q.reward_exp}EXP / +${q.reward_medals}🪙`}));
-    })));
-   }else if(activeTab==="badges"){
-    body.append(worldEl("div",{className:"ui-rpg-badges"},...rescue.badges.map(b=>{
-     const unl=state.badges.has(b.id);
-     return worldEl("div",{className:"ui-rpg-badge","data-unlocked":String(unl)},
-      worldEl("span",{style:"font-size:1.6rem;line-height:1",textContent:unl?b.emoji:"🔒"}),
-      worldEl("strong",{textContent:b.label}),
-      worldEl("span",{textContent:b.desc}));
-    })));
-   }else if(activeTab==="gear"){
-    const st=stats();
-    body.append(
-     worldEl("div",{className:"ui-rpg-subpanel"},
-      worldEl("p",{className:"ui-rpg-text",textContent:`🦸 階級: Lv.${st.rank.level} ${st.rank.title}\n❤️ 最大HP: ${st.maxHp} | 💧 装備タンク容量: ${st.maxWater}\n🚿 放水威力: ${st.power} | 🛡️ 耐熱シールド: ${st.shield}\n🪙 レスキューメダル: ${state.medals}`})),
-     worldEl("h4",{textContent:"🎒 所持アイテム"}),
-     state.consumables.size?worldEl("div",{className:"ui-rpg-list"},...[...state.consumables.values()].map(c=>worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},worldEl("span",{textContent:`${c.emoji} ${c.label} ×${c.count}`})),
-      worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{
-       type:"button",className:"ui-rpg-btn",textContent:c.item_type==="bomb"?"火災現場専用":"つかう",
-       disabled:c.item_type==="bomb",onclick:()=>{useConsumable(c.key);drawBody()}
-      }))
-     ))):worldEl("p",{className:"ui-rpg-subnote",textContent:"使えるアイテムはありません。街のドロップやパン屋で補給しましょう。"})
-    );
-   }else if(activeTab==="garden"){
-    const g=worldGarden(rescue.seed,state.gardenActions);
-    const cellMap=new Map(g.cells);
-    const gridEl=worldEl("div",{className:"ui-rescue-garden"},...Array.from({length:64},(_,idx)=>{
-     const glyph=cellMap.get(idx)||"·";
-     return worldEl("span",{className:"ui-rescue-cell",textContent:glyph,"aria-label":`セル ${idx}: ${glyph}`});
-    }));
-    body.append(
-     worldEl("p",{className:"ui-rpg-text",textContent:`消火活動により ${g.cells.length}/64 セルが緑化されました！（進捗値: ${g.value}）`}),
-     gridEl,
-     worldEl("div",{className:"ui-rescue-rewards"},
-      worldEl("strong",{textContent:"解放スタンプ: "}),
-      worldEl("span",{textContent:g.rewards.length?g.rewards.join(" "):"8セル緑化ごとにスタンプが解放されます"})));
-   }
-  };
-
-  const card=worldEl("div",{className:"ui-rpg-card ui-rpg-journal-card",role:"dialog","aria-modal":"true","aria-label":"ヒーロー手帳"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:"📋 消防ヒーロー手帳"}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   worldEl("div",{className:"ui-rpg-tabs"},...tabs.map(([k,lbl])=>{
-    const b=worldEl("button",{type:"button",className:"ui-rpg-btn","aria-selected":String(k===activeTab),textContent:lbl,onclick:()=>{
-     activeTab=k;for(const[tk,tb]of tabBtns)tb.setAttribute("aria-selected",String(tk===k));drawBody();
-    }});
-    tabBtns.push([k,b]);return b;
-   })),
-   body);
-  drawBody();showCard(card);
- };
-
- hud?.querySelector("[data-rescue-journal-btn]")?.addEventListener("click",()=>openJournal("quests"));
- hud?.querySelector("[data-rescue-radar-btn]")?.addEventListener("click",()=>{
-  const pl=curFloorEl()?.querySelector(".ui-player");if(!pl)return;
-  const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-  const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-  const active=[...fireMap.values()].filter(f=>!isOut(f.prof.id));
-  if(!active.length){showToast("🕊️ 全ての火災は鎮火しています！");return}
-  const nr=nearestWorldTarget(px,py,active.map(f=>({id:f.prof.id,x:f.x,y:f.y})),tile);
-  if(nr){
-   if(Math.hypot(nr.x-px,nr.y-py)<=tile*1.5){openFireModal(nr.id)}
-   else{
-    const target=fireMap.get(nr.id);
-    if(target)openFireModal(nr.id);
-   }
-  }
+ el.querySelector("[data-rescue-radar-btn]")?.addEventListener("click",()=>{
+  const near=nearest();if(near)openFire(near.id);else if(!left().length)cards.say("🕊️ 全ての火災は鎮火しています！");
  });
-
- el.addEventListener("click",e=>{
-  const nodeBtn=e.target.closest(".ui-rescue-node");
-  if(nodeBtn){
-   e.preventDefault();const nid=nodeBtn.dataset.rescueId;interactNode(nid);return;
-  }
-  const fireProp=e.target.closest('.ui-floor[data-floor="paris"] .ui-prop[data-kind="fire"]');
-  if(fireProp){
-   const fid=fireProp.getAttribute("data-fire-id");
-   if(fid&&!isOut(fid)){
-    e.preventDefault();openFireModal(fid);
-   }
-  }
- });
-
- let lastContact="",prevPx=null,prevPy=null,spotWalk=false;
+ let spotWalk=false;   // walking to a place chosen in ☰ or on the map: what lies on the way is passed by
  el.addEventListener("click",e=>{
   if(e.target.closest(".ui-spot,.ui-world-spots a"))spotWalk=true;
   if(e.target.closest(".ui-world-go"))spotWalk=false;
  },true);
- el.addEventListener("keydown",e=>{
-  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))spotWalk=false;
- },true);
-
- const watch=()=>{
-  if(!el.isConnected)return;
-  const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"";
-  if(curFloor===rescue.floor){
-   const f=curFloorEl(),pl=f?.querySelector(".ui-player");
-   if(pl){
-    const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-    const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-    const stepDist=prevPx===null?0:Math.hypot(px-prevPx,py-prevPy);
-    prevPx=px;prevPy=py;
-    const contactRange=tile*0.85;
-
-    let hitNode=null;
-    for(const nd of rescue.nodes){
-     if(Math.hypot(nd.x-px,nd.y-py)<=contactRange){hitNode=nd;break}
-    }
-    let hitFire=null;
-    for(const fItem of fireMap.values()){
-     if(!isOut(fItem.prof.id)&&Math.hypot(fItem.x-px,fItem.y-py)<=contactRange){
-      hitFire=fItem.prof;break;
-     }
-    }
-
-    const blocked=spotWalk||!overlay.hidden||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||el.querySelector(".ui-sheet-item[data-open]");
-    if(!blocked){
-     if(hitFire){
-      if(lastContact!==hitFire.id){
-       lastContact=hitFire.id;
-       if(hitFire.tier===1&&state.water>=6&&(!shared||shared.spend())){
-        extinguishFire(hitFire,6);
-        showToast(`💦 ${hitFire.name}を消火！${hitFire.bloom}が咲いた！ +${hitFire.exp}EXP +${hitFire.medals}🪙`);
-       }else{
-        openFireModal(hitFire.id);
-       }
-      }
-     }else if(hitNode){
-      if(lastContact!==hitNode.id){
-       lastContact=hitNode.id;
-       if(hitNode.on_contact)interactNode(hitNode.id);
-      }
-     }else if(lastContact){
-      lastContact="";
-     }
-    }
-    updateRadar();
-   }
-  }
-  setTimeout(()=>requestAnimationFrame(watch),110);
- };
-
- el.addEventListener("world-rescue-fires-changed",checkQuests);
- checkQuests();renderHud();requestAnimationFrame(watch);
+ el.addEventListener("keydown",e=>{if(WORLD_KEYS.includes(e.key.length>1?e.key:e.key.toLowerCase()))spotWalk=false},true);
+ el.addEventListener("world-rescue-fires-changed",g.check);
+ g.steps((px,py)=>{
+  const near=p=>Math.hypot(p.x-px,p.y-py)<=tile*0.85;
+  return spotWalk?null:[left().find(near),rescue.nodes.find(near)];
+ });
  return el;
 }
 
@@ -5425,628 +4917,105 @@ export function detectiveContradictionHit(confusion,pokerface,rollWord,{guarding
 
 
 export function bindWorldDetective(el){
- if(el.hasAttribute("data-detective-bound"))return el;
- const dataEl=el.querySelector(".ui-detective-data");if(!dataEl)return el;
- let detective=null;try{detective=JSON.parse(dataEl.textContent)}catch{return el}
- el.setAttribute("data-detective-bound","");
- const wid=el.id.replace(/-map$/,""),hud=el.querySelector(".ui-detective-hud");
- if(hud)hud.hidden=false;
- const overlay=el.querySelector(".ui-rpg-overlay")||worldEl("div",{className:"ui-rpg-overlay",hidden:true});
- if(!overlay.isConnected)el.append(overlay);
- const toast=el.querySelector(".ui-rpg-toast")||worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
- if(!toast.isConnected)el.append(toast);
- let toastTimer=0;
- const showToast=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true},3200)};
+ const detective=worldGame(el,"detective");if(!detective)return el;
+ const{hero}=detective,many=detective.quizzes.length!==1;
+ const orbs=effect=>worldEl("div",{className:"ui-rpg-orbs",role:"status","aria-label":effect.label},...effect.orbs.map(orb=>worldEl("span",{className:"ui-rpg-orb",textContent:orb})));
+ const g=worldField(el,"detective",detective,{target:"shadow",cleared:"data-cleared",deed:"clue",vital:"stamina",icon:"⚡",start:hero.stamina,glyph:"🕵️‍♂️",blank:"",
+  profile:detectiveClueProfile,rank:detectiveRankForExp,effect:detectiveOrbEffect,orbs,face:id=>openShadow(id),nextQuiz:many?"次の証言 ▶":"もう一度照合",
+  walkCost:()=>state.stamina>=detective.walk_cost?detective.walk_cost:0,
+  stats:(rank,worn,shared)=>({maxVital:hero.stamina+(shared?0:rank.bonus_stamina)+worn("stamina"),logic:(shared?.wisdom()??(hero.wisdom+rank.bonus_logic))+worn("logic"),
+   pokerface:detective.composure+rank.bonus_pokerface+worn("pokerface")}),
+  gear:st=>`かしこさ ${st.logic}　ポーカーフェイス ${state.composure}/${st.pokerface}`,
+  shelf:(it,button)=>[worldEl("div",{className:"ui-rpg-row-top"},worldEl("b",{textContent:`${it.emoji} ${it.label}`}),worldEl("span",{textContent:`🪙 ${it.cost}`})),
+   worldP(it.desc+" "+it.effect),button(`購入 (🪙 ${it.cost})`)],
+  badgeRows:()=>[worldEl("div",{className:"ui-rpg-list"},...detective.badges.map(b=>worldEl("div",{className:"ui-rpg-row"},
+   worldEl("div",{className:"ui-rpg-row-top"},worldEl("b",{textContent:`${b.emoji} ${b.label}`}),worldEl("span",{textContent:state.badges.has(b.id)?"獲得済み ✅":"未獲得 🔒"})),worldP(b.desc))))],
+  gearRows:again=>{
+   const st=stats(),row=(name,...kids)=>worldEl("div",{className:"ui-rpg-row"},worldEl("b",{textContent:name}),...kids),heading=textContent=>worldEl("h4",{className:"ui-rpg-subtitle",textContent});
+   const worn=detective.nodes.filter(n=>state.equipment.has(n.id));
+   return[worldEl("div",{className:"ui-rpg-list"},
+    worldP(`🕵️‍♂️ 現在の階級: Lv.${st.rank.level}【${st.rank.title}】 (EXP: ${state.exp}/${st.rank.next_exp})`,"ui-rpg-text"),
+    worldP(`能力値: 最大HP ❤️ ${st.maxHp} / 最大スタミナ ⚡ ${st.maxVital} / かしこさ 💡 ${st.logic} / ポーカーフェイス ${state.composure}/${st.pokerface}（守ると蓄積し、閃きで消費）`),
+    heading("常備する捜査道具"),
+    ...(worn.length?worn.map(n=>row(`${n.item_emoji} ${n.item_label}`,worldP(n.desc+" "+n.effect))):[worldP("装備品はまだありません。落とし物や宝箱を探してみよう！")]),
+    heading("所持どうぐ・補給品"),
+    ...[...state.consumables.values()].map(c=>row(`${c.emoji} ${c.label} ×${c.count}`,worldBtn(c.logic?"現場専用":"つかう",()=>{use(c.key);again()},{disabled:Boolean(c.logic)}))))];
+  },
+  garden:grown=>({intro:"事件の影を解明するごとに、浪速の街に草木や花々の緑が広がっていきます。",head:`緑化進捗: ${grown.cells.length}/64マス `,stamps:grown.rewards.map(r=>` ${r}記念スタンプ`)}),
+  words:{count:"🔍 解決",allClear:"✅ 全事件解明達成！",shop:"船場どうぐ屋",quiz:"証言照合",quizButton:"📝 証言を照合する",rested:"✨ ひと息ついて、HPとスタミナが全快した！",
+   notebook:"浪速探偵手帳",quests:"📋 事件ファイル",badges:"🏅 探偵バッジ",gear:"🕵️‍♂️ 装備・どうぐ",garden:"🌸 浪速緑化",
+   rankUp:rank=>`🎉 ランクアップ！ Lv.${rank.level}【${rank.title}】へ昇格！ (全能力アップ＆全快)`,questDone:q=>`📜 事件解決:【${q.title}】達成！ (+${q.reward_exp}EXP / +${q.reward_medals}🪙)`,
+   badge:b=>`🏅 探偵バッジ獲得:【${b.emoji} ${b.label}】！`,rest:n=>n.emoji+" 休憩する（全快）",restAt:n=>`${n.emoji} ${n.label}で休憩！ HPとスタミナが全快した。`,
+   bought:it=>`🛒 ${it.emoji} ${it.label} を購入した！`,locked:n=>`🔒 暗号ロックがかかっていて開かない！（あと ${n} 箇所の事件解明が必要）`,
+   walked:p=>`🔍 ${p.name}を解明！${p.bloom}が咲いた！ +${p.exp}EXP +${p.medals}🪙`}});
+ const{state,cards,stats,nextRoll,targets,tile,isClear,left,nearest,clear,use,render}=g;
 
- const hero=detective.hero;
- const state={
-  exp:0,hp:hero.hp,stamina:hero.stamina,medals:hero.medals,seed:detective.seed>>>0||20261127,
-  talked:new Set(),looted:new Set(),openedChests:new Set(),solvedShadows:new Set(),
-  composure:0,standUses:0,quizzesSolved:new Set(),quizIdx:0,
-  consumables:new Map(),equipment:new Set(),completedQuests:new Set(),badges:new Set(),
-  boughtCount:0,gardenActions:[]
- };
-
- const shared=el.closest("[data-world-shell]")?.player;
- shared?.bind(state,"osaka",()=>renderHud());
- const equipBonus=()=>[...state.equipment].reduce((acc,nid)=>{
-  const n=detective.nodes.find(nd=>nd.id===nid);if(!n)return acc;
-  acc.hp+=n.hp||0;acc.stamina+=n.stamina||0;acc.logic+=n.logic||0;acc.pokerface+=n.pokerface||0;return acc;
- },{hp:0,stamina:0,logic:0,pokerface:0});
-
- const stats=()=>{
-  const r=detectiveRankForExp(state.exp),eq=equipBonus();
-  return{rank:r,maxHp:hero.hp+(shared?.growth().bonus_hp??r.bonus_hp)+eq.hp,maxStamina:hero.stamina+(shared?0:r.bonus_stamina)+eq.stamina,
-         logic:(shared?.wisdom()??(hero.wisdom+r.bonus_logic))+eq.logic,pokerface:detective.composure+r.bonus_pokerface+eq.pokerface};
- };
-
- const clampVitals=()=>{
-  if(shared&&!shared.active(state))return;
-  const st=stats();state.hp=Math.max(0,Math.min(st.maxHp,state.hp));state.stamina=Math.max(0,Math.min(st.maxStamina,state.stamina));
- };
- const nextRoll=()=>{state.seed=worldRandomWord(state.seed);return state.seed};
-
- const curFloorEl=()=>el.querySelector(`.ui-floor[data-floor="${CSS.escape(detective.floor)}"]`);
- const tile=Number(curFloorEl()?.dataset.tile)||32;
-
- const shadowMap=new Map();
- const refreshShadowProps=()=>{
-  const f=curFloorEl();if(!f)return;
-  const props=[...f.querySelectorAll('.ui-prop[data-kind="shadow"]')];
-  props.forEach((prop,idx)=>{
-   const tx=Math.floor(parseFloat(prop.style.left)/tile),ty=Math.floor(parseFloat(prop.style.top)/tile);
-   const prof=detectiveClueProfile(idx,tx,ty,detective.seed,{bossCell:detective.boss_cell,startCell:detective.start_cell});
-   prop.setAttribute("data-shadow-id",prof.id);prop.setAttribute("data-shadow-tier",String(prof.tier));
-   if(prof.boss)prop.setAttribute("data-shadow-boss","true");
-   shadowMap.set(prof.id,{prop,prof,tx,ty,x:tx*tile+tile/2,y:ty*tile+tile/2});
-  });
- };
- refreshShadowProps();
-
- const updateRadar=()=>{
-  const checkedFloor=el.querySelector("input[name$='-floor']:checked")?.value||"";
-  if(checkedFloor!==detective.floor)return;
-  const pl=curFloorEl()?.querySelector(".ui-player");if(!pl)return;
-  const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-  const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-  const activeShadows=[...shadowMap.values()].filter(f=>!state.solvedShadows.has(f.prof.id));
-  const radarSpan=hud?.querySelector("[data-detective-radar]");
-  if(!radarSpan)return;
-  if(!activeShadows.length){radarSpan.textContent="✅ 全事件解明達成！";return}
-  const nr=nearestWorldTarget(px,py,activeShadows.map(f=>({id:f.prof.id,x:f.x,y:f.y})),tile);
-  if(nr)radarSpan.textContent=`${nr.arrow} ${nr.tiles}マス`;
- };
-
- const renderHud=()=>{
-  clampVitals();if(!hud)return;
-  const st=stats(),playerGlyph=el.querySelector(".ui-player span")?.textContent||"🕵️‍♂️";
-  const totalShadows=shadowMap.size||42,solvedCount=state.solvedShadows.size;
-  const pct=totalShadows?Math.round(100*solvedCount/totalShadows):0;
-  const qDone=state.completedQuests.size,qTotal=detective.quests.length;
-  hud.querySelector("[data-detective-hero]").textContent=`${playerGlyph} Lv.${st.rank.level} ${st.rank.title}`;
-  hud.querySelector("[data-detective-hp]").textContent=`❤️ ${state.hp}/${st.maxHp}`;
-  hud.querySelector("[data-detective-hp-bar]").style.width=`${Math.round(100*state.hp/Math.max(1,st.maxHp))}%`;
-  hud.querySelector("[data-detective-stamina]").textContent=`⚡ ${state.stamina}/${st.maxStamina}`;
-  hud.querySelector("[data-detective-stamina-bar]").style.width=`${Math.round(100*state.stamina/Math.max(1,st.maxStamina))}%`;
-  hud.querySelector("[data-detective-clues]").textContent=`🔍 解決 ${solvedCount}/${totalShadows} (${pct}%)`;
-  hud.querySelector("[data-detective-medals]").textContent=`🪙 ${state.medals}`;
-  hud.querySelector("[data-detective-gear]").textContent=`かしこさ ${st.logic}　ポーカーフェイス ${state.composure}/${st.pokerface}`;
-  hud.querySelector("[data-detective-qcount]").textContent=`${qDone}/${qTotal}`;
-  updateRadar();
- };
-
- const gainExp=amount=>{
-  if(!amount)return false;
-  const prevRank=detectiveRankForExp(state.exp).level;
-  state.exp+=amount;
-  const newRank=detectiveRankForExp(state.exp).level;
-  if(newRank>prevRank){
-   const st=stats();state.hp=st.maxHp;state.stamina=st.maxStamina;
-   showToast(`🎉 ランクアップ！ Lv.${newRank}【${st.rank.title}】へ昇格！ (全能力アップ＆全快)`);
-  }
-  renderHud();return true;
- };
-
- const questProgress=q=>{
-  if(q.kind==="talk")return q.target?Number(state.talked.has(q.target)):state.talked.size;
-  if(q.kind==="clue")return state.solvedShadows.size;
-  if(q.kind==="boss_clue"){
-   const boss=[...shadowMap.values()].find(s=>s.prof.boss);
-   return boss?Number(state.solvedShadows.has(boss.prof.id)):null;
-  }
-  if(q.kind==="drop")return state.looted.size;
-  if(q.kind==="chest")return state.openedChests.size;
-  if(q.kind==="refill")return state.standUses;
-  if(q.kind==="quiz")return state.quizzesSolved.size;
-  if(q.kind==="garden")return worldGarden(detective.seed,state.gardenActions).cells.length;
-  return null;
- };
-
- const checkQuests=()=>{
-  for(const q of detective.quests){
-   if(state.completedQuests.has(q.id))continue;
-   const p=questProgress(q);
-   if(p!==null&&p>=q.count){
-    state.completedQuests.add(q.id);gainExp(q.reward_exp);state.medals+=q.reward_medals;
-    showToast(`📜 事件解決:【${q.title}】達成！ (+${q.reward_exp}EXP / +${q.reward_medals}🪙)`);
-   }
-  }
-  const checkBadge=(id,cond)=>{
-   if(!cond||state.badges.has(id))return;
-   state.badges.add(id);const b=detective.badges.find(bd=>bd.id===id);
-   if(b)showToast(`🏅 探偵バッジ獲得:【${b.emoji} ${b.label}】！`);
-  };
-  for(const badge of detective.badges){
-   const progress=questProgress(badge);
-   checkBadge(badge.id,progress!==null&&progress>=badge.count);
-  }
-  renderHud();
- };
-
- const closeModal=()=>{overlay.hidden=true;overlay.replaceChildren()};
- const showCard=cardEl=>{overlay.replaceChildren(cardEl);overlay.hidden=false};
-
- const renderOrbs=effect=>{
-  const bar=worldEl("div",{className:"ui-rpg-orbs",role:"status","aria-label":effect.label});
-  for(const o of effect.orbs)bar.append(worldEl("span",{className:"ui-rpg-orb",textContent:o}));
-  return bar;
- };
-
- const syncBagTake=itemId=>{
-  const take=el.querySelector(`.ui-world-take[data-item-id="${CSS.escape(itemId)}"]`);
-  if(take&&take.getAttribute("aria-pressed")!=="true")take.click();
- };
-
- const solveShadow=(prof,staminaUsed=0)=>{
-  if(state.solvedShadows.has(prof.id))return;
-  state.solvedShadows.add(prof.id);state.stamina=Math.max(0,state.stamina-staminaUsed);
-  state.medals+=prof.medals;gainExp(prof.exp);
-  const curG=worldGarden(detective.seed,state.gardenActions);
-  const step=worldGardenStep(curG.value,prof.garden_step);
-  state.gardenActions.push(step);
-  const item=shadowMap.get(prof.id);
-  if(item&&item.prop){
-   item.prop.setAttribute("data-cleared","true");
-   worldBloom(item.prop,prof.bloom);
-  }
-  checkQuests();renderHud();
- };
-
- const useConsumable=key=>{
-  const item=state.consumables.get(key);if(!item||item.count<=0)return null;
-  item.count-=1;
-  if(item.count===0){
-   state.consumables.delete(key);
-   const take=el.querySelector(`.ui-world-take[data-item-id="${CSS.escape(item.itemId)}"]`);
-   if(take&&take.getAttribute("aria-pressed")==="true")take.click();
-  }
-  const st=stats();
-  if(item.hp)state.hp=Math.min(st.maxHp,state.hp+item.hp);
-  if(item.stamina)state.stamina=Math.min(st.maxStamina,state.stamina+item.stamina);
-  renderHud();
-  return item;
- };
-
- const openShadowModal=shadowId=>{
-  const item=shadowMap.get(shadowId);if(!item||state.solvedShadows.has(shadowId))return;
-  const prof=item.prof;
-  let foeTrick=prof.trick;
-  let st=stats(),guarding=false;
-  let finished=false;
-
-  const foeBar=worldEl("i",{style:"width:100%"});
-  const trickMeter=worldEl("div",{className:"ui-rpg-meter"},foeBar);
-  const trickText=worldEl("b",{textContent:`${foeTrick}/${prof.trick}`});
-  const heroHpText=worldEl("span",{textContent:`❤️ ${state.hp}/${st.maxHp}`});
-  const heroStaminaText=worldEl("span",{textContent:`⚡ ${state.stamina}/${st.maxStamina}`});
-  const logEl=worldEl("p",{className:"ui-rpg-text",textContent:`現場検証開始！【${prof.name}】のトリックを見破れ！`});
-  const orbsWrap=worldEl("div");
-
-  const syncVitals=()=>{
+ const openShadow=shadowId=>{
+  const{prof}=targets.get(shadowId);
+  let foeTrick=prof.trick,st=stats(),guarding=false,finished=false;
+  const foeBar=worldEl("i",{style:"width:100%"}),trickText=worldEl("b"),heroHpText=worldEl("span"),heroStaminaText=worldEl("span"),orbsWrap=worldEl("div");
+  const logEl=worldP(`現場検証開始！【${prof.name}】のトリックを見破れ！`,"ui-rpg-text"),supplies=worldEl("div",{className:"ui-rpg-actions"});
+  const sync=()=>{
    st=stats();
-   foeBar.style.width=`${Math.round(100*foeTrick/prof.trick)}%`;
-   trickText.textContent=`${Math.max(0,foeTrick)}/${prof.trick}`;
-   heroHpText.textContent=`❤️ ${state.hp}/${st.maxHp}`;
-   heroStaminaText.textContent=`⚡ ${state.stamina}/${st.maxStamina}`;
-   renderHud();
+   foeBar.style.width=`${Math.round(100*foeTrick/prof.trick)}%`;trickText.textContent=`${Math.max(0,foeTrick)}/${prof.trick}`;
+   heroHpText.textContent=`❤️ ${state.hp}/${st.maxHp}`;heroStaminaText.textContent=`⚡ ${state.stamina}/${st.maxVital}`;render();
   };
-
   // A delayed effect belongs to this encounter, not to the next card in the shared overlay.
-  const active=()=>overlay.firstElementChild===card&&!overlay.hidden;
-  const finish=()=>{
-   if(finished)return;
-   finished=true;
-   solveShadow(prof);
-   showToast(`✨【${prof.name}】のトリックを解明！街に${prof.bloom}が咲いた！ (+${prof.exp}EXP / +${prof.medals}🪙)`);
-   setTimeout(()=>{if(active())closeModal()},550);
+  const active=()=>cards.overlay.firstElementChild===card&&!cards.overlay.hidden;
+  const solved=()=>{
+   if(foeTrick>0)return false;
+   finished=true;clear(prof);cards.say(`✨【${prof.name}】のトリックを解明！街に${prof.bloom}が咲いた！ (+${prof.exp}EXP / +${prof.medals}🪙)`);
+   setTimeout(()=>{if(active())cards.close()},550);return true;
   };
-
   const executeTactic=tactic=>{
    if(finished||!active())return;
-   if(state.stamina<tactic.stamina){
-    logEl.textContent="スタミナ⚡が足りへん！近くの茶房で休むか、たこ焼きで回復するんや！";return;
-   }
-   state.stamina-=tactic.stamina;
-   guarding=tactic.kind==="pokerface";
+   if(state.stamina<tactic.stamina){logEl.textContent="スタミナ⚡が足りへん！近くの茶房で休むか、たこ焼きで回復するんや！";return}
+   state.stamina-=tactic.stamina;guarding=tactic.kind==="pokerface";
    if(guarding)state.composure=Math.min(st.pokerface,state.composure+1);
-   if(tactic.heal_hp)state.hp=Math.min(st.maxHp,state.hp+tactic.heal_hp);
-
-   const roll=nextRoll();
-   const focused=tactic.kind==="logic_burst"?state.composure:0;
+   state.hp=Math.min(st.maxHp,state.hp+(tactic.heal_hp||0));
+   const roll=nextRoll(),focused=tactic.kind==="logic_burst"?state.composure:0;
    if(focused)state.composure=0;
    const strike=detectiveStrike(st.logic+focused,roll,{multPct:tactic.mult_pct});
-   foeTrick-=strike.unravel;
-   orbsWrap.replaceChildren(renderOrbs(strike.effect));
-   const critTxt=strike.crit?" 💥 会心のロジック閃き！":"";
-   logEl.textContent=`${tactic.emoji}【${tactic.label}】！影のトリックを ${strike.unravel} 解明した！${critTxt}`;
-   syncVitals();
-
-   if(foeTrick<=0){finish();return}
-
+   foeTrick-=strike.unravel;orbsWrap.replaceChildren(orbs(strike.effect));
+   logEl.textContent=`${tactic.emoji}【${tactic.label}】！影のトリックを ${strike.unravel} 解明した！${strike.crit?" 💥 会心のロジック閃き！":""}`;
+   sync();if(solved())return;
    setTimeout(()=>{
     if(finished||!active())return;
-    const foeRoll=nextRoll();
-    const hit=detectiveContradictionHit(prof.confusion,st.pokerface,foeRoll,{guarding});
-    state.hp=Math.max(1,state.hp-hit.damage);
-    orbsWrap.replaceChildren(renderOrbs(hit.effect));
-    const guardTxt=guarding?" (ポーカーフェイスで半減！)":"";
-    logEl.textContent=`👤 影の幻惑が襲いかかる！ ${hit.damage} のメンタルダメージを受けた！${guardTxt}`;
-    syncVitals();
+    const hit=detectiveContradictionHit(prof.confusion,st.pokerface,nextRoll(),{guarding});
+    state.hp=Math.max(1,state.hp-hit.damage);orbsWrap.replaceChildren(orbs(hit.effect));
+    logEl.textContent=`👤 影の幻惑が襲いかかる！ ${hit.damage} のメンタルダメージを受けた！${guarding?" (ポーカーフェイスで半減！)":""}`;
+    sync();
    },650);
   };
-
-  const actionBtnsWrap=worldEl("div",{className:"ui-rpg-actions"});
-  for(const j of detective.tactics){
-   actionBtnsWrap.append(worldEl("button",{
-    type:"button",className:"ui-rpg-btn",
-    textContent:`${j.emoji} ${j.label} (${j.stamina}⚡)`,
-    onclick:()=>executeTactic(j)
-   }));
-  }
-  actionBtnsWrap.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"💨 一旦退避",onclick:closeModal}));
-  const consumablesWrap=worldEl("div",{className:"ui-rpg-actions"});
-  const rebuildConsumables=()=>{
-   consumablesWrap.replaceChildren();
-   for(const[k,v]of state.consumables.entries()){
-    if(v.count<=0)continue;
-    consumablesWrap.append(worldEl("button",{
-     type:"button",className:"ui-rpg-btn",
-     textContent:`${v.emoji} ${v.label} ×${v.count}`,
-     onclick:()=>{
-      if(finished||!active())return;
-      const used=useConsumable(k);
-      if(used){
-       if(used.logic){
-        foeTrick-=used.logic;
-        logEl.textContent=`${used.emoji}【${used.label}】を使用！影のトリックを ${used.logic} 解明した！`;
-        syncVitals();
-        if(foeTrick<=0){finish();return}
-       }else{
-        logEl.textContent=`${used.emoji}【${used.label}】を使用！バイタルを回復した！`;
-        syncVitals();
-       }
-       rebuildConsumables();
-      }
-     }
-    }));
-   }
+  const supply=key=>{
+   if(finished||!active())return;
+   const used=use(key);foeTrick-=used.logic;
+   logEl.textContent=`${used.emoji}【${used.label}】を使用！`+(used.logic?`影のトリックを ${used.logic} 解明した！`:"バイタルを回復した！");
+   sync();if(!solved())drawSupplies();
   };
-  rebuildConsumables();
-
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${prof.name}現場検証`},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${prof.emoji} ${prof.name} (Lv.${prof.tier})`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   worldEl("div",{className:"ui-rpg-row"},
-    worldEl("span",{textContent:"難解度・トリックHP:"}),
-    trickMeter,
-    trickText),
-   worldEl("div",{className:"ui-rpg-row ui-rpg-row-top"},
-    heroHpText,
-    heroStaminaText),
-   orbsWrap,logEl,actionBtnsWrap,consumablesWrap);
-  showCard(card);
+  const drawSupplies=()=>supplies.replaceChildren(...[...state.consumables.values()].map(c=>worldBtn(`${c.emoji} ${c.label} ×${c.count}`,()=>supply(c.key))));
+  drawSupplies();sync();
+  const card=cards.show(`${prof.emoji} ${prof.name} (Lv.${prof.tier})`,`${prof.name}現場検証`,[
+   worldEl("div",{className:"ui-rpg-row"},worldEl("span",{textContent:"難解度・トリックHP:"}),worldEl("div",{className:"ui-rpg-meter"},foeBar),trickText),
+   worldEl("div",{className:"ui-rpg-row ui-rpg-row-top"},heroHpText,heroStaminaText),orbsWrap,logEl,
+   worldEl("div",{className:"ui-rpg-actions"},...detective.tactics.map(j=>worldBtn(`${j.emoji} ${j.label} (${j.stamina}⚡)`,()=>executeTactic(j))),worldBtn("💨 一旦退避",cards.close)),supplies]);
  };
 
- const openNpcDialog=(nodeId,pageIdx=0)=>{
-  const node=detective.nodes.find(nd=>nd.id===nodeId);if(!node)return;
-  state.talked.add(nodeId);checkQuests();
-  const pages=[node.greeting,...(node.lines||[])];
-  let idx=Math.min(pageIdx,pages.length-1);
-  const textEl=worldEl("p",{className:"ui-rpg-text"}),orbsWrap=worldEl("div"),actionsEl=worldEl("div",{className:"ui-rpg-actions"});
-  const renderPage=()=>{
-   textEl.textContent=`[${idx+1}/${pages.length}] ${pages[idx]}`;
-   actionsEl.replaceChildren();
-   if(idx>0)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"◀ もどる",onclick:()=>{idx-=1;renderPage()}}));
-   if(idx<pages.length-1)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"つぎへ ▶",onclick:()=>{idx+=1;renderPage()}}));
-   if(node.refill)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:node.emoji+" 休憩する（全快）",onclick:()=>{
-    const st=stats();state.hp=st.maxHp;state.stamina=st.maxStamina;state.standUses+=1;
-    orbsWrap.replaceChildren(renderOrbs(detectiveOrbEffect(st.maxStamina,true)));
-    textEl.textContent="✨ ひと息ついて、HPとスタミナが全快した！";checkQuests();
-   }}));
-   if(node.shop)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🛒 船場どうぐ屋",onclick:()=>openShopDialog(nodeId)}));
-   if(node.quiz&&detective.quizzes.length)actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"📝 証言を照合する",onclick:()=>openQuizDialog(nodeId)}));
-   actionsEl.append(worldEl("button",{type:"button",className:"ui-rpg-btn",...(idx===pages.length-1?{"data-primary":""}:{}),textContent:"とじる",onclick:closeModal}));
-  };
-  renderPage();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":`${node.label}との対話`},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`${node.emoji} ${node.speaker}`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   textEl,orbsWrap,actionsEl);
-  showCard(card);
- };
-
- const openShopDialog=nodeId=>{
-  const node=detective.nodes.find(nd=>nd.id===nodeId);
-  const list=worldEl("div",{className:"ui-rpg-list"});
-  const medalTag=worldEl("p",{className:"ui-rpg-subnote",textContent:`所持メダル: 🪙 ${state.medals}`});
-  const rebuild=()=>{
-   medalTag.textContent=`所持メダル: 🪙 ${state.medals}`;
-   list.replaceChildren(...detective.shop.map(sh=>worldEl("div",{className:"ui-rpg-row"},
-    worldEl("div",{className:"ui-rpg-row-top"},
-     worldEl("b",{textContent:`${sh.emoji} ${sh.label}`}),
-     worldEl("span",{textContent:`🪙 ${sh.cost}`})),
-    worldEl("p",{className:"ui-rpg-subnote",textContent:sh.desc+" "+sh.effect}),
-    worldEl("button",{
-     type:"button",className:"ui-rpg-btn",
-     textContent:`購入 (🪙 ${sh.cost})`,
-     disabled:state.medals<sh.cost,
-     onclick:()=>{
-      if(state.medals<sh.cost)return;
-      state.medals-=sh.cost;state.boughtCount+=1;
-      const key="shop:"+sh.id,cur=state.consumables.get(key)||{key,itemId:`${wid}-detective-shop-${sh.id}`,emoji:sh.emoji,label:sh.label,item_type:sh.item_type,hp:sh.hp,stamina:sh.stamina,logic:sh.logic,pokerface:sh.pokerface,count:0};
-      cur.count+=1;state.consumables.set(key,cur);
-      syncBagTake(cur.itemId);
-      showToast(`🛒 ${sh.emoji} ${sh.label} を購入した！`);
-      rebuild();renderHud();
-     }
-    }))));
-  };
-  rebuild();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"船場どうぐ屋"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`🛒 ${node.speaker}の船場どうぐ屋`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   medalTag,list,
-   worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(nodeId)})));
-  showCard(card);
- };
-
- const openQuizDialog=nodeId=>{
-  const node=detective.nodes.find(nd=>nd.id===nodeId);
-  const qz=detective.quizzes[state.quizIdx%detective.quizzes.length];
-  if(qz.witness&&!state.talked.has(qz.witness)){
-   const witness=detective.nodes.find(n=>n.id===qz.witness);
-   showToast(witness.label+"に目撃通報を聞いてから戻ろう。");return;
-  }
-  state.quizIdx=(state.quizIdx+1)%detective.quizzes.length;
-  const resultBox=worldEl("div",{className:"ui-rpg-subpanel",hidden:true});
-  const choiceBtns=[];
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"証言照合"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:`📚 ${node.speaker}の証言照合`}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   qz.repo?worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${qz.repo}`}):null,
-   worldEl("p",{className:"ui-rpg-text",textContent:qz.prompt}),
-   worldEl("div",{className:"ui-rpg-actions"},...qz.choices.map((c,idx)=>{
-    const btn=worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:`${idx+1}. ${c}`,onclick:()=>{
-     for(const b of choiceBtns)b.disabled=true;
-     const ok=idx===qz.correct;resultBox.hidden=false;
-     let rewardNote="";
-     if(ok&&!state.quizzesSolved.has(qz.prompt)){
-      state.quizzesSolved.add(qz.prompt);gainExp(20);state.medals+=20;rewardNote=" (+20 EXP / +20🪙)";checkQuests();
-     }
-     resultBox.replaceChildren(
-      worldEl("p",{className:"ui-rpg-text",textContent:(ok?"⭕ 正解！":"❌ 残念！")+rewardNote}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:qz.explanation}),
-      worldEl("div",{className:"ui-rpg-actions"},
-       worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:detective.quizzes.length===1?"もう一度照合":"次の証言 ▶",onclick:()=>openQuizDialog(nodeId)}),
-       worldEl("button",{type:"button",className:"ui-rpg-btn","data-primary":"",textContent:"会話にもどる",onclick:()=>openNpcDialog(nodeId)})));
-    }});
-    choiceBtns.push(btn);return btn;
-   })),
-   resultBox);
-  showCard(card);
- };
-
- const interactNode=nodeId=>{
-  const node=detective.nodes.find(nd=>nd.id===nodeId);if(!node)return;
-  if(node.kind==="npc")return openNpcDialog(nodeId);
-  if(node.kind==="stand"){
-   const st=stats();state.hp=st.maxHp;state.stamina=st.maxStamina;state.standUses+=1;
-   showToast(`${node.emoji} ${node.label}で休憩！ HPとスタミナが全快した。`);checkQuests();return;
-  }
-  if(node.kind==="drop"){
-   if(state.looted.has(nodeId))return;
-   state.looted.add(nodeId);
-   const nodeEl=curFloorEl()?.querySelector(`.ui-detective-node[data-detective-id="${CSS.escape(nodeId)}"]`);
-   if(nodeEl)nodeEl.setAttribute("data-detective-collected","true");
-   const itemId=`${wid}-detective-${nodeId}`;syncBagTake(itemId);
-   if(node.usage==="equipment"){
-    state.equipment.add(nodeId);
-   }else{
-    const key="drop:"+nodeId,cur=state.consumables.get(key)||{key,itemId,emoji:node.item_emoji,label:node.item_label,item_type:node.item_type,hp:node.hp,stamina:node.stamina,logic:node.logic,count:0};
-    cur.count+=1;state.consumables.set(key,cur);
-   }
-   gainExp(node.exp);state.medals+=node.medals;
-   showToast(`✨ ${node.item_emoji} ${node.item_label}を拾った！ (+${node.exp}EXP / +${node.medals}🪙)`);
-   checkQuests();return;
-  }
-  if(node.kind==="chest"){
-   if(state.openedChests.has(nodeId))return;
-   if(node.requires_clues&&state.solvedShadows.size<node.requires_clues){
-    const left=node.requires_clues-state.solvedShadows.size;
-    showToast(`🔒 暗号ロックがかかっていて開かない！（あと ${left} 箇所の事件解明が必要）`);return;
-   }
-   state.openedChests.add(nodeId);state.equipment.add(nodeId);
-   const nodeEl=curFloorEl()?.querySelector(`.ui-detective-node[data-detective-id="${CSS.escape(nodeId)}"]`);
-   if(nodeEl){
-    nodeEl.setAttribute("data-detective-opened","true");
-    const glyph=nodeEl.querySelector(".ui-detective-glyph");if(glyph&&node.opened_emoji)glyph.textContent=node.opened_emoji;
-   }
-   const itemId=`${wid}-detective-${nodeId}`;syncBagTake(itemId);
-   gainExp(node.exp);state.medals+=node.medals;
-   showToast(`🎁 宝箱を開けた！ ${node.item_emoji} ${node.item_label} を装備！ (+${node.exp}EXP / +${node.medals}🪙)`);
-   checkQuests();return;
-  }
- };
-
- const openJournal=(defaultTab="quests")=>{
-  let activeTab=defaultTab;
-  const tabs=[["quests","📋 事件ファイル"],["badges","🏅 探偵バッジ"],["gear","🕵️‍♂️ 装備・どうぐ"],["garden","🌸 浪速緑化"]];
-  const tabBtns=[];
-  const body=worldEl("div",{className:"ui-rpg-journal-body"});
-
-  const drawBody=()=>{
-   body.replaceChildren();
-   if(activeTab==="quests"){
-    body.append(worldEl("div",{className:"ui-rpg-list"},...detective.quests.map(q=>{
-     const cur=questProgress(q),done=cur>=q.count;
-     return worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},
-       worldEl("span",{textContent:(done?"✅ ":"⏳ ")+q.title}),
-       worldEl("span",{textContent:`${Math.min(cur,q.count)}/${q.count}`})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:q.desc}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:`報酬: +${q.reward_exp}EXP / +${q.reward_medals}🪙`}));
-    })));
-   }else if(activeTab==="badges"){
-    body.append(worldEl("div",{className:"ui-rpg-list"},...detective.badges.map(b=>{
-     const earned=state.badges.has(b.id);
-     return worldEl("div",{className:"ui-rpg-row"},
-      worldEl("div",{className:"ui-rpg-row-top"},
-       worldEl("b",{textContent:`${b.emoji} ${b.label}`}),
-       worldEl("span",{textContent:earned?"獲得済み ✅":"未獲得 🔒"})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:b.desc}));
-    })));
-   }else if(activeTab==="gear"){
-    const st=stats();
-    const rows=[
-     worldEl("p",{className:"ui-rpg-text",textContent:`🕵️‍♂️ 現在の階級: Lv.${st.rank.level}【${st.rank.title}】 (EXP: ${state.exp}/${st.rank.next_exp})`}),
-     worldEl("p",{className:"ui-rpg-subnote",textContent:`能力値: 最大HP ❤️ ${st.maxHp} / 最大スタミナ ⚡ ${st.maxStamina} / かしこさ 💡 ${st.logic} / ポーカーフェイス ${state.composure}/${st.pokerface}（守ると蓄積し、閃きで消費）`}),
-     worldEl("h4",{className:"ui-rpg-subtitle",textContent:"常備する捜査道具"})
-    ];
-    for(const eqId of state.equipment){
-     const n=detective.nodes.find(nd=>nd.id===eqId);
-     if(n)rows.push(worldEl("div",{className:"ui-rpg-row"},
-      worldEl("b",{textContent:`${n.item_emoji} ${n.item_label}`}),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:n.desc+" "+n.effect})));
-    }
-    if(!state.equipment.size)rows.push(worldEl("p",{className:"ui-rpg-subnote",textContent:"装備品はまだありません。落とし物や宝箱を探してみよう！"}));
-    rows.push(worldEl("h4",{className:"ui-rpg-subtitle",textContent:"所持どうぐ・補給品"}));
-    for(const[,v]of state.consumables.entries()){
-     if(v.count<=0)continue;
-     rows.push(worldEl("div",{className:"ui-rpg-row"},
-      worldEl("b",{textContent:`${v.emoji} ${v.label} ×${v.count}`}),
-      worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:v.logic?"現場専用":"つかう",disabled:Boolean(v.logic),onclick:()=>{useConsumable(v.key);drawBody()}})));
-    }
-    body.append(worldEl("div",{className:"ui-rpg-list"},...rows));
-   }else if(activeTab==="garden"){
-    const g=worldGarden(detective.seed,state.gardenActions);
-    const cellsGrid=worldEl("div",{className:"ui-detective-garden"});
-    const cellMap=new Map(g.cells);
-    for(let i=0;i<64;i++){
-     const glyph=cellMap.get(i)||"";
-     cellsGrid.append(worldEl("div",{className:"ui-detective-cell",textContent:glyph}));
-    }
-    const rewardBar=worldEl("div",{className:"ui-detective-rewards"},
-     worldEl("strong",{textContent:`緑化進捗: ${cellMap.size}/64マス `}),
-     ...g.rewards.map(r=>worldEl("span",{textContent:` ${r}記念スタンプ`}))
-    );
-    body.append(
-     worldEl("p",{className:"ui-rpg-text",textContent:"事件の影を解明するごとに、浪速の街に草木や花々の緑が広がっていきます。"}),
-     cellsGrid,rewardBar
-    );
-   }
-  };
-
-  const nav=worldEl("nav",{className:"ui-rpg-journal-tabs"},...tabs.map(([id,title])=>{
-   const btn=worldEl("button",{
-    type:"button",className:"ui-rpg-pill",
-    textContent:title,
-    ...(id===activeTab?{"data-active":""}:{}),
-    onclick:()=>{
-     activeTab=id;
-     for(const b of tabBtns)b.removeAttribute("data-active");
-     btn.setAttribute("data-active","");
-     drawBody();
-    }
-   });
-   tabBtns.push(btn);return btn;
-  }));
-
-  drawBody();
-  const card=worldEl("div",{className:"ui-rpg-card",role:"dialog","aria-modal":"true","aria-label":"浪速探偵手帳"},
-   worldEl("div",{className:"ui-rpg-card-head"},
-    worldEl("h3",{className:"ui-rpg-card-title",textContent:"📋 浪速探偵手帳"}),
-    worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":"とじる",textContent:"✖️",onclick:closeModal})),
-   nav,body);
-  showCard(card);
- };
-
- hud?.querySelector("[data-detective-journal-btn]")?.addEventListener("click",()=>openJournal("quests"));
  let radarTarget=null;
- hud?.querySelector("[data-detective-radar-btn]")?.addEventListener("click",()=>{
-  const checkedFloor=el.querySelector("input[name$='-floor']:checked")?.value||"";
-  if(checkedFloor!==detective.floor)return;
-  const pl=curFloorEl()?.querySelector(".ui-player");if(!pl)return;
-  const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-  const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-  const activeShadows=[...shadowMap.values()].filter(f=>!state.solvedShadows.has(f.prof.id));
-  if(!activeShadows.length){showToast("✅ オオサカの全事件を解明済みです！");return}
-  const nr=nearestWorldTarget(px,py,activeShadows.map(f=>({id:f.prof.id,x:f.x,y:f.y})),tile);
-  if(nr){
-   const walkForm=el.querySelector(".ui-world-walk");
-   if(walkForm){
-    radarTarget=nr;
-    walkForm.elements.x.value=nr.x;walkForm.elements.y.value=nr.y;
-    walkForm.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
-    showToast(`🧭 一番近い事件現場 (${nr.x}, ${nr.y}) へ急行中！`);
-   }
-  }
+ el.querySelector("[data-detective-radar-btn]")?.addEventListener("click",()=>{
+  const near=nearest(),walk=el.querySelector(".ui-world-walk");
+  if(!near){if(!left().length)cards.say("✅ オオサカの全事件を解明済みです！");return}
+  if(!walk)return;
+  radarTarget=near;walk.elements.x.value=near.x;walk.elements.y.value=near.y;
+  walk.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+  cards.say(`🧭 一番近い事件現場 (${near.x}, ${near.y}) へ急行中！`);
  });
-
- el.addEventListener("click",e=>{
-  const shadowEl=e.target.closest('.ui-prop[data-kind="shadow"]');
-  if(shadowEl){
-   const sid=shadowEl.getAttribute("data-shadow-id");
-   if(sid&&!state.solvedShadows.has(sid))openShadowModal(sid);
-   return;
-  }
-  const nodeEl=e.target.closest('.ui-detective-node');
-  if(nodeEl){
-   const nid=nodeEl.getAttribute("data-detective-id");
-   if(nid)interactNode(nid);
-  }
- });
-
- let lastContact="";
- const watch=()=>{
-  if(!el.isConnected)return;
-  const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"";
-  if(curFloor===detective.floor){
-   const f=curFloorEl();
-   const pl=f?.querySelector(".ui-player");
-   if(pl){
-    const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x)||0;
-    const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y)||0;
-    const ptx=Math.floor(px/tile),pty=Math.floor(py/tile);
-    const hitShadow=[...shadowMap.values()].find(s=>s.tx===ptx&&s.ty===pty&&!state.solvedShadows.has(s.prof.id));
-    const hitNode=detective.nodes.find(nd=>nd.tx===ptx&&nd.ty===pty);
-    const spotWalk=Boolean(el.querySelector(".ui-sheet-item:target"));
-    const blocked=spotWalk||!overlay.hidden||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||el.querySelector(".ui-sheet-item[data-open]");
-    // A new walking destination cancels compass guidance. Ordinary walking keeps contact encounters.
-    if(radarTarget&&(Number(pl.dataset.targetX)!==radarTarget.x||Number(pl.dataset.targetY)!==radarTarget.y)){
-     radarTarget=null;
-    }
-    if(radarTarget&&(hitShadow?.prof.id===radarTarget.id||state.solvedShadows.has(radarTarget.id)))radarTarget=null;
-    if(!blocked&&!radarTarget){
-     if(hitShadow){
-      if(lastContact!==hitShadow.prof.id){
-       lastContact=hitShadow.prof.id;
-       if(hitShadow.prof.tier===1&&state.stamina>=detective.walk_cost){
-        solveShadow(hitShadow.prof,detective.walk_cost);
-        showToast(`🔍 ${hitShadow.prof.name}を解明！${hitShadow.prof.bloom}が咲いた！ +${hitShadow.prof.exp}EXP +${hitShadow.prof.medals}🪙`);
-       }else{
-        openShadowModal(hitShadow.prof.id);
-       }
-      }
-     }else if(hitNode){
-      if(lastContact!==hitNode.id){
-       lastContact=hitNode.id;
-       interactNode(hitNode.id);
-      }
-     }else if(lastContact){
-      lastContact="";
-     }
-    }
-    updateRadar();
-   }
-  }else{radarTarget=null}
-  setTimeout(()=>requestAnimationFrame(watch),110);
- };
-
- checkQuests();renderHud();requestAnimationFrame(watch);
+ g.steps((px,py,pl)=>{
+  const tx=Math.floor(px/tile),ty=Math.floor(py/tile),here=p=>p.tx===tx&&p.ty===ty,shadow=left().find(here);
+  // A new walking destination cancels compass guidance. Ordinary walking keeps contact encounters.
+  if(radarTarget&&(Number(pl.dataset.targetX)!==radarTarget.x||Number(pl.dataset.targetY)!==radarTarget.y||shadow?.id===radarTarget.id||isClear(radarTarget.id)))radarTarget=null;
+  return radarTarget||el.querySelector(".ui-sheet-item:target")?null:[shadow,detective.nodes.find(here)];
+ },()=>{radarTarget=null});
  return el;
 }
 
@@ -6093,51 +5062,6 @@ def world_document(spec: Any, *, theme: str = "modern") -> str:
     # 🌍 world.js lives here now (WORLD_JS), not in PySaiyanWeBoo: the same inline module, after the body.
     return render_document(trusted_html=world_html(world) + module_script(js), title=world["title"], theme=theme,
                            css=bundled_css() + world_css(world))
-
-
-def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogue", columns: int = 8,
-                    cell: tuple[int, int] = (160, 64), margin: int = 64, shell: bool = False,
-                    tools: dict[str, Any] | None = None) -> dict[str, Any]:
-    """A ``world/1`` map from a flat catalogue, one floor per ``group`` (more than 64 in a group continue on another floor).
-
-    Each item is ``{"id", "label", "group"}`` plus optional ``"emoji"``, ``"category"`` (a filter chip) and ``"body"`` (the info sheet).
-    The page never changes: tap a spot, read its sheet. ``shell=True`` gives it the header / side / footer layout (🏠 ⭐ ⚙️, ☰ the places, a
-    floor pulldown) so a long catalogue needs no scrolling and no page change; ``tools`` adds emoji of your own (see ``world/1``). Spots sit on a grid whose sizes default to multiples of 8. For a list of screens like
-    flutter_navigation_basic's ``screens.json`` map the fields first, e.g. ``{"id": s["name"], "label": s["title"], "emoji": s["emoji"],
-    "group": s["category"], "category": s["domainKey"], "body": s["description"]}``; the data itself stays with its owner."""
-    if not isinstance(items, list) or not 1 <= len(items) <= 512:
-        raise ValueError("a catalogue lists 1..512 items")
-    if any(type(v) is not int or v <= 0 for v in (columns, margin, *cell)):
-        raise ValueError("columns, cell and margin are positive integers")
-    slug = lambda text: re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:28] or "x"
-    groups: dict[str, list[dict[str, Any]]] = {}
-    taken: set[str] = set()
-    for item in items:
-        if not isinstance(item, dict) or set(item) - {"id", "label", "group", "emoji", "category", "body"}:
-            raise ValueError("an item has id, label, group, emoji, category and body")
-        base = slug(item.get("id"))
-        unique, n = base, 2
-        while unique in taken:                                   # the same slug twice: Screen1 and screen-1 become screen1 and screen1-2
-            unique, n = f"{base}-{n}", n + 1
-        taken.add(unique)
-        label = (f"{item.get('emoji')} " if item.get("emoji") else "") + _world_text(item.get("label"), "label", 80)
-        category = slug(item["category"]) if item.get("category") not in (None, "") else ""
-        groups.setdefault(_world_text(item.get("group"), "group", 80), []).append(
-            {"id": unique, "label": label if len(label) <= 40 else label[:39] + "…", "category": category, "body": item.get("body", "")})
-    floors = []
-    for group, spots in groups.items():
-        for part, start in enumerate(range(0, len(spots), 64)):
-            chunk = spots[start:start + 64]
-            rows = -(-len(chunk) // columns)
-            floors.append({"id": f"f{len(floors) + 1}", "label": (group if part == 0 else f"{group} {part + 1}")[:40],
-                           "width": 2 * margin + min(columns, len(chunk)) * cell[0], "height": 2 * margin + rows * cell[1],
-                           "spots": [{"id": spot["id"], "label": spot["label"], "category": spot["category"], "body": spot["body"],
-                                      "x": margin + (i % columns) * cell[0] + cell[0] // 2, "y": margin + (i // columns) * cell[1] + cell[1] // 2}
-                                     for i, spot in enumerate(chunk)]})
-    if len(floors) > 8:
-        raise ValueError("a world has at most 8 floors: fewer groups, or fewer than 64 items in each")
-    spec = {"schema": WORLD_SCHEMA, "id": id, "title": title, "floors": floors, **({"shell": True} if shell else {}), **({"tools": tools} if tools else {})}
-    return world_validate(spec)
 
 
 # 📝 A world written as Markdown＋TOON (docs/world-<id>.md): under its ``#`` title one ```toon block ``world:`` (everything but the
@@ -6233,459 +5157,12 @@ def example_data(name: str) -> Any:
     except KeyError:
         raise ValueError(f"unknown example: {name} (one of {', '.join(EXAMPLES)})") from None
 
-# --- 🎞 World-specific demo scenes, recorded with PySaiyanWeBoo's shared GIF tools ---
-# python scripts/world.py record media/world --only pick keys --width 480
-
-ROOT = Path(__file__).resolve().parents[1]
-FRAME_MS = 80                                   # at most one screenshot per 80 ms while a scene waits
-SPEC = example_data("school")
-FLOOR = world_validate(SPEC)["floors"][0]
-W, H, T = FLOOR["width"], FLOOR["height"], FLOOR["tile"]
-CLASSROOM = f'.ui-floor[data-floor="{FLOOR["id"]}"]'
-PICKED = "() => !document.querySelector('.ui-world').hasAttribute('data-pick')"
-SETTLED = ("() => { const f = [...document.querySelectorAll('.ui-floor')].find(f => getComputedStyle(f).display !== 'none'), p = f.querySelector('.ui-player'), s = p.style;"
-           "return Math.abs(parseFloat(s.getPropertyValue('--px')) - +p.dataset.targetX) < .01 && Math.abs(parseFloat(s.getPropertyValue('--py')) - +p.dataset.targetY) < .01 }")   # the shown floor's player has arrived
-PLAYER = (0.48, 0.69)                           # where a character standing at the door is on screen: a zoom target
-WORLDS = {"school": SPEC, "overworld": example_data("overworld"), "cities": example_data("cities"), "nagoya": example_data("nagoya")}   # the specs a scene can open; a GIF is <world>-<scene>.gif
-
-
-class Scene(NamedTuple):
-    width: int
-    height: int
-    touch: bool
-    crop: str | None
-    fn: Callable
-    world: str
-
-
-SCENES: dict[str, Scene] = {}
-
-
-def scene(name, width=560, height=720, touch=False, crop=".ui-world", world="school"):
-    def add(fn):
-        SCENES[name] = Scene(width, height, touch, crop, fn, world)
-        return fn
-    return add
-
-
-def choose(page, emoji):
-    page.click(f'[data-emoji="{emoji}"]')
-    page.wait_for_function(PICKED)
-    page.wait_for_timeout(500)                  # the camera finishes its short glide
-
-
-def at(page, x, y):
-    """Page coordinates of the middle of tile (x, y) of the classroom, wherever the camera has put it."""
-    left, top, width, height = page.eval_on_selector(CLASSROOM, "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }")
-    return left + (x * T + T / 2) * width / W, top + (y * T + T / 2) * height / H
-
-
-def tap(page, cam, x, y):
-    page.mouse.click(*at(page, x, y))
-    cam.until(SETTLED)
-    cam.hold(500)
-
-
-def key(page, cam, name, repeat_ms=0):
-    """A key press; with repeat_ms the key is held and the browser repeats it."""
-    end = time.monotonic() + repeat_ms / 1000
-    page.keyboard.down(name)
-    while time.monotonic() < end:
-        cam.hold(FRAME_MS)
-        page.keyboard.down(name)                # a repeating keydown
-    page.keyboard.up(name)
-    cam.hold(300)
-
-
-def more(page, cam, name="more", ms=700):
-    """Open a menu: ``settings`` is the header's ⚙️ (pause, change emoji, language), ``favorites`` the header's ⭐, ``spots`` the side's ☰
-    list of places and ``more`` the side's ⋯ (walk to X/Y, find myself)."""
-    page.click(f'.ui-world-menu[data-menu="{name}"] summary')
-    cam.hold(ms)
-
-
-@scene("pick")
-def _pick(page, cam, tmp):
-    """The picker comes first; choosing a character puts it in the room."""
-    cam.hold(1200)
-    page.click('[data-emoji="🦊"]')
-    cam.until(PICKED)
-    cam.hold(600)
-    cam.zoom(PLAYER)
-
-
-@scene("avatar-text")
-def _avatar_text(page, cam, tmp):
-    """Change the character later: type any text, an emoji or both."""
-    choose(page, "🙂")
-    cam.hold(600)
-    more(page, cam, "settings")
-    page.click("[data-pick-open]")
-    cam.hold(900)
-    page.click(".ui-world-pick-form input")
-    for char in "先生🍎":                          # typed one character at a time so the GIF shows it
-        page.keyboard.type(char)
-        cam.hold(400)
-    page.keyboard.press("Enter")
-    cam.until(PICKED)
-    cam.hold(600)
-    cam.zoom(PLAYER)
-
-
-@scene("keys")
-def _keys(page, cam, tmp):
-    """Arrow keys and WASD, one tile per press, held keys repeat; desks stop the walk."""
-    choose(page, "🐱")
-    cam.hold(600)
-    key(page, cam, "ArrowUp", 1400)            # straight into a desk row: the cat stops
-    key(page, cam, "ArrowLeft")                 # sideways into the aisle
-    key(page, cam, "ArrowUp", 3200)             # along the aisle to the teacher's desk
-    for name in "ddd":
-        key(page, cam, name)
-    for name in "sss":
-        key(page, cam, name)
-    key(page, cam, "a")
-    cam.hold(900)
-
-
-@scene("tap")
-def _tap(page, cam, tmp):
-    """Tap a chair and the player walks around the desks to it; a desk itself ends on the nearest free tile."""
-    choose(page, "😎")
-    cam.hold(600)
-    tap(page, cam, 2, 8)
-    tap(page, cam, 9, 6)
-    tap(page, cam, 5, 11)                       # a desk: the nearest free tile
-    cam.hold(600)
-
-
-@scene("phone", width=360, height=640, touch=True)
-def _phone(page, cam, tmp):
-    """A phone: tap a character, walk with the arrow keys, drag the map away and come back with 自分の場所."""
-    cam.hold(900)
-    page.tap('[data-emoji="🐶"]')
-    cam.until(PICKED)
-    cam.hold(700)
-    key(page, cam, "ArrowUp", 1400)
-    key(page, cam, "ArrowLeft", 400)
-    key(page, cam, "ArrowUp", 2400)
-    key(page, cam, "ArrowRight", 700)
-    left, top, width, height = page.eval_on_selector(".ui-world-view", "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }")
-    page.mouse.move(left + width / 2, top + height / 2)
-    page.mouse.down()
-    for i in range(1, 9):                       # drag: the camera stops following
-        page.mouse.move(left + width / 2 - 12 * i, top + height / 2 + 24 * i)
-        cam.hold(FRAME_MS)
-    page.mouse.up()
-    cam.hold(700)
-    more(page, cam)
-    page.click("[data-me]")
-    cam.hold(1400)
-
-
-@scene("menu")
-def _menu(page, cam, tmp):
-    """The side menu: the ☰ list shows an arrow from you to each place; tap one and the arrow turns to 📍 as you arrive."""
-    choose(page, "🐱")
-    cam.hold(500)
-    key(page, cam, "ArrowUp", 900)
-    more(page, cam, "spots", 1800)
-    page.click('.ui-world-spots a[href="#school-spot-classroom-board"]')
-    cam.until(SETTLED)
-    cam.hold(800)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-    more(page, cam, "spots", 1600)
-
-
-@scene("header")
-def _header(page, cam, tmp):
-    """The header: ⭐ star two places (one on another floor), see them in the ⭐ list, 🗺️ an emoji tool, 🌐 the language, 🏠 back home."""
-    choose(page, "🦊")
-    cam.hold(500)
-    more(page, cam, "spots", 900)
-    page.click('.ui-world-spots[data-floor="classroom"] li:nth-child(1) .ui-world-star')
-    cam.hold(700)
-    page.keyboard.press("Escape")
-    page.select_option(".ui-world-goto", "yard")
-    cam.hold(700)
-    more(page, cam, "spots", 600)
-    page.click('.ui-world-spots[data-floor="yard"] li:nth-child(2) .ui-world-star')
-    cam.hold(700)
-    page.keyboard.press("Escape")
-    page.click('.ui-world-head .ui-world-menu[data-menu="favorites"] summary')
-    cam.hold(1500)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"]:has(summary:text("🗺️")) summary')
-    cam.hold(1500)
-    more(page, cam, "settings", 800)
-    page.select_option(".ui-world-head [data-lang]", "fr")
-    cam.hold(900)
-    page.select_option(".ui-world-head [data-lang]", "ja")
-    cam.hold(600)
-    page.keyboard.press("Escape")
-    page.click(".ui-world-head .ui-world-home")
-    cam.hold(700)
-    page.click('.ui-world-ask button[data-t="home"]')
-    cam.hold(1000)
-
-
-@scene("floors")
-def _floors(page, cam, tmp):
-    """Floors and spots: go to the schoolyard, tap a spot, read it, come back to the classroom."""
-    choose(page, "🐸")
-    cam.hold(500)
-    page.select_option(".ui-world-goto", "yard")
-    cam.hold(1200)
-    page.click('a.ui-spot[href="#school-spot-flowers"]')
-    cam.hold(1600)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-    page.select_option(".ui-world-goto", "classroom")
-    cam.hold(900)
-    page.click('a.ui-spot[href="#school-spot-classroom-board"]')
-    cam.hold(1600)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(600)
-
-
-@scene("quest")
-def _quest(page, cam, tmp):
-    """Educational RPG loop: pick up a dropped item on contact, talk to the teacher, open a quiz chest, check 🏆 study log and visit the lab."""
-    choose(page, "🤓")
-    cam.hold(400)
-    tap(page, cam, 10, 14)                      # walk right below dropped 📝 観察メモ
-    key(page, cam, "ArrowUp")                   # step onto (10, 13) -> auto-pickup on contact!
-    cam.hold(900)
-    page.click(".ui-talk-close:visible")
-    tap(page, cam, 6, 4)                        # walk right below 👩‍🏫 teacher -> item-aware contact dialogue!
-    cam.hold(900)
-    page.click(".ui-talk-next:visible")
-    cam.hold(900)
-    page.click(".ui-talk-close:visible")
-    tap(page, cam, 10, 3)                       # walk right below 🎁 quiz chest -> open quiz via contact action!
-    cam.hold(800)
-    page.click(".ui-talk-act:visible")
-    cam.hold(800)
-    page.locator('#school-spot-classroom-chest [data-ui-study] input[value="0"]').check()
-    page.click('#school-spot-classroom-chest [data-study-grade]')
-    cam.hold(1100)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(400)
-    more(page, cam, "progress", 1200)
-    page.keyboard.press("Escape")
-    page.select_option(".ui-world-goto", "lab")
-    cam.hold(900)
-
-
-@scene("lands", world="overworld")
-def _lands(page, cam, tmp):
-    """Lands side by side: the 🛗 pulldown travels from land to land (swapped objects, nothing else), then walk to the castle town by its ☰ row."""
-    choose(page, "🧙")
-    cam.hold(900)
-    for land in ("forest", "mountain", "desert", "coast", "castle"):
-        page.select_option(".ui-world-goto", land)
-        cam.hold(1000)
-    more(page, cam, "spots", 900)
-    page.click('.ui-world-spots[data-floor="castle"] a[href="#overworld-spot-castle-town"]')
-    page.click("#overworld-spot-castle-town .ui-world-go")
-    cam.until(SETTLED)
-    cam.hold(900)
-
-
-@scene("real", world="overworld")
-def _real(page, cam, tmp):
-    """Real x virtual: choose a photo (a camera feed is chosen the same way) and it sits behind the floor; walk over it, then 🧹. The photo is drawn here."""
-    from PIL import Image, ImageDraw
-    room = Image.new("RGB", (640, 480), (214, 226, 232))
-    draw = ImageDraw.Draw(room)
-    draw.rectangle((0, 336, 640, 480), fill=(176, 132, 96))
-    draw.rectangle((88, 64, 296, 232), fill=(150, 200, 240), outline=(96, 96, 104), width=8)
-    draw.rectangle((408, 144, 552, 336), fill=(120, 92, 72))
-    room.save(tmp / "room.png")
-    choose(page, "🧙")
-    page.select_option(".ui-world-goto", "real")
-    cam.hold(1000)
-    more(page, cam, "more", 800)
-    page.click("[data-real]")
-    cam.hold(1000)
-    with page.expect_file_chooser() as chooser:
-        page.click('.ui-world-ask button[data-t="photo"]')
-    chooser.value.set_files(str(tmp / "room.png"))
-    page.wait_for_function("() => document.querySelector('.ui-real')?.complete")
-    cam.hold(1000)
-    more(page, cam, "spots", 700)
-    page.click('.ui-world-spots[data-floor="real"] a[href="#overworld-spot-real-gate"]')
-    page.click("#overworld-spot-real-gate .ui-world-go")
-    cam.until(SETTLED)
-    cam.hold(800)
-    more(page, cam, "more", 600)
-    page.click("[data-real]")
-    cam.hold(700)
-    page.click('.ui-world-ask button[data-t="clear"]')
-    cam.hold(900)
-
-
-TERMINAL = ('<meta charset="utf-8"><body style="margin:0;background:#0d1117;color:#d1f7c4;font:20px/1.6 Meiryo,メイリオ,monospace">'
-            '<pre style="margin:0;padding:24px;white-space:pre-wrap;word-break:break-all"></pre>')
-
-
-def spot(page, cam, floor, spot_id, hold_ms=700):
-    """Walk to a spot of a city from its ☰ row: its sheet opens at once (read it, close it), then the walk is watched to the end."""
-    more(page, cam, "spots", 600)
-    page.click(f'.ui-world-spots[data-floor="{floor}"] a[href="#cities-spot-{spot_id}"]')
-    cam.hold(hold_ms)
-    page.click(".ui-sheet-close:visible")
-    cam.until(SETTLED, 40000)
-    cam.hold(500)
-
-
-def sign(page, cam, floor, spot_id, faces):
-    """Touch a sign board: the dot, its text, a second face if it has one, the dot again."""
-    marker = f'.ui-floor[data-floor="{floor}"] .ui-spot[href="#cities-spot-{spot_id}"]'
-    for _ in range(faces):
-        page.eval_on_selector(marker, "e => e.click()")
-        cam.hold(700)
-        page.click(".ui-sheet-close:visible")
-        cam.hold(500)
-
-
-@scene("tokyo", world="cities", width=560, height=720)
-def _tokyo(page, cam, tmp):
-    """Parallel Tokyo: 🚉 lists the six exits of Tokyo Station; walk from Marunouchi to Yaesu through the concourse, then on to Kanda by ☰; the electronic board lights up when touched."""
-    choose(page, "🧳")
-    cam.hold(800)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"] > summary')
-    cam.hold(1200)
-    page.click('.ui-world-head .ui-world-menu[data-menu="tool"] a[href="#cities-spot-tokyo-yaesu-c"]')
-    cam.until(SETTLED, 40000)
-    cam.hold(700)
-    page.click(".ui-sheet-close:visible")
-    cam.hold(300)
-    sign(page, cam, "tokyo", "tokyo-concourse", 2)
-    spot(page, cam, "tokyo", "tokyo-kanda")
-    cam.zoom(PLAYER, factor=1.6, hold_ms=1200)
-
-
-@scene("patrol", world="cities", width=560, height=720)
-def _patrol(page, cam, tmp):
-    """Tokyo's shared learning contract: a receipt, a keyed quiz, its safe and the progress report."""
-    choose(page, "🗼")
-    cam.hold(600)
-    spot(page, cam, "tokyo", "tokyo-hibiya", 600)
-    cam.until("() => document.querySelector('.ui-spot[href=\"#cities-spot-tokyo-hibiya\"]').hasAttribute('data-collected')")
-    cam.hold(700)
-    if page.is_visible(".ui-talk"):
-        page.click(".ui-talk-close")
-    spot(page, cam, "tokyo", "tokyo-kanda", 700)
-    cam.until("() => !document.querySelector('.ui-talk').hidden")
-    page.click(".ui-talk-next")
-    cam.hold(600)
-    page.click(".ui-talk-act")
-    cam.hold(700)
-    page.locator('#cities-spot-tokyo-kanda [data-ui-study] input[value="0"]').check()
-    page.click('#cities-spot-tokyo-kanda [data-study-grade]')
-    cam.hold(900)
-    page.click(".ui-sheet-close:visible")
-    more(page, cam, "progress", 1400)
-
-
-@scene("london", world="cities", width=560, height=720)
-def _london(page, cam, tmp):
-    """Reverse London: 🎡 opens it; walk from King's Cross to Waterloo over the Thames bridge, then the wooden nogard board: dot, text, 🐉, dot."""
-    choose(page, "🧳")
-    cam.hold(600)
-    page.click('.ui-world-tools label[for="cities-floor-london"]')
-    cam.hold(1000)
-    spot(page, cam, "london", "london-waterloo")
-    sign(page, cam, "london", "london-nogard", 3)
-    cam.zoom(PLAYER, factor=1.8, hold_ms=1200)
-
-
-@scene("paris", world="cities", width=560, height=720)
-def _paris(page, cam, tmp):
-    """Fake Paris: 🥖 opens it; a fire burns in each block; walk west from Gare du Nord to Saint-Lazare, terminus to terminus (one walk keeps the GIF under its 3 MiB bar)."""
-    choose(page, "🧳")
-    cam.hold(600)
-    page.click('.ui-world-tools label[for="cities-floor-paris"]')
-    cam.hold(1000)
-    spot(page, cam, "paris", "paris-saint-lazare")
-    cam.zoom(PLAYER, factor=1.6, hold_ms=1200)
-
-
-@scene("oneliner", crop=None)
-def _oneliner(page, cam, tmp):
-    """From another repository: one command writes the school page. The output shown is the real output of that run."""
-    spec = '{"schema":"world/1","avatars":["🙂","先生"],"floors":[{"classroom":{"rows":5,"groups":3}}]}'
-    command = f"echo '{spec}' | python scripts/world.py page - > school.html"
-    began = time.monotonic()
-    done = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "page", "-"], input=spec, text=True, capture_output=True,
-                          check=True, encoding="utf-8")
-    seconds = time.monotonic() - began
-    (tmp / "oneliner.html").write_text(done.stdout, encoding="utf-8")
-    page.set_content(TERMINAL)
-    show = lambda text: page.evaluate("t => { document.querySelector('pre').textContent = t }", text)  # noqa: E731
-    shell = "$ "
-    show(shell)
-    cam.hold(600)
-    for end in range(8, len(command) + 8, 8):
-        show(shell + command[:end])
-        cam.snap()
-        page.wait_for_timeout(FRAME_MS)
-    shell = f"$ {command}\n$ wc -c school.html\n"
-    show(shell)
-    cam.hold(500)
-    show(f"{shell}{len(done.stdout.encode('utf-8'))} school.html   ({seconds:.2f} s)\n$ open school.html")
-    cam.hold(1600)
-    page.goto((tmp / "oneliner.html").as_uri())
-    cam.hold(900)
-    choose(page, "先生")
-    cam.hold(1400)
-
 
 WORLD_MAX_INPUT = 2_000_000
 
 
-def record(out, names=None, *, chrome=None, width=None, force=False, browser=None, prefix="", suffix="", run_details=()):
-    """Record the named scenes (all by default) into out/<prefix><world>-<name><suffix>[-<run detail>...].gif (school-keys.gif,
-    overworld-lands.gif); returns the written paths. ``prefix``, ``suffix`` and ``run_details`` are ``btklib.gif_recorder.gif_targets``' name parts.
-
-    ``browser`` is an already running Playwright Chromium (the browser tests share theirs); otherwise one is launched and closed here.
-    """
-    names = list(names or SCENES)
-    unknown = [n for n in names if n not in SCENES]
-    if unknown:
-        raise ValueError("unknown scene: " + ", ".join(unknown) + " (have " + ", ".join(SCENES) + ")")
-    from btklib.gif_recorder import GifCamera, encode_gif, gif_targets, launch_chromium
-
-    out = Path(out)
-    stems = {n: f"{SCENES[n].world}-{n}" for n in names}
-    paths = gif_targets(out, stems.values(), prefix=prefix, suffix=suffix, run_details=run_details, force=force, root=ROOT)
-    targets = {n: paths[stems[n]] for n in names}
-    with tempfile.TemporaryDirectory() as tmp_name, contextlib.ExitStack() as stack:
-        tmp = Path(tmp_name)
-        for world in {SCENES[n].world for n in names}:
-            (tmp / f"{world}.html").write_text(world_document(WORLDS[world]), encoding="utf-8")
-        if browser is None:
-            from playwright.sync_api import sync_playwright
-            browser = launch_chromium(stack.enter_context(sync_playwright()), chrome)
-            stack.callback(browser.close)
-        for name in names:
-            sc = SCENES[name]
-            context = browser.new_context(viewport={"width": sc.width, "height": sc.height}, has_touch=sc.touch, is_mobile=sc.touch)
-            try:
-                page = context.new_page()
-                page.goto((tmp / f"{sc.world}.html").as_uri())
-                cam = GifCamera(page, sc.crop, frame_ms=FRAME_MS)
-                sc.fn(page, cam, tmp)
-                targets[name].write_bytes(encode_gif(cam.shots, width=width))
-            finally:
-                context.close()
-    return list(targets.values())
-
-
 def main(argv=None):
-    """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON · 🎞 ``record OUT`` records the demo GIFs."""
-    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
     page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 spec in JSON or 📜 TOON (`-` reads stdin)")
@@ -6694,51 +5171,26 @@ def main(argv=None):
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
     example.add_argument("name", choices=tuple(EXAMPLES))
     commands.add_parser("icons", help="print the decoded TOON icon registry as JSON for QueRyu emoji --use")
-    rec = commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome")
-    if raw_argv and raw_argv[0] == "record":
-        # --only is checked before BrowserTestKit, so a bad scene is refused even when the kit is absent.
-        rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
-        if "--only" in raw_argv:
-            only_at = raw_argv.index("--only") + 1
-            chosen = []
-            while only_at < len(raw_argv) and not raw_argv[only_at].startswith("-"):
-                chosen.append(raw_argv[only_at])
-                only_at += 1
-            unknown = [name for name in chosen if name not in SCENES]
-            if unknown:
-                parser.error("argument --only: invalid choice: " + ", ".join(unknown))
-        from btklib.gif_recorder import add_gif_arguments
-        add_gif_arguments(rec)
-        rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
-        rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
-    args = parser.parse_args(raw_argv)
+    args = parser.parse_args(argv)
     if args.command == "icons":
         print(json.dumps({"icons": list(_registered_icons().values())}, ensure_ascii=False))
         return 0
     if args.command == "example":
         print(json.dumps(example_data(args.name), ensure_ascii=False, indent=2))
         return 0
-    if args.command == "page":
-        try:
-            if args.spec == "-":
-                raw = sys.stdin.buffer.read(WORLD_MAX_INPUT + 1)
-                if len(raw) > WORLD_MAX_INPUT:
-                    raise ValueError(f"spec is larger than {WORLD_MAX_INPUT} bytes")
-                text = raw.decode("utf-8")
-            else:
-                text = Path(args.spec).read_text(encoding="utf-8")
-            # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
-            spec = _toon.parse_json_or_toon(text)
-            sys.stdout.write(world_document(spec, theme=args.theme))
-        except (OSError, ValueError) as exc:
-            parser.error(str(exc))
-        return 0
     try:
-        for path in record(args.out, args.only, chrome=args.chrome, width=args.width, force=args.force,
-                           prefix=args.prefix, suffix=args.suffix, run_details=args.run_details):
-            print(f"🎞️ {path}  📦 {path.stat().st_size // 1024} KiB")
-    except (ValueError, OSError, ImportError, TimeoutError) as exc:
-        parser.exit(1, f"⛔ {exc}\n")
+        if args.spec == "-":
+            raw = sys.stdin.buffer.read(WORLD_MAX_INPUT + 1)
+            if len(raw) > WORLD_MAX_INPUT:
+                raise ValueError(f"spec is larger than {WORLD_MAX_INPUT} bytes")
+            text = raw.decode("utf-8")
+        else:
+            text = Path(args.spec).read_text(encoding="utf-8")
+        # 📜 Ironmate's reader: the same spec as JSON or TOON (a document opening with { is JSON only)
+        spec = _toon.parse_json_or_toon(text)
+        sys.stdout.write(world_document(spec, theme=args.theme))
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     return 0
 
 

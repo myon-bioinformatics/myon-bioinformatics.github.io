@@ -345,12 +345,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'cli_args.py', 'fluidlib/__init__.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'ascii_artist.py', 'cli_args.py', 'fluidlib/__init__.py', 'fluidlib/exam_science_common.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'fluidlib/rk4.py', 'ontolib/knowledgegraph.py',
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py', 'ironlib/math-notation.toon',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py', 'song_toon.py', 'ssislib/signal.py', 'queryu.py',
+        'pswlib/render_market.py', 'pswlib/studio.py', 'pswlib/slide_deck.py', 'pswlib/shared.py', 'pswlib/assets.py', 'pswlib/assets/page-words.json', 'pswlib/cacherecycle.py',
+        'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py', 'song_toon.py', 'ssislib/signal.py', 'queryu.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
@@ -360,7 +361,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('element_appearance.py', 'render_market.py'):
+    for name in ('element_appearance.py', 'render_market.py', 'studio.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     for name in ('html_structure.py', 'mathml.py', 'math-notation.toon'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
         assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
@@ -731,7 +732,10 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell, re.S)[1])
     required = rich.RESERVED_IDS - rich.EXCHANGE_IDS
     expected_exchange = rich.EXCHANGE_IDS if 'latex' in config['languages'] else set()
-    assert set(before) <= rich.RESERVED_IDS and required <= set(order.ids)
+    # 🗃️ the tool that stands first is another view: what it holds is named after that view (``examples-…``) or is a
+    # part's own id with its digest (``ui-nav-7ce8f204-…``), which no heading's words become
+    ahead = {one for one in before if not re.fullmatch(rf'{rich.EXAMPLES}-.+|ui-[a-z]+-[0-9a-f]{{8}}(?:-[a-z-]+)?', one)}
+    assert ahead <= rich.RESERVED_IDS and required <= set(order.ids)
     assert set(order.ids) & rich.EXCHANGE_IDS == expected_exchange
     assert len(before) == len(set(before))
     for ident in sorted(rich.RESERVED_IDS):
@@ -872,11 +876,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert rendered.count('class="dw-dot dw-packet"') == sum('steps' in item.get('graph', {}) for item in items)
         assert render(toon.dump_toon(document).removesuffix("\n")) == rendered
         edited = md.code_block(toon.dump_toon(document).removesuffix("\n").replace('TOON', '編集'), 'toon')
-        if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
-            assert 'data-rich-studio=' in rich.preview(edited)
-            assert marker in rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)
-        else:
-            assert rich.figure_css_once(rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)) == rich.preview(edited)
+        assert rich.figure_css_once(rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -917,14 +917,17 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     monkeypatch.setattr(rich, "_drawn", lambda: {})
     manual = SITE_READ("docs/site.md#examples")
     source = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
-    for paged in (False, True):
-        shown = rich.preview(source, paged=paged)
-        drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
-        assert [[scene["layers"][0]["text"] for scene in group] for group in drawings] == [["観測記録"], ["変更前", "変更後"]]
-        assert shown.count('class="markdown-page"') == (2 if paged else 0)
     from xml.etree import ElementTree
     output = rich.render_fragment(source, build_time={})
-    assert "data-rich-studio" not in output and "<pre" not in output and "<script" not in output
+    assert "<pre" not in output and "<script" not in output
+    pictures = re.compile(r'<img [^>]*class="rich-studio-image"[^>]*>')
+    for paged in (False, True):                                    # 📽️ what is typed shows the very pictures the site publishes
+        shown = rich.preview(source, paged=paged)
+        assert pictures.findall(shown) == pictures.findall(output) and len(pictures.findall(shown)) == 3
+        assert shown.count('class="markdown-page"') == (2 if paged else 0)
+    scenes = rich.motion("# 記録|1500\n\n" + source)               # 🎬 and 動画・GIF工房 takes each one as a frame
+    assert [len(scene["frames"]) for scene in scenes] == [1, 2]
+    assert [frame for scene in scenes for frame in scene["frames"]] == re.findall(r'src="(data:image[^"]+)"', output)
     manuscript = tmp_path / "studio.md"
     manuscript.write_text(source, encoding="utf-8")
     assert _front().markdown_fragment(tmp_path, manuscript.name) == output
@@ -942,7 +945,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     assert local.count("rich-fence-error") == 1 and local.count("rich-studio-image") == 2
     assert "<script>" not in local and "&lt;script&gt;" in local
     terminal = rich.render_terminal(source, color=False)
-    assert "data-rich-studio" not in terminal and "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
+    assert "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
     for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
                 'scene:\n  width: 320\n    height: 180',
                 'unknown: "<script>bad</script>"', 'math:\n  title: ' + '大' * 22000):
@@ -957,7 +960,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
             assert "ブロック内の3行目" in shown
         if "title" in bad:
             assert "65,536" in shown
-        assert shown.count("data-rich-studio") == 2 and "<mfrac>" in shown
+        assert shown.count("rich-studio-image") == 3 and "<mfrac>" in shown
         assert base64.b64decode(rich.saved("markdown", edited, "")["base64"]).decode() == edited
 
 
@@ -966,7 +969,7 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
-    # The browser regression checks PNG bytes. Here verify lossless source transport.
+    # Here verify lossless source transport.
     asset = "data:image/png;base64," + "AQID" * 70000
     scene = {"width": 320, "height": 180, "layers": [
         {"id": "photo", "kind": "image", "x": 0, "y": 0, "w": 320, "h": 180, "src": asset}]}
@@ -979,15 +982,18 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         assert restored == draft
         draft = restored.replace("名古屋", "東京")
     shown = rich.preview(draft, paged=True)
-    assert "東京" in shown and "<table" in shown and "rich-fence-error" not in shown
-    renders = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
-    layer = dict(scene["layers"][0], cell=1, levels=256, rotation=0, opacity=1)
-    assert renders == [[dict(scene, background="#FFFFFF", layers=[layer])]] * 2
+    assert "東京" in shown and "<table" in shown and shown.count("画像・スライド　画像を読み込めません。") == 2   # not a PNG
     from pswlib import studio
     assert rich.render_fragment(draft, build_time={}).count("rich-fence-error") == 2  # not a PNG
     png = studio.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
     ready = draft.replace(asset, "data:image/png;base64," + base64.b64encode(png).decode())
-    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == 2
+    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == rich.preview(ready).count("rich-studio-image") == 2
+    # 🪶 A picture kept as it is goes to the browser unread: any size and depth it can show, with only the file's chunks checked.
+    import struct, zlib
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    deep = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4000, 3000, 16, 2, 0, 0, 1)) + chunk(b"IDAT", b"unread") + chunk(b"IEND", b"")
+    for data, drawn in ((deep, 2), (deep[:-1], 0)):
+        assert rich.preview(draft.replace(asset, "data:image/png;base64," + base64.b64encode(data).decode())).count("rich-studio-image") == drawn
     # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
     monkeypatch.setattr(rich, "MANUSCRIPT_MIB", 1)
     raw = draft.encode().ljust(2 ** 20)
@@ -1367,6 +1373,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
     typed = '\x60\x60\x60toon\n' + rich._toon().dump_toon(matrix) + '\x60\x60\x60'
     expected.append(('live matrix', typed, rich.render_fragment(typed, heading_ids=True)))
+    # 📽️ and a newly typed scene is drawn there too, by PSWB's studio alone, as the site publishes it.
+    scene = 'scene:\n  width: 320\n  height: 180\n  layers[1]{id,kind,x,y,w,h,text,fontSize,fill,wrap}:\n    a,text,10,10,120,160,打ったばかりの長い見出しを折り返す,24,"#123456",true'
+    drawn = '\x60\x60\x60toon\n' + scene + '\n\x60\x60\x60'
+    expected.append(('live scene', drawn, rich.render_fragment(drawn, heading_ids=True)))
+    assert 'rich-studio-image' in expected[-1][2]
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
@@ -1392,7 +1403,7 @@ def preview(source):
 documents, samples = json.load(sys.stdin)
 for sample in samples:   # 🗃️ ▶ puts one alone in the editor: the room draws it, or shows it as the build drew it
     shown = preview(sample)
-    assert 'rich-fence-error' not in shown and 'class="language-toon"' not in shown.partition('data-rich-studio=')[0], sample[:200]
+    assert 'rich-fence-error' not in shown and 'class="language-toon"' not in shown, sample[:200]
 for path, source, expected in documents:
     assert preview(source) == expected, path
     # Editing surrounding prose must keep the original, still-valid blocks.
@@ -1439,6 +1450,9 @@ print('every preset; live TOON; escaped fallback; no PSWB host')
     samples = [f'\x60\x60\x60toon\n{body}\x60\x60\x60\n' for body in rich.TOON_FENCE.findall(rich._outside_examples(rich.catalogue()))
                if not body.startswith('examples:')]
     assert len(samples) > 350
+    circuit = re.search(r'^```toon\nffss:\n.*?^```$', (ROOT / 'docs/first-order-relaxation.md').read_text(encoding='utf-8'), re.M | re.S)[0]
+    samples.append(circuit.replace('t_end: 10', 't_end: 12'))      # 🌊 not drawn before: FFSS computes it from the room's own files
+    assert samples[-1] != circuit
     result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps([expected, samples]),
                                        timeout=60, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr
@@ -1580,7 +1594,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'data-ui-design-scope="model-studio" data-ui-design="standard"' in page
     assert page.count('data-ui-draft="model-design"') == 1
     assert 'data-ui-design-words="プレビュー更新"' in page
-    assert 'bindDesignPresets(home,input.design' in page
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in page and '<main class="ui-page" id="model-design-panel"' in page
     assert 'id="model-view"' in page and 'id="model-apply"' in page and 'id="model-save"' in page
     assert 'id="model-file"' in page and 'data-chrome-io=' in page
     assert '[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]' in page
@@ -1662,6 +1676,16 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
           '.then(results=>console.log(JSON.stringify(results)));')
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, *hair, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
+    # 📜 the screen's ui-toon room: TOON it cannot read is a mistake to correct; a room that did not start, or no host, is said as that
+    asking = model.SCRIPT[model.SCRIPT.index("const askToon"):model.SCRIPT.index("const keys = ")]
+    js = ('const words=' + json.dumps(words) + ',limit=256*1024,keys=["type","x","y","z","i","j","k"];let host;'
+          'globalThis.document={dispatchEvent:event=>!host?.(event.detail)};' + asking + model.VALIDATE +
+          'const good=' + json.dumps(good) + ',room=read=>({op,resolve,reject})=>{op==="dump"?resolve(""):read(resolve,reject);return true};'
+          '(async()=>{const said=[];for(host of [room(resolve=>resolve(good)),room((_,reject)=>reject(Error("Traceback\\nValueError: line 2"))),'
+          '({reject})=>{reject(Error("no runtime"));return true},null])said.push(await mesh("type: mesh3d").catch(error=>error.message));'
+          'console.log(JSON.stringify(said))})();')
+    run = subprocess.run(["node", "-e", js], text=True, capture_output=True, check=True)
+    assert json.loads(run.stdout) == [good, words["invalid"], *(f'{words["toon_unavailable"]} ⚠️ {why}' for why in ("no runtime", "no TOON host"))]
     panel = shell_panel("model-studio")
     assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
     # 📚 the existing pyramid and generated hair pair share the existing library picker.
@@ -1702,7 +1726,8 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
     for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
                     '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
         assert english not in panel, english
-    assert "`⏹️ ${trace.step_cap} 回で打ち切り（${trace.name} は終わらない）`" in panel
+    live = json.loads(re.search(r'<script type="application/json" data-psw-words>(.*?)</script>', panel, re.S)[1])
+    assert live == {name: words[name] for name in ("ops", "status", "sorted", "sweep", "done", "capped")}   # 🔤 what the replay writes
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
@@ -1714,7 +1739,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
 def test_graph_replay_uses_onto_events_and_existing_cards():
     panel = shell_panel("pyramid-sort-wave")
     fragment = panel.split('<details id="pyramid-graph-replay"', 1)[1].split("</details>", 1)[0]
-    raw = re.search(r'<script type="application/json" data-onto-trace>(.*?)</script>', fragment, re.S)[1]
+    raw = re.search(r'<script type="application/json" data-onto-trace="graph">(.*?)</script>', fragment, re.S)[1]
     trace = json.loads(raw)
     assert len(trace["events"]) == 10
     assert [e["node"] for e in trace["events"] if e["kind"] == "settle"] == ["S", "B", "A", "G"]
@@ -1725,8 +1750,8 @@ def test_graph_replay_uses_onto_events_and_existing_cards():
     assert trace["edges"][0] == {"source": "S", "target": "A", "weight": 4}
     cards = re.findall(r'<section class="markdown-card"[^>]*>(.*?)</section>', fragment, re.S)
     assert len(cards) == 11 and all('class="dragowing-figure"' in card for card in cards)
-    assert all("Z: 未到達" in card for card in cards)
-    assert "S: 0" in cards[0] and "A: 未到達" in cards[0]
+    assert all("Z: —" in card for card in cards)
+    assert "S: 0" in cards[0] and "A: —" in cards[0]
     assert "A: 4" in cards[2] and "A: 2" in cards[5]
     assert "改善なし" in cards[8] and "G: 4" in cards[8]
     assert "古いキュー項目" in cards[9] and "A: 2" in cards[9]
@@ -1772,6 +1797,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     from scripts.math_replay import read_record
     original, sha, href = read_record()
     assert original["schema"] == "aoi-math-replay/1"
+    assert re.fullmatch(r"https://github\.com/myon-bioinformatics/Aoi/blob/[0-9a-f]{40}/research/math_replay\.md", href)
     math_panel = shell_panel("pyramid-sort-wave")
     physical_panel = shell_panel("simulation")
     def section(page, tag, identifier):
@@ -1953,27 +1979,28 @@ def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     # Materialize the exact room manifests like MAKIMONO, then call the actual
     # provider via the same invoke_json boundary as the browser.
     from scripts.cli_support import rich_markdown as rich
-    from scripts.stick_studio import ROOM
+    from scripts.stick_studio import ROOM, shown
+    words = rich.app_words(SITE_READ("docs/site.md#stick-studio"), "stick-studio")[1]      # 🧍 ↩️ in the room says what the page was built with
     for bundle in rich.room_bundles(sources, ROOM).values():
         for name, value in bundle.items():
             path = tmp_path / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(value if isinstance(value, str) else (tmp_path / value["same"]).read_text(encoding="utf-8"), encoding="utf-8")
-    code = """import json,sys,makimono_pyodide
-state=json.load(sys.stdin)
+    code = """import json,re,sys,makimono_pyodide
+first,words,shown=json.load(sys.stdin)
+state=first
 for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',index=1),dict(kind='focus')):
-    got=json.loads(makimono_pyodide.invoke_json('stick_layout','render_experience',json.dumps(dict(args=[state,action]))))
+    got=json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[state,action,words]))))
     state=got['state']
-    assert '<svg' in got['svg']
-    figure=json.loads(makimono_pyodide.invoke_json('dragowing','spatial_figure',json.dumps(dict(kwargs=got['spatial']))))
-    drawn=json.loads(makimono_pyodide.invoke_json('dragowing','figure_themed_svg',json.dumps(dict(args=[figure],kwargs=dict(label='a / b')))))
-    assert drawn.startswith('<svg role="img" aria-label="a / b"') and 'currentColor' in drawn and 'light-dark(' in drawn
-    print(json.dumps([got['view'][0]['in_view'],got['sound']['status']]))
+    drawn=got['shown']['scene']
+    assert drawn.startswith('<svg role="img" aria-label="観客 / ') and 'currentColor' in drawn and 'light-dark(' in drawn
+    print(json.dumps([re.search('data-visible="(.*?)"',got['shown']['rows'])[1],got['sound']]))
+assert json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[first,None,words]))))['shown']==shown
 """
     result = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
-                            input=json.dumps(initial["state"]), text=True, capture_output=True, check=True)
+                            input=json.dumps([initial["state"], words, shown(initial, words)]), text=True, capture_output=True, check=True)
     assert [json.loads(line) for line in result.stdout.splitlines()] == [
-        [False, "estimated"], [False, "no_source"], [True, "no_source"]]
+        ["false", "estimated"], ["false", "no_source"], ["true", "no_source"]]
 
 
 def test_stick_experience_initial_html_supports_each_valid_sound_status(monkeypatch):
@@ -2069,94 +2096,45 @@ console.log(JSON.stringify(out));
         assert shape(first["target"]) != shape(new["target"])  # even exactly repeated random draws
     assert len(seen_targets) > 20
 
-def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
-    from pswlib import theme as psw_theme
+def test_simplex_cells_names_the_provider_and_adds_only_the_screens_own_parts():
     from pswlib import chrome as psw_chrome
-    card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
-    source = card["source"]
-    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
-                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1><p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>'
-                '<select id="table-library"><option value="empty">🧮 空の表（2×3）</option><option value="formulas">🧮 数式の例</option></select>'
-                '<script type="application/json" id="table-library-tables">'
-                '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
-                '  <label class="ui-layout-switch">テーマ <select data-ui-theme-switch><option value="modern" selected>🎨 modern</option>'
-                '</select></label></header>'
-                '<section class="ui-panel" aria-labelledby="input-heading"><h2 id="input-heading">データ入力</h2>'
-                '<form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
-                '<select id="palette" data-ui-draft="palette"><option value="white" selected>白（既定・値で色分けしない）</option><option value="cividis">Cividis 風</option></select>'
-                '</form></section>'
-                '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
-                '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
-                '<details class="hm-details" id="table-details" open hidden>'
-                '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table>'
-                '<button type="button" class="ui-button" id="add-row">➕ 行</button>'
-                '<button type="button" class="ui-button" id="add-col">➕ 列</button>'
-                '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
-                '</details></section><div><p id="downloads"></p></div></section>'
-                '</main><script type="module">const literal="上の入力欄";</script>'
-                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";'
-                'el("palette").value = "white";</script></body></html>')
+    source = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")["source"]
+    # 🧮 the build tells the provider's page(): the manuscript's words, its palette, 数式の例 to open on, no theme picker of its own (#808)
+    assert json.loads(PAGES.simplex_cells_app(source)) == {
+        "title": "🧮 表作成工房", "cells": "🧮 セル（数値・= で始まる式を直接書ける）", "data": "🌈 データ入力と配色", "preview": "🌡️ ヒートマップ・統計",
+        "palette": "cividis", "first": "formulas", "alone": False}
+    assert ("myon-bioinformatics/DRAgoWing", ("scripts/build_heatmap_page.py", "{app}")) in PAGES.tool_builds()
+    fragment = ('<html><head></head><body><main class="ui-page"><header><select id="table-library"><option value="empty">🧮 空の表（2×3）</option>'
+                '<option value="formulas">🧮 数式の例</option></select></header>\n'
+                '<div class="ui-grid" data-simplex-workspace data-ui-design-workspace><table id="data-table"></table></div>'
+                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
-    # 🌈 the figure opens in the app fence's palette, and 最初に戻す returns to it
-    assert '<option value="white">白（値で色分けしない）</option><option value="cividis" selected>' in actual
-    assert 'el("palette").value = "cividis";' in actual
-    assert 'id="palette" data-ui-draft="colours"' in actual   # 📝 the white an earlier visit kept as a draft does not come back
-    # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
-    assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
-    # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九 yet: its note waits unused)
+    # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九: its note waits unused)
     assert '<option value="formulas" selected title="数式がその場で計算され、ヒートマップに出る">' in actual
     assert '<option value="empty" title="空の2×3から自分の表を作る">' in actual
-    assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
-    assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
-    assert 'から表を作成しヒートマップをプレビュー' not in actual   # 💬 said once, above the app
-    assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
-    assert '#paint-target{box-sizing:border-box;min-height:48px;' in actual   # 🎯 as tall as the 🎨 🧽 buttons (#810)
-    assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
-    assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
-    # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
-    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>'):actual.index('id="heatmap-form"')]
-    assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
-    assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
-    assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
-    assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
-    # 🗂️ the settings fold (closed) under their own heading; the form stays whole inside, and 📊 the tiles are two small columns
-    assert ('<section class="ui-panel" aria-labelledby="input-heading"><details id="heatmap-settings"><summary>'
-            '<h2 id="input-heading">🌈 データ入力と配色</h2></summary><form id="heatmap-form">') in actual
-    assert '</form></details></section>' in actual and '<details id="heatmap-settings" open' not in actual
-    assert '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}' in actual
+    assert '<main id="simplex-design-panel" class="ui-page" data-ui-design-scope="simplex-cells"' in actual
+    assert actual.index('id="simplex-cells-design-choice"') < actual.index('data-simplex-workspace data-ui-design-workspace>')
     assert '<script type="module">const literal="上の入力欄";</script>' in actual
-    assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
-    assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert actual.count('id="simplex-cells-design-choice"') == 1
     assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
-    import pysaiyanweboo as ui
     assert psw_chrome.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
-    for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
-        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{psw_theme.design_label_attrs(label)}>{label}</button>'
-        assert actual.count(expect) == 1
-    # A provider regression must not be disguised by the presentation adapter.
-    untyped = '<button class="ui-button" id="add-row">➕ 行</button>'
-    bad = PAGES.simplex_cells_document(fragment.replace('type="button" class="ui-button" id="add-row"', 'class="ui-button" id="add-row"'), source)
-    assert bad.count(untyped) == 1
-    assert re.search(r'<button(?![^>]*\btype=)[^>]*>', bad)
     with_own = fragment.replace('</main>', psw_chrome.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
     declared = PAGES.simplex_cells_document(with_own, source)
     assert declared.count('id="ui-chrome-rows"') == 1
     assert psw_chrome.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
     assert psw_chrome.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
-    assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
-    with pytest.raises(ValueError, match="layout changed"):
-        PAGES.simplex_cells_document("<main></main>", source)
-    with pytest.raises(ValueError, match="preview layout changed"):
-        PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
-    with pytest.raises(ValueError, match="settings layout changed"):
-        PAGES.simplex_cells_document(fragment.replace(' aria-labelledby="input-heading"', ''), source)
-    with pytest.raises(ValueError, match="header or library changed"):
-        PAGES.simplex_cells_document(fragment.replace('const DEFAULT_SOURCE', 'const SOURCE'), source)
+    for changed in ("<main></main>", fragment.replace("data-simplex-workspace", "")):
+        with pytest.raises(ValueError, match="layout changed"):
+            PAGES.simplex_cells_document(changed, source)
     if "simplex-cells" in MADE:
         panel = shell_panel("simplex-cells")
-        assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
+        # 🧮 | 🌡️ the table and the figure share one row; the settings fold (closed) under them, then the downloads
+        assert panel.index('id="data-table"') < panel.index('id="view"') < panel.index('id="heatmap-form"') < panel.index('id="downloads"')
+        assert '<details id="heatmap-settings"><summary><h2 id="input-heading">🌈 データ入力と配色</h2></summary>' in panel
+        assert '<option value="cividis" selected>' in panel and 'id="palette" data-ui-draft="colours"' in panel
+        assert 'テーマ <select' not in panel and '&quot;=A1*3&quot;' in panel   # 🎨 ⚙️ has the one colour picker; opened on 数式の例
+        assert '{"B1": 6.0, "C2": 17.0}' in panel                                      # 🐍 worked out at build time: no wait on opening
+        assert 'main:has(#export-axes:checked) #legend{display:none!important}' in panel   # 🏷️ one legend, not two
         assert 'scope: "dragowing-heatmap/2"' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
         body = panel[:panel.index('id="simplex-cells-manual"')] if 'id="simplex-cells-manual"' in panel else panel
@@ -2516,8 +2494,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
     assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
     assert "テスト結果" not in rows["chat"]["text"] and "MCP" in rows["chat"]["text"]
-    assert hrefs[0] == "./tools/#better-than-word" and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
-    assert front.tool_consoles(frozenset({"tools/documents"}))[0] == {"title": "文書生成工房", "emoji": "📝", "href": hrefs[0], "src": "./media/pages/tools/documents.gif"}
+    assert hrefs[0] == "./tools/#examples" and "./tools/#better-than-word" in hrefs and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
+    assert front.tool_consoles(frozenset({"tools/documents"}))[1] == {"title": "文書生成工房", "emoji": "📝", "href": "./tools/#better-than-word", "src": "./media/pages/tools/documents.gif"}   # 🗃️ 例の工房 stands first
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.tool_consoles(frozenset(f"tools/{key}" for key in ids))
@@ -2870,47 +2848,8 @@ def test_tools_built_from_other_repositories_never_404():
         assert receipt['made'] == [] and 'slide-studio' in receipt['failed'] and kept.read_text(encoding='utf-8') == 'kept'
 
 
-def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_path):
-    provider, mapped = tmp_path / "provider", tmp_path / "mapped"
-    (provider / "tools").mkdir(parents=True)
-    (provider / "brand").mkdir()
-    (provider / "index.html").write_text('<script src="studio.js"></script><a href="tools/">tools</a>')
-    (provider / "studio.js").write_text("shared")
-    (provider / "slides").mkdir()                                            # 🧰 a second address of the editor, which no card names
-    (provider / "slides/index.html").write_text('<script src="../studio.js"></script>')
-    (provider / "tools/index.html").write_text(
-        '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
-        '<nav><a href="../">Image Studio ↗</a> <a href="../slides/">Slides</a> <a href="#brand">ロゴ素材</a></nav></header>'
-        '<a href="#digest">画像一覧</a\n><a href="#composition">音楽工房</a>'
-        '<p id="message" role="status" aria-live="polite"></p>'
-        '<section id="digest"><input id="images"><div id="image-list"></div></section>'
-        '<section id="composition">作曲する</section>'
-        '<table><tr><td>画像一覧・比較</td><td><a href="#digest">一覧作成</a></td><td>image_digest.py</td></tr>'
-        '<tr><td>PPTX</td></tr></table>'
-        '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
-    )
-    (provider / "brand/heatmap.svg").write_text("<svg/>")
-    (provider / "brand/manifest.webmanifest").write_text('{"shortcuts":[{"url":"../"}]}')
-    routes = {"": "tools/slide-studio/"}                                     # 🧰 one card: the editor. The build's tools/ is no card
-    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("portfolio:slide-studio",))] == {"": "slide-studio"}
-    assert PAGES.place_built(provider, routes, mapped) == set()
-    studio = mapped / "tools/slide-studio/index.html"
-    assert 'href="./"' in studio.read_text() and 'src="studio.js"' in studio.read_text()     # a link to tools/ leads to the card's page
-    assert not (mapped / "tools/image-studio").exists() and not (mapped / "tools/browser-tools").exists()
-    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # the card's page only
-        "tools/slide-studio/index.html"]
-    assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
-    assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
-        "shortcuts": [{"url": "../"}], "scope": "../../",
-    }
-    import html
-    import pysaiyanweboo as ui
-    panels = {
-        "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
-    }
-    rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
-    assert 'id="browser-tools"' not in rendered and all(marker not in rendered for marker in ('id="digest"', '#digest', '画像一覧'))
-    assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
+def test_ironmate_publication_places_the_editor_and_leaves_what_was_there_without_a_page(tmp_path, monkeypatch):
+    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("portfolio:slide-studio",))] == "slide-studio"
     out = tmp_path / "site"                                              # 🧩 a build with the editor alone is the whole card
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -2932,6 +2871,11 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     assert "const C = WorkbenchPixelGrid;" in script
     assert "const C = IronmateTools;" not in script
     assert "data.data.set(C.rgba(grid));" in script
+    from types import SimpleNamespace
+    monkeypatch.setattr(PAGES, "load_module", lambda *_: SimpleNamespace(publish=lambda _, built: built.mkdir()))   # ⏸ a build with no index.html
+    receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {})
+    assert receipt["made"] == [] and receipt["failed"] == {"slide-studio": "FileNotFoundError"}
+    assert (package / "index.html").read_text(encoding="utf-8") == document
 
 
 def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
@@ -4517,6 +4461,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         return tools, names
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
+    holder = next(card for card in top if held(card))                                   # the first card that holds others
     extra = {code: f'word-{code}' for code in _front().LANGUAGES}
     but = lambda tool, **change: [{**row, **change} if row['id'] == tool else row for row in tools]
     return {
@@ -4528,7 +4473,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired', 'from': ''}], names),
         'tool-missing': (tools[:-2] + tools[-1:], names),
         'tool-twice': ([*tools, tools[-1]], names),
-        'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], names),
+        'held-before-its-card': ([*held(holder), *[row for row in tools if row['id'] != holder['id'] and row['in'] != holder['id']], holder], names),
         'name-for-no-tool': (tools, [*names, {'tool': 'nowhere', **extra}]),
         'name-twice': (tools, [*names, {'tool': 'motion', **extra}]),
         'page-without-manuscript': ([*tools, {**tools[-1], 'id': 'notes'}], names),
@@ -5080,7 +5025,7 @@ def _lab_fetch(url):
     """🔌 The lab's code as record_chat copies it (lab/…); PokéAPI and MediaWiki answered from the lab's own fixtures."""
     if url.startswith('lab/'):
         return (LAB_CHECKOUT / url[4:]).read_text(encoding='utf-8')
-    if url.startswith(CHAT.POKEAPI.format(name='')):
+    if url.startswith('https://pokeapi.co/api/v2/pokemon/'):
         if url.endswith('/ditto'):
             return (LAB_CHECKOUT / 'fixtures/pokeapi/ditto.json').read_text(encoding='utf-8')
         raise OSError(f'HTTP 404: {url}')
@@ -6112,7 +6057,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
         if answer is not None:                                             # 🌐 a keyless API, answered with CORS as it does
             return r.fulfill(body=json.dumps(answer), content_type='application/json', headers=cors)
-        if url.startswith(CHAT.POKEAPI.format(name='')) and LAB_CHECKOUT.exists():   # 🐾 PokéAPI answered from the lab's fixture
+        if url.startswith('https://pokeapi.co/api/v2/pokemon/') and LAB_CHECKOUT.exists():   # 🐾 PokéAPI answered from the lab's fixture
             try:
                 return r.fulfill(body=_lab_fetch(url), content_type='application/json', headers=cors)
             except OSError:
@@ -7482,8 +7427,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
-    assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
-    assert 'data-library-case="pharmacist-exam-quiz"' in page
+    assert re.search(r'<section class="ui-card pocket-quiz"[^>]* data-library-case="pharmacist-exam-quiz"', page) and page.count('data-ui-quiz ') == 1
     assert page.count('data-quiz-kind=') == 3
     assert 'Henderson–Hasselbalch' in page
     # 🪄 a question opens its topic with its own numbers, under the names that topic gives them
@@ -7841,7 +7785,7 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
                for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
-    assert {'tools/chat/sources.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    assert {'tools/chat/sources.json', 'tools/molecule/python.json', rich.ROOM} <= set(bundles)
     assert not (SITE / PAGES.SAVE_SOURCES).exists()                             # 💾 the shared bundles hold all of its room: no file of its own
     same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
     assert same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'

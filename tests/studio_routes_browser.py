@@ -9,7 +9,7 @@ import re
 import struct
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 import zipfile
 from xml.etree import ElementTree
 
@@ -229,8 +229,6 @@ matrix:
         expect(live.locator("h2")).to_have_text("末尾")
         expect(page.locator("#slide-studio")).to_be_hidden()
         assert page.evaluate("uiViews.current") == "better-than-word" and outside not in requests
-        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
-        before = studio.evaluate("IronmateSlideStudio.deck")
         menu = page.locator('.ui-chrome [data-menu="save"]')
         menu.locator("> summary").click()
         coded = _download(page, menu.locator('[data-chrome-action="base64"]:visible'))
@@ -255,7 +253,7 @@ matrix:
         expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(3)
         urls = images.evaluate_all("imgs => imgs.map(i => i.src)")
         assert all(url.startswith("data:image/svg+xml") for url in urls)
-        svg = [ElementTree.fromstring(unquote(url.split(",", 1)[1])) for url in urls]
+        svg = [ElementTree.fromstring(base64.b64decode(url.split(",", 1)[1])) for url in urls]
         assert svg[0].find(".//{*}image").attrib["href"].startswith("data:image/png;base64,")
         assert ["".join(root.itertext()) for root in svg[1:4]] == ["観測記録", "変更前", "修正後"]
         for width in (320, 1280):
@@ -274,10 +272,10 @@ matrix:
         target = tmp_path / "pages.html"
         target.write_bytes(_download(page, menu.locator('[data-chrome-action="paged-html"]:visible')))
         expect(source).to_have_value(fixed)
-        assert studio.evaluate("IronmateSlideStudio.deck") == before
+        expect(page.locator("#slide-studio iframe")).to_have_count(0)      # 📽️ the room drew them: the slide editor was never loaded
         exported = context.new_page()
         exported.goto(target.as_uri())
-        expect(exported.locator("script, iframe, [data-rich-studio]")).to_have_count(0)
+        expect(exported.locator("script, iframe")).to_have_count(0)
         assert exported.locator(".markdown-page img.rich-studio-image").evaluate_all("imgs => imgs.map(i => i.src)") == urls
         assert exported.locator("img.rich-studio-image").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
         drawing = "svg => svg.outerHTML"
@@ -584,16 +582,19 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         expect(studio.locator("#mask")).to_have_value("diamond")
         assert studio.locator("#grid").evaluate("el => el.toDataURL()") != triangle
         studio.locator("#generate").click()  # the existing manual control remains usable
-        # Native JSON save/reopen preserves procedural_mask, but the reopened
+        # Native save/reopen preserves procedural_mask, but the reopened
         # work must be protected when the host's shared library chooses a shape.
         grid = studio.evaluate("IronmateWorkbench.grid")
-        data = _download(page, studio.locator("#grid-json"))
+        with page.expect_download(timeout=180000) as pending:                          # 📜 the Python room is out of reach here: the same grid as JSON
+            studio.locator("#grid-toon").click()
+        assert pending.value.suggested_filename == "ironmate-grid.json"
+        data = pending.value.path().read_bytes()
         assert json.loads(data) == grid
         assert grid["resampling"] == "procedural_mask"
         studio.locator("#grid-file").set_input_files({
             "name": "ironmate-grid.json", "mimeType": "application/json", "buffer": data,
         })
-        expect(studio.locator("#pixel-status")).to_have_text("グリッドJSONを読み込みました。")
+        expect(studio.locator("#pixel-status")).to_have_text("グリッドを読み込みました。")
         assert studio.evaluate("IronmateWorkbench.grid") == grid
         decisions, dialogs = [False, True], []
 
@@ -1428,13 +1429,16 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules, toon_sources = [], [], []
+        errors, modules = [], []
         # Other tools on this page may preload Pyodide. Block it to prove JSON works without it.
         runtime_pattern = "**/pyodide*"
         page.route(runtime_pattern, lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
-        page.on("request", lambda request: toon_sources.append(request.url) if request.url.endswith("/model/python.json") else None)
+        # 📜 what the editor asks of the screen's one TOON room (the header's own "probe" starts nothing)
+        page.add_init_script("""window.toonAsks = [];
+            document.addEventListener("ui-toon", event => { if (event.detail.op !== "probe") toonAsks.push(event.detail.op); });""")
+        toon_asks = lambda: page.evaluate("toonAsks")
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
         assert not modules
@@ -1462,7 +1466,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             specimens.append(data)
         assert max(specimens[1]["z"]) == 1.1 < max(specimens[0]["z"])
         assert all(specimens[0][key] == specimens[1][key] for key in "ijk")
-        assert not toon_sources and len(modules) == 1
+        assert not toon_asks() and len(modules) == 1
         choose_library(page, "model-case", "json")
         expect(status).to_have_text("✅ 描画しました。")
         expect(picker).to_have_value("json")
@@ -1591,7 +1595,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
-        toon_sources.clear()
+        page.evaluate("toonAsks.length = 0")
         toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))
                          if isinstance(value, list) else f"{key}: {value}"
                          for key, value in mesh.items())
@@ -1600,7 +1604,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
         expect(page.locator('label[for="model-source"] > #model-format')).to_have_count(1)   # 🏷 #810: the format sits by the box it names
-        assert len(toon_sources) == 1
+        assert toon_asks() == ["parse"]
         assert page.locator("#model-view").evaluate(
             "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
         save.locator("> summary").click()
@@ -1609,7 +1613,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert download.value.suggested_filename == "mesh3d.toon"
         from scripts.cli_support import toon as structure
         assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
-        assert len(toon_sources) == 1
+        assert toon_asks() == ["parse", "dump"]
         for bad, message in (("type: mesh3d\nx[3]: 0,1", "面の番号に誤りがあります"),
                              ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
             source.fill(bad)
@@ -2314,7 +2318,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 cards.last.scroll_into_view_if_needed()
                 expect(cards.last).to_be_in_viewport()
                 expect(cards.last).to_contain_text("G: 4")
-                expect(cards.last).to_contain_text("Z: 未到達")
+                expect(cards.last).to_contain_text("Z: —")
                 cards.first.scroll_into_view_if_needed()
                 expect(cards.first).to_be_in_viewport()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -2362,6 +2366,9 @@ def test_algorithm_workshop_draws_weighted_graph_replays(staged_chromium, reques
         control = demo.locator("[data-psw-speed]")
         selected, speed = algorithm.input_value(), control.input_value()
         for name, count, final_ja, final_en in (
+            ("graph", 11, "終点 G の最短距離：4.0", "Shortest distance to G: 4.0"),
+            ("bfs", 10, "訪問順：S → A → B → G", "Visited: S → A → B → G"),
+            ("dfs", 7, "訪問順：S → A → G → B", "Visited: S → A → G → B"),
             ("astar", 10, "最短経路：S → B → G · 距離 4.0", "Shortest path: S → B → G · distance 4.0"),
             ("forest", 6, "最小全域森の合計重み：4.0 · 成分数 2",
              "Minimum spanning forest weight: 4.0 · components 2"),
@@ -4149,8 +4156,8 @@ def test_the_studio_shows_its_song_without_python(staged_chromium, request):
                                                for degree, octave in (("I", 0), ("III", 0), ("V", 0), ("I", 1))]},
 ], ids=["text", "first-rows"])
 def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, track):
-    """📥 An older draft needs Python to be read. Without it the track says it is waiting, and an edit elsewhere keeps the notes as
-    they were written; with Python back, the same song is there, the edit included."""
+    """📥 An older draft needs Python to be read. Without it the page says so and an edit is not written over the draft; the next
+    visit with Python has the same song, kept as rows from then on."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     draft = {"key": "C", "bpm": 90, "order": "", "lyrics": "", "tracks": [{"id": "m", "name": "M", "chords": False, "loop": False, **track}]}
     with staged_chromium.new_context(viewport={"width": 390, "height": 800}) as context:
@@ -4161,21 +4168,20 @@ def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, trac
         editor = page.locator("#listen-compose [data-music-editor]")
         box = editor.locator("[data-song-track]").first
         expect(editor.locator("#song-status")).to_contain_text("Python を読み込めません")
+        expect(editor.locator("#song-status")).to_contain_text("前回の曲は残してあります")
         editor.locator("#song-bpm").fill("77")
-        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 77')
-        kept = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0]')
-        assert {name: kept.get(name) for name in track} == track
-        expect(editor.locator("#song-status")).to_contain_text("以前の曲は残してあります")
-        expect(box.locator("[data-track-notes]")).to_have_text("⚠️ 🐍")
-        expect(box.locator("[data-track-octave]")).to_be_disabled()
+        page.wait_for_timeout(600)                               # 📝 longer than an edit waits to be kept
+        assert page.evaluate('JSON.parse(localStorage.getItem("portfolio-song"))') == draft
         page.unroute("**/pyodide*")
-        editor.locator("#song-play").click()                     # 🐍 asking again is enough: no reload
-        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"], timeout=180000)
-        assert heard(box) == ["C5", "E5", "G5", "C6"]
-        expect(box.locator("[data-track-octave]")).to_be_enabled()
         page.reload()
+        expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=180000)
         expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
-        expect(editor.locator("#song-bpm")).to_have_value("77")
+        assert heard(box) == ["C5", "E5", "G5", "C6"]
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0].octave_shift === 1')
+        page.route("**/pyodide*", lambda route: route.abort())
+        page.reload()                                            # 🐍 read once: the next visit shows it without Python
+        expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
+        expect(editor.locator("#song-bpm")).to_have_value("90")
 
 
 def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
@@ -4307,17 +4313,12 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         page.add_init_script("""(() => {
-          const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP', localService:true};
-          window.voiceFixtures = [voice, {voiceURI:'fixture-en', name:'Fixture EN', lang:'en-US', localService:false}];
           window.spoken = [];
           const start = AudioBufferSourceNode.prototype.start;
           AudioBufferSourceNode.prototype.start = function(...args) {
             if (this.buffer) window.spoken.push(this.buffer.duration);
             return start.apply(this, args);
           };
-          Object.defineProperty(window, 'speechSynthesis', {value: Object.assign(new EventTarget(), {
-            getVoices: () => voiceFixtures, cancel: () => {}, speak: () => {}
-          })});
         })()""")
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
@@ -4325,35 +4326,28 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         motion_fold(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
-        original_voice = page.locator("#video-speech-options select")
-        expect(original_voice).to_have_value("")
-        original_voice.select_option("fixture-ja")
-        original_voice.select_option("fixture-en")
-        expect(speech).to_have_value("既定の字幕|2000")
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
             motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
             page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
             expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
-        page.locator("[data-video-track='narration-3'] select").select_option("fixture-ja")
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         expect(page.locator("#video-caption")).to_have_text("既定の字幕")
         page.locator("#video-layer").select_option("plan")
         plan = json.loads(page.locator("#video-layer-view").text_content())
         assert [row["id"] for row in plan["text_tracks"]] == ["display-1", "display-2", "narration-3", "narration-4"]
         assert plan["duration_us"] == 2200000
-        assert plan["speech_voice"] == "fixture-en" and plan["speech"][0]["duration_us"] == 2000000
+        assert plan["speech"][0]["duration_us"] == 2000000
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
-        page.locator("#video-open-plan").set_input_files(
-            {"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
-        expect(page.locator("[data-video-track='narration-3'] select")).to_have_value("fixture-ja")
-        expect(original_voice).to_have_value("fixture-en")
-        page.evaluate("voiceFixtures.pop(); speechSynthesis.dispatchEvent(new Event('voiceschanged'))")
-        expect(original_voice.locator("option:checked")).to_contain_text("既定")
+        # 📂 a plan kept while a device's voice could be named (until 2026-12-29) opens as any other: the name is left out
+        page.locator("#video-open-plan").set_input_files({"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(
+            {**plan, "speech_voice": "fixture-en", "text_tracks": [{**row, "voice": "fixture-ja"} for row in plan["text_tracks"]]}).encode()})
+        expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
+        assert "voice" not in page.locator("#video-layer-view").text_content()
         page.evaluate("spoken.length = 0")
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
@@ -4412,8 +4406,6 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
           && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
         motion_fold(page, "#video-speech")
-        # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
-        page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
@@ -5104,6 +5096,13 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         expect(math).to_be_visible()
         assert page.url.endswith("#pyramid-math-replay")
         expect(math).to_have_attribute("data-math-source-sha", source)
+        # 🔗 the link opens the fold and shows its label, also when it was closed and another one of the row is open
+        page.locator("#pyramid-graph-replay > summary").click()
+        assert not math.evaluate("el=>el.open")
+        for place in ("pyramid-sort-wave", "pyramid-math-replay"):
+            page.evaluate("place=>location.hash=place", place)
+        expect(math).to_have_attribute("open", "")
+        expect(math.locator("> summary")).to_be_in_viewport()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 

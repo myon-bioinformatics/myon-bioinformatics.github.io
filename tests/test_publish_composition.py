@@ -1,7 +1,8 @@
-"""The music mount needs the listen panel alone; no other tool's page is read or changed."""
+"""🎵 The composer in the listen panel (listen_lab.py listen_document): its editor, its player and its song model."""
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,18 +12,17 @@ from scripts.cli_support import load_module
 
 music = load_module("portfolio_publish_composition", "scripts/publish_composition.py")
 
-SLIDES = "tools/slide-studio/index.html"
-LISTEN = "tools/#listen-compose"
-METADATA = b'<script type="application/json" id="workbench-shell">{"origin":"slides"}</script>'
+
+
+def listen_page():
+    """The listen panel's page from its <main> on (its CSS names the same things), with no clip made or played."""
+    import pysaiyanweboo as ui
+    from scripts import listen_lab
+    page = listen_lab.listen_document(ui, {"rate": 8000, "clips": []}).encode()
+    return page[page.index(b"<main"):]
 
 
 class CompositionMountTests(unittest.TestCase):
-    def setUp(self):
-        self.panels = {
-            LISTEN: (b'<body><details class="ui-panel listen-preview"></details></body>', None),
-            SLIDES: (b'<body><a href="#composition">Slides</a>' + METADATA + b"</body>", "Ironmate"),
-        }
-
     def test_publish_cli_does_not_import_the_composer_provider(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as directory:
@@ -33,17 +33,12 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn("the composer is not staged", result.stdout)
 
     def test_the_music_view_keeps_one_composer_and_player(self):
-        slides = self.panels[SLIDES]
-        self.assertTrue(music.attach_music_view(self.panels))
-        self.assertEqual(self.panels[SLIDES], slides)
-        doc, owner = self.panels[LISTEN]
-        self.assertIsNone(owner)
+        doc = listen_page()
         self.assertEqual(doc.count(b'data-music-editor'), 1)
         self.assertLess(doc.index(b'data-music-editor'), doc.index(b'listen-preview'))
         self.assertLess(doc.index(b'/' + music.PLAYER.encode()), doc.index(b'</body>'))
         self.assertNotIn(b'workbench-shell', doc)                               # nothing of the Slide Studio is read
         self.assertNotIn(b'model.js', doc)
-        self.assertFalse(music.attach_music_view(self.panels))                 # mounted once
         self.assertEqual(doc.count(b'id="song-timeline"'), 1)
         self.assertIn(b'id="song-timeline" hidden', doc)
         self.assertIn('pswb/js/media-timeline.js', music.audition_js('https://runtime.example/pyodide/'))
@@ -163,7 +158,9 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('voice.dataset.trackVoice = track.voice', js)
         self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_sound_bank_fills_1024_pads_from_registered_voices(self):
+        """🎛 The page's own buildSoundPads, in Node: a pad per voice first, then pitches, one pad a (voice, pitch)."""
         voices = {}
         for name in ("sine", "triangle", "square", "sawtooth"):
             voices[name] = {"icon": "", "instrument": "Synth", "options": {}}
@@ -175,15 +172,52 @@ class CompositionMountTests(unittest.TestCase):
                                                 ("C2", "D2", "F#2", "A2", "A#2", "B2", "C#3", "D3", "G#3")}}}
         for name in ("scratch", "backspin", "dog", "rooster", "crow", "bell", "door", "swoosh", "snap"):
             voices[name] = {"icon": "", "instrument": "Sampler", "options": {"urls": {"C4": "a.flac"}}}
-        bank = music.sound_bank(voices)
-        self.assertEqual(len(bank), 1024)
+        js = music.audition_js("https://runtime.example/pyodide/")
+        script = js[js.index("const PAD_SLOTS = 1024;"):js.index("// 🥁 A voice the key does not move")]
+        bank, none = json.loads(subprocess.run(["node", "-e", script + f"console.log(JSON.stringify([{json.dumps(voices)}, {{}}].map(buildSoundPads)))"],
+                                               capture_output=True, text=True, check=True).stdout)
+        self.assertEqual((len(bank), none), (1024, []))
         self.assertEqual([pad["index"] for pad in bank], list(range(1024)))
-        self.assertEqual({pad["voice"] for pad in bank}, set(voices))
+        self.assertEqual([pad["voice"] for pad in bank[:len(voices)]], list(voices))
         self.assertEqual({pad["kind"] for pad in bank}, {"wave", "instrument", "drum", "sfx"})
+        self.assertEqual({pad["midi"] for pad in bank if pad["voice"] == "drums"}, {36, 38, 42, 45, 46, 47, 49, 50, 56})
         self.assertEqual(len({(pad["voice"], pad["midi"]) for pad in bank}), 1024)
-        self.assertTrue(all(pad["note"] for pad in bank))
-        with self.assertRaises(ValueError):
-            music.sound_bank({})
+        toon = music._beside("song_toon")
+        self.assertEqual([pad["note"] for pad in bank], [toon.flat_name(pad["midi"], "♭") for pad in bank])   # ♭ as Python names a pitch
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_an_older_draft_is_never_written_over_before_python_has_read_it(self):
+        """📥 In Node, on the page's own code: which drafts Python must read, and what an edit made meanwhile does to the kept one."""
+        js = music.audition_js("https://runtime.example/pyodide/")
+        code = (js[js.index("  let older = false;"):js.index("  let drafting;")] + js[js.index("  const openOlder = "):js.index("  // 📝 Last visit's draft")]
+                + js[js.index("      older = /"):js.index("  } catch { /* Leave unreadable")].rstrip().removesuffix("}"))
+        row = {"degree": "V", "octave": 4, "note_value": 8}
+        song = lambda key="C", **track: {"key": key, "bpm": 90, "tracks": [{"id": "m", "voice": "piano", **track}]}   # noqa: E731
+        today = song(octave_shift=0, name='"text": ♯', notes=[row])
+        drafts = [today, song(transpose=12, text="C4"), song(octave=1, notes=[{"degree": "I", "octave": 0, "value": 8}]),
+                  song(octave_shift=0, notes=[{**row, "degree": "♯IV"}]), song("F♯m", octave_shift=0, notes=[row])]
+        script = """const run = async (draft, ends, during) => {
+          const kept = JSON.stringify(draft), status = {textContent: ""}, editor = {}, writes = [], shown = [], words = {song_older_waits: "waits", song_cannot_open: "cannot "};
+          const $ = () => status, voicesLoaded = Promise.resolve(), kits = () => ({}), tracks = () => [], scoreDocument = () => ({tracks: []}), writeDraft = text => writes.push(text);
+          const say = (error, hint) => hint + error.message, keepDraft = () => saveDraft();
+          const applyScore = score => { shown.push(score); older = false; };
+          let answer; const python = (...asked) => new Promise((done, fail) => { answer = () => ends === "read" ? done("read") : fail(Object.assign(new Error(ends), {room: ends === "room"})); });
+          """ + code + """
+          const waited = older, shut = editor.inert === true;
+          if (during) applyScore("file");
+          saveDraft();
+          const early = writes.length;
+          await new Promise(done => setTimeout(done)); answer?.(); await new Promise(done => setTimeout(done));
+          saveDraft();
+          return [waited, shut, early, shown, writes.length - early, editor.inert ?? false, status.textContent];
+        };
+        Promise.all(""" + json.dumps([[draft, "read"] for draft in drafts] + [[drafts[1], "room"], [drafts[1], "bad"], [drafts[1], "read", True]], ensure_ascii=False) + """.map(each => run(...each))).then(all => console.log(JSON.stringify(all)))"""
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got[0], [False, False, 1, [today], 1, False, ""])                      # today's rows: shown at once, no Python
+        self.assertEqual(got[1:5], [[True, True, 0, ["read"], 2, False, ""]] * 4)               # shut and unwritten until Python has read it
+        self.assertEqual(got[5], [True, True, 0, [], 0, False, "waits room"])                   # no Python: the kept draft stays, whatever is edited
+        self.assertEqual(got[6], [True, True, 0, [], 1, False, "cannot bad"])                   # not a song: the next edit is kept
+        self.assertEqual(got[7][:4], [True, True, 1, ["file"]])                                 # 📂 a file opened meanwhile is the song
 
     def test_live_music_design_mount_preserves_fixed_regions(self):
         import pysaiyanweboo as ui
@@ -191,11 +225,7 @@ class CompositionMountTests(unittest.TestCase):
         from html.parser import HTMLParser
         from unittest.mock import patch
 
-        # This mounts the real UI without generating or playing any audio.
-        doc = listen_lab.listen_document(ui, {"rate": 8000, "clips": []})
-        panels = {LISTEN: (doc.encode(), None)}
-        self.assertTrue(music.attach_music_view(panels))
-        self.assertFalse(music.attach_music_view(panels))
+        doc = listen_page()
         class Regions(HTMLParser):
             def __init__(self):
                 super().__init__()
@@ -203,49 +233,37 @@ class CompositionMountTests(unittest.TestCase):
             def handle_starttag(self, tag, attrs):
                 row = dict(attrs)
                 if row.get("data-ui-design-scope") == "listen-compose":
-                    self.spec = json.loads(row["data-music-design"])
+                    self.spec = True
                 if "data-ui-design-region" in row:
                     self.regions.append((row["data-ui-design-region"], "data-ui-design-live" in row))
                 if "data-ui-design-iconic" in row:
                     self.labels[row.get("id", tag)] = (row["data-ui-design-iconic"], row["data-ui-design-words"])
         result = Regions()
-        result.feed(panels[LISTEN][0].decode())
+        result.feed(doc.decode())
+        self.assertTrue(result.spec)
+        panel, spec, key = json.loads(re.search(r'\}\)\(\.\.\.(\["listen-lab".+?\]), null\);', doc.decode())[1])   # 🎨 bound by document_design_js, as the other tools' are
+        self.assertEqual((panel, key), ("listen-lab", "listen-compose-design"))
         self.assertEqual(result.regions, [("composer", True), ("listening", True)])
-        self.assertEqual(result.spec["regions"], ["composer", "listening"])
-        self.assertEqual(result.spec["movable"], [])
-        self.assertEqual(result.spec["default"], "standard")
-        self.assertEqual([p["labels"] for p in result.spec["presets"]], ["iconic", "words"])
+        self.assertEqual(spec["regions"], ["composer", "listening"])
+        self.assertEqual(spec["movable"], [])
+        self.assertEqual(spec["default"], "standard")
+        self.assertEqual([p["labels"] for p in spec["presets"]], ["iconic", "words"])
         self.assertEqual(result.labels["song-play"], ("▶ 再生", "再生"))
         self.assertEqual(result.labels["song-stop"], ("■ 停止", "停止"))
         self.assertEqual(result.labels["summary"], ("🎧 試聴する", "試聴する"))
         self.assertNotIn("song-sample-rec", result.labels)
         js = music.audition_js("https://runtime.example/pyodide/")
-        self.assertIn("bindDesignPresets(home", js)
         self.assertEqual(js.count("createAudioPlayer("), 1)
         with patch.object(listen_lab._rm, "app_layout", return_value={"workspace": ["listening", "composer"]}):
             with self.assertRaisesRegex(ValueError, "retain their order"):
                 listen_lab.listen_document(ui, {"rate": 8000, "clips": []})
-
-    def test_the_composer_mounts_without_a_slide_studio(self):
-        del self.panels[SLIDES]
-        self.assertTrue(music.attach_music_view(self.panels))
-        self.assertIn(b'data-music-editor', self.panels[LISTEN][0])
-
-    def test_a_listen_panel_without_its_disclosure_fails_before_mutation(self):
-        self.panels[LISTEN] = b"<body>Incomplete listen panel</body>", None
-        original = self.panels.copy()
-        with self.assertRaisesRegex(ValueError, "listening disclosure"):
-            music.attach_music_view(self.panels)
-        self.assertEqual(self.panels, original)
 
 
 class EffectsTests(unittest.TestCase):
     """💥 The manuscript's ``sfx`` rows are PySaiyanWeBoo's sfx.js cards in the composer: ▶ from a press, 🎛 values, 💾 WAV."""
 
     def test_every_declared_effect_is_one_card_with_its_values(self):
-        panels = {LISTEN: (b'<body><details class="ui-panel listen-preview"></details></body>', None)}
-        self.assertTrue(music.attach_music_view(panels))
-        doc = panels[LISTEN][0].decode()
+        doc = listen_page().decode()
         editor = doc[doc.index("data-music-editor"):doc.index("listen-preview")]
         self.assertGreater(len(music.SFX), 0)
         self.assertEqual(editor.count("data-sfx-panel"), 1)                     # one 💥 disclosure, inside the composer
@@ -319,8 +337,7 @@ class DegreeSongTests(unittest.TestCase):
     and no notation of our own; older text is turned into rows where a song is opened; some voices a key does not move."""
     toon = music._beside("song_toon")
     KEYS = [key for _, names in music.KEYS for key in names.split()]
-    KIT = sorted(music._drum_midis({"options": {"urls": dict.fromkeys(("C2", "D2", "F#2", "A2", "A#2", "B2", "C#3", "D3", "G#3"))}},
-                                   Path(__file__).resolve().parents[1]))
+    KIT = sorted(map(music._signal().note_number, ("C2", "D2", "F#2", "A2", "A#2", "B2", "C#3", "D3", "G#3")))
 
     @staticmethod
     def rows(*notes, value=8):
@@ -597,11 +614,11 @@ class DegreeSongTests(unittest.TestCase):
         labelled = [{"degree": "I", "octave": 5, "note_value": 4}, {"degree": "♭III", "octave": 2, "note_value": 8, "dots": 1}, {"degree": "I7", "on": "♭III", "octave": 4, "note_value": 2},
                     {"degree": None, "octave": 4, "note_value": 1}, {"sound": "snare", "note_value": 16}, {"sound": None, "note_value": 8, "dots": 1}]
         based = [{"degree": "I", "on": "III", "octave": 4, "note_value": 8}, {"degree": "ii7", "on": "♭VII", "octave": 4, "note_value": 8}]
-        script = (re.search(r"const FLAT_NAMES = .+?;", js)[0] + re.search(r"const SEMITONES = .+?;", js)[0]
+        script = (re.search(r"const FLAT_NAMES = .+?;", js)[0] + re.search(r"const noteOfMidi = .+?;", js)[0]
                   + re.search(r"const NUMBER_ROW = .+?;", js)[0] + re.search(r"const DEGREES = .+?;\n", js)[0] + re.search(r"const MARKS = .+?;", js)[0]
                   + re.search(r"const DRUMS = .+?;", js)[0] + "let key, octave = 0, chords = false, kitOf = () => null; const words = {}, kitNames = () => [], voiceOf = () => 'piano', octaveOf = () => octave,"
                   " $ = () => ({value: key}), box = {querySelector: () => ({checked: chords})};"
-                  + js[js.index("  const PITCHES = Object.keys(SEMITONES)"):js.index("  // 🎼 A track's notes as chips")]
+                  + js[js.index("  const ROMAN = "):js.index("  // 🎼 A track's notes as chips")]
                   + js[js.index("  const labelOf = note => {"):js.index("  const drawNotes = box => {")]
                   + "const out = {labels: " + json.dumps(labelled, ensure_ascii=False) + ".map(row => labelOf(row))};"
                   " for (key of Object.keys(NUMBER_ROW)) { chords = false; out[key] = [Array.from({length: 37}, (_, i) => rowOf(48 + i, box)), ["
@@ -656,10 +673,10 @@ class AoiFormulaTests(unittest.TestCase):
         self.assertIn("playKey(note, octave, transpose, voice)", js)
         self.assertIn("const transpose = 12 * octaveOf(box);", js)
         self.assertIn("🎹 ${note}${octave} /", js)
-        got = json.loads(subprocess.run(["node", "-e", re.search(r"const SEMITONES = .+?;", js)[0] + re.search(r"const NUMBER_ROW = .+?;", js)[0]
+        got = json.loads(subprocess.run(["node", "-e", re.search(r"const FLAT_NAMES = .+?;", js)[0] + re.search(r"const NUMBER_ROW = .+?;", js)[0]
             + "let key; const $ = id => ({value: id === 'song-key' ? key : 4}), out = {};"
             "for (key of Object.keys(NUMBER_ROW)) { out[key] = []; for (let step = 0; step < 14; step++) {" + body +
-            "out[key].push(12 * (octave + 1) + SEMITONES[note]);}} console.log(JSON.stringify(out))"],
+            "out[key].push(12 * (octave + 1) + FLAT_NAMES.indexOf(note));}} console.log(JSON.stringify(out))"],
             capture_output=True, text=True, check=True).stdout)
         letters, marks = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}, {"♯": 1, "♭": -1}   # the names read by hand, not by SSIS
         keys = [key for _, names in music.KEYS for key in names.split()]

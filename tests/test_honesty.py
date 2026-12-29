@@ -94,7 +94,10 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert f'needle:\n  value: {report["passed"]}\n  lo: 0\n  hi: {report["checked"]}\n' in text
     ticks = [int(tick) for tick in re.search(r'  ticks\[\d+\]: ([\d,]+)\n', text)[1].split(',')]   # 🔢 #840: whole numbers, from 0 to the count
     assert ticks[0] == 0 and ticks[-1] == report['checked'] and ticks == sorted(set(ticks)) and 2 <= len(ticks) <= 5
-    assert text.count('checklist:') == 3 and '        "h1 が 1 つ",done,""' in text and '        "h1 が 1 つ",todo,""' in text
+    lists = [toon.parse_toon(fence)['checklist'] for fence in re.findall(r'```toon\n(checklist:.*?)\n```', text, re.S)]
+    assert [one['title'] for one in lists] == ['index.html', 'tools/index.html', 'サイト全体']
+    first, second = ({row['label']: row['state'] for row in one['sections'][0]['items']} for one in lists[:2])
+    assert (first['h1 が 1 つ'], second['h1 が 1 つ']) == ('done', 'todo')
     assert '| `tools/index.html` | 0 KB | 0 KB | 0 KB | 0 KB | 2 |' in text                 # the two inert ones
     assert '  labels[2]: bar,hints\n  values[2]: 100,2\n' in text
     assert '道具 17 個のうち、原稿（Markdown＋TOON）だけで出来ているのは 1 個。残り 16 個は' in text

@@ -199,9 +199,9 @@ The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `te
 
 ```toon
 tools[24]{id,in,title,text,text_en,from}:
+  examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
-  examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
@@ -224,9 +224,9 @@ tools[24]{id,in,title,text,text_en,from}:
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
 names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
-  examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
@@ -12457,44 +12457,51 @@ examples:
 | ✨ 加工 | 通常・影・ハイライト・輪郭 |
 | 🎨 配色 | `C01` 草・`C02` 水・`C03` 溶岩・`C04` 毒・`C05` 雪・`C06` 砂・`C07` 石・`C08` 木・`C09` 金・`C10` 花 |
 
-作った絵は JSON で保存でき、「グリッドJSONを開く」で続きから直せます。
+作った絵は TOON で保存でき、「グリッドTOONを開く」で続きから直せます（JSON も開けます）。
 
 ```toon
 examples:
   tool: slide-studio
   into: "#grid-file"
-  file: grid.json
+  file: grid.toon
 ```
 
-:::samples ドット絵の JSON
+:::samples ドット絵の TOON
 👾 いちばん短い形。`colors` は色と濃さ（`#RRGGBBAA`）、`pixels` は色の番号です。1辺は 1〜256 マスです。
 
-```json
-{"schema": "ironmate-pixel-grid/1", "width": 8, "height": 8,
- "colors": ["#00000000", "#7B241CFF", "#D64541FF"],
- "pixels": [
-  [0,1,1,0,0,1,1,0],
-  [1,2,2,1,1,2,2,1],
-  [1,2,2,2,2,2,2,1],
-  [1,2,2,2,2,2,2,1],
-  [0,1,2,2,2,2,1,0],
-  [0,0,1,2,2,1,0,0],
-  [0,0,0,1,1,0,0,0],
-  [0,0,0,0,0,0,0,0]]}
+```text
+schema: ironmate-pixel-grid/1
+width: 8
+height: 8
+colors[3]: "#00000000","#7B241CFF","#D64541FF"
+pixels[8]:
+  - [8]: 0,1,1,0,0,1,1,0
+  - [8]: 1,2,2,1,1,2,2,1
+  - [8]: 1,2,2,2,2,2,2,1
+  - [8]: 1,2,2,2,2,2,2,1
+  - [8]: 0,1,2,2,2,2,1,0
+  - [8]: 0,0,1,2,2,1,0,0
+  - [8]: 0,0,0,1,1,0,0,0
+  - [8]: 0,0,0,0,0,0,0,0
 ```
 ---
 🏷️ `parts` は色ごとの部位の名前、`mask`・`palette`・`effect`・`resampling` は作り方の覚え書きです。5色までなら、配色を選んで塗り替えられます。
 
-```json
-{"schema": "ironmate-pixel-grid/1", "width": 4, "height": 4,
- "mask": "circle", "palette": "C09", "effect": "normal", "resampling": "edited",
- "colors": ["#00000000", "#FFD23FFF", "#C99A17FF"],
- "parts": [null, "面", "影"],
- "pixels": [
-  [0,1,1,0],
-  [1,1,1,2],
-  [1,1,2,2],
-  [0,2,2,0]]}
+```text
+schema: ironmate-pixel-grid/1
+width: 4
+height: 4
+mask: circle
+palette: C09
+effect: normal
+resampling: edited
+colors[3]: "#00000000","#FFD23FFF","#C99A17FF"
+parts[3]: null,面,影
+pixels[4]:
+  - [4]: 0,1,1,0
+  - [4]: 1,1,1,2
+  - [4]: 1,1,2,2
+  - [4]: 0,2,2,0
 ```
 :::
 ::::
@@ -12596,8 +12603,8 @@ examples:
         "3,,=SUM(A1:B1)","3",SUM は空きを飛ばす
         ",,=AVERAGE(A1:B1)",欠測,数が1つも無い平均
         "3,NA,n/a,null",3 欠測 欠測 欠測,空きの書き方。何も書かなくてもよい
-        "0.1,0.2,=A1+B1","0.30000000000000004",小数の端数がそのまま出る
-        "0.1,0.2,\"=ROUND(A1+B1,1)\"","0.3",ROUND で端数を消す
+        "0.1,0.2,=A1+B1","0.3",小数もそのまま足せる
+        "1,3,\"=ROUND(A1/B1,2)\"","0.33",割り切れない数の端数を消す
     - title: 🔢 数の書き方
       rows[2]{write,shows,note}:
         "1E3,-2.5,+4,.5,7.",1000 -2.5 4 0.5 7,指数・符号・小数点
@@ -14239,7 +14246,6 @@ world:
   move: confirm
   mark_scale[2]: 1.5,1.5
   zoom_max: 6
-  shell: true
 ```
 ````
 
@@ -15299,8 +15305,8 @@ rescue:
     f-refill,水の補給,消火せんで水を入れる。,refill,"",2,5,""
     f-replenish,緑をもどす,焼けた所に緑をもどす。,replenish,"",3,10,""
     f-quiz,防火の問題,問題に正解する。,quiz,"",1,10,""
-  badges[1]{id,emoji,label,desc}:
-    first-fire,🎖️,はじめての消火,火を1つ消した。
+  badges[1]{id,kind,count,emoji,label,desc}:
+    first-fire,fire,1,🎖️,はじめての消火,火を1つ消した。
   quizzes[1]:
     - prompt: 天ぷら油の火に、してはいけないことは？
       choices[3]: 水をかける,火元を切る,消火器を使う
@@ -15967,13 +15973,12 @@ speech[2]{text,duration_us}:
   説明書を出します,2000000
 ```
 ---
-🎨 見た目と声。`appearance` が全体、`tracks` がトラックごと。`speech_voice` は端末の声の名前で、無い声なら既定の声になります。
+🎨 見た目。`appearance` が全体、`tracks` がトラックごと。
 
 ```text
 schema: portfolio-video-plan/1
 speech[1]{text,duration_us}:
   おはようございます,1800000
-speech_voice: Google 日本語
 appearance:
   color: "#2a78d6"
   font: Meiryo
@@ -16000,7 +16005,6 @@ text_tracks[2]:
     text: "小麦粉 200 g|1500\n牛乳 150 mL|1500"
   - id: narration-1
     text: だまがなくなるまで|3000
-    voice: ""
 tracks[1]:
   - id: display-1
     appearance:
@@ -16388,7 +16392,7 @@ video:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 短い字幕 | 原稿に `# 開始\|1500` と1場面を書く | 🎨 コマにする → ▶ | 1500 msの場面を確認する |
-| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する（音声は端末の対応による） |
+| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する |
 | 編集計画 | 2場面の字幕原稿を作る | 💾 計画TOON → 📂 | 字幕・時間が復元される（外部音声・画像は含まない） |
 :::
 
@@ -19548,7 +19552,6 @@ words:
     unknown: わからない
   _聞こえる:
     sound: 音のつよさ（練習用の値）
-    source: 声を出した人
     no_source: 音のないあいず
     self: じぶんの声
     too_near: ちかすぎてはかれない
@@ -20316,7 +20319,7 @@ words:
 | 操作 | できること |
 | --- | --- |
 | 📚 ライブラリ | 数式の例・空の表・九九から始める |
-| 🧮 セル | 数値か、`=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。➕ で行・列を足す |
+| 🧮 セル | 数値か、`=A1+B1`・`=SUM(A1:C2)` のような式を書く。A1 は最初の数値（ラベルは数えない）。➕ で行・列を足す。自分の式を初めて書いたときは、計算の準備に数十秒かかることがある（その間は ⏳） |
 | ⌨️ 移動 | Tab で右、Enter で下、Shift を足すと逆へ。Esc で編集を取り消す |
 | 🎨 塗り | セルを選んで 🎨 で塗り、🧽 で消す。塗りは TOON と Excel のセル背景に残る |
 | 🌡️ 統計 | サイズ・色範囲・平均と中央値・欠測の数 |
@@ -20766,10 +20769,6 @@ words:
   add_tracks: ➕ トラック
   add_display: ＋ 表示
   add_speech: ＋ 読み上げ
-  voice: 声
-  voice_default: 端末の既定
-  voice_unavailable: この端末にない声（既定で再生）
-  voice_remote: ブラウザの外部サービス
   remove_track: トラックを削除
   export_note: 🔊 音声も 💾 WebM に入ります。
   extra_tracks_note: 画面の文字・音声・注釈を、別のトラックとして重ねます。
@@ -22668,8 +22667,7 @@ words:
     song_track_octave:
       _: オクターブ移動（−2〜+2）
       of: {name} のオクターブ移動
-    song_degrees_now: 📥 以前の曲を度数の表に直しました（キー {key}）。
-    song_older_waits: 📥 以前の曲は残してあります。Python を読み込めたら出ます（▶ 再生でもう一度試せます）。
+    song_older_waits: 📥 前回の曲は残してあります。ページを開き直すと、もう一度読み込みます。それまでの編集は次回に残りません。
     song_kit:
       _: 🥁 キットの音
       none: 🥁 このキットにその音はありません。
@@ -22761,7 +22759,7 @@ words:
     song_sampler: 🎛 XYパッド
     song_mode: モード
     song_xy:
-      scale: "🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
+      scale: "🎹 音階スワイプ（X: 音階 / Y: LPF）"
       effect: "🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
       pad: XY エフェクター・音階パッド
       hint: パッドに触れて動かすと演奏・フィルタ操作ができます。
@@ -23163,28 +23161,22 @@ words:
   done: ✅ 完了
   capped: ⏹️ {n} 回で打ち切り（{name} は終わらない）
   graph_open: 🕸️ 最短経路（Dijkstra）
-  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印です。↔️ 横に送ると1コマずつ追えます。
+  graph_help: 矢印の数字は、その道のコストです。緑は確定した点、橙はいま調べた矢印、— は未到達です。↔️ 横に送ると1コマずつ追えます。
   graph_initial: 初期状態
   graph_settle: "{node} を確定（距離 {cost}）"
   graph_stale: "{node} の古いキュー項目（{cost}）を捨てる"
   graph_relax_yes: "{source} → {target} の距離を {candidate} に更新"
   graph_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
-  graph_unknown: 未到達
-  graph_parent: 先行ノード
+  graph_parent: "先行ノード：{predecessor}"
   graph_result: "終点 {goal} の最短距離：{cost}"
+  graph_unreachable: "終点 {goal} に到達できません"
   astar_open: 🕸️ A* 探索
   astar_help: "g は始点からの距離、h はゴールへの見積り。緑は確定、橙はいま調べた辺、— は未到達です。見積りを全辺で検証し、ゴール確定で止まります。↔️ 横に送ると優先度 g+h と処理順を追えます。"
-  astar_initial: 初期状態
   astar_settle: "{node} を確定（g={cost}、g+h={priority}）"
   astar_stale: "{node} の古いキュー項目（g={cost}、g+h={priority}）を捨てる"
-  astar_relax_yes: "{source} → {target} の距離を {candidate} に更新"
-  astar_relax_no: "{source} → {target} は改善なし（候補 {candidate}）"
-  astar_parent: "先行ノード：{predecessor}"
   astar_result: "最短経路：{path} · 距離 {cost}"
-  astar_unreachable: "終点 {goal} に到達できません"
   forest_open: 🕸️ 全域森（Kruskal）
   forest_help: "重みの合計が最小の全域森を作ります。無向辺を重み順に調べ、閉路を作らない辺だけを採用します。緑は採用済み、橙はいま調べた辺です。孤立点も成分数に含みます。↔️ 横に送ると1コマずつ追えます。"
-  forest_initial: 初期状態
   forest_accept: "{source} — {target}（重み {weight}）を採用"
   forest_skip: "{source} — {target}（重み {weight}）は閉路になるため見送る"
   forest_state: "採用辺の合計重み：{weight} · 成分数 {components}"
@@ -23198,8 +23190,7 @@ words:
   search_discover: "{parent} の隣 {node} を見つけてキューに入れる（深さ {depth}）"
   search_seen_bfs: "{parent} の隣 {node} は発見済みなので入れない"
   search_seen_dfs: "{parent} から積んだ {node} は訪問済みなので飛ばす"
-  search_order: 訪問順
-  search_none: まだなし
+  search_none: 訪問順：まだなし
   search_result: "訪問順：{order}"
   math_open: 🧮 数学
   math_help: 演算の手順と収束を見る、計算済みの例題です。↔️ 横に送ると、途中の値を1つずつ見られます。
@@ -23229,23 +23220,38 @@ words:
   math_after: 試行後の状態
   math_physical_link: 🪄 同じ記録の物理量を見る
 en:
+  graph_open: 🕸️ Shortest path (Dijkstra)
+  graph_help: The number on an arrow is the cost of that road. Green is settled, orange is the current arrow, and — is unreached. Swipe to follow each step.
+  graph_initial: Initial state
+  graph_settle: "Settle {node} (distance {cost})"
+  graph_stale: "Discard stale entry for {node} ({cost})"
+  graph_relax_yes: "Update distance {source} → {target} to {candidate}"
+  graph_relax_no: "No improvement {source} → {target} (candidate {candidate})"
+  graph_parent: "Predecessors: {predecessor}"
+  graph_result: "Shortest distance to {goal}: {cost}"
+  graph_unreachable: "Goal {goal} is unreachable"
   astar_open: 🕸️ A* search
   astar_help: "g is the distance from the start and h is the estimate to the goal. Green is settled, orange is the current edge, and — is unreached. The estimate is validated on all edges; the search stops at the settled goal. Swipe to follow the priority g+h and the actual steps."
-  astar_initial: Initial state
   astar_settle: "Settle {node} (g={cost}, g+h={priority})"
   astar_stale: "Discard stale entry for {node} (g={cost}, g+h={priority})"
-  astar_relax_yes: "Update distance {source} → {target} to {candidate}"
-  astar_relax_no: "No improvement {source} → {target} (candidate {candidate})"
-  astar_parent: "Predecessors: {predecessor}"
   astar_result: "Shortest path: {path} · distance {cost}"
-  astar_unreachable: "Goal {goal} is unreachable"
   forest_open: 🕸️ Minimum spanning forest (Kruskal)
   forest_help: "Examine undirected edges in weight order and accept only edges that do not close a cycle. Green is accepted and orange is the current edge. Isolated vertices count as components. Swipe to follow each decision."
-  forest_initial: Initial state
   forest_accept: "Accept {source} — {target} (weight {weight})"
   forest_skip: "Skip {source} — {target} (weight {weight}): closes a cycle"
   forest_state: "Accepted weight: {weight} · components {components}"
   forest_result: "Minimum spanning forest weight: {weight} · components {components}"
+  bfs_open: 🕸️ Breadth-first search (BFS)
+  bfs_help: Visit the vertices nearest to the start first. Green is visited, blue is waiting in the queue, and orange is the current one. Swipe to follow each step.
+  dfs_open: 🕸️ Depth-first search (DFS)
+  dfs_help: Go as far as possible and turn back at a dead end. Green is visited and orange is the current one. Swipe to follow each step.
+  search_start: "Start the search from {node}"
+  search_visit: "Visit {node} from {parent} (depth {depth})"
+  search_discover: "Find {node} next to {parent} and add it to the queue (depth {depth})"
+  search_seen_bfs: "{node} next to {parent} is already found: not added"
+  search_seen_dfs: "{node} stacked from {parent} is already visited: skipped"
+  search_none: "Visited: none yet"
+  search_result: "Visited: {order}"
 graph_replay:
   start: S
   goal: G
@@ -23519,7 +23525,6 @@ words:
   outside: 視野外
   unknown: 未算出
   sound: 音の強さレベル（模式値）
-  source: 発声元
   no_source: 視覚の合図（音源なし）
   self: 自分の声（未算出）
   too_near: 近すぎるため未算出
