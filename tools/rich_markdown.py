@@ -3712,7 +3712,8 @@ EXAMPLES_CSS = """
 #examples-panel .example-rows code{overflow-wrap:anywhere;white-space:pre-wrap}
 #examples-panel .example-rows code span{white-space:nowrap}
 #examples-panel .example-do{display:flex;gap:8px;justify-content:end;margin:0}
-#examples-panel [data-example]>pre+.example-do{position:sticky;bottom:0;padding:8px 0 0;background:var(--ui-surface)}
+#examples-panel [data-example]>pre+.example-do{position:sticky;bottom:0;padding:8px 0 0}
+#examples-panel [data-example]>pre+.example-do .ui-button{background:var(--ui-panel)}
 #examples-panel .example-do .ui-button{min-height:40px;min-width:40px;padding:0 8px;text-decoration:none;display:inline-grid;place-items:center}
 #examples-panel :is(h2,h3){text-wrap:balance}
 #examples-panel .markdown-cards{margin-block-end:32px}
@@ -3724,6 +3725,7 @@ EXAMPLES_CSS = """
 # tool takes it: a field, a pull-down or a file input, then presses its button. A draft already written there is asked about first.
 EXAMPLES_SCRIPT = r"""import {copyText} from "./vendor/pswb/js/ui.js";
 const home = document.getElementById("examples-panel"), {sets, words} = JSON.parse(document.getElementById("examples-config").textContent);
+const placed = new WeakMap();   // 🔁 what ▶ itself put in a field: the next example may take its place unasked
 let asked;
 const put = async ({set, text}, root) => {
   const view = document.getElementById(set.tool), framed = root !== view;
@@ -3739,13 +3741,16 @@ const put = async ({set, text}, root) => {
   if (!active() || !field.isConnected) return;
   const {Event, DataTransfer, File} = field.ownerDocument.defaultView;
   if (field.type === "file") {
+    // These importers replace a project, not just a field; the file input itself is always empty.
+    if (field.matches("#video-open-plan,#song-open-toon,#song-open") && !confirm(words.replace)) return;
     const held = new DataTransfer();
     held.items.add(new File([text], set.file));
     field.files = held.files;
   } else {
     const isDraftField = field.localName === "textarea" || field.matches('input:is([type="text"],[type="search"],[type="email"],[type="tel"],[type="url"],[type="number"],:not([type]))');
-    if (isDraftField && field.value.trim() && field.value !== field.defaultValue && field.value !== text && !confirm(words.replace)) return;
+    if (isDraftField && field.value.trim() && field.value !== field.defaultValue && field.value !== placed.get(field) && field.value !== text && !confirm(words.replace)) return;
     field.value = text;
+    placed.set(field, field.value);
     field.dispatchEvent(new Event("input", {bubbles: true}));
   }
   field.dispatchEvent(new Event("change", {bubbles: true}));

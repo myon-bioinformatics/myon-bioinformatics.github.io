@@ -11866,7 +11866,7 @@ hints[4]{target,title,text}:
 app: examples
 words:
   tools: 工房
-  replace: 工房に書きかけの内容があります。例に置き換えますか？
+  replace: 現在の工房の内容を選んだ例に置き換えますか？
   tried: 🧭 操作の例
   page: 📄 このページの原稿
   page_note: 工房のページそのものも TOON で書いてあります。長い表は、はじめの数行だけを出しています。

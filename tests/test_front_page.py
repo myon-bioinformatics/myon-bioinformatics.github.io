@@ -3560,6 +3560,13 @@ def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_it
         expect(page.locator(field)).to_have_value(written, timeout=60000)
         assert page.evaluate("uiViews.current") == tool
         cam.hold(1200)
+        if tool == "unit-studio":   # 🔁 the next example takes the last one's place without a question (an unexpected dialog would be dismissed)
+            page.goto("/tools/#examples-unit-studio")
+            page.wait_for_function("uiViews.current === 'examples'")
+            after = page.locator("details:has(#examples-unit-studio) [data-example]:has([data-example-open])").nth(1)
+            following = after.locator("code").text_content()
+            after.locator("[data-example-open]").click()
+            expect(page.locator(field)).to_have_value(following, timeout=60000)
     assert errors == []
     gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
@@ -3587,6 +3594,88 @@ def test_examples_do_not_replace_a_typed_expression_without_confirmation(page):
         expect(field).to_have_value("123 W")
     finally:
         page.remove_listener("dialog", decline)
+
+
+
+def _open_project_example(page, tool, field, marker, approve):
+    page.goto(f"/tools/#examples-{tool}")
+    page.wait_for_function("uiViews.current === 'examples'")
+    config = json.loads(page.locator("#examples-config").text_content())
+    targets = [f'[data-example="{i}"]' for i, item in enumerate(config["sets"]) if item.get("into") == field]
+    assert targets
+    example = page.locator(",".join(targets)).filter(has_text=marker).filter(has=page.locator("[data-example-open]")).first
+    example.evaluate("(e)=>{for(let d=e.closest('details');d;d=d.parentElement.closest('details'))d.open=true;}")
+    page.evaluate("""(field)=>{window.exampleChanges = 0;
+        if(window.exampleListener) document.removeEventListener('change', window.exampleListener, true);
+        window.exampleListener = e=>{if(e.target.matches(field))window.exampleChanges++;};
+        document.addEventListener('change', window.exampleListener, true);
+    }""", field)
+    dialogs = []
+    def respond(dialog):
+        dialogs.append(dialog.message)
+        dialog.accept() if approve else dialog.dismiss()
+    page.on("dialog", respond)
+    try:
+        with page.expect_event("dialog", timeout=15000):
+            example.locator("[data-example-open]").click()
+        page.wait_for_function(f"uiViews.current === {json.dumps(tool)}")
+        assert len(dialogs) == 1 and "置き換" in dialogs[0]
+        if approve:
+            page.wait_for_function("window.exampleChanges >= 1")
+        assert page.evaluate("window.exampleChanges") == int(approve)
+    finally:
+        page.remove_listener("dialog", respond)
+
+
+def test_motion_example_confirms_before_replacing_tracks(page):
+    page.goto("/tools/#motion")
+    page.wait_for_function("uiViews.current === 'motion'")
+    plan = {"schema": "portfolio-video-plan/1",
+            "speech": [{"text": "temporary speech", "duration_us": 1000000}],
+            "text_tracks": [{"id": "display-1", "text": "temporary caption|1000"},
+                            {"id": "narration-2", "text": "temporary narration|1200"}]}
+    page.locator("#video-open-plan").set_input_files(
+        {"name": "temporary.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+    speech = page.locator("#video-speech")
+    tracks = page.locator("[data-video-track^=display-] textarea,[data-video-track^=narration-] textarea")
+    expect(speech).to_have_value("temporary speech|1000")
+    expect(tracks).to_have_count(2)
+    old = tracks.evaluate_all("(entries)=>entries.map(e=>e.value)")
+    _open_project_example(page, "motion", "#video-open-plan", "右へ曲がります", False)
+    expect(speech).to_have_value("temporary speech|1000")
+    assert tracks.evaluate_all("(entries)=>entries.map(e=>e.value)") == old
+    _open_project_example(page, "motion", "#video-open-plan", "右へ曲がります", True)
+    expect(speech).to_have_value("右へ曲がります|1600")
+    expect(tracks).to_have_count(1)
+    expect(tracks.first).to_have_value("→ 右|1600")
+
+
+@pytest.mark.parametrize(("field", "marker"), [
+    ("#song-open-toon", "長調の音階"),
+    ("#song-open", "score-partwise"),
+])
+def test_music_example_confirms_before_replacing_saved_score(page, field, marker):
+    draft = {"key": "C", "bpm": 147, "order": "", "lyrics": "temporary draft",
+             "tracks": [{"id": "track-1", "name": "temporary one", "voice": "piano", "notes": []},
+                        {"id": "track-2", "name": "temporary two", "voice": "piano", "notes": []}]}
+    page.add_init_script("if (!localStorage.getItem('portfolio-song')) localStorage.setItem('portfolio-song',"
+                         + json.dumps(json.dumps(draft)) + ")")
+    page.goto("/tools/#listen-compose")
+    page.wait_for_function("uiViews.current === 'listen-compose'")
+    expect(page.locator("#song-bpm")).to_have_value("147")
+    page.locator("#song-bpm").fill("149")
+    page.wait_for_function("JSON.parse(localStorage.getItem('portfolio-song')).bpm === 149")
+    old = page.evaluate("localStorage.getItem('portfolio-song')")
+    _open_project_example(page, "listen-compose", field, marker, False)
+    assert page.evaluate("localStorage.getItem('portfolio-song')") == old
+    page.reload()
+    expect(page.locator("#song-bpm")).to_have_value("149")
+    assert page.evaluate("localStorage.getItem('portfolio-song')") == old
+    _open_project_example(page, "listen-compose", field, marker, True)
+    # The existing importer has been invoked exactly once; wait for its real saved-score replacement, not playback.
+    page.wait_for_function("(old)=>localStorage.getItem('portfolio-song')!==old", arg=old, timeout=180000)
+    expect(page.locator("#song-status")).to_contain_text("song.", timeout=180000)
+    assert page.evaluate("window.exampleChanges") == 1
 
 
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
