@@ -27,8 +27,8 @@ _site_url = _services['portfolio']['pages']['url']
 # screen's board while it is open), the shelf's order, ``in`` (a tool held by a card: its own #panel, the shared view group switches
 # them; ``_card``, ``portal_tools``) and ``names`` (the names in 🌐's other languages). ``WIRING`` keeps, by ``id``, how each is made:
 # ``links``: the first opens it (without ``links``, 開く → its #panel, ./tools/#id); any other leads to a relative, named by its own
-# emoji and words. ``build``: a tool another repository makes, as ``{'repository', 'run', 'page'}`` (run with python in its checkout;
-# ``{out}`` is where it writes its site, else its page is stdout; ``page``, the folder of that site the tool is); it is placed at
+# emoji and words. ``build``: a tool another repository makes, as ``{'repository', 'run'}`` (run with python in its checkout;
+# its page is stdout, or ``portfolio:slide-studio``, scripts/publish_slide_studio.py); it is placed at
 # tools/<id>/ and framed on the screen when it has its own CSP. ``make``: a tool this site makes, the function (scripts/project_pages.py,
 # or ``path/to/module.py:function`` from the repository root) that returns its document, or ``{path: content}``: its one #panel and
 # the files it brings (hash-locked); a maker that takes ``output`` is made when the site is built, from what ``record``, the function

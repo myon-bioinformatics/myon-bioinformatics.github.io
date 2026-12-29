@@ -9,7 +9,7 @@ import re
 import struct
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 import zipfile
 from xml.etree import ElementTree
 
@@ -229,8 +229,6 @@ matrix:
         expect(live.locator("h2")).to_have_text("末尾")
         expect(page.locator("#slide-studio")).to_be_hidden()
         assert page.evaluate("uiViews.current") == "better-than-word" and outside not in requests
-        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
-        before = studio.evaluate("IronmateSlideStudio.deck")
         menu = page.locator('.ui-chrome [data-menu="save"]')
         menu.locator("> summary").click()
         coded = _download(page, menu.locator('[data-chrome-action="base64"]:visible'))
@@ -255,7 +253,7 @@ matrix:
         expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(3)
         urls = images.evaluate_all("imgs => imgs.map(i => i.src)")
         assert all(url.startswith("data:image/svg+xml") for url in urls)
-        svg = [ElementTree.fromstring(unquote(url.split(",", 1)[1])) for url in urls]
+        svg = [ElementTree.fromstring(base64.b64decode(url.split(",", 1)[1])) for url in urls]
         assert svg[0].find(".//{*}image").attrib["href"].startswith("data:image/png;base64,")
         assert ["".join(root.itertext()) for root in svg[1:4]] == ["観測記録", "変更前", "修正後"]
         for width in (320, 1280):
@@ -274,10 +272,10 @@ matrix:
         target = tmp_path / "pages.html"
         target.write_bytes(_download(page, menu.locator('[data-chrome-action="paged-html"]:visible')))
         expect(source).to_have_value(fixed)
-        assert studio.evaluate("IronmateSlideStudio.deck") == before
+        expect(page.locator("#slide-studio iframe")).to_have_count(0)      # 📽️ the room drew them: the slide editor was never loaded
         exported = context.new_page()
         exported.goto(target.as_uri())
-        expect(exported.locator("script, iframe, [data-rich-studio]")).to_have_count(0)
+        expect(exported.locator("script, iframe")).to_have_count(0)
         assert exported.locator(".markdown-page img.rich-studio-image").evaluate_all("imgs => imgs.map(i => i.src)") == urls
         assert exported.locator("img.rich-studio-image").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
         drawing = "svg => svg.outerHTML"

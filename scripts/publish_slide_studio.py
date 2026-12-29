@@ -40,7 +40,6 @@ def slide_layout(manuscript=None):
 
 
 def publish(office, output, *, manuscript=None):
-    import pysaiyanweboo as ui
     from pswlib import workbench
 
     shell = json.loads((office / "ironlib/slide_shell.json").read_text(encoding="utf-8"))
