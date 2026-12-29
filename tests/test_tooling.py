@@ -614,6 +614,9 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', studio.SOURCES}
     page, record = made['tools/#unit-studio'], studio.units_in_use()
     assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
+    assert 'id="unit-studio-run" aria-label="計算">▶ 計算</button>' in page
+    assert 'id="unit-studio-empty"' in page and '式を入力して ▶ 計算（または Enter）を押すと、ここに単位つきの答えと次元が出ます。' in page
+    assert '.unit-studio-display:has(#unit-studio-shown:not(:empty),#unit-studio-out:not(:empty)) #unit-studio-empty{display:none}' in page
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
     assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
