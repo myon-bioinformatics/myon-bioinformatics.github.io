@@ -1428,13 +1428,16 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules, toon_sources = [], [], []
+        errors, modules = [], []
         # Other tools on this page may preload Pyodide. Block it to prove JSON works without it.
         runtime_pattern = "**/pyodide*"
         page.route(runtime_pattern, lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.js") else None)
-        page.on("request", lambda request: toon_sources.append(request.url) if request.url.endswith("/model/python.json") else None)
+        # 📜 what the editor asks of the screen's one TOON room (the header's own "probe" starts nothing)
+        page.add_init_script("""window.toonAsks = [];
+            document.addEventListener("ui-toon", event => { if (event.detail.op !== "probe") toonAsks.push(event.detail.op); });""")
+        toon_asks = lambda: page.evaluate("toonAsks")
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
         assert not modules
@@ -1462,7 +1465,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
             specimens.append(data)
         assert max(specimens[1]["z"]) == 1.1 < max(specimens[0]["z"])
         assert all(specimens[0][key] == specimens[1][key] for key in "ijk")
-        assert not toon_sources and len(modules) == 1
+        assert not toon_asks() and len(modules) == 1
         choose_library(page, "model-case", "json")
         expect(status).to_have_text("✅ 描画しました。")
         expect(picker).to_have_value("json")
@@ -1591,7 +1594,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。")
         assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
-        toon_sources.clear()
+        page.evaluate("toonAsks.length = 0")
         toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))
                          if isinstance(value, list) else f"{key}: {value}"
                          for key, value in mesh.items())
@@ -1600,7 +1603,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         expect(status).to_have_text("✅ 描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
         expect(page.locator('label[for="model-source"] > #model-format')).to_have_count(1)   # 🏷 #810: the format sits by the box it names
-        assert len(toon_sources) == 1
+        assert toon_asks() == ["parse"]
         assert page.locator("#model-view").evaluate(
             "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
         save.locator("> summary").click()
@@ -1609,7 +1612,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert download.value.suggested_filename == "mesh3d.toon"
         from scripts.cli_support import toon as structure
         assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
-        assert len(toon_sources) == 1
+        assert toon_asks() == ["parse", "dump"]
         for bad, message in (("type: mesh3d\nx[3]: 0,1", "面の番号に誤りがあります"),
                              ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
             source.fill(bad)

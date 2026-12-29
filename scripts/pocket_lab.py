@@ -34,7 +34,6 @@ CSS = """
 .pocket-lab :is(h2,h3,.pocket-note,.pocket-figure-title,.pocket-check),.pocket-navigation :is(h2,h3){margin:0}
 .pocket-lab .pocket-lead,.ui-studio-lead{margin:0 0 12px}
 .pocket-lab [role=status]{flex:1 1 128px;text-wrap:balance;overflow-wrap:anywhere;margin:0}
-.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .pocket-params{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr));gap:8px 16px}
 .pocket-params label{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:0 8px;align-items:center;font-size:.875em;min-width:0}
 .pocket-params input[type=number]{width:100%;min-width:0;min-height:40px;box-sizing:border-box}
@@ -462,7 +461,7 @@ def gif_base64(spec, given=None):
 
 SCRIPT = r"""
 const words = input.words, root = document.querySelector("[data-pocket]");
-let disposed = false, room, calls = Promise.resolve();
+let room, calls = Promise.resolve();
 const loaded = {};
 const lib = name => loaded[name] ??= load(name).catch(error => { delete loaded[name]; throw error; });   // a module that did not come is asked for again
 const cards = [...root.querySelectorAll("[data-sim]")];
@@ -501,11 +500,6 @@ document.querySelector("[data-simulation-library]")?.addEventListener("click", e
   chooseExperiment(key);
   document.querySelector(`[data-library-case="${key}"]`).scrollIntoView();
 });
-// One authored design, bound by PSWB over the already-mounted live workshop controls.
-let disposeDesign = null;
-lib("records").then(({bindDesignPresets}) => {
-  if (!disposed) disposeDesign = bindDesignPresets(root.closest("main"), input.design, {chromeKey:"simulation-design", view:"simulation"});
-}).catch(() => {});
 const say = (card, text) => { card.querySelector("[role=status]").textContent = text; if (text === words.unavailable) card.dataset.undrawn = ""; };
 const fields = card => [...card.querySelectorAll("input[type=number][data-param]")];
 const params = card => Object.fromEntries(fields(card).map(el => [el.dataset.param, el.valueAsNumber]));
@@ -526,7 +520,6 @@ async function draw(card, answer) {
   delete card.dataset.undrawn;   // 📐 a figure is drawn into its full height
   const plotly = await lib("plotly"), views = [...card.querySelectorAll("[data-figure]")];
   for (const [index, view] of views.entries()) {
-    if (disposed) return;
     const {figure} = answer.figures[index];
     // 📐 the topic's name keeps the reader's zoom from one answer to the next (uirevision)
     await plotly.renderFigure(view, {data: figure.data, layout: {uirevision: card.dataset.sim, ...figure.layout}}, {inheritTheme:true, config:{responsive:true, displaylogo:false}});
@@ -546,7 +539,7 @@ async function open(card) {   // 📖 the build's answer for the manuscript's ow
       if (!card.pocket.turn) await draw(card, answer);
     } catch (error) {   // no figures here: the calculation still answers
       if (!card.pocket.spec) card.pocket = undefined;
-      if (!disposed) say(card, words.unavailable);
+      say(card, words.unavailable);
     }
   })();
 }
@@ -559,23 +552,19 @@ async function run(card, given = params(card)) {
   try {
     if (JSON.stringify(given) !== JSON.stringify(state.shown)) state.before = state.shown;
     const answer = await ask(card, "evaluate", state.spec, given, earlier(card));
-    if (disposed || turn !== state.turn) return;   // a later condition is on its way
+    if (turn !== state.turn) return;   // a later condition is on its way
     state.shown = answer.params;
     if (!card.contains(document.activeElement)) put(card, answer.params);
     await draw(card, answer);
     say(card, words.done);
-  } catch (error) { if (!disposed && turn === state.turn) say(card, words.unavailable); }
+  } catch (error) { if (turn === state.turn) say(card, words.unavailable); }
 }
 async function save(card, name, type, extension) {
   await open(card);
   try {
     const held = await ask(card, name, card.pocket.spec, params(card));
     const bytes = extension === "gif" ? Uint8Array.from(atob(held), one => one.charCodeAt(0)) : "\ufeff" + held;   // Excel reads the mark as UTF-8
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([bytes], {type}));
-    link.download = `${card.dataset.sim}.${extension}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    (await lib("records")).downloadText(`${card.dataset.sim}.${extension}`, bytes, type);
     say(card, words.done);
   } catch (error) { say(card, words.unavailable); }
 }
@@ -609,20 +598,9 @@ for (const button of root.closest("main").querySelectorAll("[data-quiz-open-case
 });
 const current = () => cards.filter(card => card.dataset.sim === picker.value);
 // the switch shows the topic after this listener: a figure is drawn into a place that already has its width
-const drawVisible = () => setTimeout(() => { if (!disposed) current().forEach(open); });
+const drawVisible = () => setTimeout(() => current().forEach(open));
 picker.addEventListener("change", () => { syncNavigation(); drawVisible(); });
-const toggled = event => { if (event.detail?.key === "simulation-before") current().filter(card => card.pocket?.before).forEach(card => run(card)); };
-document.addEventListener("ui-chrome-action", toggled);
-const shown = root.closest("[data-ui-view]") ?? root;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
-function leave(event) {
-  if (event.detail?.name === "simulation" || shown.isConnected) return;
-  disposed = true;
-  if (loaded.plotly) loaded.plotly.then(plotly => root.querySelectorAll("[data-figure]").forEach(view => plotly.purge(view)));
-  document.removeEventListener("ui-chrome-view", leave);
-  document.removeEventListener("ui-chrome-action", toggled);
-  disposeDesign?.();
-}
-document.addEventListener("ui-chrome-view", leave);
+document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "simulation-before") current().filter(card => card.pocket?.before).forEach(card => run(card)); });
 syncNavigation();
 if (cards.length) drawVisible(); else picker.dispatchEvent(new Event("change", {bubbles:true}));
 """
@@ -812,7 +790,7 @@ def quiz_spec(payload):
     return {"id": payload["id"], "title": payload["title"], "questions": questions}
 
 
-def quiz_parts(ui, payload, cases):
+def quiz_parts(payload, cases):
     """Reuse the PSWB renderer and enrich its explanation slots with source conditions."""
     from pswlib import components as _psw_components
     parts = _psw_components.component_parts("quiz", quiz_spec(payload))
@@ -860,7 +838,7 @@ def project_graded_categories(written, graded):
     return graded.replace(fence[0], body, 1)
 
 
-def _navigator(ui, categories, words, selected):
+def _navigator(categories, words, selected):
     """Real buttons generated from the category mock's layout, bound only to known library IDs."""
     def button(label, attribute, key, pressed):
         # PSWB renders/escapes the native button; the consumer adds its fixed declarative action and state.
@@ -880,7 +858,7 @@ def _navigator(ui, categories, words, selected):
             f'<h3>{html.escape(words["experiments"])}</h3>{groups}</nav>')
 
 
-def _card(ui, topic, words, answer, note, shown=True):
+def _card(topic, words, answer, note, shown=True):
     from pswlib import theme as psw_theme
     esc = lambda value: html.escape(str(value), quote=True)
     spec, said = topic["spec"], lambda name: f'<h3{psw_theme.design_label_attrs(words[name])}>{esc(words[name])}</h3>'
@@ -930,29 +908,29 @@ def pocket_panel(ui):
     selected = str(library[0]["case"])   # 🔰 the app fence's first library row is the topic the page opens on
     picker = rich.library_picker(ui, options, id="simulation-case", library=library)
     payload = quiz_payload()
-    part = quiz_parts(ui, payload, {topic["id"]: topic["spec"] for topic in found})
-    quiz = (f'<section class="ui-card pocket-quiz" data-simulation-slot="quiz" data-library-of="simulation-case" '
+    part = quiz_parts(payload, {topic["id"]: topic["spec"] for topic in found})
+    quiz = (f'<section class="ui-card pocket-quiz" data-library-of="simulation-case" '
             f'data-library-case="{html.escape(payload["id"], quote=True)}" hidden>'
             f'<h2{psw_theme.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
             f'<p>{html.escape(words["quiz_lead"])}</p>'
             f'<p>{html.escape(payload.get("note", ""))}</p>'
             f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">問題の元の資料</a></p>'
-            f'<div data-quiz-mount>{part["html"]}</div></section>')
-    body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1>'
+            f'{part["html"]}</section>')
+    body = (f'<main class="ui-page" id="simulation-design-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
             f'<p class="pocket-lead ui-studio-lead">{html.escape(words["lead"], quote=False)}</p>{picker}<div class="ui-studio-row">{chooser}</div>'
-            f'{_navigator(ui, groups, words, selected)}<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
-            + "".join(_card(ui, topic, words, answers[topic["id"]], notes[topic["id"]], shown=topic["id"] == selected) for topic in found)
+            f'{_navigator(groups, words, selected)}<div class="ui-grid pocket-lab" data-pocket>'
+            + "".join(_card(topic, words, answers[topic["id"]], notes[topic["id"]], shown=topic["id"] == selected) for topic in found)
             + f'</div>{quiz}' + physical_replay(words, notes["ising-chain"])
             + f'<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     script = entry.entry_module(MODULES, SCRIPT, data={
-        "words": words, "design": design["data"], "sources": ["./" + path.removeprefix("tools/") for path in rooms],
+        "words": words, "sources": ["./" + path.removeprefix("tools/") for path in rooms],
         "pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]})
     chrome = psw_chrome.chrome_rows_script({"settings": [*design["settings"], {"label": words["before"], "key": "simulation-before", "on": True}]})   # 🔘
     fragment = "".join(rich.render_fragment(topic["prose"], build_time={}) for topic in found)
     page = psw_page.render_document(title=title, trusted_html=body + chrome + _psw_shared.module_script(script),
                               css=psw_sources.bundled_css() + rich.notation_css(fragment + body, md) + CSS + design["css"] + rich.LIBRARY_PICKER_CSS)
-    page = psw_page.add_part(page, {"css": part["css"], "js": part["js"]})
+    page = psw_page.add_part(page, {"css": part["css"], "js": part["js"] + rich.document_design_js(design, "simulation-design-panel")})   # ⚙️ the shared preference binder
     return {"tools/#simulation": psw_page.add_part(page, {"js": rich.LIBRARY_PICKER_JS}), **rich.room_files(rooms),
             **{f"tools/{TOOL}/{topic['id']}.json": json.dumps({"spec": topic["spec"], "answer": answers[topic["id"]]}, ensure_ascii=False,
                                                               allow_nan=False, separators=(",", ":")) for topic in found}}
