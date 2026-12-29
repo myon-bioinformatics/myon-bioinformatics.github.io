@@ -195,7 +195,7 @@ project_labels[20]{name,label}:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
 tools[23]{id,in,title,text,text_en,from}:
@@ -222,23 +222,6 @@ tools[23]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-made_of[16]{name,role}:
-  PySaiyanWeBoo,画面の部品と操作
-  markdown,本文・表・見出し
-  ascii_artist,文字で組む図
-  DRAgoWing,グラフ・関係図
-  Ironmate,Word・PowerPoint・Excel・XML の読み書き
-  MAKIMONO,公開ライブラリ（コードの色付け・TeX の数式・立体・声など）の取り込み
-  SciSeqInfSuites,科学の計算（配列・分子・波形・式）
-  FluidFullSpeedSimulation,時間とともに変わる動きの計算
-  Aoi,計算と検証の記録
-  ONTO,つながりの確認とグラフの手順
-  OnTautoLogy,言葉の定義とつながり
-  cli_args,コマンドの打ち間違いの補助
-  xprobe,状態の確認
-  TalkCompress,会話の短縮
-  Err-o-RoadRunner,エラーの手がかり
-  myon-bioinformatics,自己紹介と一覧の元
 names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
@@ -263,6 +246,23 @@ names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
+made_of[16]{name,role}:
+  PySaiyanWeBoo,画面の部品と操作
+  markdown,本文・表・見出し
+  ascii_artist,文字で組む図
+  DRAgoWing,グラフ・関係図
+  Ironmate,Word・PowerPoint・Excel・XML の読み書き
+  MAKIMONO,公開ライブラリ（コードの色付け・TeX の数式・立体・声など）の取り込み
+  SciSeqInfSuites,科学の計算（配列・分子・波形・式）
+  FluidFullSpeedSimulation,時間とともに変わる動きの計算
+  Aoi,計算と検証の記録
+  ONTO,つながりの確認とグラフの手順
+  OnTautoLogy,言葉の定義とつながり
+  cli_args,コマンドの打ち間違いの補助
+  xprobe,状態の確認
+  TalkCompress,会話の短縮
+  Err-o-RoadRunner,エラーの手がかり
+  myon-bioinformatics,自己紹介と一覧の元
 words[6]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   先に温める,Warm up ahead,Préchauffer à l'avance,Calentar por adelantado,Aquecer com antecedência,التسخين مسبقًا,提前预热,Прогреть заранее,Panaskan lebih dulu,Vorab aufwärmen,Pasha joto mapema
   SI 基本単位での値,Value in SI base units,Valeur en unités de base SI,Valor en unidades básicas del SI,Valor em unidades de base do SI,القيمة بوحدات النظام الدولي الأساسية,以 SI 基本单位表示的值,Значение в основных единицах СИ,Nilai dalam satuan dasar SI,Wert in SI-Basiseinheiten,Thamani katika vipimo vya msingi vya SI

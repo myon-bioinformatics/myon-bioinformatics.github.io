@@ -6116,7 +6116,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             say('/olnm calc 6 mul 7', '42')                                  # 🧷 OLNM (olnm.py) in Pyodide
             say('/olnm show gp', 'git push')
             compress = mirror and (mirror / 'talkcompress').is_dir()
-            say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
+            say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ 会話を短くする部品')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             page.goto(base + 'tools/#chat')
