@@ -15,7 +15,7 @@
   printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc.py   # 式が無ければ 1 行 1 式で標準入力
 
 単位付き算出工房の入口（SSIS・FFSS の関数を単位つきで呼ぶ。名前の末尾 length_m, speed_mps を単位として読む）:
-  python research/unitcalc.py --names heat_capacity_j_per_kg_k         # 🏷 名前 → 単位と SI 基本単位の次元
+  python research/unitcalc.py --names specific_heat_capacity_joules_per_kilogram_per_kelvin         # 🏷 名前 → 単位と SI 基本単位の次元
   python research/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
   python research/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
   python research/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
@@ -478,7 +478,7 @@ TABLE = [
     ('lm', 1, dict(cd=1), 1), ('lx', 1, dict(cd=1, m=-2), 1), ('Bq', 1, dict(s=-1), 1), ('Gy', 1, dict(m=2, s=-2), 1),
     ('Sv', 1, dict(m=2, s=-2), 1), ('kat', 1, dict(mol=1, s=-1), 1),   # ここまでで SI の固有名の組立単位 22 個（°C は AFFINE）
     ('L', F(1, 1000), dict(m=3), 1), ('t', 1000, dict(kg=1), 1), ('eV', F('1.602176634e-19'), _J, 1),
-    ('cal', F('4.184'), _J, 1), ('Wh', 3600, _J, 1), ('bar', 100000, _PA, 1), ('atm', 101325, _PA, 0),
+    ('cal', F('4.184'), _J, 1), ('cal_IT', F('4.1868'), _J, 1), ('Wh', 3600, _J, 1), ('bar', 100000, _PA, 1), ('atm', 101325, _PA, 0),
     ('Torr', F(101325, 760), _PA, 0), ('mmHg', F('133.322387415'), _PA, 0), ('pct', F(1, 100), {}, 0),
     ('ppm', F(1, 10 ** 6), {}, 0),
     ('min', 60, dict(s=1), 0), ('h', 3600, dict(s=1), 0), ('d', 86400, dict(s=1), 0),
@@ -505,7 +505,7 @@ CONSTS = [
     ('T_0', F('273.15'), dict(K=1)),                              # 0 °C の定義（温度の値。差ではない）
 ]
 PHYSICAL = {name for name, *_ in CONSTS} | {'R_gas', 'F_Far'}
-SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi', 'ℓ': 'L'}
+SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi', 'ℓ': 'L', 'cal_th': 'cal'}
 AFFINE = ('degC', '°C', '℃', 'degF', '°F', '℉')
 _ZERO = {'degC': (F(1), F('273.15')), 'degF': (F(5, 9), F('459.67'))}   # 目盛 1 つの K と、絶対零度までの目盛の数
 # 式の中でだけ単位として読む語（文の中の語を単位と見なさないよう、is_unit では使わない）
@@ -516,9 +516,14 @@ _SPOKEN = {word: symbol for symbol, *words in map(str.split, '''m meter metre �
 _SPOKEN_PREFIX = dict(kilo='k', キロ='k', milli='m', ミリ='m', centi='c', センチ='c', micro='u', マイクロ='u', nano='n', ナノ='n', mega='M', メガ='M',
                       giga='G', ギガ='G', hecto='h', ヘクト='h', deci='d', デシ='d', pico='p', ピコ='p')
 # 量の記号（イタリックで書く側）→ 意味と、その SI 単位。単位の記号と綴りが同じもの（m, V, T …）は単位として読むので載せない
-_SYMBOLS = dict(I=('電流', 'A'), R=('電気抵抗', 'ohm'), Q=('電気量・熱量', 'C'), U=('電圧・内部エネルギー', 'V'), E=('エネルギー', 'J'), P=('圧力・仕事率', 'Pa'),
-                n=('物質量', 'mol'), v=('速さ', 'm/s'), r=('半径', 'm'), x=('位置', 'm'), f=('振動数', 'Hz'), q=('電荷', 'C'), c=('濃度', 'mol/L'),
-                I_v=('光度', 'cd'), ρ=('密度', 'kg/m^3'), λ=('波長', 'm'), ω=('角速度', 'rad/s'), η=('粘度', 'Pa*s'))
+_SYMBOLS = dict(I=('電流', 'A'), R=('電気抵抗', 'ohm'), E=('エネルギー', 'J'), v=('速さ', 'm/s'),
+                r=('半径', 'm'), x=('位置', 'm'), f=('振動数', 'Hz'), q=('電荷', 'C'), I_v=('光度', 'cd'), ω=('角速度', 'rad/s'))
+# 定義なしでは単位すら一意に決まらない記号。数 1 の仮入力や単位への置換を提案しない。
+_AMBIGUOUS_SYMBOLS = {
+    'P': '仕事率 (W)・圧力 (Pa)', 'Q': '電荷 (C)・熱量 (J)', 'U': '電圧 (V)・内部エネルギー (J)',
+    'η': '効率 (1)・粘度 (Pa*s)', 'λ': '波長 (m)・崩壊定数 (1/s)', 'ρ': '密度 (kg/m^3)・抵抗率 (ohm*m)',
+    'c': '濃度 (mol/L)・速さ (m/s)', 'n': '物質量 (mol)・個数 (1)',
+}
 # 値が 1 つに決まらない単位: 理由と、書き直し方
 _UNSETTLED = dict(gal=('米ガロンと英ガロンで値が違う', '3.785411784 L', '4.54609 L'), hp=('英馬力と仏馬力で値が違う', '550 ft*lbf/s', '75 kgf*m/s'),
                   BTU=('定義がいくつもある', '1055.05585262 J'), Da=('測定値で、誤差がある',), u=('測定値で、誤差がある',), amu=('測定値で、誤差がある',),
@@ -598,6 +603,8 @@ class Reg:
                 return Q(F(10) ** PREFIX[p]) * s.t[rest][0]
         if name in AFFINE:
             raise UnitError('%s は原点がずれる単位（倍率だけでは換算できない）。差は K で書く' % name, name, ('K',))
+        if name in _AMBIGUOUS_SYMBOLS:
+            raise UnitError('%s は定義によって次元が異なる記号（%s）。意味・値・単位を先に決める' % (name, _AMBIGUOUS_SYMBOLS[name]), name)
         if name in _SYMBOLS:
             raise UnitError('%s は量の記号（%s）。値を先に決める: %s = 1 %s; …' % (name, _SYMBOLS[name][0], name, _SYMBOLS[name][1]), name, (_SYMBOLS[name][1],))
         if name in _UNSETTLED:
@@ -1443,8 +1450,103 @@ def _spells_unit(t):
     return len(t) > 1 and (t in _STRONG or any(t == row[0].lower() for row in TABLE))
 
 
+# 新しい固定単位フィールドの語彙。値・次元・接頭語は既存 TABLE / SPOKEN から読み、ここに複製しない。
+# 分子の複数形 → 分母の単数形。hertz / siemens / percent は不変。
+_FULL_UNIT_WORDS = dict(meters='meter', metres='metre', grams='gram', seconds='second',
+    amperes='ampere', kelvins='kelvin', moles='mole', candelas='candela',
+    newtons='newton', pascals='pascal', joules='joule', watts='watt', coulombs='coulomb',
+    volts='volt', farads='farad', ohms='ohm', siemens='siemens', teslas='tesla',
+    webers='weber', henries='henry', hertz='hertz', liters='liter', litres='litre',
+    radians='radian', degrees='degree', hours='hour', minutes='minute', percent='percent')
+_NAME_WORDS = re.compile(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*')
+_UNIT_OPERATORS = frozenset(('times', 'per', 'squared', 'cubed'))
+
+
+def _long_words(denominator):
+    """既存単位の名前だけを索引化する。固定単位名から新しい換算係数を作らない。"""
+    prefixable = {sym for sym, _, _, pre in TABLE if pre}
+    words = {}
+    for plural, single in _FULL_UNIT_WORDS.items():
+        form = single if denominator else plural
+        symbol = _SPOKEN.get(single, single)  # ohm は単位自身の綴り
+        words[form] = symbol
+        if symbol in prefixable:
+            words.update((prefix + form, mark + symbol) for prefix, mark in _SPOKEN_PREFIX.items() if prefix.isascii())
+    return words
+
+
+_LONG_NUM, _LONG_DEN = _long_words(False), _long_words(True)
+_LONG_ATOMS = _LONG_NUM.keys() | _LONG_DEN.keys()
+
+
+def _spelled_name_unit(name, *, provider=False):
+    """(この規則への該当, 読んだ単位と語幹)。不正な長い単位列を短い省略名へ読み替えない。
+
+    実量の名_joules_per_kilogram_per_kelvin。分子は複数形、分母は単数形。
+    times は分子の積、per は各分母を明示。squared/cubed は直前の単位の冪。
+    """
+    t = name.lower().split('_')
+
+    def parse(run):
+        num, den, i, divided = [], [], 0, False
+        if run[0] == 'per':
+            i, divided = 1, True
+        while i < len(run):
+            unit = (_LONG_DEN if divided else _LONG_NUM).get(run[i])
+            if unit is None:
+                return None
+            i += 1
+            if i < len(run) and run[i] in ('squared', 'cubed'):
+                unit += '^2' if run[i] == 'squared' else '^3'
+                i += 1
+            (den if divided else num).append(unit)
+            if i == len(run):
+                break
+            op = run[i]
+            i += 1
+            if i == len(run) or op not in ('times', 'per') or (divided and op == 'times'):
+                return None
+            divided = divided or op == 'per'
+        if not num and not den:
+            return None
+        expression = '*'.join(num) or '1'
+        return expression + ('/' + (den[0] if len(den) == 1 else '(' + '*'.join(den) + ')') if den else '')
+
+    # Recognize a long-word suffix or a long unit attached to an explicit operation.
+    # Even a malformed mixed unit suffix must not drop the numerator and return 1/kg.
+    short = lambda word: word in _STRONG or word in _SINGLE or _POW.fullmatch(word)
+    distinctive = lambda word: word in _LONG_ATOMS and (not provider or not short(word))
+    intent = bool(t and (distinctive(t[-1]) or
+                        any((distinctive(a) and (b in _UNIT_OPERATORS or short(b))) or
+                            (a in ('times', 'per') and distinctive(b)) for a, b in zip(t, t[1:]))))
+    if not intent:
+        return False, None
+    if not _NAME_WORDS.fullmatch(name):
+        return True, None
+    for i in range(1, len(t)):
+        if not (t[i] in _LONG_ATOMS or t[i] == 'per'):
+            continue
+        stem = t[:i]
+        if stem[-1] in _LONG_ATOMS or short(stem[-1]) or _UNIT_OPERATORS.intersection(stem):
+            continue
+        unit = parse(t[i:])
+        if unit is not None:
+            return True, (unit, '_'.join(stem))
+    return True, None
+
+
 def name_unit(name):
-    """名前の末尾を単位の式に読む。戻り値は (単位の式, 語幹) か None。式は unitcalc の構文（degC と u は表にない）。"""
+    """人が入力する名前は完全英語単位名の明示規則だけで読む。旧略記へ推測し直さない。"""
+    return _spelled_name_unit(name)[1]
+
+
+def _provider_name_unit(name):
+    """現時点の SSIS/FFSS 等の実際の関数引数・戻り値キーを調査・呼出する境界。
+    一般入力の name_unit には使わない。提供元の完全名への移行後、この旧推論自体を撤去する。
+    """
+    explicit, result = _spelled_name_unit(name, provider=True)
+    if explicit:
+        return result
     t = name.lower().split('_')
     k = t.index('per') if 'per' in t[1:-1] else 0              # 名前まるごとが単位（fmol_per_ml, mmol_per_l）
     whole = k and all(x in _STRONG for x in t[:k]) and all(x in _STRONG or x in _SINGLE or _POW.match(x) for x in t[k + 1:])
@@ -1547,7 +1649,7 @@ def survey(sources, reg):
                 funcs += len(found)
                 for _fn, ns in found:
                     names |= ns
-        hit = {n: name_unit(n) for n in names}
+        hit = {n: _provider_name_unit(n) for n in names}
         for n, h in hit.items():
             if h:
                 seen.setdefault(h[0], {}).setdefault(label, set()).add(n)
@@ -1581,7 +1683,7 @@ def _argument(name, text, reg, like=None):
     def number(v):
         return int(v) if isinstance(like, int) and not isinstance(like, bool) and v.denominator == 1 else float(v)
 
-    hit = name_unit(name)
+    hit = _provider_name_unit(name)
     if text in ('true', 'false'):
         return text == 'true'
     try:
@@ -1629,7 +1731,7 @@ def call(fn, args, reg):
     rows = []
     doc = re.search(r'\[([^\]\n]{1,24})\]', (fn.__doc__ or '').split('\n')[0])   # 数を返す関数は docstring の [J/mol]
     for key, val in (flat('', out) if isinstance(out, dict) and out else [(fn.__name__, out)]):
-        hit = next((h for h in map(name_unit, reversed(key.split('.'))) if h), None)   # 子に単位がなければ親の名前（stages_c.out）
+        hit = next((h for h in map(_provider_name_unit, reversed(key.split('.'))) if h), None)   # 子に単位がなければ親の名前（stages_c.out）
         hit = hit or (doc and not isinstance(out, dict) and (doc.group(1), key))
         row = {'name': key, 'value': val, 'unit': None, 'dim': None, 'si': None}
         nums = val if isinstance(val, (list, tuple)) else [val]
@@ -1774,7 +1876,7 @@ def _sweep(pkg, reg, timed, stat, failed, different, units):
             stat['functions'] += 1
             where, args = '%s:%s' % (info.name, name), {}
             for p in ps:
-                hit = name_unit(p.name)
+                hit = _provider_name_unit(p.name)
                 if not hit or isinstance(p.default, bool) or not isinstance(p.default, (int, float)) or p.default != p.default \
                         or p.default in (float('inf'), float('-inf')):
                     continue
@@ -1853,7 +1955,7 @@ def benchmark():
 def _name_line(name, reg):
     hit = name_unit(name)
     if not hit:
-        raise CalcError('🏷 %s: 末尾に単位がない' % name)
+        raise CalcError('🏷 %s: 末尾に規則どおりの完全英語単位名がない' % name)
     try:
         dim = reg.dim_str(unit_of(hit[0], reg).d)
     except CalcError:
@@ -1865,7 +1967,7 @@ def _name_line(name, reg):
 def answer(text, digits=15, steps=False, unit=None):
     """1 つの入力に答える。ブラウザ（Pyodide）や Node から、main を通さず関数名で呼ぶための入口。
 
-    末尾に単位のある名前（length_m）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
+    末尾に完全単位名のある名前（length_meters）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
     例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。
     unit は見せる単位だけを替える（'mg/mL' など。parts の綴りをつないだ文字）。内部の値は 'si'（SI 基本単位での厳密な値）。
     誤りには 'try'（書き直した式。どれも計算できることを確かめたもの）、どちらにも 'ask'（ほかの計算サービスに渡す英語の綴り）が付く。"""
@@ -1883,11 +1985,16 @@ def answer(text, digits=15, steps=False, unit=None):
         if not text:
             raise CalcError('式がない')
         reg = Reg()
-        named = re.fullmatch(r'[^\W\d]\w*', text) and name_unit(text)
-        try:
-            named = named and not reg.unit(text)
-        except UnitError:
-            pass
+        identifier = re.fullmatch(r'[^\W\d]\w*', text)
+        named = identifier and name_unit(text)
+        if identifier:
+            try:
+                reg.unit(text)
+            except UnitError:
+                if '_' in text and not named:
+                    raise CalcError('固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）')
+            else:
+                named = False
         lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps, unit)
     except CalcError as e:
         lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e), 'try': _rewrites(expr, e)}
@@ -1903,6 +2010,8 @@ def _rewrites(text, error):
     if not text or len(text) > 1024:
         return []
     reg, tries, glued = Reg(), [], re.sub(r'(?<=[^\W\d_])[-−‐–](?=\d(?![\d.]))', '^-', text)
+    if isinstance(error, UnitError) and error.name in _AMBIGUOUS_SYMBOLS:
+        return []    # 文脈なしの置換・推測で違う物理量にしない
     if isinstance(error, UnitError) and error.name:
         spot = r'(?<![^\W\d])%s(?!\w)' % re.escape(error.name)
         if error.name in _SYMBOLS and not re.search(r'\d\s*' + spot, text):       # V = I*R: 記号の値を 1 ずつ置いて、次元を見られる形にする
@@ -2030,7 +2139,10 @@ def review_equation(value):
 
 
 _CALC_KEYS = ('title', 'condition', 'digits', 'counts', 'symbols', 'results')
-_ROW_KEYS = ('symbol', 'label', 'premise', 'expression', 'unit', 'expect')
+_ROW_KEYS = ('symbol', 'label', 'premise', 'expression', 'unit', 'expect', 'id')
+_SYMBOL_KEYS = ('symbol', 'label', 'value', 'unit', 'id', 'role', 'minimum', 'maximum')
+_CALC_ID = _NAME_WORDS
+_CALC_ROLES = {'variable': '入力変数', 'constant': '固定定数', 'result': '計算結果'}
 
 
 def _outcome(result):
@@ -2052,7 +2164,7 @@ def _row(row, needed, allowed, what):
     if set(needed) - set(row):
         raise ValueError('%s に %s が必要' % (what, '・'.join(needed)))
     for key, v in row.items():
-        if type(v) not in ((str, int, float) if key in ('value', 'unit', 'expression') else (str,)) or not str(v).strip() or len(str(v)) > 1024 or '\n' in str(v):
+        if type(v) not in ((str, int, float) if key in ('value', 'unit', 'expression', 'minimum', 'maximum') else (str,)) or not str(v).strip() or len(str(v)) > 1024 or '\n' in str(v):
             raise ValueError('%s の %s は 1 行の文字' % (what, key))
     return {k: str(v).strip() for k, v in row.items()}
 
@@ -2071,6 +2183,9 @@ def calculate(value):
     symbols は値の決まった記号、results は上から順に計算する式（必須）。前の行の symbol は次の行で使える。表に書いた記号は、式の中では
     同じ綴りの単位（T はテスラ）より優先し、掛け算は * で書く。単位の列はいつも単位。title・condition・digits（有効桁）・counts（円・個の
     ように数えるだけの単位）は省ける。results の expect は書き手の見込み（_outcome の語）で、違えばその行の ok が偽になる。
+    id・role を使う原稿では、全行に重複しない英小文字 snake_case の id と label、symbols に role (variable / constant) を書く。
+    symbol は式の束縛記号（ギリシャ文字も可）、id は文書内の安定した識別名であり、式の代入や単位の推定には使わない。
+    symbols の minimum・maximum はその unit での数値の包含範囲（必要な境界だけ）。定義域外を拒否する。
     戻り値は {title, condition, symbols, results, graph}。results の行は書いた列に ok・kind・shown（見せる値）・si・delta・error を足したもの。
     🕸️ 行の uses（式に出た表の記号）・constants（式に出た物理定数）・shown_unit（見せる単位）と graph（どの列が何か）で、ONTO の
     knowledgegraph.table_graph が答えをそのままグラフとして読む。原稿にグラフ用の項目は書かない。
@@ -2085,20 +2200,66 @@ def calculate(value):
     texts = {k: value.get(k) or '' for k in ('title', 'condition')}
     if any(not isinstance(v, str) or len(v) > 1024 for v in texts.values()) or not isinstance(counts, list) or len(counts) > 8 or any(not isinstance(c, str) for c in counts):
         raise ValueError('title・condition は文字、counts は単位の並び（8 つまで）')
+    semantic = any(isinstance(row, dict) and bool({'id', 'role', 'minimum', 'maximum'} & row.keys()) for row in (*symbols, *rows))
+    used_ids = set()
+
+    def limits(row, number):
+        if not ('minimum' in row or 'maximum' in row):
+            return
+        try:
+            bounds = []
+            for k in ('minimum', 'maximum'):
+                if k not in row:
+                    bounds.append(None)
+                    continue
+                if len(row[k]) > 128 or not re.fullmatch(r'[-+]?%s(?:/%s)?' % (_NUM, _NUM), row[k]):
+                    raise ValueError
+                q = evaluate('(%s)' % row[k], reg)[0]
+                if q.r or q.d != DIM0:
+                    raise ValueError
+                bounds.append(q.m)
+            if any(k in row and n is None for k, n in zip(('minimum', 'maximum'), bounds)):
+                raise ValueError
+            low, high = bounds
+            # Read the number through the exact calculator too: input limits and the quantity use identical syntax.
+            n = evaluate('(%s)' % number, reg)[0]
+            if low is not None and high is not None and low > high:
+                raise ValueError
+        except (ValueError, ZeroDivisionError, CalcError):
+            raise ValueError('id %s の定義域は有効な数値の範囲が必要' % row['id']) from None
+        if n.r or (low is not None and n.m < low) or (high is not None and n.m > high):
+            raise ValueError('id %s の値が定義域外' % row['id'])
+
+    def identify(row, role):
+        if not semantic:
+            return
+        key = row.get('id', '')
+        if not _CALC_ID.fullmatch(key) or len(key) > 128 or key in used_ids:
+            raise ValueError('id は重複のない英小文字 snake_case（128 字まで）: %s' % key)
+        if not row.get('label'):
+            raise ValueError('id %s に label が必要' % key)
+        if role is None and row.get('role') not in ('variable', 'constant'):
+            raise ValueError('symbols の role は variable または constant: %s' % key)
+        if row.get('symbol') and SYN.get(plain(row['symbol']), plain(row['symbol'])) in PHYSICAL | {'pi'}:
+            raise ValueError('物理定数の記号を再定義できない: %s' % row['symbol'])
+        used_ids.add(key)
+        if role is not None:
+            row['role'] = role
+
     reg, names, said, out = Reg(), {}, {}, {**texts, 'symbols': [], 'results': []}
     out['graph'] = {'type': 'Calculation', 'name': 'title',
-                    'nodes': [{'table': table, 'id': 'symbol', 'type': 'Quantity', 'name': 'label'} for table in ('symbols', 'results')],
+                    'nodes': [{'table': table, 'id': 'id' if semantic else 'symbol', 'type': 'Quantity', 'name': 'label'} for table in ('symbols', 'results')],
                     'edges': [{'table': 'results', 'column': 'uses', 'relation': 'uses', 'type': 'Quantity'},
                               {'table': 'results', 'column': 'constants', 'relation': 'uses', 'type': 'Constant'},
                               *({'table': table, 'column': 'shown_unit', 'relation': 'measuredIn', 'type': 'Unit'} for table in ('symbols', 'results'))]}
 
-    def named(symbol, q=None):                              # 記号は、単位とぶつからない別の綴りで表に入れる
+    def named(symbol, q=None, ident=None):                              # 記号は、単位とぶつからない別の綴りで表に入れる
         key = plain(symbol)
-        if not re.fullmatch(r'[^\W\d]\w*', key) or key in FUNCS or key in ('pi', 'to', 'in'):
+        if not re.fullmatch(r'[^\W\d]\w*', key) or key in FUNCS or key in ('pi', 'to', 'in') or re.fullmatch(r'_sym\d+', key):
             raise ValueError('記号は文字で始まる 1 語: %s' % symbol)
         if key in names:
             raise ValueError('記号が重複: %s' % symbol)
-        names[key], said[key] = '_sym%d' % len(names), symbol
+        names[key], said[key] = '_sym%d' % len(names), ident or symbol
         if q is not None:
             reg.t[names[key]] = (q, False)
 
@@ -2110,6 +2271,8 @@ def calculate(value):
             raise ParseError('; は symbols や、前の行の記号と一緒には使えない')
         toks = tokenize(text)
         for i, (kind, word) in enumerate(toks):
+            if kind == 'i' and re.fullmatch(r'_sym\d+', word):
+                raise ParseError('内部の記号は式に書けない: %s' % word)
             if kind == 'i' and word in names:
                 if i and (toks[i - 1][0] != 'o' or toks[i - 1][1] == ')') or i + 1 < len(toks) and (toks[i + 1][0] != 'o' or toks[i + 1][1] == '('):
                     raise ParseError('%s はこの表の記号（掛け算は * で書く。単位としては使えない）' % word)
@@ -2131,11 +2294,13 @@ def calculate(value):
     except CalcError as e:
         raise ValueError('counts: %s' % e) from None
     for row in symbols:
-        row = _row(row, ('symbol', 'value'), ('symbol', 'label', 'value', 'unit'), 'symbols')
+        row = _row(row, ('symbol', 'value'), _SYMBOL_KEYS, 'symbols')
+        identify(row, None)
         number, unit = plain(row['value']).strip(), row.get('unit', '1')
         number = re.sub(r'\((\d+/\d+)\)$', r'\1', number)             # ⅓ は (1/3) にそろっている
         if not re.fullmatch('[-+]?%s(?:/%s)?' % (_NUM, _NUM), number):
             raise ValueError('symbols の value は数か分数（単位は unit の列、計算は results）: %s' % row['value'])
+        limits(row, number)
         number = '(%s)' % number if '/' in number else number          # 1/3 m は 1 ÷ (3 m) なので、分数は括弧でまとめる
         try:
             text = number if unit == '1' else '%s %s' % (number, unit)
@@ -2149,10 +2314,11 @@ def calculate(value):
             si = in_si(*run(text, reg, digits, False, None if unit == '1' else unit), '= %s %s' % (row['value'], unit))
         except CalcError as e:
             raise ValueError('symbols の %s: %s' % (row['symbol'], e)) from None
-        named(row['symbol'], q)
+        named(row['symbol'], q, row.get('id'))
         out['symbols'].append({**row, 'si': si, 'shown_unit': '' if unit == '1' else shown_unit(unit)})
     for row in rows:
         row = _row(row, ('expression',), _ROW_KEYS, 'results')
+        identify(row, 'result')
         text, unit = row['expression'], row.get('unit')
         bare = unit == '1'
         try:
@@ -2174,7 +2340,7 @@ def calculate(value):
         kind = _outcome(got)
         words = dict.fromkeys(w for part in re.split('[;；]', text) for k, w in tokenize(part) if k == 'i') if got['ok'] else ()
         done = {**row, 'kind': kind, 'ok': kind == row['expect'] if 'expect' in row else kind not in ('rejected', 'unequal'), 'shown': '', 'si': '', 'delta': '',
-                'uses': [said[w] for w in words if w in said], 'constants': [w for w in words if w in PHYSICAL and w not in said],
+                'uses': [said[w] for w in words if w in said], 'constants': list(dict.fromkeys(SYN.get(w, w) for w in words if w not in said and (w in PHYSICAL or semantic and SYN.get(w, w) == 'pi'))),
                 'shown_unit': shown_unit(got.get('unit') or '')}
         if kind == 'rejected':
             done['error'] = got['error']
@@ -2191,7 +2357,7 @@ def calculate(value):
             elif kind == 'interval':
                 done['delta'] = ('[%s, %s] %s' % (_bound(F(got['delta_lo']), False), _bound(F(got['delta_hi']), True), label)).rstrip()
         if row.get('symbol'):
-            named(row['symbol'], None if kind == 'rejected' else _absolute(*evaluate(line, reg)[::2]))
+            named(row['symbol'], None if kind == 'rejected' else _absolute(*evaluate(line, reg)[::2]), row.get('id'))
         out['results'].append(done)
     return out
 
@@ -2208,18 +2374,26 @@ def calculation_markdown(value):
         return '`%s`' % text.replace('`', "'").replace('|', '\\|') if text else ''
 
     lines = []
+    semantic = done['graph']['nodes'][0]['id'] == 'id'
+
+    def metadata(row):
+        domain = ' ≤ '.join([*([row['minimum']] if 'minimum' in row else []), row.get('symbol', '値'),
+                              *([row['maximum']] if 'maximum' in row else [])]) if 'minimum' in row or 'maximum' in row else ''
+        return [_CALC_ROLES[row['role']], code(row['id']), code('、'.join(row.get('constants', []))), code(domain)] if semantic else ['', '', '', '']
+
     for row in done['symbols']:
         unit = row.get('unit', '1')
-        lines.append([code(row['symbol']), row.get('label', ''), '', '', row['value'] + ('' if unit == '1' else ' ' + shown_unit(unit)), '', row['si']])
+        lines.append([code(row['symbol']), row.get('label', ''), '', '', row['value'] + ('' if unit == '1' else ' ' + shown_unit(unit)), '', row['si'], *metadata(row)])
     for row in done['results']:
         shown = '❌ ' + row['error'] if row['kind'] == 'rejected' else row['shown']
         if not row['ok'] and 'expect' in row:
             shown = '⚠️ 見込み %s と違う: %s' % (row['expect'], shown)
         elif row['kind'] == 'unequal':
             shown = '❌ ' + shown
-        lines.append([code(row.get('symbol', '')), row.get('label', ''), row.get('premise', ''), code(row['expression']), shown, row['delta'], row['si']])
-    heads = ('記号', '内容', '前提', '式', '値', 'δ', '🔒 SI 基本単位')
-    keep = [i for i in range(len(heads)) if any(line[i] for line in lines)]
+        lines.append([code(row.get('symbol', '')), row.get('label', ''), row.get('premise', ''), code(row['expression']), shown, row['delta'], row['si'], *metadata(row)])
+    heads = ('記号', '内容', '前提', '式', '値', 'δ', '🔒 SI 基本単位', '区分', '識別名', '参照定数', '定義域')
+    order = (7, 0, 1, 3, 4, 10, 2, 8, 9, 5, 6) if semantic else range(len(heads))
+    keep = [i for i in order if any(line[i] for line in lines)]
     table = ['| %s |' % ' | '.join(row) for row in ([heads[i] for i in keep], ['---'] * len(keep), *([cell(line[i]) if i in (1, 2, 4) else line[i] for i in keep] for line in lines))]
     return '\n\n'.join([*(['**%s**' % done['title']] if done['title'] else []), *([done['condition']] if done['condition'] else []), '\n'.join(table)]) + '\n'
 

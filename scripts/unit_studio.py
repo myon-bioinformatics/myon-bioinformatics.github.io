@@ -75,7 +75,7 @@ const answer = async ({unit = null, focus, live = false} = {}) => {
     room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
     if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
     const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
-      JSON.stringify({args: [text], kwargs: {steps: steps(), unit}})]));
+      JSON.stringify({args: [text], kwargs: {digits: Number($("digits").value), steps: steps(), unit}})]));
     if (mine !== turn) return;
     if (got.ok || !live) draw(got, focus);      // ⌨️ half-typed input never shows an error
     else clearResult();                       // but never display a different expression's answer
@@ -97,6 +97,12 @@ const typed = () => {
   if (input.value.trim() && room?.ready) timer = setTimeout(() => answer({live: true}), 200);
 };
 run.addEventListener("click", () => answer());
+$("digits").addEventListener("change", () => {
+  if (!input.value.trim()) return;
+  const current = last?.expr === input.value.trim();
+  if (current || run.disabled) answer({unit: current && last.parts ? last.unit || null : null});
+  else if (room?.ready) answer({live: true});
+});
 document.addEventListener("ui-chrome-action", event => { if (event.detail?.key === "steps") answer(); });
 input.addEventListener("input", typed);
 input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { clearTimeout(timer); answer(); } });
@@ -108,6 +114,52 @@ $("wolfram").addEventListener("click", () => {           // 🐺 copied inside t
 $("keys").addEventListener("pointerdown", event => { if (event.target.closest("[data-unit-studio-key]")) event.preventDefault(); });   // 📱 the phone keyboard stays as it is
 const fill = (text, go) => { input.value = text; typed(); input.focus(); if (go) answer(); };
 $("case").addEventListener("change", () => { if ($("case").value) fill($("case").value, true); });   // 📚 a sample is written in the field and worked out
+// A formula's authored TOON holds the definitions, bounds and values. Edit only the variable values.
+const formCases = cfg.formulas;
+for (const form of home.querySelectorAll("[data-unit-formula]")) {
+  const source = formCases[form.dataset.unitFormula];
+  const fields = [...form.querySelectorAll("[data-formula-variable]")];
+  const values = [...form.querySelectorAll("[data-formula-result]")];
+  const submit = form.querySelector("button[type=submit]");
+  const state = form.querySelector("[role=status]");
+  let generation = 0;
+  const invalidate = () => {
+    ++generation;
+    for (const field of values) {
+      field.textContent = cfg.words.formula_pending;
+      delete field.dataset.ok;
+    }
+    state.textContent = "";
+    submit.disabled = false;
+  };
+  form.addEventListener("input", invalidate);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    invalidate();
+    const mine = generation;
+    const data = JSON.parse(JSON.stringify(source));
+    for (const field of fields) data.symbols.find(row => row.id === field.dataset.formulaVariable).value = field.value.trim();
+    submit.disabled = true;
+    try {
+      room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
+      if (!room.ready) { state.textContent = cfg.words.booting; await room.boot(); }
+      const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "calculate", JSON.stringify({args: [data]})]));
+      if (mine !== generation) return;
+      for (const output of values) {
+        const row = got.results.find(row => row.id === output.dataset.formulaResult);
+        output.textContent = row.ok ? row.shown : "❌ " + (row.error || row.shown);
+        output.dataset.ok = String(row.ok);
+      }
+      state.textContent = got.results.every(row => row.ok) ? cfg.words.formula_updated : cfg.words.formula_invalid;
+    } catch (error) {
+      if (mine !== generation) return;
+      for (const output of values) { output.textContent = "—"; output.dataset.ok = "false"; }
+      state.textContent = room?.ready ? cfg.words.formula_invalid : cfg.words.failed;
+    } finally {
+      if (mine === generation) submit.disabled = false;
+    }
+  });
+}
 home.addEventListener("click", event => {
   const button = event.target.closest("[data-unit-studio-key]");
   const key = button?.dataset.unitStudioKey;
@@ -143,6 +195,12 @@ CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0}"
        ".unit-studio-row{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:4px}.unit-studio-row>*{flex:none}"
        "#unit-studio-panel a.ui-button{display:inline-flex;align-items:center;text-decoration:none}"
        ".unit-studio-chips{display:flex;flex-wrap:wrap;gap:var(--ui-unit-gap,8px)}.unit-studio-chips:empty{display:none}"
+       "#unit-studio-formulas details{border:1px solid #8884;border-radius:8px;padding:8px;margin-block:8px;min-width:0}"
+       ".unit-formula-grid{display:grid;gap:var(--ui-unit-gap,8px);grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin:8px 0}"
+       ".unit-formula-cell{display:grid;gap:4px;min-width:0;border:1px solid #8884;border-radius:8px;padding:8px;overflow-wrap:anywhere}"
+       ".unit-formula-cell label,.unit-formula-cell p{margin:0}.unit-formula-cell input{min-width:0;width:100%;box-sizing:border-box}"
+       ".unit-formula-cell .symbol{font-style:italic;font-weight:700}.unit-formula-cell output{font-size:calc(var(--ui-unit-answer-size,16px) * 1.2);font-weight:700}"
+       ".unit-formula-cell small{color:var(--ui-muted)}.unit-formula-cell [data-ok=false]{color:var(--ui-fg);font-weight:400}"
        ".unit-studio-scroll{overflow:auto;max-height:64vh}.unit-studio-table thead th{position:sticky;top:0;background:var(--ui-bg)}.unit-studio-table{border-collapse:collapse;width:100%}"
        ".unit-studio-table th,.unit-studio-table td{padding:4px 8px;border-bottom:1px solid #8884;text-align:right}"
        ".unit-studio-table th:nth-child(-n+2),.unit-studio-table td:first-child,.unit-studio-table td:nth-child(2){text-align:left}")
@@ -161,6 +219,59 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
             "unitcalc.py": (root / "vendor/unitcalc.py").read_text(encoding="utf-8")}
 
 
+
+def formula_cases(data: dict, calc) -> dict:
+    """Read the authored formula cases once, validating their default values with the canonical evaluator."""
+    import re
+
+    cases = {}
+    for case in data.get("formulas", []):
+        if not isinstance(case, dict) or set(case) != {"id", "calculation"} or not isinstance(case["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", case["id"]) or case["id"] in cases:
+            raise ValueError("計算例には一意な id と calculation が必要")
+        source = case["calculation"]
+        checked = calc.calculate(source)
+        if checked["graph"]["nodes"][0]["id"] != "id" or not checked["symbols"] or not any(row["role"] == "variable" for row in checked["symbols"]) or not all(row["ok"] for row in checked["results"]):
+            raise ValueError(f"📐 初期値を検算できない式: {case['id']}")
+        cases[case["id"]] = (source, checked)
+    return cases
+
+
+def formula_html(cases, words):
+    """The formula, its fixed constants, editable scalar values and resulting quantities use the same TOON rows."""
+    esc = lambda value: html.escape(str(value), quote=True)
+    def unit(row):
+        return ('<span class="md-unit">' + esc(row["shown_unit"]) + '</span>') if row.get("shown_unit") else esc(words["formula_dimensionless"])
+    def head(row, role):
+        return (f'<small>{esc(words["formula_" + role])} · {esc(words["formula_id"])}: <code>{esc(row["id"])}</code></small>')
+    cards = []
+    for ident, (_, checked) in cases.items():
+        inputs, results = [], []
+        for row in checked["symbols"]:
+            field = f'unit-formula-{ident}-{row["id"]}'
+            label = f'<span class="symbol">{esc(row["symbol"])}</span> {esc(row["label"])}'
+            limits = ' ≤ '.join([*([row["minimum"]] if "minimum" in row else []), row["symbol"], *([row["maximum"]] if "maximum" in row else [])]) if "minimum" in row or "maximum" in row else ""
+            if row["role"] == "variable":
+                entry = (f'<label for="{field}">{label}</label><input id="{field}" type="text" inputmode="decimal" autocomplete="off" '
+                         f'spellcheck="false" required value="{esc(row["value"])}" class="ui-input" data-formula-variable="{esc(row["id"])}">')
+            else:
+                entry = f'<p>{label}</p><strong>{esc(row["value"])}</strong>'
+            inputs.append(f'<div class="unit-formula-cell">{head(row, row["role"])}{entry}<span>{unit(row)}</span>'
+                          + (f'<small>{esc(words["formula_bounds"])}: {esc(limits)}</small>' if limits else "") + '</div>')
+        for row in checked["results"]:
+            symbol = f'<span class="symbol">{esc(row["symbol"])}</span> ' if row.get("symbol") else ""
+            formula = f'{esc(row["symbol"])} = ' if row.get("symbol") else ""
+            refs = row.get("constants") or []
+            results.append(f'<div class="unit-formula-cell">{head(row, "result")}<p>{symbol}{esc(row["label"])}</p>'
+                           f'<code>{formula}{esc(row["expression"])}</code><span>{unit(row)}</span>'
+                           + (f'<small>{esc(words["formula_references"])}: {esc("、".join(refs))}</small>' if refs else "")
+                           + f'<output data-formula-result="{esc(row["id"])}" data-ok="true">{esc(row["shown"])}</output></div>')
+        cards.append(f'<details><summary>{esc(checked["title"])}</summary><p>{esc(checked["condition"])}</p>'
+                     f'<form data-unit-formula="{esc(ident)}"><div class="unit-formula-grid">{"".join(inputs)}</div>'
+                     f'<button type="submit" class="ui-button">▶ {esc(words["run"])}</button>'
+                     f'<p role="status" class="ui-muted"></p><div class="unit-formula-grid">{"".join(results)}</div></form></details>')
+    return "".join(cards)
+
+
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
     from pswlib import shared as _psw_shared
@@ -176,6 +287,11 @@ def unit_panel(ui) -> dict[str, str]:
                 for row in rich._equation_unitcalc().calculate(data["calculation"])["results"]]
     if wrong := [row["label"] for row in examples if not row["ok"]]:
         raise ValueError(f"📐 見込みと違う見本: {wrong}")
+    formulas = formula_cases(data, rich._equation_unitcalc())
+    digits = data["digits"]
+    if not isinstance(digits, list) or any(type(n) is not int or not 1 <= n <= 15 for n in digits) or len(set(digits)) != len(digits) or 15 not in digits:
+        raise ValueError("電卓の表示有効桁は1〜15、既定15")
+    digit_options = "".join(f'<option value="{n}"{" selected" if n == 15 else ""}>{n}</option>' for n in digits)
     wolfram = rich._module("makimono_wolfram", ROOT / "vendor/wolfram.py")   # 🐺 how to call it is MAKIMONO's; the questions are the manuscript's
     layout = rich.app_layout(text, "unit-studio", "workspace")
     design = rich.app_design(ui, text, "unit-studio", layout["workspace"], movable=(),
@@ -218,11 +334,15 @@ def unit_panel(ui) -> dict[str, str]:
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
+            f'<label for="unit-studio-digits" title="{said["digits_note"]}">{said["digits"]} '
+            f'<select class="ui-input" id="unit-studio-digits">{digit_options}</select></label>'
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
             f'<div class="unit-studio-display" role="group" aria-label="{said["answer"]}" translate="no"><output id="unit-studio-shown" for="unit-studio-expr" data-placeholder="{said["answer_empty"]}"></output>'
             f'<pre id="unit-studio-out"></pre></div><div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div></div>'
             f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div><div class="unit-studio-drawers">{drawers}'
             f'<div class="unit-studio-row" id="unit-studio-asked" role="group" aria-label="{said["asked"]}"><span title="{said["asked"]}">🐺</span>{asked}</div></div></div>'
+            f'<details id="unit-studio-formulas" data-ui-design-region="formulas" data-ui-design-live><summary>{said["formulas"]}</summary>'
+            + formula_html(formulas, words) + '</details>'
             f'<details id="unit-studio-units" data-ui-design-region="units" data-ui-design-live><summary>{said["units"]}（{len(record["units"])}）</summary>'
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
@@ -230,7 +350,8 @@ def unit_panel(ui) -> dict[str, str]:
     rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
     config = json.dumps({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
-                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied")}}, ensure_ascii=False).replace("</", "<\\/")
+                         "formulas": {key: source for key, (source, _) in formulas.items()},
+                         "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated")}}, ensure_ascii=False).replace("</", "<\\/")
     page = psw_page.render_document(
         title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'

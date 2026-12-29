@@ -2556,6 +2556,11 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             fences(page, f'Tool:{tool}', tool)
         if 'calculation' in data:
             keep(rich.calculation_graph(data['calculation'], tool), f'Tool:{tool}')
+        # The authored formulas' stable row ids are scoped by the case, not by a Latin/Greek symbol.
+        if tool == 'unit-studio':
+            from scripts.unit_studio import formula_cases
+            for ident, (_, checked) in formula_cases(data, rich._equation_unitcalc()).items():
+                keep(graphs.table_graph(checked, scope=f'{tool}/{ident}'), f'Tool:{tool}')
     read({'documents': list(documents.values())}, shapes['documents'])
     for key, (_, text) in notes.items():
         values = rich.toon_values(text, 'calculation')
