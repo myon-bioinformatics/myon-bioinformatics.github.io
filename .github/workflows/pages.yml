@@ -235,7 +235,7 @@ jobs:
       # The Open JTalk narration dictionary is not used by the clipboard/scroll-reader tests.
       # Omit only this archive from the test artifact, never from the full Pages deployment.
       - name: Verify the full staged site retains its narration dictionary
-        run: cmp vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz _site/tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz
+        run: python3 -S -m scripts.ci_checks pages-verify-narration-dictionary --scope full
       - name: Upload the staged site for the clipboard regression
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -342,11 +342,7 @@ jobs:
           name: ${{ needs.build.outputs.staged_artifact }}
           path: _site
       - name: Verify the clipboard artifact excludes only the unused narration dictionary
-        run: |
-          test ! -e _site/tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz
-          test -s _site/tools/vendor/speech/openjtalk-wasm.wasm
-          test -s _site/tools/vendor/speech/mei_normal.htsvoice
-          test -s _site/tools/index.html
+        run: python3 -S -m scripts.ci_checks pages-verify-narration-dictionary --scope clipboard
       - name: Download rich Markdown build modules
         if: matrix.browser == 'chromium'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
