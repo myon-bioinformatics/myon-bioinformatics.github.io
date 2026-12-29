@@ -108,8 +108,7 @@ DOCUMENT_CARD_CSS = """
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
 #rich-markdown-panel{min-width:0;--ui-max:72rem}
-.ui-studio-lead{margin:0 0 12px}.ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
-.ui-studio-output{min-width:0}.ui-studio-details{margin:8px 0}
+.ui-studio-lead{margin:0 0 12px}
 #rich-markdown-panel *{box-sizing:border-box}
 #rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-document-gap,16px);align-items:start}
 #rich-markdown-workspace>*{min-width:0}
@@ -270,6 +269,7 @@ def notation_css(fragment, markdown, typed=False):
 
 
 PDF_FORM_JS = r"""
+import { downloadText } from './vendor/pswb/js/records.js';
 // The authored template has exactly one data-document-field per variable.
 const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) => {
   const template = document.createElement('template');
@@ -786,7 +786,7 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
       made = await python(progress, 'saved', key, original, saved);
       bytes = Uint8Array.from(atob(made.base64), c => c.charCodeAt(0));
     }
-    downloadPagedFile(bytes, made.name, made.type); report('💾 ' + made.name);
+    downloadText(made.name, bytes, made.type); report('💾 ' + made.name);
   } catch (error) { report(failure(error)); }
 });
 const hints = {   // PSWB localizes surrounding text but leaves textarea placeholders alone
@@ -2500,12 +2500,12 @@ document.addEventListener('ui-chrome-action', async event => {
       const geometry = geometryCase();
       const name = geometry ? geometry.id + '-geometry.md' : 'document-library.md';
       const manuscript = geometry ? geometry.source_note + (await editedToon(geometry)).trimEnd() + "\n```\n" : config.source;
-      downloadPagedFile(manuscript, name, 'text/markdown;charset=utf-8');
+      downloadText(name, manuscript, 'text/markdown;charset=utf-8');
       status.textContent = '💾 ' + name;
     } else if (key === 'geometry-toon') {
       const geometry = geometryCase() || config.geometries[0];
       const name = geometry.id + '-geometry.toon';
-      downloadPagedFile(await editedToon(geometry), name, 'text/plain;charset=utf-8');
+      downloadText(name, await editedToon(geometry), 'text/plain;charset=utf-8');
       status.textContent = '💾 ' + name;
     } else {
       const document = projection();
@@ -2513,7 +2513,7 @@ document.addEventListener('ui-chrome-action', async event => {
         await printDocument(document);
         status.textContent = '📄 印刷';
       } else {
-        downloadPagedFile(document, 'markdown-pages.html', 'text/html;charset=utf-8');
+        downloadText('markdown-pages.html', document, 'text/html;charset=utf-8');
         status.textContent = '💾 markdown-pages.html';
       }
     }
@@ -2618,8 +2618,6 @@ def pdf_panel(ui):
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
                               "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
-                              ".ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
-                              ".ui-studio-output{min-width:0}"
                               "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;max-height:640px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
@@ -2633,7 +2631,6 @@ def pdf_panel(ui):
 
 def _room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
-    from importlib.resources import files
     import ascii_artist as aa
     import markdown as md
     # The locked provider layout is also the room layout; no second list of
