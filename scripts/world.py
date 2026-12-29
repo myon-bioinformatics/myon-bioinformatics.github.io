@@ -21,7 +21,7 @@ import zlib
 from html import escape
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from pswlib.counter_orbs import COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, counter_effect, counter_label
 from pswlib.object_part_colors import OBJECT_PART_COLORS_JS, object_part_color_controls_html, object_part_colors_parts_json
@@ -1653,8 +1653,8 @@ def world_validate(spec: Any) -> dict[str, Any]:
     """Checked copy of a ``world/1`` spec: optional ``shots`` (scroll scenes) and ``floors`` (maps with spots)."""
     if not isinstance(spec, dict) or spec.get("schema") != WORLD_SCHEMA:
         raise ValueError(f"expected schema {WORLD_SCHEMA}")
-    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "shell", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
-        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, shell, tools, names, mark_scale, move, rpg, rescue, detective and education")
+    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
+        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, tools, names, mark_scale, move, rpg, rescue, detective and education")
     move = spec.get("move", "direct")
     if move not in ("direct", "confirm"):
         raise ValueError("move is direct or confirm")
@@ -1664,9 +1664,6 @@ def world_validate(spec: Any) -> dict[str, Any]:
     names = spec.get("names", "names")
     if names not in WORLD_NAMES:
         raise ValueError("names is names (every spot shows its name), dots (a dot; the name beside the player, under the pointer or focused) or off (dots only)")
-    shell = spec.get("shell", False)
-    if not isinstance(shell, bool):
-        raise ValueError("shell is true or false")
     avatars = spec.get("avatars", [])
     if not isinstance(avatars, list) or len(avatars) > 24 or len(set(map(str, avatars))) != len(avatars):
         raise ValueError("avatars is a list of up to 24 different emoji or short texts")
@@ -1811,7 +1808,7 @@ def world_validate(spec: Any) -> dict[str, Any]:
     detective = detective_validate(spec["detective"], floors=floors) if spec.get("detective") is not None else None
     return {"schema": WORLD_SCHEMA, "id": world_id, "title": _world_text(spec.get("title", "World"), "title", 80),
             "shots": shots, "floors": floors, "zoom_max": zoom_max, "board": board, "names": names, "move": move, "mark_scale": [float(v) for v in mark_scale], **({"avatars": avatars} if avatars else {}),
-            **({"shell": True} if shell else {}), **({"tools": tools} if tools else {}), **({"rpg": rpg} if rpg is not None else {}),
+            **({"tools": tools} if tools else {}), **({"rpg": rpg} if rpg is not None else {}),
             **({"rescue": rescue} if rescue is not None else {}),
             **({"detective": detective} if detective is not None else {}),
             **({"education": education} if education is not None else {})}
@@ -2209,35 +2206,16 @@ def issue_bulletin_urls(target: str) -> tuple[str, str]:
             f"https://github.com/{owner}/{repo}/issues/{number}#new_comment_field")
 
 
-def bulletin_html(post_url: str, *, title: str, notice: str, post_label: str) -> str:
-    """Render a bulletin with a trusted HTTPS destination; never accept a feed URL here."""
-    return _bulletin_html(post_url, title=title, notice=notice, post_label=post_label)
-
-
-def _bulletin_html(post_url: str, *, title: str, notice: str, post_label: str, issue_api: str | None = None) -> str:
-    if not isinstance(post_url, str) or any(ord(c) <= 32 or ord(c) == 127 or c == "\\" for c in post_url):
-        raise ValueError("bulletin post URL must be an absolute HTTPS URL without credentials")
-    parts = urlsplit(post_url)
-    if parts.scheme != "https" or not parts.hostname or parts.username is not None:
-        raise ValueError("bulletin post URL must be an absolute HTTPS URL without credentials")
-    api_attr = f' data-api="{escape(issue_api, quote=True)}"' if issue_api else ""
-    return (f'<details class="ui-board-shared"{api_attr}>'
-            f'<summary>{escape(title)}</summary><p>{escape(notice)}</p>'
-            f'<a href="{escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer">{escape(post_label)}</a> '
-            '<button type="button" data-shared-refresh>共有コメントを取得・更新</button>'
-            '<p role="status" data-shared-status>未取得。自動更新なし。更新間隔は最低120秒。</p>'
-            '<ul data-shared-comments></ul></details>')
-
-
 def issue_bulletin_html(target: str, *, extra_notice: str = "") -> str:
     """Render a public, GitHub-posted bulletin independent of any World."""
     api_url, post_url = issue_bulletin_urls(target)
-    return _bulletin_html(
-        post_url, title="共有掲示板（GitHub公開コメント）",
-        notice="投稿はGitHubへのログインが必要です。本文・アカウント名・投稿時刻はインターネットに公開されます。"
-               "個人情報や秘密の待ち合わせ情報は書かないでください。" + extra_notice,
-        post_label="GitHubで公開投稿（別タブ）", issue_api=api_url,
-    )
+    return (f'<details class="ui-board-shared" data-api="{escape(api_url, quote=True)}">'
+            '<summary>共有掲示板（GitHub公開コメント）</summary><p>投稿はGitHubへのログインが必要です。本文・アカウント名・投稿時刻はインターネットに公開されます。'
+            f'個人情報や秘密の待ち合わせ情報は書かないでください。{extra_notice}</p>'
+            f'<a href="{escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer">GitHubで公開投稿（別タブ）</a> '
+            '<button type="button" data-shared-refresh>共有コメントを取得・更新</button>'
+            '<p role="status" data-shared-status>未取得。自動更新なし。更新間隔は最低120秒。</p>'
+            '<ul data-shared-comments></ul></details>')
 
 
 def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
@@ -2356,11 +2334,6 @@ def _wt(key: str, labels: dict[str, str] | None = None) -> str:
     ja = labels["ja"] if labels else WORLD_TEXT[key][0] if key in WORLD_TEXT else chrome_word(key)
     swap = f'data-labels="{escape(json.dumps(labels, ensure_ascii=False, separators=(",", ":")), quote=True)}"' if labels else f'data-t="{key}"'
     return f'aria-label="{escape(ja, quote=True)}" title="{escape(ja, quote=True)}" {swap}'
-
-
-def _world_shell(world: dict[str, Any]) -> bool:
-    """Header, side and footer instead of chips on top and controls below: every grid world, or any world with ``"shell": true``."""
-    return bool(world.get("shell") or world.get("tools") or world.get("education") or any(f.get("tile") or f.get("real") for f in world["floors"]))
 
 
 def _world_categories(floors: list[dict[str, Any]]) -> list[str]:
@@ -2496,30 +2469,16 @@ def _floor_html(world: dict[str, Any], f: dict[str, Any], close: str) -> tuple[s
     return stage, sheet
 
 
-def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
+def _pick_html(wid: str, avatars: list[str]) -> str:
     """The emoji picker (a plain ``div`` in the map, shown by the script): visible instructions and a dismiss action."""
     if not avatars:
         return ""
     grid = '<div class="ui-world-pick-grid">' + "".join(f'<button type="button" data-emoji="{escape(e, quote=True)}">{escape(e)}</button>' for e in avatars) + '</div>'
     title, other, confirm = (escape(WORLD_TEXT[key][0]) for key in ("pick", "other", "ok"))
     close = f'<button type="button" class="ui-button" data-pick-close {_wt("close")}>✖️ {escape(chrome_word("close"))}</button>'
-    if shell:
-        return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-                f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
-                f'{_wt("other")}></label><button type="submit" class="ui-button" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
     return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">{title}</h3>{grid}'
-            f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀"></label>'
-            f'<button type="submit" class="ui-button">{confirm}</button>{close}</form></div></div>')
-
-
-def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str, view: str, tail: str) -> str:
-    """A world without a grid, tools or ``shell``: chips on top, the map, the controls below (the markup older worlds keep)."""
-    extra = '<button type="button" class="ui-button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
-    controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-button ui-world-pause" aria-pressed="false">動きを停止</button>'
-                '<form class="ui-world-walk"><label>X <input class="ui-input" name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input class="ui-input" name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button type="submit" class="ui-button">ここへ歩く</button></form>{extra}</div>'
-                if _world_playable(world) else "")
-    return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
+            f'<form class="ui-world-pick-form"><label>{other} <input class="ui-input" name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="😀" '
+            f'{_wt("other")}></label><button type="submit" class="ui-button" {_wt("ok")}>✅ {confirm}</button>{close}</form></div></div>')
 
 
 def _menu_html(wid: str, kind: str, glyph: str, attrs: str, panel: str, hidden: bool = False) -> str:
@@ -2600,7 +2559,7 @@ def _field_hud_html(world: dict[str, Any], key: str) -> str:
 
 
 def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool, lift: str) -> str:
-    """A shell world keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
+    """A world's map keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
     header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
     side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
@@ -2662,20 +2621,16 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
 
 
 def _map_html(world: dict[str, Any], *, embedded: bool = False, lift: str = "") -> str:
-    wid, floors, shell = world["id"], world["floors"], _world_shell(world)
+    wid, floors = world["id"], world["floors"]
     rpg, fields = world.get("rpg"), [(key, world[key]) for key in WORLD_FIELDS if world.get(key)]
-    categories = _world_categories(floors)
-    cat_ids = [""] + categories
     radios = "".join(
         f'<input class="ui-world-radio" type="radio" name="{wid}-floor" id="{wid}-floor-{f["id"]}" value="{f["id"]}"'
         f'{" checked" if i == 0 else ""}>' for i, f in enumerate(floors))
     radios += "".join(
         f'<input class="ui-world-radio" type="radio" name="{wid}-cat" id="{wid}-cat-{"value-" + c if c else "all"}" value="{c}"'
-        f'{" checked" if not c else ""}>' for c in cat_ids)
-    floor_labels = labels = "".join(f'<label for="{wid}-floor-{f["id"]}">{escape(f["label"])}</label>' for f in floors)
-    if categories:
-        labels += "".join(f'<label for="{wid}-cat-{"value-" + c if c else "all"}" data-cat="{c}">{escape(c or "all")}</label>' for c in cat_ids)
-    close = f'<a class="ui-sheet-close" href="#{wid}-map"' + (f' {_wt("close")}>✖️</a>' if shell else ">Close</a>")          # an icon in a shell world
+        f'{" checked" if not c else ""}>' for c in ["", *_world_categories(floors)])
+    floor_labels = "".join(f'<label for="{wid}-floor-{f["id"]}">{escape(f["label"])}</label>' for f in floors)
+    close = f'<a class="ui-sheet-close" href="#{wid}-map" {_wt("close")}>✖️</a>'
     built = [_floor_html(world, f, close) for f in floors]
     scale = "" if world["mark_scale"] == [1, 1] else f' style="--mark-x:{world["mark_scale"][0]:g};--mark-y:{world["mark_scale"][1]:g}"'
     move_attr = ' data-move="confirm"' if world["move"] == "confirm" else ""
@@ -2688,12 +2643,10 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False, lift: str = "") 
                          for key, game in [*([("rpg", rpg)] if rpg else []), *fields])
     head = (f'<section class="ui-world ui-world-map" id="{wid}-map" data-ui-world="map" data-zoom-max="{world["zoom_max"]}" data-names="{world["names"]}"'
             f'{move_attr}{rpg_attr}{field_attrs}{education_attr}{scale}'
-            f'{" data-grid" if any(f.get("tile") for f in floors) else ""}{" data-shell" if shell else ""} aria-label="{escape(world["title"], quote=True)}">')
+            f'{" data-grid" if any(f.get("tile") for f in floors) else ""} data-shell aria-label="{escape(world["title"], quote=True)}">')
     view = f'<div class="ui-world-view" tabindex="0"><div class="ui-world-cam" style="--fx:0;--fy:0;--z:1">{"".join(stage for stage, _ in built)}</div></div>'
-    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []), shell)}{games_json}{education_tail(world)}</section>'
-    if shell:
-        return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded, lift=lift)
-    return _classic_html(world, head=head, radios=radios, labels=labels, view=view, tail=tail)
+    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []))}{games_json}{education_tail(world)}</section>'
+    return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded, lift=lift)
 
 
 def world_html(spec: Any, *, embedded: bool = False, lift: str = "") -> str:
@@ -2976,11 +2929,10 @@ def world_css(spec: Any, *, base: bool = True) -> str:
             picture = f'url("data:image/svg+xml,{quote(GLYPH_TILE_SVG.format(glyph=glyph))}") ' + ("center/contain no-repeat," if once else "0 0/var(--tile) var(--tile),")
         rules.append(f".ui-prop[data-kind={kind}]{{border:0;border-radius:0;background:{picture}{colour or 'transparent'}}}")
     categories = _world_categories(world["floors"])
-    if _world_shell(world):
-        for f in world["floors"]:
-            rules.append(f'.ui-world:has(#{wid}-floor-{f["id"]}:checked) .ui-world-spots[data-floor="{f["id"]}"]{{display:block}}')
-        for c in categories:
-            rules.append(f'.ui-world:has(#{wid}-cat-value-{c}:checked) .ui-world-spots li:not([data-category="{c}"]){{display:none}}')
+    for f in world["floors"]:
+        rules.append(f'.ui-world:has(#{wid}-floor-{f["id"]}:checked) .ui-world-spots[data-floor="{f["id"]}"]{{display:block}}')
+    for c in categories:
+        rules.append(f'.ui-world:has(#{wid}-cat-value-{c}:checked) .ui-world-spots li:not([data-category="{c}"]){{display:none}}')
     for f in world["floors"]:
         for a in f["actors"]:
             path = villager_path(a["seed"] if a["seed"] is not None else zlib.crc32(f"{wid}:{a['id']}".encode()),
@@ -5110,51 +5062,6 @@ def world_document(spec: Any, *, theme: str = "modern") -> str:
     # 🌍 world.js lives here now (WORLD_JS), not in PySaiyanWeBoo: the same inline module, after the body.
     return render_document(trusted_html=world_html(world) + module_script(js), title=world["title"], theme=theme,
                            css=bundled_css() + world_css(world))
-
-
-def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogue", columns: int = 8,
-                    cell: tuple[int, int] = (160, 64), margin: int = 64, shell: bool = False,
-                    tools: dict[str, Any] | None = None) -> dict[str, Any]:
-    """A ``world/1`` map from a flat catalogue, one floor per ``group`` (more than 64 in a group continue on another floor).
-
-    Each item is ``{"id", "label", "group"}`` plus optional ``"emoji"``, ``"category"`` (a filter chip) and ``"body"`` (the info sheet).
-    The page never changes: tap a spot, read its sheet. ``shell=True`` gives it the header / side / footer layout (🏠 ⭐ ⚙️, ☰ the places, a
-    floor pulldown) so a long catalogue needs no scrolling and no page change; ``tools`` adds emoji of your own (see ``world/1``). Spots sit on a grid whose sizes default to multiples of 8. For a list of screens like
-    flutter_navigation_basic's ``screens.json`` map the fields first, e.g. ``{"id": s["name"], "label": s["title"], "emoji": s["emoji"],
-    "group": s["category"], "category": s["domainKey"], "body": s["description"]}``; the data itself stays with its owner."""
-    if not isinstance(items, list) or not 1 <= len(items) <= 512:
-        raise ValueError("a catalogue lists 1..512 items")
-    if any(type(v) is not int or v <= 0 for v in (columns, margin, *cell)):
-        raise ValueError("columns, cell and margin are positive integers")
-    slug = lambda text: re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:28] or "x"
-    groups: dict[str, list[dict[str, Any]]] = {}
-    taken: set[str] = set()
-    for item in items:
-        if not isinstance(item, dict) or set(item) - {"id", "label", "group", "emoji", "category", "body"}:
-            raise ValueError("an item has id, label, group, emoji, category and body")
-        base = slug(item.get("id"))
-        unique, n = base, 2
-        while unique in taken:                                   # the same slug twice: Screen1 and screen-1 become screen1 and screen1-2
-            unique, n = f"{base}-{n}", n + 1
-        taken.add(unique)
-        label = (f"{item.get('emoji')} " if item.get("emoji") else "") + _world_text(item.get("label"), "label", 80)
-        category = slug(item["category"]) if item.get("category") not in (None, "") else ""
-        groups.setdefault(_world_text(item.get("group"), "group", 80), []).append(
-            {"id": unique, "label": label if len(label) <= 40 else label[:39] + "…", "category": category, "body": item.get("body", "")})
-    floors = []
-    for group, spots in groups.items():
-        for part, start in enumerate(range(0, len(spots), 64)):
-            chunk = spots[start:start + 64]
-            rows = -(-len(chunk) // columns)
-            floors.append({"id": f"f{len(floors) + 1}", "label": (group if part == 0 else f"{group} {part + 1}")[:40],
-                           "width": 2 * margin + min(columns, len(chunk)) * cell[0], "height": 2 * margin + rows * cell[1],
-                           "spots": [{"id": spot["id"], "label": spot["label"], "category": spot["category"], "body": spot["body"],
-                                      "x": margin + (i % columns) * cell[0] + cell[0] // 2, "y": margin + (i // columns) * cell[1] + cell[1] // 2}
-                                     for i, spot in enumerate(chunk)]})
-    if len(floors) > 8:
-        raise ValueError("a world has at most 8 floors: fewer groups, or fewer than 64 items in each")
-    spec = {"schema": WORLD_SCHEMA, "id": id, "title": title, "floors": floors, **({"shell": True} if shell else {}), **({"tools": tools} if tools else {})}
-    return world_validate(spec)
 
 
 # 📝 A world written as Markdown＋TOON (docs/world-<id>.md): under its ``#`` title one ```toon block ``world:`` (everything but the

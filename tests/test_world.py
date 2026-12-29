@@ -166,11 +166,11 @@ def test_default_classroom_sizes_are_multiples_of_eight():
     assert all(n % 8 == 0 for n in numbers)
 
 
-def test_the_old_world_is_unchanged_by_the_new_fields():
+def test_a_world_without_a_grid_or_avatars_has_none_of_their_markup():
     value = W.world_validate(W.example_data("world"))
     assert "avatars" not in value and all("tile" not in f and "props" not in f for f in value["floors"])
     html = W.world_html(W.example_data("world"))
-    for marker in ("ui-prop", "data-blocked", "data-grid", "ui-world-pick", "data-me", "ui-world-grid-only"):
+    for marker in ("ui-prop", "data-blocked", "data-grid", "ui-world-pick", " data-me ", "ui-world-grid-only"):
         assert marker not in html
 
 
@@ -338,7 +338,7 @@ def test_tools_map_an_emoji_to_one_feature_and_are_checked():
     with pytest.raises(ValueError):
         W.world_validate({"schema": W.WORLD_SCHEMA, "shots": [{"id": "a", "label": "a", "title": "a"}], "tools": {"🏫": {"body": "x"}}})
     with pytest.raises(ValueError):
-        W.world_validate(_world(shell="yes"))
+        W.world_validate(_world(shell=True))
 
 
 def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
@@ -355,20 +355,19 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     assert html.count("ui-world-star") >= 5 and 'class="ui-world-rows ui-world-favs"' in head
     assert "✖️" in html   and ">Close<" not in html and "ほかの絵文字・文字 <input" not in html                                   # icons, with the words in aria-label
     assert 'data-grid data-shell' in html and ' data-shell' in html
-    old = W.world_html({"schema": W.WORLD_SCHEMA, "floors": [{"id": "a", "label": "A", "width": 128, "height": 128, "spots": [{"id": "s", "x": 8, "y": 8, "label": "S"}]}]})
-    assert "ui-world-head" not in old and "data-shell" not in old and ">Close<" in old                          # worlds without a grid keep their layout and markup
 
 
-def test_any_world_may_ask_for_the_shell_and_a_catalogue_can_too():
-    cat = W.catalogue_world([{"id": "a", "label": "A", "group": "g1", "emoji": "🌍"}, {"id": "b", "label": "B", "group": "g2"}], shell=True,
-                             tools={"💡": {"label": "ヒント", "body": "押すと詳しく出ます。"}})
+def test_a_world_without_a_grid_has_the_same_layout():
+    spot = {"id": "s", "x": 8, "y": 8, "label": "S"}
+    cat = {"schema": W.WORLD_SCHEMA, "tools": {"💡": {"label": "ヒント", "body": "押すと詳しく出ます。"}}, "floors": [
+        {"id": f, "label": f, "width": 128, "height": 128, "spots": [{**spot, "id": f"s{f}"}]} for f in ("f1", "f2")]}
     html = W.world_html(cat)
-    assert " data-shell" in html and "data-grid" not in html and "ui-world-dpad" not in html and " data-me " not in html and "💡" in html
+    assert " data-shell" in html and "ui-world-head" in html and "data-grid" not in html and " data-me " not in html and "💡" in html
     assert 'class="ui-world-goto"' in html and 'data-floor="f1"' in html and 'data-floor="f2"' in html
-    plain = W.world_html(W.catalogue_world([{"id": "a", "label": "A", "group": "g1"}]))
-    assert "data-shell" not in plain and "ui-world-head" not in plain
+    one = W.world_html({**cat, "floors": cat["floors"][:1]})
+    assert "ui-world-head" in one and "ui-world-foot" not in one                                                 # one floor: nowhere to move, no 🛗
     css = W.world_css(cat)
-    assert '.ui-world-spots[data-floor="f1"]{display:block}' in css and '.ui-world-spots[data-floor' not in W.world_css(W.catalogue_world([{"id": "a", "label": "A", "group": "g1"}]))
+    assert '.ui-world-spots[data-floor="f1"]{display:block}' in css
 
 
 def test_a_floor_can_ask_for_a_classroom_in_plain_json():
@@ -1316,7 +1315,7 @@ def test_approved_example_destination():
 
 
 def test_spot_item_validates_and_renders_bag_menu():
-    spec = {"schema": W.WORLD_SCHEMA, "id": "plain", "shell": True, "floors": [W.classroom_floor()]}
+    spec = {"schema": W.WORLD_SCHEMA, "id": "plain", "floors": [W.classroom_floor()]}
     assert 'ui-world-bag' not in W.world_html(spec) and 'ui-world-take' not in W.world_html(spec)
     spec["floors"][0]["spots"][0]["item"] = {"emoji": "🍠", "label": "サツマイモ", "body": "ヒルガオ科のいも。"}
     checked = W.world_validate(spec)
@@ -1360,12 +1359,6 @@ def test_move_confirm_and_blended_spot_labels():
 
 
 def test_standalone_bulletin_markup():
-    html = W.bulletin_html("https://example.test/community#post", title="<bulletin>", notice="<public>", post_label="External post")
-    assert "https://example.test/community#post" in html and "data-api" not in html
-    assert "&lt;bulletin&gt;" in html and "&lt;public&gt;" in html
-    for invalid in ("javascript:alert(1)", "//example.test", "https://user:pass@example.test", "https://bad\\host", "https://bad\nhost"):
-        with pytest.raises(ValueError):
-            W.bulletin_html(invalid, title="", notice="", post_label="")
     project = "myon-bioinformatics/PySaiyanWeBoo/110"
     api, post = W.issue_bulletin_urls(project)
     assert api == "https://api.github.com/repos/myon-bioinformatics/PySaiyanWeBoo/issues/110/comments?per_page=100"
@@ -1791,61 +1784,6 @@ class WorldPageTests(unittest.TestCase):
         self.assertNotIn("ui-board-post", W.world_html(quiet))
         with self.assertRaises(ValueError):
             W.world_validate({**WORLD, "board": {**WORLD["board"], "post": "yes"}})
-
-
-def screens_like(count: int = 198) -> list[dict]:
-    """A catalogue shaped like flutter_navigation_basic's screens.json (5 categories of 40, 40, 40, 39, 39), after mapping its fields."""
-    groups = ["navigation", "api", "ui", "data", "advanced"]
-    per = [40, 40, 40, 39, 39]
-    out, n = [], 0
-    for group, size in zip(groups, per):
-        for _ in range(size):
-            n += 1
-            out.append({"id": f"Screen{n}", "label": f"Pattern{n} <b>x</b>", "emoji": "🌍" if n % 2 else "🧭", "group": group,
-                        "category": ["integration", "display", "state"][n % 3], "body": f"Screen {n}: <i>about</i> {group}"})
-    return out[:count]
-
-
-class CatalogueTests(unittest.TestCase):
-    """A flat catalogue becomes a map: a floor per group, spots on a grid of multiples of 8, all validated and escaped."""
-
-    def test_a_198_screen_catalogue_fits_five_floors(self):
-        world = W.catalogue_world(screens_like(), title="Screens")
-        self.assertEqual(W.world_validate(world), world)
-        self.assertEqual([len(f["spots"]) for f in world["floors"]], [40, 40, 40, 39, 39])
-        self.assertEqual([f["label"] for f in world["floors"]], ["navigation", "api", "ui", "data", "advanced"])
-        ids = [spot["id"] for f in world["floors"] for spot in f["spots"]]
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(ids[0], "screen1")
-        for floor in world["floors"]:
-            points = [(s["x"], s["y"]) for s in floor["spots"]]
-            self.assertEqual(len(points), len(set(points)))                                     # no two spots on the same cell
-            self.assertTrue(all(0 <= x <= floor["width"] and 0 <= y <= floor["height"] for x, y in points))
-            self.assertEqual((floor["width"] % 8, floor["height"] % 8), (0, 0))                 # the 8 px grid, by default
-            # Neighbours in a row are a cell apart, wide enough for a pill, and rows are a cell apart.
-            xs = sorted({x for x, _ in points})
-            self.assertTrue(all(b - a >= 160 for a, b in zip(xs, xs[1:])))
-        self.assertEqual(world["floors"][0]["spots"][0]["label"], "🌍 Pattern1 <b>x</b>")        # stored as text; escaped when written
-        html = W.world_html(world)
-        self.assertNotIn("<b>x</b>", html)
-        self.assertNotIn("<i>about</i>", html)
-        self.assertEqual(html.count('class="ui-spot"'), 198)
-
-    def test_groups_of_more_than_64_continue_and_limits_are_kept(self):
-        many = [{"id": f"a{i}", "label": f"A{i}", "group": "all"} for i in range(130)]
-        world = W.catalogue_world(many)
-        self.assertEqual([(f["label"], len(f["spots"])) for f in world["floors"]], [("all", 64), ("all 2", 64), ("all 3", 2)])
-        for bad in ([], "x", [{"id": "a", "label": "A"}], [{"id": "a", "label": "", "group": "g"}], [{"id": "a", "label": "A", "group": "g", "x": 1}],
-                    [{"id": f"a{i}", "label": "A", "group": f"g{i}"} for i in range(9)], [5], [{"id": "a", "label": "A", "group": ""}]):
-            with self.subTest(bad=str(bad)[:50]), self.assertRaises(ValueError):
-                W.catalogue_world(bad)
-        with self.assertRaises(ValueError):
-            W.catalogue_world(many, columns=0)
-        same = W.catalogue_world([{"id": "Screen 1", "label": "A", "group": "g"}, {"id": "screen-1", "label": "B", "group": "g"},
-                                       {"id": "!!", "label": "C", "group": "g"}])
-        self.assertEqual([s["id"] for s in same["floors"][0]["spots"]], ["screen-1", "screen-1-2", "x"])   # ids stay unique
-        long = W.catalogue_world([{"id": "a", "label": "L" * 80, "emoji": "🌍", "group": "g"}])
-        self.assertEqual(len(long["floors"][0]["spots"][0]["label"]), 40)
 
 
 class WorldRepairTests(unittest.TestCase):

@@ -102,7 +102,7 @@ Python and the CLI return identical bytes; `tests/test_world.py` checks that.
 
 ## Where things go (header, side, footer)
 
-A grid world (or any world with `"shell": true`, or with `tools`) keeps the page short: nothing is stacked under the map, so a phone and a PC need no
+Every world's map keeps the page short: nothing is stacked under the map, so a phone and a PC need no
 vertical scrolling and nothing changes page. The screen is icons; the words are each button's `aria-label` and tooltip, in 11 languages (below).
 
 * **Header** (the whole world): the info board, then 🏠 / ⭐ / ⚙️ and the emoji tools you add.
@@ -116,9 +116,6 @@ vertical scrolling and nothing changes page. The screen is icons; the words are 
     🛗 when it is on another floor) that follows you as you walk; tap a row to go there and read its sheet. Works without JavaScript too (the rows are links).
   * **⋯**: 🚶 walk to X / Y and 🎯 find myself. Shown by the script.
 * **Footer**: 🛗 the pulldown that moves between floors, each as it is, no door-to-door wiring needed. Without JavaScript the plain floor labels stand in for it.
-
-Worlds without a tile grid keep the original layout and markup (floor chips on top, controls below) unless they ask for the shell.
-A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into floors you reach with the pulldown, with no scrolling.
 
 ### Your own icons: `tools` (an emoji is the key, the feature is the value)
 

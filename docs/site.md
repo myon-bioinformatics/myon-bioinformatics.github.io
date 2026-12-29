@@ -14239,7 +14239,6 @@ world:
   move: confirm
   mark_scale[2]: 1.5,1.5
   zoom_max: 6
-  shell: true
 ```
 ````
 
