@@ -386,7 +386,7 @@ def unit_panel(ui) -> dict[str, str]:
             '<canvas width="320" height="128" data-hand-pad aria-label="手書き数字"></canvas>'
             '<div class="ui-studio-row"><button type="button" class="ui-button" data-hand-clear>書き直す</button>'
             '<button type="button" class="ui-button" data-hand-read>認識</button>'
-            '<label>認識した文字 <input type="text" class="ui-input" data-hand-draft inputmode="decimal" autocomplete="off"></label>'
+            '<label>認識した文字 <input type="text" class="ui-input" data-hand-draft inputmode="decimal" autocomplete="off" placeholder="例: 12.5"></label>'
             '<button type="button" class="ui-button" data-hand-confirm disabled>確定</button></div><p data-hand-status role="status"></p></section>'
             f'<div data-unit-studio-workspace data-ui-design-workspace><div data-ui-design-region="answer" data-ui-design-live>'
             f'<label for="unit-studio-digits" title="{said["digits_note"]}">{said["digits"]} '
