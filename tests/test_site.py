@@ -2519,7 +2519,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     shell = PAGES.whole_screen(SITE)
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
-    scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), shell)
+    view_files = {path.relative_to(SITE).as_posix(): path.read_bytes() for path in (SITE / 'tools/views').glob('*.html')}
+    scores = PAGES.measure_page_centrality((SITE / 'index.html').read_text(encoding='utf-8'), PAGES.published_tools_html(shell, view_files))
     assert scores['better-than-word']['degree'] > min(row['degree'] for row in scores.values())
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
     assert 'ページランク' not in home
@@ -2773,7 +2774,7 @@ def test_the_honesty_page_says_what_this_build_measured():
             continue
         assert html.escape(title) in views, name
     # 📐 counted as each view opens, and once more with everything opened: a view that reaches the line is named in its own list
-    now, _, opened = long.partition('📖 隠れている分も全部開くと')
+    now, _, opened = long.partition('📖 測った HTML 内の折りたたみ等を全部開くと')
     for name in titles:
         if (body := PAGES.view_markup(SITE, name)) is None:
             continue
@@ -2784,7 +2785,9 @@ def test_the_honesty_page_says_what_this_build_measured():
     assert honesty.tall(PAGES._honesty_stretch(honesty, PAGES.view_markup(SITE, 'worlds'))['whole'])
     assert '測った結果を入れる前の画面' not in views
     assert '画素の高さはブラウザで測っていません' in views
-    assert '全部開いていちばん長いのは' in opened
+    assert '同じ HTML 内を全部開いていちばん長いのは' in opened
+    assert 'HTML 内の隠れた本文（字）' in views
+    assert '別途読み込むファイルや実行時に生成する本文は、この表の集計には含めません。' in views
     # 🧭 one section at a time, as 📗 the handbook: a link for each h2 (the manuscript's own 🧱 too), the first one open
     bar = re.search(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', panel, re.S)[0]
     assert re.findall(r'href="#([^"]+)"', bar) == re.findall(r'<h2 id="([^"]+)"', panel) and len(re.findall(r'<li>', bar)) == 10

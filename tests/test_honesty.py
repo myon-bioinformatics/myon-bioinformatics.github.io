@@ -62,9 +62,16 @@ def test_measure_counts_what_the_files_say_and_nothing_else():
     seen, whole = honesty.stretch(shut), honesty.stretch(shut, whole=True)
     assert (seen['h2'], seen['p'], seen['details'], seen['text'], seen['folded']) == (0, 3, 2, len('出題開見末'), len('中隠れた奥後で窓型節次'))
     assert (whole['h2'], whole['p'], whole['details'], whole['folded']) == (5, 5, 4, 0) and whole['text'] == seen['text'] + seen['folded']
+    # An external fragment contributes to the whole-site weight, not to either text count of this view.
+    deferred = '<p>出</p><details><summary>題</summary><p>隠</p><template data-src="views/kind.html"></template></details>'
+    deferred += '<script>document.write("実行時本文")</script>'
+    assert [honesty.stretch(deferred)[key] for key in ('text', 'folded')] == [2, 1]
+    assert [honesty.stretch(deferred, whole=True)[key] for key in ('text', 'folded')] == [3, 0]
+    piece = {'tools/views/kind.html': '<p>別ファイルの本文</p>'.encode()}
+    assert honesty.measure(files | piece)['bytes'] == report['bytes'] + len(piece['tools/views/kind.html'])
     rooms = '<aside class="ui-sheet"><p>紙</p></aside><section data-room><p>一</p></section><section data-room><p>二</p></section><p>末</p>'
     assert [honesty.stretch(rooms, shut=('ui-sheet',), turns=('data-room',))[key] for key in ('p', 'text', 'folded')] == [2, 2, 2]
-    assert honesty.reflect({**honesty.stretch('<p>a</p>'), 'whole': counted}) == '隠れている分も全部開くと、縦の長さの線に届く'
+    assert honesty.reflect({**honesty.stretch('<p>a</p>'), 'whole': counted}) == '測った HTML 内の折りたたみ等を全部開くと、縦の長さの線に届く'
     assert (framed['iframe'], framed['h1'], framed['h2'], framed['p'], framed['text']) == (1, 1, 1, 1, len('枠中本文'))
     assert honesty.tall(counted) == ['見出し（h2・h3）が 12 以上', '表の行が 40 以上']
     assert '開くまで別ファイルを取る' in honesty.reflect({**counted, 'deferred': True})
@@ -118,6 +125,8 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
               'id': 'long', 'title': '長い|画面', 'deferred': True, 'partial': True}]
     noted = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=views)
     assert '## 🪞 サブページ' in noted and '## 📐 縦の長さ' in noted
+    assert 'HTML 内の隠れた本文（字）' in noted
+    assert '別途読み込むファイルや実行時に生成する本文は、この表の集計には含めません。' in noted
     assert '| 短い画面 |' in noted and '| 長い\\|画面 |' in noted
     fold, = parts(noted, 'accordion')                                    # 🪗 closed: one row a screen; ⚠️ only where ``tall`` says so
     row, = fold['items']
@@ -130,8 +139,8 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert '⚠️ 開いた時に 1 画面（長い順）: 長い\\|画面。' in noted and '全部開く' not in noted
     folded = {**honesty.stretch('<p>短い</p>'), 'id': 'folded', 'title': '畳んだ画面', 'whole': views[1]}
     apart = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[folded])
-    assert '開いた時に線に届く画面は、このビルドではありません。' in apart and '📖 隠れている分も全部開くと 1 画面（長い順）: 畳んだ画面。' in apart
-    assert '全部開いていちばん長いのは 畳んだ画面 です（見出し 1、段落 1、' in apart
+    assert '開いた時に線に届く画面は、このビルドではありません。' in apart and '📖 測った HTML 内の折りたたみ等を全部開くと 1 画面（長い順）: 畳んだ画面。' in apart
+    assert '同じ HTML 内を全部開いていちばん長いのは 畳んだ画面 です（見出し 1、段落 1、' in apart
     assert 'いちばん縦に長い画面は 長い\\|画面 です（見出し 1、段落 1、表の行 0、折りたたみ 0、本文 4,002 字）。' in noted
     wordy = write(report, gains, [], {'all': 1, 'manuscript': 1}, views=[{**views[1], 'title': '題' * 301}])
     assert not parts(wordy, 'list') and not parts(wordy, 'accordion')    # 📋 a row the part cannot hold whole is not cut short
