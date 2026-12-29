@@ -36,6 +36,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -756,18 +757,37 @@ def english_front(page: str) -> str:
     return page.replace('</head>', FRONT_LANGUAGE_JS + '</head>', 1)
 
 
+def _png_size(path: Path) -> tuple[int, int] | None:
+    with path.open('rb') as stream:
+        head = stream.read(24)
+    if len(head) >= 24 and head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR':
+        width, height = struct.unpack('>II', head[16:24])
+        if width > 0 and height > 0:
+            return width, height
+    return None
+
+
 def reduced_motion_posters(page: str, output: Path) -> str:
     """🖼️ #866: a console's moving GIF keeps moving, but a reader who asks for reduced motion gets its still first frame.
 
     CSS cannot stop a GIF, so each shelf thumbnail whose poster ``01.png`` this build published is wrapped in
-    ``<picture>`` with a ``<source media="(prefers-reduced-motion: reduce)">``. Without a poster the GIF stays as it is."""
+    ``<picture>`` with a ``<source media="(prefers-reduced-motion: reduce)">``. When the poster has a valid PNG IHDR,
+    both ``<source>`` and ``<img>`` adopt its actual intrinsic dimensions instead of the generic 144×96 placeholder (#853)."""
     def swap(match: re.Match) -> str:
         tag, src = match.group(0), match.group(1)
         poster = src.removeprefix('./').removesuffix('.gif') + '.png'
-        if not (output / poster).is_file():
+        poster_path = output / poster
+        if not poster_path.is_file():
             return tag
-        return (f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="./{poster}">{tag}</picture>')
-    return re.sub(r'<''img src="(\./media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif)"[^>]*>', swap, page)
+        size = _png_size(poster_path)
+        size_attrs = ''
+        if size is not None:
+            width, height = size
+            size_attrs = f' width="{width}" height="{height}"'
+            tag = re.sub(r'\swidth="\d+"', f' width="{width}"', tag)
+            tag = re.sub(r'\sheight="\d+"', f' height="{height}"', tag)
+        return (f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="./{poster}"{size_attrs}>{tag}</picture>')
+    return re.sub(r'<' r'img src="(\./media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif)"[^>]*>', swap, page)
 
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
