@@ -210,7 +210,7 @@ def unit_panel(ui) -> dict[str, str]:
         + f'</td><td translate="no">{unit(row["dim"]) if row["dim"] else html.escape(words["unknown"], quote=False)}</td>'
         + "".join(f"<td>{row[label]}</td>" for label in labels) + "</tr>" for row in record["units"])
     head = f'<tr><th scope="col">{said["unit"]}</th><th scope="col">{said["dimension"]}</th>' + "".join(
-        f'<th scope="col" translate="no">{html.escape(label, quote=False)}</th>' for label in labels) + "</tr>"
+        f'<th scope="col">{html.escape(name, quote=False)}</th>' for name in words["units_in"].split(" / ")) + "</tr>"
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
             + design["chooser"] + f'<div class="ui-studio-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'

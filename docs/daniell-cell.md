@@ -1,13 +1,13 @@
-# 🔋 ダニエル電池の素焼き板（SSIS・FFSS・Markdown＋TOON）
+# 🔋 ダニエル電池の素焼き板
 
-2 つの電解液（ZnSO₄ 水溶液・CuSO₄ 水溶液）を仕切る **素焼き板** の役割を、SSIS（解析基準）・FFSS（整数イオン保存）と対応づけて整理したノートです。
+2 つの電解液（ZnSO₄ 水溶液・CuSO₄ 水溶液）を仕切る **素焼き板** の役割を、式による解析と、イオンを整数で数える計算とを対応づけて整理したノートです。
 
 ## 3 つの仕切り状態の比較
 
 ```toon
 blocks[1]:
   - type: gallery
-    label: 仕切りごとの外部導線への電流とイオン移動（SSIS / FFSS）
+    label: 仕切りごとの外部導線への電流とイオン移動
     items[3]{art,title,note}:
       ❌,仕切りなし,Cu²⁺ が Zn 板に直接触れて電子を奪うため、外部に電流を取り出せない。
       ⚠️,イオンを通さない壁,混合は防ぐが、左が正・右が負に帯電してすぐ電流が止まる。
@@ -47,9 +47,9 @@ graph:
   title: ダニエル電池の電子・イオン経路
 ```
 
-## E34 の計算履歴（3 条件 × 20 観測点）
+## 計算の履歴（3 条件 × 20 観測点）
 
-FFSS の既定条件（Zn 金属 100、Cu 金属 20、Zn イオン 40、Cu イオン 40 パケット）による離散モデルの計算結果。元の FFSS E34 は [#114 統合版](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/tree/36ff84cdccf934c2b9f26d425bbac4d8ce038a06)、系列の変換は [DRAgoWing #180](https://github.com/myon-bioinformatics/DRAgoWing/pull/180) の `ffss_series_markdown()` の形式（📜 [#308](https://github.com/myon-bioinformatics/DRAgoWing/pull/308) の `--to toon` で TOON）。CI では実際の CLI の JSONL から全系列を再生成して原稿と照合する。
+既定条件（Zn 金属 100、Cu 金属 20、Zn イオン 40、Cu イオン 40 パケット）で、ステップごとに区切って計算した結果。[元の計算](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/tree/36ff84cdccf934c2b9f26d425bbac4d8ce038a06)の出力を、[図の系列に変換](https://github.com/myon-bioinformatics/DRAgoWing/pull/180)した（[変換後の書式](https://github.com/myon-bioinformatics/DRAgoWing/pull/308)）。図の値は、計算をやり直した結果と自動で照合している。図の題名の E34 はこの計算の番号、none・impermeable・porous は仕切りなし・不透過・多孔質を表す。
 
 横軸 `step` は 1～20 の無次元ステップ（0 は観測点ではない）。`external_electrons` は累積外部電子パケット数、`anode_charge` は素電荷パケットを単位とする符号付き電荷。物理時間（秒）、電流（A）、電荷（C）を表すものではない。各図の縦軸範囲は独立しているため、条件間の量は目盛りと表で比較する。
 
@@ -133,7 +133,7 @@ args:
 
 全60観測点で Zn 140、Cu 60、硫酸イオン 80 パケットが保存される。不透過壁では第1ステップの2パケットで外部電子の移動が止まり、多孔質では第20ステップまで各4パケット移動する。仕切りなしでも局所反応は生じるため、外部電子数が0であることは反応がないことを意味しない。
 
-再生成（両リポジトリの既存 CLI、`records.jsonl` は一時出力）：
+同じ計算と図の系列を作り直すコマンド（`records.jsonl` は一時出力）：
 
 ```sh
 python -S FluidFullSpeedSimulation/ffss.py run E34 --jsonl records.jsonl
@@ -141,17 +141,16 @@ python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y exte
 python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y anode_charge --markdown --to toon
 ```
 
-## ネルンストの式（SSIS `daniell_cell_reference`）
+## ネルンストの式
 
 ```toon
 E = E^"∘" - (R T)/(2 F) ln "[Zn²⁺]"/"[Cu²⁺]"
 ```
 
-| 区分 | 担当リポジトリ | 役割 |
-| --- | --- | --- |
-| 解析基準 | `SciSeqInfSuites` | Nernst 起電力・Faraday 物質量・仕切り状態の判定 |
-| 整数保存 | `FluidFullSpeedSimulation` | 2 槽間の Zn / Cu / SO₄²⁻ 整数パケット保存 |
-| 図・文書 | `DRAgoWing` / `markdown` | 関係図とMarkdown＋TOON 表現 |
+| 区分 | 計算する内容 |
+| --- | --- |
+| 式による解析 | Nernst 起電力・Faraday 物質量・仕切り状態の判定 |
+| 整数での保存計算 | 2 槽間の Zn / Cu / SO₄²⁻ 整数パケット保存 |
 
 ```toon
 blocks[1]:

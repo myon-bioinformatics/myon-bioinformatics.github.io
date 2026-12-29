@@ -98,7 +98,7 @@ floor:
       item:
         emoji: 📝
         label: 観察メモ
-        body: 気づいたことをそのまま記録するメモ（BlueProbe / DRAgoWing の基本姿勢）。
+        body: 気づいたことをそのまま記録するメモ。
         kind: drop
         xp: 15
       link:
@@ -133,7 +133,7 @@ floor:
         choices[3]: 追加インストールなしで動く環境が多く、再現しやすい,必ずC言語より100倍速く動く,インターネット接続が常に必須になる
         answer: 0
         hint: 依存パッケージが少ないほど、別のPCやCIでも同じように動かしやすくなります。
-        explain: 標準ライブラリ中心なら依存の衝突や取得失敗が減り、CIや閉域環境でも確実に再現できます（PySaiyanWeBoo / xprobe / yourself / cli_args）。
+        explain: 標準ライブラリ中心なら依存の衝突や取得失敗が減り、CIや閉域環境でも確実に再現できます。
         xp: 25
       item:
         emoji: 🧭
@@ -180,7 +180,7 @@ floor:
       body: 季節の花が咲いています。サツマイモの仲間（ヒルガオ科）や植物の分類を観察できます。
       talk:
         speaker: 🌼 花だん
-        lines[2]: 花びらの数や葉の形を見比べてみよう！,共通点（属）とちがい（種差）で分けると、分類とオントロジー（TaxOntOy）がよくわかるよ。
+        lines[2]: 花びらの数や葉の形を見比べてみよう！,共通点（属）とちがい（種差）で分けると、分類とオントロジーがよくわかるよ。
     - id: yard-stopwatch
       label: ストップウォッチ
       category: drop
@@ -191,7 +191,7 @@ floor:
       item:
         emoji: ⏱️
         label: ストップウォッチ
-        body: 時間や試行回数を記録する計測器（SakAnalytics / QueRyu）。
+        body: 時間や試行回数を記録する計測器。
         kind: drop
         xp: 15
     - id: yard-chest
@@ -200,7 +200,7 @@ floor:
       mark: 🎁
       x: 512
       y: 320
-      body: 校庭のベンチわきにある宝箱。野球データ分析フレームワーク Aoi からの出題です！
+      body: 校庭のベンチわきにある宝箱。データ分析の考え方からの出題です！
       talk:
         speaker: 🎁 データ観察の宝箱
         lines[1]: 仮説をたしかめる科学的な考え方についてのクイズだよ！
@@ -209,13 +209,13 @@ floor:
         question: データ分析で『ある仮説が本当に正しいか』を確かめるのに特に大切なのはどれ？
         choices[3]: 当てはまらない反例や境界条件がないかも検証する,都合の良い1試合だけを選んで結論にする,元データの記録を残さずに上書きする
         answer: 0
-        hint: PythDRagoras のテーマは『命題・先例・反論』です。
-        explain: 良い問いを見つけるには、都合の良い例だけでなく反例や感度分析で仮説の限界を確かめることが大切です（Aoi / PythDRagoras / SakAnalytics）。
+        hint: 『命題・先例・反論』の3つを順に思い浮かべてみよう！
+        explain: 良い問いを見つけるには、都合の良い例だけでなく反例や感度分析で仮説の限界を確かめることが大切です。
         xp: 25
       item:
         emoji: ⚾
         label: 観測スコアブック
-        body: 事実と仮説を分けて記録するスコアブック（Aoi プロジェクト）。
+        body: 事実と仮説を分けて記録するスコアブック。
         kind: chest
         xp: 20
       link:
@@ -310,7 +310,7 @@ floor:
       item:
         emoji: 🧬
         label: DNA塩基カード
-        body: 塩基対 A-T / G-C と可変スペーサー探索のメモ（SciSeqInfSuites）。
+        body: 塩基対 A-T / G-C と可変スペーサー探索のメモ。
         kind: drop
         xp: 15
       link:
@@ -332,7 +332,7 @@ floor:
         choices[3]: T（チミン）,G（グアニン）,C（シトシン）
         answer: 0
         hint: DNAの4塩基は A-T と G-C の2組でペアを作ります。
-        explain: DNAでは A と T、G と C が相補的に結合します。SciSeqInfSuites では前後が固定で間（スペーサー）の長さが変わるDNA/タンパク質パターンを標準ライブラリのみで検索できます。
+        explain: DNAでは A と T、G と C が相補的に結合します。前後が固定で間（スペーサー）の長さが変わるDNA/タンパク質パターンも、標準ライブラリのみで検索できます。
         xp: 30
       item:
         emoji: 🔬
@@ -355,18 +355,18 @@ floor:
         lines[1]: 鍵がかかっている！教室の左前に落ちている『🔑 理科室の鍵』を持ってこよう。
         if_item: classroom-key
         has_lines[1]: 『🔑 理科室の鍵』がカチッと合った！流体クイズに答えて宝箱をあけよう！
-        after_quiz[1]: 流体実験の宝箱は開放済み！流れと遅れ・収支は FluidFullSpeedSimulation で確かめられるよ。
+        after_quiz[1]: 流体実験の宝箱は開放済み！流れと遅れ・収支は流体シミュレーションで確かめられるよ。
       quiz:
         question: ピタゴラスの杯（欲張りカップ）で、液体を一定以上注ぐと全部流れ出てしまう仕組みは？
         choices[3]: 内部のサイフォン管が満たされ、水位差で一気に吸い出される,コップの底が温度で溶ける,液体が重力に逆らって蒸発する
         answer: 0
         hint: ストローで低い位置へ水を流し続ける『サイフォン効果』を思い出してみよう！
-        explain: 一定水位を超えると内部のサイフォン管が満水になり、低い出口へ一気に流出します。FluidFullSpeedSimulation × DRAgoWing で動きと内訳図を見られます！
+        explain: 一定水位を超えると内部のサイフォン管が満水になり、低い出口へ一気に流出します。流体シミュレーションなら動きと内訳図を見られます！
         xp: 35
       item:
         emoji: 🌊
         label: 流体チャート
-        body: 流れと遅れ・収支を可視化する実験記録（FFSS × DRAgoWing）。
+        body: 流れと遅れ・収支を可視化する実験記録。
         kind: chest
         need: classroom-key
         xp: 25
@@ -428,7 +428,7 @@ floor:
       item:
         emoji: 🔖
         label: オントロジーのしおり
-        body: 概念を『属（共通点）＋種差（決め手）』で定義するしおり（OnTautoLogy）。
+        body: 概念を『属（共通点）＋種差（決め手）』で定義するしおり。
         kind: drop
         xp: 15
       link:
@@ -450,12 +450,12 @@ floor:
         choices[3]: 循環が検出され、依存順には並べられない（エラーになる）,必ずアルファベット順に並ぶ,循環している用語だけが自動で2倍に増える
         answer: 0
         hint: Python 標準ライブラリの graphlib.TopologicalSorter は循環（CycleError）を検出します。
-        explain: 循環定義があると『どちらを先に定義すべきか』が決まらないため、トポロジカルソートは CycleError で循環を検出します（OnTautoLogy / TopOntoLogy / TaxOntOy）。
+        explain: 循環定義があると『どちらを先に定義すべきか』が決まらないため、トポロジカルソートは CycleError で循環を検出します。
         xp: 30
       item:
         emoji: 🕸️
         label: 知識グラフの地図
-        body: 概念どうしの依存と循環を見通す知識グラフ図（OnTautoLogy）。
+        body: 概念どうしの依存と循環を見通す知識グラフ図。
         kind: chest
         xp: 20
       link:
@@ -477,12 +477,12 @@ floor:
         choices[3]: 2バイト目がバックスラッシュ（0x5C）と同じ値で、エスケープ文字と誤認されるため,文字数が3バイト固定で長すぎるため,英数字とまったく同じ1バイト文字だから
         answer: 0
         hint: "文字列の中の \\\" や改行エスケープを思い出してみよう！"
-        explain: "Shift_JISの一部漢字は2バイト目が 0x5C（\\）と一致し、ASCII前提のパーサがエスケープと誤解釈します。UTF-8では多バイト文字にASCIIバイトが現れないため安全です（AttentionToJapaneseBeginners）。"
+        explain: "Shift_JISの一部漢字は2バイト目が 0x5C（\\）と一致し、ASCII前提のパーサがエスケープと誤解釈します。UTF-8では多バイト文字にASCIIバイトが現れないため安全です。"
         xp: 30
       item:
         emoji: 📜
         label: UTF-8の巻物
-        body: 文字コード事故を防ぐ知恵の巻物（AttentionToJapaneseBeginners）。
+        body: 文字コード事故を防ぐ知恵の巻物。
         kind: chest
         xp: 20
       link:
@@ -553,7 +553,7 @@ floor:
       item:
         emoji: 🧷
         label: ワンライナー辞典
-        body: 閉域環境でも使えるコマンド辞典（OneLaunchNumerousModules / cli_args）。
+        body: 閉域環境でも使えるコマンド辞典。
         kind: drop
         xp: 15
       link:
@@ -574,13 +574,13 @@ floor:
         question: 既知の脆弱性に付けられる世界共通の識別番号と、深刻度スコアの仕組みはどれ？
         choices[3]: CVE と CVSS（NVD API などで公開）,HTML と CSS,FPS と DPI
         answer: 0
-        hint: nvd_nist_known_vulns は NVD の CVE API 2.0 から脆弱性とスコアを取得します。
-        explain: CVE は個別の脆弱性ID、CVSS はその深刻度（0.0〜10.0）を表す共通指標です。nvd_nist_known_vulns は標準ライブラリだけで NVD API 2.0 から決定的に JSONL 出力します。
+        hint: NVD の CVE API 2.0 からは、脆弱性とそのスコアを取得できます。
+        explain: CVE は個別の脆弱性ID、CVSS はその深刻度（0.0〜10.0）を表す共通指標です。標準ライブラリだけでも、NVD API 2.0 から取得して決定的に JSONL 出力できます。
         xp: 30
       item:
         emoji: 🛡️
         label: セキュリティ盾
-        body: 脆弱性トリアージと境界テストの盾（nvd_nist_known_vulns / xprobe）。
+        body: 脆弱性トリアージと境界テストの盾。
         kind: chest
         xp: 20
       link:
@@ -603,8 +603,8 @@ floor:
         question: LLMが外部ツールを呼ぶ MCP やブラウザ実行で、安全・確実に運用する基本はどれ？
         choices[3]: 入力と権限を明示的に検証・制限し、結果をテストで記録する,どんな引数でも確認せずそのままシェルに渡す,失敗したログはすべて見ずに消す
         answer: 0
-        hint: MAKIMONO や PySaiyanWeBoo の設計（検証・エスケープ・CI証拠）を思い出してみよう！
-        explain: 道具の入力スキーマや許可範囲を検証し、失敗や境界もテスト証拠として残すことで、LLM連携も静的ツールも安全に運用できます（MAKIMONO / BrowserTestKit / PySaiyanWeBoo）。
+        hint: 検証・エスケープ・CI証拠という設計の3点を思い出してみよう！
+        explain: 道具の入力スキーマや許可範囲を検証し、失敗や境界もテスト証拠として残すことで、LLM連携も静的ツールも安全に運用できます。
         xp: 40
       item:
         emoji: 🎓

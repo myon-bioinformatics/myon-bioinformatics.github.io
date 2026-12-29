@@ -1534,7 +1534,7 @@ def ask_unit_reference(text: str) -> str:
     # Only actual SI dimensions and the calculator's exact display are used here.
     _STATE.update(route=None, calls=[], toon_sources=[], toon_excerpt='')
     return md.markdown_to_html(f"📐 SI基本単位で表すと **1 {record['unit']} {si['text']} {si['unit']}** です。\n\n"
-                               "✅ 単位付き算出工房と同じ [Aoi の単位計算器](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc.py) による結果（生成モデル未使用）。")
+                               "✅ 単位付き算出工房と同じ [計算のプログラム](https://github.com/myon-bioinformatics/Aoi/blob/main/research/unitcalc.py) による結果（生成モデル未使用）。")
 
 
 def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> str:

@@ -4,7 +4,7 @@
 
 ## ベルヌーイの関係
 
-同じ高さでは位置による項が相殺され、静圧と動圧の和（圧力の次元）が等しい。[SSIS の正規計算](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/bernoulli_potential_flow_reference.py) の `bernoulli_head` と `pressure_from_bernoulli` を用いる。[Aoi B1](https://github.com/myon-bioinformatics/Aoi/tree/main/research/bernoulli-streamline) は流線上での頭圧の残差を検算する。[OpenStax University Physics 14.6](https://openstax.org/books/university-physics-volume-1/pages/14-6-bernoullis-equation) も参照。
+同じ高さでは位置による項が相殺され、静圧と動圧の和（圧力の次元）が等しい。計算には[頭圧と静圧のプログラム](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fde98b807a48ef83fb860b000ff6e2ba8ec286e5/ssislib/bernoulli_potential_flow_reference.py)を用いる。[別の計算](https://github.com/myon-bioinformatics/Aoi/tree/main/research/bernoulli-streamline)では流線上での頭圧の残差を確かめている。[OpenStax University Physics 14.6](https://openstax.org/books/university-physics-volume-1/pages/14-6-bernoullis-equation) も参照。
 
 ```toon
 checked-equation:
@@ -25,7 +25,7 @@ checked-equation:
 ```
 
 
-同じ高さの条件では、速度が増加した分の動圧が静圧の低下に対応する。速度が同じなら静圧差はない。単位付き計算工房で速度二乗の差に密度を掛けて半分にした圧力差を検算できる。この巻物は理想的な保存関係を示し、実流体の粘性・乱流・損失・抗力を予測するものではない。
+同じ高さの条件では、速度が増加した分の動圧が静圧の低下に対応する。速度が同じなら静圧差はない。単位付き計算工房で速度二乗の差に密度を掛けて半分にした圧力差を検算できる。このノートは理想的な保存関係を示し、実流体の粘性・乱流・損失・抗力を予測するものではない。
 
 ```toon
 blocks[1]:

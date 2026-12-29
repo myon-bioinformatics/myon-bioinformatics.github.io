@@ -1,6 +1,6 @@
 # 🚧 ボトルネック通過と滞留の保存則
 
-流入速度がボトルネック通過上限を超えると、超過分がバッファ（手前の車列や在庫）に滞留し、総台数・総量は廃棄されずに保存されます（FFSS [fluidlib/domain_queues.py](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/121)）。
+流入速度がボトルネック通過上限を超えると、超過分がバッファ（手前の車列や在庫）に滞留し、総台数・総量は廃棄されずに保存されます（[元の計算](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/121)）。
 
 ## 流入・バッファ・流出のフロー
 
@@ -14,7 +14,7 @@ blocks[1]:
       🏁,流出と台数保存,通過率 67% でも廃棄は発生せず、総車両数 = 通過 + 滞留 が常に成立。
 ```
 
-## ボトルネック手前の滞留推移（DRAgoWing）
+## ボトルネック手前の滞留推移
 
 ```toon
 series:

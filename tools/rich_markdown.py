@@ -2137,7 +2137,7 @@ def pdf_geometry_case(data):
     else:
         note += " 文字なし。"
     if data["id"] == "geometry":
-        note += " [Aoiの第1頁検証記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)。"
+        note += " [1頁目を確かめた記録](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)。"
     if omissions:
         note += " " + "、".join(omissions) + "。"
     return {
@@ -2600,21 +2600,6 @@ def panel(ui):
     fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
     library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
         lambda page: render_fragment(page, build_time=build_time, drawn=drawn)) if fields else "")
-    providers = md.markdown_to_html(
-        '<details markdown="1">\n<summary>使っている部品</summary>\n\n'
-        + md.bullet_list(
-            md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + responsibility
-            for name, responsibility in (
-                ("markdown", "本文・表・見出し"),
-                ("ascii_artist", "文字で組む図"),
-                ("DRAgoWing", "グラフ・関係図"),
-                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）"),) if build_time else ()),
-                ("Ironmate", "Word・PowerPoint・Excel の保存と Word の読み込み"),
-                ("PySaiyanWeBoo", "画面の部品と操作"),
-            )
-        ) + '\n</details>\n',
-        raw_html=True,
-    )
     saves = SAVES
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
@@ -2713,7 +2698,7 @@ def panel(ui):
         f'<main class="ui-page" id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
             "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + library_form, "workspace": workspace, "inspector": inspector,
-            "conversion": conversion, "equation": equation_exchange, "providers": providers,
+            "conversion": conversion, "equation": equation_exchange,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
@@ -3513,6 +3498,10 @@ def estimate_transition_scroll_projections():
         key = title.removeprefix("# ")
         if key in projected:
             raise ValueError("duplicate estimate-transition projection")
+        # 🏷️ the pinned record's own words for its reader: the page says what is drawn, not who checked it
+        for theirs, ours in (("## 検算済みの観測図と対応する値", "## 図と対応する値"),
+                             ("SSISによる各温度・速度定数、FFSSによる反応量", "各温度・速度定数と反応量")):
+            fragment = fragment.replace(theirs, ours)
         projected[key] = fragment.strip() + "\n"
     if set(projected) != {"thin-lens-imaging", "bernoulli-streamline", "arrhenius-ramp"}:
         raise ValueError("estimate-transition projection has unknown or missing cases")
@@ -3552,7 +3541,7 @@ def estimate_transition_html(source, ui):
     figures = re.compile(r'(?:<figure class="dragowing-figure">.*?</figure>\s*)+', re.S)
     tables = re.compile(r'<table\b[^>]*>.*?</table>', re.S)
     fragment, chart_regions = figures.subn(
-        lambda match: psw_parts.scroll_html(match[0], label="検算済みの観測図（横送り）", kind="row"), fragment)
+        lambda match: psw_parts.scroll_html(match[0], label="図（横送り）", kind="row"), fragment)
     fragment, table_regions = tables.subn(
         lambda match: psw_parts.scroll_html(match[0], label="観測条件・数値・単位（横送り）", kind="table"), fragment)
     if chart_regions != 1 or table_regions != 1:
@@ -3615,7 +3604,7 @@ def around_app(ui, page, source, tool):
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
                                              + studio_css(fragment) + (ESTIMATE_TRANSITION_CSS if picker else '')},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
-    for part in helps:
+    for part in (*helps, made_of(tool)):
         page = psw_page.add_part(page, part, at="bottom")
     return page
 
@@ -3637,6 +3626,20 @@ def manuscript_panel(ui, source):
     page = psw_page.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="ui-page manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
-    for part in helps:
+    for part in (*helps, made_of(page_key(source))):
         page = psw_page.add_part(page, part, at="bottom")
     return page
+
+
+def made_of(tool):
+    """📦 The closed list at the end of every tool's page: the repositories in its ``from``, each with what it does here
+    (``made_of``, beside ``tools`` in docs/site.md). The page's own words name none of them."""
+    import markdown as md
+
+    front, tools = _site_written()
+    roles = {row["name"]: row["role"] for row in _toon_tables(front)["made_of"]}
+    names = next(row["from"] for row in tools if row["id"] == tool).split()
+    return {"html": '<section class="tool-manuscript" data-made-of>' + md.markdown_to_html(
+        '<details markdown="1">\n<summary>📦 使っている部品</summary>\n\n'
+        + md.bullet_list(md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + roles[name] for name in names)
+        + "\n</details>\n", raw_html=True) + "</section>"}

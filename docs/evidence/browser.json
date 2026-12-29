@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 714960,
-  "sha256": "d7075e9b127eb32ca8e9c02f6f77354373d93dd4d376ec790a360b500674b253",
+  "bytes": 716337,
+  "sha256": "ea8a55719e58ba01a9693727252ad6347ad924e2679c87d34a554f0ab94276e6",
   "frames": 35,
   "canvas": "720x512",
   "browser": "chromium 161.0.8219.4",
@@ -10,7 +10,7 @@
     "source": "playwright",
     "path": null
   },
-  "recorded": "2026-12-28",
+  "recorded": "2026-12-29",
   "commit": null,
   "stills": {
     "dir": null,
@@ -19,21 +19,21 @@
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
     "web_ui": "875d0e28dab6d724cef7c3c1f479959edfa5f6f5",
-    "bytes": 714960,
+    "bytes": 716337,
     "frames": 35,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
     "stored": 35,
     "merged": 0,
-    "buckets": 27735,
+    "buckets": 27850,
     "overBudget": false,
-    "encodeMs": 947,
+    "encodeMs": 708,
     "images": 35,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 28.8
+    "capture_s": 26.1
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 35,
-    "png_bytes": 3307803,
+    "png_bytes": 3299666,
     "identical": 0,
     "patches": 0,
     "calls": 8,
-    "sent_bytes": 4410452,
-    "gif_bytes": 714960
+    "sent_bytes": 4399608,
+    "gif_bytes": 716337
   },
   "mapped": [],
   "summary": {

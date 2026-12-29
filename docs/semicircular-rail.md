@@ -1,6 +1,6 @@
 # 🎢 半円レールの水平投射・飛距離比（京大2022 物理 Q1）
 
-下端（高さ R）での速さを v₀ とし、その場で水平に出る場合と、半円レールに沿って上端（高さ 3R）まで上がってから水平に出る場合を比較します。上端まで接触を保つ条件は v₀² ≥ 5gR です。条件を満たすとき、飛距離の比は v₀ が大きくなるほど √3 に近づきます（[SSISの解析解](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/17c7917f4d66682d8f69b64b40a053c98cb90200/ssislib/semicircular_rail.py)）。
+下端（高さ R）での速さを v₀ とし、その場で水平に出る場合と、半円レールに沿って上端（高さ 3R）まで上がってから水平に出る場合を比較します。上端まで接触を保つ条件は v₀² ≥ 5gR です。条件を満たすとき、飛距離の比は v₀ が大きくなるほど √3 に近づきます（[解析解の計算](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/17c7917f4d66682d8f69b64b40a053c98cb90200/ssislib/semicircular_rail.py)）。
 
 ## 下端 vs 上端の比較
 
@@ -8,7 +8,7 @@
 2. **上端から水平投射** — $2R$ 上昇で位置エネルギー $2 m g R$ を失い $v_T = \sqrt{v_0^2 - 4 g R}$、落下時間 $t_T = \sqrt{6R/g} = \sqrt{3} t_B$。
 3. **高速極限（v₀ → ∞）** — 上昇による減速割合が 0 に近づき $v_T / v_0 \to 1$、よって飛距離比 $x_T / x_B \to \sqrt{3}$。
 
-## 初速と飛距離比（DRAgoWing）
+## 初速と飛距離比
 
 ```toon
 series:

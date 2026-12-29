@@ -1,6 +1,6 @@
 # 🎢 移動台と振り子（極座標・$\arctan$・楕円積分・$\tanh$・2018年東大物理第1問）
 
-加速度 $a$ で水平運動する台上の振り子を、極座標 $\theta$ のオイラー＝ラグランジュ方程式と三角関数の合成（$\arctan$）・楕円積分 $K(k)$・双曲線関数 $\tanh$ で機械的に整理し、SSIS（`moving_pendulum_reference`）・DRAgoWing・Markdown＋TOON でまとめたノートです。
+加速度 $a$ で水平運動する台上の振り子を、極座標 $\theta$ のオイラー＝ラグランジュ方程式と三角関数の合成（$\arctan$）・楕円積分 $K(k)$・双曲線関数 $\tanh$ で機械的に整理したノートです。
 
 ## 座標変換と解法の分岐（条件より数学で機械化）
 
@@ -11,7 +11,7 @@
 3. **大振幅の厳密周期（第1種楕円積分 $K(k)$）** — 振幅 $\theta_{\text{max}}$ に対し $k = \sin(\theta_{\text{max}} / 2)$ とおくと $T = 4\sqrt{l / g_{\text{eff}}} K(k)$。AGM で機械的に収束する。
 4. **臨界軌道（セパラトリクス：tanh / sech）** — 頂点 $\theta = \alpha + \pi$ に達する臨界解は $\theta(t) = \alpha + 2\arcsin(\tanh(\omega_{\text{eff}} t))$ で厳密に閉じる。
 
-## 状態遷移の整理（DRAgoWing）
+## 状態遷移の整理
 
 ```toon
 graph:
@@ -43,7 +43,7 @@ graph:
   title: 極座標から各領域の解析解への機械的分岐
 ```
 
-## 運動方程式・駆動力・解析式（SSIS `moving_pendulum_reference`）
+## 運動方程式・駆動力・解析式
 
 ```toon
 math:

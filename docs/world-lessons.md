@@ -41,7 +41,7 @@ lessons:
       correct: 0
       explanation: "MAKIMONO はクロスランタイムの機能統合を扱います。必要な道具（ツール）をその場で呼び出して使えるようにするのがコンセプトです。"
     - repo: "FluidFullSpeedSimulation"
-      prompt: "ポートフォリオの『推定・推移工房』（FluidFullSpeedSimulation / DRAgoWing）が、どの題材でも1組で見せるものは？"
+      prompt: "ポートフォリオの『推定・推移工房』が、どの題材でも1組で見せるものは？"
       choices[3]: "図（推移）と計算（式・途中の値・結果）","株式チャートのローソク足","星座の年周視差"
       correct: 0
       explanation: "条件を動かすと、図と式の途中の値・結果が一緒に変わります。薬・熱・化学反応・生態系から資格試験の計算まで同じ組み方です。"

@@ -1334,9 +1334,9 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
                        if isinstance(node, ast.Constant) and isinstance(node.value, str)}
     for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
         fields |= {kind, *required, *optional}
-    assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ ascii_artist の図"])
+    assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ 文字の図"])
     # A global union would miss a field documented under the wrong part.
-    mock_table = tables["✏️ ascii_artist の図"].split("`ui-mock` の `parts` は", 1)[1].split("`grid` は", 1)[0]
+    mock_table = tables["✏️ 文字の図"].split("`ui-mock` の `parts` は", 1)[1].split("`grid` は", 1)[0]
     mock_rows = {}
     for line in mock_table.splitlines():
         if not line.startswith("| `") or line.startswith("| `kind` |"):
@@ -1364,7 +1364,7 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
         assert not {name for name in psw_page._PAGE_BLOCK_FIELDS[kind] if name[0] != "_"} - {"type"} - block_rows[kind], kind
     assert {"clear", "strong", "shadow"} == psw_page._BLOCK_LOOKS <= ticked(block_table)
 
-    rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
+    rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 グラフの部品"], re.M)}
     assert set(rows) == set(dragowing.FIGURE_KINDS)
     for kind, build in dragowing.FIGURE_KINDS.items():
         takes = inspect.signature(build).parameters
