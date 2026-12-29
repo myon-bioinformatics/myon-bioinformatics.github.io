@@ -17,6 +17,7 @@ def test_pdf_studio_fields_hide_variable_names_and_urns():
     assert "urn:portfolio:document-field:applicantName" in pdf
     assert 'data-ontology="urn:portfolio:document-field:applicantName"' in pdf
     assert "氏名・読み" in pdf
+    assert 'placeholder="氏名・読み"' in pdf and 'value=""' in pdf
     assert "概念ID" not in pdf + RICH["document_field_form"](fields, scope="pdf-studio", state="open")
     library = RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
     assert "<small>applicantName · urn:portfolio:document-field:applicantName</small>" in library

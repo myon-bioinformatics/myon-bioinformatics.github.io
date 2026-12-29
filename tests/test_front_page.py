@@ -2476,11 +2476,20 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     def reset(row):
         choice.select_option(row["id"])
         editor.locator("[data-pdf-text-reset]").click()
-        expect(value).to_have_value(row["text"])
+        expect(value).to_have_value("")
+        expect(value).to_have_attribute("placeholder",row["text"])
         expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(row["text"])
     from copy import deepcopy
     changed = deepcopy(original)
     changed["fields"][0]["value"] = "PDF-VALUE-NAME"
+    choice.select_option(first["id"])
+    expect(value).to_have_value("")
+    expect(value).to_have_attribute("placeholder",first["text"])
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text(first["text"])
+    edit(first, "TEMP")
+    edit(first, "")
+    expect(value).to_have_attribute("placeholder","（空文字に修正済み）")
+    reset(first)
     edit(first, "<b>修正</b>")
     edit(second, "EDIT-B")
     value.press("Tab")  # commit the label's native change event
