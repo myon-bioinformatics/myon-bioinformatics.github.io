@@ -36,6 +36,15 @@ def open_document(page, path):
     choose_library(page, "rich-markdown-case", path.partition('#')[2] or Path(path).stem)
 
 
+def motion_fold(page, inside):
+    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
+    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
+    if fold.get_attribute("open") is None:
+        fold.locator("> summary").click()
+    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
+    expect(fold).to_have_attribute("open", "")
+
+
 def open_song(page, texts, name="notes.toon", said=None):
     """🎼 A track of the 🎵 composer has no text to type into: its notes come from the keypad, or from a song that is opened.
     This opens one as an older TOON original, each track's notes as the text songs used to keep (degrees, note names, chord
@@ -1141,7 +1150,11 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
             assert abs(boxes[0]['y'] - boxes[1]['y']) < 2
             assert boxes[1]['x'] >= boxes[0]['x'] + boxes[0]['width'] - 1
         else:
-            assert all(abs(box['x'] - boxes[0]['x']) < 2 for box in boxes)
+            # ↔️ on a phone the tracks stand side by side and scroll sideways, the next one's edge in sight
+            assert all(abs(box['y'] - boxes[0]['y']) < 2 for box in boxes), boxes
+            assert boxes[0]['x'] + boxes[0]['width'] < boxes[1]['x'] < width, boxes
+            assert track_grid.evaluate("el => el.scrollWidth > el.clientWidth")
+            assert all(track_grid.locator('[data-track-voice]').nth(i).evaluate("el => el.getBoundingClientRect().width >= 96") for i in range(4))
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
 
         editor.locator("#song-lyrics-fold > summary").click()   # 🗂️ 📝 歌詞メモ is a fold
@@ -1216,6 +1229,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         assert chips(tracks.first) == ["VI♪", "I₅♪", "III₅♪"]
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
+        page.locator("[data-listen-preview] details > summary").last.click()   # 🗂️ one source at a time, side by side as buttons
         last_clip = page.locator("[data-clip] [data-play]").last
         expect(editor.locator("#song-keys-fold")).to_have_js_property("open", False)   # 🗂️ 🎹 the keypad is folded until notes are entered
         editor.locator("#song-key-stamp").check()                                       # ✍️ 入力 opens it
@@ -3871,6 +3885,7 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("水位を比較する|1200")
         assert not modules
         diagram = {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "FFSS"},
@@ -4170,6 +4185,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
+        motion_fold(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
         slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
@@ -4180,7 +4196,9 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(font).to_have_attribute("placeholder", "Yu Gothic")
         expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Yu Gothic"))
         slot.select_option("speech")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
+        motion_fold(page, "[data-video-appearance-host]")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
         size.fill("42")
@@ -4210,6 +4228,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
         expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
+        motion_fold(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(color).to_have_value("#ab1234")
         expect(font).to_have_value("Yu Mincho")
@@ -4255,6 +4274,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
         original_voice = page.locator("#video-speech-options select")
@@ -4262,13 +4282,11 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         original_voice.select_option("fixture-ja")
         original_voice.select_option("fixture-en")
         expect(speech).to_have_value("既定の字幕|2000")
-        page.locator("details:has(#video-add-display) > summary").click()
-        page.locator("#video-add-display").click()
-        page.locator("#video-add-display").click()
-        page.locator("#video-add-speech").click()
-        page.locator("#video-add-speech").click()
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
+            motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
+            page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
+            expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
         page.locator("[data-video-track='narration-3'] select").select_option("fixture-ja")
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
@@ -4294,8 +4312,10 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
+        motion_fold(page, "#video-extra-display")
         page.locator("[data-video-track='display-1'] button").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
+        expect(page.locator("#video-add-display")).to_be_focused()
         page.locator("#video-add-display").click()
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
 
@@ -4303,7 +4323,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
 @pytest.mark.parametrize("width", [320, 1280])
 def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, request, width):
     """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
-    view, and 🖼 → 🎞 the GIF maker under the preview (side by side with the tracks on a wide screen)."""
+    view, and the folds (🎞 the GIF maker among them) in one place beside the preview."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
@@ -4311,6 +4331,7 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         page.wait_for_function("uiViews.current === 'motion'")
         expect(page.locator("#video-export-note")).to_be_visible()
         expect(page.locator("#video-export-note")).to_contain_text("WebM")
+        motion_fold(page, "[data-video-appearance-host]")
         row = page.locator("#video-lab .ui-studio-track-appearance").first
         expect(row).to_be_visible()
         slot = row.locator("select").first
@@ -4331,9 +4352,18 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
                 page.locator("#video-stage > canvas").get_attribute("hidden") is not None:   # ⬜ no frame yet: no black strip
             assert page.locator("#video-stage").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(17, 17, 17)"
         maker, speech = page.locator("#gif-make"), page.locator("#video-speech")
-        assert page.locator("[data-video-preview] #gif-make").count() == 1
-        if width >= 800:
-            assert maker.bounding_box()["x"] + maker.bounding_box()["width"] <= speech.bounding_box()["x"]
+        stage = page.locator("#video-stage").bounding_box()
+        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each fold opens in the same place, beside (or under) the preview
+            motion_fold(page, inside)
+            box = control.bounding_box()
+            if width >= 800:
+                assert stage["x"] + stage["width"] <= box["x"], box
+            else:
+                assert stage["y"] + stage["height"] <= box["y"], box
+        motion_fold(page, "#gif-make")
+        assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
+          && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
+        motion_fold(page, "#video-speech")
         # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
         page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -4346,9 +4376,10 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, reques
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("")
-        page.locator("details:has(#video-add-annotation) > summary").click()
         for kind in ("text", "box", "arrow"):
+            motion_fold(page, "#video-add-annotation")   # 🗂️ a new track opens the fold it stands in, ready to type
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option(kind)
@@ -4401,6 +4432,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("MP4|800")
         supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
         control = page.locator("#video-export-mp4")
@@ -4466,6 +4498,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         label = page.locator("#video-export").get_attribute("data-chrome-io")

@@ -5949,6 +5949,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
     assert page.count('<div class="ui-steps ui-shelf-row" role="group" tabindex="0" ') == len(PAGES.chat_books())   # ↔️ examples side by side
+    record = page.index('<details class="ui-panel" data-chat-record><summary>🧾 ')                          # 🧾 closed, with all of them inside: the chat comes first
+    assert page.index('href="#tools-chat"') < record < page.index('id="runbook-chat-index-choice"') < page.index('class="ui-card ui-step"')
     assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert '<a class="ui-console" href="./tools/#chat">' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
@@ -6178,6 +6180,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
+            page.click('#chat [data-chat-record] > summary')               # 🧾 the examples to try and record are a closed fold
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
             say('', 'cross-repo chat', tap='.ui-step [data-chat-say^="/box"]')

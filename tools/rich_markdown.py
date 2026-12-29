@@ -3539,6 +3539,25 @@ def library_marked(markup, library, *, id):
 
 LIBRARY_PICKER_CSS = (".library-picker select{max-width:100%}"   # 📄 PDF工房's look: the label and the pull-down side by side
                       "[data-library-of][hidden]{display:none}")
+
+
+def fold_tabs_css():
+    """🗂️ ``<div class="fold-tabs">`` of native ``<details>``: their summaries stand side by side as buttons and what is opened stands
+    under all of them, instead of a tall column of bars. A shared ``<details name>`` opens one at a time; one without a name stays
+    open beside the others. A browser without ``::details-content`` keeps the column."""
+    return ("@supports selector(::details-content){"
+            ".fold-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-block:16px 0}"
+            ".fold-tabs>details{display:contents}"
+            ".fold-tabs>details>summary{display:flex;align-items:center;gap:.25em;box-sizing:border-box;min-block-size:48px;padding:8px 16px;"
+            "border:1px solid var(--ui-border);border-radius:var(--ui-radius);color:var(--ui-muted);cursor:pointer;list-style:none;scroll-margin-block:64px}"
+            ".fold-tabs>details>summary::-webkit-details-marker{display:none}"
+            ".fold-tabs>details[open]>summary{color:var(--ui-fg);background:var(--ui-panel);border-color:var(--ui-accent);box-shadow:inset 0 -4px var(--ui-accent)}"
+            ".fold-tabs::after{content:'';order:1;flex:0 0 100%;margin-block-start:-8px}"
+            ".fold-tabs>details::details-content{order:2;flex:1 1 min(100%,384px);min-inline-size:0;box-sizing:border-box;padding:0 16px;"
+            "border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel)}"
+            ".fold-tabs>details:not([open])::details-content{display:none}}")
+
+
 # 📐 a figure drawn while hidden (Plotly's responsive ones) takes its width again on the resize the switch sends
 LIBRARY_PICKER_JS = (   # 🔗 an address inside an entry (another workshop's link to it) picks that entry, once for each address
     "(()=>{for(const pick of document.querySelectorAll('.library-picker select')){if(pick.dataset.libraryBound)continue;"

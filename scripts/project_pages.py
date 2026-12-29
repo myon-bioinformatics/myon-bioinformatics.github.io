@@ -310,9 +310,10 @@ skipContent.addEventListener('click',()=>{
 addEventListener('hashchange',()=>{
  let target=null;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}
  let fold=target?.closest('[data-ui-view] details:not([open])');
- if(!fold)return;
+ const tab=target?.matches('.fold-tabs>details');   // 🗂️ a fold shown as a button has no box of its own: its summary does
+ if(!fold&&!tab)return;
  for(;fold;fold=fold.parentElement.closest('[data-ui-view] details:not([open])'))fold.open=true;
- target.scrollIntoView();
+ (tab?target.firstElementChild:target).scrollIntoView();
 });
 """
 
@@ -1679,7 +1680,12 @@ CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = ('.ui-step [data-chat-say]{margin-top:8px}'
             '.ui-steps.ui-shelf-row{display:flex;align-items:flex-start}.ui-steps.ui-shelf-row>.ui-step{flex:0 0 min(92%,400px);scroll-snap-align:start}'
-            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
+            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}'
+            # 💬 on its own page the chat is the wide column, and the page beside it the narrow one
+            '@media(min-width:1200px){body:has(>#chat[data-ui-view]:not([hidden])){--chat-page:min(960px,60vw)}'
+            'body:has(>#chat[data-ui-view]:not([hidden])) .ui-chrome [data-menu=chat] .ui-world-panel{width:var(--chat-page);height:min(960px,calc(100dvh - 160px))}'
+            'body:has(.ui-chrome [data-menu=chat][open])>#chat[data-ui-view]:not([hidden]){margin-inline-end:calc(var(--chat-page) + 88px)}'
+            'body:has(>#chat[data-ui-view]:not([hidden])) #tools-chat-sheet [data-ui-design-scope="chat"] #tools-chat-log{max-height:none}}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
@@ -2250,6 +2256,9 @@ def chat_document(ui) -> str:
         raise ValueError('chat page has no single slot')
     # ↔️ a book's examples stand in one sideways strip (PSWB's ``ui-shelf-row``, a labelled tab stop) instead of a tall column
     page = page.replace('<div class="ui-steps" ', f'<div class="ui-steps ui-shelf-row" role="group" tabindex="0" aria-label="{said("page_index")}（↔️ 横に送れます）" ')
+    # 🧾 the examples one by one with their records are a fold: the page is the chat's, and 🗃️ the examples page lists what can be typed
+    start, end = page.index('<div class="ui-runbook"'), page.index('</main>')
+    page = (page[:start] + f'<details class="ui-panel" data-chat-record><summary>{said("page_record")}</summary>' + page[start:end] + '</details>' + page[end:])
     return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
 
 
@@ -2344,7 +2353,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
              # 📇 an expected reply is the bot's text: its lines kept and its columns (a /table, a /box) lined up in monospace (#809)
              '.ui-step[id^="steps-portfolio-chat-"]>.ui-facts>dd:first-of-type{white-space:pre-wrap;overflow-x:auto;'
-             'font-family:var(--ui-font-mono,monospace)}'
+             'font-family:var(--ui-font-mono,monospace);max-block-size:160px;overflow-y:auto}'
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
              '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'

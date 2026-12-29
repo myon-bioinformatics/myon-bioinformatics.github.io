@@ -61,8 +61,9 @@ CSS = """
 #video-overlays{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;overflow:hidden;pointer-events:none}
 #video-annotations{position:absolute;inset:0;pointer-events:none}
 #video-annotations svg{display:block;width:100%;height:100%}
-[data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px}
-[data-annotation-fields] label{display:grid}
+#video-lab [data-annotation-fields]{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));align-items:end;gap:8px 16px}
+[data-annotation-fields] label{display:grid;min-width:0}
+#video-lab [data-annotation-fields] .ui-input{width:100%}
 #video-idle{display:none;margin:0;padding:16px;text-align:center;overflow-wrap:anywhere;color:var(--ui-muted)}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-overlays>*)):not(:has(#video-annotations svg)) #video-idle{display:block}
 #video-overlays:not(:has(*)){display:none}
@@ -85,12 +86,18 @@ CSS = """
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 #video-clips li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--ui-border);border-radius:6px}
+#video-lab #video-clips input{width:88px}
 #video-clips img{width:40px;height:40px;object-fit:cover;border-radius:4px;background:#222}
 #video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
 #video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-annotations svg)){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]){background:var(--ui-panel)}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none;color:var(--ui-fg);text-shadow:none;overflow-wrap:anywhere}
+/* 🎞 the GIF maker's settings: a label stays on one line beside its field, in as many columns as fit */
+[data-motion-gif] .ui-studio-row{gap:8px 16px}
+[data-motion-gif] .ui-studio-row label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+#video-lab .ui-studio-row label:has(#video-hold-ms){white-space:nowrap}
+#video-lab .fold-tabs{margin-block:0}
 @media(min-width:800px){[data-video-preview]{position:sticky;top:8px;max-block-size:calc(100vh - 16px);overflow:auto}}
 """
 
@@ -105,8 +112,7 @@ EDITOR_HTML = """
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
-  <p class="ui-status" id="video-status" role="status">{ready}</p>
-  <p class="ui-muted" id="video-export-note">{export_note}</p>
+  <div class="ui-studio-row"><p class="ui-status" id="video-status" role="status">{ready}</p> <small class="ui-muted" id="video-export-note">{export_note}</small></div>
   <section id="video-archify" hidden>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="video-diagram">{drawing}</button>
@@ -135,16 +141,16 @@ EDITOR_HTML = """
     </select>
   </label>
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
-  {gif_maker}
     </section>
     <section data-video-tracks data-ui-design-region="tracks" data-ui-design-live aria-label="{studio_track_choose}">
-  <details class="ui-panel" open data-motion-script>
+  <div class="fold-tabs">
+  <details name="motion-tracks" open data-motion-script>
     <summary{script_attrs}>{script}</summary>
     <p class="ui-muted">{script_note}</p>
     <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
     <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw"{draw_attrs}>{draw}</button></div>
   </details>
-  <details class="ui-panel" open data-video-sound>
+  <details name="motion-tracks" data-video-sound>
     <summary>{sound}</summary>
     <fieldset class="ui-field" data-video-track="speech" style="--studio-track-color:{speech_color}">
       <legend>{speech}</legend>
@@ -162,7 +168,7 @@ EDITOR_HTML = """
       <ul id="video-sfx-list" class="ui-current-items" aria-label="{sfx_list}"></ul>
     </fieldset>
   </details>
-  <details class="ui-panel" open data-video-visual>
+  <details name="motion-tracks" data-video-visual>
     <summary>{visual}</summary>
     <div id="video-extra-display"></div>
     <div id="video-extra-annotation"></div>
@@ -176,9 +182,12 @@ EDITOR_HTML = """
       <ul id="video-clips" aria-label="{clips}"></ul>
     </fieldset>
   </details>
-  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
-  <details class="ui-panel">
-    <summary>{add_tracks}</summary>
+  <details name="motion-tracks" data-video-look>
+    <summary title="{studio_track_appearance}">{track_look}</summary>
+    <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
+  </details>
+  <details name="motion-tracks">
+    <summary title="{extra_tracks_note}">{add_tracks}</summary>
     <p class="ui-muted">{extra_tracks_note}</p>
     <div class="ui-studio-row">
       <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
@@ -187,6 +196,8 @@ EDITOR_HTML = """
       <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
     </div>
   </details>
+  {gif_maker}
+  </div>
     </section>
   </div>
 </section>
@@ -358,11 +369,13 @@ const addTextTrack = (kind, saved = null) => {
     look.own.delete(id);
     box.remove();
     appearancePicker?.syncFields();
+    $("video-add-" + target).closest("details").open = true;
     $("video-add-" + target).focus();
     refreshPreview();
   };
   box.append(remove);
   $("video-extra-" + target).append(box);
+  if (!saved) box.closest("details").open = true;   // 🗂️ the new track's own fold, so its field is there to type in
   extraTracks.set(id, row);
   syncVideoTrackChrome();
   appearancePicker?.syncFields();
@@ -892,6 +905,11 @@ const addSfx = async files => {
   refreshPreview();
 };
 
+// 🗂️ A file picked in the header's 📂 opens the fold it goes into; 🎨 filling the GIF maker leaves 📝 open.
+editor.addEventListener("change", ({target}) => {
+  const fold = target.type === "file" && !$("motion-draw").disabled && target.closest("details");
+  if (fold) fold.open = true;
+});
 $("video-gif-files").addEventListener("change", event => {
   addVisuals([...event.target.files || []]);
   event.target.value = "";
@@ -1224,7 +1242,7 @@ refreshPreview();
 
 def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
-    with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
+    with ``gif_maker`` (trusted HTML) as the last of the folds beside the preview, one open at a time."""
     from pswlib import theme as psw_theme
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("script_note", "speech_note", "sfx_note", "gif_note"):
@@ -1243,7 +1261,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
 
 
 def motion_document(ui) -> str:
-    """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
+    """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills beside its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
     from pswlib import shared as _psw_shared
     from pswlib import gif as psw_gif
@@ -1262,14 +1280,14 @@ def motion_document(ui) -> str:
         raise ValueError("🎬 the opened example is the first, the one drawn at build")
     picker = _RM.library_picker(ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case",
                                 library=library) if EXAMPLES else ""
-    maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
+    maker = (f'<details name="motion-tracks" data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
         f'<main class="ui-page"{design["root"]}>{editor_html(ui, design, maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"]})
         + _psw_shared.classic_script(psw_sources.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + design["css"] + _RM.LIBRARY_PICKER_CSS)
+    return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + _RM.fold_tabs_css() + design["css"] + _RM.LIBRARY_PICKER_CSS)
 
 
 SPEECH_FILES = (
