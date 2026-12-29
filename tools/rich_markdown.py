@@ -2212,7 +2212,8 @@ def document_field_form(fields, *, scope, state, geometry=False, groups=None):
         # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
         ('' if scope.startswith('pdf-studio') else f'<small>{row["name"]} · {row["ontology"]}</small>')
         + f'<input class="ui-input" name="{row["name"]}"'
-        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
+        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off"'
+        + f' placeholder="{html.escape(row["label"] if scope.startswith("pdf-studio") else "値を入力", quote=True)}"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
         for row in rows)
@@ -2248,7 +2249,9 @@ const editsFor = item => textEdits.get(item.id) || new Map();
 const currentText = () => geometryCase()?.texts.find(row => row.id === textChoice.value);
 const readText = () => {
   const row = currentText(), item = geometryCase();
-  textValue.value = row ? (editsFor(item).get(row.id) ?? row.text) : "";
+  const edits = row ? editsFor(item) : null;
+  textValue.value = row && edits.has(row.id) ? edits.get(row.id) : "";
+  textValue.placeholder = row ? (edits.has(row.id) && textValue.value === "" ? "（空文字に修正済み）" : row.text) : "文字を修正";
 };
 const geometryProjection = item => {
   const template = document.createElement('template');
@@ -2333,6 +2336,7 @@ textValue.addEventListener("input",()=>{
   if (!textEdits.has(item.id)) textEdits.set(item.id,new Map());
   const edits=textEdits.get(item.id);
   if (textValue.value===row.text) edits.delete(row.id);else edits.set(row.id,textValue.value);
+  textValue.placeholder = edits.has(row.id) && textValue.value === "" ? "（空文字に修正済み）" : row.text;
   // Avoid resetting the selector, input focus or original on each edit.
   preview.srcdoc=projection(false);
 });

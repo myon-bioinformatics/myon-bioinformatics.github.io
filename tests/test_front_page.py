@@ -2424,7 +2424,7 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     assert iframe_y > 0 or (preview_box and 0 <= page2_top < preview_box["height"])
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
-    expect(fill).to_have_attribute("placeholder", "値を入力")
+    expect(fill).to_have_attribute("placeholder", "氏名・読み")
     # 📏 #808 #810: a URN on two lines moves no box: the boxes of one row share one top
     spread = fill.locator("xpath=ancestor::form").evaluate("""form=>{const rows=new Map();
       for(const box of form.querySelectorAll(':scope>label>input')){const row=Math.round(box.closest('label').getBoundingClientRect().top);
@@ -2478,11 +2478,20 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     def reset(row):
         choice.select_option(row["id"])
         editor.locator("[data-pdf-text-reset]").click()
-        expect(value).to_have_value(row["text"])
+        expect(value).to_have_value("")
+        expect(value).to_have_attribute("placeholder",row["text"])
         expect(frame.locator(f'[data-pdf-text-id="{row["id"]}"]')).to_have_text(row["text"])
     from copy import deepcopy
     changed = deepcopy(original)
     changed["fields"][0]["value"] = "PDF-VALUE-NAME"
+    choice.select_option(first["id"])
+    expect(value).to_have_value("")
+    expect(value).to_have_attribute("placeholder",first["text"])
+    expect(frame.locator(f'[data-pdf-text-id="{first["id"]}"]')).to_have_text(first["text"])
+    edit(first, "TEMP")
+    edit(first, "")
+    expect(value).to_have_attribute("placeholder","（空文字に修正済み）")
+    reset(first)
     edit(first, "<b>修正</b>")
     edit(second, "EDIT-B")
     value.press("Tab")  # commit the label's native change event
