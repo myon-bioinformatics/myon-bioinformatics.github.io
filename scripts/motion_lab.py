@@ -229,7 +229,7 @@ const caption = $("video-caption");
 const layerView = $("video-layer-view");
 const ctx = canvas.getContext("2d", {alpha: false});
 
-const state = {visuals: [], sfx: [], playing: null, source: null, story: null, job: null};
+const state = {visuals: [], sfx: [], playing: null, turn: null, source: null, story: null, job: null};
 
 const estimateSpeechMs = text => Math.min(20000, Math.max(700, Math.round([...text].length * 90)));
 
@@ -261,6 +261,33 @@ const textPlan = (value, id) => {
 };
 
 const speechPlan = () => textPlan($("video-speech").value, "speech");
+
+// 🗣️ How long each line's voice is, known once ▶ or 💾 has made it. A written or guessed length is the shortest a line lasts.
+const voiceUs = new Map();
+const narrationOf = plan => [...plan.speech, ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration").flatMap(row => row.clips)];
+// The plan as it is heard: a line shorter than its voice is stretched to it, and the pictures, texts and marks over that line
+// with it; a 💿 keeps its own length. 🧾 and 🔍 keep the lengths as written.
+const voicedPlan = plan => {
+  const lines = narrationOf(plan), ends = clip => clip.start_us + clip.duration_us;
+  const points = [...new Set([0, ...lines.flatMap(clip => [clip.start_us, ends(clip)])])].sort((a, b) => a - b);
+  const spans = points.slice(1).map((point, index) => point - points[index]);
+  for (const clip of lines) {
+    const from = points.indexOf(clip.start_us), to = points.indexOf(ends(clip));
+    const grow = (voiceUs.get(clip.text) ?? 0) / spans.slice(from, to).reduce((sum, span) => sum + span, 0);
+    if (grow > 1) for (let index = from; index < to; index++) spans[index] *= grow;
+  }
+  const at = us => {
+    let heard = 0, index = 0;
+    for (; index < spans.length && us >= points[index + 1]; index++) heard += spans[index];
+    const rest = us - points[index];
+    return Math.round(heard + (index < spans.length ? rest * spans[index] / (points[index + 1] - points[index]) : rest));
+  };
+  const cued = clips => clips.map(clip => ({...clip, start_us: at(clip.start_us)}));
+  const held = clips => clips.map(clip => ({...clip, start_us: at(clip.start_us), duration_us: at(ends(clip)) - at(clip.start_us)}));
+  const tracks = plan.tracks.map(track => ({...track, clips: (track.id === "sfx" ? cued : held)(track.clips)}));
+  return {...plan, tracks, duration_us: mediaDurationUs(tracks), speech: held(plan.speech), visuals: held(plan.visuals), sfx: cued(plan.sfx),
+    ...(plan.text_tracks ? {text_tracks: plan.text_tracks.map(row => ({...row, clips: held(row.clips)}))} : {})};
+};
 
 const sfxPlan = () => state.sfx.map((item, index) => {
   const start_s = Math.max(0, Number(item.start?.value) || 0);
@@ -594,6 +621,7 @@ const exportStatus = (status, progress = null) => {
   document.dispatchEvent(new CustomEvent("ui-operation", {detail:control}));
 };
 const stopPlayback = (position_us = null) => {
+  state.turn = null;
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
   for (const source of state.playing?.sources || []) { try { source.stop(); } catch {} }
@@ -649,7 +677,7 @@ const updateMp4Option = plan => {
 const refreshPreview = () => {
   showLayer();
   if (state.playing) return;
-  const plan = buildPlan({assets:true});
+  const plan = voicedPlan(buildPlan({assets:true}));
   renderTimeline(plan);
   updateMp4Option(plan);
   $("video-annotation-gif").hidden = !plan.text_tracks?.some(row => row.annotation && row.clips.length);
@@ -658,18 +686,17 @@ const refreshPreview = () => {
 
 const playPlan = async ({record = false, format = "webm"} = {}) => {
   stopPlayback();
-  const plan = buildPlan({assets:true});
+  const turn = state.turn = {};
+  const written = buildPlan({assets:true});
+  let plan = voicedPlan(written);
   showLayer();
   if (!plan.duration_us) return say(words.empty);
   const mp4 = record && format === "mp4";
   const audioOnly = record && !mp4 && soundOnly(plan);
   if (mp4 && !mp4Offered(plan)) return say(words.mp4_unavailable);
   renderTimeline(plan);
-  let started = performance.now();
   const audios = [];
-  const spoken = new Set();
-  const narration = [...plan.speech.map(clip => ({...clip,voice:plan.speech_voice})), ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
-    .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
+  let narration = narrationOf(plan);
   const sounded = new Set();
   const sources = [];
   let stream, recorder, chunks = [], audioCtx = null;
@@ -680,7 +707,17 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AudioCtx();
       if (audioCtx.state === "suspended") await audioCtx.resume();
-      for (const clip of narration) clip._speech = speechBuffer(audioCtx, await speak(clip.text));
+      const buffers = new Map();
+      for (const {text} of narration) {
+        if (buffers.has(text)) continue;
+        const buffer = speechBuffer(audioCtx, await speak(text));
+        buffers.set(text, buffer);
+        voiceUs.set(text, Math.ceil(buffer.duration * 1e6));
+      }
+      if (state.turn !== turn) return await audioCtx.close();   // ■, or a newer ▶, came while the voices were made
+      plan = voicedPlan(written);   // 🗣️ each line now lasts until its voice ends
+      narration = narrationOf(plan).map(clip => ({...clip, _speech: buffers.get(clip.text)}));
+      renderTimeline(plan);
     } catch (error) {
       try { await audioCtx?.close(); } catch {}
       return say(words.cannot_play + (error?.message || error));
@@ -739,7 +776,6 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       try { await audioCtx?.close(); } catch {}
       throw error;
     }
-    started = performance.now();
     state.playing = {raf: 0, audios, sources, recorder, audioCtx, dest, done, record: true, plan, stream};
     exportStatus("doing", "0%");
     updateMp4Option(plan);
@@ -750,6 +786,16 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   }
 
   const active = state.playing;
+  // ⏱ The clock starts here, after the voices are made. They are all placed on the sound's own clock at once, so a late frame cannot
+  // push one line's voice onto the next.
+  const started = performance.now(), sounds = audioCtx?.currentTime;
+  for (const clip of narration) {
+    const source = audioCtx.createBufferSource();
+    source.buffer = clip._speech;
+    source.connect(active.dest ?? audioCtx.destination);
+    source.start(sounds + clip.start_us / 1e6);
+    sources.push(source);
+  }
   const tick = async now => {
     if (state.playing !== active || active.busy) return;
     state.playing.busy = true;
@@ -788,17 +834,6 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       timeline?.position(position_us);
       if (!audioOnly) await paint(plan, position_us, {toCanvas: record});
       if (state.playing !== active) return;
-      for (const clip of narration) {
-        if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
-        spoken.add(clip.id);
-        if (clip._speech && state.playing.audioCtx) {
-          const source = state.playing.audioCtx.createBufferSource();
-          source.buffer = clip._speech;
-          source.connect(record && state.playing.dest ? state.playing.dest : state.playing.audioCtx.destination);
-          source.start();
-          sources.push(source);
-        }
-      }
       for (const clip of plan.sfx) {
         if (sounded.has(clip.id) || position_us < clip.start_us) continue;
         sounded.add(clip.id);
@@ -1137,7 +1172,7 @@ $("video-export").onclick = async () => {
 $("video-annotation-gif").onclick = async () => {
   if (state.job || state.source || state.playing?.record) return;
   stopPlayback();
-  const plan = buildPlan({assets:true});
+  const plan = voicedPlan(buildPlan({assets:true}));
   // The existing GIF maker still owns animated GIF input. Never silently flatten it here.
   if (plan.visuals.some(({file}) => file.type==="image/gif" || /[.]gif$/i.test(file.name))) return say(words.annotation_gif_animated);
   const cuts = [...new Set([0, plan.duration_us, ...plan.tracks.flatMap(track => track.id === "sfx" || extraKind(track.id)==="narration" ? [] :

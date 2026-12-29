@@ -77,6 +77,8 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         src.seek(0)
         with output.open("xb") as dest:
             shutil.copyfileobj(src, dest)
+    # A line lasts until its voice ends, so the exported timeline can be longer than the written plan.
+    projection["duration_us"] = int(page.locator("#video-timeline [data-ui-media-timeline]").get_attribute("data-duration-us"))
     return projection
 
 

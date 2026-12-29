@@ -4039,9 +4039,11 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
         })""")  # optional browser TTS failure must not freeze captions or the observed media clock
     page.locator("#video-play").click()
     page.wait_for_function("Number(document.querySelector('#video-timeline [data-ui-media-timeline]').dataset.positionUs) > 0")
+    said = timeline.get_attribute("data-duration-us")   # 🗣️ "hello" takes longer to say than its 1200 ms, so its line lasts longer
+    assert int(said) > 2_400_000
     expect(timeline.locator('[data-track="speech"] [data-clip="speech-1"]')).to_have_attribute("aria-current", "time", timeout=5000)
     expect(page.locator("#video-caption")).to_have_text("world")
-    expect(timeline).to_have_attribute("data-position-us", "2400000", timeout=5000)
+    expect(timeline).to_have_attribute("data-position-us", said, timeout=5000)
     page.locator("#video-layer").select_option("plan")
     layer = page.locator("#video-layer-view")
     expect(layer).to_contain_text("portfolio-video-plan/1")
@@ -4052,8 +4054,8 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     choose(page,'[data-chrome-choice="motion-design"]',"editing")
     menu.locator("> summary").click()
     expect(root).to_have_attribute("data-ui-design","editing")
-    expect(timeline).to_have_attribute("data-position-us","2400000")
-    expect(timeline).to_have_attribute("data-duration-us","2400000")
+    expect(timeline).to_have_attribute("data-position-us",said)
+    expect(timeline).to_have_attribute("data-duration-us",said)
     assert timeline.locator("[aria-current=time]").evaluate_all("es=>es.map(e=>e.dataset.clip)") == current
     assert json.loads(layer.inner_text()) == plan
     assert page.evaluate("Object.entries(window.motionNodes).every(([id,node])=>node===document.getElementById(id))")

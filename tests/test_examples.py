@@ -995,6 +995,52 @@ def test_speech_lines_last_what_the_examples_say() -> None:
 
 
 @needs_node
+def test_a_line_lasts_until_its_voice_ends_and_carries_what_is_shown_over_it() -> None:
+    """🗣️ With drawn lengths and voices: no line of a track starts before the line above it has been said, no written length is cut,
+    the pictures and marks cut where the lines cut still do, and a 💿 starts where it did in its line."""
+    import random
+
+    page = motion_lab.studio_js()
+    script = ('const mediaDurationUs = tracks => tracks.reduce((end, track) => track.clips.reduce((last, clip) => Math.max(last, clip.start_us + clip.duration_us), end), 0);'
+              + between(page, "const extraKind", "const trackLabel") + between(page, "const voiceUs", "const sfxPlan")
+              + 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0,"utf8")).map(({voices, plan}) => {'
+              'voiceUs.clear(); for (const [text, us] of voices) voiceUs.set(text, us); return voicedPlan(plan); })))')
+    draw = random.Random(20261229)
+    span = lambda: draw.randint(40, 4000) * 1000   # noqa: E731
+
+    def lane(name, spans):
+        starts = [sum(spans[:index]) for index in range(len(spans))]
+        return [{"id": f"{name}-{index}", "text": f"{name}-{index}", "start_us": start, "duration_us": length}
+                for index, (start, length) in enumerate(zip(starts, spans))]
+
+    cases = []
+    for _ in range(40):
+        speech, second = lane("speech", [span() for _ in range(4)]), lane("narration-1", [span() for _ in range(3)])
+        clips = {"speech": speech, "sfx": [{**clip, "duration_us": 500000} for clip in speech], "gif": [dict(clip) for clip in speech],
+                 "narration-1": second, "annotation-1": [dict(speech[1])]}
+        cases.append({"voices": [[clip["text"], draw.randint(700, 6000) * 1000] for clip in [*speech, *second]],
+                      "plan": {"speech": speech, "sfx": clips["sfx"], "visuals": clips["gif"], "tracks": [{"id": key, "clips": rows} for key, rows in clips.items()],
+                               "text_tracks": [{"id": key, "clips": clips[key]} for key in ("narration-1", "annotation-1")]}})
+    silent = {**cases[0], "voices": []}
+    end = lambda clip: clip["start_us"] + clip["duration_us"]   # noqa: E731
+    for case, heard in zip([*cases, silent], run_node(script, [*cases, silent]), strict=True):
+        voices, plan = dict(case["voices"]), case["plan"]
+        for name, lines in (("speech", heard["speech"]), ("narration-1", heard["text_tracks"][0]["clips"])):
+            written = plan["speech"] if name == "speech" else plan["text_tracks"][0]["clips"]
+            for index, (clip, was) in enumerate(zip(lines, written, strict=True)):
+                assert clip["duration_us"] >= max(voices.get(clip["text"], 0), was["duration_us"]) - 1   # whole microseconds
+                assert clip["start_us"] == (end(lines[index - 1]) if index else 0)
+        cut = [(clip["start_us"], end(clip)) for clip in heard["speech"]]
+        assert [(clip["start_us"], end(clip)) for clip in heard["visuals"]] == cut
+        assert [(clip["start_us"], clip["duration_us"]) for clip in heard["sfx"]] == [(start, 500000) for start, _ in cut]
+        assert [(clip["start_us"], end(clip)) for clip in heard["text_tracks"][1]["clips"]] == [cut[1]]
+        assert {track["id"]: track["clips"] for track in heard["tracks"]}["speech"] == heard["speech"]
+        assert heard["duration_us"] >= cut[-1][1]
+        if not voices:
+            assert heard["speech"] == plan["speech"]
+
+
+@needs_node
 def test_plans_open_or_are_refused_by_the_page_s_own_check() -> None:
     page = motion_lab.studio_js()
     check = between(page, "    if (plan?.schema !==", "    stopPlayback();\n    if (state.source)")

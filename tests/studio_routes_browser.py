@@ -4608,6 +4608,79 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
         assert page.evaluate("motionTracks.length") == before
 
 
+def test_motion_lines_wait_for_the_voice_above_with_a_gif(staged_chromium, request, tmp_path):
+    """🗣️ Lines whose written or guessed length is shorter than their voice: ▶ and 💾 WebM say one after the other, the pictures cut with
+    the lines, and 🧾 the plan keeps the written lengths. Frames go to motion-voices-in-turn-<UTC>.gif beside the studio's evidence."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 640, "height": 900}, accept_downloads=True) as context:
+        page = context.new_page()
+        # Observe where each real voice is placed on the sound's clock, without replacing it.
+        page.add_init_script("""(() => {
+          window.voicesPlaced = [];
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(when = 0, ...rest) {
+            window.voicesPlaced.push([when, this.buffer.duration]); return start.call(this, when, ...rest);
+          };
+        })()""")
+        page.goto(origin + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator("#motion-draw").click()
+        expect(page.locator("#video-clips li")).to_have_count(3)
+        motion_fold(page, "#video-speech")
+        lines = ["今日は晴れ、風はおだやかです。", "動画の見本です|700", "終わり|1500"]
+        page.locator("#video-speech").fill("\n".join(lines))
+        for hold, ms in zip(page.locator("#video-clips input").all(), (1350, 700, 1500), strict=True):
+            hold.evaluate("(e, ms) => { e.value = ms; e.dispatchEvent(new Event('input', {bubbles: true})); }", ms)
+        timeline = page.locator("#video-timeline [data-ui-media-timeline]")
+        expect(timeline).to_have_attribute("data-duration-us", "3550000")
+        cam = gif_recorder.GifCamera(page)
+        page.locator("#video-timeline").scroll_into_view_if_needed()
+        cam.hold(800)
+        page.locator("#video-play").evaluate("e => e.click()")
+        words = page.locator("[data-video-editor]").evaluate("e => JSON.parse(e.dataset.words)")
+        expect(page.locator("#video-status")).to_have_text(words["playing"], timeout=60000)
+        page.evaluate("""() => {
+          const now = track => document.querySelector(`#video-timeline [data-track="${track}"] [aria-current]`)?.dataset.clip;
+          window.shownTogether = new Set();
+          const look = () => { if (now("speech")) shownTogether.add(now("speech") + " " + now("gif")); requestAnimationFrame(look); };
+          look();
+        }""")
+        while page.locator("#video-status").text_content() == words["playing"]:
+            cam.hold(500)
+        expect(page.locator("#video-status")).to_have_text(words["ended"], timeout=15000)
+        assert set(page.evaluate("[...shownTogether]")) == {f"speech-{index} frame-{index}" for index in range(3)}
+        placed = page.evaluate("voicesPlaced")
+        assert len(placed) == 3
+        for (when, seconds), (after, _) in zip(placed, placed[1:]):
+            assert when + seconds <= after + 1e-4
+        cuts = {track: timeline.locator(f'[data-track="{track}"] [data-clip]').evaluate_all("es => es.map(e => [Number(e.dataset.startUs), Number(e.dataset.durationUs)])")
+                for track in ("speech", "gif")}
+        assert cuts["speech"] == cuts["gif"] and cuts["speech"][0][1] > 2 * 1350000 * .9
+        total = int(timeline.get_attribute("data-duration-us"))
+        assert total >= 1e6 * sum(seconds for _, seconds in placed[:2]) + 1500000 - 3
+        menu = page.locator('#tools-chrome [data-menu="save"]')
+        with page.expect_download(timeout=60000) as result:
+            menu.locator(":scope > summary").click()
+            menu.locator("[data-chrome-io-row]").get_by_role("button", name=page.locator("#video-export").get_attribute("data-chrome-io"), exact=True).click()
+        # The file's own sound: silent where one line hands over to the next, and as long as the timeline.
+        seconds, loud, between = page.evaluate("""async ([bytes, edges]) => {
+          const ac = new AudioContext();
+          try {
+            const heard = await ac.decodeAudioData(new Uint8Array(bytes).buffer), wave = heard.getChannelData(0), rate = heard.sampleRate;
+            const peak = (from, to) => { let most = 0; for (let i = Math.max(0, Math.round(from * rate)); i < Math.min(wave.length, Math.round(to * rate)); i++) most = Math.max(most, Math.abs(wave[i])); return most; };
+            return [heard.duration, peak(0, heard.duration), edges.map(edge => peak(edge - .08, edge + .08))];
+          } finally { await ac.close(); }
+        }""", [list(Path(result.value.path()).read_bytes()), [start / 1e6 for start, _ in cuts["speech"][1:]]])
+        assert abs(seconds - total / 1e6) < 1 and loud > 0.05
+        assert max(between) < loud / 10, (loud, between)
+        page.locator("#video-layer").select_option("plan")
+        plan = json.loads(page.locator("#video-layer-view").text_content())
+        assert [clip["duration_us"] for clip in plan["speech"]] == [1350000, 700000, 1500000]
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/tools")
+        target = gif_recorder.gif_targets(folder, ["motion-voices-in-turn"], run_details=["timestamp"])
+        target["motion-voices-in-turn"].write_bytes(gif_recorder.encode_gif(cam.shots, width=392))
+
+
 def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium, request):
     import sys
 
@@ -4621,7 +4694,7 @@ def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium, request
     from scripts.motion_capture import capture
     with staged_chromium.new_context(accept_downloads=True) as ctx:
         data = capture(ctx.new_page(), origin, plan, output, timeout_ms=15000)
-    assert data["duration_us"] == 900000
+    assert data["duration_us"] > 900000   # 🗣️ the exported line lasts until its voice ends
     assert output.read_bytes().startswith(b"\x1a\x45\xdf\xa3")
 
     denied = subprocess.run(
