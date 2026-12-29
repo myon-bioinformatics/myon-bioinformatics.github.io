@@ -350,7 +350,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'ironlib/html_structure.py', 'pswlib/interactive_preview.py', 'ironlib/mathml.py', 'ironlib/math-notation.toon',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py', 'song_toon.py', 'ssislib/signal.py', 'queryu.py',
+        'pswlib/render_market.py', 'pswlib/studio.py', 'pswlib/slide_deck.py', 'pswlib/shared.py', 'pswlib/assets.py', 'pswlib/assets/page-words.json', 'pswlib/cacherecycle.py',
+        'rich_markdown.py', 'rich_markdown_drawn.json', 'unitcalc.py', 'song_toon.py', 'ssislib/signal.py', 'queryu.py',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
@@ -360,7 +361,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('element_appearance.py', 'render_market.py'):
+    for name in ('element_appearance.py', 'render_market.py', 'studio.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     for name in ('html_structure.py', 'mathml.py', 'math-notation.toon'):                            # 🏷 Ironmate's, as PSWB holds them: installed beside pswlib
         assert room[f'ironlib/{name}'].encode('utf-8') == (Path(str(files('pswlib'))).parent / 'ironlib' / name).read_bytes()
@@ -872,11 +873,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert rendered.count('class="dw-dot dw-packet"') == sum('steps' in item.get('graph', {}) for item in items)
         assert render(toon.dump_toon(document).removesuffix("\n")) == rendered
         edited = md.code_block(toon.dump_toon(document).removesuffix("\n").replace('TOON', '編集'), 'toon')
-        if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
-            assert 'data-rich-studio=' in rich.preview(edited)
-            assert marker in rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)
-        else:
-            assert rich.figure_css_once(rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)) == rich.preview(edited)
+        assert rich.figure_css_once(rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -917,14 +914,17 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     monkeypatch.setattr(rich, "_drawn", lambda: {})
     manual = SITE_READ("docs/site.md#examples")
     source = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
-    for paged in (False, True):
-        shown = rich.preview(source, paged=paged)
-        drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
-        assert [[scene["layers"][0]["text"] for scene in group] for group in drawings] == [["観測記録"], ["変更前", "変更後"]]
-        assert shown.count('class="markdown-page"') == (2 if paged else 0)
     from xml.etree import ElementTree
     output = rich.render_fragment(source, build_time={})
-    assert "data-rich-studio" not in output and "<pre" not in output and "<script" not in output
+    assert "<pre" not in output and "<script" not in output
+    pictures = re.compile(r'<img [^>]*class="rich-studio-image"[^>]*>')
+    for paged in (False, True):                                    # 📽️ what is typed shows the very pictures the site publishes
+        shown = rich.preview(source, paged=paged)
+        assert pictures.findall(shown) == pictures.findall(output) and len(pictures.findall(shown)) == 3
+        assert shown.count('class="markdown-page"') == (2 if paged else 0)
+    scenes = rich.motion("# 記録|1500\n\n" + source)               # 🎬 and 動画・GIF工房 takes each one as a frame
+    assert [len(scene["frames"]) for scene in scenes] == [1, 2]
+    assert [frame for scene in scenes for frame in scene["frames"]] == re.findall(r'src="(data:image[^"]+)"', output)
     manuscript = tmp_path / "studio.md"
     manuscript.write_text(source, encoding="utf-8")
     assert _front().markdown_fragment(tmp_path, manuscript.name) == output
@@ -942,7 +942,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     assert local.count("rich-fence-error") == 1 and local.count("rich-studio-image") == 2
     assert "<script>" not in local and "&lt;script&gt;" in local
     terminal = rich.render_terminal(source, color=False)
-    assert "data-rich-studio" not in terminal and "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
+    assert "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
     for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
                 'scene:\n  width: 320\n    height: 180',
                 'unknown: "<script>bad</script>"', 'math:\n  title: ' + '大' * 22000):
@@ -957,7 +957,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
             assert "ブロック内の3行目" in shown
         if "title" in bad:
             assert "65,536" in shown
-        assert shown.count("data-rich-studio") == 2 and "<mfrac>" in shown
+        assert shown.count("rich-studio-image") == 3 and "<mfrac>" in shown
         assert base64.b64decode(rich.saved("markdown", edited, "")["base64"]).decode() == edited
 
 
@@ -966,7 +966,7 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
-    # The browser regression checks PNG bytes. Here verify lossless source transport.
+    # Here verify lossless source transport.
     asset = "data:image/png;base64," + "AQID" * 70000
     scene = {"width": 320, "height": 180, "layers": [
         {"id": "photo", "kind": "image", "x": 0, "y": 0, "w": 320, "h": 180, "src": asset}]}
@@ -979,15 +979,18 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         assert restored == draft
         draft = restored.replace("名古屋", "東京")
     shown = rich.preview(draft, paged=True)
-    assert "東京" in shown and "<table" in shown and "rich-fence-error" not in shown
-    renders = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
-    layer = dict(scene["layers"][0], cell=1, levels=256, rotation=0, opacity=1)
-    assert renders == [[dict(scene, background="#FFFFFF", layers=[layer])]] * 2
+    assert "東京" in shown and "<table" in shown and shown.count("画像・スライド　画像を読み込めません。") == 2   # not a PNG
     from pswlib import studio
     assert rich.render_fragment(draft, build_time={}).count("rich-fence-error") == 2  # not a PNG
     png = studio.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
     ready = draft.replace(asset, "data:image/png;base64," + base64.b64encode(png).decode())
-    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == 2
+    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == rich.preview(ready).count("rich-studio-image") == 2
+    # 🪶 A picture kept as it is goes to the browser unread: any size and depth it can show, with only the file's chunks checked.
+    import struct, zlib
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    deep = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4000, 3000, 16, 2, 0, 0, 1)) + chunk(b"IDAT", b"unread") + chunk(b"IEND", b"")
+    for data, drawn in ((deep, 2), (deep[:-1], 0)):
+        assert rich.preview(draft.replace(asset, "data:image/png;base64," + base64.b64encode(data).decode())).count("rich-studio-image") == drawn
     # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
     monkeypatch.setattr(rich, "MANUSCRIPT_MIB", 1)
     raw = draft.encode().ljust(2 ** 20)
@@ -1367,6 +1370,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
     typed = '\x60\x60\x60toon\n' + rich._toon().dump_toon(matrix) + '\x60\x60\x60'
     expected.append(('live matrix', typed, rich.render_fragment(typed, heading_ids=True)))
+    # 📽️ and a newly typed scene is drawn there too, by PSWB's studio alone, as the site publishes it.
+    scene = 'scene:\n  width: 320\n  height: 180\n  layers[1]{id,kind,x,y,w,h,text,fontSize,fill,wrap}:\n    a,text,10,10,120,160,打ったばかりの長い見出しを折り返す,24,"#123456",true'
+    drawn = '\x60\x60\x60toon\n' + scene + '\n\x60\x60\x60'
+    expected.append(('live scene', drawn, rich.render_fragment(drawn, heading_ids=True)))
+    assert 'rich-studio-image' in expected[-1][2]
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
@@ -1392,7 +1400,7 @@ def preview(source):
 documents, samples = json.load(sys.stdin)
 for sample in samples:   # 🗃️ ▶ puts one alone in the editor: the room draws it, or shows it as the build drew it
     shown = preview(sample)
-    assert 'rich-fence-error' not in shown and 'class="language-toon"' not in shown.partition('data-rich-studio=')[0], sample[:200]
+    assert 'rich-fence-error' not in shown and 'class="language-toon"' not in shown, sample[:200]
 for path, source, expected in documents:
     assert preview(source) == expected, path
     # Editing surrounding prose must keep the original, still-valid blocks.
@@ -2893,6 +2901,11 @@ def test_ironmate_publication_places_the_editor_and_leaves_what_was_there_withou
     assert "const C = WorkbenchPixelGrid;" in script
     assert "const C = IronmateTools;" not in script
     assert "data.data.set(C.rgba(grid));" in script
+    from types import SimpleNamespace
+    monkeypatch.setattr(PAGES, "load_module", lambda *_: SimpleNamespace(publish=lambda _, built: built.mkdir()))   # ⏸ a build with no index.html
+    receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {})
+    assert receipt["made"] == [] and receipt["failed"] == {"slide-studio": "FileNotFoundError"}
+    assert (package / "index.html").read_text(encoding="utf-8") == document
 
 
 def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
@@ -2901,11 +2914,6 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
     from pswlib import components as _psw_components, shared as _psw_shared
     from pswlib import sources as psw_sources
-    from types import SimpleNamespace
-    monkeypatch.setattr(PAGES, "load_module", lambda *_: SimpleNamespace(publish=lambda _, built: built.mkdir()))   # ⏸ a build with no index.html
-    receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {})
-    assert receipt["made"] == [] and receipt["failed"] == {"slide-studio": "FileNotFoundError"}
-    assert (package / "index.html").read_text(encoding="utf-8") == document
     from pswlib import page as psw_page
     import html
     import re

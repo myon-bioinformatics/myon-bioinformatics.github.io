@@ -314,11 +314,6 @@ const pagedDocument = (pages, css) => {
     '\x3cmeta name="viewport" content="width=device-width, initial-scale=1">' +
     '\x3ctitle>Markdown\x3c/title>\x3cstyle>' + css + '\x3c/style>\x3c/head>\x3cbody>' + pages + '\x3c/body>\x3c/html>';
 };
-const downloadPagedFile = (bytes, name, type) => {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([bytes], {type}));
-  link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-};
 """
 
 SCRIPT = r"""
@@ -446,54 +441,6 @@ const framed = () => framing ??= (async () => {
   article.hidden = true; frame.hidden = false;
   return built = page;
 })();
-// Load the existing studio only for an illustration. Mounting keeps the current
-// view and its draft. Only the model's pure scene operations touch the input.
-const studioImages = async pre => {
-  const scenes = JSON.parse(pre.dataset.richStudio);
-  const view = document.querySelector('#slide-studio[data-ui-view]');
-  // 🪶 a deferred view (template[data-src]) is an empty template until it is opened: take its file once, as the screen does
-  // when it shows it, so mount() has something to mount. Every illustration of the draft waits for the same fetch.
-  const far = view?.querySelector(':scope>template[data-src]');
-  if (far) await (studioImages.taken ||= fetch(new URL(far.dataset.src, document.baseURI)).then(got => {
-    if (!got.ok) throw Error('画像・スライド工房を読み込めませんでした。');
-    return got.text();
-  }).then(text => {
-    const parsed = new DOMParser().parseFromString(text, 'text/html');
-    far.content.replaceChildren(...parsed.head.childNodes, ...parsed.body.childNodes);
-    far.removeAttribute('data-src');
-  }));
-  if (view) globalThis.uiViews?.mount(view);
-  const studio = view?.querySelector('iframe.ui-view-frame');
-  if (!studio) throw Error('画像・スライド工房を利用できません。');
-  if (!studio.dataset.ready) await new Promise(done => studio.addEventListener('load', done, {once:true}));
-  const {StudioCore: core, IronmateSlides: decks} = studio.contentWindow;
-  if (!core || !decks) throw Error('画像・スライド工房を読み込めませんでした。');
-  const {slides} = decks.validate({schema: decks.SCHEMA, slides: scenes.map(scene => ({schema: core.SCHEMA, ...scene}))});
-  const output = pre.ownerDocument.createDocumentFragment();
-  for (const [index, scene] of slides.entries()) {
-    const sources = new Map();
-    for (const layer of scene.layers) {
-      if (layer.kind !== 'image') continue;
-      const {bytes, mime} = core.imageText(layer.src);
-      const picture = await core.picture(new Blob([bytes], {type: mime}));
-      if (layer.cell === 1 && layer.levels === 256) sources.set(layer.id, picture.src);
-      else {
-        const image = new Image();
-        image.src = picture.src;
-        await image.decode();
-        sources.set(layer.id, core.mosaicSource(image, layer.cell, layer.levels));
-      }
-    }
-    const svg = core.svg(scene, layer => sources.get(layer.id) ?? layer.src);
-    const img = new Image();
-    img.className = 'rich-studio-image';
-    img.alt = [String(index + 1) + ' / ' + slides.length, ...scene.layers.map(l => l.text || l.name || l.id)].filter(Boolean).join(' · ');
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    await img.decode();
-    output.append(img);
-  }
-  pre.replaceWith(output);
-};
 // Only complete fences delegated by Markdown carry this marker. The template is
 // inert; no visitor HTML or generated renderer output is attached to the host.
 // Edit only the selected named TOON block through the shared binder.
@@ -559,16 +506,6 @@ if (inspector) {
 const enhance = async drawn => {
   const template = document.createElement('template');
   template.innerHTML = drawn;
-  for (const pre of template.content.querySelectorAll('pre[data-rich-studio]')) {
-    try { await studioImages(pre); }
-    catch (error) {
-      const message = pre.ownerDocument.createElement('p');
-      message.className = 'rich-fence-error';
-      message.textContent = '⚠️ 画像・スライド　' + (error.name === 'EncodingError' ? '画像を読み込めません。' : error.message);
-      pre.removeAttribute('data-rich-studio');
-      pre.before(message);
-    }
-  }
   for (const pre of template.content.querySelectorAll('pre[data-rich-markdown-language]')) {
     const language = pre.dataset.richMarkdownLanguage, code = pre.firstElementChild;
     if (!cfg.languages.includes(language) || code?.localName !== 'code') continue;
@@ -1081,13 +1018,13 @@ def studio_css(fragment):
 
 
 def _studio_renderers(md, render):
-    """Inline assets share the manuscript input budget. Ironmate checks each scene and deck."""
+    """Inline assets share the manuscript input budget. PSWB checks each scene and deck."""
     return {name: md.ToonValueRenderer(functools.partial(render, name), max_bytes=MANUSCRIPT_MIB * 2 ** 20)
             for name in ("scene", "slides")}
 
 
 def _studio_scene(scene):
-    """Expand the manuscript's optional fields once, for both PSWB and the live Ironmate model."""
+    """Expand the manuscript's optional fields once."""
     if not isinstance(scene, dict) or not isinstance(scene.get("layers"), list):
         raise ValueError("expected a scene with layers")
     layers = []
@@ -1099,41 +1036,40 @@ def _studio_scene(scene):
     return {"background": "#FFFFFF", **scene, "layers": layers}
 
 
-def _studio_scenes(name, value):
+def _studio_slides(name, value):
+    """The static image and its text alternative share the studio's validated slide order."""
+    from pswlib import slide_deck as _psw_slide_deck, studio
+
     items = [value] if name == "scene" else value
     if not isinstance(items, list):
         raise ValueError("expected an array of slides")
-    return [_studio_scene(item) for item in items]
-
-
-def _studio_slides(scenes):
-    """The static image and its text alternative share the studio's validated slide order."""
-    from pswlib import slide_deck as _psw_slide_deck
-    import pysaiyanweboo as ui
-    from pswlib import studio
-
     slides = _psw_slide_deck.slide_deck_validate({"schema": _psw_slide_deck.SLIDE_DECK_SCHEMA, "slides": [
-        {"schema": studio.STUDIO_SCHEMA, **scene} for scene in scenes]})["slides"]
+        {"schema": studio.STUDIO_SCHEMA, **_studio_scene(item)} for item in items]})["slides"]
     for index, scene in enumerate(slides, 1):
         labels = [layer.get("text") or layer.get("name") or layer["id"] for layer in scene["layers"]]
         alt = " · ".join([f"{index} / {len(slides)}", *map(str, filter(None, labels))])
         yield scene, "".join(c if c.isprintable() else " " for c in alt)
 
 
-def _studio_html(scenes):
-    """Publish a self-contained drawing without loading the editor or running Python on the reader's device."""
-    from pswlib import studio
+def _studio_html(name, value):
+    """A ``scene`` or ``slides`` value as pictures, the same in the build and in the room: no editor is loaded to show one."""
+    from pswlib import cacherecycle, studio
 
     images = []
-    for scene, alt in _studio_slides(scenes):
+    for scene, alt in _studio_slides(name, value):
         for layer in scene["layers"]:
-            # studio_render decodes mosaics itself but passes untouched PNGs through.
+            # studio_render decodes mosaics itself but passes untouched PNGs through: the browser reads their pixels, of any size
+            # or depth, so here only the file's chunks are checked (max_pixels=1: no larger picture is worked out in Python).
             if layer["kind"] == "image" and layer["cell"] == 1 and layer["levels"] == 256:
-                studio.studio_png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True))
+                try:
+                    cacherecycle.png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True), max_pixels=1)
+                except cacherecycle.UnsupportedPNG:
+                    pass
+                except ValueError as error:
+                    raise studio.StudioError("画像を読み込めません。") from error
         svg = base64.b64encode(studio.studio_render(scene).encode()).decode("ascii")
         images.append(f'<img decoding="async" class="rich-studio-image" alt="{html.escape(alt)}" src="data:image/svg+xml;base64,{svg}">')
     return "".join(images)
-
 
 
 # Aoi owns arithmetic and dimensional equality; Ironmate owns formula
@@ -1359,7 +1295,7 @@ def examples_html(value):
     return row + mark(given["into"])   # 📍 the last mark is the one the fences below it go by
 
 
-def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
@@ -1393,15 +1329,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
     def onto(value):   # 🕸️ ONTO checks the graph, ascii_artist draws it through these same renderers
         return md.markdown_to_html(onto_markdown(value), fence_renderers=composed)
 
-    def illustration(name, value):
-        scenes = _studio_scenes(name, value)
-        if not studio:
-            return _studio_html(scenes)
-        source = html.escape(_toon().dump_toon({name: value}).removesuffix("\n"))
-        data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
-
-    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, "examples": examples_html, "readings": _readings_table, **_studio_renderers(md, illustration)}
+    kinds = {"ffss": ffss, "hints": hints, "onto": onto, "checked-equation": _reviewed_equation, "calculation": calculation, "song": song, "examples": examples_html, "readings": _readings_table, **_studio_renderers(md, _studio_html)}
     composed.update(market.fence_renderers(
         markdown=md, toon=_toon_codec(), ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds, moods=_emoji_for, units=is_unit, unit_si=unit_si,
@@ -1421,7 +1349,7 @@ def preview(text, languages=(), paged=False):
     # 📜 before any figure, as in _dragowing: DRAgoWing's Ironmate copy reuses this same codec, and so does the room's
     # ascii_artist.py, which comes alone (a TOON ascii-figure fence looks for its codec by this name first)
     sys.modules.setdefault(aa._TOON_MODULE, _toon_codec())
-    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing, studio=True)
+    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
     deferred = set(languages) - set(live)
 
     def owner(language):
@@ -1442,6 +1370,8 @@ def preview(text, languages=(), paged=False):
                     reason = f"画像・スライドは原稿の{MANUSCRIPT_MIB} MiB以内、他は1ブロック65,536バイト以内にしてください。"
                 elif language == "toon" and isinstance(error, _toon_codec().ToonDecodeError) and error.line:
                     reason = f"ブロック内の{error.line}行目　{html.escape(error.msg[:160])}"
+                elif language == "toon" and type(error).__name__ == "StudioError":   # 📽️ the studio says itself what it refuses
+                    reason = f"画像・スライド　{html.escape(str(error))}"
                 elif language == "toon":
                     reason = "種類・字下げ・配列の件数と値を確認してください。"
                 else:
@@ -2001,7 +1931,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(onto_markdown(value), color=color, width=width, fence_renderers=composed, **prose)
     def illustration(name, value):
         try:
-            return "\n".join(alt for _, alt in _studio_slides(_studio_scenes(name, value)))
+            return "\n".join(alt for _, alt in _studio_slides(name, value))
         except (ValueError, TypeError):
             return None
     composed.update(market.terminal_fence_renderers(
@@ -2631,6 +2561,7 @@ def pdf_panel(ui):
 
 def _room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
+    from importlib.resources import files
     import ascii_artist as aa
     import markdown as md
     # The locked provider layout is also the room layout; no second list of
@@ -2641,7 +2572,9 @@ def _room_paths():
     drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
                     for path in drawing_paths if path.is_relative_to(drawing_root)}
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "interactive_preview.py", "render_market.py")},
+            **{f"pswlib/{name}": files("pswlib") / name for name in (
+                "element_appearance.py", "interactive_preview.py", "render_market.py",
+                "studio.py", "slide_deck.py", "shared.py", "assets.py", "assets/page-words.json", "cacherecycle.py")},   # 📽️ a scene typed in the room
             # 🏷 Ironmate's modules PSWB calls (ironlib.*) are installed beside pswlib; this site's own pins below replace the ones it also holds
             **{f"ironlib/{name}": Path(str(files("pswlib"))).parent / "ironlib" / name for name in ("html_structure.py", "mathml.py", "math-notation.toon")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
@@ -2670,7 +2603,6 @@ def panel(ui):
     from pswlib import forms as psw_forms
     from pswlib import theme as psw_theme
     from pswlib import chrome as psw_chrome, page as psw_page
-    from importlib.resources import files
 
     import ascii_artist as aa
     import markdown as md
