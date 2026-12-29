@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import re
 from pathlib import Path
 
 import markdown
@@ -54,6 +55,11 @@ def _section(identifier, title, help_text, source, sha, href, other_id, other_la
     opened, closed = (f'<details id="{identifier}" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
         f'<article id="{identifier}" class="ui-card" data-math-source-sha="{sha}" data-library-of="simulation-case" data-library-case="{case}" hidden>'
         f'<h2>{html.escape(title)}</h2><p class="pocket-note">{html.escape(note)}</p>', "</article>")
+    if not case:      # 🏷️ its topics side by side as labels, one open at a time (the row's look is sort_wave_lab's ``data-replays``)
+        before, *topics = re.split(r"<h3[^>]*>(.*?)</h3>", fragment, flags=re.S)
+        fragment = before + '<div data-replays>' + "".join(
+            f'<details name="{identifier}-topic"{"" if at else " open"}><summary>{title}</summary>{body}</details>'
+            for at, (title, body) in enumerate(zip(topics[::2], topics[1::2]))) + "</div>"
     return (f'{opened}<p>{html.escape(help_text)}</p>'
             f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
             f'<a href="{html.escape(href, quote=True)}">📄 元の記録</a></p>'

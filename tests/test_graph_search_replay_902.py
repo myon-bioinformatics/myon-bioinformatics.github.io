@@ -28,7 +28,7 @@ def view(pages):
 
 
 def section(page, identifier):
-    return page.split(f'<details id="{identifier}">', 1)[1].split('</details>', 1)[0]
+    return page.split(f'<details id="{identifier}"', 1)[1].split('</details>', 1)[0]
 
 
 def trace_of(fragment, algorithm):
@@ -88,14 +88,12 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
         trace = trace_of(section(page, f'pyramid-{algorithm}-replay'), algorithm)
         assert trace['result']['order'] == ['S', *plain(graph, 'S')]
         assert [e['node'] for e in trace['events'] if e['kind'] == 'visit'] == trace['result']['order']
-    assert '<details id="pyramid-graph-replay">' in page
-    order = [page.index(f'<details id="pyramid-{name}-replay">') for name in ("graph", "bfs", "dfs", "astar", "forest")]
-    assert order == sorted(order)
-    assert order[-1] < page.index('<details id="pyramid-math-replay"')
-    # Preserve the existing accordion appearance around every replay, including the added two.
-    assert '<div class="ui-accordion"><details id="pyramid-graph-replay">' in page
-    assert page.index('<details id="pyramid-math-replay"') < page.index(
-        "</div><style>#pyramid-sort-wave-panel .ui-accordion>details>:not(summary){margin-inline:16px}</style>")
+    # 🔺 the pyramid is what the workshop opens on; the six replays follow it as one row of labels, of which one is open at a time
+    order = [page.index(f'<details id="pyramid-{name}-replay" name="pyramid-replays"') for name in ("graph", "bfs", "dfs", "astar", "forest", "math")]
+    assert page.index('data-psw-canvas') < page.index('<div data-replays><details id="pyramid-graph-replay"') and order == sorted(order)
+    assert page.count(' name="pyramid-replays"') == 6 and "[data-replays]{display:flex;flex-wrap:wrap" in page
+    assert page.count('name="pyramid-math-replay-topic"') == 7 and page.count('name="pyramid-math-replay-topic" open>') == 1
+    assert '&lt;span' not in page.split('data-replays>', 1)[1]      # 🌐 the words of both languages are elements, never shown as markup
 
 
 def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
@@ -172,7 +170,7 @@ def test_forest_replay_follows_onto_actual_kruskal_decisions(view):
     assert all("Z" in card for card in cards)
     assert "成分数 5" in cards[0] and "閉路になるため見送る" in cards[-1]
     assert "最小全域森の合計重み：4.0 · 成分数 2" in fragment
-    assert {"ja": "🕸️ 最小全域森（Kruskal）",
+    assert {"ja": "🕸️ 全域森（Kruskal）",
             "en": "🕸️ Minimum spanning forest (Kruskal)"} in localized_words(fragment)
     assert {"ja": "最小全域森の合計重み：4.0 · 成分数 2",
             "en": "Minimum spanning forest weight: 4.0 · components 2"} in localized_words(fragment)

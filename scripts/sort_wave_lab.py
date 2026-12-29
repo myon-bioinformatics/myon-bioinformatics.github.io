@@ -10,6 +10,7 @@ import dataclasses
 import html
 import json
 import math
+import re
 import runpy
 from pathlib import Path
 
@@ -98,6 +99,8 @@ def _localized_replay_section(identifier, algorithm, words, cards, trace, result
 
     source = ":::cards " + algorithm + "\n" + "\n---\n".join(cards) + "\n:::"
     fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}, raw_html=True))
+    # 🌐 the renderer shows an inline tag as text; those _replay_word wrote (their words escaped there) become elements again
+    fragment = re.sub(r'&lt;span (data-texts="[^"<>]*")&gt;(.*?)&lt;/span&gt;', r'<span \1>\2</span>', fragment)
     return (f'<details id="pyramid-{identifier}-replay"><summary>{_replay_word(words, identifier + "_open")}</summary>'
             f'<p>{_replay_word(words, identifier + "_help")}</p><style>{rich.notation_css(fragment, markdown)}</style>'
             f'{fragment}<p><strong>{result}</strong></p>'
@@ -360,11 +363,23 @@ def pyramid_panel(ui):
         from scripts.cli_support import rich_markdown as rich
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
         from scripts.math_replay import algorithm_replay
-        # 🪗 PSWB's accordion look around all six replays; their bodies are not in a <div>, so they get its 16px here
-        return ('<div class="ui-accordion">' + graph_replay(manuscript, words) + search_replay(manuscript, words, "bfs")
-                + search_replay(manuscript, words, "dfs") + graph_replay(manuscript, words, "astar")
-                + forest_replay(manuscript, words) + algorithm_replay(words) + "</div>"
-                + "<style>#pyramid-sort-wave-panel .ui-accordion>details>:not(summary){margin-inline:16px}</style>" + demo.replace(stage, controls + stage, 1))
+        # 🏷️ The folds of the replays as labels in a row: each summary a label, the open one's body on the next line of the same flex box.
+        # A browser without ::details-content keeps them as folds, one under another.
+        style = (
+            "[data-replays]{margin-block-start:16px}"
+            "[data-replays]>details>summary{padding:8px;border:thin solid var(--ui-border);border-radius:8px;font-weight:600;cursor:pointer}"
+            "@supports selector(::details-content){[data-replays]{display:flex;flex-wrap:wrap;gap:8px}"
+            "[data-replays]>details{display:contents}[data-replays]>details>summary{display:block;flex:none;min-block-size:24px}"
+            "[data-replays]>details[open]>summary{box-shadow:inset 0 -4px var(--ui-accent)}"
+            "[data-replays]>details::details-content{order:1;flex:0 0 100%;min-width:0}"
+            "[data-replays]>details:not([open])::details-content{display:none}}")
+        # 🔺 the pyramid first, then the six replays: their names side by side, the picked one's steps below them (one at a time)
+        replays = "".join((graph_replay(manuscript, words), search_replay(manuscript, words, "bfs"), search_replay(manuscript, words, "dfs"),
+                           graph_replay(manuscript, words, "astar"), forest_replay(manuscript, words), algorithm_replay(words)))
+        if replays.count('<details id="pyramid-') != 6:
+            raise ValueError("🔺 each replay is one fold of its own")
+        return (demo.replace(stage, controls + stage, 1) + '<div data-replays>'
+                + re.sub(r'<details id="pyramid-[a-z]+-replay"', r'\g<0> name="pyramid-replays"', replays) + f"</div><style>{style}</style>")
 
     return _panel(ui, "pyramid-sort-wave", make, ("head", "controls", "stage"))
 

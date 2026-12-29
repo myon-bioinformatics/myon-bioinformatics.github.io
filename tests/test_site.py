@@ -1695,8 +1695,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
 
 def test_graph_replay_uses_onto_events_and_existing_cards():
     panel = shell_panel("pyramid-sort-wave")
-    assert '<details id="pyramid-graph-replay">' in panel
-    fragment = panel.split('<details id="pyramid-graph-replay">', 1)[1].split("</details>", 1)[0]
+    fragment = panel.split('<details id="pyramid-graph-replay"', 1)[1].split("</details>", 1)[0]
     raw = re.search(r'<script type="application/json" data-onto-trace>(.*?)</script>', fragment, re.S)[1]
     trace = json.loads(raw)
     assert len(trace["events"]) == 10
@@ -1725,7 +1724,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     physical_panel = shell_panel("simulation")
     def section(page, tag, identifier):
         return page.split(f'<{tag} id="{identifier}"',1)[1].split(f"</{tag}>",1)[0]
-    math = section(math_panel, "details", "pyramid-math-replay")
+    math = math_panel.split('<details id="pyramid-math-replay"', 1)[1].split("</details></div>", 1)[0]     # 🏷️ its seven topics are folds in it
     phys = section(physical_panel, "article", "simulation-ising-replay")       # 🧲 one of the topics, not a fold under each of them
     assert f'data-math-source-sha="{sha}"' in math and f'data-math-source-sha="{sha}"' in phys
     assert 'data-library-case="ising-chain" hidden><h2>🧲 1次元イジング鎖</h2>' in phys and "前もって計算した値" in phys
@@ -2731,16 +2730,24 @@ def test_the_honesty_page_says_what_this_build_measured():
         if PAGES.view_markup(SITE, name) is None:
             continue
         assert html.escape(title) in views, name
-    for name in ('better-than-word', 'simulation', 'worlds'):
-        counted = honesty.stretch(PAGES.view_markup(SITE, name))
-        assert honesty.tall(counted), name
-        assert html.escape(titles[name]) in long, name
-    honesty_now = honesty.stretch(panel)
-    if honesty.tall(honesty_now):
-        assert html.escape(titles['honesty']) in long
+    # 📐 counted as each view opens, and once more with everything opened: a view that reaches the line is named in its own list
+    now, _, opened = long.partition('📖 隠れている分も全部開くと')
+    for name in titles:
+        if (body := PAGES.view_markup(SITE, name)) is None:
+            continue
+        counted = PAGES._honesty_stretch(honesty, body)
+        assert (html.escape(titles[name]) in now) == bool(honesty.tall(counted)), name
+        assert (html.escape(titles[name]) in opened) == bool(honesty.tall(counted['whole'])), name
+        assert counted['text'] + counted['folded'] == counted['whole']['text'] and counted['whole']['folded'] == 0, name
+    assert honesty.tall(PAGES._honesty_stretch(honesty, PAGES.view_markup(SITE, 'worlds'))['whole'])
     assert '測った結果を入れる前の画面' not in views
     assert '画素の高さはブラウザで測っていません' in views
-    assert 'いちばん縦に長い画面は' in long
+    assert '全部開いていちばん長いのは' in opened
+    # 🧭 one section at a time, as 📗 the handbook: a link for each h2 (the manuscript's own 🧱 too), the first one open
+    bar = re.search(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', panel, re.S)[0]
+    assert re.findall(r'href="#([^"]+)"', bar) == re.findall(r'<h2 id="([^"]+)"', panel) and len(re.findall(r'<li>', bar)) == 10
+    assert panel.count('<details class="ui-nav-section"') == 10 and re.findall(r'data-ui-nav-at="(\d+)" open>', panel) == ['1']
+    assert {'honesty-点検', 'honesty-縦の長さ', 'honesty-制約と負債'} <= set(re.findall(r'<h2 id="([^"]+)"', panel))
     home = PAGES.view_markup(SITE, 'home')
     if home is None:
         found = re.search(r'<section id="home"[^>]*\bdata-ui-view\b[^>]*>(.*?)</section>',
@@ -7834,7 +7841,8 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.goto(origin + "/tools/#honesty")
             table = page.locator("#honesty-centrality")
-            sync_api.expect(table).to_be_visible()
+            sync_api.expect(table).to_be_hidden()                              # 🧭 one section at a time: its link opens it
+            page.locator("#honesty .ui-navbar a", has_text="制約と負債").click()
             debt = page.locator("#honesty .ui-filter").last
             assert debt.locator('li[data-ui-tags]').count() == 11
             done = debt.get_by_label('✅ 移管完了')
@@ -7842,6 +7850,9 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(5)
             done.uncheck()
             sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(11)
+            page.goto(origin + "/tools/#honesty-公開リンクの中心性")          # 🔗 a section has an address of its own
+            sync_api.expect(table).to_be_visible()
+            sync_api.expect(debt).to_be_hidden()
             assert table.locator("a").count() == 0  # report-generated links never affect the measured graph
             assert table.locator("tbody tr").count() == len(PAGES._front_module().portal_tools()) + 2
             region = table.locator("xpath=ancestor::*[@data-ui-scroll='table']")
