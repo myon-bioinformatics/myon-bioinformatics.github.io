@@ -62,6 +62,8 @@ CSS = """
 [data-simulation-library] .dw-plot img,.tool-manuscript .dw-plot img{display:block;max-width:100%;height:auto}
 [data-simulation-library] .dw-read li{overflow-wrap:normal}
 [data-simulation-library] .dw-read li span{white-space:nowrap}
+#simulation-ising-replay{scroll-margin-top:64px}
+#simulation-ising-replay .ui-shelf-row>li{width:min(92%,640px);justify-items:stretch}
 .pocket-navigation [hidden]{display:none}
 .pocket-workspace,.pocket-conditions,.pocket-observation{display:grid;gap:var(--ui-pocket-space);min-width:0;align-content:start}
 @media(min-width:901px){
@@ -762,10 +764,10 @@ def quiz_parts(ui, payload, cases):
 
 
 def case_options(text):
-    """The manuscript's topics, its written sections and notes, then the quiz: the single authority for the picker's choices."""
+    """The manuscript's topics, its written sections and notes, the Ising chain's record (scripts/math_replay.py), then the quiz: the single authority for the picker's choices."""
     _, words, found = lab(text)
     return [*((topic["id"], topic["title"]) for topic in found),
-            *((key, label) for key, label, _ in _rich().simulation_cases(text=text)),
+            *((key, label) for key, label, _ in _rich().simulation_cases(text=text)), ("ising-chain", words["ising_open"]),
             (quiz_payload()["id"], words["quiz"])]
 
 
@@ -871,7 +873,7 @@ def pocket_panel(ui):
             f'<p class="pocket-lead ui-studio-lead">{html.escape(words["lead"], quote=False)}</p>{picker}<div class="ui-studio-row">{chooser}</div>'
             f'{_navigator(ui, groups, words, selected)}<div class="ui-grid pocket-lab" data-pocket data-simulation-slot="workshop">'
             + "".join(_card(ui, topic, words, answers[topic["id"]], notes[topic["id"]], shown=topic["id"] == selected) for topic in found)
-            + f'</div>{quiz}' + physical_replay(words)
+            + f'</div>{quiz}' + physical_replay(words, notes["ising-chain"])
             + f'<noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     rooms = rich.room_bundles(python_sources(), ROOM)
     script = entry.entry_module(MODULES, SCRIPT, data={

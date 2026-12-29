@@ -1719,10 +1719,12 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     assert original["schema"] == "aoi-math-replay/1"
     math_panel = shell_panel("pyramid-sort-wave")
     physical_panel = shell_panel("simulation")
-    def section(page, identifier):
-        return page.split(f'<details id="{identifier}" data-math-source-sha="{sha}">',1)[1].split("</details>",1)[0]
-    math = section(math_panel, "pyramid-math-replay")
-    phys = section(physical_panel, "simulation-ising-replay")
+    def section(page, tag, identifier):
+        return page.split(f'<{tag} id="{identifier}"',1)[1].split(f"</{tag}>",1)[0]
+    math = section(math_panel, "details", "pyramid-math-replay")
+    phys = section(physical_panel, "article", "simulation-ising-replay")       # 🧲 one of the topics, not a fold under each of them
+    assert f'data-math-source-sha="{sha}"' in math and f'data-math-source-sha="{sha}"' in phys
+    assert 'data-library-case="ising-chain" hidden><h2>🧲 1次元イジング鎖</h2>' in phys and "前もって計算した値" in phys
     assert href in math and href in phys
     assert 'href="#simulation-ising-replay"' in math and 'href="#pyramid-math-replay"' in phys
     expected_cards = (sum(len(c["rows"]) for c in original["cumulative"])
