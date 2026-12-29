@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import hashlib
 import html
 import importlib.util
 import json
@@ -832,9 +833,15 @@ def figure_css_once(page, dragowing=None):
 MOCK_STYLE = "<style data-ui-mock></style>"
 
 
+def fence_key(language, body):
+    """🔑 A drawn fence's name in the cache: its language, a line break, then a digest of what was typed, so the cache
+    does not carry every manuscript a second time."""
+    return f"{language}\n{hashlib.blake2b(body.encode('utf-8'), digest_size=12).hexdigest()}"
+
+
 @functools.cache
 def _drawn():
-    """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room. The one stylesheet
+    """🎨 What the build drew, by what was typed (``fence_key`` → HTML): beside this file in the room. The one stylesheet
     every ui-mock carries is not kept with each of them (``MOCK_STYLE`` stands for it): the room's ascii_artist has it."""
     import ascii_artist as aa
     shared = f"<style>{aa.figure_css('ui-mock')}</style>"
@@ -1419,7 +1426,7 @@ def preview(text, languages=(), paged=False):
 
     def owner(language):
         def draw(body):
-            key = f"{language}\n{body}"
+            key = fence_key(language, body)
             if key in drawn:
                 return drawn[key]
             if language in deferred:
@@ -1958,7 +1965,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     if drawn is not None:
         def record(language, render):
             def draw(body):
-                key = f"{language}\n{body}"
+                key = fence_key(language, body)
                 if key not in drawn:
                     drawn[key] = render(body)
                 return drawn[key]

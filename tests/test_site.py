@@ -373,7 +373,21 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         *(('latex', 'markdown', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
-    toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
+    # 🔑 the cache names a fence by its language and a digest of what was typed, so it does not carry the manuscripts again:
+    # what was typed is read here by drawing the shipped documents once more
+    assert all(re.fullmatch(r'[a-z-]+\n[0-9a-f]{24}', key) for key in drawn)
+    texts, key_of = {}, rich.fence_key
+    def remembered(language, body):
+        texts[key_of(language, body)] = body
+        return key_of(language, body)
+    rich.fence_key = remembered
+    try:
+        for text in rich.preset_documents().values():
+            rich.render_fragment(text, drawn={}, heading_ids=True)
+    finally:
+        rich.fence_key = key_of
+    typed = {f"{key.partition(chr(10))[0]}\n{texts[key]}": value for key, value in drawn.items() if key in texts}
+    toon_drawn = {key.split('\n', 1)[1]: value for key, value in typed.items() if key.startswith('toon\n')}
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
@@ -425,13 +439,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert sorted(map(tuple, hub['edges'])) == sorted(('OLNM', node) for node in surrounding)
     correspondence, = [data for data in graphs if 'before-a' in data['nodes']]
     assert correspondence['edges'] == [['before-a', 'after-a'], ['before-b', 'after-b']]
-    wave_key, = [key for key in drawn if key.startswith('toon\n') and '復元の完全性（模式）' in key]
+    wave_key, = [key for key in typed if key.startswith('toon\n') and '復元の完全性（模式）' in key]
     wave = toon.parse_toon(wave_key.split('\n', 1)[1])['multi-series']
     assert wave['series'][0]['x'] == [-0.5, 0.5, None, 2.5, 4.5]
     assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
     assert [(s['x0'], s['x1']) for s in wave['shapes']] == [(0.5, 2.5), (4.5, 5.5)]
-    svg = ET.fromstring(re.search(r'<svg\b.*?</svg>', drawn[wave_key], re.S)[0].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1))
+    svg = ET.fromstring(re.search(r'<svg\b.*?</svg>', typed[wave_key], re.S)[0].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1))
     ns = '{http://www.w3.org/2000/svg}'
     # 🌗 one drawing for every theme: words and axes take the page's text colour, a line that dark paper hides is lighter there
     assert {t.get('fill') for t in svg.iter(ns + 'text')} == {'currentColor'}
@@ -447,14 +461,14 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert len(bands) == 2 and all(float(r.get('fill-opacity')) == 0.12 for r in bands)
     assert float(bands[0].get('width')) == pytest.approx(2 * float(bands[1].get('width')), abs=0.1)
 
-    flow_key, = [key for key in drawn if key.startswith('toon\n') and 'ワークフローの部分再実行（模式）' in key]
+    flow_key, = [key for key in typed if key.startswith('toon\n') and 'ワークフローの部分再実行（模式）' in key]
     diagram = toon.parse_toon(flow_key.split('\n', 1)[1])['diagram']
     assert diagram['rows'] == [['input'], ['py', 'js'], ['rerun', 'restore'], ['join']]
     assert {(e['source'], e['target']) for e in diagram['edges']} == {
         ('input', 'py'), ('input', 'js'), ('py', 'rerun'), ('js', 'restore'),
         ('rerun', 'join'), ('restore', 'join')}
-    assert all(label in drawn[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
-    assert 'ascii-artist-card-diagram' in drawn[flow_key]
+    assert all(label in typed[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
+    assert 'ascii-artist-card-diagram' in typed[flow_key]
     taxonomy = {}
     for key, value in toon_drawn.items():
         try:
@@ -1135,7 +1149,7 @@ def test_a_saved_page_shows_a_search_as_the_link_its_form_would_open(monkeypatch
         source = f'前\n\n```toon\n{fence % value}```\n\n後\n'
         form = rich.render_fragment(source, build_time={})
         assert form.count('<form class="ui-search"') == 1
-        monkeypatch.setattr(rich, '_drawn', lambda: {'toon\n' + (fence % value).rstrip('\n'): re.search(r'<form.*?</form>', form, re.S)[0]})
+        monkeypatch.setattr(rich, '_drawn', lambda: {rich.fence_key('toon', (fence % value).rstrip('\n')): re.search(r'<form.*?</form>', form, re.S)[0]})
         assert '<form class="ui-search"' in rich.preview(source)             # the room's own frame keeps it: its button opens the address
         saved = rich.preview(source, paged=True)
         assert not re.search(r'<(?:form|input|button)\b', saved) and '前' in saved and '後' in saved
