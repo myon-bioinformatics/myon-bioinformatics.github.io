@@ -3056,12 +3056,12 @@ def site_examples():
         path = f"{SITE}#{tool}"
         source = read(path)
         lines = source.splitlines(keepends=True)
-        heads = [heading["line"] - 1 for heading in md.extract_sections(source, line_numbers=True) if heading["level"] <= 2]
+        heads = [heading["line"] - 1 for heading in md.extract_sections(source, line_numbers=True) if heading["level"] <= 3]
         bodies = ["".join(lines[begin + 1:end]).strip()
                   for begin, end in zip(heads, [*heads[1:], len(lines)])
-                  if lines[begin].strip() == "## 📚 記載例"]
+                  if lines[begin].strip() == "### 📚 記載例"]
         if len(bodies) != 1 or not bodies[0]:
-            raise ValueError(f"{path}: each tool has one nonempty ## 📚 記載例 section")
+            raise ValueError(f"{path}: each tool has one nonempty ### 📚 記載例 section in its manual")
         parts = [f"## {row['title']}", f"[工房を開く](#{tool}) · 原稿：`{path}`", bodies[0]]
         data = app_data(source, tool) if tool in app_named(source) else {}
         if library := data.get("library"):
@@ -3405,7 +3405,14 @@ def gradation(text, level):
         mark = HELP_HEADING.match(lines[start])
         if not mark or mark[1] in keep:
             kept.extend(lines[start:end])
-    return "".join(kept)
+    result = "".join(kept)
+    if level == "prose":
+        # This synthetic level deliberately removes every tool's manual, the source of this gather.
+        # Do not relax site_examples' missing-section check for real manuscripts.
+        result = _sub_outside_examples(GATHER, lambda match:
+            "記載例は使い方付きの段階で集約します。\n"
+            if _toon().parse_toon("gather:\n" + match[1])["gather"] == {"examples": "site"} else match[0], result)
+    return result
 
 
 def _sections(text):

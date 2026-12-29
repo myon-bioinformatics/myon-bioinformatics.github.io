@@ -7362,12 +7362,17 @@ def test_example_studio_gathers_all_tool_examples_and_live_catalogues(monkeypatc
     assert re.findall(r"^\[工房を開く\]\(#([a-z-]+)\) · 原稿：", generated, re.M) == [row["id"] for row in tools]
     assert "[工房を開く](#example-studio)" not in generated and "examples: site" not in generated
     assert len(tools) >= 21
+    hub = rich.read("docs/site.md#example-studio")
+    assert "examples: site" not in rich.gradation(hub, "prose")
+    assert "記載例は使い方付きの段階で集約します。" in rich.gradation(hub, "prose")
+    assert "examples: site" in rich.gradation(hub, "manual")
     for row in tools:
         tool = row["id"]
         source = rich.read(f"docs/site.md#{tool}")
-        examples = [section for section in rich._sections(source) if section.startswith("## 📚 記載例\n")]
-        assert len(examples) == 1 and examples[0].split("\n", 1)[1].strip() in generated, tool
-        assert len(re.findall(r"^\| ", examples[0], re.M)) >= 5, tool
+        manual = next(section for section in rich._sections(source) if section.startswith("## ❓"))
+        assert manual.count("### 📚 記載例\n") == 1, tool
+        examples = manual.split("### 📚 記載例\n", 1)[1].strip()
+        assert examples in generated and len(re.findall(r"^\| ", examples, re.M)) >= 5, tool
         if tool in rich.app_named(source):
             for case in rich.app_data(source, tool).get("library", []):
                 assert case["note"] in generated, (tool, case["case"])
@@ -7382,7 +7387,7 @@ def test_example_studio_gathers_all_tool_examples_and_live_catalogues(monkeypatc
     path = "docs/site.md#maps"
     read = rich.read
     monkeypatch.setattr(rich, "read", lambda src, *a, **kw: read(src, *a, **kw).replace(
-        "## 📚 記載例", "## 別の節") if src == path else read(src, *a, **kw))
+        "### 📚 記載例", "### 別の節") if src == path else read(src, *a, **kw))
     with pytest.raises(ValueError, match=r"docs/site.md#maps"):
         rich.site_examples()
 
