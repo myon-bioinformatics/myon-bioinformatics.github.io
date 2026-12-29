@@ -2075,6 +2075,39 @@ def test_judgment_is_canonical_and_old_search_lands_on_the_workshop(page):
     expect(page.locator("#tools-chat-sheet-title")).to_have_attribute("role", "heading")
 
 @pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("terminal", "github-like"))
+def test_unknown_tool_fragment_provides_list_link_without_breaking_known_routes(page, width, theme):
+    """The staged Tools shell gives a readable return path for unknown or malformed fragments (#1060)."""
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto("/tools/#molecule-viewer", wait_until="domcontentloaded")
+    page.wait_for_function("globalThis.uiViews?.current === 'home'")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    notice = page.locator('[data-ui-view-not-found]')
+    expect(notice).to_be_visible()
+    expect(notice).to_contain_text('指定された画面が見つかりません')
+    assert notice.get_attribute('role') == 'status'
+    link = notice.get_by_role('link', name='一覧へ')
+    expect(link).to_have_attribute('href', '#home')
+    link.click()
+    expect(notice).to_have_count(0)
+    expect(page.locator('#home')).to_be_visible()
+    assert page.evaluate('location.hash') == '#home'
+
+    page.goto("/tools/#maps", wait_until="domcontentloaded")
+    page.wait_for_function("uiViews.current === 'maps'")
+    expect(notice).to_have_count(0)
+    page.evaluate("location.hash = '%invalid'")
+    expect(notice).to_be_visible()
+    assert page.evaluate("uiViews.current") == 'maps'
+    page.evaluate("location.hash = 'molecule'")
+    page.wait_for_function("uiViews.current === 'molecule' && !document.documentElement.dataset.uiViewLoading")
+    expect(notice).to_have_count(0)
+    expect(page.locator('#molecule')).to_be_visible()
+    expect(page.locator('#maps')).to_be_hidden()
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
     page.add_init_script(r"""
