@@ -1,6 +1,5 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
-import re
 from html import escape
 
 from pswlib.shared import emoji_key
@@ -123,7 +122,7 @@ CSS = """
 #world-relics-menu li{padding:.3rem .5rem}
 #world-relics-menu li a{padding:0}
 #world-relics-menu small{display:block}
-[data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away],[data-world-shell] .ui-world-lang{display:none!important}
+[data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away]{display:none!important}
 """
 
 JS = r"""
@@ -288,7 +287,7 @@ route();tellStars();syncRelics();
 # The header leads; it runs after the world's engine (world.js binds every board and 🌐 as it loads).
 # 📟 One board: while the world shows, the open space's own title, clock, "in N min" and gauge stand in
 # the common header's board's place; that board steps aside and comes back when another tool or space opens.
-# 🌐 One 🌐, the header's: every world follows it (ui-lang), now and on each change; their own 🌐 is hidden here (CSS).
+# 🌐 One 🌐, the header's: every world, and the words of the world's own around them, follow it (ui-lang), now and on each change.
 HEADER_JS = r"""
 const shell=document.querySelector('[data-world-shell]'),head=document.querySelector('[data-ui-chrome]'),own=head?.querySelector(':scope>.ui-board');
 const boards=[...shell.querySelectorAll('[data-world-space]')].map(p=>p.querySelector('.ui-board')).filter(Boolean).map(b=>[b,b.parentNode,b.nextSibling]);
@@ -298,9 +297,10 @@ function oneBoard(){
  own.toggleAttribute('data-world-away',!!open);
 }
 if(own){addEventListener('hashchange',oneBoard);shell.addEventListener('world-location',oneBoard);document.addEventListener('ui-chrome-view',oneBoard);oneBoard()}
-const tongue=head?.querySelector('[data-lang]'),follow=lang=>{for(const s of shell.querySelectorAll('[data-world-space] [data-lang]'))   // set as a person would
- if(lang&&s.value!==lang&&[...s.options].some(o=>o.value===lang)){s.value=lang;s.dispatchEvent(new Event('change',{bubbles:true}))}};
-if(tongue){document.addEventListener('ui-lang',e=>follow(e.detail?.lang));follow(tongue.value)}
+const tongue=head?.querySelector('[data-lang]'),follow=lang=>{if(!lang)return;
+ for(const map of shell.querySelectorAll('[data-ui-world]'))map.world.setLang(lang);
+ sayIn(document.body,lang,n=>!n.closest('[data-ui-world]'))};
+if(tongue){document.addEventListener('ui-lang',e=>follow(e.detail?.lang));if(tongue.value!=='ja')follow(tongue.value)}
 """
 
 
@@ -381,23 +381,6 @@ def tokyo_survey(points):
             f'{teams}<button type="button" class="ui-button" disabled>派遣して報告を受け取る</button> <output></output><ul></ul></details>')
 
 
-def own_words(ui, body: str) -> str:
-    """🛖 🕹️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's 🛖 and 🕹️ read "this
-    world's" in every language 🌐 offers (words of its own, ``data-labels``, instead of the shared catalogue's "home" and "settings")."""
-    from pswlib import chrome as psw_chrome
-    said = {'home': ('このワールドのホーム', "This world's home", 'Accueil de ce monde', 'Inicio de este mundo', 'Início deste mundo', 'بداية هذا العالم',
-                     '本世界的首页', 'Начало этого мира', 'Beranda dunia ini', 'Start dieser Welt', 'Mwanzo wa ulimwengu huu'),
-            'settings': ('このワールドの設定', "This world's settings", 'Réglages de ce monde', 'Ajustes de este mundo', 'Configurações deste mundo',
-                         'إعدادات هذا العالم', '本世界的设置', 'Настройки этого мира', 'Pengaturan dunia ini', 'Einstellungen dieser Welt',
-                         'Mipangilio ya ulimwengu huu')}
-    for key, start in (('home', r'<a class="ui-world-home"[^>]*\sdata-home\s'), ('settings', r'<details class="ui-world-menu" data-menu="settings"[^>]*><summary\s')):
-        words = dict(zip((code for code, _ in psw_chrome.CHROME_LANGS), said[key]))
-        labels = escape(json.dumps(words, ensure_ascii=False, separators=(",", ":")), quote=True)
-        own = f'aria-label="{escape(words["ja"], quote=True)}" title="{escape(words["ja"], quote=True)}" data-labels="{labels}"'
-        body = re.sub(f'({start})aria-label="[^"]*" title="[^"]*" data-t="{key}"', lambda m: m[1] + own, body, count=1)
-    return body
-
-
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
@@ -413,12 +396,10 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     for spec, _, areas in SPACE_GROUPS:
         data = specs[spec]
         route, *aliases = [key for key, _ in areas]
-        body = own_words(ui, world.world_html(data, embedded=True))
+        body = world.world_html(data, embedded=True, lift=lift_options(tree, spec))
         if spec == 'cities':
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)
-        options = lift_options(tree, spec)
-        body = re.sub(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + options + m[2], body, flags=re.S)
         body = ''.join(f'<span id="{alias}"></span>' for alias in aliases) + body
         sections.append(f'<section id="{route}" data-world-space="{spec}" aria-label="{escape(SPACES[route][1])}">{body}</section>')
     spaces = escape(json.dumps([[route, scene, label] for route, (scene, label) in SPACES.items()], ensure_ascii=False, separators=(",", ":")), quote=True)
@@ -442,7 +423,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
             + psw_chrome.chrome_rows_script({"settings": design["settings"]})
             + _psw_shared.module_script(rich.document_design_js(design, "world-design-panel"))
             + _psw_shared.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + _psw_shared.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/")) + _psw_shared.module_script(HEADER_JS))
+            + _psw_shared.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/")) + _psw_shared.module_script(f'import {{sayIn}} from "{js_href}";' + HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     css += '''
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}

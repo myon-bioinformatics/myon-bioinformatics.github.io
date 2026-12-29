@@ -2648,12 +2648,15 @@ def _detective_hud_html(detective: dict[str, Any] | None, floors: list[dict[str,
     )
 
 
-def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool) -> str:
+def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool, lift: str) -> str:
     """A shell world keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
     header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
     side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
+
+    ``embedded``: a screen's header has its own 🏠 ⚙️ and 🌐, so 🛖 and 🕹️ say "this world's" and there is no second 🌐
+    (``el.world.setLang`` follows the header's); ``lift``, 🛗's options there (every area, not this world's floors only).
     """
     wid, floors, avatars, tools = world["id"], world["floors"], world.get("avatars", []), world.get("tools", {})
     categories, playable, tiled = _world_categories(floors), _world_playable(world), any(f.get("tile") for f in floors)
@@ -2681,9 +2684,9 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         side += icon(wid, "more", escape(registered_icon("world.more")), _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-button ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" class="ui-button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
-                f'<label class="ui-world-lang">🌐 <select data-lang class="ui-input" {_wt("language")}>' +
+                ("" if embedded else f'<label class="ui-world-lang">🌐 <select data-lang class="ui-input" {_wt("language")}>' +
                 "".join(f'<option value="{code}" lang="{code}"{" selected" if i == 0 else ""}>{name}</option>' for i, (code, name) in enumerate(CHROME_LANGS)) +
-                '</select></label>' +
+                '</select></label>') +
                 f'<label class="ui-world-zoom">🔍 {dial_html("zoom", minimum=0.1, maximum=world["zoom_max"], step=0.05, value=1, attrs=_wt("zoom"))}</label>' +
                 f'<label class="ui-world-alpha">🫥 <input type="range" data-alpha min="0.2" max="1" step="0.1" value="0.9" {_wt("overlay")}></label>' +
                 (f'<label class="ui-world-names">🏷️ <select data-names-pick class="ui-input" {_wt("names")}>' +
@@ -2691,15 +2694,15 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
     bag = (icon(wid, "bag", escape(registered_icon("world.bag")), _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
            if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
-    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>{escape(registered_icon("world.home"))}</a>' +
+    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("ownHome" if embedded else "home")}>{escape(registered_icon("world.home"))}</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
                     icon(wid, "favorites", escape(registered_icon("world.favorites")), _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
                     (icon(wid, "progress", escape(registered_icon("world.progress")), _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon(wid, "settings", escape(registered_icon("world.settings")), _wt("settings"), settings, hidden=True))
+                    icon(wid, "settings", escape(registered_icon("world.settings")), _wt("ownSettings" if embedded else "settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
-            "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
+            (lift or "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors))) +
             '</select></label></footer>') if len(floors) > 1 else ""
     rpg_hud = _rpg_hud_html(world.get("rpg"))
     rescue_hud = _rescue_hud_html(world.get("rescue"), floors)
@@ -2709,7 +2712,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
             f'{rpg_hud}{rescue_hud}{detective_hud}<div class="ui-world-body">{view}<div class="ui-world-side">{side}</div></div>{foot}{tail}')
 
 
-def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
+def _map_html(world: dict[str, Any], *, embedded: bool = False, lift: str = "") -> str:
     wid, floors, shell = world["id"], world["floors"], _world_shell(world)
     rpg, rescue, detective = world.get("rpg"), world.get("rescue"), world.get("detective")
     categories = _world_categories(floors)
@@ -2743,14 +2746,14 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
     view = f'<div class="ui-world-view" tabindex="0"><div class="ui-world-cam" style="--fx:0;--fy:0;--z:1">{"".join(stage for stage, _ in built)}</div></div>'
     tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []), shell)}{rpg_json}{rescue_json}{detective_json}{education_tail(world)}</section>'
     if shell:
-        return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded)
+        return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded, lift=lift)
     return _classic_html(world, head=head, radios=radios, labels=labels, view=view, tail=tail)
 
 
-def world_html(spec: Any, *, embedded: bool = False) -> str:
+def world_html(spec: Any, *, embedded: bool = False, lift: str = "") -> str:
     """Semantic HTML for a world; every label and body is escaped. Works without JavaScript (scroll, :target, radios)."""
     world = world_validate(spec)
-    return (_shots_html(world) if world["shots"] else "") + (_map_html(world, embedded=embedded) if world["floors"] else "")
+    return (_shots_html(world) if world["shots"] else "") + (_map_html(world, embedded=embedded, lift=lift) if world["floors"] else "")
 
 
 
@@ -3249,7 +3252,7 @@ const save=patch=>{if(unified&&Array.isArray(patch.fav)){
 let lang='ja';const sel=el.querySelector('[data-lang]'),
  say=root=>sayIn(root,lang),
  around=n=>!n.closest('[data-ui-world]')?.querySelector('[data-lang]'),   // the page around the scenes (the switcher, the way back, the site's foot) and a scene without a 🌐 of its own
- setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;if(sel)sel.value=to;say(el);sayIn(document.body,to,around);sayAround(to,around);spreadNames()};
+ setLang=to=>{if(!CHROME_LANGS.includes(to))return;lang=to;el.lang=to;say(el);if(sel){sel.value=to;sayIn(document.body,to,around);sayAround(to,around)}spreadNames()};   // without a 🌐 of its own (embedded) the page's calls el.world.setLang and says the rest
 sel?.addEventListener('change',()=>{setLang(sel.value);save({lang})});
 // 🎒 items collected from spots (kept in localStorage beside fav, lang, names, alpha).
 const spotRows=()=>[...el.querySelectorAll('.ui-world-spots a')],bagList=el.querySelector('.ui-world-bag'),bag=new Set(),takeBtns=()=>[...el.querySelectorAll('.ui-sheet-item .ui-world-take')],
@@ -3273,7 +3276,7 @@ if(bagList){for(const b of takeBtns())b.hidden=false;
 const kept=load();
 bindFavs(el,say,kept,save);
 if(bagList){for(const b of takeBtns())if(Array.isArray(kept.bag)&&kept.bag.includes(b.dataset.itemId))bag.add(b.dataset.itemId);if(bag.size)showBag()}
-if(typeof kept.lang==='string'&&kept.lang!=='ja')setLang(kept.lang);
+if(sel&&typeof kept.lang==='string'&&kept.lang!=='ja')setLang(kept.lang);
 // 🏷️ the name layer (names / dots / off) switches without a reload and is kept with the language.
 const namesPick=el.querySelector('[data-names-pick]'),setNames=to=>{if(!['names','dots','off'].includes(to))return;el.dataset.names=to;if(namesPick)namesPick.value=to;spreadNames()};
 if(typeof kept.names==='string')setNames(kept.names);
@@ -3343,7 +3346,7 @@ if(typeof ResizeObserver!=="undefined")new ResizeObserver(apply).observe(view);
 const fromHash=()=>{const hash=location.hash.slice(1),a=hash&&el.querySelector(`.ui-spot[href="#${CSS.escape(hash)}"],.ui-actor[href="#${CSS.escape(hash)}"]`);if(a){open(hash);if(a.dataset.x!==undefined)focusSpot(a)}else open(null)};
 addEventListener("hashchange",fromHash);home();fromHash();
 // Behaviors consume the same controller instead of copying the camera, movement or inventory.
-el.world={floor,where:()=>walk.where?.(),load,save,close,
+el.world={floor,where:()=>walk.where?.(),load,save,close,setLang,
  open(id){shut();open(id);const mark=[...el.querySelectorAll('.ui-spot,.ui-actor')].find(a=>a.getAttribute('href')==='#'+id);if(mark?.dataset.x!==undefined)focusSpot(mark);history.replaceState(null,'','#'+id);if(unified)unified.dispatchEvent(new Event('world-location'));},
  bag:{has:id=>bag.has(id),take:takeItem}};
 return el}

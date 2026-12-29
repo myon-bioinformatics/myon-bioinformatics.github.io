@@ -2667,6 +2667,9 @@ def test_one_concept_one_emoji_and_no_visible_duplicates():
         actual_world.add(psw_shared.emoji_key(world_glyph))
     assert len(actual_site) == len(actual_world) == len(pairs)
     assert actual_site.isdisjoint(actual_world)
+    # 🌐 one 🌐, the screen's: an embedded world has none, and its 🛖 🕹️ are "this world's" in every language
+    assert "data-lang" not in world and 'data-t="ownHome">' in world and 'data-t="ownSettings">' in world
+    assert "data-lang" in W.world_html(_world()) and 'data-t="ownHome"' not in W.world_html(_world())
 
 
 def test_icon_manuscript_is_the_renderer_and_queryu_input(monkeypatch):

@@ -7,11 +7,12 @@
 
 道具ページの chrome と共通の言葉（🏠 ⭐ ⚙️ 🌐 🗒️ ⋯、🫧 🚪 📦、「あとN分」）は
 PySaiyanWeBoo のカタログ（`chrome_word`）が正本で、ここには書きません。
+`ownHome`・`ownSettings` は、サイトのヘッダーの 🏠 ⚙️ と並ぶ画面（`embedded`）でのワールド自身の 🛖 🕹️ です。
 言葉を直す・足すときはこの表だけを直します。`scripts/world.py` の `world_text` が読み、
 形（キーの重複なし、全言語そろっていること）を確かめて `WORLD_TEXT` になります。
 
 ```toon
-text[69]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+text[71]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   avatar,絵文字を変える,Change emoji,Changer d'emoji,Cambiar emoji,Mudar emoji,تغيير الرمز التعبيري,更换表情,Сменить эмодзи,Ganti emoji,Emoji ändern,Badilisha emoji
   zoom,ズーム（回して拡大・縮小）,Zoom (turn to zoom in or out),Zoom (tournez pour agrandir ou réduire),Zoom (gira para acercar o alejar),Zoom (gire para aproximar ou afastar),التكبير (أدر للتكبير أو التصغير),缩放（旋转以放大或缩小）,"Масштаб (поверните, чтобы приблизить или отдалить)",Zum (putar untuk memperbesar atau memperkecil),Zoom (drehen zum Vergrößern oder Verkleinern),Kuza (zungusha kukuza au kupunguza)
   overlay,地図の上の操作類の透け具合,How see-through the controls over the map are,Transparence des commandes sur la carte,Transparencia de los controles sobre el mapa,Transparência dos controles sobre o mapa,شفافية عناصر التحكم فوق الخريطة,地图上控件的透明度,Прозрачность элементов управления над картой,Transparansi kontrol di atas peta,Durchsichtigkeit der Bedienelemente über der Karte,Uwazi wa vidhibiti juu ya ramani
@@ -81,6 +82,8 @@ text[69]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   next,つぎへ,Next,Suivant,Siguiente,Próximo,التالي,下一句,Далее,Lanjut,Weiter,Inayofuata
   open_chest,宝箱をあける,Open chest,Ouvrir le coffre,Abrir el cofre,Abrir o baú,فتح الصندوق,打开宝箱,Открыть сундук,Buka peti,Truhe öffnen,Fungua sanduku
   quiz,クイズ,Quiz,Quiz,Cuestionario,Quiz,اختبار,问答,Викторина,Kuis,Quiz,Jaribio
+  ownHome,このワールドのホーム,This world's home,Accueil de ce monde,Inicio de este mundo,Início deste mundo,بداية هذا العالم,本世界的首页,Начало этого мира,Beranda dunia ini,Start dieser Welt,Mwanzo wa ulimwengu huu
+  ownSettings,このワールドの設定,This world's settings,Réglages de ce monde,Ajustes de este mundo,Configurações deste mundo,إعدادات هذا العالم,本世界的设置,Настройки этого мира,Pengaturan dunia ini,Einstellungen dieser Welt,Mipangilio ya ulimwengu huu
 ```
 
 ## 📜 会話の知識と探索の巻物
