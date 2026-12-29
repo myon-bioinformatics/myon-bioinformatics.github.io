@@ -204,7 +204,8 @@ class ToolChromeTests(unittest.TestCase):
         page.wait_for_function("() => document.querySelector('.ui-chrome')?.hasAttribute('data-js')")
         cam.hold(600)
         self.assertEqual(page.get_attribute(".ui-chrome .ui-world-home", "aria-label"), "Home")                    # 🌐 followed
-        self.assertEqual(page.get_attribute(".ui-chrome .ui-world-star >> nth=0", "aria-label"), "Favorite: 🌊 流れの実験室")       # and the rows the script made speak it
+        current = page.locator('.ui-chrome .ui-world-spots li[data-here]', has=page.locator('a[aria-current="page"]'))
+        expect(current.locator(".ui-world-star")).to_have_attribute("aria-label", "Favorite: 🌊 流れの実験室")   # this tool, not the saved rows above it
         favs = self.menu(page, "favorites")
         self.assertEqual([star.get_attribute("aria-label") for star in favs.locator(".ui-world-star").all()], ["Favorite: 🎞 GIF工房 › つくる", "Favorite: 🎞 GIF工房"])
         self.assertEqual(favs.locator("a").all_inner_texts(), ["🎞 GIF工房 › つくる", "🎞 GIF工房"])                   # ⭐ followed: places of another tool
