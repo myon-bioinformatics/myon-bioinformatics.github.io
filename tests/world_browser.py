@@ -60,6 +60,55 @@ class AreaTests(unittest.TestCase):
         cls.server_url = cls.enterClassContext(serve_static(site))
         cls.browser = _world_browser
 
+    def test_world_place_star_keeps_the_named_target(self):
+        """Use the staged world, not the separate tool chrome; saved rows and language share one target."""
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{self.server_url}/tools/#world")
+        space = page.locator('[data-world-space="overworld"]')
+        expect(space).to_be_visible()
+        space.locator(".ui-world-pick-grid [data-emoji]").first.click()
+        spots = space.locator('[data-menu="spots"]')
+        spots.locator(":scope > summary").click()
+        row = spots.locator('li', has=page.locator('a[href="#overworld-spot-meadow-town"]'))
+        target = "🏘️ はじまりの村"
+        expect(row.locator("a")).to_contain_text(target)
+        star = row.locator(".ui-world-star")
+        expect(star).to_have_attribute("aria-label", "お気に入り：" + target)
+        expect(star).to_have_attribute("data-label-target", target)
+        star.click()
+        expect(star).to_have_attribute("aria-pressed", "true")
+        # The per-world list is hidden in the integrated site; the common header
+        # presents it under the area's named path and reports removals back.
+        local = space.locator(".ui-world-favs .ui-world-star")
+        expect(local).to_have_count(1)
+        expect(local).to_have_attribute("aria-label", "お気に入り：" + target)
+        fav = page.locator('.ui-chrome [data-menu="favorites"]')
+        fav.locator(":scope > summary").click()
+        saved = fav.locator(".ui-world-star")
+        expect(saved).to_have_count(1)
+        expect(saved).to_have_attribute("aria-label", "お気に入り：🌍 村 › " + target)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.locator('.ui-chrome [data-lang]').select_option("en")
+        # In the translated view the label uses the displayed place name and
+        # remains tied to the same original data-label-target.
+        translated = row.locator("a").evaluate("a => a.lastChild.textContent")
+        expect(star).to_have_attribute("aria-label", "Favorite: " + translated)
+        expect(local).to_have_attribute("aria-label", "Favorite: " + translated)
+        expect(star).to_have_attribute("data-label-target", target)
+        if not saved.is_visible():
+            fav.locator(":scope > summary").click()
+        saved_name = saved.locator("..").locator("a").evaluate("a => a.lastChild.textContent")
+        expect(saved).to_have_attribute("aria-label", "Favorite: " + saved_name)
+        saved.click()
+        expect(saved).to_have_count(0)
+        expect(local).to_have_count(0)
+        expect(star).to_have_attribute("aria-pressed", "false")
+        self.assertEqual(errors, [])
+
     def area_opens(self, route):
         spec, label = SPACES[route]
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
@@ -155,8 +204,10 @@ class ToolChromeTests(unittest.TestCase):
         page.wait_for_function("() => document.querySelector('.ui-chrome')?.hasAttribute('data-js')")
         cam.hold(600)
         self.assertEqual(page.get_attribute(".ui-chrome .ui-world-home", "aria-label"), "Home")                    # 🌐 followed
-        self.assertEqual(page.get_attribute(".ui-chrome .ui-world-star >> nth=0", "aria-label"), "Favorite")       # and the rows the script made speak it
+        current = page.locator('.ui-chrome .ui-world-spots li[data-here]', has=page.locator('a[aria-current="page"]'))
+        expect(current.locator(".ui-world-star")).to_have_attribute("aria-label", "Favorite: 🌊 流れの実験室")   # this tool, not the saved rows above it
         favs = self.menu(page, "favorites")
+        self.assertEqual([star.get_attribute("aria-label") for star in favs.locator(".ui-world-star").all()], ["Favorite: 🎞 GIF工房 › つくる", "Favorite: 🎞 GIF工房"])
         self.assertEqual(favs.locator("a").all_inner_texts(), ["🎞 GIF工房 › つくる", "🎞 GIF工房"])                   # ⭐ followed: places of another tool
         cam.hold(900)
         kept = page.evaluate("Object.fromEntries(Object.keys(localStorage).map(k => [k, JSON.parse(localStorage.getItem(k))]))")

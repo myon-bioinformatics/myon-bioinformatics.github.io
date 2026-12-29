@@ -353,6 +353,25 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     assert 'ui-world-pause"' not in side and "data-pick-open" not in side
     assert '<a href="#school-spot-flowers" data-x="480" data-y="96" data-floor="yard">' in html                                  # a place on another floor shows 🛗, not an arrow
     assert html.count("ui-world-star") >= 5 and 'class="ui-world-rows ui-world-favs"' in head
+    from html.parser import HTMLParser
+    class Stars(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.rows = []
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if tag == "button" and a.get("class") == "ui-world-star":
+                self.rows.append(a)
+    stars = Stars()
+    stars.feed(html)
+    expected = [spot["label"] for floor in W.world_validate(_world())["floors"] for spot in floor["spots"]]
+    assert [a["data-label-target"] for a in stars.rows] == expected
+    assert [a["aria-label"] for a in stars.rows] == ["お気に入り：" + name for name in expected]
+    assert all(a["title"] == a["aria-label"] and a["aria-pressed"] == "false" for a in stars.rows)
+    escaped = Stars()
+    escaped.feed('<button class="ui-world-star" ' + W._wt("star", target='A & "B"') + '>☆</button>')
+    assert escaped.rows[0]["data-label-target"] == 'A & "B"'
+    assert escaped.rows[0]["aria-label"] == 'お気に入り：A & "B"'
     assert "✖️" in html   and ">Close<" not in html and "ほかの絵文字・文字 <input" not in html                                   # icons, with the words in aria-label
     assert 'data-grid data-shell' in html and ' data-shell' in html
 
