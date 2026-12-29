@@ -266,6 +266,8 @@ def _known(observed: dict | None, dump) -> list[str]:
                                'note': f'{name} · {"PR" if item["kind"] == "pr" else "Issue"} #{item["number"]}',
                                **({'href': item['url']} if item.get('url') else {})}
                               for name, item in other], fold='残る Issue・PR（bug / limitation 以外）')
+    if any('otherOpen' not in row for row in opened):
+        out += ['未解決 Issue・PR のリンク内訳は未観測です。次の GitHub 観測更新後に表示します。', '']
     if labeled:
         out += _listing(dump, [{'text': item['title'], 'note': ' · '.join([item['repo'], ', '.join(item.get('labels') or [])]),
                                 'href': item['url']} for item in labeled])
@@ -309,6 +311,9 @@ def _known(observed: dict | None, dump) -> list[str]:
         out.append('')
         detail = [(row['name'], name, counts) for row in failures
                   for name, counts in (row['ci'].get('byWorkflow') or {}).items() if counts['failed']]
+        unknown = [row['name'] for row in failures if not row['ci'].get('byWorkflow')]
+        if unknown:
+            out += ['ワークフロー別の内訳は未観測: ' + '・'.join(_cell(name) for name in unknown) + '。', '']
         if detail:
             out += ['| リポジトリ | ワークフロー | 同じ標本内の失敗 / 取得実行数 |',
                     '| --- | --- | ---: |']

@@ -1012,26 +1012,26 @@ def test_honesty_observation_counts_labeled_stale_ci_and_missing_tests(monkeypat
     from datetime import datetime, timezone
 
     now = datetime(2026, 12, 26, tzinfo=timezone.utc)
-    repos = [{"name": "Aoi", "archived": False}, {"name": "Old", "archived": True, "fork": False}]
+    repos = [{"name": "Aoi", "archived": False}, {"name": "Old", "archived": True, "fork": False},
+             {"name": "Private", "private": True}]
     issues = [
         {"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 1, "title": "bug",
          "html_url": "https://github.com/myon-bioinformatics/Aoi/issues/1", "updated_at": "2026-11-01T00:00:00Z",
-         "labels": [{"name": "bug"}]},
+         "labels": [{"name": "BUG"}, {"name": "limitation"}]},
         {"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 2, "title": "later",
          "html_url": "https://github.com/myon-bioinformatics/Aoi/issues/2", "updated_at": "2026-12-20T00:00:00Z",
-         "labels": []},
+         "labels": [{"name": "documentation"}]},
+        {"repository_url": "https://api.github.com/repos/myon-bioinformatics/Private", "number": 9, "title": "private",
+         "labels": [{"name": "bug"}]},
     ]
     pulls = [{"repository_url": "https://api.github.com/repos/myon-bioinformatics/Aoi", "number": 3,
               "updated_at": "2026-12-01T00:00:00Z"}]
 
+    searches = []
+
     def fake_search(query):
-        if "is:pr" in query:
-            return pulls
-        if "label:bug" in query:
-            return issues[:1]
-        if "label:limitation" in query:
-            return []
-        return issues
+        searches.append(query)
+        return pulls if "is:pr" in query else issues
 
     def fake_optional(path):
         if path.endswith("/actions/runs?per_page=20"):
@@ -1049,6 +1049,9 @@ def test_honesty_observation_counts_labeled_stale_ci_and_missing_tests(monkeypat
     aoi = next(row for row in observed["repos"] if row["name"] == "Aoi")
     assert (aoi["openIssues"], aoi["openPulls"], aoi["staleIssues30"], aoi["stalePulls14"]) == (2, 1, 1, 1)
     assert aoi["labeled"][0]["title"] == "bug" and aoi["ci"]["failed"] == 1 and aoi["tests"] is False
+    assert aoi["labeled"][0]["labels"] == ["BUG", "limitation"]
+    assert searches == ["user:myon-bioinformatics is:public is:issue is:open", "user:myon-bioinformatics is:public is:pr is:open"]
+    assert observed["labeled"] == aoi["labeled"]
     assert [(item["kind"], item["number"]) for item in aoi["otherOpen"]] == [("issue", 2), ("pr", 3)]
     assert aoi["ci"]["byWorkflow"] == {"(名称不明)": {"sampled": 2, "failed": 1}}
     assert next(row for row in observed["repos"] if row["name"] == "Old")["archived"] is True

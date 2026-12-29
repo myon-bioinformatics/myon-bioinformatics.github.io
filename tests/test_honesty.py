@@ -229,6 +229,45 @@ def test_honesty_exposes_pr_only_repositories_and_unlabeled_work():
         {'text': 'fix', 'note': 'Aoi · PR #123', 'href': 'https://github.com/example/Aoi/pull/123'}]
 
 
+def test_legacy_snapshot_keeps_totals_but_explains_missing_drilldowns():
+    observed = {'generatedAt': '2026-12-28T21:07:20Z',
+                'totals': {'openIssues': 1, 'openPulls': 0, 'ciFailed': 1, 'ciSampled': 20},
+                'repos': [{'name': 'Aoi', 'openIssues': 1, 'openPulls': 0,
+                           'ci': {'observed': True, 'sampled': 20, 'failed': 1, 'latest': 'success'}}]}
+    report = honesty.measure({'index.html': GOOD.encode()})
+    text = write(report, [], [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert '| `Aoi` | 1 / 20 | success |' in text
+    assert 'ワークフロー別の内訳は未観測: Aoi。' in text
+    assert '未解決 Issue・PR のリンク内訳は未観測' in text
+    row = observed['repos'][0]
+    row['otherOpen'] = []
+    row['ci']['byWorkflow'] = {'CI': {'sampled': 20, 'failed': 1}}
+    text = write(report, [], [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert '| `Aoi` | CI | 1 / 20 |' in text and '内訳は未観測' not in text
+
+
+def test_issue_search_rejects_partial_or_changing_results(monkeypatch):
+    import pytest
+    from scripts import repos_catalog
+    row = lambda i: {'repository_url': 'https://api.github.com/repos/example/Aoi', 'number': i}
+    first = [row(i) for i in range(100)]
+    for replies in (
+        [{'total_count': 0, 'incomplete_results': True, 'items': []}],
+        [{'total_count': 1001, 'incomplete_results': False, 'items': first}],
+        [{'total_count': 2, 'incomplete_results': False, 'items': [row(0)]}],
+        [{'total_count': 101, 'items': first}, {'total_count': 102, 'items': [row(100)]}],
+        [{'total_count': 101, 'items': first}, {'total_count': 101, 'items': [row(0)]}],
+    ):
+        pending = iter(replies)
+        monkeypatch.setattr(repos_catalog, 'get_json', lambda path: next(pending))
+        with pytest.raises(ValueError, match='GitHub issue search'):
+            repos_catalog._search('user:example is:open')
+    for total, replies in [(0, [[]]), (100, [first]), (101, [first, [row(100)]])]:
+        pending = iter(replies)
+        monkeypatch.setattr(repos_catalog, 'get_json', lambda path: {'total_count': total, 'items': next(pending)})
+        assert repos_catalog._search('user:example is:open') == [row(i) for i in range(total)]
+
+
 def test_documented_host_requirements_are_not_blanket_rendering_exemptions():
     from scripts.project_pages import _honesty_needs_context
 
