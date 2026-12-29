@@ -1,15 +1,17 @@
 {
-  "generatedAt": "2026-12-28T21:07:20Z",
+  "generatedAt": "2026-12-29T02:05:41Z",
   "owner": "myon-bioinformatics",
-  "day14": "2026-12-14",
-  "day30": "2026-11-28",
+  "day14": "2026-12-15",
+  "day30": "2026-11-29",
   "count": 49,
   "repos": [
     {
       "name": "Aoi",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -18,16 +20,32 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "Aoi question inbox": {
+            "sampled": 12,
+            "failed": 0
+          },
+          "CI failure label (add only)": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Shared tool lock": {
+            "sampled": 3,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "ascii_artist",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -36,16 +54,32 @@
         "sampled": 20,
         "failed": 1,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 17,
+            "failed": 1
+          },
+          "Graph Update: uv in /. #1831654495": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 2,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "AttentionToJapaneseBeginners",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -61,9 +95,11 @@
     },
     {
       "name": "audio_any2any_gui",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -79,9 +115,11 @@
     },
     {
       "name": "BlueProbe",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -90,16 +128,35 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "BrowserTestKit",
+      "archived": false,
       "openIssues": 0,
-      "openPulls": 0,
+      "openPulls": 1,
       "labeled": [],
+      "otherOpen": [
+        {
+          "kind": "pr",
+          "number": 493,
+          "title": "Reject non-finite scroll receipt fields and missing measured offsets",
+          "url": "https://github.com/myon-bioinformatics/BrowserTestKit/pull/493"
+        }
+      ],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -108,16 +165,32 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 14,
+            "failed": 0
+          },
+          "Platform matrix": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1831831101": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "CaChereCyCle",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -126,16 +199,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "cli_args",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -144,16 +229,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "convert_img_fmt_to_webp-CUI-",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -169,9 +266,11 @@
     },
     {
       "name": "convert_img_fmt_to_webp-GUI-",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -187,9 +286,11 @@
     },
     {
       "name": "cumlative_usage",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -205,27 +306,41 @@
     },
     {
       "name": "DRAgoWing",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 17,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 3,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "Err-o-RoadRunner",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -234,16 +349,32 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 18,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Harvest failure corpus": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "FluidFullSpeedSimulation",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -252,16 +383,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 17,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 3,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "flutter_navigation_basic",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -277,9 +420,11 @@
     },
     {
       "name": "gh_identity",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -288,16 +433,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "GitHub_api_Template",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -313,9 +470,11 @@
     },
     {
       "name": "HelpYouBuildServer",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -331,9 +490,11 @@
     },
     {
       "name": "image_ext_converter_gui",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -349,9 +510,11 @@
     },
     {
       "name": "Ironmate",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -360,16 +523,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "Python tests and vendor verification": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "LINENotifyAPI_Template",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -385,27 +560,11 @@
     },
     {
       "name": "MAKIMONO",
+      "archived": false,
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
-      "staleIssues14": 0,
-      "staleIssues30": 0,
-      "stalePulls14": 0,
-      "stalePulls30": 0,
-      "ci": {
-        "sampled": 20,
-        "failed": 0,
-        "latest": null,
-        "observed": true
-      },
-      "tests": true,
-      "codeScanning": null
-    },
-    {
-      "name": "markdown",
-      "openIssues": 0,
-      "openPulls": 1,
-      "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -414,16 +573,90 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 10,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1831998122": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "JSONL archive portability": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "Galleria optional UI": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1831888247": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "LibreChat Docker smoke": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Component runtime": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "OpenWebUI Docker smoke": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Wikipedia article screenshot": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
+      },
+      "tests": true,
+      "codeScanning": null
+    },
+    {
+      "name": "markdown",
+      "archived": false,
+      "openIssues": 0,
+      "openPulls": 0,
+      "labeled": [],
+      "otherOpen": [],
+      "staleIssues14": 0,
+      "staleIssues30": 0,
+      "stalePulls14": 0,
+      "stalePulls30": 0,
+      "ci": {
+        "sampled": 20,
+        "failed": 1,
+        "latest": "success",
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 14,
+            "failed": 1
+          },
+          "Pages": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1831975497": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "mock_server_JS",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -439,27 +672,18 @@
     },
     {
       "name": "myon-bioinformatics",
+      "archived": false,
       "openIssues": 1,
       "openPulls": 0,
       "labeled": [],
-      "staleIssues14": 0,
-      "staleIssues30": 0,
-      "stalePulls14": 0,
-      "stalePulls30": 0,
-      "ci": {
-        "sampled": 20,
-        "failed": 0,
-        "latest": "success",
-        "observed": true
-      },
-      "tests": true,
-      "codeScanning": null
-    },
-    {
-      "name": "myon-bioinformatics.github.io",
-      "openIssues": 5,
-      "openPulls": 2,
-      "labeled": [],
+      "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 871,
+          "title": "セキュリティ設定棚卸し: private vulnerability reporting 無効13件と未確認4項目の確定",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics/issues/871"
+        }
+      ],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -467,17 +691,130 @@
       "ci": {
         "sampled": 20,
         "failed": 1,
+        "latest": "success",
+        "observed": true,
+        "byWorkflow": {
+          "Graph Update: uv in /. #1832435705": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Update README stats": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Vendor consumer lock reconciliation": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "Sync canonical README": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Python tests": {
+            "sampled": 6,
+            "failed": 0
+          },
+          "Recommended vendor candidate": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Parent child CI": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 3,
+            "failed": 0
+          },
+          "Browser capture evidence": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
+      },
+      "tests": true,
+      "codeScanning": null
+    },
+    {
+      "name": "myon-bioinformatics.github.io",
+      "archived": false,
+      "openIssues": 5,
+      "openPulls": 0,
+      "labeled": [],
+      "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 871,
+          "title": "監査(CI・滞留・README/JSON整合): Actions失敗傾向・Open件数・メタデータ不整合の整理",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/871"
+        },
+        {
+          "kind": "issue",
+          "number": 853,
+          "title": "監査(1/2): ビルド後HTML肥大化・重複インラインCSS/JS・画像ロード遅延とアスペクト比不一致（/ および /tools/）",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/853"
+        },
+        {
+          "kind": "issue",
+          "number": 848,
+          "title": "追加監査で確認した他工房（スライド／表作成／単位／3D／地図／仮想エリア／動画・GIF／音楽／分子／多角的判断）のUI・文言不具合",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/848"
+        },
+        {
+          "kind": "issue",
+          "number": 831,
+          "title": "ポートフォリオ改善: セルフ正直工房の構造化・/ask iOS Safari UX・工房間UI統一",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/831"
+        },
+        {
+          "kind": "issue",
+          "number": 801,
+          "title": "シミュレーション工房（/tools/#simulation）の表示差異整理とGemini風クイズ機能に向けたUI・拡張設計",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/801"
+        }
+      ],
+      "staleIssues14": 0,
+      "staleIssues30": 0,
+      "stalePulls14": 0,
+      "stalePulls30": 0,
+      "ci": {
+        "sampled": 20,
+        "failed": 0,
         "latest": null,
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 4,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 4,
+            "failed": 0
+          },
+          "Stagehand v4 dual-SDK reference": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Vendor lock": {
+            "sampled": 6,
+            "failed": 0
+          },
+          "Update repos API": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "NagoyAction",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -486,16 +823,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "niconicoSearchAPI_Template",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -511,9 +860,11 @@
     },
     {
       "name": "nvd_nist_known_vulns",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -522,16 +873,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "oci-cost-analysis",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -547,9 +910,11 @@
     },
     {
       "name": "OneLaunchNumerousModules",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -558,16 +923,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "OnTautoLogy",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -575,17 +952,33 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
-        "observed": true
+        "latest": "success",
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 16,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "OTL relation profiles": {
+            "sampled": 2,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "ONTO",
+      "archived": false,
       "openIssues": 0,
-      "openPulls": 1,
+      "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -593,17 +986,33 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
-        "observed": true
+        "latest": "success",
+        "observed": true,
+        "byWorkflow": {
+          "Shared Python API": {
+            "sampled": 14,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 4,
+            "failed": 0
+          },
+          "Lexical TF-cap evaluation": {
+            "sampled": 2,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "PySaiyanWeBoo",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -612,16 +1021,36 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "Platform matrix": {
+            "sampled": 8,
+            "failed": 0
+          },
+          "UI smoke": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "CI": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 2,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "PythDRagoras",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -630,16 +1059,32 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 18,
+            "failed": 0
+          },
+          "LittleBit-Jev 3-Way and 5-Way Survey Verification": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "python3nmap_GUI_for_Beginners",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -655,9 +1100,11 @@
     },
     {
       "name": "Qiita_API_Template",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -673,9 +1120,11 @@
     },
     {
       "name": "QueRyu",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -684,16 +1133,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "SakAnalytics",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -701,17 +1162,29 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
-        "observed": true
+        "latest": "success",
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "scapy_GUI_for_Beginners",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -727,9 +1200,11 @@
     },
     {
       "name": "SciSeqInfSuites",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -738,16 +1213,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 17,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 3,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "TalkCompress",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -756,16 +1243,36 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "ai-readability": {
+            "sampled": 16,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "CI": {
+            "sampled": 2,
+            "failed": 0
+          },
+          "svg-l3-matrix": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "TaxOntOy",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -774,16 +1281,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "TopOntoLogy",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -792,16 +1311,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "video2audio_gui",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -817,9 +1348,11 @@
     },
     {
       "name": "video_to_image_gui",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -835,9 +1368,11 @@
     },
     {
       "name": "vlm_ocr_jp_gui",
+      "archived": true,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -853,9 +1388,11 @@
     },
     {
       "name": "xprobe",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -864,16 +1401,28 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
     },
     {
       "name": "yourself",
+      "archived": false,
       "openIssues": 0,
       "openPulls": 0,
       "labeled": [],
+      "otherOpen": [],
       "staleIssues14": 0,
       "staleIssues30": 0,
       "stalePulls14": 0,
@@ -882,7 +1431,17 @@
         "sampled": 20,
         "failed": 0,
         "latest": "success",
-        "observed": true
+        "observed": true,
+        "byWorkflow": {
+          "CI": {
+            "sampled": 19,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          }
+        }
       },
       "tests": true,
       "codeScanning": null
@@ -890,7 +1449,7 @@
   ],
   "totals": {
     "openIssues": 6,
-    "openPulls": 5,
+    "openPulls": 1,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
