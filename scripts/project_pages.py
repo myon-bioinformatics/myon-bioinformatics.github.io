@@ -2969,7 +2969,7 @@ def _named(name: str):
 @functools.cache
 def _sibling(path: str) -> ModuleType:
     """A repository script (a card's maker, 🪐 world_shell for the world page and spell keys, 📍 map_tool), loaded once per
-    build: 🔀 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
+    build: 🔺 sort_wave_lab's three cards share one, 🎧 listen_lab makes its clips once."""
     return load_module(Path(path).stem, path)
 
 

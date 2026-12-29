@@ -90,10 +90,10 @@ def test_replays_match_onto_search_order_and_keep_dijkstra(view):
         assert [e['node'] for e in trace['events'] if e['kind'] == 'visit'] == trace['result']['order']
     # 🔺 the pyramid is what the workshop opens on; the six replays follow it as one row of labels, of which one is open at a time
     order = [page.index(f'<details id="pyramid-{name}-replay" name="pyramid-replays"') for name in ("graph", "bfs", "dfs", "astar", "forest", "math")]
-    assert page.index('data-psw-canvas') < page.index('<div data-replays><details id="pyramid-graph-replay"') and order == sorted(order)
-    assert page.count(' name="pyramid-replays"') == 6 and "[data-replays]{display:flex;flex-wrap:wrap" in page
+    assert page.index('data-psw-canvas') < page.index('<div class="fold-tabs"><details id="pyramid-graph-replay"') and order == sorted(order)
+    assert page.count(' name="pyramid-replays"') == 6 and ".fold-tabs{display:flex;flex-wrap:wrap" in page
     assert page.count('name="pyramid-math-replay-topic"') == 7 and page.count('name="pyramid-math-replay-topic" open>') == 1
-    assert '&lt;span' not in page.split('data-replays>', 1)[1]      # 🌐 the words of both languages are elements, never shown as markup
+    assert '&lt;span' not in page.split('class="fold-tabs">', 1)[1]      # 🌐 the words of both languages are elements, never shown as markup
 
 
 def test_algorithm_visualizer_hash_opens_the_existing_workshop(view):
@@ -119,6 +119,18 @@ def localized_words(fragment):
     parser = Phrases()
     parser.feed(fragment)
     return parser.phrases
+
+
+def test_the_language_switch_covers_every_line_of_the_five_replays(view):
+    _, page = view
+    for name in ("graph", "bfs", "dfs", "astar", "forest"):
+        fragment = section(page, f"pyramid-{name}-replay")
+        said = localized_words(fragment)
+        assert len(said) > 2 * len(cards_of(fragment))
+        assert all(set(row) == {"ja", "en"} and row["ja"] != row["en"] for row in said)
+        shown = re.sub(r"<span data-texts=.*?</span>|<(style|script|svg)\b.*?</\1>", "", fragment, flags=re.S)
+        assert not re.search("[ぁ-んァ-ン一-龥]", shown), name      # 🌐 no Japanese is left outside what the switch changes
+    assert {"ja": "1. S から探索を始める", "en": "1. Start the search from S"} in localized_words(section(page, "pyramid-dfs-replay"))
 
 
 def test_astar_replay_follows_onto_priorities_and_reconstructs_goal(view):

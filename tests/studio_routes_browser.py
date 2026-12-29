@@ -2317,7 +2317,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 cards.last.scroll_into_view_if_needed()
                 expect(cards.last).to_be_in_viewport()
                 expect(cards.last).to_contain_text("G: 4")
-                expect(cards.last).to_contain_text("Z: 未到達")
+                expect(cards.last).to_contain_text("Z: —")
                 cards.first.scroll_into_view_if_needed()
                 expect(cards.first).to_be_in_viewport()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -2365,6 +2365,9 @@ def test_algorithm_workshop_draws_weighted_graph_replays(staged_chromium, reques
         control = demo.locator("[data-psw-speed]")
         selected, speed = algorithm.input_value(), control.input_value()
         for name, count, final_ja, final_en in (
+            ("graph", 11, "終点 G の最短距離：4.0", "Shortest distance to G: 4.0"),
+            ("bfs", 10, "訪問順：S → A → B → G", "Visited: S → A → B → G"),
+            ("dfs", 7, "訪問順：S → A → G → B", "Visited: S → A → G → B"),
             ("astar", 10, "最短経路：S → B → G · 距離 4.0", "Shortest path: S → B → G · distance 4.0"),
             ("forest", 6, "最小全域森の合計重み：4.0 · 成分数 2",
              "Minimum spanning forest weight: 4.0 · components 2"),
@@ -4984,6 +4987,13 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         expect(math).to_be_visible()
         assert page.url.endswith("#pyramid-math-replay")
         expect(math).to_have_attribute("data-math-source-sha", source)
+        # 🔗 the link opens the fold and shows its label, also when it was closed and another one of the row is open
+        page.locator("#pyramid-graph-replay > summary").click()
+        assert not math.evaluate("el=>el.open")
+        for place in ("pyramid-sort-wave", "pyramid-math-replay"):
+            page.evaluate("place=>location.hash=place", place)
+        expect(math).to_have_attribute("open", "")
+        expect(math.locator("> summary")).to_be_in_viewport()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 

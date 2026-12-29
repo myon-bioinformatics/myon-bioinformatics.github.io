@@ -2870,6 +2870,15 @@ def toon_block(text, refused):
     return _toon().parse_toon(blocks[0])
 
 
+def locked_record(destination, schema=None):
+    """📌 A vendored Markdown+TOON record and where it came from: (record, sha256, link). The bytes are checked against the lock by fleet_check.check_lock."""
+    row, = [row for row in json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"] if row["destination"] == destination]
+    record = toon_block((ROOT / destination).read_text(encoding="utf-8"), f"expected one record in {destination}")
+    if schema and record.get("schema") != schema:
+        raise ValueError(f"{destination} is not {schema}")
+    return record, row["sha256"], f'https://github.com/{row["repository"]}/blob/{row["commit"]}/{row["source"]}'
+
+
 def _toon_tables(text):
     """📜 What a page's ``toon`` tables hold together (``tools``, ``words``, …), each read with Ironmate's parse_toon."""
     data = {}
@@ -3607,17 +3616,7 @@ LIBRARY_PICKER_JS = (   # 🔗 an address inside an entry (another workshop's li
 @functools.cache
 def estimate_transition_scroll_projections():
     """One Aoi verified Markdown+TOON projection per existing note; no host recalculation."""
-    import hashlib
-
-    path = "vendor/estimate-transition-scrolls.md"
-    raw = (ROOT / path).read_bytes()
-    lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
-    rows = [r for r in lock if r["destination"] == path]
-    if (len(rows) != 1 or rows[0]["repository"] != "myon-bioinformatics/Aoi"
-            or rows[0]["source"] != "research/estimate_transition_scrolls.md"
-            or hashlib.sha256(raw).hexdigest() != rows[0]["sha256"]):
-        raise ValueError("estimate-transition projection does not match the official Aoi lock")
-    sections = site_split(raw.decode("utf-8"))
+    sections = site_split((ROOT / "vendor/estimate-transition-scrolls.md").read_text(encoding="utf-8"))
     projected = {}
     for section in sections[1:]:
         title, _, fragment = section.partition("\n")
