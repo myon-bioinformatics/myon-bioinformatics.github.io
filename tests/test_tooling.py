@@ -1321,6 +1321,19 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     for door in (kept, plain):   # 📥 with its rows beside the notes, or from the note names alone: the same rows, the track's octave from its transposition
         assert [(each['octave_shift'], 'transpose' in each, 'text' in each) for each in door['tracks']] == [(1, False, False)]
         assert [(note['degree'], note['octave'], note['note_value']) for note in door['tracks'][0]['notes']] == [('II', 3, 4), (None, None, 8), ('IV', 3, 8), ('V', 4, 8)]
+    # Exercise the exact pre-row draft through the shipped Python room without any browser/network dependency.
+    legacy = {'key': 'C', 'bpm': 90, 'order': '', 'lyrics': '', 'tracks': [
+        {'id': 'm', 'name': 'M', 'chords': False, 'loop': False, 'voice': 'piano', 'transpose': 12, 'text': 'C4 E4 G4 C5'}]}
+    command = ("import sys,json;sys.path.insert(0,sys.argv[1]);import makimono_pyodide as room;"
+               "print(room.invoke_json('song_toon','degrees',json.dumps({'args':[json.loads(sys.argv[2]),{}]})))")
+    recovered = subprocess.run([sys.executable, '-S', '-c', command, str(tmp_path), json.dumps(legacy)],
+                               capture_output=True, text=True, timeout=120, check=True)
+    restored = json.loads(recovered.stdout)
+    assert (restored['key'], restored['bpm'], len(restored['tracks'])) == ('C', 90, 1)
+    [track] = restored['tracks']
+    assert (track['id'], track['octave_shift'], 'transpose' in track, 'text' in track) == ('m', 1, False, False)
+    assert [(note['degree'], note['octave'], note['note_value']) for note in track['notes']] == [
+        ('I', 4, 8), ('III', 4, 8), ('V', 4, 8), ('I', 5, 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), octave, 🎶, its part controls and its notes (chips the page draws); one keypad for all
     assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-octave ', b' data-track-chords ', b' data-track-notes ', b' data-track-loop ', b'data-song-appearance-host', b' data-track-part ', b' data-part-name ')] == [4, 4, 4, 4, 4, 1, 4, 4]

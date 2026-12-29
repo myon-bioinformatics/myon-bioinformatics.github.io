@@ -4186,8 +4186,27 @@ def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, trac
         page.wait_for_timeout(600)                               # 📝 longer than an edit waits to be kept
         assert page.evaluate('JSON.parse(localStorage.getItem("portfolio-song"))') == draft
         page.unroute("**/pyodide*")
+        # Report the actual recovery state, not just the original four empty tracks, if the Python room cannot restore.
+        failed_runtime = []
+        def runtime_path(url):
+            path = urlsplit(url).path
+            return path if "pyodide" in path or path.endswith(("/python.json", "/toon.json", "/tone-studio.build.json")) else None
+        def runtime_failed(request):
+            if path := runtime_path(request.url):
+                failed_runtime.append((path, request.failure))
+        def runtime_response(response):
+            if response.status >= 400 and (path := runtime_path(response.url)):
+                failed_runtime.append((path, response.status))
+        page.on("requestfailed", runtime_failed)
+        page.on("response", runtime_response)
         page.reload()
-        expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=180000)
+        try:
+            expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=180000)
+        except AssertionError as error:
+            status = editor.locator("#song-status").text_content(timeout=5000)
+            unchanged = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song"))') == draft
+            raise AssertionError(f"{error}\nRecovery status: {status!r}; original draft intact: {unchanged}; "
+                                 f"failed runtime requests: {failed_runtime}") from error
         expect(box.locator("[data-note-index]")).to_have_text(["I♪", "III♪", "V♪", "I₅♪"])
         assert heard(box) == ["C5", "E5", "G5", "C6"]
         page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).tracks[0].octave_shift === 1')
