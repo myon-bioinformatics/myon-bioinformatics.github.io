@@ -1580,7 +1580,7 @@ def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
     assert 'data-ui-design-scope="model-studio" data-ui-design="standard"' in page
     assert page.count('data-ui-draft="model-design"') == 1
     assert 'data-ui-design-words="プレビュー更新"' in page
-    assert 'bindDesignPresets(home,input.design' in page
+    assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in page and '<main class="ui-page" id="model-design-panel"' in page
     assert 'id="model-view"' in page and 'id="model-apply"' in page and 'id="model-save"' in page
     assert 'id="model-file"' in page and 'data-chrome-io=' in page
     assert '[data-ui-design-scope=model-studio][data-ui-design=inspection] [data-ui-design-region=source]' in page
@@ -1662,6 +1662,16 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
           '.then(results=>console.log(JSON.stringify(results)));')
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, *hair, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
+    # 📜 the screen's ui-toon room: TOON it cannot read is a mistake to correct; a room that did not start, or no host, is said as that
+    asking = model.SCRIPT[model.SCRIPT.index("const askToon"):model.SCRIPT.index("const keys = ")]
+    js = ('const words=' + json.dumps(words) + ',limit=256*1024,keys=["type","x","y","z","i","j","k"];let host;'
+          'globalThis.document={dispatchEvent:event=>!host?.(event.detail)};' + asking + model.VALIDATE +
+          'const good=' + json.dumps(good) + ',room=read=>({op,resolve,reject})=>{op==="dump"?resolve(""):read(resolve,reject);return true};'
+          '(async()=>{const said=[];for(host of [room(resolve=>resolve(good)),room((_,reject)=>reject(Error("Traceback\\nValueError: line 2"))),'
+          '({reject})=>{reject(Error("no runtime"));return true},null])said.push(await mesh("type: mesh3d").catch(error=>error.message));'
+          'console.log(JSON.stringify(said))})();')
+    run = subprocess.run(["node", "-e", js], text=True, capture_output=True, check=True)
+    assert json.loads(run.stdout) == [good, words["invalid"], *(f'{words["toon_unavailable"]} ⚠️ {why}' for why in ("no runtime", "no TOON host"))]
     panel = shell_panel("model-studio")
     assert 'plotly.js' in panel and 'type="file" id="model-file"' in panel
     # 📚 the existing pyramid and generated hair pair share the existing library picker.
@@ -7482,8 +7492,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     picker = page.index('class="library-picker"')
     assert page.index('<h1>') < picker < page.index('data-sim="heat"')
     assert page.count('data-library-of="simulation-case"') == page.count('<option value=', picker, page.index('</select>', picker))
-    assert 'data-simulation-slot="quiz"' in page and 'data-quiz-mount' in page
-    assert 'data-library-case="pharmacist-exam-quiz"' in page
+    assert re.search(r'<section class="ui-card pocket-quiz"[^>]* data-library-case="pharmacist-exam-quiz"', page) and page.count('data-ui-quiz ') == 1
     assert page.count('data-quiz-kind=') == 3
     assert 'Henderson–Hasselbalch' in page
     # 🪄 a question opens its topic with its own numbers, under the names that topic gives them
@@ -7841,7 +7850,7 @@ def test_python_rooms_load_what_they_share_from_one_bundle_each():
     bundles = {path.relative_to(SITE).as_posix(): json.loads(path.read_text(encoding='utf-8'))
                for path in sorted((SITE / 'tools').glob('*/*.json')) if path.name in ('python.json', 'sources.json') or path.parent.name == 'python'}
     assert {name for name in bundles if name.startswith('tools/python/')} == {f'tools/python/{name}.json' for name in rich.SHARED_ROOMS}
-    assert {'tools/chat/sources.json', 'tools/molecule/python.json', 'tools/model/python.json', rich.ROOM} <= set(bundles)
+    assert {'tools/chat/sources.json', 'tools/molecule/python.json', rich.ROOM} <= set(bundles)
     assert not (SITE / PAGES.SAVE_SOURCES).exists()                             # 💾 the shared bundles hold all of its room: no file of its own
     same = {file: held['same'] for file, held in bundles[rich.ROOM].items() if not isinstance(held, str)}   # ♻️ pinned twice, shipped once
     assert same['vendor/ironmate/toon_format/_decoder.py'] == 'toon_format/_decoder.py'

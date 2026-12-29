@@ -220,7 +220,6 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア).
     Internal destinations such as 🗼 パラレル東京 are not front-page links. A link text the page repeats under many headings (each project's
     🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
-    import pysaiyanweboo as ui
     from pswlib.doors import page_doors
     if document is None:
         document = _front_module().document(ROOT, samples=samples)
@@ -306,15 +305,11 @@ skipContent.addEventListener('click',()=>{
  target.focus();
  target.scrollIntoView({block:'start'});
 });
-// 🗂️ A jump (❓ a manual's card, a #link) to a fold, or to a field inside closed folds, opens them and lands there: what the
-// browser's own fragment navigation does for a target inside <details>, said here for the fold itself and for every engine.
+// 🗂️ A jump (❓ a manual's card, a #link) to a fold shown as a button lands on its summary, for the fold has no box of its own.
+// PSWB's views.js opens the folds around any target and lands there.
 addEventListener('hashchange',()=>{
  let target=null;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}
- let fold=target?.closest('[data-ui-view] details:not([open])');
- const tab=target?.matches('.fold-tabs>details');   // 🗂️ a fold shown as a button has no box of its own: its summary does
- if(!fold&&!tab)return;
- for(;fold;fold=fold.parentElement.closest('[data-ui-view] details:not([open])'))fold.open=true;
- (tab?target.firstElementChild:target).scrollIntoView();
+ if(target?.matches('.fold-tabs>details'))target.firstElementChild.scrollIntoView();
 });
 """
 
@@ -413,7 +408,6 @@ def add_skip_link(page: str) -> str:
     """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
     to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
     from pswlib import page as psw_page
-    import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
     if 'class="ui-skip-content"' in page or not head:
@@ -569,7 +563,6 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     from pswlib import chrome as psw_chrome, page as psw_page
-    import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
     # 🔊 the page read aloud by the scroll's voice (kome-tts, mame-tts for a pronunciation): nothing of it is fetched before the press
     tools = {"🔊": {"label": "読み上げ", "label_en": "Read aloud", "read": prefix + "tools/vendor/voice.mjs"}, **(tools or {}), "🔔": progress_tool(path)}
@@ -804,11 +797,6 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
         document = psw_page.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
-    page = page.replace(
-        '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs">',
-        '<p class="ui-world-empty"><span data-texts="{&quot;en&quot;: &quot;No favorites yet&quot;, &quot;ja&quot;: &quot;お気に入りはまだありません&quot;}">No favorites yet</span></p><ul class="ui-world-rows ui-world-favs">',
-        1,
-    )
     page = english_front(chat_script(ui, page, 'index.html'))   # 🌐 #834: ❓ 💡 and the 💬 controls start in English
     return {'index.html': stamp_page_size(page).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
@@ -1546,7 +1534,6 @@ def sample_stand_in(title: str) -> str:
     """🖼 What a 🧰 Tools card's picture shows when its page could not be recorded: the page's name and ⏳, in the site's look,
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
     from pswlib import page as psw_page
-    import pysaiyanweboo as ui
     return psw_page.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'github-like', 'blocks': [
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': _site()['not_recorded'], 'muted': True}]})
 
@@ -1597,7 +1584,6 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             finally:
                 chromium.close()
     import base64
-    import pysaiyanweboo as ui
     folder = Path(output) / SAMPLES
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
@@ -3041,13 +3027,13 @@ def _ironmate_frame_csp(page: str) -> str:
 SAVES = {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
 SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
 SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+import {downloadText} from "./vendor/pswb/js/records.js";
 const cfg = JSON.parse(document.querySelector("#save-config").textContent);
 const said = (text, show = true) => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
   if (out) { out.textContent = text; if (show) menu.open = true; } };   // 💾 stays open on what a 💾 press did: a room takes a moment to start;
                                                                          // a tool's own TOON ask (ui-toon) only writes, it never opens 💾 (#808)
 const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
-const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
+const keep = (name, held, type) => { downloadText(name, held, type); said("💾 " + name); };
 const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
 const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
@@ -3064,7 +3050,7 @@ const ironmate = async (module, name, args, show = false) => {                  
 };
 const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
   const made = await ironmate("ironlib.page_ooxml", "page_file", [kind, blocks, title, saved], true);
-  return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
+  return [Uint8Array.from(atob(made.base64), c => c.charCodeAt(0)), made.type]; };
 async function answer(event) {
   const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
   const view = (frame || scope).closest?.("[data-ui-view]")?.id;
@@ -3073,8 +3059,8 @@ async function answer(event) {
   try {
     const own = scope.querySelector('a[download$=".csv"][href]');                    // 🧮 a tool's own CSV is its table
     const table = "csv,xlsx".includes(d.key) && own ? await (await (scope.defaultView || window).fetch(own.href)).text() : null;
-    if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
-    else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
+    if (d.key === "csv") keep(name, table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n"), "text/csv;charset=utf-8");
+    else keep(name, ...await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
   } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
 }
 // 📜 PySaiyanWeBoo's ui-toon (the header's 🧾 → 📜 TOON, the slide editor's 📤 TOON / 📥 / 📤 PPTX): Ironmate's dump_toon / parse_toon
@@ -3494,7 +3480,6 @@ CENTRALITY_LABELS = (
 def centrality_table(scores: dict[str, dict[str, float]]) -> str:
     """One audit table, not navigation-card decoration. Order by degree then page ID."""
     from pswlib import parts as psw_parts
-    import pysaiyanweboo as ui
     titles = {'front': 'トップ', 'tools': 'Tools', **{tool['id']: tool['title'] for tool in _front_module().portal_tools()}}
     ordered = sorted(scores, key=lambda page: (-scores[page]['degree'], page))
     headers = ['画面']
@@ -3710,23 +3695,6 @@ _TOOLS_LABEL_JA = {
 }
 
 
-def _chrome_english(page: str) -> dict[str, str]:
-    start = page.find('CHROME_TEXT=')
-    if start < 0:
-        return {}
-    brace = page.find('{', start)
-    depth = 0
-    for index in range(brace, len(page)):
-        if page[index] == '{':
-            depth += 1
-        elif page[index] == '}':
-            depth -= 1
-            if depth == 0:
-                data = json.loads(page[brace:index + 1])
-                return {key: row[1] for key, row in data.items() if isinstance(row, list) and len(row) > 1}
-    return {}
-
-
 _PROTECTED_MARKUP = re.compile(r'<(script|style)\b[^>]*>.*?</\1\s*>', re.S | re.I)
 
 
@@ -3748,7 +3716,7 @@ def english_front_labels(page: str, chrome: str | None = None) -> str:
     Labels taken from ``_FRONT_LABEL_EN`` also get ``data-labels`` with both languages, so 🌐 can put the Japanese back.
     ``<script>`` and ``<style>`` are not rewritten.
     """
-    english = _chrome_english(page) or (_chrome_english(chrome) if chrome else {})
+    english = {key: row[1] for key, row in (_chrome_catalogue(page) or _chrome_catalogue(chrome or '')).items() if isinstance(row, list) and len(row) > 1}
 
     def swap(match: re.Match) -> str:
         tag = match.group(0)
@@ -3884,7 +3852,7 @@ def _set_attr(tag: str, name: str, value: str) -> str:
     return tag[:-1] + f' {name}="{encoded}">'
 
 
-def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
+def distinguish_duplicate_labels(page: str, language: str) -> str:
     """♿ #866: 同じ aria-label が並ぶ操作に、そのシートやページ送りの名前を ``aria-description`` で足す.
 
     ``aria-label`` と ``title`` は変えない。
@@ -3976,18 +3944,6 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
                 owner = dialog_id.removesuffix('-manual').removesuffix('-sheet')
                 if owner and owner not in {'home', 'tools-chat'}:
                     context = {lang: f'{value} / {owner}' for lang, value in context.items()}
-            elif label == 'コピー' and last_heading:
-                context = {'ja': last_heading, 'en': last_heading}
-            elif label == '画面デザイン' and attrs.get('data-chrome-choice'):
-                context = {'ja': attrs['data-chrome-choice'].removesuffix('-design'), 'en': attrs['data-chrome-choice'].removesuffix('-design')}
-            elif label == 'この原稿を直す':
-                manuscript = next((frame.get('manuscript') for frame in reversed(stack) if frame.get('manuscript')), '')
-                if manuscript:
-                    context = {'ja': manuscript.split('#')[-1], 'en': manuscript.split('#')[-1]}
-            elif label == '表示':
-                owner = attrs.get('data-ui-view-group') or attrs.get('id') or ''
-                if owner:
-                    context = {'ja': owner, 'en': owner}
             elif 'ui-door-card-open' in attrs.get('class', ''):
                 context = {'en': 'open', 'ja': '開く'}
             elif name == 'div' and 'ui-door-card' in attrs.get('class', '').split():
@@ -4015,18 +3971,12 @@ def distinguish_duplicate_labels(page: str, language: str, chrome: str) -> str:
                 frame['pager'] = json.dumps({'ja': attrs['aria-label'], 'en': attrs['aria-label']}, ensure_ascii=False)
             if 'ui-sheet-title' in attrs.get('class', '').split() or attrs.get('id', '').endswith('-title'):
                 frame['title'] = '1'
-            if name in {'h3', 'h2'}:
-                frame['heading'] = '1'
-            if attrs.get('data-manuscript'):
-                frame['manuscript'] = attrs['data-manuscript']
             if name == 'dialog' or 'ui-sheet' in attrs.get('class', '').split():
                 frame['sheet'] = '1'
                 if attrs.get('id'):
                     frame['dialog'] = attrs['id']
             if 'data-ui-pager' in attrs and attrs.get('id'):
                 frame['pager_id'] = attrs['id']
-            if name == 'section' and attrs.get('id'):
-                frame['section'] = attrs['id']
             stack.append(frame)
     out.append(visible[last:])
     result = ''.join(out)
@@ -4103,7 +4053,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     chrome = payload.get(CHAT_CHROME_FILE, b'').decode('utf-8')
     payload['index.html'] = stamp_page_size(english_front_labels(reduced_motion_posters(payload['index.html'].decode('utf-8'), output), chrome)).encode('utf-8')
     front_page = share_once_helper(payload['index.html'].decode('utf-8'), './tools/vendor/pswb/js/ui.js')
-    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en', chrome)).encode('utf-8')
+    payload['index.html'] = stamp_page_size(distinguish_duplicate_labels(front_page, 'en')).encode('utf-8')
     tools_page = japanese_tools_labels(payload[SHELL_PAGE].decode('utf-8'))
     tools_page = restore_label_single_language(tools_page, chrome)
     tools_page = tools_page.replace(
@@ -4111,13 +4061,11 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         "const parsed=new DOMParser().parseFromString(text,'text/html');far.content.replaceChildren(...parsed.head.childNodes,...parsed.body.childNodes);far.removeAttribute('data-src')",
     )
     tools_page = share_once_helper(tools_page, './vendor/pswb/js/ui.js')
-    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja', chrome)).encode('utf-8')
+    payload[SHELL_PAGE] = stamp_page_size(distinguish_duplicate_labels(tools_page, 'ja')).encode('utf-8')
     views = posixpath.dirname(SHELL_PAGE) + '/views/'
     for name, data in list(payload.items()):
         if name.startswith(views) and name.endswith('.html'):
-            view = japanese_tools_labels(data.decode('utf-8'))
-            view = restore_label_single_language(view, chrome)
-            payload[name] = distinguish_duplicate_labels(view, 'ja', chrome).encode('utf-8')
+            payload[name] = distinguish_duplicate_labels(japanese_tools_labels(data.decode('utf-8')), 'ja').encode('utf-8')
     if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
         raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
@@ -4268,7 +4216,6 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                 if known and kind == 'blocks':
                     # A static-fragment rejection alone does not prove the nested quiz is well formed.
                     # Validate the exact written sample in its canonical page host, without publishing another page.
-                    import pysaiyanweboo as ui
                     try:
                         data = rich._toon().parse_toon(sample)
                         psw_page.page_document({'schema': psw_page.PAGE_SCHEMA, 'title': '手引きの検証', 'blocks': data['blocks']})
@@ -4324,7 +4271,6 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
         current['partial'] = False
     else:
         filled = written(views)
-    import pysaiyanweboo as ui
     from pswlib.doors import stamp_page_size
     return stamp_page_size(filled).encode('utf-8')                     # 📦 the screen grew by what it says about itself
 
