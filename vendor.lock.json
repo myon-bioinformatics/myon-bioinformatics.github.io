@@ -121,11 +121,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "769869c3a7b3c8e50fc5d1a3065cad1e315c6a31",
+      "commit": "28f8ec81ddff05fe2049bb9bf674b50791d2a678",
       "source": "ssislib/__init__.py",
       "destination": "vendor/ssislib/__init__.py",
-      "blob_sha": "597b517ab5ef1c32ce5c34fdfd9cdcedbb588f82",
-      "sha256": "1fdcb60d0d896046dd754dad4a0156e522840523c06ad01fd2f0275eedffa945"
+      "blob_sha": "1920deee8d0a4683db346201f717795551d5e22b",
+      "sha256": "b0305d1e8e0f522d586975e1f7bb9e53d26ac146518a14f31c06cb36c1195125"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -310,11 +310,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "c223c7c0c7a73c1f6bfbb05a6a884e2e717d3ff8",
+      "commit": "72445302eb552cbce564cd6302ce4a4015987ba0",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironlib/json_structure.py",
-      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
-      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
+      "blob_sha": "b20c414967e304fd6004c2a9a27b3a70524c4194",
+      "sha256": "04e441860e29e0e69295a1fed4bd732c88ffdb02577768b614aa261af1f96a5c"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
@@ -517,11 +517,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "c223c7c0c7a73c1f6bfbb05a6a884e2e717d3ff8",
+      "commit": "72445302eb552cbce564cd6302ce4a4015987ba0",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/dragowing/vendor/ironmate/ironlib/json_structure.py",
-      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
-      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
+      "blob_sha": "b20c414967e304fd6004c2a9a27b3a70524c4194",
+      "sha256": "04e441860e29e0e69295a1fed4bd732c88ffdb02577768b614aa261af1f96a5c"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
@@ -598,11 +598,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "c64d634aff8db40b8a3739f734908d76db39193c",
+      "commit": "85ef1cd5e0cd196e711cc5a3600c1826a3333063",
       "source": "markdown.py",
       "destination": "vendor/dragowing/vendor/markdown/markdown.py",
-      "blob_sha": "4463488dd927871947e5b5de985a2b4b17c3ddcd",
-      "sha256": "b9e65601f0cff18a9e82368aa967004badc85f0890b5cad091acae98f788a481"
+      "blob_sha": "e49409121b45f30e4641acd7e070d0302729b8f8",
+      "sha256": "93437b571934453952705c8917ebacd10ec3cb22e451b5ed1a052825d054e1a7"
     },
     {
       "repository": "myon-bioinformatics/markdown",
@@ -634,11 +634,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "e158b0ad37f388d6e5394649e3da8f103505a9e4",
+      "commit": "e5df2c9abbc44b5c380eecfd1e2b6509f51569a5",
       "source": "ontolib/knowledgegraph.py",
       "destination": "vendor/ontolib/knowledgegraph.py",
-      "blob_sha": "29c855764404e2d63356c5113eebe11fdde87c90",
-      "sha256": "214b42da58faa1efc5edeb037f36d64aa197704898387f26f982712bd97b2a8a"
+      "blob_sha": "31332b9287ab42a25d0035aa5610e6ccd83b5651",
+      "sha256": "dba66eaa3d36d3731acbf1d5cf358703550b7a065124cce2c05ef65df70db85c"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
@@ -652,11 +652,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "a17943f48dac75e6e9f02fdcb0941e9221cb6168",
+      "commit": "e5df2c9abbc44b5c380eecfd1e2b6509f51569a5",
       "source": "ontolib/graph_algorithms.py",
       "destination": "vendor/ontolib/graph_algorithms.py",
-      "blob_sha": "6b226fb0283615066af655dc7dcc547dca47d611",
-      "sha256": "74e4c2760d4bb404564a18044dcaafb0f7a9f70a625c54f743f1436c05a3b733"
+      "blob_sha": "186c2e533558357691cdbb9358d4422746e96702",
+      "sha256": "e444fe49e6c601bf89f995134977ba4cef34af55e320e8dca34d39f457f3d21d"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",
