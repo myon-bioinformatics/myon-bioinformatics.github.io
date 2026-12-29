@@ -492,7 +492,7 @@ def test_what_the_music_fields_take_shows_what_it_gives() -> None:
 def test_every_voice_has_an_example() -> None:
     """🎛 The studio's voices are its Tone build's; that builder is only here where CI checked it out."""
     shown = {row["write"].removeprefix("voice: "): row["shows"] for row in music()[0] if row["write"].startswith("voice: ")}
-    assert publish_composition._WAVE_VOICES < set(shown)
+    assert set(json.loads(re.search(r"const WAVE_VOICES = new Set\((\[.+?\])\);", publish_composition.audition_js(""))[1])) < set(shown)
     assert {track["voice"] for _, song in drawn_songs() for track in song["tracks"]} <= set(shown)
     builder = ROOT / ".test-deps/MAKIMONO/tools/build/browser-modules/build.py"
     if not builder.is_file():

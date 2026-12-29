@@ -264,9 +264,9 @@ jobs:
       - name: Exercise audio and map clipboard from the staged Pages artifact
         run: python3 -S -m scripts.ci_checks pages-audio-clipboard
 
-      # 🎧 The listen card's #panel (scripts/listen_lab.py listen_panel, built with the site): its WAV, clips.json and the light / dark
-      # spectra are in the artifact, nothing plays until ▶ is clicked, one sound at a time, and a sound that cannot load gives ▶ back.
-      # 🌗 The spectra follow ⚙️ 🎨 (pswb-theme), else the OS colour scheme.
+      # 🎧 The listen card's #panel (scripts/listen_lab.py listen_panel, built with the site): its WAV and clips.json are in the
+      # artifact, nothing plays until ▶ is clicked, one sound at a time, and a sound that cannot load gives ▶ back.
+      # 🌗 Its inline spectra read on every theme of ⚙️ 🎨 (pswb-theme).
       - name: Exercise the listen panel from the staged Pages artifact
         run: python3 -S -m scripts.ci_checks pages-listen-panel
 

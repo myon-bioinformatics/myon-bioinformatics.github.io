@@ -1266,16 +1266,13 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     degrees a song keeps), Ironmate keeps the song as MusicXML (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
     from pswlib import sources as psw_sources
     import pysaiyanweboo as ui
-    from scripts.publish_composition import attach_music_view, audition_js, python_sources
+    from scripts.publish_composition import audition_js, python_sources
+    from scripts.listen_lab import listen_document
 
-    music = "tools/#listen-compose"
-    panel = b'<details class="ui-panel listen-preview"></details>'
-    panels = {music: (b'<body>' + panel + b'</body>', None)}
-    assert attach_music_view(panels) and set(panels) == {music}
-    lab = panels[music][0]
+    lab = listen_document(ui, {"rate": 8000, "clips": []}).encode()
+    lab, panel = lab[lab.index(b'<main'):], b'<details class="ui-panel listen-preview"'
     assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-' not in lab.replace(b'portfolio-song-octave', b'').replace(b'portfolio-song-mark', b'').replace(b'portfolio-song-loop"', b'')
-    assert not attach_music_view(panels)
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'from "../vendor/pswb/js/element-appearance.js";' in player and 'portfolio-studio-appearance' not in player

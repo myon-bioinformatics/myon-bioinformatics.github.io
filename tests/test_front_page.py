@@ -4033,10 +4033,6 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     speech.press("Tab")
     assert page.evaluate("document.activeElement===window.motionTab")
     local.evaluate("el=>{el.value='standard';el.dispatchEvent(new Event('input',{bubbles:true}))}")
-    if (theme, width) == ("modern", 1280):
-        page.evaluate("""if ("speechSynthesis" in window) Object.defineProperty(speechSynthesis, "speak", {
-            configurable: true, value() { throw new Error("speech unavailable"); }
-        })""")  # optional browser TTS failure must not freeze captions or the observed media clock
     page.locator("#video-play").click()
     page.wait_for_function("Number(document.querySelector('#video-timeline [data-ui-media-timeline]').dataset.positionUs) > 0")
     said = timeline.get_attribute("data-duration-us")   # 🗣️ "hello" takes longer to say than its 1200 ms, so its line lasts longer

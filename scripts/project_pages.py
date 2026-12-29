@@ -4072,7 +4072,7 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
-    if music.attach_music_view(panels):
+    if "tools/#listen-compose" in panels:   # 🎵 the listen panel holds the composer: its player and its song model
         rooms = _rich().room_bundles(music.python_sources(root), 'tools/listen/python.json')
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide'], [posixpath.relpath(room, posixpath.dirname(music.PLAYER)) for room in rooms]).encode()
         payload.update({name: text.encode() for name, text in _rich().room_files(rooms).items()})

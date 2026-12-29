@@ -242,9 +242,8 @@ class MotionLabTests(unittest.TestCase):
         self.assertEqual(self.page.count('data-ui-design-region="tracks" data-ui-design-live'),1)
         self.assertNotIn("data-ui-design-movable",self.page)
         self.assertEqual(self.page.count('data-ui-draft="motion-design"'),1)
-        self.assertEqual(json.loads(html.unescape(re.search(r'data-design="([^"]+)"',self.page)[1])),design)
-        self.assertIn('bindDesignPresets(home,JSON.parse(editor.dataset.design)',self.player)
-        self.assertIn("disposeDesign?.()",self.player)
+        self.assertEqual(json.loads(re.search(r'\}\)\(\.\.\.(\["motion-design-panel".+?\]), null\);',self.page)[1]),["motion-design-panel",design,"motion-design"])
+        self.assertIn('<main class="ui-page" id="motion-design-panel" data-ui-design-scope="motion"',self.page)
         self.assertIn('data-ui-design-words="再生"',self.page)
         for id in ("video-stage","video-canvas","video-timeline","video-speech","motion-script","video-save-plan","gif-make"):
             self.assertEqual(self.page.count(f'id="{id}"'),1)
@@ -266,7 +265,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("MediaRecorder", self.player)
         self.assertIn('from "./speech.mjs"', self.player)
         self.assertIn("loadSpeech", self.player)
-        self.assertIn("speechSynthesis", self.player)
+        self.assertNotIn("speechSynthesis", self.player)   # 🗣️ the voice is the workshop's own, on every device
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)
         self.assertIn("plan.tracks.map(({id, label, clips}) => ({id, label, clips}))", self.player)
