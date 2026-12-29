@@ -60,10 +60,10 @@ def _track_fieldset(index, track):
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{escape(track["voice"], quote=True)}" aria-label="{w("song_voice_of", name=name)}"></select></label>
       <label title="{w("song_track_octave")}">🎚 <input class="ui-input" type="number" data-track-octave autocomplete="off" value="{track["octave_shift"]}" min="-2" max="2" step="1" required aria-label="{w("song_track_octave_of", name=name)}"></label>
-      <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords{" checked" if track["chords"] else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
-      <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop{" checked" if track["loop"] else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
-      <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo aria-label="{w("song_solo_of", name=name)}"> 🎧</label>
-      <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
+      <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords{" checked" if track["chords"] else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹 {w("song_chords_label")}</label>
+      <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop{" checked" if track["loop"] else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁 {w("song_loop_label")}</label>
+      <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo aria-label="{w("song_solo_of", name=name)}"> 🎧 {w("song_solo_label")}</label>
+      <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute aria-label="{w("song_mute_of", name=name)}"> 🔇 {w("song_mute_label")}</label>
     </div>
     <div class="listen-notes">
       <span class="listen-parts" data-track-parts>
@@ -118,7 +118,7 @@ def editor_html():
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["studio_play"])}>{w("studio_play")}</button>
     <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["studio_stop"])}>{w("studio_stop")}</button>
-    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
+    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁 {w("song_repeat_label")}</label>
     <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
     <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>

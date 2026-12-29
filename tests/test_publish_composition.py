@@ -114,6 +114,17 @@ class CompositionMountTests(unittest.TestCase):
         self.assertEqual(doc.count(b'data-track-solo'), len(music.song()['tracks']))
         self.assertEqual(doc.count(b'data-track-mute'), len(music.song()['tracks']))
         self.assertEqual(doc.count(b'data-track-now'), len(music.song()['tracks']))
+        for marker, emoji, label in (
+            (b'data-track-chords', '🎹', music.WORDS['song_chords_label']),
+            (b'data-track-loop', '🔁', music.WORDS['song_loop_label']),
+            (b'data-track-solo', '🎧', music.WORDS['song_solo_label']),
+            (b'data-track-mute', '🔇', music.WORDS['song_mute_label']),
+        ):
+            self.assertEqual(
+                len(re.findall(marker + rb'[^>]*> ' + f'{emoji} {label}</label>'.encode(), doc)),
+                len(music.song()['tracks']),
+            )
+        self.assertIn(f'> 🔁 {music.WORDS["song_repeat_label"]}</label>'.encode(), doc)
         js = music.audition_js('https://runtime.example/pyodide/')
         self.assertIn('allRows.some(row => row.solo)', js)
         self.assertIn('words.song_all_muted', js)
