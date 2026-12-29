@@ -713,21 +713,14 @@ def example_models():
 def python_sources():
     """🐍 The room's files: this file, DRAgoWing, and the FFSS modules the topics' models import."""
     from importlib.resources import files
-    ffss, held, wanted = files("fluidlib"), {}, {"__init__.py"} | {topic["spec"]["model"].partition(".")[0] + ".py" for topic in topics() if "model" in topic["spec"]}
-    while wanted:
-        name = wanted.pop()
-        held[name] = (ffss / name).read_text(encoding="utf-8")
-        for module in re.findall(r"^\s*from (?:fluidlib)?\.?([a-z0-9_]*) import ([^\n]+)", held[name], re.M):
-            for one in ([module[0]] if module[0] else re.findall(r"[a-z0-9_]+", module[1])):
-                if (ffss / f"{one}.py").is_file() and f"{one}.py" not in held:
-                    wanted.add(f"{one}.py")
+    models = _rich().ffss_files(*(topic["spec"]["model"].partition(".")[0] + ".py" for topic in topics() if "model" in topic["spec"]))
     drawing = {name: path for name, path in _rich()._room_paths().items() if name.startswith(("dragowing.py", "dragolib/", "vendor/cli_args/", "vendor/sakanalytics/"))}
     return {"pocket_lab.py": Path(__file__).read_text(encoding="utf-8"), "cli_args.py": drawing["vendor/cli_args/cli_args.py"].read_text(encoding="utf-8"),
             "makimono_pyodide.py": (files("pswlib") / "makimono_pyodide.py").read_text(encoding="utf-8"),
             **{name: Path(path).read_text(encoding="utf-8") for name, path in drawing.items()},
             **{f"ssislib/{name}": (ROOT / "vendor/ssislib" / name).read_text(encoding="utf-8")
                for name in ("__init__.py", "math_primitives.py", "vacuum_validation.py")},
-            **{f"fluidlib/{name}": text for name, text in sorted(held.items())}}
+            **{name: path.read_text(encoding="utf-8") for name, path in models.items()}}
 
 
 def category_rows(data, options):

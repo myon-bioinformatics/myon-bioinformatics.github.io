@@ -345,7 +345,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
     assert {'dragowing.py', 'dragolib/__init__.py', 'dragolib/static_svg.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
-        'ascii_artist.py', 'cli_args.py', 'fluidlib/__init__.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
+        'ascii_artist.py', 'cli_args.py', 'fluidlib/__init__.py', 'fluidlib/exam_science_common.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'fluidlib/rk4.py', 'ontolib/knowledgegraph.py',
         'taxolib/emoji_moods.py', 'taxolib/emoji-moods.toon',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
@@ -1447,6 +1447,9 @@ print('every preset; live TOON; escaped fallback; no PSWB host')
     samples = [f'\x60\x60\x60toon\n{body}\x60\x60\x60\n' for body in rich.TOON_FENCE.findall(rich._outside_examples(rich.catalogue()))
                if not body.startswith('examples:')]
     assert len(samples) > 350
+    circuit = re.search(r'^```toon\nffss:\n.*?^```$', (ROOT / 'docs/first-order-relaxation.md').read_text(encoding='utf-8'), re.M | re.S)[0]
+    samples.append(circuit.replace('t_end: 10', 't_end: 12'))      # 🌊 not drawn before: FFSS computes it from the room's own files
+    assert samples[-1] != circuit
     result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps([expected, samples]),
                                        timeout=60, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr

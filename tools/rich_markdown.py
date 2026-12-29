@@ -2559,6 +2559,19 @@ def pdf_panel(ui):
     return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
+def ffss_files(*modules):
+    """🌊 FFSS's ``modules`` and every fluidlib module they import, as a room's ``fluidlib/`` files: path → where it is read from."""
+    from importlib.resources import files
+    ffss, held, wanted = files("fluidlib"), {}, {"__init__.py", *modules}
+    while wanted:
+        name = wanted.pop()
+        held[f"fluidlib/{name}"] = ffss / name
+        for module, names in re.findall(r"^\s*from (?:fluidlib)?\.?([a-z0-9_]*) import ([^\n]+)", (ffss / name).read_text(encoding="utf-8"), re.M):
+            wanted |= {f"{one}.py" for one in ([module] if module else re.findall(r"[a-z0-9_]+", names))
+                       if (ffss / f"{one}.py").is_file() and f"fluidlib/{one}.py" not in held}
+    return dict(sorted(held.items()))
+
+
 def _room_paths():
     """🐍 The room's own files and where each is read from (the TOON codec and the drawn cache join them in ``panel``)."""
     from importlib.resources import files
@@ -2583,7 +2596,7 @@ def _room_paths():
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
-    room.update({f"fluidlib/{name}": files("fluidlib") / name for name in ("__init__.py", "fixedq.py", "fluids.py", "moniac_engine.py")})
+    room.update(ffss_files("moniac_engine.py"))
     room["unitcalc.py"] = ROOT / "vendor/unitcalc.py"
     room |= {"song_toon.py": ROOT / "scripts/song_toon.py", "ssislib/signal.py": ROOT / "vendor/ssislib/signal.py", "queryu.py": ROOT / "vendor/queryu.py"}
     room["ontolib/knowledgegraph.py"] = ROOT / "vendor/ontolib/knowledgegraph.py"   # 🕸️ ONTO checks an onto fence there too
