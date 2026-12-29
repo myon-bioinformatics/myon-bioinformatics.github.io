@@ -223,7 +223,7 @@ def editor_html():
 def cochlea_html():
     """👂 The cochlea panel, whole: its fold, 🎙 microphone and 🐍 Python buttons, canvas and status. Its words are the manuscript's
     ``_cochlea`` group, its look ``.listen-cochlea`` / ``.listen-cochlea-panel`` (listen_lab.py) and its script the ``cochlea*`` /
-    ``COCHLEA_BANDS`` / ``erbRate`` / ``erbHz`` / ``drawCochlea`` / ``stepCochlea`` / ``startCochleaLoop`` / ``stopMic`` names of
+    ``COCHLEA_BANDS`` / ``drawCochlea`` / ``stepCochlea`` / ``startCochleaLoop`` / ``stopMic`` names of
     ``audition_js`` (what writes to ``#song-cochlea-*``), so the panel can be lifted out to another studio as one piece."""
     w = _said
     return f"""  <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
@@ -277,6 +277,12 @@ def _signal(root: Path = Path(__file__).resolve().parents[1]):
     """SSIS pitch names, from the vendored signal module the composer already uses for ``note_plan`` (loaded once per root,
     not once per pad)."""
     return _load_module("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
+
+
+def cochlea_bands() -> list[dict[str, float]]:
+    """👂 The live panel's 16 bands from SSIS (its center and the ear's weight there), the ones the page's 🐍 button asks for."""
+    return [{"hz": band["center_hz"], "gain": band["middle_ear_gain"]}
+            for band in _signal().cochlear_bands(rate=8000, channels=16, low_hz=100, high_hz=3800)]
 
 
 def note_label(midi: int, root: Path = Path(__file__).resolve().parents[1]) -> str:
@@ -414,6 +420,7 @@ import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {keeper} from "../vendor/pswb/js/ui.js";
+import {wavBlob} from "../vendor/pswb/js/sfx.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
 // 🔤 font shorthand would pin weight and hide the current clip's bold. Family, size, and slant stay on the track;
@@ -469,22 +476,11 @@ const padStore = () => new Promise((resolve, reject) => {
   open.onsuccess = () => resolve(open.result);
   open.onerror = () => reject(open.error);
 });
-const wavBytes = buffer => {
-  const frames = buffer.length, rate = buffer.sampleRate, data = buffer.getChannelData(0);
-  const bytes = new ArrayBuffer(44 + frames * 2), view = new DataView(bytes);
-  const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
-  text(0, "RIFF"); view.setUint32(4, 36 + frames * 2, true); text(8, "WAVE"); text(12, "fmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  text(36, "data"); view.setUint32(40, frames * 2, true);
-  for (let i = 0; i < frames; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 0x7fff, true);
-  return bytes;
-};
 const rememberPadSample = async (index, sample) => {
-  const db = await padStore();
+  const wav = await wavBlob(sample.buffer).arrayBuffer(), db = await padStore();
   await new Promise((resolve, reject) => {
     const tx = db.transaction("samples", "readwrite");
-    tx.objectStore("samples").put({wav: wavBytes(sample.buffer), baseMidi: sample.baseMidi}, index);
+    tx.objectStore("samples").put({wav, baseMidi: sample.baseMidi}, index);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -1075,13 +1071,7 @@ if (editor) {
   // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
   // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
   const SEMITONES = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
-  const erbRate = f => 21.4 * Math.log10(0.00437 * f + 1);
-  const erbHz = e => (10 ** (e / 21.4) - 1) / 0.00437;
-  const COCHLEA_BANDS = Array.from({length: 16}, (_, i) => {
-    const f = erbHz(erbRate(100) + (erbRate(3800) - erbRate(100)) * (i / 15));
-    const gain = Math.sqrt(((f / 250) ** 2 / (1 + (f / 250) ** 2)) * (1 / (1 + (f / 4500) ** 2)));
-    return {hz: f, gain};
-  });
+  const COCHLEA_BANDS = """ + json.dumps(cochlea_bands()) + r""";   // 👂 SSIS's bands, the ones 🐍 answers with
   const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
   const WAVE_VOICES = new Set(["sine", "triangle", "square", "sawtooth"]);
   let keyCtx = null, cochleaAnalyser = null, cochleaBins = null, cochleaTimer = 0, cochleaHoldUntil = 0, micStream = null, micSource = null;
@@ -1135,18 +1125,13 @@ if (editor) {
   };
   let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60;
   let micRequest = null, sampleRequest = null, stopSample = null;
-  const estimateBaseMidi = (data, rate) => {
-    const n = Math.min(data.length, rate), minLag = Math.floor(rate / 1000), maxLag = Math.min(Math.floor(rate / 70), n >> 1);
-    let bestLag = 0, bestCorr = 0, rms = 0;
-    for (let i = 0; i < n; i++) rms += data[i] * data[i];
-    if (Math.sqrt(rms / Math.max(1, n)) < 0.01) return 60;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let c = 0;
-      for (let i = 0; i < n - lag; i++) c += data[i] * data[i + lag];
-      if (c > bestCorr) { bestCorr = c; bestLag = lag; }
-    }
-    if (!bestLag) return 60;
-    return Math.max(24, Math.min(96, Math.round(69 + 12 * Math.log2((rate / bestLag) / 440))));
+  // 🎙 The recording's own note: SSIS's pitch of it; a take too quiet to hold one is played from C4.
+  const baseMidiOf = async buffer => {
+    const data = buffer.getChannelData(0);
+    if (Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length) < 0.01) return 60;
+    const hz = await invokePython("ssislib.signal", "fundamental_frequency", {
+      args: [[Array.from(data, value => Math.round(value * 1e4) / 1e4)]], kwargs: {rate: buffer.sampleRate, frames: 8192}});
+    return hz ? (await python("ssislib.signal", "pitch", hz)).midi : 60;
   };
   const stepCochlea = () => {
     const analyser = activeAnalyser || cochleaAnalyser;
@@ -1276,12 +1261,15 @@ if (editor) {
         try {
           const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
           if (sampleRequest !== request) return;
-          sampledBuffer = buf;
-          sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
+          status.textContent = words.song_finding_note;
+          let base = 60, trouble = "";                                   // 🐍 no Python: the take still plays, from C4
+          try { base = await baseMidiOf(buf); } catch (error) { trouble = " " + say(error, words.song_cannot_analyse); }
+          if (sampleRequest !== request) return;
+          [sampledBuffer, sampledBaseMidi] = [buf, base];
           const name = noteOfMidi(sampledBaseMidi);
           if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
           if ($("song-sample-track")) $("song-sample-track").disabled = false;
-          status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name});
+          status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name}) + trouble;
         } catch (error) {
           if (sampleRequest === request) status.textContent = words.song_cannot_convert + (error?.message ?? error);
         } finally {

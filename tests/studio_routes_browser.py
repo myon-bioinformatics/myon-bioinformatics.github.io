@@ -3977,6 +3977,51 @@ def test_tone_composer_capture_releases_media_on_tool_switch(staged_chromium, co
         expect(button).to_have_attribute("aria-pressed", "false")
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_tone_composer_hears_a_high_recording_and_keeps_both_channels(staged_chromium):
+    """🎙 A synthetic C6 (left and right at different levels) is named by SSIS in the page's Python, and the pad keeps it in stereo."""
+    with staged_chromium.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {value: async () => {
+          const audio = new AudioContext(), to = audio.createMediaStreamDestination(), merger = audio.createChannelMerger(2);
+          await audio.resume();
+          merger.connect(to);
+          for (const [harmonic, level] of [[1, .4], [2, .2], [3, .1]]) for (const side of [0, 1]) {
+            const tone = audio.createOscillator(), gain = audio.createGain();
+            tone.frequency.value = 1046.502 * harmonic;
+            gain.gain.value = side ? level / 2 : level;
+            tone.connect(gain).connect(merger, 0, side);
+            tone.start();
+          }
+          return to.stream;
+        }})""")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#listen-compose")
+        home = page.locator("#listen-compose")
+        opened = "el => { for (let p = el.parentElement; p; p = p.parentElement) if (p instanceof HTMLDetailsElement) p.open = true; }"
+        home.locator("#song-sample-rec").evaluate(opened)
+        home.locator("#song-sample-rec").click()
+        expect(home.locator("#song-sample-status")).to_contain_text("C6", timeout=90000)
+        home.locator("#song-pad-register").evaluate(opened)
+        expect(home.locator("#song-pad option").nth(1)).to_be_attached()
+        home.locator("#song-pad").select_option(index=1)
+        home.locator("#song-pad-register").click()
+        expect(home.locator("#song-pad-status")).to_contain_text("録音を登録しました")
+        kept = page.evaluate("""() => new Promise((resolve, reject) => {
+          const open = indexedDB.open("portfolio-song-pads", 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction("samples").objectStore("samples").getAll();
+            all.onsuccess = () => resolve(all.result.map(row => {
+              const wav = new DataView(row.wav), peak = [0, 0];
+              for (let at = 44; at + 3 < wav.byteLength; at += 4) for (const side of [0, 1]) peak[side] = Math.max(peak[side], Math.abs(wav.getInt16(at + 2 * side, true)));
+              return {baseMidi: row.baseMidi, channels: wav.getUint16(22, true), share: peak[1] / peak[0]};
+            }));
+          };
+        })""")
+        assert [(row["baseMidi"], row["channels"]) for row in kept] == [(84, 2)]
+        assert 0.4 < kept[0]["share"] < 0.6
+
+
 def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request):
     """Download and reopen through the wasm room, not the checkout-only Python path."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")

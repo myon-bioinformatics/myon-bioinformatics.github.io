@@ -22640,6 +22640,7 @@ words:
     song_record: ⏺ 録音して鍵盤化（2秒）
     song_record_stop: ⏹ 録音停止
     song_recording: ⏺ 録音中（最大2秒）…
+    song_finding_note: 🎙 音の高さを調べています…
     song_recorded: 🎙 録音完了（{seconds}s / 基準音 {name}）— 鍵盤で弾けます。
     song_sample_use: 🎹 録音音で弾く
     song_sample_title: 録音した音を鍵盤で鳴らす
