@@ -65,6 +65,12 @@ DESIGN_CSS = """
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coord-result{line-height:1.7}
 [data-ui-design-scope=maps][data-ui-design=reading] .ui-coordinate-route-fields{grid-template-columns:1fr}
 [data-map-legacy-body][hidden]{display:none!important}
+/* ↔️ on a wide screen what is chosen stands on the left and the sketch on the right, down to the last (stretching) row */
+@media(min-width:901px){[data-ui-design-scope=maps]:not([data-ui-design=reading]) .ui-coordinate-route{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(20,auto) 1fr;column-gap:24px;align-items:start}
+  [data-ui-design-scope=maps]:not([data-ui-design=reading]) .ui-coordinate-route>*{grid-column:1;min-width:0}
+  [data-ui-design-scope=maps]:not([data-ui-design=reading]) .ui-coordinate-route>[data-route-result]{grid-column:2;grid-row:1/-1}}
+.ui-coordinate-route>:is(h2,p,ol){margin-block:8px}
 #maps-design-choice{max-width:100%}
 """
 

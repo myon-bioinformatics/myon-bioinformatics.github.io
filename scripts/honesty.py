@@ -65,29 +65,51 @@ class _Read(HTMLParser):
 
 
 class _Stretch(HTMLParser):
-    """📏 How long one document or fragment is, counted from its markup: headings, paragraphs, table rows, ``details`` and the
-    visible text. Script, style and textarea are not the page a reader scrolls. An ``iframe`` ``srcdoc`` is counted as the
-    document inside the frame."""
+    """📏 How long one document or fragment is as it opens, counted from its markup: headings, paragraphs, table rows, ``details``
+    and the text. What it holds but does not show yet (in a closed ``details``, a ``hidden`` element, a closed ``dialog``, a
+    popover, a ``template``) makes no page longer: only its text is counted, apart, as ``folded``. Script, style and textarea
+    are not the page a reader scrolls. An ``iframe`` ``srcdoc`` is counted as the document inside the frame. ``shut`` names the
+    classes and ``turns`` the attributes of what the page's own style or script hides as it opens: every element of such a
+    class, and all but the first with such an attribute (a script shows one of them at a time). ``whole`` counts it all as shown."""
 
     _SKIP = {'script', 'style', 'textarea'}
+    _VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 
-    def __init__(self, page: str):
+    def __init__(self, page: str, shut=(), turns=(), whole=False):
         super().__init__(convert_charrefs=True)
+        self._whole, self._shuts, self._turns, self._met = whole, set(shut), set(turns), set()
         self.h1 = self.h2 = self.h3 = self.p = self.li = self.tr = self.details = self.table = self.iframe = 0
-        self.text, self._skip, self._srcdocs = 0, 0, []
+        self.text, self.folded, self._skip, self._srcdocs = 0, 0, 0, []
+        self._shut, self._depth, self._line, self._said = '', 0, False, False   # the closed element it is in: its tag, how deep, whether its summary shows, and whether this is it
         self.feed(page)
         self.close()
         for inner in self._srcdocs:
-            nested = _Stretch(inner)
-            for name in ('h1', 'h2', 'h3', 'p', 'li', 'tr', 'details', 'table', 'iframe', 'text'):
+            nested = _Stretch(inner, shut, turns, whole)
+            for name in ('h1', 'h2', 'h3', 'p', 'li', 'tr', 'details', 'table', 'iframe', 'text', 'folded'):
                 setattr(self, name, getattr(self, name) + getattr(nested, name))
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
         if tag in self._SKIP:
             self._skip += 1
-        elif tag == 'iframe':
+            return
+        turns = self._turns & attrs.keys()
+        hidden = bool('hidden' in attrs or 'popover' in attrs or turns & self._met or self._shuts & set((attrs.get('class') or '').split()))
+        self._met |= turns
+        if self._shut:
+            self._depth += tag == self._shut
+            self._said |= self._line and tag == 'summary' and self._depth == 1
+            if not self._said:
+                return
+        elif not self._whole and tag not in self._VOID and (hidden or tag == 'template' or tag in ('details', 'dialog') and 'open' not in attrs):
+            self._shut, self._depth = tag, 1
+            # 🧭 a section a nav opens has no summary of its own to see: the nav's link is its line
+            self._line = tag == 'details' and not hidden and 'ui-nav-section' not in (attrs.get('class') or '').split()
+            if not self._line:
+                return
+        if tag == 'iframe':
             self.iframe += 1
-            srcdoc = dict(attrs).get('srcdoc')
+            srcdoc = attrs.get('srcdoc')
             if srcdoc:
                 self._srcdocs.append(srcdoc)
         elif tag in ('h1', 'h2', 'h3', 'p', 'li', 'tr', 'details', 'table'):
@@ -96,9 +118,18 @@ class _Stretch(HTMLParser):
     def handle_endtag(self, tag):
         if tag in self._SKIP:
             self._skip = max(self._skip - 1, 0)
+        elif self._shut:
+            self._said &= tag != 'summary'
+            self._depth -= tag == self._shut
+            if not self._depth:
+                self._shut = ''
 
     def handle_data(self, data):
-        if not self._skip:
+        if self._skip:
+            return
+        if self._shut and not self._said:
+            self.folded += len(''.join(data.split()))
+        else:
             self.text += len(''.join(data.split()))
 
 
@@ -108,16 +139,17 @@ TALL = (
     ('headings', '見出し（h2・h3）が 12 以上', lambda row: row['h2'] + row['h3'] >= 12),
     ('paragraphs', '段落が 40 以上', lambda row: row['p'] >= 40),
     ('rows', '表の行が 40 以上', lambda row: row['tr'] >= 40),
-    ('details', 'details が 20 以上', lambda row: row['details'] >= 20),
+    ('details', '折りたたみが 20 以上', lambda row: row['details'] >= 20),
     ('text', '本文が 4,000 字以上', lambda row: row['text'] >= 4000),
 )
 
 
-def stretch(page: str) -> dict:
-    """📏 ``page`` (a whole document or a fragment) as length counts, plus its bytes and gzip size."""
-    read, data = _Stretch(page), page.encode('utf-8')
+def stretch(page: str, *, shut=(), turns=(), whole=False) -> dict:
+    """📏 ``page`` (a whole document or a fragment) as length counts, plus its bytes and gzip size. ``shut`` and ``turns``: what
+    the caller knows its pages hide by style or script; ``whole``: everything opened (``_Stretch``)."""
+    read, data = _Stretch(page, shut, turns, whole), page.encode('utf-8')
     return {'h1': read.h1, 'h2': read.h2, 'h3': read.h3, 'p': read.p, 'li': read.li, 'tr': read.tr, 'details': read.details,
-            'table': read.table, 'iframe': read.iframe, 'text': read.text, 'bytes': len(data),
+            'table': read.table, 'iframe': read.iframe, 'text': read.text, 'folded': read.folded, 'bytes': len(data),
             'gzip': len(gzip.compress(data, mtime=0))}
 
 
@@ -137,7 +169,9 @@ def reflect(row: dict) -> str:
         notes.append('開くまで別ファイルを取る')
     if row.get('iframe') and not (row['h2'] or row['h3'] or row['text']):
         notes.append('枠の中の別文書で、中の見出しと本文はこの HTML から数えられない')
-    notes += [f'{label}' for label in tall(row)]
+    notes += tall(row)
+    if not tall(row) and tall(row.get('whole', row)):
+        notes.append('隠れている分も全部開くと、縦の長さの線に届く')
     return '・'.join(notes) if notes else '測った範囲では、重さも縦の長さも線を越えていない'
 
 
@@ -243,7 +277,7 @@ def _observation_lead(observed: dict | None) -> list[str]:
         f'公開・非フォークの観測対象 {len(rows)} リポジトリ、CI を取得できたのは {ci} / {len(rows)} 件。'
         f'未解決 Issue {issues} 件、PR {pulls} 件。'
         '現在のオンライン状態ではなく、[観測原本](/api/honesty.json) の時点です。', '',
-        '以下の HTML・TOON の計測は今回のビルドから得た値です。GitHub の観測とは更新時刻が異なります。', '',
+        '点検・重さ・画面の長さ・TOON の計測は、今回のビルドから得た値です。GitHub の観測とは更新時刻が異なります。', '',
     ]
 
 
@@ -326,7 +360,7 @@ def _known(observed: dict | None, dump) -> list[str]:
 
 
 def _counts(row: dict) -> str:
-    return (f'見出し {row["h2"] + row["h3"]}、段落 {row["p"]}、表の行 {row["tr"]}、details {row["details"]}、'
+    return (f'見出し {row["h2"] + row["h3"]}、段落 {row["p"]}、表の行 {row["tr"]}、折りたたみ {row["details"]}、'
             f'本文 {row["text"]:,} 字')
 
 
@@ -334,23 +368,28 @@ def _views(views: list[dict], dump) -> list[str]:
     """🪞 Each subpage's length and what it should own up to (⚠️ on the ones that are 縦長), then those with their counts."""
     line = '、'.join(label for _, label, _ in TALL)
     out = ['## 🪞 サブページ', '',
-           '道具の画面ごとに、公開する HTML から数えた長さです。画素の高さはブラウザで測っていません。', '',
-           '| 画面 | そのまま | 見出し | 段落 | 表の行 | details | 本文（字） |',
-           '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+           '公開する HTML から数えた、開いた時に出ている分です。折りたたみの中など、選ぶまで出ない本文は右端に分けました。'
+           '開いたあとにプログラムが出す分も右端です。画素の高さはブラウザで測っていません。', '',
+           '| 画面 | そのまま | 見出し | 段落 | 表の行 | 折りたたみ | 本文（字） | 隠れた本文（字） |',
+           '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     out += [f'| {_cell(row.get("title") or row["id"])} | {_size(row["bytes"])} | {row["h2"] + row["h3"]} | {row["p"]} | '
-            f'{row["tr"]} | {row["details"]} | {row["text"]:,} |' for row in views]
+            f'{row["tr"]} | {row["details"]} | {row["text"]:,} | {row["folded"]:,} |' for row in views]
     out.append('')
     out += _listing(dump, [{**({'icon': '⚠️'} if tall(row) else {}), 'text': row.get('title') or row['id'], 'note': reflect(row)}
-                           for row in views], fold='🪞 画面ごとに反省すること（⚠️ は縦の長さの線を越えた画面）')
-    long = sorted((row for row in views if tall(row)),
-                  key=lambda row: (-(row['h2'] + row['h3'] + row['p'] + row['tr'] + row['details']), row['id']))
-    out += ['## 📐 縦の長さ', '', f'次のどれかを越えると ⚠️ です。{line}。', '']
+                           for row in views], fold='🪞 画面ごとに反省すること（⚠️ は縦の長さの線に届いた画面）')
+    name = lambda row: _cell(row.get('title') or row['id'])
+    length = lambda row: row['h2'] + row['h3'] + row['p'] + row['tr'] + row['details']
+    by_length = lambda rows, of: sorted((row for row in rows if tall(of(row))), key=lambda row: (-length(of(row)), row['id']))
+    long, opened = by_length(views, lambda row: row), by_length((row for row in views if 'whole' in row), lambda row: row['whole'])
+    out += ['## 📐 縦の長さ', '', f'次のどれかに届くと ⚠️ です。{line}。', '']
     if long:
-        out += [f'⚠️ {len(long)} 画面（長い順）: ' + '、'.join(_cell(row.get('title') or row['id']) for row in long) + '。', '',
-                f'いちばん縦に長い画面は {_cell(long[0].get("title") or long[0]["id"])} です（{_counts(long[0])}）。']
+        out += [f'⚠️ 開いた時に {len(long)} 画面（長い順）: ' + '、'.join(map(name, long)) + '。', '',
+                f'いちばん縦に長い画面は {name(long[0])} です（{_counts(long[0])}）。', '']
     else:
-        out += ['線を越えた画面は、このビルドではありません。']
-    out.append('')
+        out += ['開いた時に線に届く画面は、このビルドではありません。', '']
+    if opened:
+        out += [f'📖 隠れている分も全部開くと {len(opened)} 画面（長い順）: ' + '、'.join(map(name, opened)) + '。', '',
+                f'全部開いていちばん長いのは {name(opened[0])} です（{_counts(opened[0]["whole"])}）。', '']
     return out
 
 
@@ -364,25 +403,24 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     site's tools (``all``) and those that are a manuscript alone (``manuscript``); ``used`` (kind → count) says how often each
     kind is written outside the samples, so a kind that saves little shows where it is really used; ``observed`` is the
     published GitHub observation (``api/honesty.json``), drawn as it is; ``views`` are the caller's named subpages, each
-    already measured with ``stretch`` (and ``deferred`` / ``partial`` when the caller knows that)."""
+    already measured with ``stretch`` (and ``whole``, the same with everything opened, ``deferred`` / ``partial`` when the caller knows that)."""
     passed, checked = report['passed'], report['checked']
     heavy = max(report['pages'], key=lambda page: page['bytes'])
     step = max(1, -(-checked // 4))                       # 🔢 items are counted in whole numbers: 22 reads 0·6·12·18·22, not 5.5 and 16.5 (#840)
     ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
-           *_observation_lead(observed),
            '公開する HTML から機械的に確かめた項目です。検索エンジンの採点ではありません。', '',
-           '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
+           ':::cards 点検の結果', '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
            f'  ticks[{len(ticks)}]: ' + ','.join(map(str, ticks)), '```', '']
     for page in report['pages']:
-        out += ['```toon', 'checklist:', f'  title: "{page["path"]}"', '  sections[1]:', '    - heading: ページ',
+        out += ['---', '```toon', 'checklist:', f'  title: "{page["path"]}"', '  sections[1]:', '    - heading: ページ',
                 f'      items[{len(page["checks"])}]{{label,state,note}}:']
         out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in page['checks']]
         out += ['```', '']
-    out += ['```toon', 'checklist:', '  title: サイト全体', '  sections[1]:', '    - heading: ファイル',
+    out += ['---', '```toon', 'checklist:', '  title: サイト全体', '  sections[1]:', '    - heading: ファイル',
             f'      items[{len(report["site"])}]{{label,state,note}}:']
     out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in report['site']]
-    out += ['```', '',
+    out += ['```', ':::', '', *_observation_lead(observed),
             '## ⚖️ 重さ', '',
             '自己計測の報告を挿入する前の公開ファイルから数えています。自己計測ページの最終サイズは画面の容量表示で確認できます。', '',
             *_fence(dump, _stats(('公開するファイルの合計', _size(report['bytes'])),

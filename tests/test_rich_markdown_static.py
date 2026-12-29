@@ -66,13 +66,14 @@ def moving(shown: str) -> list[str]:
     return sorted({found.group(0).lower() for found in MOTION.finditer(shown)})
 
 
-@pytest.mark.parametrize("path", [path for path, _ in ENTRIES])
+@pytest.mark.parametrize("path", [*(path for path, _ in ENTRIES), "docs/site.md#examples"])
 def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
-    source = RICH.preset_documents()[path]                              # 🧲 the handbook as shown: its examples gathered
+    source = RICH.preset_documents().get(path) or RICH.catalogue()      # 🧲 as shown; 🗃️ and every kind's samples
     import markdown as md
 
     # 📗 the fences that are drawn: a GIF part named in prose, or shown as written in a ````markdown fence, draws nothing
-    drawn = [block["code"] for block in md.extract_code_blocks(source) if block["language"] != "markdown"]
+    # (🔎 the finder of 🗃️ names them too, as rows that lead to their notation)
+    drawn = [block["code"] for block in md.extract_code_blocks(source) if block["language"] != "markdown" and "  - type: filter\n    label: 何を見せる？" not in block["code"]]
     assert not any(ANIMATED_SOURCE.search(code) for code in drawn), path
     assert moving(RICH.render_fragment(source, heading_ids=True)) == [], path
 

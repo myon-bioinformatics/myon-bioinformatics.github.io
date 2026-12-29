@@ -36,10 +36,13 @@ CSS = """
 #pixel-toy-panel svg {display:block;max-width:100%;height:auto;margin-inline:auto}
 #pixel-toy-panel figcaption {overflow-wrap:anywhere}
 #pixel-toy-panel .pixel-toy-target {margin-block:8px}
-#pixel-toy-panel .ui-shelf-row>li {display:block;width:min(100% - 32px,480px);min-width:0}
+#pixel-toy-panel .ui-shelf-row>li {display:block;justify-items:stretch;width:min(100% - 32px,480px);min-width:0}
 #pixel-toy-panel .ui-shelf-row>li>.ui-card {margin-block:0;height:100%;box-sizing:border-box}
-#pixel-toy-random [data-quiz-controls] {gap:4px}
-#pixel-toy-random [data-quiz-controls] p {margin-block:0}
+/* 🧩 A card is one question: the quiz stands in it without its own boxes, its heading (the question says it) or a count to 1. */
+#pixel-toy-panel :is(.ui-quiz,.ui-quiz-card) {margin:0;padding:0;border:0;background:none;box-shadow:none}
+#pixel-toy-panel .ui-quiz>:is(h2,[data-quiz-controls],p.ui-muted) {display:none}
+#pixel-toy-panel :is(h2,h3) {margin-block:0 8px}
+#pixel-toy-random p {margin-block:8px}
 """
 
 
@@ -123,13 +126,13 @@ def _random_panel(words):
         kind="choice", question=words["random_question"], answer=0,
         choices=[words[f"random_card_{letter}"] for letter in "abc"],
         explain=words["random_explain"], hint=words["random_hint"])])
-    return (f'<section class="ui-card" id="pixel-toy-random"><h2>{html.escape(words["random_title"])}</h2>'
+    return (f'<li><section class="ui-card" id="pixel-toy-random"><h3>{html.escape(words["random_title"])}</h3>'
             f'<button type="button" class="ui-button" data-random-new disabled>{html.escape(words["random_new"])}</button>'
             f'<p data-random-status role="status">{html.escape(words["random_loading"])}</p>'
             f'<figure class="pixel-toy-target"><div data-random-target role="img" aria-label="{html.escape(words["target"], quote=True)}"></div>'
             f'<figcaption>{html.escape(words["target"])}</figcaption></figure>'
             f'<div data-random-quiz></div><template data-random-template>{quiz_html(spec)}</template>'
-            f'<noscript>{html.escape(words["random_noscript"])}</noscript></section>')
+            f'<noscript>{html.escape(words["random_noscript"])}</noscript></section></li>')
 
 
 RANDOM_SCRIPT = r"""/* The toy's content generator: connected random shapes, not a renderer or grader.
@@ -296,7 +299,7 @@ def pixel_toy_panel(ui):
     manuscript = rich.read(f"docs/site.md#{APP}")
     title, words, _ = rich.app_words(manuscript, APP)
     records = puzzle_records(rich.app_data(manuscript, APP))
-    sections, fixed = [_random_panel(words)], []
+    fixed = [_random_panel(words)]
     component = None
     for record in records:
         key, criterion = record["id"], record["criterion"]
@@ -313,9 +316,8 @@ def pixel_toy_panel(ui):
                      + _target_picture(record["target"], record["target_label"], words["target"])
                      + _picture_choices(quiz, record) + "</section></li>")
     assert component is not None
-    # ↔️ The same-shaped fixed puzzles go sideways in PSWB's ui-shelf-row (as rich_markdown.figure_strip), not down the page.
-    sections.append(f'<h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
-                    f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul>')
-    body = f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1>' + "".join(sections) + "</main>"
+    # ↔️ The made-up puzzle, then the fixed ones, go sideways in PSWB's ui-shelf-row (as rich_markdown.figure_strip), not down the page.
+    body = (f'<main class="ui-page" id="pixel-toy-panel"><h1>{html.escape(title)}</h1><h2 id="pixel-toy-fixed">{html.escape(words["fixed"])}</h2>'
+            f'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">{"".join(fixed)}</ul></main>')
     page = psw_page.render_document(title=title, trusted_html=body, css=psw_sources.bundled_css() + CSS)
     return psw_page.add_part(page, {"css": component["css"], "js": component["js"] + "\n" + _random_script(ui, words)})

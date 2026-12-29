@@ -31,15 +31,14 @@ def _page(monkeypatch, tmp_path, source):
     return RICH.panel(ui)[PAGE]
 
 
-def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
-    """📗 The handbook shows every notation (🧰 書ける部品の一覧), alerts included, so its own page carries their
-    styles (and so does a note gathering the whole site); no other catalogue document draws one, so none of them gets the CSS."""
-    for path, text in RICH.preset_documents().items():              # 🧲 the handbook as shown: its examples gathered
+def test_only_the_catalogue_draws_an_alert_and_no_document_a_footnote():
+    """🗃️ 📝's section of 例の工房 shows every notation, alerts included, so its page carries their styles; no document of the 📚
+    draws one, 📗 the handbook included, so none of them gets the CSS."""
+    shown = _drawn(RICH.catalogue())
+    assert RICH.ALERT_MARK in shown and RICH.FOOTNOTE_MARK not in shown   # a footnote's ids would clash on the site: source only
+    assert md.alert_stylesheet() in RICH.notation_css(shown, md)
+    for path, text in RICH.preset_documents().items():
         shown = _drawn(text)
-        if "# 📗 書き方の手引き" in text:                               # 📗 itself, or a note gathering the whole site
-            assert RICH.ALERT_MARK in shown and RICH.FOOTNOTE_MARK not in shown   # a footnote's ids would clash on the site: source only
-            assert md.alert_stylesheet() in RICH.notation_css(shown, md)
-            continue
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
         marked = SPAN_CSS if RICH.SPAN_MARK in shown else ""   # 📐 a document with a unit, or a colored word
         si = RICH.UNIT_SI_SWITCH_CSS if 'class="md-unit-si"' in shown else ""
@@ -256,7 +255,7 @@ def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_i
 def _handbook_math():
     """📗 The handbook's formulas as written: 数式を添える down to the 🌳 one-tag-per-line section's own example."""
     text = RICH.preset_documents()[RICH.SOURCE]
-    return text[text.index("\n### 数式を添える\n") + 1:text.index("\n## 🧰 書ける部品の一覧")]
+    return text[text.index("\n### 数式を添える\n") + 1:text.index("\n## 🗃️ 図・グラフ")]
 
 
 def test_the_handbook_writes_its_mathml_one_tag_per_line_and_every_fence_draws():

@@ -1066,15 +1066,15 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
 
 
-# 📗 Read the existing handbook's syntax and field tables from the same manuscript used by Better than Word.
+# 📗 Read the handbook's syntax and 🗃️ the example page's field tables from the one manuscript (docs/site.md).
 # The Worker receives only these two sections, not a second author-maintained schema or the full handbook.
-def toon_guide_text(handbook: str) -> str:
+def toon_guide_text(manuscript: str) -> str:
     parts = []
     for heading in ('### TOON の書き方（早見）', '### 📖 項目の一覧（部品ごと・全部）'):
-        match = re.search(r'^' + re.escape(heading) + r'\n.*?(?=^#{1,3} |\Z)', handbook, re.M | re.S)
-        if not match:
-            raise ValueError('missing TOON handbook section: ' + heading)
-        parts.append(match.group().strip())
+        match = re.search(r'^' + re.escape(heading) + r'\n.*?(?=^#{1,3} |\Z)', manuscript, re.M | re.S)
+        if not match and '\n## 📝 文書生成工房\n' in manuscript:   # 📶 a level of the manuscript without 🗃️'s sections has no field list to read
+            raise ValueError('missing TOON guide section: ' + heading)
+        parts.append(match.group().strip() if match else heading)
     return '\n\n'.join(parts)
 
 

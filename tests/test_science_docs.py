@@ -991,7 +991,7 @@ def test_workshop_manuals_use_real_parts_where_a_mock_stood(tool, part, links):
     sheet = manual["html"]
     assert rich_markdown.app_named(body) == rich_markdown.app_named(source) == [tool]
     assert "（モック）" not in source and "aa-mock" not in sheet and "blocks[" not in sheet
-    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet.partition("📚 記載例")[0]) == links   # 🧭 the table of what to try below may link too
+    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet) == [*links, f"examples-{tool}"]   # 🗃️ the last one is the tool's examples
     assert sheet.count('<input type="checkbox">') == (3 if tool == "better-than-word" else 0)
 
 
@@ -1035,6 +1035,7 @@ def test_document_workshop_manuals_hold_real_parts_that_lead_to_their_fields():
             assert not re.search(r'<[^>]+\sstyle=', sheet) and "<style>" not in sheet
             assert re.findall(r"<details[^>]*>", sheet)[0].endswith(" open>") and sheet.count("<details") == 2
         if tool == "model-studio":                             # 🔺 the triangle to paste is the one its table lists
+            source = rich_markdown.read("docs/site.md#examples").split("details 🔢 頂点と面の関係\n")[1].split("\n::::")[0]   # 🗃️ beside the other examples
             mesh = rich_markdown._toon().parse_toon(re.search(r"```text\n(type: mesh3d\n.*?)```", source, re.S)[1])
             rows = [tuple(map(int, row)) for row in re.findall(r"^\| (\d) \| (\d) \| (\d) \| (\d) \|$", source, re.M)]
             assert rows == [(n, *point) for n, point in enumerate(zip(mesh["x"], mesh["y"], mesh["z"], strict=True))]
@@ -1049,7 +1050,7 @@ def test_chat_and_motion_manuals_use_real_parts_and_real_targets():
 
     controls = set(re.findall(r'\bid="([^"]+)"', motion_lab.motion_document(ui)))
     for tool, steps, rows, links in (("chat", ["機能・オプション", "例を選ぶ", "入力欄へ", "送る"], 8, 0),
-                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 9, 7)):
+                                     ("motion", ["原稿", "コマにする", "プレビュー", "書き出す"], 16, 9)):
         _body, (manual, _hint) = rich_markdown.help_parts(ui, rich_markdown.read(f"docs/site.md#{tool}"), tool)
         sheet = manual["html"]
         stepper = re.search(r'<ol class="ui-stepper".*?</ol>', sheet, re.S)[0]
@@ -1062,8 +1063,8 @@ def test_chat_and_motion_manuals_use_real_parts_and_real_targets():
 
 
 def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
-    source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### 会話状態とアバター選択のUI設計候補", 1)[1].split("#### スマホの会話・添付・動画のコメント欄", 1)[0]
+    source = rich_markdown.catalogue()
+    section = source.split("### 会話状態とアバター選択のUI設計候補", 1)[1].split("### スマホの会話・添付・動画のコメント欄", 1)[0]
     specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     layout, morph = [item["frames"]["frames"] for item in specs if "frames" in item]
     assert len(layout) == 3 and len(morph) == 4
@@ -1123,8 +1124,8 @@ def test_avatar_candidates_preserve_the_ball_and_use_only_inert_design_parts():
 
 
 def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_projections():
-    source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("#### 科学・編集工房の設計例", 1)[0]
+    source = rich_markdown.catalogue()
+    section = source.split("### スマホの会話・添付・動画のコメント欄（UI設計の見本）", 1)[1].split("### 科学・編集工房の設計例", 1)[0]
     html = rich_markdown.render_fragment(section, build_time={})
     figures = re.findall(r'<figure class="aa-mock aa-mock-phone"[^>]*>.*?</figure>', html, re.S)
     assert len(figures) == 4 and html.count('class="aa-guide"') == 2
@@ -1150,8 +1151,8 @@ def test_phone_mock_examples_preserve_attachment_state_and_reply_parent_in_both_
 
 
 def test_science_editor_mock_designs_preserve_topology_and_synthetic_observations():
-    source = rich_markdown.read(rich_markdown.SOURCE)
-    section = source.split("#### 科学・編集工房の設計例", 1)[1].split("#### `text-art`", 1)[0]
+    source = rich_markdown.catalogue()
+    section = source.split("### 科学・編集工房の設計例", 1)[1].split("### `text-art`", 1)[0]
     specs = [rich_markdown._toon().parse_toon(fence) for fence in rich_markdown.TOON_FENCE.findall(section)]
     before, after = [frame["diagram"] for part in specs if "frames" in part for frame in part["frames"]["frames"]]
     queue, = [part["diagram"] for part in specs if "diagram" in part]
@@ -1189,17 +1190,17 @@ def test_science_editor_mock_designs_preserve_topology_and_synthetic_observation
         assert label in terminal and label in unmarked(html)
 
 
-def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
-    """📗 The handbook is the whole list: every figure ascii_artist and DRAgoWing name, every PySaiyanWeBoo page block and
+def test_the_catalogue_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
+    """🗃️ 📝's section of 例の工房 is the whole list: every figure ascii_artist and DRAgoWing name, every PySaiyanWeBoo page block and
     tool-screen pattern, and every fence language the build draws is written in it (as a fence's key or in backticks), so a part
-    a provider adds fails here until the handbook shows it. A part it shows inside a four-backtick fence is notation only: it is
+    a provider adds fails here until it is shown there. A part it shows inside a four-backtick fence is notation only: it is
     not gathered, computed or read as the page's own."""
     from pswlib import page as psw_page, tool_screens as psw_tool_screens
     import ascii_artist as aa
     import pysaiyanweboo as ui
 
     dragowing = rich_markdown._dragowing()
-    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    source, handbook = rich_markdown.catalogue(), rich_markdown.preset_documents()[rich_markdown.SOURCE]
     languages = rich_markdown._fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
     written = set(re.findall(r"`([a-z][a-z0-9-]*)`", source)) | set(re.findall(r'^\s*(?:- )?"?([a-z][a-z0-9-]*)"?(?:\[\d+\])?:', source, re.M))
     written |= set(re.findall(r"^\s*(?:- )?(?:type|pattern): ([a-z][a-z0-9-]*)$", source, re.M))
@@ -1207,21 +1208,21 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
                          ("PSWB tool-screen", psw_tool_screens.TOOL_SCREEN_PATTERNS), ("fence languages", languages)):
         assert not set(names) - written, (owner, sorted(set(names) - written))
     shown = "````markdown\n```toon\n{}\n```\n````\n"
-    assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
+    assert "```toon\ngather:\n  kind: ffss\n```" in handbook                                    # 🧲 the gather it shows is still there
     page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("\n# 🪄 推定・推移工房", 1)[1].split("\n# ", 1)[0]
-    assert rich_markdown.toon_values(source, "ffss") == []                                           # 📗 the handbook does not run a circuit
-    assert "```toon\nestimate:\n" in page.split("## ✍️ 書き方", 1)[1] and "✍️" not in "".join(rich_markdown.estimate_sections(page))  # 🪄 the sample stays a sample
+    assert rich_markdown.toon_values(handbook + source, "ffss") == []                                           # 📗 the handbook does not run a circuit
+    assert "## 🚿 水をためる" not in page and "```toon\nestimate:\n" in rich_markdown.read("docs/site.md#examples").split("✍️ 題材の書き方", 1)[1]  # 🪄 how a topic is written is on 🗃️ 例の工房, a sample there
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
     assert rich_markdown.app_named(shown.format("app: maps")) == []
 
 
-def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them() -> None:
+def test_the_catalogue_lists_every_face_and_its_words_as_taxontoy_classifies_them() -> None:
     """💭 The mood table is TaxOntOy's vocabulary (``taxolib/emoji-moods.toon``): a face or word added there must be written here,
     under the half that says whether the round face (PySaiyanWeBoo ``round_face_emoji``) draws it."""
     from pswlib import round_face
     moods, table = rich_markdown._emoji_moods()
     assert moods.validate(table) == []
-    handbook = rich_markdown.read(rich_markdown.SOURCE)
+    handbook = rich_markdown.catalogue()
     section = handbook[handbook.index('気持ちや場面の言葉から顔を選ぶこともできます'):handbook.index('`ui-mock` で絵として試した形のうち、')]
     rows = re.findall(r'^\| (\S+) \| ([^|]+?) \| ([^|]+?) \|$', section, re.M)
     words = lambda cell: () if cell == '—' else tuple(cell.split('・'))   # noqa: E731
@@ -1241,16 +1242,17 @@ def test_the_handbook_lists_every_face_and_its_words_as_taxontoy_classifies_them
         rich_markdown._emoji_for('ぬるぽ')
 
 
-def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_picture() -> None:
+def test_the_catalogue_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_picture() -> None:
     """🧱 絵と本物の表: every ui-mock part and frame has one place, a named real part is a block PySaiyanWeBoo draws, and every
     block a sketch became is drawn for real in the examples (controls that work, no picture), in HTML and in the terminal."""
     from pswlib import page as psw_page
     import ascii_artist as aa
     import pysaiyanweboo as ui
-    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
-    section = source[source.index("`ui-mock` で絵として試した形のうち、"):source.index("`media-timeline` は、トラック")]
+    source = rich_markdown.catalogue()
+    table = source[source.index("`ui-mock` で絵として試した形のうち、"):source.index("### `onto`")]
+    section = source[source.index("タブを押すと、種類ごとの実物が出ます。"):source.index("`media-timeline` は、トラック")]
     ticked = lambda text: re.findall(r"`([a-z][a-z-]*)`", text)  # noqa: E731
-    rows = [line.strip("| ").split(" | ") for line in re.findall(r"^\| `.*$", section, re.M)]
+    rows = [line.strip("| ").split(" | ") for line in re.findall(r"^\| `.*$", table, re.M)]
     sketched = [name for row in rows for name in ticked(row[0]) if name != "chrome"]
     chromes = {"window", "phone", "browser", "dialog", "handheld", "note", "plain", "watch", "tv", "paper", "panel"}
     assert sorted(sketched) == sorted(set(sketched)) and set(sketched) == set(aa._MOCK_PART_FIELDS) | chromes
@@ -1270,20 +1272,24 @@ def test_the_handbook_shows_each_sketch_part_as_a_real_block_or_says_it_stays_a_
     shelf, = [body for body in rich_markdown.TOON_FENCE.findall(rich_markdown.read("docs/site.md")) if body.startswith("tools[")]
     tools = rich_markdown._toon().parse_toon(shelf)["tools"]
     linked = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', html)}
-    # 🧭 a link goes to a tool's page or to a heading of the handbook, by the id the published page gives it
+    # 🧭 a link goes to a tool's page or to a heading of the catalogue, by the id it is drawn with
     whole = rich_markdown.render_fragment(source, build_time={}, heading_ids=True)
     headings = set(re.findall(r'<h[1-6] id="([^"]+)">', whole))
     pages = {tool["id"] for tool in tools}
     assert linked & pages and linked & headings and linked <= pages | headings
     everywhere = {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', whole)}
     assert everywhere <= pages | headings, everywhere - pages - headings
-    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', whole, re.S)
-    assert len(re.findall(r'href="#', bar)) == 15 == whole.count('<details class="ui-nav-section"') and whole.index(bar) < whole.index("<h2 ")
-    # 🔎 the finder names every figure the catalogue shows but the two GIF ones, each row leading to that figure's own heading
-    finder = whole[whole.index("図の種類</"):whole.index("Markdown の記法</h3>")]
-    named = re.findall(r'<li[^>]*><a class="ui-list-row" href="#([^"]+)">.*?<span>([a-z-]+)</span>', finder)
-    shown = {re.sub("<[^>]+>", "", text).partition("：")[0]: ident for ident, text in re.findall(r'<h4 id="([^"]+)">(.*?)</h4>', whole) if "：" in text}
-    assert dict((kind, ident) for ident, kind in named) == {kind: ident for kind, ident in shown.items() if kind not in ("gif-series", "gif-chain")}
+    # 🔎 the finder names every kind the catalogue shows, each row leading to that kind's own heading
+    finder = whole[whole.index("何を見せる？</b>"):whole.index("Markdown の記法</h3>")]
+    named = {ident: kind for ident, kind in re.findall(r'<li[^>]*><a class="ui-list-row" href="#([^"]+)">.*?<span>([^<]+)</span>', finder)}
+    shown = {ident: re.sub("<[^>]+>", "", text) for ident, text in re.findall(r'<h3 id="([^"]+)">(.*?)</h3>', whole) if not re.match(r"[^\w<]", text)}
+    assert named.keys() == shown.keys() and all(shown[ident].startswith(kind + "：") for ident, kind in named.items() if re.fullmatch("[a-z-]+", kind))
+    # 📗 and the handbook's own strip leads to each of its sections, its links to a heading of its own, a tool's page or a tool's examples
+    guide = rich_markdown.render_fragment(rich_markdown.preset_documents()[rich_markdown.SOURCE], build_time={}, heading_ids=True)
+    bar, = re.findall(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', guide, re.S)
+    assert len(re.findall(r'href="#', bar)) == guide.count('<details class="ui-nav-section"') > 30 and guide.index(bar) < guide.index("<h2 ")
+    headings = set(re.findall(r'<h[1-6] id="([^"]+)">', guide))
+    assert {href.partition("?")[0] for href in re.findall(r'href="#([^"]+)"', guide)} <= pages | headings | {f"examples-{page}" for page in pages}
     terminal = rich_markdown.render_terminal(section, color=False)
     assert "```" not in terminal and all(word in terminal for word in (
         "原稿を直す 1 / 3", "★★★★☆", "[開く] <#pdf-studio>", "🔘 🖥️ 端末での見え方", "▶ 🧱 部品", "https://github.com/search?type=repositories&q="))
@@ -1293,7 +1299,7 @@ def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
     """The provider's optional font aligns mixed cells without changing the copied text."""
     from html import unescape
 
-    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    source = rich_markdown.catalogue()
     assert "`font`（`mono`・`cell-mono`、省略は従来表示）" in source
     fixed, = [body for body in rich_markdown.TOON_FENCE.findall(source)
               if body.startswith("text-art:\n  art: table\n") and "font: cell-mono" in body]
@@ -1311,10 +1317,10 @@ def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
     assert all("rich-fence-error" not in rendered for rendered in variants)
 
 
-def test_the_handbook_lists_every_field_a_figure_takes() -> None:
-    """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
+def test_the_catalogue_lists_every_field_a_figure_takes() -> None:
+    """📖 The catalogue's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
     validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
-    default under 必ず書く. A field a provider adds fails here until the handbook lists it."""
+    default under 必ず書く. A field a provider adds fails here until the catalogue lists it."""
     from pswlib import page as psw_page
     import ast
     import inspect
@@ -1322,7 +1328,7 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
     import ascii_artist as aa
 
     dragowing = rich_markdown._dragowing()
-    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    source = rich_markdown.catalogue()
     listed = source[source.index("### 📖 項目の一覧"):source.index("### 🏷️ フェンスの言語")]
     tables = dict(re.findall(r"^#### ([^\n]+)\n(.*?)(?=^#### |\Z)", listed, re.M | re.S))
     ticked = lambda text: set(re.findall(r"`([^`]+)`", text))  # noqa: E731
@@ -1375,7 +1381,7 @@ def test_the_handbook_lists_every_field_a_figure_takes() -> None:
 def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
     """🕸️ ``onto`` is ONTO's typed graph in TOON: ONTO's ``build_graph`` refuses a repeated id or a dangling edge, ``focus``
     keeps ONTO's ``slice_graph`` neighbourhood, and what is left is ascii_artist's card diagram in HTML and in the terminal.
-    The handbook shows both forms drawn."""
+    The catalogue shows both forms drawn."""
     graph = ("```toon\nonto:\n  title: 果物\n{focus}  nodes[3]{{id,type,name}}:\n    apple,Food,りんご\n    orange,Food,みかん\n"
              "    fruit,Class,果物\n  edges[2]{{source,relation,target}}:\n    apple,is_a,fruit\n    {last}\n```\n")
     whole = rich_markdown.render_fragment(graph.format(focus="", last="orange,is_a,fruit"), build_time={})
@@ -1390,14 +1396,14 @@ def test_an_onto_fence_is_checked_by_onto_and_drawn_as_a_card_diagram() -> None:
                     graph.format(focus="  focus: nobody\n", last="orange,is_a,fruit")):
         with pytest.raises(ValueError):
             rich_markdown.render_fragment(refused, build_time={})
-    handbook = rich_markdown.preset_documents()[rich_markdown.SOURCE]
-    assert handbook.count("```toon\nonto:") == 9 and "| `onto` |" in handbook
+    catalogue = rich_markdown.catalogue()
+    assert catalogue.count("```toon\nonto:") == 9 and "| `onto` |" in catalogue
 
 
-def test_the_handbook_panel_example_and_grid_constraints_follow_the_provider() -> None:
+def test_the_catalogue_s_panel_example_and_grid_constraints_follow_the_provider() -> None:
     import pytest
 
-    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    source = rich_markdown.catalogue()
     example = re.search(r'^\x60\x60\x60toon\npanel:\n  title: グリッドと個数の合成\n.*?^\x60\x60\x60$', source, re.M | re.S)
     assert example
     html = rich_markdown.render_fragment(example[0], build_time={}, raw_html=True)
@@ -1672,7 +1678,7 @@ def test_a_calculation_and_an_onto_table_draw_their_own_graph_on_the_page_and_in
     assert "送る電力 ↓\nそのままの電圧 ↓\n100 V のときの電流\n   I_1 = 10 A" in terminal
     with pytest.raises(ValueError, match="graph is true or false"):
         rich.render_fragment(rich.toon_fence("calculation", {**note, "graph": "yes"}), build_time={})
-    shop = next(value for value in rich.toon_values(rich.preset_documents()["docs/site.md#handbook"], "onto") if "graph" in value)
+    shop = next(value for value in rich.toon_values(rich.catalogue(), "onto") if "graph" in value)
     page = rich.render_fragment(rich.toon_fence("onto", shop), build_time={})
     assert set(re.findall(r'data-diagram-node="([^"]+)"', page)) == {"s1", "s2", "f1", "f2", "f3", "Nutrient:ビタミンC", "Nutrient:カルシウム"}
     with pytest.raises(ValueError, match="graph names no table called extra"):
@@ -1734,7 +1740,7 @@ def test_science_scroll_candidates_use_reviewed_cards_and_existing_calculator():
         ("流線の静圧差", "(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa", "1500"),
     ):
         from html import escape
-        assert label in studio and f'data-unit-studio-fill="{escape(expr, quote=True)}"' in studio
+        assert re.search(rf'<option value="{re.escape(escape(expr, quote=True))}" title="[^"]+">{label}</option>', studio)   # 📚 a sample of the page
         answer = rich_markdown._equation_unitcalc().answer(expr)
         assert answer["ok"] and answer["exact"] and answer["mid"] == result
     assert not rich_markdown._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]

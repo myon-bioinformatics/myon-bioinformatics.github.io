@@ -36,6 +36,15 @@ def open_document(page, path):
     choose_library(page, "rich-markdown-case", path.partition('#')[2] or Path(path).stem)
 
 
+def motion_fold(page, inside):
+    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
+    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
+    if fold.get_attribute("open") is None:
+        fold.locator("> summary").click()
+    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
+    expect(fold).to_have_attribute("open", "")
+
+
 def open_song(page, texts, name="notes.toon", said=None):
     """🎼 A track of the 🎵 composer has no text to type into: its notes come from the keypad, or from a song that is opened.
     This opens one as an older TOON original, each track's notes as the text songs used to keep (degrees, note names, chord
@@ -178,9 +187,9 @@ def _imported(page, action, file, *, chooser_trace=None):
 
 
 def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
-    """The manual's own draft, a PNG, and a refused image. Only the editor needs Pyodide."""
-    manual = SITE_READ("docs/site.md#better-than-word")
-    example = manual.split("````markdown\n")[1].split("\n````")[0]
+    """The draft 🗃️ 例の工房 gives, a PNG, and a refused image. Only the editor needs Pyodide."""
+    manual = SITE_READ("docs/site.md#examples")
+    example = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
     assert len(png) > 256 * 1024
     image = '''```toon
@@ -1006,7 +1015,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's voice.mjs")
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
-    """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the handbook's ルビ: no voice is fetched before the press; one tap reads
+    """🔊 On the same three engines (WebKit as Playwright's iPhone 13), the ルビ among 🗃️'s notations: no voice is fetched before the press; one tap reads
     with kome-tts, 📍 from the heading brought to the screen, and it goes on by itself when each text ends; a pronunciation opens mame-tts; ⏹ stops."""
     origin = os.environ["STUDIO_ORIGIN"]
     options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
@@ -1025,10 +1034,10 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
             page.add_init_script("""let clock; HTMLMediaElement.prototype.play = function () { clearTimeout(clock);
               clock = setTimeout(() => this.onended?.(), 1600); this.onplaying?.(); return Promise.resolve() };
               HTMLMediaElement.prototype.pause = () => clearTimeout(clock)""")
-        page.goto(origin + "/tools/#better-than-word")
-        heading = page.locator("#rich-markdown-document [id='ルビ']")
-        heading.wait_for(state="attached")
-        heading.evaluate("e => { e.closest('details').open = true }")                            # 📖 the section it stands in: a closed one is not read
+        page.goto(origin + "/tools/#examples--markdown-の記法")                                  # 📖 the section it stands in: a closed one is not read
+        heading = page.locator("[id='examples--markdown-の記法']")
+        heading.wait_for(state="visible")
+        page.locator("#examples-panel ruby").first.wait_for(state="attached")
         page.locator(".ui-chrome[data-js] [data-ui-read][data-js]").wait_for(state="attached")
         assert voices == []
         panel, reading = page.locator("[data-ui-read]"), page.locator("[data-ui-reading]")
@@ -1044,8 +1053,8 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         assert "voice.mjs" in voices and "kome-tts/kome.wasm" in voices, voices
         first = panel.locator("[data-read-at]").text_content()
         expect(panel.locator("[data-read-at]")).not_to_have_text(first, timeout=30000)           # a text ended and the next one began: it sounds
-        word = page.locator("#rich-markdown-document ruby", has_text="quinoa").first
-        for _ in range(40):
+        word = page.locator("#examples-panel ruby", has_text="quinoa").first
+        for _ in range(120):                                                                     # (the notations before it are read first)
             if word.evaluate("e => !!e.closest('[data-ui-reading]')"):
                 break
             before = panel.locator("[data-read-at]").text_content()
@@ -1141,7 +1150,11 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
             assert abs(boxes[0]['y'] - boxes[1]['y']) < 2
             assert boxes[1]['x'] >= boxes[0]['x'] + boxes[0]['width'] - 1
         else:
-            assert all(abs(box['x'] - boxes[0]['x']) < 2 for box in boxes)
+            # ↔️ on a phone the tracks stand side by side and scroll sideways, the next one's edge in sight
+            assert all(abs(box['y'] - boxes[0]['y']) < 2 for box in boxes), boxes
+            assert boxes[0]['x'] + boxes[0]['width'] < boxes[1]['x'] < width, boxes
+            assert track_grid.evaluate("el => el.scrollWidth > el.clientWidth")
+            assert all(track_grid.locator('[data-track-voice]').nth(i).evaluate("el => el.getBoundingClientRect().width >= 96") for i in range(4))
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
 
         editor.locator("#song-lyrics-fold > summary").click()   # 🗂️ 📝 歌詞メモ is a fold
@@ -1216,6 +1229,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         assert chips(tracks.first) == ["VI♪", "I₅♪", "III₅♪"]
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
+        page.locator("[data-listen-preview] details > summary").last.click()   # 🗂️ one source at a time, side by side as buttons
         last_clip = page.locator("[data-clip] [data-play]").last
         expect(editor.locator("#song-keys-fold")).to_have_js_property("open", False)   # 🗂️ 🎹 the keypad is folded until notes are entered
         editor.locator("#song-key-stamp").check()                                       # ✍️ 入力 opens it
@@ -3690,6 +3704,9 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
                 toon_examples = source.split("\n### Markdown と TOON で書く\n", 1)[1].split("\n### 手順と状態を並べる\n", 1)[0]
+                kinds = SITE_READ("docs/site.md#examples")   # 🗃️ the chart and the diagram are 例の工房's
+                toon_examples += "".join("\n```toon\n" + next(body for body in re.findall(r"^```toon\n(.*?)^```$", kinds, re.M | re.S)
+                                                             if body.startswith(kind) and "（TOON）" in body) + "```\n" for kind in ("multi-series:", "diagram:"))
                 toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
@@ -3871,6 +3888,7 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("水位を比較する|1200")
         assert not modules
         diagram = {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "FFSS"},
@@ -4170,6 +4188,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
+        motion_fold(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
         slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
@@ -4180,7 +4199,9 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(font).to_have_attribute("placeholder", "Yu Gothic")
         expect(page.locator("#video-caption")).to_have_css("font-family", re.compile("Yu Gothic"))
         slot.select_option("speech")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
+        motion_fold(page, "[data-video-appearance-host]")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
         size.fill("42")
@@ -4210,6 +4231,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
         expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
+        motion_fold(page, "[data-video-appearance-host]")
         slot.select_option("speech")
         expect(color).to_have_value("#ab1234")
         expect(font).to_have_value("Yu Mincho")
@@ -4255,6 +4277,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
         original_voice = page.locator("#video-speech-options select")
@@ -4262,13 +4285,11 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         original_voice.select_option("fixture-ja")
         original_voice.select_option("fixture-en")
         expect(speech).to_have_value("既定の字幕|2000")
-        page.locator("details:has(#video-add-display) > summary").click()
-        page.locator("#video-add-display").click()
-        page.locator("#video-add-display").click()
-        page.locator("#video-add-speech").click()
-        page.locator("#video-add-speech").click()
         for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
                             ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
+            motion_fold(page, "#video-add-display")      # 🗂️ a new track opens the fold it stands in, its field focused
+            page.locator("#video-add-display" if ident.startswith("display") else "#video-add-speech").click()
+            expect(page.locator(f"[data-video-track='{ident}'] textarea")).to_be_focused()
             page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
         page.locator("[data-video-track='narration-3'] select").select_option("fixture-ja")
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
@@ -4294,8 +4315,10 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         assert all(duration > 0.2 for duration in page.evaluate("spoken"))
         page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
+        motion_fold(page, "#video-extra-display")
         page.locator("[data-video-track='display-1'] button").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
+        expect(page.locator("#video-add-display")).to_be_focused()
         page.locator("#video-add-display").click()
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
 
@@ -4303,7 +4326,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
 @pytest.mark.parametrize("width", [320, 1280])
 def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, request, width):
     """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
-    view, and 🖼 → 🎞 the GIF maker under the preview (side by side with the tracks on a wide screen)."""
+    view, and the folds (🎞 the GIF maker among them) in one place beside the preview."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
@@ -4311,6 +4334,7 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         page.wait_for_function("uiViews.current === 'motion'")
         expect(page.locator("#video-export-note")).to_be_visible()
         expect(page.locator("#video-export-note")).to_contain_text("WebM")
+        motion_fold(page, "[data-video-appearance-host]")
         row = page.locator("#video-lab .ui-studio-track-appearance").first
         expect(row).to_be_visible()
         slot = row.locator("select").first
@@ -4331,9 +4355,18 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
                 page.locator("#video-stage > canvas").get_attribute("hidden") is not None:   # ⬜ no frame yet: no black strip
             assert page.locator("#video-stage").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(17, 17, 17)"
         maker, speech = page.locator("#gif-make"), page.locator("#video-speech")
-        assert page.locator("[data-video-preview] #gif-make").count() == 1
-        if width >= 800:
-            assert maker.bounding_box()["x"] + maker.bounding_box()["width"] <= speech.bounding_box()["x"]
+        stage = page.locator("#video-stage").bounding_box()
+        for inside, control in (("#gif-make", maker), ("#video-speech", speech)):   # 🗂️ each fold opens in the same place, beside (or under) the preview
+            motion_fold(page, inside)
+            box = control.bounding_box()
+            if width >= 800:
+                assert stage["x"] + stage["width"] <= box["x"], box
+            else:
+                assert stage["y"] + stage["height"] <= box["y"], box
+        motion_fold(page, "#gif-make")
+        assert not page.locator("[data-motion-gif] .ui-studio-row label").evaluate_all("""labels => labels.filter(label => label.offsetParent
+          && label.getBoundingClientRect().height > 56).map(label => label.textContent.trim())"""), "a setting's label stays on one line"
+        motion_fold(page, "#video-speech")
         # 📱 a device's long voice name (none in CI) shrinks into its track instead of widening the page
         page.locator("#video-speech-options select").evaluate("s => s.add(new Option('Google español de Estados Unidos (es-US) · '.repeat(3)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -4346,9 +4379,10 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, reques
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("")
-        page.locator("details:has(#video-add-annotation) > summary").click()
         for kind in ("text", "box", "arrow"):
+            motion_fold(page, "#video-add-annotation")   # 🗂️ a new track opens the fold it stands in, ready to type
             page.locator("#video-add-annotation").click()
             row = page.locator("[data-video-track^='annotation-']").last
             row.locator("select").select_option(kind)
@@ -4401,6 +4435,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request,
         page = context.new_page()
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
+        motion_fold(page, "#video-speech")
         page.locator("#video-speech").fill("MP4|800")
         supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
         control = page.locator("#video-export-mp4")
@@ -4466,6 +4501,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
         page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
+        motion_fold(page, "#video-speech")
         speech.fill("")
         menu = page.locator('#tools-chrome [data-menu="save"]')
         label = page.locator("#video-export").get_attribute("data-chrome-io")
@@ -4621,29 +4657,29 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         field = page.locator("#unit-studio-expr")
         expect(field).to_have_value("")
         expect(field).to_have_attribute("placeholder","単位つきの式・等式を入力")
-        examples = page.locator('#unit-studio-panel details[data-example="true"]')
-        expect(examples.locator('button').first).not_to_be_visible()
-        examples.locator("summary").click()
-        expect(examples.locator("button").first).to_be_visible()
-        expect(examples.locator('[data-example-kind="rejected"]')).to_contain_text("時間の指定なし")
+        # 📚 the calculator's own examples are the samples of its 📚, each with what it assumes; the page itself stacks none
+        samples = page.locator('#tools-chrome [data-library-source="unit-studio-case"] label')
+        expect(page.locator('#unit-studio-panel [data-example]')).to_have_count(0)
         from scripts.cli_support import rich_markdown
         authored = rich_markdown.app_data(SITE_READ("docs/site.md#unit-studio"), "unit-studio")["calculation"]["results"]
-        rows = examples.locator('[data-example-kind]')
-        expect(rows).to_have_count(len(authored))
+        expect(samples).to_have_count(len(authored))
         for index, item in enumerate(authored):
-            row = rows.nth(index)
-            expect(row).to_have_attribute("data-example-kind", item["expect"])
-            expect(row.locator("strong")).to_have_text(item["label"])
-            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", item["expression"] + (" -> " + item["unit"] if item["unit"] else ""))
+            row = samples.nth(index)
+            expect(row).to_contain_text(item["label"])
+            expect(row.locator("small")).to_have_text(item["premise"])
+            expect(row.locator("input")).to_have_attribute("value", item["expression"] + (" -> " + item["unit"] if item["unit"] else ""))
         for label, expression in (
             ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m"),
             ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K"),
             ("流線の静圧差", "(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa"),
         ):
-            row = examples.locator('[data-example-kind="exact"]').filter(has_text=label)
-            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", expression)
-        examples.locator("summary").click()
-        expect(examples.locator("button").first).not_to_be_visible()
+            choose_library(page, "unit-studio-case", expression)
+            expect(field).to_have_value(expression)
+            expect(samples.filter(has_text=label).locator("input")).to_be_checked()
+        # 🐺 what this calculator does not hold is one row of links under the keys, sent sideways
+        asked = page.locator("#unit-studio-asked")
+        expect(asked.locator("a").first).to_be_visible()
+        assert asked.locator("a").evaluate_all("links => links.every(a => a.target === '_blank' && a.href.startsWith('https://www.wolframalpha.com/input'))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         # 🖍️ 📱 the unit list: every unit carries the mark a unit has in a sentence, and the wide table scrolls inside its own box
         units = page.locator("#unit-studio-units")
@@ -4777,8 +4813,12 @@ def test_stick_scene_uses_native_preview_and_readable_local_scroll(staged_chromi
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#stick-studio").ok
         stick = page.locator("#stick-scene")
-        expect(stick).to_be_visible()
+        # 🗂️ the plan and the posture scenes are two tabs: one shows at a time
         expect(page.locator("#stick-studio-scene")).to_be_visible()
+        expect(stick).to_be_hidden()
+        page.locator("#stick-studio-panel .ui-tab").filter(has_text="姿勢と五感").click()
+        expect(stick).to_be_visible()
+        expect(page.locator("#stick-studio-scene")).to_be_hidden()
         theme = "github-like" if scheme == "light" else "terminal"
         page.locator("[data-ui-theme-switch]").first.evaluate(
             "(e,t)=>{e.value=t;e.dispatchEvent(new Event('change',{bubbles:true}));}", theme)

@@ -77,6 +77,45 @@ def test_every_tool_has_a_section_in_the_shelf_s_order_and_its_examples_go_where
         assert example_entries(tool), tool
 
 
+def test_the_catalogue_shows_one_kind_at_a_time_with_every_sample_it_took_over_from_the_handbook() -> None:
+    """📝 The handbook's list of parts moved here whole (2026-12-29: 58 kinds of 394 samples, 21 notations, each once): a kind says how many
+    samples it has and has them, its samples are fences written once (the handbook keeps none of the list), each kind is a row of the 🔎
+    finder and a section of the strip, and everything but the finder is a file of its own the page fetches when it is opened."""
+    text = rich_markdown.catalogue()
+    kinds = {title: body for title, body in re.findall(r"^### ([^\n]+)\n(.*?)(?=^### |\Z)", rich_markdown._outside_examples(text), re.M | re.S)}
+    counts = {}
+    for title, body in kinds.items():
+        body = re.sub(r"^```[^\n]*\n.*?^```$", "", body, flags=re.M | re.S)
+        for colons, said, row in re.findall(r"^(:{3,})samples 見本（(\d+)）\n(.*?)^\1$", body, re.M | re.S):
+            row = re.sub(r"^(:{3,})cards .*?^\1$", "", row, flags=re.M | re.S)
+            counts[title] = len(re.findall(r"^---$", row, re.M)) + 1
+            assert counts[title] == int(said), title
+    notations = counts.pop("🔤 Markdown の記法")
+    assert (len(counts), notations) >= (58, 21) and sum(counts.values()) >= 394, (len(counts), sum(counts.values()), notations)
+    assert all(re.match(r"`[a-z-]+`：|[^\W_]", title) for title in counts)
+    fences = [body for _, language, body in rich_markdown.FENCE.findall(text) if not body.startswith("examples:")]
+    assert len(set(fences)) == len(fences) >= 423
+    guide = rich_markdown.read(rich_markdown.SOURCE)
+    assert not set(fences) & {body for _, _, body in rich_markdown.FENCE.findall(guide)} and "](#examples-better-than-word)" in guide
+
+    made = rich_markdown.examples_panel(ui)
+    page = made.pop("tools/#examples")
+    strip = next(nav for nav in re.findall(r'<nav class="ui-navbar".*?</nav>', page, re.S) if "図・部品の種類" in nav)
+    leads = [html.unescape(href) for href in re.findall(r'href="#([^"]+)"', strip)]
+    assert len(leads) == len(kinds) == len(made) + 1 and len(set(leads)) == len(leads)
+    assert all(f'<h3 id="{lead}"' in page for lead in leads) and re.findall(r'<template data-src="([^"]+)"></template>', page) == [
+        name.removeprefix("tools/") for name in made]
+    whole = page + "".join(made.values())
+    assert "rich-fence-error" not in re.sub(r"<style.*?</style>", "", whole, flags=re.S)
+    assert sum(one.count("data-example-open") for one in made.values()) >= 420 and max(map(len, made.values())) < 200_000
+    inside = {html.unescape(href) for one in made.values() for href in re.findall(r'href="#(examples-[^"]+)"', one)}
+    assert inside and inside <= set(re.findall(r'<h[1-6] id="([^"]+)"', whole))
+
+    section = text.replace('"#bar棒グラフ"\n', '"#nowhere"\n', 1)
+    with pytest.raises(ValueError, match="the finder and the kinds differ"):
+        rich_markdown.kind_sections(section)
+
+
 # ── 📐 単位付き算出工房・🧮 表作成工房
 
 
@@ -664,7 +703,7 @@ def test_every_written_topic_is_built_as_the_workshop_builds_its_own():
     assert not set(specs()) & {topic["id"] for topic in lab.topics()}   # none is a copy of a topic of the page
     for name, spec in specs().items():
         answer = lab.evaluate(spec)
-        assert answer["figures"] and "—" not in answer["html"].split("<tbody>")[1], name
+        assert answer["figures"] and "—" not in answer["html"].split("<tbody")[1], name
         assert lab.csv_text(spec).count("\r\n") > 10, name
         if "check" in spec:
             names, run = lab.worked(spec)
@@ -900,14 +939,14 @@ def test_motion_manuscripts_become_scenes_with_the_frames_and_times_they_say() -
         "夜明け": (900, 1, 0), "朝になる": (1800, 2, 0)}
 
 
-def test_the_table_of_figures_that_become_frames_is_what_the_handbook_s_figures_do() -> None:
-    """🎞 Each figure the handbook shows, drawn as a scene: the ones that give a picture are the ones the table names."""
+def test_the_table_of_figures_that_become_frames_is_what_the_catalogue_s_figures_do() -> None:
+    """🎞 Each figure the catalogue shows, drawn as a scene: the ones that give a picture are the ones the table names."""
     table = {name for line in example_section("motion").splitlines() if line.startswith("| ") and "🎞" in line
              for name in re.findall(r"`([a-z-]+)`", line)}
-    listed = next(part for part in rich_markdown._sections(rich_markdown.read(rich_markdown.SOURCE)) if part.startswith("## 🧰 書ける部品の一覧"))
+    listed = rich_markdown.catalogue()
     pictured = set()
     for part in re.split(r"^(?=#{3,4} )", listed, flags=re.M):
-        name = re.match(r"#### `([a-z0-9-]+)`", part)
+        name = re.match(r"### `([a-z0-9-]+)`", part)
         fence = re.search(r"^```toon\n.*?^```$", part, re.S | re.M)
         if not name or not fence:
             continue

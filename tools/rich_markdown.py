@@ -90,7 +90,7 @@ DOCUMENT_CARD_CSS = """
 ){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
-) form>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
+) :is(form,fieldset)>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
 ) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
@@ -333,12 +333,14 @@ const jump = target => {
   for (let fold = target?.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
   target?.scrollIntoView({behavior: 'instant', block: 'start'});
 };
+// 🧰 another page of this screen, or a heading of it (its id opens with the page's: #examples-maps): its route opens it
+const elsewhere = id => [...document.querySelectorAll('[data-ui-view]')].some(view => id.split('?', 1)[0] === view.id || id.startsWith(view.id + '-'));
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
   const id = link.getAttribute('href').slice(1);
-  if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) return;   // 🧰 another page of this screen: its route opens it
-  event.preventDefault();
   // The first element with the id in the page is the link's target only when it is inside the document itself.
   const target = id && document.getElementById(id);
+  if (!article.contains(target) && elsewhere(id)) return;
+  event.preventDefault();
   if (target && article.contains(target)) jump(target);
 });
 let statusVersion = 0, activeAction = false;
@@ -434,8 +436,8 @@ const framed = () => framing ??= (async () => {
     const link = event.target.closest?.('a[href]'); if (!link) return;
     event.preventDefault(); const href = link.getAttribute('href');
     if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
-      if (document.getElementById(id.split('?', 1)[0])?.matches('[data-ui-view]')) { location.hash = href; return; }   // 🧰 another page of this screen
-      if (target && page.body.firstElementChild.contains(target)) jump(target); }   // within this document only
+      if (target && page.body.firstElementChild.contains(target)) jump(target);   // within this document first
+      else if (elsewhere(id)) location.hash = href; }
     else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
   const sized = new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; });
   sized.observe(page.body);
@@ -2248,9 +2250,25 @@ def pdf_form_cases():
     return [pdf_geometry_case(document) for document in pdf_form_documents()]
 
 
-def document_field_form(fields, *, scope, state, geometry=False):
-    """One field definition and control renderer for document and PDF workspaces."""
-    field_controls = "".join(
+def document_field_groups(source, fields):
+    """🗂️ The fields under the heading their table cells stand below in the manuscript, as (heading, fields) in its order."""
+    import markdown as md
+
+    marked = {f'［{field["name"]}］': field for field in fields}
+    groups, title = {}, ""
+    for block in md.markdown_to_blocks(source):
+        if block["kind"] == "heading":
+            title = block["text"]
+        elif block["kind"] == "table":
+            for cell in (cell for row in block["rows"][1:] for cell in row if cell in marked):
+                groups.setdefault(title, []).append(marked[cell])
+    return list(groups.items())
+
+
+def document_field_form(fields, *, scope, state, geometry=False, groups=None):
+    """One field definition and control renderer for document and PDF workspaces. ``groups`` (``document_field_groups``)
+    puts the same fields on one card per group, side by side in a row that scrolls sideways."""
+    controls = lambda rows: "".join(
         f'<label>{html.escape(row["label"])}'
         + ("（必須）" if row["required"] else "") +
         # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
@@ -2259,12 +2277,14 @@ def document_field_form(fields, *, scope, state, geometry=False):
         f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
-        for row in fields)
+        for row in rows)
+    field_controls = controls(fields) if groups is None else '<div class="field-groups">' + "".join(
+        f'<fieldset><legend>{html.escape(title)}</legend>{controls(rows)}</fieldset>' for title, rows in groups) + '</div>'
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>未入力の欄は、印刷では空欄です。値はこの端末内だけで使い、自動保存しません。</p>' if geometry else
+        + ('<p>値はこの端末内だけで使い、自動保存しません。</p>' if geometry or groups else
          '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
-         + ('' if scope.startswith('pdf-studio') else '欄の下の小さい英字は、原稿の中での名前です。') + '</p>')
+         '欄の下の小さい英字は、原稿の中での名前です。</p>')
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
@@ -2401,7 +2421,7 @@ fieldForm.addEventListener('reset', () => {++editRevision;setTimeout(update, 0);
 preview.addEventListener('load', () => {
   const body = preview.contentDocument?.body;
   if (body) {
-    preview.style.height = Math.min(1100, Math.max(320, body.scrollHeight + 32)) + 'px';
+    preview.style.height = Math.max(320, body.scrollHeight + 32) + 'px';   // 📏 up to the frame's own max-height, then it scrolls inside
     // Derive navigation from the actual paged preview, not a second page list.
     const toc = panel.querySelector("#pdf-studio-page-toc ol");
     toc.replaceChildren(...[...body.querySelectorAll(".markdown-page")].map((section,index)=>{
@@ -2529,8 +2549,8 @@ def pdf_panel(ui):
     library_hidden = " hidden" if initial_geometry else ""
     geometry_hidden = "" if initial_geometry else " hidden"
     form = (
-        document_field_form(fields, scope="pdf-studio", state="open" + library_hidden)
-        + f'<div id="pdf-studio-mode"{geometry_hidden}><p>PDF・HTML に出すものを選びます。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残ります。</p>'
+        document_field_form(fields, scope="pdf-studio", state="open" + library_hidden, groups=document_field_groups(source, fields))
+        + f'<div id="pdf-studio-mode"{geometry_hidden}>'
         + '<div role="radiogroup" aria-label="表示">'
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
@@ -2576,22 +2596,30 @@ def pdf_panel(ui):
     page = psw_page.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
-                              "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
-                              "@media(min-width:901px){#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
+                              # 📝 | 📑 the fields beside their preview, and the preview a window of one height that scrolls inside
+                              "#pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
+                              "@media(min-width:901px){#pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview));align-items:start}}"
+                              # 🗂️ one card per group of fields, sent sideways: the next card's edge shows that there is more
+                              "#pdf-studio-panel #pdf-studio-fields #pdf-studio-field-form{grid-template-columns:minmax(0,1fr)}#pdf-studio-panel #pdf-studio-fields #pdf-studio-field-form>button{grid-row:auto}"
+                              ".field-groups{display:grid;grid-auto-flow:column;grid-auto-columns:calc(100% - 32px);gap:8px;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}"
+                              ".field-groups>fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;align-content:start;min-width:0;margin:0;padding:8px 16px 16px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:8px;scroll-snap-align:start}"
+                              "#pdf-studio-fields .field-groups>fieldset>label{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:4px}.field-groups input{box-sizing:border-box}"
+                              "@media(min-width:901px){.field-groups{grid-template-rows:auto auto}}"   # 🗂️ beside the tall preview two cards stand in a column
                               + design["css"] +
-                              "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
+                              "#pdf-studio-text,#pdf-studio-workspace+details{margin-block-start:8px}#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
-                              "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
+                              "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
+                              "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               ".ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
                               ".ui-studio-output{min-width:0}"
-                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
+                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;max-height:640px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}"
                               # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
-                              "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}"
+                              "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}"
                               "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}")
     return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
@@ -2656,6 +2684,9 @@ def panel(ui):
     # 🪄 the moved notes stay out of the document pull-down; their named figures still belong in the room's drawing cache.
     for path, _ in simulation_entries():
         render_fragment(read(path), build_time=build_time, drawn=drawn, heading_ids=True)
+    # 🧱 and what 🗃️'s catalogue shows of the kinds the room, which holds no page host, can only show as the build drew them
+    for body in (body for kind in ("blocks", "hypothesis", "ui-mock") for body in _toon_fences(catalogue(), kind)):
+        render_fragment(f"```toon\n{body}```\n", build_time=build_time, drawn=drawn)
     fragment = fragments[SOURCE]
     fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
     library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
@@ -3105,18 +3136,12 @@ def site_pages(notes):
     return "\n---\n\n".join(out)
 
 
-def tried_examples(tool):
-    """🧭 What to try with a tool and what to see: the table under ``### 📚 記載例`` in its own ❓, or nothing."""
-    help_text = next((section for section in _sections(read(f"{SITE}#{tool}")) if section.startswith("## ❓")), "")
-    return help_text.partition("\n### 📚 記載例\n")[2].partition("\n### ")[0].strip()
-
-
 def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
     in the catalogue's order, each under its note's title and path, as written there (🪄 the ``ffss`` circuits);
     ``{manuscripts: site}`` for the table of which manuscript makes which part of the site, ``{pages: site}`` for every page of
-    the site itself (``site_pages``), ``{examples: <where>}`` for the examples a tool's page or the handbook holds
+    the site itself (``site_pages``), ``{examples: <where>}`` for the examples a tool's page holds
     (``example_gathered``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
     empty is a mistake, not a page)."""
     def fill(match):
@@ -3125,7 +3150,7 @@ def gathered_markdown(text, notes):
             return _manuscript_map()
         if value == {"pages": "site"}:
             return site_pages(notes)
-        if isinstance(value, dict) and set(value) == {"examples"}:   # 🗃️ what a tool's page or 📗 the handbook already holds
+        if isinstance(value, dict) and set(value) == {"examples"}:   # 🗃️ what a tool's page already holds
             return example_gathered(value["examples"])
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
@@ -3372,6 +3397,8 @@ def help_parts(ui, text, key):
         body = "".join(lines[start + 1:end])
         title = title.strip()
         if mark == "❓":
+            if key != EXAMPLES and key in {row["id"] for row in _site_written()[1]}:   # 🗃️ the manual says how it is used, that page how it is written
+                body = body.rstrip() + "\n\n" + md.make_link("🗃️ 書き方と操作の例", f"#{EXAMPLES}-{key}") + "\n"
             fragment = render_fragment(body, build_time={}).strip()
             # Standalone mock sheets may be hosted inside Ironmate's strict-CSP frame.
             # Move only an exact, provider-owned stylesheet into the host part;
@@ -3409,15 +3436,15 @@ GRADATION = ("bare", "prose", "manual", "as-written", "everything")
 def gradation(text, level):
     """📶 A manuscript cut to one level of its gradation: ``bare`` is its ``# `` title and its ``app:`` fence (with what that
     fence carries), ``prose`` all but its ❓ and 💡 sections, ``manual`` adds its ❓, ``as-written`` is the whole, ``everything``
-    the whole and then every notation 📗 the handbook shows (its prose, its title one level down, no ❓ or 💡; the handbook itself
-    stays whole). So a
+    the whole and then 📗 the handbook (its prose, its title one level down, no ❓ or 💡; the handbook itself
+    stays whole) and every notation of 🗃️'s catalogue. So a
     page can be tried from the least it is built from to more than it holds, each level still a manuscript (headings in fences
     stay code)."""
     import markdown as md
 
     if level == "everything":
         guide = read(SOURCE)
-        return text if text == guide else text.rstrip("\n") + "\n\n#" + gradation(guide, "prose")
+        return text if text == guide else text.rstrip("\n") + "\n\n#" + gradation(guide, "prose") + "\n" + catalogue()
     keep = {"bare": None, "prose": set(), "manual": {"❓"}, "as-written": {"❓", "💡"}}[level]
     if keep is None:
         title = re.match(r"# [^\n]*\n", text)
@@ -3445,11 +3472,11 @@ def estimate_sections(text):
 
 def picked_out(text, tool):
     """The manuscript below a tool without the ``## `` sections that the 📚 pull-down at the top of its page opens:
-    🪄 the topics and how to write one, 🎬 the examples."""
+    🪄 the topics, 🎬 the examples."""
     if tool == EXAMPLES:   # 🗃️ its sections are the page
         out = {section for _, section in example_sections(text).values()}
     elif tool == "simulation":
-        out = {*estimate_sections(text), *(section for section in _sections(text) if section.startswith("## ✍️"))}
+        out = set(estimate_sections(text))
     else:
         out = {section for section in _sections(text) if tool == "motion" and section.startswith("## 📝 原稿の例")}
     for section in out:
@@ -3538,6 +3565,25 @@ def library_marked(markup, library, *, id):
 
 LIBRARY_PICKER_CSS = (".library-picker select{max-width:100%}"   # 📄 PDF工房's look: the label and the pull-down side by side
                       "[data-library-of][hidden]{display:none}")
+
+
+def fold_tabs_css():
+    """🗂️ ``<div class="fold-tabs">`` of native ``<details>``: their summaries stand side by side as buttons and what is opened stands
+    under all of them, instead of a tall column of bars. A shared ``<details name>`` opens one at a time; one without a name stays
+    open beside the others. A browser without ``::details-content`` keeps the column."""
+    return ("@supports selector(::details-content){"
+            ".fold-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-block:16px 0}"
+            ".fold-tabs>details{display:contents}"
+            ".fold-tabs>details>summary{display:flex;align-items:center;gap:.25em;box-sizing:border-box;min-block-size:48px;padding:8px 16px;"
+            "border:1px solid var(--ui-border);border-radius:var(--ui-radius);color:var(--ui-muted);cursor:pointer;list-style:none;scroll-margin-block:64px}"
+            ".fold-tabs>details>summary::-webkit-details-marker{display:none}"
+            ".fold-tabs>details[open]>summary{color:var(--ui-fg);background:var(--ui-panel);border-color:var(--ui-accent);box-shadow:inset 0 -4px var(--ui-accent)}"
+            ".fold-tabs::after{content:'';order:1;flex:0 0 100%;margin-block-start:-8px}"
+            ".fold-tabs>details::details-content{order:2;flex:1 1 min(100%,384px);min-inline-size:0;box-sizing:border-box;padding:0 16px;"
+            "border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel)}"
+            ".fold-tabs>details:not([open])::details-content{display:none}}")
+
+
 # 📐 a figure drawn while hidden (Plotly's responsive ones) takes its width again on the resize the switch sends
 LIBRARY_PICKER_JS = (   # 🔗 an address inside an entry (another workshop's link to it) picks that entry, once for each address
     "(()=>{for(const pick of document.querySelectorAll('.library-picker select')){if(pick.dataset.libraryBound)continue;"
@@ -3582,10 +3628,8 @@ def estimate_transition_scroll_projections():
 
 
 def simulation_cases(source=None, *, text=None):
-    """🪄 What 推定・推移工房's library opens besides its topics: how to write one (the manuscript's ``## ✍️`` section), then each
-    science and exam note, as ``(key, title, manuscript)``."""
+    """🪄 What 推定・推移工房's library opens besides its topics: each science and exam note, as ``(key, title, manuscript)``."""
     text = read(source or f"{SITE}#simulation") if text is None else text
-    written = [section for section in _sections(text) if section.startswith("## ✍️")]
     verified = estimate_transition_scroll_projections()
     def note(path):
         text = read(path)
@@ -3597,8 +3641,7 @@ def simulation_cases(source=None, *, text=None):
             raise ValueError(f"{path}: expected its existing next/previous links")
         return body.rstrip() + "\n\n" + verified[key] + marker + pager
 
-    return ([("how-to-write", section.partition("\n")[0][3:].strip(), section) for section in written]
-            + [(page_key(path), label, note(path)) for path, label in simulation_entries()])
+    return [(page_key(path), label, note(path)) for path, label in simulation_entries()]
 
 
 ESTIMATE_TRANSITION_CSS = (
@@ -3639,7 +3682,7 @@ def simulation_library_html(source=None):
                      + figure_strips(render_fragment(after, build_time={}, ffss_all_axes=True)))
         else:
             drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
-        drawn = drawn if key == "how-to-write" else _without_note_title(drawn)
+        drawn = _without_note_title(drawn)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
 
@@ -3718,6 +3761,12 @@ EXAMPLES_CSS = """
 #examples-panel :is(h2,h3){text-wrap:balance}
 #examples-panel .markdown-cards{margin-block-end:32px}
 #examples-panel [hidden]{display:none}
+#examples-panel .ui-nav-sections .ui-nav-sections h3{scroll-margin-block-start:64px}
+/* 🔎 the finder's rows run in columns to swipe, not down the page; its link stays at the strip's start */
+#examples-panel .ui-nav-sections .ui-nav-sections>[data-ui-nav-at="1"]>.ui-filter>.ui-list{display:flex;flex-flow:column wrap;align-content:start;block-size:416px;overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+#examples-panel .ui-nav-sections .ui-nav-sections>[data-ui-nav-at="1"]>.ui-filter>.ui-list>li{inline-size:288px}
+#examples-panel .ui-nav-sections .ui-nav-sections>.ui-navbar>ul{inline-size:max-content}
+#examples-panel .ui-nav-sections .ui-nav-sections>.ui-navbar li:first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--ui-panel)}
 /* 🖥️ on a wide screen a picture and its source stand side by side; on a phone the source is the next card */
 @media(min-width:901px){#examples-panel .markdown-card:not(:only-child){flex-basis:calc(50% - 16px);scroll-snap-align:start}}
 """
@@ -3759,6 +3808,27 @@ const put = async ({set, text}, root) => {
   if (!button) return;
   if (await until(() => !button.disabled)) button.click();   // ⏳ a tool that is still drawing its own first picture
 };
+// 🪶 a kind's samples are fetched when it is opened, and the strip shows where it stands; one that failed is asked for again next time
+const open = async kind => {
+  const far = kind.querySelector(":scope>template[data-src]"), strip = kind.parentElement.querySelector(":scope>.ui-navbar");
+  const link = strip?.querySelector(`a[href="#${CSS.escape(kind.querySelector("h2,h3")?.id ?? "")}"]`);
+  if (link) strip.scrollLeft += link.getBoundingClientRect().left - strip.getBoundingClientRect().left   // (🔎 stays over the strip's start)
+    - Math.max(strip.querySelector("li").offsetWidth, (strip.clientWidth - link.clientWidth) / 2);
+  if (!far || kind.getAttribute("aria-busy")) return;
+  kind.querySelector(":scope>[role=status]")?.remove();
+  const said = Object.assign(document.createElement("p"), {textContent: "⏳ " + words.wait, role: "status"});
+  kind.setAttribute("aria-busy", "true"); far.before(said);
+  try {
+    const got = await fetch(new URL(far.dataset.src, document.baseURI));
+    if (!got.ok) throw Error(got.status);
+    const page = new DOMParser().parseFromString(await got.text(), "text/html");
+    said.remove(); far.replaceWith(...page.head.childNodes, ...page.body.childNodes);
+    if (link?.hash === location.hash) kind.querySelector("h2,h3").scrollIntoView({behavior: "instant"});   // 🔗 now that the page is long enough to
+  } catch { said.textContent = "⚠️ " + words.failed; }
+  kind.removeAttribute("aria-busy");
+};
+home.addEventListener("toggle", event => { if (event.target.open && event.target.matches(".ui-nav-section")) open(event.target); }, true);
+for (const kind of home.querySelectorAll(".ui-nav-section[open]")) open(kind);
 home.addEventListener("click", async event => {
   const button = event.target.closest("[data-example-copy],[data-example-open]");
   if (!button) return;
@@ -3802,65 +3872,12 @@ def example_page(tool):
     return f"app: {tool}\n" + (_toon().dump_toon(data).rstrip("\n") + "\n" if data else "")
 
 
-def handbook_examples(part):
-    """📗 The handbook's own samples, one of each, as rows of cards: ``figures`` (every kind its 🔎 finder lists, by what the reader
-    wants to show), ``notations`` (every Markdown notation) or ``blocks`` (every page block it shows). Each names the handbook's
-    heading, where the rest of its samples are. Nothing is written twice: a sample changed there changes here."""
-    import markdown as md
-
-    text = read(SOURCE)
-    catalogue = _sections(text)
-    listed = next(section for section in catalogue if section.startswith("## 🧰 書ける部品の一覧"))
-    heads = [match for match in re.finditer(r"^(#{3,4}) (.+)$", _outside_examples(listed), re.M)]
-    parts = {}
-    for at, head in enumerate(heads):
-        if head[1] == "####":
-            above = next((one[2] for one in reversed(heads[:at]) if one[1] == "###"), "")
-            parts[head[2]] = (above, listed[head.end():heads[at + 1].start() if at + 1 < len(heads) else len(listed)])
-    link = lambda name, count: md.make_link(f"📗 手引きの見本（{count}）" if count > 1 else "📗 手引き", "#" + md.slugify(name))
-    if part == "notations":
-        rows = [f"**{name}**\n\n{body.strip()}" for name, (above, body) in parts.items() if above.endswith("Markdown の記法")]
-        return md.details(f"🔤 記法（{len(rows)}）", md.samples(rows, label="Markdown の記法"))
-    if part == "blocks":
-        found, drawn = {}, set()
-        for _, lang, body in FENCE.findall(text):
-            for inner in ([body] if lang.strip() == "toon" else [one[2] for one in FENCE.findall(body) if one[1].strip() == "toon"]):
-                if inner.startswith("blocks["):
-                    for block in _toon().parse_toon(inner)["blocks"]:
-                        found.setdefault(block["type"], block)
-                        if lang.strip() == "toon":
-                            drawn.add(block["type"])
-        cards = []
-        for kind, block in found.items():
-            fence = toon_fence("blocks", [block])
-            if kind not in drawn:   # 🧪 what the handbook only shows as written (a quiz, an image of the reader's own) stays so
-                fence = f"````markdown\n{fence}````"
-            cards.append(f"**`{kind}`**\n\n{fence}")
-        return md.details(f"🧱 部品（{len(cards)}）", md.samples(cards, label="ページの部品"))
-    finder = next(block for value in toon_values(listed, "blocks") for outer in value for block in outer.get("blocks", ()) if block["type"] == "filter")
-    named = {match[1]: name for name in parts if (match := re.match(r"`([a-z0-9-]+)`", name))}
-    out = []
-    for tag in finder["tags"]:
-        cards = []
-        for item in (item for item in finder["items"] if item["tags"].split("|")[0] == tag):
-            name = named[item["text"]]
-            body = parts[name][1]
-            count = len(re.findall(r"^---$", _outside_examples(body), re.M)) + 1
-            fence = next(match for match in FENCE.finditer(body) if match[2].strip() in ("toon", "markdown"))
-            cards.append(f"**{item['icon']} {item['note']}** `{item['text']}` {link(name, count)}\n\n{fence[0]}")
-        out.append(md.details(f"{tag}（{len(cards)}）", md.samples(cards, label=tag)))
-    return "\n\n".join(out)
-
-
 def example_gathered(where):
-    """🗃️ The examples ``where`` already holds, as this page shows them: ``handbook-figures`` / ``handbook-notations`` /
-    ``handbook-blocks`` (:func:`handbook_examples`), 📐 ``unit-studio`` (its ``calculation``, each with the calculator's own answer),
+    """🗃️ The examples ``where`` already holds, as this page shows them: 📐 ``unit-studio`` (its ``calculation``, each with the calculator's own answer),
     💬 ``chat`` (each command's), 🎬 ``motion`` (its 📚 manuscripts), 🪄 ``simulation`` (its topics) and ``simulation-models`` (every
     simulator a ``model`` can name), 📄 ``pdf-studio`` (one form as it is saved)."""
     import markdown as md
 
-    if where.startswith("handbook-"):
-        return handbook_examples(where.removeprefix("handbook-"))
     if where == "simulation-models":
         return toon_fence("examples", {"tool": "simulation", "groups": _module("rich_markdown_lab", ROOT / "scripts/pocket_lab.py").example_models()})
     data = app_data(read(f"{SITE}#{where}"), where)
@@ -3889,6 +3906,50 @@ def example_sections(text):
     """🗃️ The examples page's sections by tool, in the shelf's order: ``{tool id: (card title, section)}``."""
     written = {section.partition("\n")[0][3:].strip(): section for section in _sections(text)}
     return {row["id"]: (row["title"], written[row["title"]]) for row in _site_written()[1] if row["title"] in written}
+
+
+def catalogue():
+    """🗃️ Every part a manuscript can hold, each kind with its samples, and the list of their fields: 📝's own section of the examples
+    page (the 📗 handbook says how to write, this shows what can be written). Empty where a level of that page (:func:`gradation`) holds none."""
+    return example_sections(read(f"{SITE}#{EXAMPLES}")).get(TOOL, ("", ""))[1]
+
+
+def kind_sections(section, extra=""):
+    """🔎 📝's section as one ``### `` heading at a time under a strip of them, 🔎 the finder first (with ``extra`` below it). A kind is
+    named in the strip as the finder names it, so a kind without a row there stops the build, and so does a row that leads nowhere."""
+    import markdown as md
+
+    heads = [(match.start(), match[1]) for match in re.finditer(r"^### (.+)$", _outside_examples(section), re.M)]
+    if len(heads) < 2:
+        return section + extra
+    finder = next(block for value in toon_values(section, "blocks") for block in value if block["type"] == "filter")
+    found = {row["href"]: {"icon": row["icon"], "label": row["text"], "href": row["href"]} for row in finder["items"]}
+    items = []
+    for _, title in heads:
+        href, sign = "#" + md.slugify(title), re.match(r"([^\w\s`]+) (.+?)(?:（|$)", title)
+        items.append({"icon": sign[1], "label": sign[2], "href": href} if sign else found.pop(href, None))
+    if found or None in items:
+        raise ValueError(f"🔎 the finder and the kinds differ: {sorted(found)}, {[title for (_, title), item in zip(heads, items) if not item]}")
+    nav = toon_fence("blocks", [{"type": "nav", "look": "sections", "label": "図・部品の種類", "items": items}])
+    return section[:heads[0][0]] + nav + "\n" + section[heads[0][0]:heads[1][0]].rstrip("\n") + extra + "\n\n" + section[heads[1][0]:]
+
+
+KIND = re.compile(r'(<details class="ui-nav-section" name="[^"]+" data-ui-nav-at="(\d+)"(?: open)?><summary>.*?</summary>)', re.S)
+
+
+def kinds_apart(fragment):
+    """🪶 The drawn sections of :func:`kind_sections` with every one but the first left for its own file, fetched when it is opened
+    (``EXAMPLES_SCRIPT``): what is left of it is its heading, so a link to it still lands. ``(fragment, {address: markup})``."""
+    before, *rest = KIND.split(fragment)
+    files, out = {}, [before]
+    for opening, at, body in zip(rest[::3], rest[1::3], rest[2::3]):
+        if out[1:]:
+            heading, body = re.match(r"(\s*<h3\b.*?</h3>)(.*)", body, re.S).groups()
+            body, end = body[:(cut := body.rindex("</details>"))], body[cut:]
+            files[f"views/{EXAMPLES}-{at}.html"] = figure_css_once(body)
+            body = f'{heading}<template data-src="views/{EXAMPLES}-{at}.html"></template>{end}'
+        out += [opening, body]
+    return "".join(out), files
 
 
 def example_buttons(fragment, sets, names):
@@ -3940,24 +4001,42 @@ def examples_panel(ui):
     nav = {"type": "nav", "look": "sticky sections", "label": words["tools"],
            "items": [{"icon": icon, "label": re.sub(r"^バーチャル・?|工房$", "", name), "href": "#" + md.slugify(f"{icon} {name}")}
                      for icon, name in (name.split(" ", 1) for name in names.values())]}
-    parts = [toon_fence("blocks", [nav])]
+    parts, kinds = [toon_fence("blocks", [nav])], "kinds-of-" + TOOL
     for tool, (_, section) in sections.items():
-        page, tried = example_page(tool), tried_examples(tool)
-        parts.append(section.rstrip("\n") + (f"\n\n:::details {words['tried']}\n{tried}\n:::" if tried else "") + (
-            f"\n\n```toon\nexamples:\n  tool: {tool}\n```\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else ""))
-    fragment = figure_strips(render_fragment(gathered_markdown("\n\n".join(parts), catalog_notes()), build_time={}, heading_ids=True))
-    # 🔑 a section's address is its tool's (#examples-maps); the other headings' ids stay the handbook's to give
+        page = example_page(tool)
+        extra = (f"\n\n```toon\nexamples:\n  tool: {tool}\n```\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else "")
+        if tool == TOOL:   # 📝 its kinds have a strip of their own, so they are drawn as a document and put in below
+            heading, section = section.partition("\n")[::2]
+            whole, section = kind_sections(section, extra), heading + "\n\n" + kinds
+        else:
+            section = section.rstrip("\n") + extra
+        parts.append(section)
+    notes = catalog_notes()
+    draw = lambda text: figure_strips(render_fragment(gathered_markdown(text, notes), build_time={}, heading_ids=True))
+    fragment = draw("\n\n".join(parts))
+    # 🔑 a section's address is its tool's (#examples-maps); the headings inside one keep none, but 📝's kinds (below)
     ids = {md.slugify(name): f"{EXAMPLES}-{tool}" for tool, name in names.items()}
     fragment = re.sub(r'<(h[1-6]) id="([^"]*)"', lambda m: f'<{m[1]} id="{ids[m[2]]}"' if m[2] in ids else f"<{m[1]}", fragment)
+    sets, files, looks = [], {}, fragment
+    if TOOL in sections:
+        drawn = draw(whole)
+        looks += drawn
+        own = set(re.findall(r'<h[1-6] id="([^"]+)"', drawn))   # a kind's address: the id its manuscript links to, behind this page's name
+        drawn = re.sub(r'(<h[1-6] id="|<a [^>]*?href="#)([^"]+)"', lambda m: f'{m[1]}{EXAMPLES}-{m[2]}"' if html.unescape(m[2]) in own else m[0], drawn)
+        # one kind at a time, never the whole column: no 📖 全部開く (its box stays, unchecked, for the rule that stills a closed section's figures)
+        drawn = re.sub(r'(<input type="checkbox" class="ui-nav-every")([^>]*>)<label.*?</label>', r"\1 hidden\2", drawn, count=1)
+        drawn, files = kinds_apart(example_buttons(drawn.replace("language-toon-page", "language-toon"), sets, names))
     fragment = re.sub(r'href="#([^"]*)"', lambda m: f'href="#{ids[html.unescape(m[1])]}"' if html.unescape(m[1]) in ids else m[0], fragment)
-    sets = []
     fragment = example_buttons(fragment.replace("language-toon-page", "language-toon"), sets, names)
-    config = psw_shared.script_json({"sets": sets, "words": {"replace": words["replace"]}})
+    if TOOL in sections:
+        fragment = fragment.replace(f"<p>{kinds}</p>", drawn, 1)
+    config = psw_shared.script_json({"sets": sets, "words": {name: words[name] for name in ("replace", "wait", "failed")}})
     body = (f'<main class="ui-page manuscript-panel" id="examples-panel"><h1>{html.escape(title, quote=False)}</h1>{fragment}</main>'
             f'<script type="application/json" id="examples-config">{config}</script>')
-    return psw_page.render_document(
+    return {f"tools/#{EXAMPLES}": psw_page.render_document(
         title=title, theme="github-like", trusted_html=body + psw_shared.module_script(EXAMPLES_SCRIPT),
-        css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment) + EXAMPLES_CSS)
+        css=market.fragment_css(looks, ascii_artist=aa) + notation_css(looks, md) + MANUSCRIPT_CSS + studio_css(looks) + EXAMPLES_CSS),
+            **{f"tools/{address}": markup for address, markup in files.items()}}
 
 
 def made_of(tool):

@@ -22,19 +22,21 @@ def test_pdf_studio_fields_hide_variable_names_and_urns():
     assert "<small>applicantName · urn:portfolio:document-field:applicantName</small>" in library
 
 
-def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_below():
+def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_its_manual():
     panel = RICH["pdf_panel"](ui)
     assert "この工房の様式は東京都版の複製です。" not in panel
     page = RICH["around_app"](ui, panel, "docs/site.md#pdf-studio", "pdf-studio")
-    top, bottom = (re.search(rf'data-at="{where}">(.*?)</section>', page, re.S)[1] for where in ("top", "bottom"))
+    top = re.search(r'data-at="top">(.*?)</section>', page, re.S)[1]
+    manual = re.search(r'<dialog\b[^>]*id="pdf-studio-manual".*?</dialog>', page, re.S)[0]
+    assert 'data-at="bottom"' not in page
     # Above the app: two short sentences, shown (not folded), with the limit a person must know before filling anything in.
     said = re.sub(r"<[^>]+>|\s|✏️", "", top)
     assert "東京都の様式などをもとにした学習用の見本で、提出には使えません。" in said and "<details" not in top
     assert said.count("。") == 2 and len(said) <= 80
-    # Below it: the whole note, closed.
-    assert "この工房の様式は東京都版の複製です。" in bottom and "他県では書式が異なります。" in bottom
-    assert "銃砲刀剣類の登録は都道府県ごとに行い" in bottom and "m_shinsei_11_r0404" in bottom
-    assert bottom.count("<details") == 3 and not re.search(r"<details[^>]*\sopen", bottom)
+    # In ❓: the whole note, closed.
+    assert page.count("この工房の様式は東京都版の複製です。") == 1 and "この工房の様式は東京都版の複製です。" in manual and "他県では書式が異なります。" in manual
+    assert "銃砲刀剣類の登録は都道府県ごとに行い" in manual and "m_shinsei_11_r0404" in manual
+    assert manual.count("<details") == 3 and not re.search(r"<details[^>]*\sopen", manual)
 
 
 def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
@@ -56,7 +58,7 @@ def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
 
 def test_pdf_studio_puts_the_page_preview_first_on_narrow_screens():
     panel = RICH["pdf_panel"](ui)
-    assert "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}" in panel
+    assert "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}" in panel
     assert "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}" in panel
     # The authored order stays form, preview in the markup.
     assert panel.index('data-ui-design-region="form"') < panel.index('data-ui-design-region="preview"')

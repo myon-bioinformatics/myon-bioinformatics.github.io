@@ -595,7 +595,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
     assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
-    assert 'data-unit-studio-fill="3 kW * 2 h -&gt; kWh" data-unit-studio-run>' in page
+    assert '<option value="3 kW * 2 h -&gt; kWh"' in page.partition('id="unit-studio-case"')[2].partition('</select>')[0]   # 📚 the examples are its samples
     # 🖍️ a unit looks the same as in a sentence: the list marks every unit and dimension, the page carries Markdown's colors for the mark
     #    and the answer marks unitcalc's own unit and dimension (never a list of units written here)
     import markdown as md

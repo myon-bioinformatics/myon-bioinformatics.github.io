@@ -310,9 +310,10 @@ skipContent.addEventListener('click',()=>{
 addEventListener('hashchange',()=>{
  let target=null;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}
  let fold=target?.closest('[data-ui-view] details:not([open])');
- if(!fold)return;
+ const tab=target?.matches('.fold-tabs>details');   // 🗂️ a fold shown as a button has no box of its own: its summary does
+ if(!fold&&!tab)return;
  for(;fold;fold=fold.parentElement.closest('[data-ui-view] details:not([open])'))fold.open=true;
- target.scrollIntoView();
+ (tab?target.firstElementChild:target).scrollIntoView();
 });
 """
 
@@ -499,9 +500,19 @@ if (menu) {
         menu.open = false;
       });
     }
+    // 🗃️ below the samples, the tool's own examples: the link its page has beside ✏️, so a tool without samples opens them here too
+    const examples = root?.querySelector('.manuscript-edit a[href^="#examples-"]');
+    if (examples) {
+      const row = document.createElement('a');
+      row.href = examples.getAttribute('href');
+      row.dataset.libraryExamples = '';
+      row.textContent = `${examples.textContent} ${examples.title}`;
+      row.addEventListener('click', () => { menu.open = false; });
+      panel.append(row);
+    }
     // Keep the dock's fixed geometry: the unavailable library is a visibly
     // muted, inert indicator, not an empty slot or an operable menu (#819).
-    menu.inert = !binding.size;
+    menu.inert = !binding.size && !examples;
     menu.toggleAttribute('data-library-unavailable', menu.inert);
     summary.dataset.labels = menu.inert ? unavailableLabels : availableLabels;
     const labels = JSON.parse(summary.dataset.labels);
@@ -526,7 +537,7 @@ if (menu) {
 LIBRARY_CHROME_CSS = (
     # 📚 one row per choice; the checked one is marked (HTML radios, no pull-down)
     '#tools-chrome .ui-world-side .library-list{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}'   # 📜 the panel scrolls a long list: one scrollbar
-    '#tools-chrome .ui-world-side .library-list label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
+    '#tools-chrome .ui-world-side :is(.library-list label,[data-library-examples]){display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
     'border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;overflow-wrap:anywhere}'
     '#tools-chrome .ui-world-side .library-list label:has(:checked){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}'
     '#tools-chrome .ui-world-side .library-list input{margin:0;flex:none}'
@@ -1218,6 +1229,9 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
                 '#molecule-view[data-state]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;overflow-wrap:anywhere}'
                 '#molecule-view[data-state=unavailable]{color:var(--ui-fg);border-style:dashed;font-weight:600}'
+                # 📖 before anything is open there is no source to tell: the view stands alone, and low
+                '#molecule-view[data-state=idle]{height:280px}#molecule-view[data-state=idle]~[data-molecule-summary]{display:none}'
+                '[data-molecule-workspace]:has(>#molecule-view[data-state=idle]){grid-template-columns:minmax(0,1fr)}'
                 '#molecule-status:not(.ui-muted){color:var(--ui-fg);font-weight:600}'
                 '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}.molecule-bar .ui-input{flex:0 1 auto}'
@@ -1669,7 +1683,12 @@ CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = ('.ui-step [data-chat-say]{margin-top:8px}'
             '.ui-steps.ui-shelf-row{display:flex;align-items:flex-start}.ui-steps.ui-shelf-row>.ui-step{flex:0 0 min(92%,400px);scroll-snap-align:start}'
-            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
+            '.ui-steps.ui-shelf-row:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}'
+            # 💬 on its own page the chat is the wide column, and the page beside it the narrow one
+            '@media(min-width:1200px){body:has(>#chat[data-ui-view]:not([hidden])){--chat-page:min(960px,60vw)}'
+            'body:has(>#chat[data-ui-view]:not([hidden])) .ui-chrome [data-menu=chat] .ui-world-panel{width:var(--chat-page);height:min(960px,calc(100dvh - 160px))}'
+            'body:has(.ui-chrome [data-menu=chat][open])>#chat[data-ui-view]:not([hidden]){margin-inline-end:calc(var(--chat-page) + 88px)}'
+            'body:has(>#chat[data-ui-view]:not([hidden])) #tools-chat-sheet [data-ui-design-scope="chat"] #tools-chat-log{max-height:none}}')    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
@@ -2173,7 +2192,7 @@ def chat_sources() -> dict[str, str]:
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
-               'toon-guide.md': chat.toon_guide_text(_rich().read('docs/site.md#handbook')),  # 📗 derived, same handbook as the editor
+               'toon-guide.md': chat.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # 📗 🗃️ derived from the manuscript the site is made of
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
                'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),  # shared unit room, no duplicate delivery
                **_rich().toon_sources()}   # 📜 Ironmate's parse_toon and the pinned codec the manuscript is read with
@@ -2240,6 +2259,9 @@ def chat_document(ui) -> str:
         raise ValueError('chat page has no single slot')
     # ↔️ a book's examples stand in one sideways strip (PSWB's ``ui-shelf-row``, a labelled tab stop) instead of a tall column
     page = page.replace('<div class="ui-steps" ', f'<div class="ui-steps ui-shelf-row" role="group" tabindex="0" aria-label="{said("page_index")}（↔️ 横に送れます）" ')
+    # 🧾 the examples one by one with their records are a fold: the page is the chat's, and 🗃️ the examples page lists what can be typed
+    start, end = page.index('<div class="ui-runbook"'), page.index('</main>')
+    page = (page[:start] + f'<details class="ui-panel" data-chat-record><summary>{said("page_record")}</summary>' + page[start:end] + '</details>' + page[end:])
     return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
 
 
@@ -2334,7 +2356,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide += ('[data-chat-command-picker] select{display:block;max-width:100%;min-width:0;width:100%;margin-block:4px}'
              # 📇 an expected reply is the bot's text: its lines kept and its columns (a /table, a /box) lined up in monospace (#809)
              '.ui-step[id^="steps-portfolio-chat-"]>.ui-facts>dd:first-of-type{white-space:pre-wrap;overflow-x:auto;'
-             'font-family:var(--ui-font-mono,monospace)}'
+             'font-family:var(--ui-font-mono,monospace);max-block-size:160px;overflow-y:auto}'
              '[data-ui-design-scope="chat"]{display:grid;gap:var(--ui-chat-gap,8px);min-width:0}'
              '[data-ui-design-scope="chat"] .ui-chat{gap:var(--ui-chat-gap,8px)}'
              '[data-ui-design-scope="chat"] .ui-chat-log{height:calc(48vh + var(--ui-chat-log-extra,0px));gap:var(--ui-chat-gap,8px)}'
@@ -2847,9 +2869,10 @@ def simplex_cells_document(page: str, source: str) -> str:
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
     page = page.replace('<p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>', '', 1)   # the manuscript above the app says it
-    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview'),
-                         ('式は上の入力欄にそのまま残ります。', 'formula_note')):
+    for before, name in (('データ入力', 'data'), ('プレビューと統計', 'preview')):
         page = page.replace(before, escape(words[name]), 1)
+    # ❓ which key moves where and how a formula is written are the manual's and 🗃️'s; the table keeps its controls
+    page = re.sub(r'\s*<p class="ui-muted">Tab で右へ[^<]*</p>|\s*<span class="ui-muted">例: <code>.*?</span>', '', page, count=2)
     # 🗂️ the data and colour settings fold under their own heading (closed: 🧮 the cells and 🌡️ the figure are what is read first);
     # the form stays in the page, so the figure still draws from its values and a draft still comes back
     settings = re.search(r'(<section class="ui-panel" aria-labelledby="input-heading">\s*)(<h2 id="input-heading">[^<]*</h2>)(.*?)(</section>)', page, re.S)
@@ -2875,6 +2898,8 @@ def simplex_cells_document(page: str, source: str) -> str:
                         # 🗂️ the folded settings' heading reads as their summary; 📊 the four tiles stay small beside the figure
                         '#heatmap-settings>summary{cursor:pointer}#input-heading{display:inline;margin:0}'
                         '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#stats .ui-stat{margin:0;padding:8px}'
+                        '@media(max-width:600px){#stats .ui-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:144px;overflow-x:auto;padding-bottom:8px}}'   # ↔️ one row on a phone
+                        '#table-scroll{margin-block-start:8px}#table-details .hm-actions:last-child{margin-block-end:0}[aria-labelledby=preview-heading]>h2{margin:0 0 8px}'
                         '#stats .ui-stat-value{font-size:24px;line-height:32px}'
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     # The full-width design changes only CSS; neither contenteditable nor SVG
@@ -3301,7 +3326,8 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
     result = render(ui)
     if result.keys() != SHARED_ASSET_PATHS or not all(result.values()):
         raise ValueError('generated output paths or empty assets differ from the shared assets')
-    pages = render_pages(ui, root)
+    pages = {name: japanese_tools_labels(data.decode()).encode() if name.startswith('tools/views/') and '#' not in name else data   # 🗃️ a part of a view
+             for name, data in render_pages(ui, root).items()}
     if any(name.startswith(ASSET_BASE) for name in pages):
         raise ValueError('site pages may not replace shared assets')
     receipt = {
@@ -4119,6 +4145,12 @@ def _honesty_view_body(shell: str, name: str, output: Path, payload: dict[str, b
     return shell[start:]
 
 
+def _honesty_stretch(honesty, body: str) -> dict:
+    """📏 One view's length as it opens: a sheet (🗒️ a world's side panel) is closed, and of the worlds and of a runbook's panels one shows."""
+    return {**honesty.stretch(body, shut=('ui-sheet',), turns=('data-world-space', 'data-ui-choice-panel')),
+            'whole': honesty.stretch(body, whole=True)}
+
+
 def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty) -> list[dict]:
     """🪞 Each ``#name`` view of the screen, measured with ``honesty.stretch``: a 🪶 deferred view from the file ``payload``
     already holds, a framed view from its ``srcdoc`` (``stretch`` reads that). 🪞 The honesty view is still the manuscript
@@ -4135,8 +4167,26 @@ def _honesty_views(shell: str, output: Path, payload: dict[str, bytes], honesty)
                       'deferred': bool(re.search(
                           rf'<section id="{re.escape(name)}"[^>]*\bdata-ui-view\b[^>]*><template data-src="', shell)),
                       'partial': name == 'honesty', 'unbuilt': '⏸' in body[:500],
-                      **honesty.stretch(body)})
+                      **_honesty_stretch(honesty, body)})
     return views
+
+
+def _honesty_sections(fragment: str) -> str:
+    """🧭 The write-up one section at a time, as 📗 the handbook's: a nav made from its ``h2`` (so neither can miss a section), each
+    with the address ``#honesty-<its words>``, its counts left out so that a link to it outlives a build."""
+    import markdown as md
+    from pswlib import render_market as market
+    rich, items = _rich(), []
+
+    def named(heading):
+        icon, label = html.unescape(heading[1]).split(' ', 1)
+        address = 'honesty-' + md.slugify(re.sub(r' *\d+/\d+$', '', label))
+        items.append({'icon': icon, 'label': label, 'href': '#' + address})
+        return f'<h2 id="{address}">{heading[1]}</h2>'
+
+    body = re.sub(r'<h2>([^<]+)</h2>', named, fragment)
+    nav = {'type': 'nav', 'look': 'sticky sections', 'label': '測った結果の見出し', 'items': items}
+    return market.nav_sections(rich.render_fragment(rich.toon_fence('blocks', [nav]), build_time={}) + body)
 
 
 def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
@@ -4144,7 +4194,8 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     files already staged in ``output`` and the ones about to be written, the screen itself as it is before this is put in."""
     from pswlib import page as psw_page
     import ascii_artist as aa
-    from pswlib import render_market as market
+    import markdown as md
+    from pswlib import parts as psw_parts, render_market as market
     rich, honesty = _rich(), load_module('honesty', 'scripts/honesty.py')
     page = shell.decode('utf-8')
     if page.count(HONESTY_SLOT) != 1:           # 📶 a level of the manuscript without its prose (--gradation) has no line to fill
@@ -4155,14 +4206,14 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
     centrality = centrality_table(scores)
     files = {path.relative_to(output).as_posix(): path.read_bytes() for path in sorted(output.rglob('*')) if path.is_file()}
     files |= payload | {SHELL_PAGE: shell}
-    # 🧩 the kinds the handbook shows as written only (inside a 4-backquote fence), and what each needs around it to be drawn
+    # 🧩 the kinds the handbook and 🗃️'s catalogue show as written only (inside a 4-backquote fence), and what each needs around it to be drawn
     solid = '立体の図。Plotly を載せたページだけで描ける'
     needs = {'grid-height': solid, 'xyz': solid, 'structure': solid, 'graph': solid, 'spatial': solid,
              'app': '道具を置く場所の印。ページを組むときに道具そのものへ置き換わる',
              'gather': 'ほかの原稿を集める印。ビルドのときにその中身へ置き換わる',
              'blocks': 'クイズを含むページ部品。対話用のページホストで描く'}
     drawn, context, unsupported = [], set(), set()
-    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE]):
+    for ticks, lang, body in rich.FENCE.findall(rich.preset_documents()[rich.SOURCE] + rich.catalogue()):
         written = len(ticks) > 3                               # 📄 a sample shown as written: tried, and not counted in 📏
         for sample in ([found[2] for found in rich.FENCE.findall(body) if found[1].strip() == 'toon'] if written
                        else [body] * (lang.strip() == 'toon')):
@@ -4186,32 +4237,44 @@ def honest(shell: bytes, output: Path, payload: dict[str, bytes]) -> bytes:
                 drawn += [] if written else [(kind, sample, output_html)]
     cards = [card for card in _front_module().portal_tools() if 'source' in card]
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in cards)
-    # ✍️ count Markdown TOON fences eligible for rendering in docs/, except the handbook samples.
+    # ✍️ count Markdown TOON fences eligible for rendering in docs/, except the samples of the handbook and of 🗃️'s catalogue.
     used = sum((_honesty_toon_kinds(path.read_text(encoding='utf-8'))
                 for path in sorted((ROOT / 'docs').rglob('*.md'))), Counter())
     used.subtract(_honesty_toon_kinds(rich.read(rich.SOURCE)))
+    used.subtract(_honesty_toon_kinds(rich.catalogue()))
     if any(count < 0 for count in used.values()):
         raise ValueError('handbook TOON count exceeds the manuscript count')
     observed_path = ROOT / 'api/honesty.json'
     observed = json.loads(observed_path.read_text(encoding='utf-8')) if observed_path.is_file() else None
     report, gains = honesty.measure(files), honesty.gain(drawn)
     views = _honesty_views(page, output, payload, honesty)
-    keys = ('h2', 'h3', 'p', 'tr', 'details', 'text', 'bytes')
+    keys = ('h2', 'h3', 'p', 'tr', 'details', 'text', 'folded', 'bytes')
+    before, rest = page.split(HONESTY_SLOT)
+    owed, rest = rest[:(end := rest.index('</article>'))], rest[end:]         # 🧱 what the manuscript itself says after the line is a section too
 
     def written(views):
         text = honesty.manuscript(report, gains, sorted(unsupported),
                                   {'all': len(cards), 'manuscript': alone}, dump=rich._toon().dump_toon,
                                   context=[(kind, needs[kind]) for kind in needs if kind in context],
                                   used=dict(used), observed=observed, views=views)
-        fragment = rich.figure_strips(rich.render_fragment(text, build_time={}))   # ↔️ its checklists side by side
-        css = market.fragment_css(fragment, ascii_artist=aa)
-        filled = page.replace(HONESTY_SLOT, fragment + centrality, 1)
+        fragment = rich.render_fragment(text, build_time={})
+        fragment = re.sub(r'<table\b.*?</table>', lambda table: psw_parts.scroll_html(table[0], label='表（横送り）', kind='table'), fragment, flags=re.S)
+        fragment = _honesty_sections(fragment + centrality + owed)
+        css = (market.fragment_css(fragment, ascii_artist=aa) + rich.notation_css(fragment, md)
+               # 📐 a card is as wide as a checklist needs, a table keeps each row on one line and its first column in sight, the ✏️ takes no column
+               + '#honesty .markdown-card{flex-basis:min(416px,100% - 32px)}#honesty .markdown-card>figure{margin:0;padding:0;border:0}'
+               '#honesty .markdown-card>figure svg{max-width:100%!important;height:auto}'
+               '#honesty [data-ui-scroll=table] table{table-layout:auto;width:max-content;min-width:100%;max-width:none}'
+               '#honesty [data-ui-scroll=table] :is(th,td){white-space:nowrap;padding-inline:8px}'
+               '#honesty [data-ui-scroll=table] tr>:first-child{position:sticky;inset-inline-start:0;background:var(--ui-bg)}'
+               '#honesty .manuscript-panel{display:block}#honesty .manuscript-edit{text-align:end;line-height:24px}')
+        filled = before + fragment + rest
         return filled if not css or css in filled else filled.replace('</head>', f'<style>{css}</style></head>', 1)
 
     filled = page
     for _ in range(3):                                         # 🪞 the honesty view grows by what it writes about itself
         filled = written(views)
-        measured = honesty.stretch(_honesty_view_body(filled, 'honesty', output, payload) or '')
+        measured = _honesty_stretch(honesty, _honesty_view_body(filled, 'honesty', output, payload) or '')
         current = next(view for view in views if view['id'] == 'honesty')
         if not current.get('partial') and all(current[key] == measured[key] for key in keys):
             break

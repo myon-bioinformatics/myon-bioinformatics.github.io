@@ -64,6 +64,15 @@ def _png(width, height, rgb):
 
 # ═══ 🎬 動画・GIF工房 and 🎥 moving samples (PySaiyanWeBoo gif.js) ═══════════════════════════════════════════════════
 
+def motion_fold(page, inside):
+    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
+    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
+    if fold.get_attribute("open") is None:
+        fold.locator("> summary").click()
+    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
+    expect(fold).to_have_attribute("open", "")
+
+
 def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     (tmp_path / "red.png").write_bytes(_png(64, 48, (229, 57, 53)))
     (tmp_path / "blue.png").write_bytes(_png(48, 64, (30, 136, 229)))
@@ -80,6 +89,7 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
         page.click(opens + ' [data-chrome-io-row] label:has-text("🖼 画像")')
     assert chooser.value.is_multiple()
     chooser.value.set_files([str(tmp_path / "red.png"), str(tmp_path / "blue.png")])
+    expect(page.locator("#gif-make")).to_be_visible()                                           # 🗂️ picking for the GIF opened its fold
     page.check("#gif-names")
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 2枚")
@@ -228,7 +238,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
-    expect(relations).to_have_count(16)   # five relations, then the two that ask a question, and the 🧰 catalogue's sample and pattern cards
+    expect(relations).to_have_count(5)
     for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
         expect(item).to_have_attribute("data-set-relation", relation)
         expect(item.locator("svg text")).to_have_text(["A", "B"])
@@ -245,7 +255,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 25 + summoned  # MathML fences, the TOON fraction, the two `math` trees, four formula lines, three in a sentence, optional TeX
+    assert article.locator("math").count() == 9 + summoned  # MathML fences, the TOON fraction, three formula lines, optional TeX
     toon_math = article.locator("math").first.locator("mfrac")
     expect(toon_math.locator("mi")).to_have_text("x")
     expect(toon_math.locator("mn")).to_have_text("2")
@@ -671,9 +681,9 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     ask.click()
     manual = page.locator("#better-than-word-manual")
     expect(manual).to_be_visible()
-    expect(manual.locator("table")).to_have_count(2)
-    expect(manual.locator("table").first.get_by_role("columnheader", name="操作", exact=True)).to_be_visible()
-    expect(manual.locator("table").last.get_by_role("columnheader", name="入力・条件", exact=True)).to_be_visible()
+    expect(manual.locator("table")).to_have_count(1)
+    expect(manual.locator("table").get_by_role("columnheader", name="操作", exact=True)).to_be_visible()
+    expect(manual.locator('a[href="#examples-better-than-word"]')).to_be_visible()   # 🗃️ what to try with it is on 例の工房
     page.keyboard.press("Escape")
     expect(manual).not_to_be_visible()
     tip.click()
@@ -711,12 +721,11 @@ def test_paged_html_manual_steps_are_ticked_off_without_chat(page, width):
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 def test_phone_mock_designs_show_attachment_progress_and_reply_context(page, width, theme):
-    """The handbook's design sketches are inert, with native frames navigation."""
+    """The catalogue's design sketches are inert, with native frames navigation."""
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#better-than-word")
-    page.wait_for_function("uiViews.current === 'better-than-word'")
+    article = every_kind(page, "ui-mock", "会話とアバター", "スマホの会話")
     choose(page, COLOURS, theme)
-    article = every_section(page.locator("#rich-markdown-document"))
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     expect(article).to_be_visible()
     later = article.locator(".aa-guide").filter(has=page.locator('figure[aria-label^="キーボード表示／ステータスバー"]'))
     # ▦ the later samples are cards of one row (:::cards): sent sideways, the page does not grow with them
@@ -838,10 +847,9 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#better-than-word")
-    page.wait_for_function("uiViews.current === 'better-than-word'")
+    article = every_kind(page, "科学・編集の画面")
     choose(page, COLOURS, theme)
-    article = every_section(page.locator("#rich-markdown-document"))
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     # 🎞️ before and after are two steps of one figure: a press shows the other
     guide = article.locator(".aa-frames").filter(has_text="輝度計算を1つにまとめる前と後（模式図）")
     expect(guide).to_have_count(1)
@@ -874,13 +882,27 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
     chooser.locator("label").filter(has_text="🔧 開発").click()
     expect(chooser.locator("li").filter(visible=True)).to_have_count(2)
     assert chooser.evaluate("e => e.getBoundingClientRect().width <= Math.min(innerWidth, e.parentElement.clientWidth) + 1")
-    # 🧭 the bar stays at the top and leads to a heading that shows below it; 🔎 the finder closes on the figure chosen
+    chooser.locator("li").filter(visible=True).filter(has_text="Git の合流と巻き戻し").locator("a").click()
+    expect(page.locator("#rich-markdown-source")).to_have_value(re.compile("^# .*Git"))
+    assert page.evaluate("uiViews.current") == "better-than-word" and not errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_the_handbook_s_strip_and_the_catalogue_s_finder_show_one_section_at_a_time(page, width):
+    """🧭 📗 The bar stays at the top and leads to a heading that shows below it; 🗃️ the finder's rows run sideways, a tag narrows them and a
+    row opens that kind alone, whose samples are fetched then; an address of a kind opens it too, and one that fails says so and is asked for again."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    article = page.locator("#rich-markdown-document")
+    assert page.evaluate("document.documentElement.scrollHeight") < (2200 if width < 901 else 1400)   # 📏 what opens is one short section
     bar = article.locator('.ui-navbar[data-ui-look="sticky sections"]')
-    article.locator(".ui-nav-every").uncheck()
-    shown = article.locator(".ui-nav-section[open] > :is(h2, h3)").first
-    clear = "([bar, name]) => { const top = document.getElementById(name).getBoundingClientRect().top; return top >= bar.getBoundingClientRect().bottom && top < innerHeight / 2; }"
+    shown = article.locator(".ui-nav-section[open] > :is(h2, h3, h4)").first
+    clear = "([bar, name]) => { const top = document.getElementById(name).getBoundingClientRect().top; return top >= bar.getBoundingClientRect().bottom && top < innerHeight - 64; }"
     links = bar.locator("a")
-    expect(links).to_have_count(15)
+    expect(links).to_have_count(rich_markdown.read(rich_markdown.SOURCE).split("```toon\n", 1)[1].split("\n```", 1)[0].count('"#'))
     for link in links.all():
         link.click()
         assert page.evaluate(clear, [bar.element_handle(), link.get_attribute("href")[1:]]), link.get_attribute("href")
@@ -888,20 +910,44 @@ def test_science_and_editor_designs_are_readable_and_their_real_parts_act(page, 
         expect(article.locator(".ui-nav-section[open]")).to_have_count(1)               # 📖 only the section pressed shows, and its link is marked
         expect(shown).to_have_id(link.get_attribute("href")[1:])
         expect(link).to_have_css("border-block-end-width", "4px")
-    assert article.evaluate("e => e.scrollHeight") < 16_000                            # one section, not the 88,000px of them all
-    links.filter(has_text="部品を探す").click()
-    article.get_by_role("button", name="🔎 見せたいことから探す").click()
-    finder = article.locator(".ui-dialog:popover-open")
-    finder.locator("label").filter(has_text="式と検証").click()
+        assert article.evaluate("e => e.scrollHeight") < 10_000, link.get_attribute("href")
+    links.filter(has_text="見本").click()
+    article.locator('a[href="#examples-better-than-word"]:visible').click()
+    page.wait_for_function("uiViews.current === 'examples' && !document.documentElement.dataset.uiViewLoading")
+    fetched = []
+    page.on("response", lambda got: fetched.append(got.url.rpartition("/")[2]) if "/views/examples-" in got.url else None)
+    catalogue = page.locator("#examples-panel .ui-nav-sections .ui-nav-sections")
+    finder = catalogue.locator(".ui-filter").first
     rows = finder.locator("li").filter(visible=True)
+    expect(rows).to_have_count(58)
+    assert finder.locator(".ui-list").evaluate("e => e.scrollWidth > e.clientWidth && e.clientHeight <= 416")
+    finder.locator("label").filter(has_text="式と検証").click()
     expect(rows).to_have_count(4)
+    assert fetched == []
     rows.filter(has_text="hypothesis").locator("a").click()
-    expect(finder).to_have_count(0)
-    assert page.evaluate(clear, [bar.element_handle(), "hypothesis仮説変数軸をまとめた検証計画"])
-    expect(article.locator(".ui-nav-section[open] > summary")).to_have_text("🧱部品")   # a heading of another section opens that section
-    every_section(article)
-    chooser.locator("li").filter(visible=True).filter(has_text="Git の合流と巻き戻し").locator("a").click()
-    expect(page.locator("#rich-markdown-source")).to_have_value(re.compile("^# .*Git"))
+    opened = catalogue.locator(":scope > .ui-nav-section[open]")
+    expect(opened.locator(":scope > summary")).to_have_text("🧪hypothesis")
+    expect(opened.locator(".markdown-card")).to_have_count(10)                       # five samples, each beside its source
+    expect(opened.locator("h3")).to_be_in_viewport()
+    assert len(fetched) == 1 and catalogue.locator(":scope > .ui-nav-section").count() == catalogue.locator("template").count() + 2
+    expect(catalogue.locator(":scope > .ui-navbar a").first).to_be_in_viewport()                # 🔎 stays at the strip's start
+    expect(catalogue.locator(":scope > .ui-navbar a", has_text="hypothesis")).to_be_in_viewport()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.goto("/tools/#examples-sankey流れの分かれ方サンキー図")
+    expect(opened.locator(":scope > summary")).to_have_text("🌊sankey")
+    expect(opened.locator("figure.dragowing-figure").first).to_be_visible()
+    page.context.set_offline(True)
+    catalogue.locator(":scope > .ui-navbar a", has_text="waterfall").click()
+    expect(opened.locator("[role=status]")).to_contain_text("読み込めませんでした")
+    page.context.set_offline(False)
+    catalogue.locator(":scope > .ui-navbar a").first.click()
+    catalogue.locator(":scope > .ui-navbar a", has_text="waterfall").click()
+    expect(opened.locator(".markdown-card")).to_have_count(10)
+    expect(opened.locator("[role=status]")).to_have_count(0)
+    example = opened.locator("[data-example-open]").first
+    written = opened.locator("[data-example] code").first.text_content().removesuffix("\n")
+    example.click()
+    expect(page.locator("#rich-markdown-source")).to_have_value(f"```toon\n{written}\n```\n", timeout=60000)
     assert page.evaluate("uiViews.current") == "better-than-word" and not errors
 
 
@@ -1006,7 +1052,7 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("terminal", "github-like"))
 @pytest.mark.parametrize("tool,phrase", (("pdf-studio", "印刷では空欄"), ("slide-studio", "上のレイヤー"),
-                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "type: mesh3d")))
+                                         ("simplex-cells", "塗っても値と式は変わらない"), ("model-studio", "mesh3d の JSON")))
 def test_document_workshop_manual_rows_open_the_field_they_name(page, site, tool, phrase, width, theme):
     """❓ The parts of the 帳票・スライド・表・3D manuals work: each row or card shows its field on the same view, and 📄 slides fold."""
     receipt = site[0] / "media/tools/receipt.json"
@@ -1325,20 +1371,19 @@ def _resolved(page, id, frame=None):
     }""", [id, frame])
 
 
-def test_the_handbook_search_and_page_links_act_in_the_page_and_in_the_frame(page):
-    """🔍 🧰 📗 is drawn in the page, and in the scriptless frame once another document has been opened: at both its search opens
-    the address its form names in a tab of its own, and a link to another page of this screen opens that page."""
+def test_a_search_and_page_links_act_in_the_page_and_in_the_frame(page):
+    """🔍 🧰 The page parts 🗃️ shows are drawn in the page, and in the scriptless frame once ▶ has put them in the editor: at both the search
+    opens the address its form names in a tab of its own, and a link to another page of this screen opens that page."""
     page.set_viewport_size({"width": 390, "height": 844})
     page.context.route("https://github.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>search</title>"))
-    page.goto("/tools/#better-than-word")
-    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     frame = page.frame_locator("#rich-markdown-live")
-    for framed, article in ((False, page.locator("#rich-markdown-document")), (True, frame.locator("#rich-markdown-document"))):
+    catalogue = every_kind(page, "blocks")
+    for framed, article in ((False, catalogue.locator(".markdown-card").filter(has_text="🧭 進む")), (True, frame.locator("#rich-markdown-document"))):
         if framed:
-            open_document(page, "docs/agent-terms-glossary.md")
-            expect(article).to_contain_text("エージェント開発の用語集")
-            open_document(page, rich_markdown.SOURCE)
-        every_section(article)
+            page.goto("/tools/#examples-better-than-word")
+            page.wait_for_function("uiViews.current === 'examples'")
+            catalogue.locator("[data-example]").filter(has_text="🧭 進む").locator("[data-example-open]").click()
+            expect(article).to_contain_text("🧭 進む", timeout=180000)
         article.locator(".ui-tabs label").filter(has_text="🧭 進む").click()
         search = article.locator("form.ui-search")
         expect(search).to_be_visible()
@@ -1351,8 +1396,6 @@ def test_the_handbook_search_and_page_links_act_in_the_page_and_in_the_frame(pag
             opened.value.close()
         article.get_by_role("link", name="📄 PDF工房").first.click()
         page.wait_for_function("uiViews.current === 'pdf-studio'")
-        page.go_back()
-        page.wait_for_function("uiViews.current === 'better-than-word'")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1437,7 +1480,7 @@ def fixed_document_design(page, tool, field, frame_selector, workspace_selector,
       window.documentDesignFrame=frame;window.documentDesignFrameDoc=frame.contentDocument;}""", frame_selector)
     start = field.input_value()
     card_selector = ('#rich-markdown-workspace>details' if tool == "better-than-word"
-                     else '#pdf-studio-field-form>label')
+                     else '#pdf-studio-field-form fieldset>label')
     card = root.locator(card_selector).first
     border0 = card.evaluate("el=>getComputedStyle(el).borderTopWidth")
     # The card design also styles the inspector and forms outside the editor/preview workspace.
@@ -2324,12 +2367,12 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     expect(picker.locator("option")).to_contain_text(["文書事例集・記入フォーム", "教員免許様式（東京都）", "鑑定申請書（東京都）", "登録申請書（東京都）", "再交付申請書（東京都）", "住所変更届出書（東京都）", "内容変更事項届出書（東京都）", "所有者変更届出書（東京都）"])
     choose_library(page, "pdf-studio-case", "geometry")
     expect(picker).to_have_value("geometry")
-    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details folded below
+    # 📄 #842: the repeated Tokyo lead left the studio panel; the limit is said once above the app, its details in the ❓ manual
     expect(page.locator("#pdf-studio-panel .ui-studio-lead").filter(has_text="他県では書式が異なります。")).to_have_count(0)
     expect(page.locator('.tool-manuscript[data-at="top"]:visible article')).to_contain_text("学習用の見本で、提出には使えません。")
-    fold = page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion > details').first
-    assert fold.evaluate("el => el.open") is False
-    expect(fold).to_contain_text("この工房の様式は東京都版の複製です。")
+    expect(page.locator('.tool-manuscript[data-at="bottom"]:visible .ui-accordion')).to_have_count(0)   # ❓ the notes on the forms are the manual's
+    expect(page.locator("#pdf-studio-manual .ui-accordion > details")).to_contain_text(
+        ["この工房の様式は東京都版の複製です。", "回転した文字", "東京都教育委員会の PDF"])
     expect(page.locator("#pdf-studio-source")).to_have_value(re.compile("東京都版の複製で、他県では書式が異なります。"))
     expect(page.locator("#pdf-studio-fields")).to_be_hidden()
     frame = page.frame_locator("#pdf-studio-preview")
@@ -2679,8 +2722,12 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     if width <= 900:
         assert form_box["y"] >= preview_box["y"] + preview_box["height"] - 1
         assert preview_box["y"] < page.viewport_size["height"], "preview must be reachable in the first mobile view"
-    else:
-        assert preview_box["y"] >= form_box["y"] + form_box["height"] - 1
+    else:                                                      # 📝 | 📑 side by side
+        assert preview_box["x"] >= form_box["x"] + form_box["width"] - 1 and abs(preview_box["y"] - form_box["y"]) <= 1
+    # 📏 the preview is a window of one height that scrolls inside; the fields' cards are sent sideways, not stacked
+    assert panel.locator("#pdf-studio-preview").bounding_box()["height"] <= (480 if width <= 900 else 640)
+    assert panel.locator("#pdf-studio-preview").evaluate("f => f.contentDocument.documentElement.scrollHeight > f.clientHeight")
+    assert fields.locator(".field-groups").evaluate("el => el.scrollWidth > el.clientWidth")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
@@ -2966,7 +3013,7 @@ def test_the_workshop_shows_one_topic_at_a_time_with_its_calculation(page, width
             _assert_preserved_native_controls(native)
             expect(field).to_have_value("120")
             first, second = regions.nth(0).bounding_box(), regions.nth(1).bounding_box()
-            if (design, width) == ("compact", 1280):
+            if width == 1280:   # ↔️ on a wide screen every design has the conditions beside the picture, in its own order
                 assert second["x"] >= first["x"] + first["width"] - 1 and abs(second["y"] - first["y"]) < 2
             else:
                 assert second["y"] >= first["y"] + first["height"] - 1
@@ -3024,10 +3071,18 @@ def test_figures_that_follow_one_another_scroll_sideways_in_one_strip(page, widt
     expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-axis")).to_have_count(2)
     expect(pocket.locator("[data-library-case='nephron-filtration'] .ffss-state .ui-shelf-row")).to_have_count(0)
     page.goto("/tools/#honesty")
-    strip = page.locator("#honesty .ui-shelf-row")
+    strip = page.locator("#honesty .markdown-cards")                                    # 🔎 the score and its three checklists, one card each
     expect(strip).to_have_count(1)
-    expect(strip.locator(":scope > li > figure.ascii-artist-checklist")).to_have_count(3)
-    _assert_figure_strip(page, strip, 3)
+    expect(strip.locator(".markdown-card")).to_have_count(4)
+    expect(strip.locator(".markdown-card > figure.ascii-artist-checklist")).to_have_count(3)
+    assert strip.evaluate("s => new Set([...s.children].map(c => Math.round(c.getBoundingClientRect().top))).size === 1 && s.scrollWidth > s.clientWidth")
+    expect(page.locator("#honesty .ui-nav-section[open] > h2")).to_have_text(re.compile("^🔎 点検"))     # 🧭 and the only section that shows
+    page.locator("#honesty .ui-navbar a", has_text="サブページ").click()
+    expect(page.locator("#honesty .ui-nav-section[open] > h2")).to_have_text("🪞 サブページ")
+    expect(strip).to_be_hidden()
+    page.locator("#honesty .ui-nav-every").check()
+    expect(strip).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
 def test_ask_device_check_is_reachable_in_the_existing_judgment_view(page):
@@ -3401,7 +3456,7 @@ def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(s
         cam.hold(1200)
         console.click()                                                                         # 🎮 the console is the way in
         page.wait_for_url(site[1] + "/tools/#motion")
-        expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
+        expect(page.locator("#motion-script")).to_be_visible()                                  # 📝 the fold it opens with
         cam.hold(1200)
         gif = gif_recorder.encode_gif(cam.shots, width=392)
     finally:
@@ -3422,6 +3477,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
     expect(above).to_contain_text("端末内だけで")
+    motion_fold(page, "#gif-make")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
@@ -3430,6 +3486,9 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     expect(words).to_have_count(1)                                      # no prose below its app: no empty section there
     expect(words).to_have_attribute("data-at", "top")
     expect(words).to_contain_text("質問を送ると")
+    record = page.locator("#chat [data-chat-record]")                   # 🧾 the examples to try and record are a closed fold: the chat comes first
+    expect(record).not_to_have_attribute("open", "")
+    record.evaluate("fold => { fold.open = true; }")                    # (the open chat covers it on this narrow window)
     row = page.locator("#chat .ui-steps.ui-shelf-row:visible").first     # ↔️ the examples go sideways, not down
     assert row.evaluate("(row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).display === 'flex'")
     words.scroll_into_view_if_needed()
@@ -3502,6 +3561,8 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
     assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
     assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500","2500","2500"]
+    expect(script).to_be_visible()                                                               # 🗂️ 🎨 keeps the manuscript in sight
+    motion_fold(page, "#gif-make")
     page.locator("#gif-make").scroll_into_view_if_needed()
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 3")
@@ -3554,7 +3615,7 @@ def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_it
     for tool, field, begins in (("unit-studio", "#unit-studio-expr", ""), ("model-studio", "#model-source", "type: mesh3d"), ("chat", "#tools-chat-input", "/help")):
         page.goto(f"/tools/#examples-{tool}")
         page.wait_for_function("uiViews.current === 'examples'")
-        example = page.locator(f"details:has(#examples-{tool}) [data-example]:has([data-example-open])").first
+        example = page.locator(f"details:has(#examples-{tool}) [data-example]:has([data-example-open])").filter(visible=True).first   # (one that is not in a closed fold)
         expect(example).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), tool
         written = example.locator("code").text_content().removesuffix("\n")
@@ -3827,6 +3888,21 @@ def every_section(article):
     return article
 
 
+def every_kind(page, *kinds):
+    """🗃️ Open these kinds of 📝's examples from their strip, each fetched as it opens, then keep them all open: what they hold together."""
+    page.goto("/tools/#examples-better-than-word")
+    page.wait_for_function("uiViews.current === 'examples' && !document.documentElement.dataset.uiViewLoading")
+    catalogue = page.locator("#examples-panel .ui-nav-sections .ui-nav-sections")
+    for kind in kinds:
+        catalogue.locator(":scope > .ui-navbar a").filter(has=page.get_by_text(kind, exact=True)).click()
+        section = catalogue.locator(":scope > .ui-nav-section[open]")
+        expect(section.locator(":scope > summary")).to_contain_text(kind)
+        expect(section.locator(":scope > .markdown-cards")).to_be_visible()
+    catalogue.locator(":scope > .ui-nav-section").evaluate_all(
+        "all => { for (const one of all) one.removeAttribute('name'); for (const one of all) one.open = !one.querySelector(':scope > template') }")
+    return catalogue
+
+
 def edit_manuscript(page):
     page.locator("#rich-markdown-workspace > details > summary").click()
     return page.locator("#rich-markdown-source")
@@ -3905,6 +3981,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     assert_preview_contains_text()
     expect(page.locator('[data-motion-script] code')).to_have_text(["---", "|1500"])
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    motion_fold(page, "#video-speech")
     page.locator("#video-speech").fill("")
     expect(page.locator("#video-idle")).to_be_visible()
     expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")

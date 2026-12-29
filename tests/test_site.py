@@ -260,9 +260,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure :is(img,svg){display:block;max-width:none!important}' in panel + PAGES.whole_screen(SITE)
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 25 + summoned                                  # 🌳 one-tag examples, the TOON fraction, the two `math` trees, four formula lines, and three in a sentence
-    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 4   # ∑ the inline ones carry no block
-    assert ('<pre class="shiki' in article) == summoned and article.count('<msqrt>') == 2 + summoned   # (two are `math` trees' own sqrt)
+    assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction and three formula lines (the `math` trees are 🗃️'s)
+    assert article.count("<math>") == 0 and article.count('<math xmlns="http://www.w3.org/1998/Math/MathML">') == 0
+    assert ('<pre class="shiki' in article) == summoned and article.count('<msqrt>') == summoned
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f'<h4 id="{title}">{title}</h4>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
@@ -503,7 +503,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     levels = {re.sub(r'<[^>]+>', '', inner): int(level) for level, _, inner in re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', article, re.S)}
     assert [levels[title] for title in ('📗 書き方の手引き', '🧩 図・表・数式の書き方', 'Markdown と TOON で書く', '中心と周辺',
-                                        '数式を添える', 'TeX で書く', '分数', '🧰 書ける部品の一覧（総動員）', '🔤 Markdown の記法')] == [
+                                        '数式を添える', 'TeX で書く', '分数', '🗃️ 図・グラフ・部品・記法の見本', '動く道具の原稿')] == [
         1, 2, 3, 4, 3, 4, 4, 2, 3]                                                 # 🧩's ways of writing nest under it in ☰
     every = re.findall(r'\sid="([^"]*)"', PAGES.whole_screen(SITE))
     assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
@@ -817,15 +817,13 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = rich.preset_documents()['docs/site.md#handbook']
-    tool_pages = '## 🧰 道具のページを足す・作り直す'                                 # (it sits between the catalogue and 🗺️)
-    source = (source[:source.index(CATALOGUE)] + source[source.index(tool_pages):source.index('## 🗺️ どこを直すと何が変わるか')]
-              + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
+    source = source[:source.index('## 🗺️ どこを直すと何が変わるか')] + source[source.index('## 📏 決まりごと'):]
     bodies = [body for body in rich.TOON_FENCE.findall(source)
               if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
     bar, = [body for body in bodies if body.startswith('blocks[')]   # 🧭 the page's own nav, a page block: drawn where the host takes them
     assert 'class="ui-navbar"' in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw, blocks=True)['toon'](bar)
     bodies.remove(bar)
-    assert len(bodies) == 36
+    assert len(bodies) == 32
     assert sum(body.startswith("checked-equation:") for body in bodies) == 1
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -876,20 +874,16 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
 
 
-CATALOGUE = '## 🧰 書ける部品の一覧'
-
-
-def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeypatch):
-    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D ones, which need a Plotly
-    host, and the moving GIFs, which the handbook's own rule keeps out), and every example is drawn, none left as code."""
+def test_the_catalogue_draws_every_figure_kind_its_owners_offer(monkeypatch):
+    """🗃️ 📝's section of 例の工房 holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D ones, which need a Plotly
+    host, and the moving GIFs, which the pages' own rule keeps out), and every example is drawn, none left as code."""
     import ascii_artist as aa
 
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     import dragowing as dw
-    text = rich.preset_documents()['docs/site.md#handbook']
-    part = text[text.index(CATALOGUE):text.index('## 📏 決まりごと')]
-    drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
+    part = rich.catalogue()
+    drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', part, flags=re.M | re.S)       # the sources shown as text are not drawn
     kinds = {re.match(r'"?([\w-]+)', body)[1] for body in rich.TOON_FENCE.findall(drawn)}
     offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
     # as written only: the 3D ones (grid-height, xyz, structure) and the moving GIFs
@@ -907,8 +901,8 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
-    manual = SITE_READ("docs/site.md#better-than-word")
-    source = manual.split("````markdown\n")[1].split("\n````")[0]
+    manual = SITE_READ("docs/site.md#examples")
+    source = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     for paged in (False, True):
         shown = rich.preview(source, paged=paged)
         drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
@@ -1104,11 +1098,15 @@ def test_document_design_presets_are_fixed_and_keep_print_and_private_payloads()
         assert page.count(f'id="{field}"') == 1 and page.count(f'id="{frame}"') == 1
         assert 'bindDesignPresets(root,spec' in page
         assert '[data-ui-design=cards]' in page
-        assert 'form>label{border:1px solid var(--ui-border)' in page
+        assert ':is(form,fieldset)>label{border:1px solid var(--ui-border)' in page
         assert '.object-element-appearance{\n  display:grid' in page
         if tool == "pdf-studio":
             payload = json.loads(re.search(r'<script type="application/json" id="pdf-studio-config">(.*?)</script>', page, re.S)[1])
             assert "data-ui-design" not in payload["paged"] and "data-ui-design" not in payload["css"]
+            # 🗂️ one card per heading of the casebook, holding the fields whose cells stand under it, each field once
+            groups = re.findall(r"<fieldset><legend>(.*?)</legend>(.*?)</fieldset>", page, re.S)
+            assert [title for title, _ in groups] == ["申請する免許状", "申請者の連絡先", "受付側の記録欄", "文化財資料：登録台帳のレイアウト見本"]
+            assert [name for _, inputs in groups for name in re.findall(r' name="(\w+)"', inputs)] == [row["name"] for row in rich.document_fields()]
             assert 'id="pdf-studio-field-form" data-chrome-private' in page
             assert 'id="pdf-studio-text-value" class="ui-input" maxlength="200" autocomplete="off" data-chrome-private' in page
 
@@ -1377,7 +1375,11 @@ from makimono_pyodide import invoke_json
 def preview(source):
     return json.loads(invoke_json('rich_markdown', 'preview', json.dumps({'args': [source]})))
 
-for path, source, expected in json.load(sys.stdin):
+documents, samples = json.load(sys.stdin)
+for sample in samples:   # 🗃️ ▶ puts one alone in the editor: the room draws it, or shows it as the build drew it
+    shown = preview(sample)
+    assert 'rich-fence-error' not in shown and 'class="language-toon"' not in shown.partition('data-rich-studio=')[0], sample[:200]
+for path, source, expected in documents:
     assert preview(source) == expected, path
     # Editing surrounding prose must keep the original, still-valid blocks.
     # A document shown one section at a time (nav look: sections) takes the new prose into its last section, before that closes.
@@ -1420,8 +1422,11 @@ assert 'pysaiyanweboo' not in sys.modules
 print('every preset; live TOON; escaped fallback; no PSWB host')
 '''
     command = CHAT.cli_args.Command((sys.executable, '-I', '-S', '-c', code, str(bundle)))
-    result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps(expected),
-                                       timeout=30, max_output_bytes=16_384)
+    samples = [f'\x60\x60\x60toon\n{body}\x60\x60\x60\n' for body in rich.TOON_FENCE.findall(rich._outside_examples(rich.catalogue()))
+               if not body.startswith('examples:')]
+    assert len(samples) > 350
+    result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps([expected, samples]),
+                                       timeout=60, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == 'every preset; live TOON; escaped fallback; no PSWB host'
 
@@ -1694,8 +1699,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
 
 def test_graph_replay_uses_onto_events_and_existing_cards():
     panel = shell_panel("pyramid-sort-wave")
-    assert '<details id="pyramid-graph-replay">' in panel
-    fragment = panel.split('<details id="pyramid-graph-replay">', 1)[1].split("</details>", 1)[0]
+    fragment = panel.split('<details id="pyramid-graph-replay"', 1)[1].split("</details>", 1)[0]
     raw = re.search(r'<script type="application/json" data-onto-trace>(.*?)</script>', fragment, re.S)[1]
     trace = json.loads(raw)
     assert len(trace["events"]) == 10
@@ -1724,7 +1728,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     physical_panel = shell_panel("simulation")
     def section(page, tag, identifier):
         return page.split(f'<{tag} id="{identifier}"',1)[1].split(f"</{tag}>",1)[0]
-    math = section(math_panel, "details", "pyramid-math-replay")
+    math = math_panel.split('<details id="pyramid-math-replay"', 1)[1].split("</details></div>", 1)[0]     # 🏷️ its seven topics are folds in it
     phys = section(physical_panel, "article", "simulation-ising-replay")       # 🧲 one of the topics, not a fold under each of them
     assert f'data-math-source-sha="{sha}"' in math and f'data-math-source-sha="{sha}"' in phys
     assert 'data-library-case="ising-chain" hidden><h2>🧲 1次元イジング鎖</h2>' in phys and "前もって計算した値" in phys
@@ -1840,9 +1844,10 @@ def test_virtual_toys_match_real_provider_pixels_and_keep_the_existing_views():
         assert pixel_grid_svg(record["target"], 6) in panel
         for i, grid in enumerate(record["choices"]):
             assert pixel_grid_svg(grid, 6).replace("<svg ", f'<svg aria-hidden="true" data-pixel-toy-choice="{chr(65 + i)}" ', 1) in panel
-    # ↔️ The four fixed puzzles are one sideways row, in the manuscript's order, under its named heading.
+    # ↔️ The made-up puzzle, then the fixed ones in the manuscript's order, are one sideways row under its named heading: nothing is stacked beside it.
     row = re.search(r'<ul class="ui-shelf-row" tabindex="0" aria-labelledby="pixel-toy-fixed">(.*?)</ul>', panel, re.S)[1]
-    assert re.findall(r'<li><section class="ui-card" id="pixel-toy-([a-z]+)">', row) == [r["id"] for r in records]
+    assert re.findall(r'<li><section class="ui-card" id="pixel-toy-([a-z]+)">', row) == ["random", *(r["id"] for r in records)]
+    assert panel.count('class="ui-card" id="pixel-toy-') == len(records) + 1
     # The exact rendered choices, not handwritten answer numbers, must yield one answer.
     bad = copy.deepcopy(data)
     bad["choices"][0].update(mask="triangle", palette="C09")
@@ -2106,6 +2111,9 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
         assert 'scope: "dragowing-heatmap/2"' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
+        body = panel[:panel.index('id="simplex-cells-manual"')] if 'id="simplex-cells-manual"' in panel else panel
+        assert 'Tab で右へ、Enter で下へ移動' not in body and '例: <code>' not in body   # ❓ the manual says it, the table keeps its controls
+        assert 'Tab で右、Enter で下' in panel
         assert all(f'id="{name}"' not in panel for name in ('export-heading', 'raster', 'b64panel', 'copy-scene', 'copy-svg'))
         assert 'Image Studio 連携' not in panel and 'href="#slide-studio"' not in panel
     assert not (SITE / "tools/simplex-cells/index.html").exists()
@@ -2730,16 +2738,24 @@ def test_the_honesty_page_says_what_this_build_measured():
         if PAGES.view_markup(SITE, name) is None:
             continue
         assert html.escape(title) in views, name
-    for name in ('better-than-word', 'simulation', 'worlds'):
-        counted = honesty.stretch(PAGES.view_markup(SITE, name))
-        assert honesty.tall(counted), name
-        assert html.escape(titles[name]) in long, name
-    honesty_now = honesty.stretch(panel)
-    if honesty.tall(honesty_now):
-        assert html.escape(titles['honesty']) in long
+    # 📐 counted as each view opens, and once more with everything opened: a view that reaches the line is named in its own list
+    now, _, opened = long.partition('📖 隠れている分も全部開くと')
+    for name in titles:
+        if (body := PAGES.view_markup(SITE, name)) is None:
+            continue
+        counted = PAGES._honesty_stretch(honesty, body)
+        assert (html.escape(titles[name]) in now) == bool(honesty.tall(counted)), name
+        assert (html.escape(titles[name]) in opened) == bool(honesty.tall(counted['whole'])), name
+        assert counted['text'] + counted['folded'] == counted['whole']['text'] and counted['whole']['folded'] == 0, name
+    assert honesty.tall(PAGES._honesty_stretch(honesty, PAGES.view_markup(SITE, 'worlds'))['whole'])
     assert '測った結果を入れる前の画面' not in views
     assert '画素の高さはブラウザで測っていません' in views
-    assert 'いちばん縦に長い画面は' in long
+    assert '全部開いていちばん長いのは' in opened
+    # 🧭 one section at a time, as 📗 the handbook: a link for each h2 (the manuscript's own 🧱 too), the first one open
+    bar = re.search(r'<nav class="ui-navbar"[^>]* data-ui-look="sticky sections">.*?</nav>', panel, re.S)[0]
+    assert re.findall(r'href="#([^"]+)"', bar) == re.findall(r'<h2 id="([^"]+)"', panel) and len(re.findall(r'<li>', bar)) == 10
+    assert panel.count('<details class="ui-nav-section"') == 10 and re.findall(r'data-ui-nav-at="(\d+)" open>', panel) == ['1']
+    assert {'honesty-点検', 'honesty-縦の長さ', 'honesty-制約と負債'} <= set(re.findall(r'<h2 id="([^"]+)"', panel))
     home = PAGES.view_markup(SITE, 'home')
     if home is None:
         found = re.search(r'<section id="home"[^>]*\bdata-ui-view\b[^>]*>(.*?)</section>',
@@ -2751,12 +2767,13 @@ def test_the_honesty_page_says_what_this_build_measured():
     rows = re.findall(r'<tr><td[^>]*><code>([\w-]+)</code></td>(?:<td[^>]*>[^<]*</td>){4}<td[^>]*>(\d+)</td></tr>', low_gain)
     # The eight lowest-gain kinds, lowest first. The order among near-equal ratios moves whenever a handbook sample grows, so
     # neither the order nor the membership is held: the last column of each is every fence of that kind written outside the
-    # handbook, counted here from the files.
+    # handbook and 🗃️'s catalogue, counted here from the files.
     written = re.sub(r'\n# 📗 書き方の手引き\n.*?(?=\n---\n\n# )', '', (ROOT / 'docs/site.md').read_text(encoding='utf-8'), flags=re.S)
+    written = written.replace(PAGES._rich().catalogue(), '')
     written += ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'docs').rglob('*.md') if path.name != 'site.md')
     written = re.sub(r'^(`{4,})\w*\n.*?^\1$', '', written, flags=re.M | re.S)
     hints = ('hints', str(sum(bool(row['from']) for row in PAGES._front_module().manuscript(ROOT)['tools']) + 1))
-    # 📗 the handbook's pattern cards are many short samples, so which kinds sit at the bottom moves with them: what is held is
+    # 🗃️ the catalogue's pattern cards are many short samples, so which kinds sit at the bottom moves with them: what is held is
     # that 💡 hints (written on every tool page) is there, and that every kind there has its real count
     assert len(rows) == 8 and hints in rows, rows
     for kind, count in set(rows) - {hints}:
@@ -2764,7 +2781,7 @@ def test_the_honesty_page_says_what_this_build_measured():
     tools = PAGES._front_module().portal_tools()
     alone = sum(card.get('make') == 'tools/rich_markdown.py:manuscript_panel' for card in tools)
     assert alone >= 1 and f'道具 {len(tools)} 個のうち、原稿（Markdown＋TOON）だけで出来ているのは {alone} 個。' in panel
-    # 🚧 the handbook's samples, classified: eight kinds shown as written need what is around them (each with its reason), and
+    # 🚧 the samples of the handbook and the catalogue, classified: eight kinds shown as written need what is around them (each with its reason), and
     # no other sample fails alone. A new failing sample shows up here as 単体では描けなかった種類.
     reach = panel[panel.index('🚧 TOON がまだ届いていないところ</h2>'):]
     assert re.findall(r'<li>((?:<code>[\w-]+</code>・?)+): ', reach) == [
@@ -2895,7 +2912,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         said = Counter(re.findall(r'\sid="([^"]+)"', re.sub(r'<script\b(?![^>]*application/json).*?</script>', '', (SITE / name).read_text(encoding='utf-8'), flags=re.S)))
         assert not {name: count for name, count in said.items() if count > 1}, name
     far = re.findall(r'<section id="([\w-]+)"[^>]*><template data-src="([^"]*)"></template></section>', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
-    assert pieces == sorted(f'tools/{address}' for _, address in far) and all(address == f'views/{view}.html' for view, address in far)
+    kinds = re.findall(r'<template data-src="([^"]*)"></template>', PAGES.view_markup(SITE, 'examples'))   # 🗃️ and the kinds of 📝's examples, each fetched when it is opened
+    assert len(kinds) > 60 and pieces == sorted(f'tools/{address}' for address in [*(kind.removeprefix('./') for kind in kinds), *(address for _, address in far)]) and all(address == f'views/{view}.html' for view, address in far)
     assert {'better-than-word', 'worlds', 'simulation'} <= {view for view, _ in far} and not {'chat', 'honesty', 'home'} & {view for view, _ in far}
     assert {'unit-studio', 'motion', 'tetris-board', 'molecule'} <= {view for view, _ in far}
     assert not {'listen-compose', 'maps'} & {view for view, _ in far}   # 🧺 #853: keep music and maps inline
@@ -3998,7 +4016,7 @@ def test_chat_lite_prompt_and_receipt_never_use_grounding(monkeypatch):
 def test_chat_toon_questions_use_current_handbook_and_named_recorded_files(monkeypatch):
     for key, value in {'route': None, 'calls': [], 'toon_sources': []}.items():
         monkeypatch.setitem(CHAT._STATE, key, value)
-    assert PAGES.chat_sources()['toon-guide.md'] == CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook'))
+    assert PAGES.chat_sources()['toon-guide.md'] == CHAT.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8'))
     fetched = []
     def read(url):
         fetched.append(url)
@@ -5909,7 +5927,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if n == 'errlib.guide' else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
-                       'toon-guide.md': CHAT.toon_guide_text(SITE_READ('docs/site.md#handbook')),  # exact derived handbook excerpt
+                       'toon-guide.md': CHAT.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # exact derived handbook excerpt
                        'toon-contracts.toon': CHAT.toon.dump_toon(PAGES.toon_contracts()),  # exact provider scope graph projection
                        'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
@@ -5939,6 +5957,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
     assert page.count('<div class="ui-steps ui-shelf-row" role="group" tabindex="0" ') == len(PAGES.chat_books())   # ↔️ examples side by side
+    record = page.index('<details class="ui-panel" data-chat-record><summary>🧾 ')                          # 🧾 closed, with all of them inside: the chat comes first
+    assert page.index('href="#tools-chat"') < record < page.index('id="runbook-chat-index-choice"') < page.index('class="ui-card ui-step"')
     assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert '<a class="ui-console" href="./tools/#chat">' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
@@ -6168,6 +6188,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
+            page.click('#chat [data-chat-record] > summary')               # 🧾 the examples to try and record are a closed fold
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
             say('', 'cross-repo chat', tap='.ui-step [data-chat-say^="/box"]')
@@ -7299,7 +7320,7 @@ def test_pocket_graded_categories_project_only_explicit_derivatives():
         assert all(cases for _, _, cases in groups)
         assert {k:v for k,v in current.items() if k not in ("categories", "library")} == {k:v for k,v in original.items() if k not in ("categories", "library")}
         if level == "bare":
-            assert len(options) == len(full) - len(lab.topics(text)) - 1   # no topic and no ✍️ section: the notes and the quiz stay
+            assert len(options) == len(full) - len(lab.topics(text))   # no topic: the notes and the quiz stay
             # A hand-authored broken short manuscript is not implicitly a projection.
             with pytest.raises(ValueError, match="unknown"):
                 lab.category_rows(original, options)
@@ -7373,19 +7394,18 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
 
 
-def test_every_tool_s_help_says_what_to_try_and_the_examples_page_gathers_it(monkeypatch):
-    """🧭 The table under ``### 📚 記載例`` in each tool's ❓ (what to enter, what to do, what to see) is shown in 🗃️ 例の工房 too, from there."""
+def test_every_tool_s_help_leads_to_its_examples_and_holds_none_itself():
+    """🧭 What to try with each tool (what to enter, what to do, what to see) is on 🗃️ 例の工房 alone; the tool's ❓ ends with the link to it."""
+    import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
+    sections = rich.example_sections(rich.read('docs/site.md#examples'))
     page = PAGES.view_markup(SITE, 'examples')
-    for row in _front().manuscript(ROOT)['tools']:
-        if row['from'] and row['id'] != rich.EXAMPLES:
-            tried = rich.tried_examples(row['id'])
-            assert len(re.findall(r'^\| ', tried, re.M)) >= 5, row['id']   # the heading, the rule, three rows
-            assert html.escape(tried.splitlines()[2].split(' | ')[0].strip('| '), quote=False) in html.unescape(page), row['id']
-    assert page.count('🧭 操作の例') == len(rich.example_sections(rich.read('docs/site.md#examples')))
-    read = rich.read
-    monkeypatch.setattr(rich, 'read', lambda src, *a, **kw: read(src, *a, **kw).replace('### 📚 記載例', '### 別の節'))
-    assert rich.tried_examples('maps') == ''
+    for tool, (_, section) in sections.items():
+        table = section.partition(':::details 🧭 操作の例\n')[2].partition('\n:::')[0]
+        assert len(re.findall(r'^\| ', table, re.M)) >= 5, tool   # the heading, the rule, three rows
+        manual = rich.help_parts(ui, rich.read(f'docs/site.md#{tool}'), tool)[1][0]['html']
+        assert manual.count(f'href="#examples-{tool}"') == 1 and '記載例' not in manual, tool
+    assert page.count('🧭 操作の例') == len(sections)
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
@@ -7403,7 +7423,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.around_app(ui, made['tools/#simulation'], card['source'], card['id'])
     assert '<title>🪄 推定・推移工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-    assert 'id="simulation-case"' in page and '<option value="how-to-write"' in page
+    assert 'id="simulation-case"' in page and 'how-to-write' not in page   # ✍️ how a topic is written is on 🗃️ 例の工房
     applied = '<mrow><mi>ln</mi><mrow><mo>(</mo><mn>2</mn><mo>)</mo></mrow></mrow>'
     assert f'<mfrac>{applied}<mi>T</mi></mfrac>' in page                 # 🧮 ln(2)/T is ln(2) over T, not ln of 2/T
     assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page
@@ -7832,7 +7852,8 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.goto(origin + "/tools/#honesty")
             table = page.locator("#honesty-centrality")
-            sync_api.expect(table).to_be_visible()
+            sync_api.expect(table).to_be_hidden()                              # 🧭 one section at a time: its link opens it
+            page.locator("#honesty .ui-navbar a", has_text="制約と負債").click()
             debt = page.locator("#honesty .ui-filter").last
             assert debt.locator('li[data-ui-tags]').count() == 11
             done = debt.get_by_label('✅ 移管完了')
@@ -7840,6 +7861,9 @@ def test_centrality_audit_keeps_console_cards_aligned_and_scrollable(width):
             sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(5)
             done.uncheck()
             sync_api.expect(debt.locator('li[data-ui-tags]:visible')).to_have_count(11)
+            page.goto(origin + "/tools/#honesty-公開リンクの中心性")          # 🔗 a section has an address of its own
+            sync_api.expect(table).to_be_visible()
+            sync_api.expect(debt).to_be_hidden()
             assert table.locator("a").count() == 0  # report-generated links never affect the measured graph
             assert table.locator("tbody tr").count() == len(PAGES._front_module().portal_tools()) + 2
             region = table.locator("xpath=ancestor::*[@data-ui-scroll='table']")

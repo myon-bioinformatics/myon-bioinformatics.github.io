@@ -277,10 +277,15 @@ class MotionLabTests(unittest.TestCase):
         import re
 
         self.assertLess(self.page.index('id="motion-script"'), self.page.index('id="video-speech"'))
-        # 🖼 → 🎞 the GIF maker is in the same panel, under the preview column (before the tracks), ⏱ as long as a clip
-        preview = self.page[self.page.index('<section data-video-preview'):self.page.index('<section data-video-tracks')]
-        self.assertIn('id="gif-make"', preview)
-        self.assertIn('<option value="1000" selected>', preview)
+        # 🗂️ beside the preview, one fold open at a time: 📝 (open), 🔊, 🎞, 🎨, ➕ and 🎞 the GIF maker, ⏱ as long as a clip
+        tracks = self.page[self.page.index('<section data-video-tracks'):]
+        folds = re.findall(r'<details name="motion-tracks"([^>]*)><summary|<details name="motion-tracks"([^>]*)>\s*<summary', tracks)
+        self.assertEqual([(one or two).strip() for one, two in folds],
+                         ["open data-motion-script", "data-video-sound", "data-video-visual", "data-video-look", "", "data-motion-gif"])
+        self.assertIn(".fold-tabs>details::details-content", self.page)
+        maker = tracks[tracks.index("data-motion-gif"):]
+        self.assertIn('id="gif-make"', maker)
+        self.assertIn('<option value="1000" selected>', maker)
         self.assertIn('value="1000" min="40"', self.page)
         self.assertEqual(self.page.count('id="gif-files"'), 1)
         self.assertIn("function bindMaker", self.page)                                             # PySaiyanWeBoo's gif.js
