@@ -858,6 +858,7 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
+    "examples",   # 🗃️ the view that stands first on the shelf, ahead of the document (EXAMPLES, below)
     "chat-command-choice", "chat-command-example", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
