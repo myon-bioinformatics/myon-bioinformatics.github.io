@@ -71,7 +71,7 @@ def education_progress(world):
                         f'<span data-study-done>⬜</span> {escape(label)}</a></li>')
     return (f'<div class="ui-world-progress"><h3>{escape(world["education"]["title"])}</h3>'
             '<p class="ui-world-rank"></p><p class="ui-world-xp"></p><p class="ui-world-stats"></p>'
-            '<p>達成したクイズと初回取得の経験値を、このブラウザーに記録します。</p>'
+            '<p>達成したクイズと初回取得の経験値を、このブラウザに記録します。</p>'
             '<ul class="ui-world-rows ui-world-quests">' + "".join(rows) + '</ul></div>')
 
 
