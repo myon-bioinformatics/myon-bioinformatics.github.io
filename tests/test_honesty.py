@@ -143,7 +143,7 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     assert metrics['items'] == [
         ['未解決 PR', 1, '件'], ['14 日以上滞留した Issue', 1, '件'], ['30 日以上滞留した Issue', 0, '件'],
         ['14 日以上滞留した PR', 0, '件'], ['30 日以上滞留した PR', 0, '件'], ['直近 CI の失敗', 1, '/ 4 回'],
-        ['tests も test もないリポジトリ', 1, '個'], ['静的検査の警告', 3, '観測できた件数']]
+        ['tests / test を取得できなかったリポジトリ', 1, '個'], ['静的検査の警告', 3, '観測できた件数']]
     assert 'tests / test が見つからないリポジトリ: `Aoi`。' in drawn
     observed['repos'][0]['codeScanning'] = None
     assert parts(write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed), 'stats')[-1]['items'][-1] == [
@@ -152,10 +152,12 @@ def test_manuscript_says_the_numbers_as_markdown_and_toon():
     plain = write(report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
     assert not parts(plain, 'list') and '](http://example.test/1): Aoi · bug, a: "b", [c]。' in plain
     observed['repos'][0]['labeled'] = []
+    observed['totals']['labeled'] = 0
     assert '`bug` / `limitation` の未解決 Issue は、この観測では 0 件です。' in write(
         report, gains, [], {'all': 1, 'manuscript': 1}, observed=observed)
     # 🖥️ what was written is drawn: the real parts in HTML, and the same numbers in the terminal projection
     from scripts.cli_support import rich_markdown as rich
+    observed['totals']['labeled'] = 1
     observed['repos'][0]['labeled'] = [{'repo': 'Aoi', 'title': TRICKY, 'url': 'https://example.test/1', 'labels': ['bug']}]
     whole = write(report, gains, [], {'all': 17, 'manuscript': 1}, observed=observed, views=views)
     page = rich.render_fragment(whole, build_time={})
@@ -194,7 +196,8 @@ def test_ci_sample_counts_failure_only_even_when_not_all_runs_succeed(monkeypatc
     monkeypatch.setattr(repos_catalog, '_optional', optional)
     observation = repos_catalog.build_honesty('example')
     rows = {row['name']: row for row in observation['repos']}
-    assert rows['sample']['ci'] == {'sampled': 4, 'failed': 1, 'latest': None, 'observed': True}
+    assert rows['sample']['ci'] == {'sampled': 4, 'failed': 1, 'latest': None, 'observed': True,
+                                    'byWorkflow': {'(名称不明)': {'sampled': 4, 'failed': 1}}}
     assert rows['unobserved']['ci']['observed'] is False
     assert rows['archived']['ci']['observed'] is False and 'fork' not in rows
     assert [path for path in calls if '/actions/runs?' in path] == [
@@ -203,6 +206,27 @@ def test_ci_sample_counts_failure_only_even_when_not_all_runs_succeed(monkeypatc
     text = write(honesty.measure({'index.html': GOOD.encode()}), [], [], {'all': 0, 'manuscript': 0}, observed=observation)
     assert ['直近 CI の失敗', 1, '/ 4 回'] in parts(text, 'stats')[-1]['items']
     assert 'この値は成功率ではありません' in text
+    assert 'CI 取得 1 / 3、tests / test 判定記録 2 / 3、静的検査の警告取得 0 / 3' in text
+    assert 'アーカイブ済み 1 / 3' in text and '| `sample` | 1 / 4 | 結論なし |' in text
+    assert '| `sample` | (名称不明) | 1 / 4 |' in text
+    assert '未観測を正常やゼロ件とはみなしません' in text
+
+
+def test_honesty_exposes_pr_only_repositories_and_unlabeled_work():
+    observed = {'generatedAt': '2026-12-29T00:00:00Z',
+                'totals': {'openIssues': 0, 'openPulls': 1, 'ciFailed': 0, 'ciSampled': 0},
+                'repos': [{'name': 'Aoi', 'openIssues': 0, 'openPulls': 1, 'archived': False,
+                           'ci': {'observed': False}, 'tests': None, 'codeScanning': None,
+                           'otherOpen': [{'kind': 'pr', 'number': 123, 'title': 'fix',
+                                          'url': 'https://github.com/example/Aoi/pull/123'}]}]}
+    text = write(honesty.measure({'index.html': GOOD.encode()}), [], [], {'all': 1, 'manuscript': 1}, observed=observed)
+    assert '| `Aoi` | 0 | 1 |' in text
+    assert '2026-12-29T00:00:00Z' in text and 'CI を取得できたのは 0 / 1' in text
+    assert '静的検査の警告取得 0 / 1' in text
+    assert ['直近 CI の失敗', '未観測', '/ 0 回'] in parts(text, 'stats')[-1]['items']
+    fold, = parts(text, 'accordion')
+    assert fold['items'][0]['blocks'][0]['items'] == [
+        {'text': 'fix', 'note': 'Aoi · PR #123', 'href': 'https://github.com/example/Aoi/pull/123'}]
 
 
 def test_documented_host_requirements_are_not_blanket_rendering_exemptions():

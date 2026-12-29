@@ -1049,6 +1049,9 @@ def test_honesty_observation_counts_labeled_stale_ci_and_missing_tests(monkeypat
     aoi = next(row for row in observed["repos"] if row["name"] == "Aoi")
     assert (aoi["openIssues"], aoi["openPulls"], aoi["staleIssues30"], aoi["stalePulls14"]) == (2, 1, 1, 1)
     assert aoi["labeled"][0]["title"] == "bug" and aoi["ci"]["failed"] == 1 and aoi["tests"] is False
+    assert [(item["kind"], item["number"]) for item in aoi["otherOpen"]] == [("issue", 2), ("pr", 3)]
+    assert aoi["ci"]["byWorkflow"] == {"(名称不明)": {"sampled": 2, "failed": 1}}
+    assert next(row for row in observed["repos"] if row["name"] == "Old")["archived"] is True
     assert aoi["codeScanning"] == 1 and observed["totals"]["labeled"] == 1
     snapshot = json.loads((ROOT / "api/honesty.json").read_text(encoding="utf-8"))
     assert snapshot["owner"] == "myon-bioinformatics" and "totals" in snapshot

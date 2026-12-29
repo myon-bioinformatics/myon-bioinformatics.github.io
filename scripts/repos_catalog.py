@@ -207,7 +207,8 @@ def build_honesty(owner, *, now=None):
         repo = (item.get("repository_url") or "").rsplit("/", 1)[-1]
         labeled.append({"repo": repo, "number": item.get("number"), "title": item.get("title") or "",
                         "url": item.get("html_url") or "", "labels": labels, "updatedAt": item.get("updated_at")})
-    by_repo = {repo["name"]: {"name": repo["name"], "openIssues": 0, "openPulls": 0, "labeled": [],
+    by_repo = {repo["name"]: {"name": repo["name"], "archived": bool(repo.get("archived")),
+                              "openIssues": 0, "openPulls": 0, "labeled": [], "otherOpen": [],
                               "staleIssues14": 0, "staleIssues30": 0, "stalePulls14": 0, "stalePulls30": 0,
                               "ci": {"sampled": 0, "failed": 0, "latest": None, "observed": False},
                               "tests": None, "codeScanning": None} for repo in repos}
@@ -217,6 +218,9 @@ def build_honesty(owner, *, now=None):
         if not row:
             continue
         row["openIssues"] += 1
+        if (item.get("repository_url"), item.get("number")) not in seen:
+            row["otherOpen"].append({"kind": "issue", "number": item.get("number"),
+                                     "title": item.get("title") or "", "url": item.get("html_url") or ""})
         age = _age_days(item.get("updated_at"), now)
         row["staleIssues14"] += age >= 14
         row["staleIssues30"] += age >= 30
@@ -226,6 +230,8 @@ def build_honesty(owner, *, now=None):
         if not row:
             continue
         row["openPulls"] += 1
+        row["otherOpen"].append({"kind": "pr", "number": item.get("number"),
+                                 "title": item.get("title") or "", "url": item.get("html_url") or ""})
         age = _age_days(item.get("updated_at"), now)
         row["stalePulls14"] += age >= 14
         row["stalePulls30"] += age >= 30
@@ -239,9 +245,16 @@ def build_honesty(owner, *, now=None):
         runs = _optional(f"repos/{owner}/{name}/actions/runs?per_page=20")
         if isinstance(runs, dict):
             workflow = runs.get("workflow_runs") or []
+            by_workflow = {}
+            for run in workflow:
+                name_ = run.get("name") or "(名称不明)"
+                counts = by_workflow.setdefault(name_, {"sampled": 0, "failed": 0})
+                counts["sampled"] += 1
+                counts["failed"] += run.get("conclusion") == "failure"
             row["ci"] = {"sampled": len(workflow),
                          "failed": sum(run.get("conclusion") == "failure" for run in workflow),
-                         "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True}
+                         "latest": (workflow[0].get("conclusion") if workflow else None), "observed": True,
+                         "byWorkflow": by_workflow}
         tests = _optional(f"repos/{owner}/{name}/contents/tests")
         if tests is None:
             tests = _optional(f"repos/{owner}/{name}/contents/test")

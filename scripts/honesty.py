@@ -231,39 +231,90 @@ def _listing(dump, rows: list[dict], fold: str = '') -> list[str]:
             for row in rows] + ['']
 
 
+def _observation_lead(observed: dict | None) -> list[str]:
+    """The snapshot's scope and time, distinct from measurements of the current build."""
+    if not observed:
+        return []
+    totals, rows = observed.get('totals') or {}, observed.get('repos') or []
+    ci = sum((row.get('ci') or {}).get('observed') is True for row in rows)
+    issues, pulls = (totals.get(key, '未観測') for key in ('openIssues', 'openPulls'))
+    return [
+        f'GitHub の観測時刻: `{_cell(str(observed.get("generatedAt") or "未観測"))}`（UTC）。'
+        f'公開・非フォークの観測対象 {len(rows)} リポジトリ、CI を取得できたのは {ci} / {len(rows)} 件。'
+        f'未解決 Issue {issues} 件、PR {pulls} 件。'
+        '現在のオンライン状態ではなく、[観測原本](/api/honesty.json) の時点です。', '',
+        '以下の HTML・TOON の計測は今回のビルドから得た値です。GitHub の観測とは更新時刻が異なります。', '',
+    ]
+
+
 def _known(observed: dict | None, dump) -> list[str]:
     """🩹 Known issues and 📉 objective metrics from a published observation, or a line that the JSON is not there yet."""
     if not observed:
         return ['## 🩹 既知の不具合', '', '公開の観測 JSON がまだありません。毎日の GitHub 観測が済むまで、件数は出しません。', '']
     totals, rows = observed.get('totals') or {}, observed.get('repos') or []
     labeled = [item for row in rows for item in row.get('labeled') or []]
-    out = ['## 🩹 既知の不具合', '', *_fence(dump, _stats(('未解決 Issue', totals.get('openIssues', 0), '件'),
-                                ('うち bug / limitation', totals.get('labeled', 0), '件')))]
-    opened = [row for row in rows if row.get('openIssues')]
+    out = ['## 🩹 既知の不具合', '', *_fence(dump, _stats(('未解決 Issue', totals.get('openIssues', '未観測'), '件'),
+                                ('うち bug / limitation', totals.get('labeled', '未観測'), '件')))]
+    opened = [row for row in rows if row.get('openIssues') or row.get('openPulls')]
     if opened:
         out += ['| リポジトリ | 未解決 Issue | 未解決 PR |', '| --- | ---: | ---: |']
         out += [f'| `{_cell(row["name"])}` | {row.get("openIssues", 0)} | {row.get("openPulls", 0)} |' for row in opened]
         out.append('')
+    other = [(row['name'], item) for row in rows for item in row.get('otherOpen') or []]
+    if other:
+        out += _listing(dump, [{'text': item['title'] or f'#{item["number"]}',
+                               'note': f'{name} · {"PR" if item["kind"] == "pr" else "Issue"} #{item["number"]}',
+                               **({'href': item['url']} if item.get('url') else {})}
+                              for name, item in other], fold='残る Issue・PR（bug / limitation 以外）')
     if labeled:
         out += _listing(dump, [{'text': item['title'], 'note': ' · '.join([item['repo'], ', '.join(item.get('labels') or [])]),
                                 'href': item['url']} for item in labeled])
-    else:
+    elif totals.get('labeled') == 0:
         out += ['`bug` / `limitation` の未解決 Issue は、この観測では 0 件です。', '']
+    else:
+        out += ['`bug` / `limitation` の明細は、この観測では取得できていません。', '']
     missing = [row['name'] for row in rows if row.get('tests') is False]
-    scans = [row for row in rows if isinstance(row.get('codeScanning'), int)]
+    scans = [row for row in rows if type(row.get('codeScanning')) is int]
+    test_known = sum(type(row.get('tests')) is bool for row in rows)
+    ci_known = sum((row.get('ci') or {}).get('observed') is True for row in rows)
     out += ['## 📉 客観指標', '',
             f'観測時刻は `{_cell(str(observed.get("generatedAt") or ""))}`。滞留は最後の更新が 14 日 / 30 日より前の未解決です。', '',
             'CI 失敗の分母は、公開・非アーカイブ・非フォークの各リポジトリで取得できた直近最大 20 件のワークフロー実行数です（ワークフロー・イベントを限定しない）。'
             '分子は結論が failure の実行だけです。実行中・取消なども分母に入り、取得できなかった実行は含まれません。この値は成功率ではありません。', '',
             *_fence(dump, _stats(
-                ('未解決 PR', totals.get('openPulls', 0), '件'),
-                ('14 日以上滞留した Issue', totals.get('staleIssues14', 0), '件'),
-                ('30 日以上滞留した Issue', totals.get('staleIssues30', 0), '件'),
-                ('14 日以上滞留した PR', totals.get('stalePulls14', 0), '件'),
-                ('30 日以上滞留した PR', totals.get('stalePulls30', 0), '件'),
-                ('直近 CI の失敗', totals.get('ciFailed', 0), f'/ {totals.get("ciSampled", 0)} 回'),
-                ('tests も test もないリポジトリ', len(missing), '個'),
+                ('未解決 PR', totals.get('openPulls', '未観測'), '件'),
+                ('14 日以上滞留した Issue', totals.get('staleIssues14', '未観測'), '件'),
+                ('30 日以上滞留した Issue', totals.get('staleIssues30', '未観測'), '件'),
+                ('14 日以上滞留した PR', totals.get('stalePulls14', '未観測'), '件'),
+                ('30 日以上滞留した PR', totals.get('stalePulls30', '未観測'), '件'),
+                ('直近 CI の失敗', totals.get('ciFailed', '未観測') if totals.get('ciSampled') else '未観測',
+                 f'/ {totals.get("ciSampled", 0)} 回'),
+                ('tests / test を取得できなかったリポジトリ', len(missing), '個'),
                 ('静的検査の警告', sum(row['codeScanning'] for row in scans) if scans else '未観測', '観測できた件数')))]
+    archived = sum(row.get('archived') is True for row in rows)
+    if all('archived' in row for row in rows) and rows:
+        out += [f'アーカイブ済み {archived} / {len(rows)} リポジトリは CI・テスト・静的検査の取得対象外です。', '']
+    out += [
+        f'観測範囲: CI 取得 {ci_known} / {len(rows)}、tests / test 判定記録 {test_known} / {len(rows)}、'
+        f'静的検査の警告取得 {len(scans)} / {len(rows)} リポジトリ。'
+        '対象外・取得不能・未観測を正常やゼロ件とはみなしません。'
+        'tests / test を取得できなかった場合も、テストそのものがないとは断定できません。', '',
+    ]
+    failures = [row for row in rows if (row.get('ci') or {}).get('failed', 0) > 0]
+    if failures:
+        out += ['| CI 失敗が観測されたリポジトリ | 失敗 / 取得実行数 | 最新実行の結論 |',
+                '| --- | ---: | --- |']
+        out += [f'| `{_cell(row["name"])}` | {row["ci"]["failed"]} / {row["ci"]["sampled"]} | '
+                f'{_cell(str(row["ci"].get("latest") or "結論なし"))} |' for row in failures]
+        out.append('')
+        detail = [(row['name'], name, counts) for row in failures
+                  for name, counts in (row['ci'].get('byWorkflow') or {}).items() if counts['failed']]
+        if detail:
+            out += ['| リポジトリ | ワークフロー | 同じ標本内の失敗 / 取得実行数 |',
+                    '| --- | --- | ---: |']
+            out += [f'| `{_cell(repo)}` | {_cell(name)} | {counts["failed"]} / {counts["sampled"]} |'
+                    for repo, name, counts in detail]
+            out.append('')
     if missing:
         out += ['tests / test が見つからないリポジトリ: ' + '・'.join(f'`{_cell(name)}`' for name in missing) + '。', '']
     return out
@@ -314,6 +365,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     step = max(1, -(-checked // 4))                       # 🔢 items are counted in whole numbers: 22 reads 0·6·12·18·22, not 5.5 and 16.5 (#840)
     ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
+           *_observation_lead(observed),
            '公開する HTML から機械的に確かめた項目です。検索エンジンの採点ではありません。', '',
            '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
            f'  ticks[{len(ticks)}]: ' + ','.join(map(str, ticks)), '```', '']
@@ -327,6 +379,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in report['site']]
     out += ['```', '',
             '## ⚖️ 重さ', '',
+            '自己計測の報告を挿入する前の公開ファイルから数えています。自己計測ページの最終サイズは画面の容量表示で確認できます。', '',
             *_fence(dump, _stats(('公開するファイルの合計', _size(report['bytes'])),
                                  ('いちばん重いページ', _size(heavy['bytes']), heavy['path']))),
             '| ページ | そのまま | gzip | 埋め込みスクリプト | 埋め込みスタイル | 開くまで出ない見出し・画像 |',
