@@ -159,6 +159,59 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_silent_timeline_preview_is_shared_and_drops_stale_result(self):
+        """The generated handler uses the same plan as playback without dispatching play."""
+        js = music.audition_js("https://runtime.example/pyodide/")
+        helpers = js[js.index("const renderSongTimeline ="):js.index('document.addEventListener("studio-audio-play", async')]
+        actions = js[js.index("  const selectedRows ="):js.index('  $("song-play").onclick =')]
+        harness = r"""
+const assert = require("node:assert/strict");
+let renders = [], playEvents = 0, turn = 0, change = 0, held = null;
+const els = new Map(); const $ = id => els.get(id) || els.set(id, {}).get(id);
+$("song-stop").click = () => { turn++; };
+const timelineStatus = {}, timelineHost = {querySelector:()=>null};
+const timeline = {clear:()=>{},render:(tracks,duration)=>renders.push({tracks,duration})};
+const words={song_order:"order",song_timeline:"timeline",studio_stopped:"stopped",song_check_input:"check",
+  song_empty:"empty",song_all_muted:"muted",studio_no_timeline:"no timeline"};
+const mediaAudioTrack=(notes, metadata)=>({...metadata,notes});
+const mediaDurationUs=tracks=>Math.max(0,...tracks.flatMap(t=>t.notes.map(n=>n.start_us+n.duration_us)));
+const mediaSpanTrack=(labels, starts, duration, metadata)=>({labels,starts,duration,...metadata});
+const shownNote=n=>n, paintTimelineAppearances=()=>{}, paintTrackFont=()=>{}, CSS={escape:x=>x};
+const songSections={replaceChildren:(...items)=>songSections.items=items};
+const document={createElement:()=>({}),dispatchEvent:()=>{playEvents++;}};
+const setCurrentItem=()=>{}, fields=()=>true, say=e=>e.message;
+const scoreDocument=()=>({key:"C",bpm:120,change}), tracks=()=>rows;
+const isolated={note:"C4",start_us:0,duration_us:500000};
+const rest={note:null,start_us:500000,duration_us:250000};
+let rows=[{id:"one",name:"one",voice:"sine",notes:[isolated,rest],sections:{labels:["A"],starts_us:[0]},solo:true,mute:false},
+ {id:"two",name:"two",voice:"sine",notes:[isolated],solo:false,mute:false}];
+const song=()=>held ? new Promise(resolve=>held=()=>resolve(rows)) : Promise.resolve(rows);
+"""
+        checks = r"""
+(async()=>{
+  await $("song-preview").onclick();
+  assert.equal(renders.length,1);
+  assert.equal(renders[0].duration,750000);
+  assert.deepEqual(renders[0].tracks[0].labels,["A"]);
+  assert.deepEqual(renders[0].tracks[1].notes.map(n=>n.note),["C4"]);
+  assert.equal(renders[0].tracks.length,2);
+  assert.equal(playEvents,0);
+  rows[0].mute=true; await $("song-preview").onclick();
+  assert.equal($("song-status").textContent,"muted"); assert.equal(renders.length,1);
+  rows[0].mute=false; held=true; const pending=$("song-preview").onclick(); change++; held(); await pending;
+  assert.equal(renders.length,1); assert.equal($("song-status").textContent,"stopped");
+  held=true; const cancelled=$("song-preview").onclick(); turn++; held(); await cancelled;
+  assert.equal(renders.length,1); assert.equal(playEvents,0);
+  console.log("preview duration, selection, rest, stale and cancellation passed");
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+        result = subprocess.run(["node", "-e", harness + helpers + actions + checks],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("preview duration, selection, rest, stale and cancellation passed", result.stdout)
+        self.assertEqual(js.count("renderSongTimeline(detail)"), 2)
+        self.assertEqual(js.count("createAudioPlayer("), 1)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_sound_bank_fills_1024_pads_from_registered_voices(self):
         """🎛 The page's own buildSoundPads, in Node: a pad per voice first, then pitches, one pad a (voice, pitch)."""
         voices = {}

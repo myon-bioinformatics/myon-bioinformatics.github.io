@@ -4746,6 +4746,42 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
 
 
 
+@pytest.mark.parametrize("width, theme", [(320, "terminal"), (1280, "github-like")])
+def test_music_silent_arrangement_preview_uses_score_time_without_playing(page, width, theme):
+    """The real Pyodide planner, TOON draft and shared timeline; no audio playback."""
+    page.set_viewport_size({"width": width, "height": 848})
+    draft = {"key": "C", "bpm": 120, "order": "A B A", "lyrics": "",
+             "tracks": [{"id": "preview-one", "name": "検査", "voice": "sine", "octave_shift": 0,
+                         "parts": [{"name": "A", "notes": [{"degree": "I", "octave": 4, "note_value": 4}]},
+                                   {"name": "B", "notes": [{"degree": None, "note_value": 8}]}]}]}
+    page.add_init_script("localStorage.setItem('portfolio-song'," + json.dumps(json.dumps(draft)) + ");"
+                         "window.previewPlayRequests=0; document.addEventListener('studio-audio-play',()=>window.previewPlayRequests++);")
+    page.goto("/tools/#listen-compose")
+    page.wait_for_function("uiViews.current === 'listen-compose'")
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+    menu.locator("> summary").click()
+    expect(page.locator("#song-order")).to_have_value("A B A")
+    button = page.locator("#song-preview")
+    expect(button).to_be_enabled(timeout=180000)
+    button.click()
+    timeline = page.locator("#song-timeline figure")
+    expect(timeline).to_be_visible(timeout=180000)
+    expect(timeline).to_have_attribute("data-duration-us", "1250000")
+    expect(page.locator("#song-sections li")).to_have_text(["A", "B", "A"])
+    expect(timeline.locator('[aria-current="time"]')).to_have_count(0)
+    assert page.evaluate("window.previewPlayRequests") == 0
+    assert page.locator("#song-order").input_value() == "A B A"
+    assert page.locator("#song-bpm").input_value() == "120"
+    page.locator("#song-order").fill("B A")
+    button.click()
+    expect(timeline).to_have_attribute("data-duration-us", "750000", timeout=180000)
+    expect(page.locator("#song-sections li")).to_have_text(["B", "A"])
+    assert page.evaluate("window.previewPlayRequests") == 0
+
+
 def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
     """Use the staged player and real WebAudio node creation; no microphone or acoustic claim."""
     import io

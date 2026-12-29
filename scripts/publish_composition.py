@@ -117,6 +117,7 @@ def editor_html():
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" type="button" id="song-play" disabled{design_label_attrs(WORDS["studio_play"])}>{w("studio_play")}</button>
+    <button class="ui-button" type="button" id="song-preview" disabled{design_label_attrs("🔍 " + WORDS["song_timeline"])}>🔍 {w("song_timeline")}</button>
     <button class="ui-button" type="button" id="song-stop"{design_label_attrs(WORDS["studio_stop"])}>{w("studio_stop")}</button>
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁 {w("song_repeat_label")}</label>
     <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
@@ -559,13 +560,40 @@ const stop = () => {
 };
 document.addEventListener("studio-audio-stop", () => { last = null; stop(); });
 window.addEventListener("pagehide", () => { last = null; stop(); });
+const renderSongTimeline = detail => {
+  if (!timeline) return false;
+  timeline.clear();
+  if (timelineStatus) timelineStatus.hidden = true;
+  try {
+    const plan = detail.tracks.flatMap(track => track.notes);
+    const tracks = detail.tracks.map(({id, name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null).map(note => ({...note, note: shownNote(note.note)})),
+      {id: id || ("track-" + index), label: name}));
+    const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
+    if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
+      duration, {label: words.song_order}));
+    timeline.render(tracks, duration, {label: words.song_timeline});
+    paintTimelineAppearances(timelineHost, detail.tracks);
+    for (const track of detail.tracks) {
+      const lane = timelineHost.querySelector(`.ui-media-track[data-track="${CSS.escape(track.id)}"]`);
+      if (!lane || !track.appearance) continue;
+      paintTrackFont(lane, track.appearance);
+    }
+    return true;
+  } catch (error) {
+    // A display-only bound must not prevent an existing playable score.
+    timeline.clear();
+    if (timelineStatus) {
+      timelineStatus.textContent = words.studio_no_timeline + error.message;
+      timelineStatus.hidden = false;
+    }
+    return false;
+  }
+};
 document.addEventListener("studio-audio-play", async ({detail}) => {
   stop();
   ({report, position} = last = detail);
   const said = report, request = {};
   active = request;
-  timeline?.clear();
-  if (timelineStatus) timelineStatus.hidden = true;
   try {
     // Both the player and the display consume these integer-microsecond plans: one per track, each note naming its voice.
     const plan = detail.tracks.flatMap(track => track.notes);
@@ -578,29 +606,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
     }
     for (const {note, sample} of sampleNotes)
       playPadSample(note.midi, sample, 0.05 + note.start_us / 1_000_000, Math.max(0.05, note.duration_us / 1_000_000));
-    if (timeline) {
-      try {
-        const tracks = detail.tracks.map(({id, name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null).map(note => ({...note, note: shownNote(note.note)})),
-          {id: id || ("track-" + index), label: name}));
-        const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
-        if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
-          duration, {label: words.song_order}));
-        timeline.render(tracks, duration, {label: words.song_timeline});
-        paintTimelineAppearances(timelineHost, detail.tracks);
-        for (const track of detail.tracks) {
-          const lane = timelineHost.querySelector(`.ui-media-track[data-track="${CSS.escape(track.id)}"]`);
-          if (!lane || !track.appearance) continue;
-          paintTrackFont(lane, track.appearance);
-        }
-      } catch (error) {
-        // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
-        timeline.clear();
-        if (timelineStatus) {
-          timelineStatus.textContent = words.studio_no_timeline + error.message;
-          timelineStatus.hidden = false;
-        }
-      }
-    }
+    renderSongTimeline(detail);
     const toneSounding = toneNotes.some(note => note.note != null);
     const count = sampleNotes.length
       ? (toneSounding ? await player.play(toneNotes) : 0) + sampleNotes.length
@@ -877,26 +883,64 @@ if (editor) {
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
   // 🐍 One track, planned by song_toon's track_plan: its parts in the song's order (a 🔁 track ``times`` over), its rows
   // given pitch and time by SSIS; ``moved`` adds the track's octave.
-  const planned = async (track, moved, times = 1) => {
+  const planned = async (track, moved, parameters, times = 1) => {
     try {
       const {notes, parts, octave_shift, chords} = track;
-      return await python("song_toon", "track_plan", {octave_shift, chords, ...(parts ? {parts} : {notes})}, $("song-key").value,
-        Number($("song-bpm").value), $("song-order").value, track.kit, moved, times);
+      return await python("song_toon", "track_plan", {octave_shift, chords, ...(parts ? {parts} : {notes})},
+        ...parameters, track.kit, moved, times);
     } catch (error) { throw error.room ? error : Object.assign(new Error(track.name + ": " + told(error)), {cause: error}); }
   };
   // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
   // longest track that does not loop (a track's last entry, note or rest, is where it ends).
   const song = async moved => {
+    const parameters = [$("song-key").value, Number($("song-bpm").value), $("song-order").value];
     const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
-    for (const track of tracks().filter(track => track.sounding))
-      rows.push({...track, kept: track, ...await planned(track, moved)});   // the plan's notes take the place of the rows: ``kept`` has them
+    const pending = tracks().filter(track => track.sounding).map(track => ({
+      ...track, ...(track.parts ? {parts: structuredClone(track.parts)} : {notes: structuredClone(track.notes)}),
+    }));
+    for (const track of pending)
+      rows.push({...track, kept: track, ...await planned(track, moved, parameters)});   // the plan's notes take the place of the rows: ``kept`` has them
     const length = Math.max(0, ...rows.filter(row => !row.loop).map(end));
     for (const row of rows.filter(row => row.loop && end(row) < length))
-      Object.assign(row, await planned(row.kept, moved, Math.min(64, Math.ceil(length / end(row)))));
+      Object.assign(row, await planned(row.kept, moved, parameters, Math.min(64, Math.ceil(length / end(row)))));
     return rows;
   };
   const fields = () => [$("song-bpm"), ...editor.querySelectorAll("[data-track-octave]")].every(field => field.reportValidity());
   const songSections = $("song-sections");
+  const selectedRows = allRows => allRows.some(row => row.solo)
+    ? allRows.filter(row => row.solo && !row.mute) : allRows.filter(row => !row.mute);
+  const timelineDetail = played => ({
+    tracks: played.map(({id, name, voice, notes, appearance}) => ({id, name, appearance,
+      notes: notes.map(note => ({...note, track: id, voice: voice || undefined}))})),
+    sections: played.find(track => track.sections)?.sections,
+  });
+  const showSongSections = sections => songSections.replaceChildren(...(sections?.labels ?? []).map(
+    name => Object.assign(document.createElement("li"), {textContent: name})));
+  // Preview uses the existing TOON song model, SSIS timing, QueRyu order, and the same timeline as playback.
+  // It does not dispatch studio-audio-play, request audio or record a second draft.
+  const arrangementSnapshot = () => JSON.stringify([scoreDocument(), tracks().map(({solo, mute}) => [solo, mute])]);
+  $("song-preview").onclick = async () => {
+    $("song-stop").click();
+    if (!fields()) return;
+    const mine = turn, snapshot = arrangementSnapshot(), report = text => { $("song-status").textContent = text; };
+    timeline?.clear();
+    if (timelineStatus) timelineStatus.hidden = true;
+    showSongSections(null);
+    try {
+      report("⏳ 🐍");
+      const allRows = await song(true);
+      if (mine !== turn) return;
+      if (snapshot !== arrangementSnapshot()) return report(words.studio_stopped);
+      if (!allRows.length) return report(words.song_empty);
+      const played = selectedRows(allRows);
+      if (!played.length) return report(words.song_all_muted);
+      const detail = timelineDetail(played);
+      showSongSections(detail.sections);
+      setCurrentItem(songSections, null);
+      if (renderSongTimeline(detail)) report(words.song_timeline);
+    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
+  };
+  $("song-preview").disabled = false;
   $("song-play").onclick = async () => {
     $("song-stop").click();
     if (!fields()) return;
@@ -906,13 +950,12 @@ if (editor) {
       const allRows = await song(true);
       if (mine !== turn) return;
       if (!allRows.length) return report(words.song_empty);
-      const played = allRows.some(row => row.solo) ? allRows.filter(row => row.solo && !row.mute) : allRows.filter(row => !row.mute);
+      const played = selectedRows(allRows);
       if (!played.length) return report(words.song_all_muted);
-      const sections = played.find(track => track.sections)?.sections;
-      songSections.replaceChildren(...(sections?.labels ?? []).map(name => Object.assign(document.createElement("li"), {textContent: name})));
+      const detail = timelineDetail(played), {sections} = detail;
+      showSongSections(sections);
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
-        tracks: played.map(({id, name, voice, notes, appearance}) => ({id, name, appearance, notes: notes.map(note => ({...note, track: id, voice: voice || undefined}))})),
-        sections, report,
+        ...detail, report,
         position: positionUs => {
           if (sections) setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs));
           if (positionUs === null) return resetNow();
