@@ -77,7 +77,7 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('args: [samples], kwargs: {rate, channels: 16, low_hz: 100, high_hz: 3800}', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('box?.querySelector("[data-track-octave]")', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('box?.querySelector("[data-track-voice]")', music.audition_js('https://runtime.example/pyodide/'))
-        self.assertIn('toneSynths.get(voice)', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('toneSynths.get(synthKey)', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn(b'data-xy-panel', doc)
         self.assertIn(b'id="song-sample-rec"', doc)
         self.assertIn(b'id="song-sample-use"', doc)
@@ -106,6 +106,7 @@ class CompositionMountTests(unittest.TestCase):
         for status_id in ("song-status", "song-cochlea-status", "song-sample-status",
                           "song-xy-status", "song-soundtest-status"):
             self.assertIn(f'id="{status_id}" role="status"'.encode(), doc)
+        self.assertEqual(doc.count(b'data-track-input'), len(music.song()['tracks']))
         self.assertEqual(doc.count(b'data-track-solo'), len(music.song()['tracks']))
         self.assertEqual(doc.count(b'data-track-mute'), len(music.song()['tracks']))
         self.assertEqual(doc.count(b'data-track-now'), len(music.song()['tracks']))
@@ -157,6 +158,193 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('rememberPadSample(pad.index, sample)', js)
         self.assertIn('voice.dataset.trackVoice = track.voice', js)
         self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_silent_timeline_preview_is_shared_and_drops_stale_result(self):
+        """The generated handler uses the same plan as playback without dispatching play."""
+        js = music.audition_js("https://runtime.example/pyodide/")
+        helpers = js[js.index("const renderSongTimeline ="):js.index('document.addEventListener("studio-audio-play", async')]
+        actions = js[js.index("  const selectedRows ="):js.index('  $("song-play").onclick =')]
+        harness = r"""
+const assert = require("node:assert/strict");
+let renders = [], positions = [], playEvents = 0, turn = 0, change = 0, held = null;
+const els = new Map(); const $ = id => els.get(id) || els.set(id, {}).get(id);
+$("song-stop").click = () => { turn++; };
+const timelineStatus = {}, timelineHost = {querySelector:()=>null};
+const timeline = {clear:()=>{},render:(tracks,duration)=>renders.push({tracks,duration}),position:at=>positions.push(at)};
+const words={song_order:"order",song_timeline:"timeline",studio_stopped:"stopped",song_check_input:"check",
+  song_empty:"empty",song_all_muted:"muted",studio_no_timeline:"no timeline"};
+const mediaAudioTrack=(notes, metadata)=>({...metadata,notes});
+const mediaDurationUs=tracks=>Math.max(0,...tracks.flatMap(t=>t.notes.map(n=>n.start_us+n.duration_us)));
+const mediaSpanTrack=(labels, starts, duration, metadata)=>({labels,starts,duration,...metadata});
+const shownNote=n=>n, paintTimelineAppearances=()=>{}, paintTrackFont=()=>{}, CSS={escape:x=>x};
+const songSections={replaceChildren:(...items)=>songSections.items=items};
+const document={createElement:()=>({}),dispatchEvent:()=>{playEvents++;}};
+const setCurrentItem=()=>{}, fields=()=>true, say=e=>e.message;
+const scoreDocument=()=>({key:"C",bpm:120,change}), tracks=()=>rows;
+const isolated={note:"C4",start_us:0,duration_us:500000};
+const rest={note:null,start_us:500000,duration_us:250000};
+let rows=[{id:"one",name:"one",voice:"sine",notes:[isolated,rest],sections:{labels:["A"],starts_us:[0]},solo:true,mute:false},
+ {id:"two",name:"two",voice:"sine",notes:[isolated],solo:false,mute:false}];
+const song=()=>held ? new Promise(resolve=>held=()=>resolve(rows)) : Promise.resolve(rows);
+"""
+        checks = r"""
+(async()=>{
+  await $("song-preview").onclick();
+  assert.equal(renders.length,1);
+  assert.equal(renders[0].duration,750000);
+  assert.deepEqual(positions,[null]);
+  assert.deepEqual(renders[0].tracks[0].labels,["A"]);
+  assert.deepEqual(renders[0].tracks[1].notes.map(n=>n.note),["C4"]);
+  assert.equal(renders[0].tracks.length,2);
+  assert.equal(playEvents,0);
+  rows[0].mute=true; await $("song-preview").onclick();
+  assert.equal($("song-status").textContent,"muted"); assert.equal(renders.length,1);
+  rows[0].mute=false; held=true; const pending=$("song-preview").onclick(); change++; held(); await pending;
+  assert.equal(renders.length,1); assert.equal($("song-status").textContent,"stopped");
+  held=true; const cancelled=$("song-preview").onclick(); turn++; held(); await cancelled;
+  assert.equal(renders.length,1); assert.equal(playEvents,0);
+  console.log("preview duration, selection, rest, stale and cancellation passed");
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+        result = subprocess.run(["node", "-e", harness + helpers + actions + checks],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("preview duration, selection, rest, stale and cancellation passed", result.stdout)
+        self.assertEqual(js.count("renderSongTimeline(detail)"), 2)
+        self.assertEqual(js.count("createAudioPlayer("), 1)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_selected_tracks_receive_one_input_with_own_pitch_and_voice(self):
+        """Run the generated routing handlers without sounding music."""
+        js = music.audition_js("https://runtime.example/pyodide/")
+        constants = "".join(re.search(r"const " + name + r" = .+?;\n", js)[0]
+                            for name in ("FLAT_NAMES", "NUMBER_ROW", "DEGREES", "DRUMS"))
+        helpers = js[js.index("  const inputTracks ="):js.index('  for (const kind of ["pointerdown", "focusin"])')]
+        helpers += js[js.index("  const ROMAN = "):js.index("  // 🎼 A track's notes as chips")]
+        helpers += js[js.index("  const add = (row, box)"):js.index("  // 🗂️ The keypad is folded")]
+        helpers += js[js.index("  const digitOf ="):js.index("  // 💾 📂 The song as MusicXML")]
+        harness = r"""
+const assert = require("node:assert/strict");
+const els = new Map(), events = {}, presses = [], keys = new Map(), memory = new Map();
+const makeKey = note => {
+  const active = new Set();
+  return {dataset:{note}, classList:{add:x=>active.add(x),remove:x=>active.delete(x),contains:x=>active.has(x)},
+    closest:()=>keys.get(note)};
+};
+for (const note of ["C","D","E","F","G","A","B"]) keys.set(note,makeKey(note));
+const restButton = makeKey(""); restButton.dataset={token:"null"};
+const $ = id => els.get(id) || els.set(id, {}).get(id);
+Object.assign($("song-keys"),{querySelector:s=>s.includes('data-token') ? restButton : keys.get(s.split('"')[1]),
+  addEventListener:(type,fn,capture)=>events[capture?"bindClick":"click"]=fn});
+const document={addEventListener:(type,fn)=>events[type]=fn};
+const window={addEventListener:(type,fn)=>events[type]=fn};
+const localStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
+const editor={isConnected:true,closest:()=>null};
+const words={song_kit_none:"invalid",song_notes_full:"full",song_bind_start:"bind",song_bind_end:"end"};
+const word=(name,info)=>name;
+const makeBox=(id,voice,octave,chords=false)=>{
+  const box={dataset:{trackId:id},voice,octave,chords,input:{checked:false},state:{parts:[{notes:[]}],at:0,picked:null}};
+  box.querySelector=s=>s==="[data-track-input]"?box.input:{checked:box.chords};return box;
+};
+let boxes=[makeBox("one","sine",0),makeBox("two","triangle",1,true),makeBox("three","sine",-1),makeBox("drum","drum",0)];
+let current=boxes[0];
+const trackBoxes=()=>boxes, voiceOf=b=>b.voice, octaveOf=b=>b.octave, kitOf=v=>v==="drum"?[36,38]:null, kitNames=()=>["kick","snare"],
+  scoreOf=b=>b.state, edited=()=>{}, drawNotes=()=>{}, keepDraft=()=>{}, noteOfMidi=m=>FLAT_NAMES[m%12]+(Math.floor(m/12)-1);
+const playKey=(...args)=>presses.push(args);
+$("song-key").value="C";$("song-octave").value=4;$("song-unit").selectedOptions=[{dataset:{value:8}}];
+$("song-ending").value="7";$("song-on").value="III";$("song-key-stamp").checked=true;$("song-pc-keys").checked=true;
+$("song-pc-bind").setAttribute=()=>{};
+const notes=b=>b.state.parts[0].notes;
+const down=code=>events.keydown({code,target:{tagName:"BODY"},preventDefault:()=>{}});
+const up=code=>events.keyup({code});
+"""
+        checks = r"""
+press(keys.get("C"));
+assert.deepEqual(presses,[["C",4,0,"sine",true,"one"]]);
+boxes[0].input.checked=boxes[1].input.checked=true;
+current=boxes[2]; // focus does not override selected inputs
+press(keys.get("C"));
+assert.deepEqual(presses.slice(-2),[["C",4,0,"sine",true,"one"],["C",4,12,"triangle",true,"two"]]);
+assert.deepEqual(notes(boxes[1]),[{degree:"I7",octave:4,on:"III",note_value:8}]);
+assert.equal(notes(boxes[2]).length,0);
+down("Digit1"); up("Digit1");
+assert.deepEqual(presses.slice(-2),[["C",4,0,"sine",true,"one"],["C",4,12,"triangle",true,"two"]]);
+$("song-key-stamp").checked=false;
+press(keys.get("C"));
+assert.equal(notes(boxes[0]).length,3); assert.equal(notes(boxes[1]).length,2);
+$("song-key-stamp").checked=true;
+boxes[3].input.checked=true;
+down("Digit1");up("Digit1");
+assert.deepEqual(presses.at(-1),["C",2,0,"drum",true,"drum"]);
+assert.equal(notes(boxes[3])[0].sound,"kick");
+press(keys.get("C")); // pitch not in drum kit: no bogus percussion row
+assert.equal(notes(boxes[3]).length,1);
+boxes[1].state.parts[0].notes=Array(256).fill({degree:"I",octave:4,note_value:8});
+const before=notes(boxes[0]).length;
+down("Digit1");up("Digit1");
+assert.equal(notes(boxes[0]).length,before);assert.equal($("song-status").textContent,"full");
+boxes[1].input.checked=boxes[3].input.checked=false;
+$("song-pc-bind").onclick();
+for(const code of ["KeyQ","KeyZ"]) {
+ let stopped=false; events.bindClick({target:keys.get("C"),stopImmediatePropagation:()=>{stopped=true;}});
+ assert.equal(stopped,true);down(code);
+}
+$("song-pc-bind").onclick();
+assert.deepEqual(JSON.parse(memory.get("portfolio-song-pc-keys")),{KeyQ:"C",KeyZ:"C"});
+down("KeyQ");down("KeyZ");
+assert(keys.get("C").classList.contains("is-active"));
+up("KeyQ"); assert(keys.get("C").classList.contains("is-active"));
+up("KeyZ"); assert(!keys.get("C").classList.contains("is-active"));
+boxes[0].input.checked=false;
+press(keys.get("C"));assert.equal(presses.at(-1)[5],"three");
+console.log("multi input, per-track rows, limits, and shared physical aliases passed");
+"""
+        result = subprocess.run(["node", "-e", harness+constants+helpers+checks],
+                                check=True, capture_output=True, text=True)
+        self.assertIn("shared physical aliases passed", result.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_selected_track_auditions_keep_samples_and_monophonic_voices_separate(self):
+        js = music.audition_js("https://runtime.example/pyodide/")
+        functions = js[js.index("  const toneSynths = "):js.index("  const drawCochlea =")]
+        functions += js[js.index("  const playKey = "):js.index("  const selectedPad =")]
+        harness = r"""
+const assert=require("node:assert/strict");
+const FLAT_NAMES="C D♭ D E♭ E F G♭ G A♭ A B♭ B".split(" ");
+const WAVE_VOICES=new Set(["sine","triangle","square","sawtooth"]);
+const boxes=["a","b","c"].map(trackId=>({dataset:{trackId}}));let current=boxes[2];
+const trackBoxes=()=>boxes, pitches=[], samples=[], waves=[], voices=[], disposed=[];
+const sampleForTrack=id=>id==="c"?"sample-c":null;
+const playPadSample=(midi,sample)=>samples.push([midi,sample]);
+const playWaveKey=(midi,voice)=>waves.push([midi,voice]);
+const $=()=>null, sampledBuffer=null;
+const noteOfMidi=midi=>FLAT_NAMES[midi%12]+(Math.floor(midi/12)-1);
+let toneAnalyser=null,toneBins=null,activeAnalyser=null,activeSampleRate=0;
+class Synth {
+  constructor(){this.id=voices.length;voices.push(this);}
+  toDestination(){return this;} connect(){} dispose(){disposed.push(this.id);}
+  triggerAttackRelease(note,duration){pitches.push([this.id,note,duration]);}
+}
+let keyTone={start:async()=>{},voices:{piano:{instrument:"Synth",options:{}},organ:{instrument:"Synth",options:{}}},
+  Synth,getContext:()=>({rawContext:{sampleRate:48000,createAnalyser:()=>({})}})};
+"""
+        checks = r"""
+(async()=>{
+  await Promise.all([playKey("C",4,0,"piano",true,"a"),playKey("C",4,12,"piano",true,"b")]);
+  assert.equal(voices.length,2);assert.deepEqual(pitches,[[0,"C4",0.35],[1,"C5",0.35]]);
+  await playKey("C",4,0,"piano",true,"a"); assert.equal(voices.length,2);assert.equal(pitches.at(-1)[0],0);
+  await playKey("C",4,0,"piano",true,"c");assert.deepEqual(samples,[[60,"sample-c"]]);
+  await playKey("C",4,-12,"triangle",true,"a");assert.deepEqual(waves,[[48,"triangle"]]);
+  await playKey("C",4,0,"organ",true,"a");assert.deepEqual(disposed,[0]);assert.equal(voices.length,3);
+  releaseTrackSynth("b");assert.deepEqual(disposed,[0,1]);assert(!toneSynths.has("track:b"));
+  console.log("independent track samples and synth instances passed");
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        # The provider object is a silent fake; the real generated handler,
+        # cache and sample dispatch are executed unchanged.
+        result = subprocess.run(["node", "-e", harness+functions+checks],
+                                check=True,capture_output=True,text=True)
+        self.assertIn("independent track samples and synth instances passed",result.stdout)
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_sound_bank_fills_1024_pads_from_registered_voices(self):
