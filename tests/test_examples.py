@@ -243,8 +243,8 @@ def test_quantity_symbols_names_and_refusals_have_an_example(units) -> None:
 
 # ---- 🧮 表作成工房 ----
 def sheets(cases: list) -> dict:
-    """🧮 The table editor's own reading of a text and its formulas (its page script, the delimited reader and the matrix check it
-    uses), without its page: ``{read: [cells or error], functions}``."""
+    """🧮 The table editor's own reading of a text (its page script, the delimited reader and the matrix check it uses) and of its
+    formulas (its ``sheet_values``, the Python its room runs), without its page: ``{read: [cells or error], steps}``."""
     from pswlib import sources
 
     script = (DRAW / "scripts/build_heatmap_page.py").read_text(encoding="utf-8")
@@ -252,6 +252,8 @@ def sheets(cases: list) -> dict:
     def cut(begin, end):
         return script[script.index(begin):script.index(end, script.index(begin))]
 
+    exec(cut("def sheet_values(", "def page("), room := {})
+    work = lambda raw: json.loads(room["sheet_values"](json.dumps(raw)))
     runner = (DRAW / "vendor/ironmate/ironlib/delimited.mjs").read_text(encoding="utf-8") + r"""
 import fs from "node:fs";
 globalThis.document = {querySelector: () => null, createElement: () => ({})};
@@ -259,23 +261,30 @@ const {provider, cases} = JSON.parse(fs.readFileSync(0, "utf8"));
 const ui = await import("data:text/javascript," + encodeURIComponent(provider));
 const fail = message => { throw Error(message); }, fields = {};
 const el = id => fields[id] ??= {value: "", replaceChildren() {}};
-""" + cut("  function parseCellToken(", "  let sheet = null;") + cut("  function cellPaint(", "  function transformData(") + r"""
-const read = cases.map(([text, mode]) => {
+""" + cut("  function parseCellToken(", "  // 🐍 sheet_values()") + cut("  const valued = ", "  let sheet = null;") + cut("  function cellPaint(", "  function transformData(") + r"""
+const read = cases.map(([text, mode, answer]) => {
   try {
     const {source, matrixSource = source, traceCount} = parseInputSource(text, mode, 0), raw = matrixOf(matrixSource);
     if (!Array.isArray(raw) || !raw.every(Array.isArray)) fail("行列は行の配列にしてください");
-    const {values} = evaluateSheet(raw), data = ui.matrix(withMatrix(matrixSource, values));
+    if (answer?.error) fail(answer.error);
+    const values = valued(raw, answer), data = ui.matrix(withMatrix(matrixSource, values));
     return {values, raw, traceCount, x: data.xlabels, y: data.ylabels, low: data.low, high: data.high,
             paint: cellPaint(source.colors, raw.length, raw[0].length)};
   } catch (error) { return {error: error.message}; }
 });
 const steps = n => { try { ui.heatmapColor(0, 0, 1, n); return ""; } catch (error) { return error.message; } };
-console.log(JSON.stringify({read, functions: [...Object.keys(AGGREGATES), ...Object.keys(SCALARS)], steps: Object.fromEntries([0, 1, 2, 5, 256, 257].map(n => [n, steps(n)]))}));
+console.log(JSON.stringify({read, steps: Object.fromEntries([0, 1, 2, 5, 256, 257].map(n => [n, steps(n)]))}));
 """
-    done = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True, timeout=30,
-                          input=json.dumps({"provider": sources.js_source("imagestudio.js"), "cases": cases}))
-    assert done.returncode == 0, re.sub(r"data:text/javascript,\S+", "…", done.stderr)[-2000:]
-    return json.loads(done.stdout)
+
+    def node(cases):
+        done = subprocess.run(["node", "--input-type=module", "-e", runner], text=True, capture_output=True, timeout=30,
+                              input=json.dumps({"provider": sources.js_source("imagestudio.js"), "cases": cases}))
+        assert done.returncode == 0, re.sub(r"data:text/javascript,\S+", "…", done.stderr)[-2000:]
+        return json.loads(done.stdout)
+
+    # as on the page: the cells are read, their formulas are worked out, and the values are drawn
+    return node([[*case, work(one["raw"]) if "raw" in one else None] for case, one in zip(cases, node(cases)["read"])]) | {
+        "functions": re.search("（(.*)）", work([["=NONE()"]])["error"])[1].split("・")}
 
 
 def sheet_shown(got: dict) -> str:
@@ -322,9 +331,8 @@ def test_every_formula_function_sign_and_setting_of_the_table_has_an_example(tab
     formulas = " ".join(raw for one in got["read"] if "error" not in one for row in one["raw"] for raw in row if isinstance(raw, str))
     assert not {name for name in got["functions"] if name + "(" not in formulas}
     script = (DRAW / "scripts/build_heatmap_page.py").read_text(encoding="utf-8")
-    reader = script[script.index("    function formula(text, name)"):script.index("    raw.forEach((row, r) => row.forEach(")]
-    signs = set(re.findall(r'(?:peek|take)\("(.)"\)', reader)) | set(re.findall(r'\.op === "(.)"', reader))
-    assert signs and not {sign for sign in signs if sign not in formulas}
+    signs = {*re.findall(r'"([^\w"])": operator\.', script), *"(),:."}
+    assert len(signs) == 10 and not {sign for sign in signs if sign not in formulas}
     section = example_section("simplex-cells")
     entries = example_entries("simplex-cells")
     options = {name: re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)', script[script.index(f'id="{name}"'):].partition("</select>")[0])

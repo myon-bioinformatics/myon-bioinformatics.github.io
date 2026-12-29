@@ -2069,94 +2069,45 @@ console.log(JSON.stringify(out));
         assert shape(first["target"]) != shape(new["target"])  # even exactly repeated random draws
     assert len(seen_targets) > 20
 
-def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
-    from pswlib import theme as psw_theme
+def test_simplex_cells_names_the_provider_and_adds_only_the_screens_own_parts():
     from pswlib import chrome as psw_chrome
-    card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
-    source = card["source"]
-    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body><main class="ui-page">'
-                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1><p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>'
-                '<select id="table-library"><option value="empty">🧮 空の表（2×3）</option><option value="formulas">🧮 数式の例</option></select>'
-                '<script type="application/json" id="table-library-tables">'
-                '{"empty": "[[null,null,null],[null,null,null]]", "formulas": "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}"}</script>\n'
-                '  <label class="ui-layout-switch">テーマ <select data-ui-theme-switch><option value="modern" selected>🎨 modern</option>'
-                '</select></label></header>'
-                '<section class="ui-panel" aria-labelledby="input-heading"><h2 id="input-heading">データ入力</h2>'
-                '<form id="heatmap-form"><textarea id="source" spellcheck="false">[[null,null,null],[null,null,null]]</textarea>'
-                '<select id="palette" data-ui-draft="palette"><option value="white" selected>白（既定・値で色分けしない）</option><option value="cividis">Cividis 風</option></select>'
-                '</form></section>'
-                '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
-                '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
-                '<details class="hm-details" id="table-details" open hidden>'
-                '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table>'
-                '<button type="button" class="ui-button" id="add-row">➕ 行</button>'
-                '<button type="button" class="ui-button" id="add-col">➕ 列</button>'
-                '<button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>'
-                '</details></section><div><p id="downloads"></p></div></section>'
-                '</main><script type="module">const literal="上の入力欄";</script>'
-                '<script type="module">const DEFAULT_SOURCE = "[[null,null,null],[null,null,null]]";'
-                'el("palette").value = "white";</script></body></html>')
+    source = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")["source"]
+    # 🧮 the build tells the provider's page(): the manuscript's words, its palette, 数式の例 to open on, no theme picker of its own (#808)
+    assert json.loads(PAGES.simplex_cells_app(source)) == {
+        "title": "🧮 表作成工房", "cells": "🧮 セル（数値・= で始まる式を直接書ける）", "data": "🌈 データ入力と配色", "preview": "🌡️ ヒートマップ・統計",
+        "palette": "cividis", "first": "formulas", "alone": False}
+    assert ("myon-bioinformatics/DRAgoWing", ("scripts/build_heatmap_page.py", "{app}")) in PAGES.tool_builds()
+    fragment = ('<html><head></head><body><main class="ui-page"><header><select id="table-library"><option value="empty">🧮 空の表（2×3）</option>'
+                '<option value="formulas">🧮 数式の例</option></select></header>\n'
+                '<div class="ui-grid" data-simplex-workspace data-ui-design-workspace><table id="data-table"></table></div>'
+                '</main><script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
-    # 🌈 the figure opens in the app fence's palette, and 最初に戻す returns to it
-    assert '<option value="white">白（値で色分けしない）</option><option value="cividis" selected>' in actual
-    assert 'el("palette").value = "cividis";' in actual
-    assert 'id="palette" data-ui-draft="colours"' in actual   # 📝 the white an earlier visit kept as a draft does not come back
-    # 🎨 ⚙️'s このページの色 is the one colour picker; 🧮 the view opens on the provider's 数式の例, not on 欠測 alone (#808)
-    assert 'data-ui-theme-switch' not in actual and 'テーマ' not in actual
-    # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九 yet: its note waits unused)
+    # 🔰 the app fence's library: 数式の例 opens (the provider here has no 九九: its note waits unused)
     assert '<option value="formulas" selected title="数式がその場で計算され、ヒートマップに出る">' in actual
     assert '<option value="empty" title="空の2×3から自分の表を作る">' in actual
-    assert 'spellcheck="false">{\n  &quot;z&quot;: [[2, &quot;=A1*3&quot;, null]]}</textarea>' in actual
-    assert 'const DEFAULT_SOURCE = "{\\n  \\"z\\": [[2, \\"=A1*3\\", null]]}";' in actual
-    assert 'から表を作成しヒートマップをプレビュー' not in actual   # 💬 said once, above the app
-    assert actual.count('[[null,null,null],[null,null,null]]') == 1   # 📚 only the library's own 空の表 keeps it
-    assert '#paint-target{box-sizing:border-box;min-height:48px;' in actual   # 🎯 as tall as the 🎨 🧽 buttons (#810)
-    assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
-    assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
-    # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
-    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>'):actual.index('id="heatmap-form"')]
-    assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
-    assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
-    assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
-    assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
-    # 🗂️ the settings fold (closed) under their own heading; the form stays whole inside, and 📊 the tiles are two small columns
-    assert ('<section class="ui-panel" aria-labelledby="input-heading"><details id="heatmap-settings"><summary>'
-            '<h2 id="input-heading">🌈 データ入力と配色</h2></summary><form id="heatmap-form">') in actual
-    assert '</form></details></section>' in actual and '<details id="heatmap-settings" open' not in actual
-    assert '#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}' in actual
+    assert '<main id="simplex-design-panel" class="ui-page" data-ui-design-scope="simplex-cells"' in actual
+    assert actual.index('id="simplex-cells-design-choice"') < actual.index('data-simplex-workspace data-ui-design-workspace>')
     assert '<script type="module">const literal="上の入力欄";</script>' in actual
-    assert actual.count('data-ui-design-region="cells" data-ui-design-live') == 1
-    assert actual.count('data-ui-design-region="preview" data-ui-design-live') == 1
     assert actual.count('id="simplex-cells-design-choice"') == 1
     assert 'bindDesignPresets(root,spec,{chromeKey:key,view:spec.scope})' in actual
-    import pysaiyanweboo as ui
     assert psw_chrome.chrome_rows_of(actual)["settings"][0]["key"] == "simplex-cells-design"
-    for name, label, extra in (("add-row", "➕ 行", ""), ("add-col", "➕ 列", ""), ("paint-cell", "🎨 塗る", " disabled")):
-        expect = f'<button type="button" class="ui-button" id="{name}"{extra}{psw_theme.design_label_attrs(label)}>{label}</button>'
-        assert actual.count(expect) == 1
-    # A provider regression must not be disguised by the presentation adapter.
-    untyped = '<button class="ui-button" id="add-row">➕ 行</button>'
-    bad = PAGES.simplex_cells_document(fragment.replace('type="button" class="ui-button" id="add-row"', 'class="ui-button" id="add-row"'), source)
-    assert bad.count(untyped) == 1
-    assert re.search(r'<button(?![^>]*\btype=)[^>]*>', bad)
     with_own = fragment.replace('</main>', psw_chrome.chrome_rows_script({"save":[{"key":"csv","label":"既存CSV"}]}) + '</main>')
     declared = PAGES.simplex_cells_document(with_own, source)
     assert declared.count('id="ui-chrome-rows"') == 1
     assert psw_chrome.chrome_rows_of(declared)["save"] == [{"key":"csv","label":"既存CSV"}]
     assert psw_chrome.chrome_rows_of(declared)["settings"][0]["key"] == "simplex-cells-design"
-    assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
-    with pytest.raises(ValueError, match="layout changed"):
-        PAGES.simplex_cells_document("<main></main>", source)
-    with pytest.raises(ValueError, match="preview layout changed"):
-        PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
-    with pytest.raises(ValueError, match="settings layout changed"):
-        PAGES.simplex_cells_document(fragment.replace(' aria-labelledby="input-heading"', ''), source)
-    with pytest.raises(ValueError, match="header or library changed"):
-        PAGES.simplex_cells_document(fragment.replace('const DEFAULT_SOURCE', 'const SOURCE'), source)
+    for changed in ("<main></main>", fragment.replace("data-simplex-workspace", "")):
+        with pytest.raises(ValueError, match="layout changed"):
+            PAGES.simplex_cells_document(changed, source)
     if "simplex-cells" in MADE:
         panel = shell_panel("simplex-cells")
-        assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
+        # 🧮 | 🌡️ the table and the figure share one row; the settings fold (closed) under them, then the downloads
+        assert panel.index('id="data-table"') < panel.index('id="view"') < panel.index('id="heatmap-form"') < panel.index('id="downloads"')
+        assert '<details id="heatmap-settings"><summary><h2 id="input-heading">🌈 データ入力と配色</h2></summary>' in panel
+        assert '<option value="cividis" selected>' in panel and 'id="palette" data-ui-draft="colours"' in panel
+        assert 'テーマ <select' not in panel and '&quot;=A1*3&quot;' in panel   # 🎨 ⚙️ has the one colour picker; opened on 数式の例
+        assert '{"B1": 6.0, "C2": 17.0}' in panel                                      # 🐍 worked out at build time: no wait on opening
+        assert 'main:has(#export-axes:checked) #legend{display:none!important}' in panel   # 🏷️ one legend, not two
         assert 'scope: "dragowing-heatmap/2"' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
         body = panel[:panel.index('id="simplex-cells-manual"')] if 'id="simplex-cells-manual"' in panel else panel
