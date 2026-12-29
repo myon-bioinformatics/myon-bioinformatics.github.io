@@ -195,13 +195,13 @@ project_labels[20]{name,label}:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
 tools[23]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
-  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
-  pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
+  better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
+  pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
@@ -210,7 +210,7 @@ tools[23]{id,in,title,text,text_en,from}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.,PySaiyanWeBoo OnTautoLogy
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧭 エラーの手がかり・🔌 MCP を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, error hints and MCP with Python and LLMs.",markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末内で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally.",markdown DRAgoWing MAKIMONO PySaiyanWeBoo
-  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo
+  simulation,"",🪄 推定・推移工房,物理・化学・生命から資格試験の計算まで35題材。条件を動かすと、図と計算（式・途中の値・結果）が一緒に変わる。,"35 topics from physics to exam arithmetic: move a condition and the figure and its worked calculation change together.",FluidFullSpeedSimulation DRAgoWing MAKIMONO PySaiyanWeBoo SciSeqInfSuites Aoi
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.",SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,"",⚛️ 分子ビューア,分子のファイルか PDB ID を開いて立体を回し、📏 原子の距離を図に。ファイルは端末内だけ。,"Open a molecule file or PDB ID, rotate it, and chart atomic distances. Files stay on your device.",MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,"",🔺 アルゴリズム可視化工房,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave.",PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing ONTO Aoi
@@ -246,6 +246,23 @@ names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
+made_of[16]{name,role}:
+  PySaiyanWeBoo,画面の部品と操作
+  markdown,本文・表・見出し
+  ascii_artist,文字で組む図
+  DRAgoWing,グラフ・関係図
+  Ironmate,Word・PowerPoint・Excel・XML の読み書き
+  MAKIMONO,公開ライブラリ（コードの色付け・TeX の数式・立体・声など）の取り込み
+  SciSeqInfSuites,科学の計算（配列・分子・波形・式）
+  FluidFullSpeedSimulation,時間とともに変わる動きの計算
+  Aoi,計算と検証の記録
+  ONTO,つながりの確認とグラフの手順
+  OnTautoLogy,言葉の定義とつながり
+  cli_args,コマンドの打ち間違いの補助
+  xprobe,状態の確認
+  TalkCompress,会話の短縮
+  Err-o-RoadRunner,エラーの手がかり
+  myon-bioinformatics,自己紹介と一覧の元
 words[6]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   先に温める,Warm up ahead,Préchauffer à l'avance,Calentar por adelantado,Aquecer com antecedência,التسخين مسبقًا,提前预热,Прогреть заранее,Panaskan lebih dulu,Vorab aufwärmen,Pasha joto mapema
   SI 基本単位での値,Value in SI base units,Valeur en unités de base SI,Valor en unidades básicas del SI,Valor em unidades de base do SI,القيمة بوحدات النظام الدولي الأساسية,以 SI 基本单位表示的值,Значение в основных единицах СИ,Nilai dalam satuan dasar SI,Wert in SI-Basiseinheiten,Thamani katika vipimo vya msingi vya SI
@@ -340,7 +357,7 @@ Markdown＋TOON で文章・表・図を書き、Word や HTML などに保存�
 ```toon
 app: better-than-word
 layout:
-  page[6]: library,workspace,inspector,conversion,equation,providers
+  page[5]: library,workspace,inspector,conversion,equation
   workspace[2]: editor,preview
 library[11]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
@@ -454,8 +471,8 @@ blocks[1]:
       🧮,数式とコード,"#表で比べカードで補足する"
       🔎,部品を探す,"#-書ける部品の一覧総動員"
       🔤,記法,"#-markdown-の記法"
-      ✏️,文字の図,"#️-文字で組む図ascii_artist"
-      📈,グラフ,"#-グラフdragowing"
+      ✏️,文字の図,"#️-文字で組む図"
+      📈,グラフ,"#-グラフ"
       🧱,部品,"#-そのほかの部品"
       📖,項目,"#-項目の一覧部品ごと全部"
       🧰,道具,"#-道具のページを足す作り直す"
@@ -491,7 +508,7 @@ math:
 キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。`ln(2)/T` は ln(2) を T で割ります。単位も `" "` で囲みます。打ち消す単位は `~~ ~~` で取り消し線にします。これまでの `math:` の木も、そのまま表示されます。
 
 
-学習用の数式には `checked-equation` を使うと、記号の定義・成立条件・参照先を明示し、Aoiの単位付き算出で例の左右を厳密に照合してから表示できます。例の値は初期状態で閉じたカードに入ります。色・太字・下線の記号は式と記号表で対応します。記号ありの式には異なる2件以上の前提付き検算が必要です。有限個の検算は一般的な証明ではありません。通常の `math:` や TeX は表記のための入口で、等式が正しいことを証明しません。
+学習用の数式には `checked-equation` を使うと、記号の定義・成立条件・参照先を明示し、単位付きの計算で例の左右を厳密に照合してから表示できます。例の値は初期状態で閉じたカードに入ります。色・太字・下線の記号は式と記号表で対応します。記号ありの式には異なる2件以上の前提付き検算が必要です。有限個の検算は一般的な証明ではありません。通常の `math:` や TeX は表記のための入口で、等式が正しいことを証明しません。
 
 ````markdown
 ```toon
@@ -636,7 +653,7 @@ diagram:
 
 先頭に `math`・`diagram`・`multi-series` など表示の名前を一つ書き、その下に内容を直接置きます。`renderer`・`value`・`schema`・`kind`・`data`・`args` を重ねて指定する必要はありません。複数の図を並べる `panel` も、各図の名前と内容だけで書けます。
 
-📂 既存の入力メニューから `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどはIronmateの既存XML識別を使い、ルートによる形式候補と原文を表示します。候補はXSD・意味・実行の検証結果ではありません。MathMLは既存の安全な表示経路へ、それ以外のXMLはエスケープしたコードへ渡します。Mermaid等の別レンダラーをこの入口に追加したわけではありません。
+📂 既存の入力メニューから `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどは、ルートの要素による形式候補と原文を表示します。候補はXSD・意味・実行の検証結果ではありません。MathMLは既存の安全な表示経路へ、それ以外のXMLはエスケープしたコードへ渡します。Mermaid等の別レンダラーをこの入口に追加したわけではありません。
 
 ### TOON の書き方（早見）
 
@@ -986,7 +1003,7 @@ graph:
 
 図の下の読み値を横に動かすと、縦線と各系列の点が対応する標本に移ります。各図の表示領域の幅に応じて数値が折り返されます。端末では同じ原稿を表として読みます。
 
-以下は [SSISの解析モデル](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/4dbcde58de8676aa4a04100fbc0f239d34560261/ssislib/exam_science_catalog.py) と [FFSSのスイープ式](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/c42109ed170d1556c2f627b337cdafa6c4f9cf59/fluidlib/generalized_exam_suite.py) に基づき別途計算して有効数字9桁程度に丸めた **表示用の理論標本** です。CIの実測出力ではありません。モデルの横断検証は [SSIS #242](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/242) と [#244](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/244) が担当します。
+以下は [解析モデル](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/4dbcde58de8676aa4a04100fbc0f239d34560261/ssislib/exam_science_catalog.py) と [条件を順に変える式](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/c42109ed170d1556c2f627b337cdafa6c4f9cf59/fluidlib/generalized_exam_suite.py) に基づき別途計算して有効数字9桁程度に丸めた **表示用の理論標本** です。CIの実測出力ではありません。モデルの確かめは [記録1](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/242) と [記録2](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/244) にあります。
 
 #### Fabry–Pérot干渉計
 
@@ -1050,7 +1067,7 @@ multi-series:
 
 #### 気柱共振
 
-既存FFSSの包絡モデルで有効長により位置を規格化します。端点・節の理論上のゼロはゼロとして記録します。音圧と粒子変位の同一視はしません。
+包絡モデルで有効長により位置を規格化します。端点・節の理論上のゼロはゼロとして記録します。音圧と粒子変位の同一視はしません。
 
 ```toon
 multi-series:
@@ -1284,9 +1301,9 @@ diagram:
   connections: lines
   appearance: tinted
   nodes[3]{id,label,tone,note}:
-    onto,ONTO — 12分類,neutral,汎用グラフアルゴリズム
-    tol,TopOntoLogy — 8分類,success,位相・構造・持続性
-    too,TaxOntOy — 10分類,info,分類・所属・概念体系
+    onto,つながり — 12分類,neutral,汎用グラフアルゴリズム
+    tol,かたち — 8分類,success,位相・構造・持続性
+    too,分類 — 10分類,info,分類・所属・概念体系
   rows[2]:
     - [1]: onto
     - [2]: tol,too
@@ -1317,7 +1334,7 @@ terminal:
         - 受付 → 窓口  0.6人/分
 ```
 
-行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。同じ原稿は端末でも読めます。ascii_artist の `figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
+行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。同じ原稿は端末でも読めます。端末のコマンド `ascii_artist figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
 
 ### 中心から枝分かれする地図
 
@@ -1336,13 +1353,13 @@ tree:
     - label: 描く
       tone: accent
       children[3]{icon,label,note}:
-        🔤,ascii_artist,文字の図
-        📈,DRAgoWing,グラフ
-        🌊,FFSS,回路の計算
+        🔤,文字の図,罫線と記号
+        📈,グラフ,折れ線・棒
+        🌊,流れの計算,時間の変化
     - label: 組む
       tone: success
       children[2]{icon,label,note}:
-        🧩,PySaiyanWeBoo,ページ
+        🧩,ページ,画面の部品
         💾,HTML,保存
 ```
 
@@ -1467,7 +1484,7 @@ mo: )
 
 ### 🌳 タグを1行ずつ書く（MathML・SVG などの XML）
 
-`mathml` フェンスは、生のタグのほかに、タグを1行に1つずつ字下げで書く形も読めます。いちばん外の `math` は省けます。この書き方は Ironmate の XML 処理にあるので、SVG やほかの XML も同じ形で書けます。
+`mathml` フェンスは、生のタグのほかに、タグを1行に1つずつ字下げで書く形も読めます。いちばん外の `math` は省けます。SVG やほかの XML も同じ形で書けます。
 
 | 原稿の行 | 意味 |
 | --- | --- |
@@ -1543,22 +1560,22 @@ blocks[1]:
           grid-height,⛰️,高さの立体,量と割合,"#grid-height行列の値を高さにした立体のグラフ"
           sankey,🌊,流れの分かれ方,流れ|量と割合,"#sankey流れの分かれ方サンキー図"
           waterfall,🪜,合計までの段,変化|量と割合,"#waterfall合計から次の合計までの段ウォーターフォール"
-          contact-distance,🧬,原子の距離の分布,量と割合,"#contact-distance原子どうしの距離の分布ssis-の記録"
-          range-screen,🔎,範囲のふるい分け,式と検証,"#range-screen範囲のふるい分けの記録pythdragoras-の記録"
-          rank-trajectory,🏁,順位の軌跡,変化,"#rank-trajectory得点順位--失点順位の軌跡aoi-の記録"
-          team-heatmap,⚾,球団 × 年,比べる,"#team-heatmap球団--年の色分けaoi-の記録"
-          region-grid,🔳,条件の重なり,つながり,"#region-grid条件の重なりを格子に置くpythdragoras-の記録"
-          region-breakdown,🧾,重なりの内訳,量と割合,"#region-breakdown重なりの内訳を積み上げ棒にするpythdragoras-の記録"
+          contact-distance,🧬,原子の距離の分布,量と割合,"#contact-distance原子どうしの距離の分布"
+          range-screen,🔎,範囲のふるい分け,式と検証,"#range-screen範囲のふるい分けの記録"
+          rank-trajectory,🏁,順位の軌跡,変化,"#rank-trajectory得点順位--失点順位の軌跡"
+          team-heatmap,⚾,球団 × 年,比べる,"#team-heatmap球団--年の色分け"
+          region-grid,🔳,条件の重なり,つながり,"#region-grid条件の重なりを格子に置く"
+          region-breakdown,🧾,重なりの内訳,量と割合,"#region-breakdown重なりの内訳を積み上げ棒にする"
           xyz,🧊,XYZ 座標,文章と絵,"#xyz表の行の-xyz-座標立体"
-          structure,⚛️,分子の構造,文章と絵,"#structure分子の構造ssis-の構造グラフ立体"
+          structure,⚛️,分子の構造,文章と絵,"#structure分子の構造立体"
           caption,💭,画像のテロップ,文章と絵,"#caption画像や枠に重ねるテロップ"
           document-block,📄,文章のかたまり,文章と絵,"#document-block名前を付けた文章のかたまり色書体大きさ"
           hypothesis,🧪,検証計画,式と検証,"#hypothesis仮説変数軸をまとめた検証計画"
           math,➗,式を木で書く,式と検証,"#math式を木で書く"
           preview,👀,画面を切り替える,画面と会話,"#preview複数の画面を切り替えて見せるプレビュー"
           frame,🖼️,枠・影・背景,文章と絵,"#frame枠線影背景で中身を強調する画像の枠も"
-          blocks,🧱,押せるページ部品,画面と会話,"#blockspswb-のページ部品見出し表数値タイルなど"
-          onto,🧠,型つきの関係,つながり,"#onto型つきの知識グラフonto-が確かめてカードの図にする"
+          blocks,🧱,押せるページ部品,画面と会話,"#blocksページの部品見出し表数値タイルなど"
+          onto,🧠,型つきの関係,つながり,"#onto型つきの知識グラフつながりを確かめてカードの図にする"
           scene,🎨,重ねて1枚の絵,文章と絵,"#sceneレイヤーを重ねて1枚の絵を描く"
           slides,📽️,スライド,文章と絵,"#slides画像スライド工房のレイヤーでスライドを描く同じ寸法で120枚"
 ```
@@ -1575,15 +1592,15 @@ blocks[1]:
 TOON
 : 表のように書ける YAML 風の記法
 
-PSWB
-: 共通の Web UI 部品
+GIF
+: 動く絵を1つにまとめた画像の形式
 ````
 
 TOON
 : 表のように書ける YAML 風の記法
 
-PSWB
-: 共通の Web UI 部品
+GIF
+: 動く絵を1つにまとめた画像の形式
 
 #### 表の列揃え
 
@@ -1670,16 +1687,16 @@ Table: 今月の数字
 `*[語]: 正式名` の行を置くと、本文のその語に正式名が付きます（この行自体は出ません）。
 
 ````markdown
-PSWB の部品と FFSS の計算で描きます。
+HTML の見出しと CSS の色で組みます。
 
-*[PSWB]: PySaiyanWeBoo
-*[FFSS]: FluidFullSpeedSimulation
+*[HTML]: HyperText Markup Language
+*[CSS]: Cascading Style Sheets
 ````
 
-PSWB の部品と FFSS の計算で描きます。
+HTML の見出しと CSS の色で組みます。
 
-*[PSWB]: PySaiyanWeBoo
-*[FFSS]: FluidFullSpeedSimulation
+*[HTML]: HyperText Markup Language
+*[CSS]: Cascading Style Sheets
 
 #### 画像に説明
 
@@ -1759,11 +1776,11 @@ readings[2]{text,reading}:
 
 - **1か所だけ違う読み:** 文中に `{東雲|とううん}` と書くと、そこだけ変わります。
 - **印刷とPDF:** 画面と同じふりがなが付きます。ターミナルでは `東雲(しののめ)` になります。
-- **🔊 読み上げ:** 上のバーの 🔊 を押すと、いま見えている所からこの読みで読みます（声は押したときに初めて読み込みます）。同じ原稿を巻物（MAKIMONO）の `save_japanese_speech` に渡すと、声のファイルになります。kome-tts は日本語だけなので発音記号を近いカタカナで読み、mame-tts は英語の音で読みます。
+- **🔊 読み上げ:** 上のバーの 🔊 を押すと、いま見えている所からこの読みで読みます（声は押したときに初めて読み込みます）。同じ原稿を端末の `save_japanese_speech` に渡すと、声のファイルになります。kome-tts は日本語だけなので発音記号を近いカタカナで読み、mame-tts は英語の音で読みます。
 
 #### 文中の数式
 
-文の中や表のセルでは `$` で挟むと数式になります（Ironmate の MathML）。下付きは `_`、上付きは `^`、分数は `/`。`\frac{1}{2}` や `\theta` のような書き慣れた形も読みます。読めない式と `$5` のような値段はそのまま残ります。
+文の中や表のセルでは `$` で挟むと数式（MathML）になります。下付きは `_`、上付きは `^`、分数は `/`。`\frac{1}{2}` や `\theta` のような書き慣れた形も読みます。読めない式と `$5` のような値段はそのまま残ります。
 
 ````markdown
 分離初速は $v_sep = gT/2$、密度は $kg/m^3$、飛距離の比は $x_T / x_B$。
@@ -1885,7 +1902,7 @@ readings[2]{text,reading}:
 
 `$$ … $$` は数式になりません。数式は、キーのない `toon` フェンスに1行で書くか、`math:` の TOON で書きます。手元の MathML は `mathml` フェンス、TeX は `latex` フェンスでも置けます。
 
-### ✏️ 文字で組む図（ascii_artist）
+### ✏️ 文字で組む図
 
 #### `algorithm`：疑似コード（字下げ・注目行つき）
 
@@ -4831,7 +4848,7 @@ frames:
             selected: 2
 ```
 ---
-`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、FluidFullSpeedSimulation の歩行モデル（`foot_gait`）が返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon` など。全部の名前は末尾の表。`faces` と一緒に書きます。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
+`image` には、座標から描いた線画も入れられます。`lines` は折れ線（1本は x,y の並び）、`dots` は円（x,y,半径）で、単位は自由、y は上向きです。枠に合わせて拡大縮小されるので、シミュレーションが返す関節の座標をそのまま貼れます。下の3体は、歩行を計算したモデルが返した歩行・行進・全力走の姿勢（位相 0.3）です。ターミナルでは同じ絵が点字で出ます。`faces` は頭の位置（x,y,半径）で、そこにサイトの丸顔（🫧 と同じ絵）が描かれます。丸い目が眼鏡のように見えます。`face_colors` で顔の部品（`head`・`cheeks`・`eyes`・`mouth`）の色を `#RRGGBB` で変えられます。`face_wear` は顔が身につけるもの（`glasses`・`sunglasses`・`brows`・`mustache`・`beard`・`hat`・`cap`・`crown`・`ribbon` など。全部の名前は末尾の表。`faces` と一緒に書きます。`hat-left` のような置き方も `face` と同じ。`look-happy` のように書くと表情も、`style-solid` で立体にも、`shape-heart` のように輪郭も変えられます）で、身につけたものにも `face_colors` で色を付けられます。ターミナルでは頭は 😃（眼鏡なら 🤓、サングラスなら 😎、帽子なら 🤠）になります。
 
 ```toon
 ui-mock:
@@ -5496,7 +5513,7 @@ scene:
 
 実際の画面や利用者の会話ではなく、吹き出し・添付候補・処理状態・返信関係の構造を試す架空のモックです。図内のアイコンはボタンではなく、添付・送信・再生・返信を実行しません。背景色は現在の表示テーマに従います。
 
-会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表します。提供元 ascii_artist の `statusbar`・`appbar`・`bubble.reaction`・`input.leading`／`trailing` を組み合わせ、時計とアバター、リアクション、入力時の操作を同じ枠に収めます。
+会話と添付中の画面を、同じ `phone` の枠で比較します。添付候補は図形のプレースホルダーで表します。`statusbar`・`appbar`・`bubble.reaction`・`input.leading`／`trailing` を組み合わせ、時計とアバター、リアクション、入力時の操作を同じ枠に収めます。
 
 ```toon
 frames:
@@ -6316,7 +6333,7 @@ diagram-diff:
 :::
 ::::
 
-### 📈 グラフ（DRAgoWing）
+### 📈 グラフ
 
 どのグラフにも書ける項目は `ink`（文字と目盛の色、`#RRGGBB`）だけです。`annotations` は図に重ねる注記で、`x`・`y` は図の中の位置（0〜1）です。`bar`・`stacked-bar`・`pie`・`series`・`multi-series`・`matrix` と、平面の `graph` に書けます。`axes` は軸の決まり（`x` と `y` の両方に `label` と `type`、省ける `unit`、数の軸なら `min`・`max`・`step`、逆向きは `reverse: true`）で、`series`・`multi-series`・`matrix` に `x_title`・`y_title` の代わりに書きます（`gif-chain` は `type: continuous` だけ）。
 
@@ -8289,13 +8306,13 @@ waterfall:
 :::
 ::::
 
-#### 📋 ほかのリポジトリが作った記録を描く（8つ）
+#### 📋 ほかの道具が作った記録を描く（8つ）
 
-ここからの8つは、SSIS・PythDRagoras・Aoi が出した記録をそのまま渡して描く部品です。値は作り直さず、判定もやり直しません。ふだんは道具が出した記録を貼りますが、形が合えば手で書いても描けます。
+ここからの8つは、計算や集計の道具が出した記録をそのまま渡して描く部品です。値は作り直さず、判定もやり直しません。ふだんは道具が出した記録を貼りますが、形が合えば手で書いても描けます。
 
-#### `contact-distance`：原子どうしの距離の分布（SSIS の記録）
+#### `contact-distance`：原子どうしの距離の分布
 
-`geometry` に SSIS の `structure-geometry/1`（または `structure-graph/1`）を渡します。`distance_histogram` の `counts` の合計が `contact_count` と合わないと描きません。
+`geometry` に、分子の座標から測った記録 `structure-geometry/1`（または `structure-graph/1`）を渡します。`distance_histogram` の `counts` の合計が `contact_count` と合わないと描きません。
 
 ::::details 見本と書き方（3）
 :::samples 見本（3）
@@ -8335,9 +8352,9 @@ contact-distance:
 :::
 ::::
 
-#### `range-screen`：範囲のふるい分けの記録（PythDRagoras の記録）
+#### `range-screen`：範囲のふるい分けの記録
 
-`report` に PythDRagoras の範囲スクリーニングの結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。
+`report` に、値の範囲をふるい分けた結果を渡します。`active` が効いている決まり（`hard` は越えられない、`typical` は目安）、`candidates` が調べた値とその結果です。片側だけの範囲は、ある側の端だけを描きます。
 
 ::::details 見本と書き方（4）
 :::samples 見本（4）
@@ -8441,7 +8458,7 @@ range-screen:
 :::
 ::::
 
-#### `rank-trajectory`：得点順位 × 失点順位の軌跡（Aoi の記録）
+#### `rank-trajectory`：得点順位 × 失点順位の軌跡
 
 `rows` はシーズンの記録です。同じ `league`・`team` の点を `season` の順につなぎ、色は `upper_half`（A クラスか）で分けます。
 
@@ -8483,7 +8500,7 @@ rank-trajectory:
 :::
 ::::
 
-#### `team-heatmap`：球団 × 年の色分け（Aoi の記録）
+#### `team-heatmap`：球団 × 年の色分け
 
 `column` に色にする列の名前を書きます（既定は `wins_vs_pythag`）。`team_order` で上から並べる球団の順を決められます。
 
@@ -8529,7 +8546,7 @@ team-heatmap:
 :::
 ::::
 
-#### `region-grid`：条件の重なりを格子に置く（PythDRagoras の記録）
+#### `region-grid`：条件の重なりを格子に置く
 
 `overlap` の `conditions` が条件、`regions` が「どの条件に入るか（`bits`）」ごとの件数です。条件は2〜8個で、隣のマスは条件が1つだけ違う並びになります。
 
@@ -8581,7 +8598,7 @@ region-grid:
 :::
 ::::
 
-#### `region-breakdown`：重なりの内訳を積み上げ棒にする（PythDRagoras の記録）
+#### `region-breakdown`：重なりの内訳を積み上げ棒にする
 
 同じ `overlap` の `units`（1件ずつの記録）を、`by` の列（`team`・`team_name`・`league`・`season`・`upper_half`）で色分けします。値が7つを超えると残りは「その他」にまとめ、`keep` に書いた値は必ず別の色で残します。
 
@@ -8780,9 +8797,9 @@ xyz:
 :::
 ::::
 
-#### `structure`：分子の構造（SSIS の構造グラフ、立体）
+#### `structure`：分子の構造（立体）
 
-`graph` に SSIS の `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。`backbone_paths` は主鎖の線で、1本は `chain`・`kind`（`protein`・`dna`・`rna`）・`atom_ids`（タンパク質は `CA`、核酸は `C4'` の原子を順に）です。これも立体なので原稿だけです。
+`graph` に、分子の構造の記録 `structure-graph/1`（単位は Å）を渡します。原子は測った座標のまま置き、線は渡された接触（`nearAtom`）と `backbone_paths` だけで、結合は推し量りません。`group_by` は色分け（`element`・`chain`）です。`backbone_paths` は主鎖の線で、1本は `chain`・`kind`（`protein`・`dna`・`rna`）・`atom_ids`（タンパク質は `CA`、核酸は `C4'` の原子を順に）です。これも立体なので原稿だけです。
 
 ::::details 見本と書き方（4）
 :::samples 見本（4）
@@ -9718,7 +9735,7 @@ frame:
 :::
 ::::
 
-#### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
+#### `blocks`：ページの部品（見出し・表・数値タイルなど）
 
 見出し・表・数値タイル・手順など、ページの部品を上から並べます。`type` が部品の種類で、ブラウザでは本物の部品として動き、ターミナルには文字で出ます。`accordion`・`card`・`section`・`gallery`・`tabs` などの中には、さらに `blocks` を置けます。画面の案を絵にするだけなら `ui-mock` です。下は横に送って見る見本で、カードの題が `type` の名前です。
 
@@ -10091,7 +10108,7 @@ blocks[1]:
 | 🤴 | — | 王さま・優勝・一番 |
 :::
 
-ここまでが丸顔で描ける顔です。次の顔は、いまは絵文字のまま出ます。顔と言葉の対応は TaxOntOy の語彙表（`taxolib/emoji-moods.toon`）にあり、言葉は「感情」と「場面」に分けてあります。
+ここまでが丸顔で描ける顔です。次の顔は、いまは絵文字のまま出ます。顔に付く言葉は「感情」と「場面」に分けてあります。
 
 :::details 絵文字のまま出る顔と言葉
 | 顔 | 感情 | 場面 |
@@ -10216,13 +10233,13 @@ blocks[1]:
           - type: nav
             label: 部品の一覧の中
             items[4]{icon,label,href,here}:
-              ✏️,文字の図,"#️-文字で組む図ascii_artist",
-              📈,グラフ,"#-グラフdragowing",
+              ✏️,文字の図,"#️-文字で組む図",
+              📈,グラフ,"#-グラフ",
               🧱,部品,"",true
               📖,項目,"#-項目の一覧部品ごと全部",
           - type: pager
             prev: 📈 グラフ
-            prev_href: "#-グラフdragowing"
+            prev_href: "#-グラフ"
             next: 📖 項目の一覧
             next_href: "#-項目の一覧部品ごと全部"
             up: 🧰 書ける部品の一覧
@@ -10496,9 +10513,9 @@ blocks[1]:
 `section` は `card` と同じ書き方で、大きな見出し（h2）の付いた区画になります。ページの見出しと並んでしまうので、ここでは描きません。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
 :::
 
-#### `onto`：型つきの知識グラフ（ONTO が確かめて、カードの図にする）
+#### `onto`：型つきの知識グラフ（つながりを確かめて、カードの図にする）
 
-ノードと関係を表で書きます。ONTO が id の重なりと行き先のない関係を確かめ、通ったものを ascii_artist のカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
+ノードと関係を表で書きます。id の重なりと行き先のない関係がないかを確かめ、通ったものをカードの図にします。カードは名前（`name`）と型（`type`）、線のラベルは関係（`relation`）で、書いた順のまま、何も推し量りません。
 
 ::::details 見本と書き方（9）
 :::samples 見本（9）
@@ -11161,9 +11178,9 @@ slides[1]:
 
 どの部品にも共通の決まりは3つです。`title` は図の題、`caption` は図の下の説明です。`tone` は色の調子で、`neutral`・`accent`・`info`・`success`・`warning`・`danger` から選びます（`axis` は `accent` なし）。`icon`・`mark`・`glyph` は絵文字1〜2つです。
 
-#### ✏️ ascii_artist の図
+#### ✏️ 文字の図
 
-:::details 📋 ascii_artist の図の項目
+:::details 📋 文字の図の項目
 | 部品 | 必ず書く | 省ける |
 | --- | --- | --- |
 | `flow` | `title`・`sources`・`steps`（どちらも1〜8） | `sources_label`（既定 `入力`）、`connector`（`down`・`both`、既定 `down`）、`align`（`center`・`start`、既定 `center`） |
@@ -11293,7 +11310,7 @@ panel:
         lit: 1
 ```
 
-[子の構造（PSWB）](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/4b869ce4ac646c2e0e5a77cf8bfce07f89602751/pswlib/render_market.py#L357-L377)・[グリッドの条件（ascii_artist）](https://github.com/myon-bioinformatics/ascii_artist/blob/2d3b457a0a101c61462a32e8ef00a72784120944/ascii_artist.py#L3488-L3554)
+[子の構造](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/4b869ce4ac646c2e0e5a77cf8bfce07f89602751/pswlib/render_market.py#L357-L377)・[グリッドの条件](https://github.com/myon-bioinformatics/ascii_artist/blob/2d3b457a0a101c61462a32e8ef00a72784120944/ascii_artist.py#L3488-L3554)
 
 `text-art` は、`art` ごとに書く項目が決まっています。数字は 0〜80（文字か行の数）です。
 
@@ -11310,11 +11327,11 @@ panel:
 | `branch` | `root`・`branches` | `target`、`charset`（`unicode`・`ascii`、既定 `unicode`。線は文字の幅でそろう） |
 :::
 
-#### 📈 DRAgoWing のグラフ
+#### 📈 グラフの部品
 
 `ink`（`#RRGGBB`）はどの部品にも書けて、図の文字と目盛の線がその色になります（暗いテーマでは、同じ画像に入れた明るい文字の1枚がかわりに見えます）。`annotations` はグラフに重ねる注記（64 個まで。1件は 0〜1 の `x`・`y` と 256 字までの `text`）、`axes` は軸の設定（`x` と `y` の両方を書く。1件は `label`・`type`（`category`・`discrete`・`continuous`）、省ける `unit`・`reverse`、数の軸だけ `min`・`max`（2つ一緒に）・`step`。`x_title`・`y_title` とは一緒に書けない）で、どちらも表の行にある部品だけに書けます。`value_format`・`tick_format` は数字の書式で、3桁区切りの `,`、小数の桁数 `.0`〜`.12`、末尾の `f`・`F`・`e`・`E`・`g`・`G`・`d`・`%` の組み合わせ（`",.2f"` など）です。線の種類（`dash`・`edge_dashes`）は `solid`・`dash`・`dot`・`dashdot`・`longdash` です。GIF の色（`gif-series` の系列の `color` と `gif-chain` の `color`）は `#RGB`・`#RRGGBB` か、名前の `cyan`・`amber`（`yellow`）・`emerald`（`green`）・`red`・`violet`（`purple`）で、ほかの色は `#RRGGBB` です。`grid-height`・`xyz`・`structure` と、`dims: 3` の `graph`・`spatial` は立体なので `toon` のフェンスでは描けません（Plotly を載せたページだけ。手引きには原稿だけ載せています）。
 
-:::details 📋 DRAgoWing のグラフの項目
+:::details 📋 グラフの項目
 | 部品 | 必ず書く | 省ける（かっこは既定） |
 | --- | --- | --- |
 | `bar` | `labels`（同じ名前は1回だけ）・`values` | `title`、`name`、`x_title`、`y_title`、`value_prefix`、`value_suffix`、`value_format`、`orientation`（`v`、ほかに `h`）、`annotations` |
@@ -11333,8 +11350,8 @@ panel:
 | `sankey` | `flows`（1〜256、1件は `source`・`target`・`value`） | `title`、`colors`（箱の名前ごとの色）、`value_format`（`.1f`） |
 | `waterfall` | `labels`・`values`（1〜64。同じ名前は1回だけ） | `title`、`measures`（段ごとに `relative`・`absolute`・`total`）、`y_title`、`value_format` |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
-| `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
-| `contact-distance` | `geometry`（SSIS の `structure-geometry/1`） | |
+| `structure` | `graph`（`structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
+| `contact-distance` | `geometry`（`structure-geometry/1`） | |
 | `region-grid` | `overlap`（`conditions` 2〜8 個と、全部の組み合わせの `regions`。読むのは `conditions` の `label` と、`regions` の `bits`・`count`・`name` で、記録のほかの項目は使わない） | |
 | `region-breakdown` | `overlap`（`units` と `regions`。読むのは `units` の色分けに使う列と、`regions` の `bits`・`count`・`unit_index` で、記録のほかの項目は使わない） | `by`（`team`、ほかに `team_name`・`league`・`season`・`upper_half`）、`keep`（7つまで。文字として比べる） |
 | `rank-trajectory` | `rows`（`league`・`team`・`team_name`・`season`・`rank_rf`・`rank_ra`・`upper_half`） | |
@@ -11570,7 +11587,7 @@ gather:
 
 - 原稿の1行目は `# ` とページの名前。道具のページはカードの名前と同じにします。
 - 道具のカードの説明は70字まで。
-- 図は動かさず、1枚で変化が分かる形にします（動く GIF は DRAgoWing の書き出しで別に作ります）。
+- 図は動かさず、1枚で変化が分かる形にします（動く GIF は別に書き出します）。
 - GIF 工房の残像オプションはコマを増やさず、移動が大きいコマで先端を強調します。確かめるときは GIF 工房で画像を読み込み、残像をオンにして保存します。GIF の容量は絵柄で変わり、この手引きでは自動再生しません。
 - 公開している JSON（`profile.json`・`projects.json`）は `docs/site.md` のトップから作るので、JSON は直接直しません。
 
@@ -12047,7 +12064,8 @@ words:
   answer: 答え
   examples: 見本
   units: 🔎 使われている単位
-  units_note: 数字は、3 つのプログラムの中で名前（length_m など）に使われている数です。単位を押すと式の欄に入ります。
+  units_in: 科学の計算 / 流れの計算 / 計算の記録
+  units_note: 数字は、3 種類のプログラムの中で名前（length_m など）に使われている数です。単位を押すと式の欄に入ります。
   unit: 単位
   dimension: 🧭 SI 基本単位
   unknown: （表にない）
@@ -12463,7 +12481,7 @@ hints[5]{target,title,text}:
 
 ## 📝 原稿の例
 
-工房の上の「📚 ライブラリから選択」で開く 📝 原稿です（この節は工房の下には出しません）。`### ` の行がプルダウンの名前で、最初のものを開いた状態で始まります。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+工房の上の「📚 ライブラリから選択」で開く 📝 原稿です（この節は工房の下には出しません）。`### ` の行がプルダウンの名前で、最初のものを開いた状態で始まります。図は [書き方の手引き](#better-than-word?edit=handbook) のグラフと図がそのまま使えます。動く図は、動くまま GIF のコマになります。
 
 ### 🎬 3場面の紹介
 
@@ -14181,7 +14199,7 @@ estimate:
 ```
 ````
 
-時間とともに変わる題材は、用意されたシミュレーター（FFSS）を `model` で呼びます。`args` の `=` で始まる値は、`params` や先に書いた `values` を使う式です。
+時間とともに変わる題材は、用意されたシミュレーターを `model` で呼びます。`args` の `=` で始まる値は、`params` や先に書いた `values` を使う式です。
 
 ````markdown
 ```toon
@@ -15570,19 +15588,19 @@ commands:
   table:
     icon: 📊
     args: CSV
-    does: CSV を Markdown の表と罫線の表に（markdown.py・ascii_artist）
+    does: CSV を Markdown の表と罫線の表に
     book: 📝 Markdown
     examples[1]: "/table 道具,行数;markdown,7284;cli_args,1288"
   ascii:
     icon: 🎨
     args: TEXT
-    does: 大きな文字（ascii_artist の banner）
+    does: 大きな文字
     book: 🎨 ASCII art
     examples[1]: /ascii HELLO
   box:
     icon: 📦
     args: TEXT
-    does: 文字を枠で囲む（ascii_artist）
+    does: 文字を枠で囲む
     book: 🎨 ASCII art
     examples[1]: /box cross-repo chat
   flow:
@@ -15594,13 +15612,13 @@ commands:
   compress:
     icon: 🗂
     args: TEXT
-    does: 会話を短く（TalkCompress の略語・合意台帳）と、LLM 出力の整理（markdown.py）
+    does: 会話を短く（略語と、合意した言い換えの台帳）と、LLM 出力の整理
     book: 🗂 圧縮 · 🔌 MCP
     examples[1]: "/compress As soon as possible, please send me the report. Thank you very much!"
   mcp:
     icon: 🔌
     args: "[言葉 | TOOL 値 | TOOL {JSON} | log]"
-    does: 端末内の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）
+    does: 端末内の MCP サーバーと話す（tools/list・tools/call。Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）
     book: 🗂 圧縮 · 🔌 MCP
     examples[9]: /mcp,/mcp ditto のポケモン,"/mcp https://youtu.be/dQw4w9WgXcQ の題名",/mcp Q6607 って何,/mcp wikidata ギター,/mcp fetch_wikipedia_article 東京タワー,"/mcp fetch_pokemon {\"name\": \"ditto\"}","/mcp fetch_wikipedia_artcle {}",/mcp log
   find:
@@ -15618,7 +15636,7 @@ commands:
   onto:
     icon: 🧬
     args: "[WORD | 要素 + 要素]"
-    does: "オントロジー（OnTautoLogy）: 〇〇を〇〇たらしめる要素と、似たものとの違い。要素を + でつなぐと逆引き"
+    does: "オントロジー: 〇〇を〇〇たらしめる要素と、似たものとの違い。要素を + でつなぐと逆引き"
     book: 🧬 オントロジー
     examples[3]: /onto ギター,/onto 撥弦 + フレット,/onto
   guess:
@@ -15704,10 +15722,10 @@ words:
   guide_unavailable: "⏸ エラーガイドの検証または読み込みができません（{error}）。"
   index_none: ⏸ 索引なし
   compress_length: "{before} → {after} 文字"
-  compress_unreadable: "⏸ TalkCompress を読めない（{error}）"
+  compress_unreadable: "⏸ 会話を短くする部品を読めない（{error}）"
   mcp_list_heading: "## 🔌 端末内の MCP サーバー（tools/list）"
   mcp_list_columns: 道具、⚖️ Jev、必須、説明
-  mcp_lab_unreadable: ⏸ MAKIMONO の追加ツールを読めない（このビルドは記録していないか、オフライン）
+  mcp_lab_unreadable: ⏸ 追加のツールを読めない（このビルドは記録していないか、オフライン）
   mcp_list_hint: 🗣️ `/mcp ditto のポケモン`・`/mcp 道具 値`（key=値 も、JSON も）で tools/call、`/mcp log` で記録（JSONL）
   mcp_bad_json: "❌ 引数が JSON ではない（{error}, {at} 文字目）"
   mcp_no_tool: 🤔 どの道具か決められない（`/mcp` で一覧、`/mcp 道具 値` で名指し）
@@ -15740,11 +15758,11 @@ words:
   show_near: "🔎 近いもの: `/show {target}`"
   show_too_big: "🐘 {size} は大きすぎる（{most} まで）→ [GitHub で開く]({link})"
   show_unreadable: "⏸ 読めない（{error}）→ [GitHub で開く]({link})"
-  onto_ledger: "📚 台帳: {sources}（OnTautoLogy の concepts.jsonl）"
+  onto_ledger: "📚 台帳: {sources}（concepts.jsonl）"
   few_more: " …ほか {n}"
   onto_genus: "{genus} のうち、"
   onto_differentia: "{genus}{differentia} のもの"
-  onto_no_ledger: ⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない
+  onto_no_ledger: ⏸ 概念の台帳（concepts.jsonl）をこのビルドの索引から読めない
   onto_tie: "🏷 **{text}** は {n} つ: "
   onto_also: " · ほかに "
   onto_count: "🧬 **{concepts}** 概念 · 🤝 似ている組 **{similar}**"
@@ -15805,7 +15823,7 @@ words:
   ask_heading: "- 見出し: {label}"
   ask_repos: "リポジトリ: {names}"
   ask_repo_summaries: 関係しそうなリポジトリ（README の要約）
-  ask_concepts: 台帳の概念（OnTautoLogy）
+  ask_concepts: 台帳の概念
   ask_files: "記録にあるファイル: {files}"
   ask_tools: "資料が足りなければ道具（{tools}）を呼んでよい。道具の結果は事実として使う。"
   ask_no_tools: 道具なし

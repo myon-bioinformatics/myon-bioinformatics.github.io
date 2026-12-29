@@ -29,7 +29,7 @@ graph:
   directed: true
 ```
 
-[FFSS の腎ろ過モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/877767ebaa5b2de72f5721a8d252496162372985/fluidlib/nephron.py)では、1日の水のろ過量を180 L、再吸収を99%と置くと、残りは1.8 Lになります。
+[腎ろ過の計算モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/877767ebaa5b2de72f5721a8d252496162372985/fluidlib/nephron.py)では、1日の水のろ過量を180 L、再吸収を99%と置くと、残りは1.8 Lになります。
 
 | 工程での役割 | このモデルで記述すること |
 | --- | --- |
@@ -63,7 +63,7 @@ graph:
 
 モデル時刻 3 までの到達量は順に 63.212、31.606、0（モデル量）です。遅延管の途中にある量も含めると、各条件の総量は 100（モデル量）のままです。図は回路の計算値で、ヒトのMRIで得た時間曲線は未入力です。
 
-以下の TOON は「腎モデル」の3条件を FFSS 回路として書いた原稿です。🪄 推定・推移工房がこの原稿を計算して図にします。
+以下の原稿は、「腎モデル」の3条件の計算を書いたものです。🪄 推定・推移工房がこの原稿を計算して図にします。
 
 ```toon
 ffss:

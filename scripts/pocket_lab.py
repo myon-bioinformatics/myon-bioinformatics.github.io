@@ -867,7 +867,7 @@ def pocket_panel(ui):
             f'<h2{psw_theme.design_label_attrs(words["quiz"])}>{html.escape(words["quiz"])}</h2>'
             f'<p>{html.escape(words["quiz_lead"])}</p>'
             f'<p>{html.escape(payload.get("note", ""))}</p>'
-            f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">FFSS 正規クイズ資料</a></p>'
+            f'<p><a href="{html.escape(quiz_source_href(), quote=True)}">問題の元の資料</a></p>'
             f'<div data-quiz-mount>{part["html"]}</div></section>')
     body = (f'<main class="ui-page"{design["root"]} data-simulation-modes="workshop quiz"><h1>{html.escape(title, quote=False)}</h1>'
             f'<p class="pocket-lead ui-studio-lead">{html.escape(words["lead"], quote=False)}</p>{picker}<div class="ui-studio-row">{chooser}</div>'

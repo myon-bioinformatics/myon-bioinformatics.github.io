@@ -3685,7 +3685,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                     expect(item.locator("svg text")).to_have_text(["A", "B"])
                 for index, labels in ((2, ("楽器全体", "弦楽器", "電子楽器", "エレキギター")),
                                       (3, ("分類A1", "分類A2", "分類BC", "分割", "統合")),
-                                      (4, ("ONTO — 12分類", "TopOntoLogy — 8分類", "TaxOntOy — 10分類"))):
+                                      (4, ("つながり — 12分類", "かたち — 8分類", "分類 — 10分類"))):
                     for label in labels:
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
@@ -4608,7 +4608,7 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
             expect(scroll.locator('details[data-example="true"][open]')).to_have_count(0)
             charts = {"thin-lens-imaging": 2, "arrhenius-ramp": 3, "bernoulli-streamline": 1}
             expect(scroll.locator("figure.dragowing-figure")).to_have_count(charts[key])
-            expect(scroll.get_by_text("検算済みの観測図と対応する値")).to_be_visible()
+            expect(scroll.get_by_text("図と対応する値")).to_be_visible()
             expect(scroll.locator("table").last).to_contain_text("条件")
             example = scroll.locator('details[data-example="true"]').first
             expect(example.locator("p").first).not_to_be_visible()

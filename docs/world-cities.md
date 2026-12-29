@@ -947,7 +947,7 @@ rpg:
       favorite_item: アールグレイ
       relic_label: ピタゴラスの三角錐
       relic_emoji: 📐
-      relic_desc: PythDRagorasの叡智が凝縮された幾何学結晶。異界で最大MPと魔法攻撃を強化する。
+      relic_desc: 三平方の定理の叡智が凝縮された幾何学結晶。異界で最大MPと魔法攻撃を強化する。
       cross_effect:
         atk: 12
         mp: 15
@@ -967,7 +967,7 @@ rpg:
       favorite_item: 風切りの銀羽
       relic_label: ドラゴウィングの風翔翼
       relic_emoji: 🪽
-      relic_desc: DRAgoWingの疾風を宿す翼片。異界で奥義『ドラゴウィング嵐』を解き放つ！
+      relic_desc: 蒼穹の疾風を宿す翼片。異界で奥義『ドラゴウィング嵐』を解き放つ！
       cross_effect:
         atk: 18
         hp: 25
@@ -987,7 +987,7 @@ rpg:
       favorite_item: 歯車のかけら
       relic_label: クエリの蒼深珠
       relic_emoji: 💎
-      relic_desc: QueRyuの思考速度を宿す宝珠。異界で知力とDEFを高める。
+      relic_desc: 検索と選別の思考速度を宿す宝珠。異界で知力とDEFを高める。
       cross_effect:
         def: 14
         mp: 20
@@ -1007,7 +1007,7 @@ rpg:
       favorite_item: 焼きたてスコーン
       relic_label: カシェールの無限環
       relic_emoji: ♾️
-      relic_desc: CaChereCyCleの循環再生を司る輪。異界で耐久力と再生能力を授ける。
+      relic_desc: 循環再生を司る輪。異界で耐久力と再生能力を授ける。
       cross_effect:
         hp: 30
         def: 12
@@ -1256,7 +1256,7 @@ rescue:
       emoji: 📡
       label: 通信士エミール
       greeting: 司令室からの情報電波をキャッチしています！右上のコンパス🧭を見れば、最も近い火災への方向と距離が一目で分かりますよ。
-      lines[2]: この情報通信ネットワークは TalkCompress や cli_args の高速通信プロトコル設計を応用しているんです。,火災現場へ急行するときは、コンパスボタンを直接クリック・タップするだけでも自動誘導してくれます！
+      lines[2]: この情報通信ネットワークは、会話を短く圧縮して送る高速通信プロトコル設計を応用しているんです。,火災現場へ急行するときは、コンパスボタンを直接クリック・タップするだけでも自動誘導してくれます！
     - id: npc-baker
       kind: npc
       tx: 12
@@ -1274,7 +1274,7 @@ rescue:
       label: 水路技師クロード
       refill: true
       greeting: セーヌ川の水路管理はお任せあれ！装備の点検と高圧水タンクの満タン給水💧を今すぐ行おう！
-      lines[2]: セーヌ川の流体シミュレーションには FluidFullSpeedSimulation や DRAgoWing の計算アルゴリズムを取り入れているんだ。,水力圧力を最大まで上げれば、大火災の激しい炎も一気に冷却できるはずだ！
+      lines[2]: セーヌ川の流体シミュレーションには、水の流れを計算して描くアルゴリズムを取り入れているんだ。,水力圧力を最大まで上げれば、大火災の激しい炎も一気に冷却できるはずだ！
     - id: npc-archivist
       kind: npc
       tx: 21

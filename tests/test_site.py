@@ -2448,7 +2448,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert not {"documents", "virtual-toys"} & {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert "文書生成工房" in holders[0]["words"] and "Better than Word" not in holders[0]["words"] and "テスト結果" not in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
-    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
+    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics",
+                                 "SciSeqInfSuites", "FluidFullSpeedSimulation", "ONTO")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
     assert rows["etch-sketch"]["label"] == "🧸 バーチャル玩具"
@@ -5659,7 +5660,7 @@ def test_chat_mcp_command_lists_calls_and_logs(mcp_session, monkeypatch):
     assert 'initialize 1 · notifications/initialized 1 · tools/list 1 · tools/call 5' in log and '✅ 1 · ⚠️ 1 · ❌ 3' in log, log
     assert '```jsonl\n{"event": "mcp/' in log and log.count('\n{"event"') == 8                # 🧾 the last 8 rows
     monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools
-    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ MAKIMONO の追加ツールを読めない' in say('/mcp') and '`onto`' in say('/mcp')
+    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ 追加のツールを読めない' in say('/mcp') and '`onto`' in say('/mcp')
 
 
 WORDS = {   # 🗣️ /mcp in words → the tool and its arguments (🏷️ named, ⚖️ Jev, 🧩 a shaped argument)
@@ -5794,7 +5795,7 @@ def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
     monkeypatch.setitem(CHAT._STATE, 'talkcompress', None)
     monkeypatch.setitem(CHAT._STATE, 'fetch', lambda url: (_ for _ in ()).throw(OSError(url)))
     monkeypatch.setitem(sys.modules, 'shorthand_session_edge', None)          # not importable here
-    assert '⏸ TalkCompress を読めない（OSError）' in CHAT.respond('/compress a\n\n\n\nb', index={})
+    assert '⏸ 会話を短くする部品を読めない（OSError）' in CHAT.respond('/compress a\n\n\n\nb', index={})
 
 
 def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modules(tmp_path, monkeypatch):
@@ -6115,7 +6116,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             say('/olnm calc 6 mul 7', '42')                                  # 🧷 OLNM (olnm.py) in Pyodide
             say('/olnm show gp', 'git push')
             compress = mirror and (mirror / 'talkcompress').is_dir()
-            say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
+            say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ 会話を短くする部品')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             page.goto(base + 'tools/#chat')
@@ -7353,7 +7354,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert "handbook" not in cards and rich.SOURCE in rich.preset_documents()
     card = cards['simulation']
     assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
-    assert card['from'] == ('FluidFullSpeedSimulation', 'DRAgoWing', 'MAKIMONO', 'PySaiyanWeBoo')
+    assert card['from'] == ('FluidFullSpeedSimulation', 'DRAgoWing', 'MAKIMONO', 'PySaiyanWeBoo', 'SciSeqInfSuites', 'Aoi')
     import pysaiyanweboo as ui
     from scripts import pocket_lab as lab
     made, found = PAGES._named(card['make'])(ui), lab.topics()
@@ -7379,7 +7380,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert all(set(given) <= {row['name'] for row in specs[case]['params']} for case, given in opened.items())
     assert lab.worked(specs['dilution'], opened['dilution'])[0]['C2'] == 2   # the question's answer
     assert '臨床的な妥当性は未検証' in page
-    assert lab.quiz_source_href() in page and 'FFSS 正規クイズ資料' in page
+    assert lab.quiz_source_href() in page and '問題の元の資料' in page
     assert re.findall(r'data-library-case="([a-z0-9-]+)"(?! hidden)', page) == ['heat']
     assert page.count('class="ffss-experiment"') == page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 2   # the notes' circuits
     assert 'data-ui-tabs' not in page
@@ -7552,7 +7553,7 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         shown = [html.escape(heading.strip(), quote=False) in page for heading in prose]
         assert all(shown) if rank >= 1 else not any(shown), (level, row)
         if level == 'bare' and rich.app_named(written):
-            assert 'tool-manuscript' not in page, row                                   # nothing around the app but the app
+            assert 'data-manuscript=' not in page and 'data-made-of' in page, row        # nothing around the app but its 📦 repositories
         if level == 'everything' and source != rich.SOURCE:
             assert all(mark in page for mark in ('ascii-artist-card-diagram', 'dragowing-figure', '<math')), row
     with pytest.raises(KeyError):
@@ -7814,3 +7815,21 @@ def test_direct_si_unit_reference_is_exact_and_unambiguous():
     assert PAGES.chat_sources()['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
     assert 'unitcalc.py' in PAGES.chat_rooms()['tools/python/unit.json']
     assert 'unitcalc.py' not in PAGES.chat_rooms()[PAGES.CHAT_SOURCES]
+
+
+def test_every_tool_lists_its_repositories_once_at_its_end_and_not_in_its_words():
+    """📦 A repository's own name is no term of the trade: a tool's words do without it, and the closed list at the page's end names it."""
+    rich, front = PAGES._rich(), _front().manuscript(ROOT)
+    roles = {row['name'] for row in front['made_of']}
+    tools = [row for row in front['tools'] if row['from']]
+    assert {name for row in tools for name in row['from'].split()} == roles
+    for row in tools:
+        listed = rich.made_of(row['id'])['html']
+        assert '<details' in listed and '<details open' not in listed
+        assert re.findall(r'href="https://github\.com/myon-bioinformatics/([^"]+)"', listed) == row['from'].split()
+    own = r'(?<![A-Za-z])(?:SSIS|FFSS|PSWB|Aoi|ONTO|SciSeqInfSuites|FluidFullSpeedSimulation|DRAgoWing|PythDRagoras|TaxOntOy)(?![A-Za-z])'
+    notes = [(path, rich.read(path)) for path, _ in rich.simulation_entries()]
+    for path, text in [(f"docs/site.md#{row['id']}", rich.read(f"docs/site.md#{row['id']}")) for row in tools
+                       if row['id'] not in {'chat', 'honesty'}] + notes:   # 🔎 a search over the repositories, and the list of what is owed to them
+        shown = re.sub(r'https?://[^\s)"]+', '', re.sub(r'^python -S .+$', '', text, flags=re.M))
+        assert not re.findall(own, shown), path

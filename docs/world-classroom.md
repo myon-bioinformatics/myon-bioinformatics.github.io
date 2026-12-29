@@ -385,9 +385,9 @@ Worlds that set optional `"rescue"` (`EXAMPLES["cities"]`, active on the Fake Pa
 
 * **Contact canned dialogue (`nodes` / `npc`)**: Walking within tile contact range of Paris NPCs (or clicking them) opens multi-page lore and assistance without interrupting navigation:
   - **👩‍🚒 マルゴ隊長** (`(24, 5)`): Hero briefing on firefighting, water tank management, and city greening.
-  - **📡 通信士エミール** (`(28, 7)`): Lore on `TalkCompress` & `cli_args` protocol design and the `🧭` fire radar.
+  - **📡 通信士エミール** (`(28, 7)`): Lore on short, compressed message protocol design and the `🧭` fire radar.
   - **🥐 パン職人コレット** (`(12, 7)`): Medal shop exchanging firefighting medals `🪙` for fresh croissants `🥐`, high-pressure water cylinders `🧯`, and cryo gel bombs `🧊`.
-  - **🧑‍🔧 水路技師クロード** (`(27, 24)`): Lore on `FluidFullSpeedSimulation` & `DRAgoWing` hydrodynamics; instant full HP and water tank refill.
+  - **🧑‍🔧 水路技師クロード** (`(27, 24)`): Lore on water-flow simulation; instant full HP and water tank refill.
   - **📚 記録官ルネ** (`(21, 29)`): 3-choice quizzes covering `PySaiyanWeBoo`, `FluidFullSpeedSimulation`, `TalkCompress`, `OnTautoLogy`, `BrowserTestKit`, and `CaChereCyCle` with medal/EXP rewards.
   - **🧑‍✈️ 駅長ベルナール** (`(5, 33)`): Guidance on Left Bank boss fire `(21, 31)` and sealed equipment.
 * **Ground drops & treasure chests (`drops`, `chests`)**: Walkable ground items (`🧯`, `🥐`, `🧊`, `🥖`, `🌡️`) and treasure chests (`🎁` → `📭`, including a 3-fire sealed golden helmet chest) that grant permanent gear bonuses (`🚿 Power`, `🛡️ Shield`, `❤️ MaxHP`, `💧 MaxWater`) and sync into the world `🎒` Bag.
@@ -404,9 +404,9 @@ Worlds that set optional `"detective"` (`EXAMPLES["cities"]`, active on the Seya
 
 * **Contact canned dialogue (`nodes` / `npc`)**: Walking within tile contact range of Osaka NPCs (or clicking them) opens multi-page lore and assistance with Kansai detective flavor without interrupting navigation:
   - **🕵️‍♂️ 熱血探偵ヘイタ** (`(15, 3)`): Detective briefing on mystery shadows, stamina management, and street greening.
-  - **🧢 助手アヤカ** (`(15, 14)`): Lore on `TalkCompress` & `cli_args` protocol design and the `🧭` shadow radar.
+  - **🧢 助手アヤカ** (`(15, 14)`): Lore on short, compressed message protocol design and the `🧭` shadow radar.
   - **📰 船場情報屋センバ** (`(17, 28)`): Medal shop exchanging investigation medals `🪙` for hot takoyaki `🐙`, break canteens `🧯`, and forensic blacklights `🔦`.
-  - **🔬 科学捜査官ハカセ** (`(23, 22)`): Lore on `FluidFullSpeedSimulation` & `DRAgoWing` hydrodynamics; instant full HP and stamina refill.
+  - **🔬 科学捜査官ハカセ** (`(23, 22)`): Lore on water-flow simulation; instant full HP and stamina refill.
   - **📚 オオサカ記録官** (`(29, 27)`): 3-choice quizzes covering `PySaiyanWeBoo`, `FluidFullSpeedSimulation`, `TalkCompress`, `OnTautoLogy`, `BrowserTestKit`, and `CaChereCyCle` with medal/EXP rewards.
   - **🧑‍✈️ 新大阪駅長** (`(14, 2)`): Guidance on eastern boss shadow `(32, 33)` and sealed equipment.
 * **Ground drops & treasure chests (`drops`, `chests`)**: Walkable ground items (`🐙`, `🔍`, `📓`, `🍘`, `🔦`) and treasure chests (`🎁` → `📭`, including a 3-clue sealed golden detective hat chest) that grant permanent gear bonuses (`💡 Logic`, `🛡️ Pokerface`, `❤️ MaxHP`, `⚡ MaxStamina`) and sync into the world `🎒` Bag.
