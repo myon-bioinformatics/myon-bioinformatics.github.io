@@ -614,9 +614,6 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', studio.SOURCES}
     page, record = made['tools/#unit-studio'], studio.units_in_use()
     assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
-    assert 'id="unit-studio-run" aria-label="計算">▶ 計算</button>' in page
-    assert 'id="unit-studio-empty"' in page and '式を入力して ▶ 計算（または Enter）を押すと、ここに単位つきの答えと次元が出ます。' in page
-    assert '.unit-studio-display:has(#unit-studio-shown:not(:empty),#unit-studio-out:not(:empty)) #unit-studio-empty{display:none}' in page
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
     assert page.count('<tr><td>') == len(record['units']) and f"（{len(record['units'])}）" in page
     assert 'data-unit-studio-fill="1 mmHg"' in page and 'data-unit-studio-fill="1 u"' not in page   # a unit unitcalc cannot read is not offered
@@ -656,6 +653,9 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert rows[1:] == [{'label': '🪜 途中式', 'key': 'steps', 'on': False}] and __import__('scripts.cli_support', fromlist=['rich_markdown']).rich_markdown.emoji_sign_name(rows[1]['label'], 'switch') == 'switch.steps' and 'unit-studio-steps' not in page and 'type="checkbox"' not in page
     assert 'document.documentElement.dataset.uiOn || "").split(" ").includes("steps")' in page and 'event.detail?.key === "steps"' in page
     assert 'data-ui-design-scope="unit-studio" data-ui-design="standard"' in page and 'bindDesignPresets' in page
+    assert 'id="unit-studio-run" title="計算">▶ 計算</button>' in page
+    assert 'id="unit-studio-shown" for="unit-studio-expr" data-placeholder="例: 5 mg / 1 mL → ▶ 計算"' in page
+    assert '#unit-studio-shown:empty::before{content:attr(data-placeholder)' in page
     assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'units']
     booting = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])['words']['booting']
     assert booting.startswith('⏳ 🐍 ') and 'Pyodide' in booting and len(booting) > len('⏳ 🐍 ') + 8
@@ -690,6 +690,8 @@ def test_molecule_way_in_and_out_are_header_rows():
     import pysaiyanweboo as ui
     page = ''.join(assets.molecule_panel(ui).values())
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
+    assert '<button type="button" class="ui-button" id="molecule-open">📂 開く</button>' in page
+    assert '$("open")?.addEventListener("click", () => $("file")?.click());' in page
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
     assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
             'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file

@@ -20345,7 +20345,7 @@ words:
   not_copied: ⚠️ コピーできませんでした。式を選んで自分でコピーしてください。
   asked: Wolfram|Alpha に聞く例（結果が新しい画面で開きます）
   answer: 答え
-  answer_empty: 式を入力して ▶ 計算（または Enter）を押すと、ここに単位つきの答えと次元が出ます。
+  answer_empty: "例: 5 mg / 1 mL → ▶ 計算"
   own: ✍️ 自分で式を書く
   own_note: 空の欄から始める
   units: 🔎 使われている単位
