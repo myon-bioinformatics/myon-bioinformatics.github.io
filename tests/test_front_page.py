@@ -2422,7 +2422,7 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     assert iframe_y > 0 or (preview_box and 0 <= page2_top < preview_box["height"])
     fill = page.locator('[data-pdf-value-case="geometry"] input[name="applicantName"]')
     expect(fill).to_have_value("")
-    expect(fill).to_have_attribute("placeholder", "値を入力")
+    expect(fill).to_have_attribute("placeholder", "氏名・読み")
     # 📏 #808 #810: a URN on two lines moves no box: the boxes of one row share one top
     spread = fill.locator("xpath=ancestor::form").evaluate("""form=>{const rows=new Map();
       for(const box of form.querySelectorAll(':scope>label>input')){const row=Math.round(box.closest('label').getBoundingClientRect().top);
