@@ -583,6 +583,14 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
         assert f"name: {name}" in build
         assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
     assert "github.run_attempt" not in clipboard
+    dictionary = "_site/tools/vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"
+    staging = build.split("- name: Upload the staged site for the clipboard regression", 1)[1].split("- name:", 1)[0]
+    assert "path: |" in staging and "_site/" in staging and f"!{dictionary}" in staging
+    assert build.count(f"!{dictionary}") == 1
+    assert "pages-verify-narration-dictionary --scope full" in build
+    assert "pages-verify-narration-dictionary --scope clipboard" in clipboard
+    deployment = build.split("- name: Upload artifact", 1)[1]
+    assert "actions/upload-pages-artifact@" in deployment and dictionary not in deployment
     assert 'node-version: "26.15.1"' in clipboard
     chromium = clipboard.split("- name: Prepare Chromium for the staged-site checks", 1)[1].split("- name:", 1)[0]
     assert "if: matrix.browser == 'chromium'" in chromium
@@ -596,6 +604,39 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
     assert clipboard.index("Prepare Chromium for the staged-site checks") < clipboard.index("timeout-minutes: 10")
     assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 10")
     assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
+
+
+def test_pages_narration_dictionary_scopes(tmp_path):
+    from unittest.mock import patch
+    from scripts import ci_checks
+
+    source = tmp_path / "vendor/speech/open_jtalk_dic_utf_8-1.11.tar.gz"
+    speech = tmp_path / "_site/tools/vendor/speech"
+    staged = speech / source.name
+    source.parent.mkdir(parents=True)
+    speech.mkdir(parents=True)
+    source.write_bytes(b"original")
+    staged.write_bytes(b"original")
+    for path in (speech / "openjtalk-wasm.wasm", speech / "mei_normal.htsvoice", tmp_path / "_site/tools/index.html"):
+        path.write_bytes(b"fixture")
+
+    def run(scope):
+        return ci_checks.main(["pages-verify-narration-dictionary", "--scope", scope])
+
+    with patch.object(ci_checks, "ROOT", tmp_path):
+        assert run("full") == 0
+        with unittest.TestCase().assertRaises(SystemExit):
+            run("clipboard")
+        staged.write_bytes(b"modified")
+        with unittest.TestCase().assertRaises(SystemExit):
+            run("full")
+        staged.unlink()
+        with unittest.TestCase().assertRaises(SystemExit):
+            run("full")
+        assert run("clipboard") == 0
+        (speech / "mei_normal.htsvoice").unlink()
+        with unittest.TestCase().assertRaises(SystemExit):
+            run("clipboard")
 
 
 def test_screenshot_lanes_share_capture_policy(tmp_path):

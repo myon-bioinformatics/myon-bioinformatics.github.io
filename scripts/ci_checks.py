@@ -237,6 +237,27 @@ def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_verify_narration_dictionary(args: argparse.Namespace) -> int:
+    """Keep the production dictionary intact and assert the clipboard-only omission."""
+    speech = ROOT / "_site/tools/vendor/speech"
+    dictionary = speech / "open_jtalk_dic_utf_8-1.11.tar.gz"
+    if args.scope == "full":
+        source = ROOT / "vendor/speech" / dictionary.name
+        for path in (source, dictionary):
+            if not path.is_file() or not path.stat().st_size:
+                raise SystemExit(f"missing narration dictionary: {path}")
+        with source.open("rb") as original, dictionary.open("rb") as staged:
+            if hashlib.file_digest(original, "sha256").digest() != hashlib.file_digest(staged, "sha256").digest():
+                raise SystemExit("staged narration dictionary differs from source")
+    else:
+        if dictionary.exists() or dictionary.is_symlink():
+            raise SystemExit("clipboard-only artifact contains the unused narration dictionary")
+        for path in (speech / "openjtalk-wasm.wasm", speech / "mei_normal.htsvoice", ROOT / "_site/tools/index.html"):
+            if not path.is_file() or not path.stat().st_size:
+                raise SystemExit(f"clipboard artifact missing required file: {path}")
+    return 0
+
+
 def cmd_pages_serve(args: argparse.Namespace) -> int:
     """Serve across the following Actions steps; the runner owns successful job-end cleanup."""
     path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "github-io-pages-http.log"
@@ -387,6 +408,9 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
     ):
         sub.add_parser(name, help=h).set_defaults(func=fn)
+    narration = sub.add_parser("pages-verify-narration-dictionary", help="Verify the full or clipboard-only Pages artifact.")
+    narration.add_argument("--scope", choices=("full", "clipboard"), required=True)
+    narration.set_defaults(func=cmd_pages_verify_narration_dictionary)
     model = sub.add_parser("chat-model", help="Name /ask's stand-in model for the Actions cache, and with --fetch download it.")
     model.add_argument("--fetch", type=Path, metavar="PATH", help="download the model to PATH")
     model.set_defaults(func=cmd_chat_model)
