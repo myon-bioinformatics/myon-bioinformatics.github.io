@@ -3727,19 +3727,24 @@ const home = document.getElementById("examples-panel"), {sets, words} = JSON.par
 let asked;
 const put = async ({set, text}, root) => {
   const view = document.getElementById(set.tool), framed = root !== view;
-  const until = async ready => { for (let n = 0; n < 400 && !ready(); n++) await new Promise(done => setTimeout(done, 50)); };
+  const active = () => view?.isConnected && !view.hidden;
+  const until = async ready => {
+    for (let n = 0; n < 400 && active() && !ready(); n++) await new Promise(done => setTimeout(done, 50));
+    return active() && !!ready();
+  };
   let field;   // 💬 the chat's own field is in the site's side panel, not in its view
-  await until(() => (framed || view.dataset.uiViewRan !== undefined) && (field = root.querySelector(set.into) ?? document.querySelector(set.into)));
-  if (!field) return;
+  if (!await until(() => (framed || view.dataset.uiViewRan !== undefined) && (field = root.querySelector(set.into) ?? document.querySelector(set.into)))) return;
   for (let box = field.closest("details:not([open])"); box; box = box.parentElement.closest("details:not([open])")) box.open = true;
   await new Promise(done => setTimeout(done, 300));   // 📂 what a closed part starts when it opens listens by then
+  if (!active() || !field.isConnected) return;
   const {Event, DataTransfer, File} = field.ownerDocument.defaultView;
   if (field.type === "file") {
     const held = new DataTransfer();
     held.items.add(new File([text], set.file));
     field.files = held.files;
   } else {
-    if (field.localName === "textarea" && field.value.trim() && field.value !== field.defaultValue && field.value !== text && !confirm(words.replace)) return;
+    const isDraftField = field.localName === "textarea" || field.matches('input:is([type="text"],[type="search"],[type="email"],[type="tel"],[type="url"],[type="number"],:not([type]))');
+    if (isDraftField && field.value.trim() && field.value !== field.defaultValue && field.value !== text && !confirm(words.replace)) return;
     field.value = text;
     field.dispatchEvent(new Event("input", {bubbles: true}));
   }
@@ -3747,8 +3752,7 @@ const put = async ({set, text}, root) => {
   (field.hidden || field.type === "file" ? root.querySelector("main") ?? field : field).scrollIntoView({block: "nearest"});
   const button = set.run && root.querySelector(set.run);
   if (!button) return;
-  await until(() => !button.disabled);   // ⏳ a tool that is still drawing its own first picture
-  button.click();
+  if (await until(() => !button.disabled)) button.click();   // ⏳ a tool that is still drawing its own first picture
 };
 home.addEventListener("click", async event => {
   const button = event.target.closest("[data-example-copy],[data-example-open]");
@@ -3766,7 +3770,10 @@ home.addEventListener("click", async event => {
   setTimeout(() => { button.textContent = mark; }, 1600);
 });
 document.addEventListener("ui-chrome-view", event => {
-  if (asked && event.detail?.name === asked.set.tool) { const one = asked; asked = undefined; put(one, event.detail.root); }
+  if (!asked || !event.detail?.name || event.detail.name === "examples") return;
+  const one = asked; asked = undefined;
+  if (event.detail.name === one.set.tool) put(one, event.detail.root);
+
 });
 """
 
@@ -3918,7 +3925,12 @@ def examples_panel(ui):
     title, words, _ = app_words(text, EXAMPLES)
     sections = example_sections(text)
     if not sections:
-        raise ValueError(f"🗃️ {source} holds a ## section for each tool, named as its card")
+        # The synthetic bare manuscript level intentionally retains only the app fence and title.
+        # A non-bare manuscript without its examples still fails instead of publishing a blank catalogue.
+        if text.strip() != gradation(text, "bare").strip():
+            raise ValueError(f"🗃️ {source} holds a ## section for each tool, named as its card")
+        return psw_page.render_document(title=title, theme="github-like",
+                                        trusted_html=f'<main class="ui-page" id="examples-panel"><h1>{html.escape(title, quote=False)}</h1></main>')
     names = {tool: name for tool, (name, _) in sections.items()}
     nav = {"type": "nav", "look": "sticky sections", "label": words["tools"],
            "items": [{"icon": icon, "label": re.sub(r"^バーチャル・?|工房$", "", name), "href": "#" + md.slugify(f"{icon} {name}")}

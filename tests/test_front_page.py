@@ -3566,6 +3566,29 @@ def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_it
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-examples-open-in-their-tools"], run_details=["timestamp"])
     target["tools-examples-open-in-their-tools"].write_bytes(gif)
 
+def test_examples_do_not_replace_a_typed_expression_without_confirmation(page):
+    page.goto("/tools/#unit-studio")
+    page.wait_for_function("uiViews.current === 'unit-studio'")
+    field = page.locator("#unit-studio-expr")
+    field.fill("123 W")
+    page.goto("/tools/#examples-unit-studio")
+    page.wait_for_function("uiViews.current === 'examples'")
+    example = page.locator("details:has(#examples-unit-studio) [data-example]:has([data-example-open])").first
+    dialogs = []
+    def decline(dialog):
+        dialogs.append(dialog.message)
+        dialog.dismiss()
+    page.on("dialog", decline)
+    try:
+        with page.expect_event("dialog", timeout=15000):
+            example.locator("[data-example-open]").click()
+        page.wait_for_function("uiViews.current === 'unit-studio'")
+        assert len(dialogs) == 1 and "置き換" in dialogs[0]
+        expect(field).to_have_value("123 W")
+    finally:
+        page.remove_listener("dialog", decline)
+
+
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
     """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),
     its own inputs are out of sight, its Base64 saved through 💾 opens back through 📂 as the same manuscript, and 🔍 中間データ by
