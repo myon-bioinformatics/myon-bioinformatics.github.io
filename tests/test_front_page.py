@@ -57,6 +57,32 @@ def browser():
             chromium.close()
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["github-like", "terminal"])
+def test_example_studio_links_and_workshop_examples(site, browser, width, theme):
+    _, origin = site
+    page = browser.new_page(viewport={"width": width, "height": 880}, service_workers="block")
+    try:
+        page.add_init_script(f"localStorage.setItem('pswb-theme', {json.dumps(theme)})")
+        page.goto(origin + "/tools/#example-studio")
+        panel = page.locator("#example-studio")
+        expect(panel.get_by_role("heading", name="📚 例の工房", exact=True)).to_be_visible()
+        from scripts.cli_support import rich_markdown as rich
+        _, tools = rich._site_written()
+        for row in tools:
+            if row["id"] != "example-studio":
+                expect(panel.locator(f'a[href="#{row["id"]}"]')).to_have_count(1)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        panel.locator('a[href="#unit-studio"]').click()
+        expect(page.locator("#unit-studio")).to_be_visible()
+        assert page.evaluate("location.hash") == "#unit-studio"
+        expect(page.locator("#unit-studio").get_by_text("次元が合わないため拒否される", exact=True)).to_be_visible()
+        page.goto(origin + "/tools/#example-studio")
+        expect(panel.get_by_role("heading", name="📚 例の工房", exact=True)).to_be_visible()
+    finally:
+        page.close()
+
+
 def _png(width, height, rgb):
     """A solid-colour PNG for the GIF tests, encoded by the vendored png.py (stdlib only; zlib's default level)."""
     return PNG["encode_png"](PNG["Image"].new("RGB", (width, height), tuple(rgb)), compress_level=-1)

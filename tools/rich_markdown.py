@@ -3043,12 +3043,57 @@ def site_pages(notes):
     return "\n---\n\n".join(out)
 
 
+def site_examples():
+    """📚 The examples workshop is a projection of the actual tool manuscripts, not another catalogue."""
+    import markdown as md
+
+    _, tools = _site_written()
+    out = []
+    for row in tools:
+        tool = row["id"]
+        if tool == "example-studio":
+            continue
+        path = f"{SITE}#{tool}"
+        source = read(path)
+        lines = source.splitlines(keepends=True)
+        heads = [heading["line"] - 1 for heading in md.extract_sections(source, line_numbers=True) if heading["level"] <= 2]
+        bodies = ["".join(lines[begin + 1:end]).strip()
+                  for begin, end in zip(heads, [*heads[1:], len(lines)])
+                  if lines[begin].strip() == "## 📚 記載例"]
+        if len(bodies) != 1 or not bodies[0]:
+            raise ValueError(f"{path}: each tool has one nonempty ## 📚 記載例 section")
+        parts = [f"## {row['title']}", f"[工房を開く](#{tool}) · 原稿：`{path}`", bodies[0]]
+        data = app_data(source, tool) if tool in app_named(source) else {}
+        if library := data.get("library"):
+            categories = data.get("categories", {})
+            categorized = any("category" in case for case in library)
+            parts.append(f"### 📚 ライブラリ（{len(library)}件）\n\n" + md.table(
+                ["見本ID", *(["分野"] if categorized else []), "内容"],
+                [[str(case["case"]), *([str(categories.get(case.get("category"), case.get("category", "")))]
+                                      if categorized else []), case["note"]] for case in library]))
+        if calculations := data.get("calculation", {}).get("results"):
+            parts.append(f"### 📐 式の見本（{len(calculations)}件）\n\n" + md.table(
+                ["例", "条件", "入力", "判定"],
+                [[case["label"], case["premise"],
+                  str(case["expression"]) + (" -> " + case["unit"] if case["unit"] else ""), case["expect"]]
+                 for case in calculations]))
+        if tool == "chat":
+            commands = _toon_tables(read(f"{SITE}#💬 横断チャットのコマンド"))["commands"]
+            parts.append("### 💬 コマンドの入力例")
+            for name, command in commands.items():
+                parts.append(f"#### /{name}\n\n{command['does']}")
+                for example in command["examples"]:
+                    parts.append("````text\n" + example + "\n````")
+        out.append("\n\n".join(parts))
+    return "\n\n".join(out)
+
+
 def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
     in the catalogue's order, each under its note's title and path, as written there (🪄 the ``ffss`` circuits);
     ``{manuscripts: site}`` for the table of which manuscript makes which part of the site, ``{pages: site}`` for every page of
-    the site itself (``site_pages``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
+    the site itself (``site_pages``), or ``{examples: site}`` for all tool examples (``site_examples``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
     empty is a mistake, not a page)."""
     def fill(match):
         value = _toon().parse_toon("gather:\n" + match[1])["gather"]
@@ -3056,6 +3101,8 @@ def gathered_markdown(text, notes):
             return _manuscript_map()
         if value == {"pages": "site"}:
             return site_pages(notes)
+        if value == {"examples": "site"}:
+            return site_examples()
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
             raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")

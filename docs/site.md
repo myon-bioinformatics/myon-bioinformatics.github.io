@@ -198,7 +198,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[23]{id,in,title,text,text_en,from}:
+tools[24]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
   pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
@@ -222,7 +222,8 @@ tools[23]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  example-studio,"",📚 例の工房,各工房の記載例・入力例・見本を集めて試し方と確認点を見渡す。,"Browse examples, sample inputs and checks from each workshop.",markdown PySaiyanWeBoo
+names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
@@ -246,6 +247,7 @@ names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
+  example-studio,Examples workshop,Atelier des exemples,Taller de ejemplos,Oficina de exemplos,ورشة الأمثلة,示例工坊,Мастерская примеров,Bengkel contoh,Beispielwerkstatt,Warsha ya mifano
 made_of[16]{name,role}:
   PySaiyanWeBoo,画面の部品と操作
   markdown,本文・表・見出し
@@ -450,6 +452,15 @@ hints[3]{target,title,text}:
   "#rich-markdown-layer",🔍 プレビュー・中間データ,改ページプレビューで、ページの区切りを確かめます。ブロックや HTML も見られます。
   "#rich-markdown-preview",仕上がり,描けた形です。💾 で Markdown・Word・HTML などに保存できます。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 見出しと箇条書き | `# 作業記録` の次の行以降に `- 確認する` を書く | 原稿を貼って仕上がりを確認 | 見出しと箇条書きが表示される |
+| 表と改ページ | `\| 項目 \| 値 \|` と区切り行・データ行、その後に空行と `---` を置く | 🔍 改ページプレビュー | 表と水平線後の次ページを別々に確認できる |
+| 画像のない原稿 | 📚 書き方の手引きから図を選び、ラベルを変更 | ✍️ → 💾 Markdown | 修正した原稿が保存され、元の見本は変わらない |
+
 
 ---
 
@@ -11485,7 +11496,7 @@ blocks[1]:
 | 部品 | 書くもの |
 | --- | --- |
 | `app` | `app: <道具の id>`。その下に、道具が読む TOON を続けて書ける |
-| `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site` のどれか1つ |
+| `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site`、`examples: site` のどれか1つ |
 | `video` | `appearance` と `tracks`（1件は `id`・`appearance`）。どちらも省ける |
 | `hints` | 道具のページの 💡 に出す行 |
 
@@ -11565,7 +11576,7 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（`kind: ffss` なら、ノートの回路をすべて並べます）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（`kind: ffss` なら、ノートの回路をすべて並べます）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページ、`examples: site` は各工房の「📚 記載例」と既存ライブラリなどの入力例を集めます。
 
 ````markdown
 ```toon
@@ -11770,6 +11781,15 @@ hints[3]{target,title,text}:
   ".ui-chrome [data-menu=more] > summary",⋯ この画面の操作,地点リンクや地図の URL はここからコピーして渡せます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 2地点の比較 | 東京駅 → 新橋駅 | 始点と終点を選んで表示 | 直線距離と真北基準の方角が出る |
+| 順序を逆にする | 新橋駅 → 東京駅 | 始点と終点を入れ替える | 距離を保ち反対向きの方角になる |
+| 同一点 | 東京駅 → 東京駅 | 表示 | 距離は0、方角は未定義（経路案内ではない） |
+
+
 ---
 
 # 🪐 仮想・拡張エリア
@@ -11824,6 +11844,19 @@ hints[4]{target,title,text}:
   "#overworld-map",地図,場所に近づくとイベントが起きます。🛗 で別の土地へ移れます。
   "#overworld-map [data-rpg-journal-btn]",📜 冒険手帳,クエストの進みと実績・図鑑・装備がここで分かります。まず 🌿 や 🎁 を探してみましょう。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 村 | [村](#world) | 📍 で場所を選ぶ | 地図上の目標へ歩く |
+| 学校 | [Quiz School](#school) | 黒板の問題を開く | 問題・選択肢・答え合わせが分かる |
+| 尾張 | [世界の尾張](#nagoya) | 場所と冒険手帳を見る | 進行・実績・地図を確認する |
+| 東京 | [パラレル東京](#tokyo) | 駅から移動する | 仮想空間内の移動を確認する |
+| 大阪 | [せやかて大阪](#osaka) | 攻略ガイドとエリアを見る | 現場と階層の確認ができる |
+| ロンドン | [Reverse London](#london) | 冒険手帳を開く | 進行中の課題が分かる |
+| パリ | [Fake Paris](#paris) | 🛗 で移動して地図を見る | 別のエリアを確認する |
+
 
 ---
 
@@ -11899,6 +11932,15 @@ hints[3]{target,title,text}:
   "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 事例集の記入 | 文書事例集で架空の氏名・日付を入力 | 📑 → 💾 PDF（印刷） | 入力内容が帳票に反映される |
+| 空欄の扱い | 必須ではない値を空欄のままにする | 改ページプレビューと印刷 | 未入力の値は印刷に出ない |
+| 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
+
+
 ---
 
 # 📽️ 画像・スライド工房
@@ -11971,6 +12013,15 @@ hints[4]{target,title,text}:
   "#pixel-editor summary",👾 ドット絵,形・大きさ・配色を選んで点の絵を作り、スライドの上に置けます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 形の見本 | 📚 ひし形を選ぶ | 👾 の形と配色を変えて置く | 輪郭と色の違いをプレビューできる |
+| 2枚のスライド | 1枚目に「観測」、2枚目に「結果」と書く | ➕📄 → 🔤 → 📑 | 順番と文字を見比べられる |
+| 保存して続ける | 文字と図形が重なる1枚 | 💾 TOON → 📂 同じTOON | 位置とレイヤーが保持される |
+
+
 ---
 
 # 🧮 表作成工房
@@ -12034,6 +12085,15 @@ hints[4]{target,title,text}:
   "#data-table",セル,表のセルに数値か = で始まる式を書くと、図と入力欄がその場で変わります。
   "#paint-cell",🎨 塗り,選んだセルだけを塗ります。値の配色とは別なので、値と式はそのままです。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| セルの加算 | A1=4、B1=7、C1に `=A1+B1` | セルに入力 | C1が11になり、式も保持される |
+| 範囲の集計 | A1=1、B1=2、C1に `=SUM(A1:B1)` | 式を入力して統計を見る | C1に3が表示される |
+| 配色と値 | 1、2、3の表で白とCividisを切り替える | 🌈 配色パレット | 見た目だけが変わり、数値は同じ |
+
 
 ---
 
@@ -12156,6 +12216,15 @@ hints[6]{target,title,text}:
   "#unit-studio-units",🔎 使われている単位,開いて単位を押すと、式の欄に入ります。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 長さ | `2 km -> m` | ▶ 計算 | 2000 m、長さの次元 |
+| 仕事率 | `120 J / 4 s -> W` | ▶ 計算 | 30 W |
+| 単位の不一致 | `2 kg + 3 m` | ▶ 計算 | 次元が合わないため拒否される |
+
+
 ---
 
 # 🧊 3D工房
@@ -12262,6 +12331,15 @@ hints[2]{target,title,text}:
   "#model-source",メッシュ TOON / JSON,x・y・z（頂点）と i・j・k（面）を直して ▶️ を押します。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 四角錐 | 📚 四角錐（TOON） | ▶ プレビュー更新、回転 | 頂点・面の関係を確認できる |
+| 毛束の比較 | 📚 カット前／水平カット後 | 2つの見本を順に選ぶ | 根元を残して先だけ短くした毛束を比較できる |
+| 無効な面 | ある面の頂点番号を存在しない番号にする | ▶ プレビュー更新 | 誤った番号を拒否する |
+
+
 ---
 
 # 💬 横断チャット
@@ -12315,6 +12393,15 @@ hints[3]{target,title,text}:
   "#runbook-chat-index-choice",📇 道具,試したい道具を選ぶと、例が横に並びます。💬 送る でそのまま試せます。
   "a.ui-button[href='#tools-chat']",📍 /here,道具を開いたまま 💬 で /here と打つと、その道具の説明と見出しが出ます。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| Markdown | `/md **確認**` | 入力欄に貼り、必要なら送信 | 太字の表示と構造が出る |
+| 表 | `/table 名前,数;A,2;B,3` | 入力欄に貼って送信 | 2行の表が出る |
+| 操作の一覧 | `/help` | 入力欄に貼って送信 | 利用可能なコマンドが出る |
+
 
 ---
 
@@ -12575,6 +12662,15 @@ frames:
       note: 動画の下に位置と速さがある。
 ```
 ````
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 短い字幕 | 原稿に `# 開始\|1500` と1場面を書く | 🎨 コマにする → ▶ | 1500 msの場面を確認する |
+| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する（音声は端末の対応による） |
+| 編集計画 | 2場面の字幕原稿を作る | 💾 計画TOON → 📂 | 字幕・時間が復元される（外部音声・画像は含まない） |
+
 
 ---
 
@@ -14252,6 +14348,15 @@ hints[4]{target,title,text}:
   "[data-pocket-navigation]",ほかの題材,分野を選ぶと題材が横に並びます。資格試験の計算は 📚 資格・学習にあります。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 薄レンズ | 焦点距離0.1 m、物体距離0.3 m | 薄レンズの題材で値を設定 | 像距離0.15 m、実像の条件を確認する |
+| 一次緩和 | 時定数だけを変える | 2条件を比較 | 現在の線と前の点線で減り方を比較できる |
+| 数値と単位 | 学習用の題材を選び1条件だけ変える | 式・途中値・図・検査を見る | 式と図の対応を確認する（測定値ではない） |
+
+
 ---
 
 # 🎵 音楽工房
@@ -14639,6 +14744,15 @@ hints[6]{target,title,text}:
   "[data-xy-panel]",🎛 XY パッド,開いてパッドに触れて動かすと、音階を弾いたりフィルタをかけたりできます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| テンポの比較 | 空のトラックに自分で試験用の単音を1つだけ入力 | BPMを変えて再生・停止 | 音の長さの変化を確認する |
+| 音の観察 | 試験音を選びLPFとHPFを比較 | 試聴・スペクトルを確認 | 帯域による違いが分かる |
+| 保存の比較 | 自分で入力した短い単音の練習データ | 💾 TOON → 📂（またはMusicXML） | トラック・音価が読み戻せる。TOONは外観も保存する |
+
+
 ---
 
 # ⚛️ 分子ビューア
@@ -14806,6 +14920,15 @@ hints[3]{target,title,text}:
   "#molecule-links",🔗 候補線,推定した相互作用の線を出し入れします。確定した結合ではありません。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 小さな分子 | 📚 1CRN | 表示を球棒と線で切り替える | 同一座標を別の表現で観察する |
+| 原子間距離 | 表示中の構造 | 📏 で原子間を計測 | 距離が数値で表示される |
+| 候補と登録 | 既存PDBの構造 | 候補線を表示・非表示 | 計算候補を登録された結合と区別する |
+
+
 ---
 
 # 🔺 アルゴリズム可視化工房
@@ -14966,6 +15089,15 @@ hints[2]{target,title,text}:
   "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| ソート | 9種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と完了波を確認する |
+| 最短経路 | 🕸️ グラフ探索のA*を選ぶ | 横に1ステップずつ進む | 探索の順と最終距離を確認する |
+| 最小全域木 | 最小全域木の見本を選ぶ | 辺を選ぶ手順を進める | 重みの合計・成分を比較する |
+
+
 ---
 
 # 🧱 テトリス風盤面
@@ -15005,6 +15137,15 @@ hints[2]{target,title,text}:
   "#tetris-board-demo",🧱 盤面,ミノが落ちて固定し、横一列がそろうと消えます。
   "#tetris-board-demo .tb-controls",🎛️ 操作,再生・やり直し・速さはこの列で切り替えます。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 再生の初期状態 | 決まった盤面の記録 | ↩️ 最初から → ▶ | 初期状態からミノが落ちる |
+| 行の消去 | Iミノが2つ並ぶ場面 | ゆっくり再生 | そろった1行が消える |
+| 再生速度 | 低速と高速 | ⏩ 速度を変える | 同じ記録を別の速さで見る（ミノ操作ではない） |
+
 
 ---
 
@@ -15051,6 +15192,15 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦です。向きを変えた直後は少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 横線 | 横のダイヤルだけ回す | ↔️ 操作 | 横方向に線が引かれる |
+| 縦横の図形 | 横と縦を交互に動かす | ↔️ ↕️ 操作 | 直角でつながった線を描ける |
+| 消去 | 線を引いた後 | 🫨 振る | 線が少しずつ薄れる |
+
 
 ---
 
@@ -15159,6 +15309,15 @@ hints[2]{target,title,text}:
   "#pixel-toy-picture",🖼️ 絵の一致,色と形と模様を、すべて見比べます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 形の一致 | 一期一会の形 | A・B・Cから選ぶ | 答え合わせが出る |
+| 同じ問題を再挑戦 | 一度答えを選ぶ | もう一度 | 同じ問題で再挑戦できる |
+| 新規問題 | 解答済みの問題 | 🆕 新しい問題 | 直前とは異なる形が生成される |
+
+
 ---
 
 # 🧍 棒人間工房
@@ -15241,6 +15400,15 @@ hints[2]{target,title,text}:
   "#stick-studio-role",🧍 立場を選ぶ,同じ合図を別の人の立場で見比べます。
   "#stick-studio-focus",👀 視線を変える,向きだけを変えると視野が変わります。音の模式値は、距離が同じなら変わりません。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 視野 | 観客を選ぶ | 目線を2回、45°ずつ回す | 視野に入る相手の表が変わる |
+| 照明の合図 | 照明を選ぶ | 合図へ視線を向ける | 合図の相手へ向くことを確認する |
+| 立場と音 | 演者・観客を順に選ぶ | 音の強さと視野を見比べる | 位置に応じた模式値が変わる |
+
 
 ---
 
@@ -15347,6 +15515,15 @@ hints[3]{target,title,text}:
   "#rotation-studio-demo [data-rotor-drag]",🧪 抵抗,抵抗があると、回転のエネルギーが減っていきます。
   "#rotation-comparisons",📈 抵抗を比べる,開くと、同じ物体の4つの抵抗をグラフで比べられます。
 ```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 理想回転 | 球・抵抗ゼロ | ▶ 再生 | 理想条件下で損失が0のままになる |
+| 抵抗あり | 同じ球・抵抗あり | 記録時刻を進める | 角速度とエネルギーが減る |
+| 外観変更 | 任意の文字「●」に変更 | 同条件で表示 | 見た目だけ変わり、仮定した慣性は変わらない |
+
 
 ---
 
@@ -15490,6 +15667,15 @@ hints[5]{target,title,text}:
   "#search-accuracy",⚖️ 資料の行を判定,押すまでモデルは読みません。出た行は、残す・取り消し・消すを自分で選び直せます。
 ```
 
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 概念候補 | 「水の沸点と気圧の関係」 | 🧩 概念候補を抽出 | 検索対象の候補が出る（事実の確定ではない） |
+| 合成テキスト | 「1気圧で水は約100℃で沸騰する。」 | 📥 テキストを置く → 行判定 | 資料の行と判定を別々に確認する |
+| 判定の記録 | 架空の資料のカード | 📜 TOONにする | 文字・判定・根拠が出る。画像本体は入りません |
+
+
 ---
 
 # 🪞 セルフ正直工房
@@ -15543,6 +15729,41 @@ hints[3]{target,title,text}:
   "#honesty h1",🪞 数字は手で書かない,現在のビルド計測と GitHub の観測時刻を区別します。
   "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
   "#honesty h2:nth-of-type(4)",📐 線を越えた画面,次に短くする候補です。いちばん長い画面から並びます。
+```
+
+## 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 新鮮さ | GitHubの観測時刻とビルドの表示 | 🔎 点検・観測原本を開く | 実観測とビルド時点を区別する |
+| 失敗率 | CIの失敗数と取得実行数 | 📉 客観指標を見る | 実際の対象範囲・失敗ワークフローを確認する |
+| 移管の記録 | 制約と負債の札 | ✅ 移管完了を選ぶ | 完了と未解決事項を区別して見られる |
+
+
+
+---
+
+# 📚 例の工房
+
+各工房の原稿に書いた入力例・操作例・確認点と、既存の見本ライブラリを集めた見本集です。各例の原稿はそれぞれの工房にあり、このページはビルド時に集約するだけです。
+
+入力例は練習用です。操作は自分で対象工房を開いて行います。実行しない例を実行済みとは扱いません。
+
+```toon
+gather:
+  examples: site
+```
+
+## ❓ 使い方
+
+見本を開き、入力・条件と操作を読んで、対象工房で試します。見本のIDは原稿内の識別子です。工房のライブラリや使い方と同じ原本を参照します。
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#example-studio h1",例の工房,各工房にある記載例をまとめています。
+  "#example-studio h2",工房の例,目的に合う工房を選んで開きます。
 ```
 
 ---

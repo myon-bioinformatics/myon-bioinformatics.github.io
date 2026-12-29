@@ -130,6 +130,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🌀 回転工房 | 鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#rotation-studio) |
 | ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#judgment) |
 | 🪞 セルフ正直工房 | このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#honesty) |
+| 📚 例の工房 | 各工房の記載例・入力例・見本を集めて試し方と確認点を見渡す。 | このサイト | markdown · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#example-studio) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカードです。読む文は `docs/site.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`・提供元のリポジトリの `from`）と、🌐 のほかの言語の名前の `names` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章は、`docs/site.md` にあるカードと同じ題名（`# `）の原稿に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。

@@ -7355,6 +7355,38 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
 
 
+def test_example_studio_gathers_all_tool_examples_and_live_catalogues(monkeypatch):
+    rich, front = _front()._rich_markdown(), _front()
+    tools = [row for row in front.manuscript(ROOT)["tools"] if row["from"] and row["id"] != "example-studio"]
+    generated = rich.gathered_markdown(rich.read("docs/site.md#example-studio"), [])
+    assert re.findall(r"^\[工房を開く\]\(#([a-z-]+)\) · 原稿：", generated, re.M) == [row["id"] for row in tools]
+    assert "[工房を開く](#example-studio)" not in generated and "examples: site" not in generated
+    assert len(tools) >= 21
+    for row in tools:
+        tool = row["id"]
+        source = rich.read(f"docs/site.md#{tool}")
+        examples = [section for section in rich._sections(source) if section.startswith("## 📚 記載例\n")]
+        assert len(examples) == 1 and examples[0].split("\n", 1)[1].strip() in generated, tool
+        assert len(re.findall(r"^\| ", examples[0], re.M)) >= 5, tool
+        if tool in rich.app_named(source):
+            for case in rich.app_data(source, tool).get("library", []):
+                assert case["note"] in generated, (tool, case["case"])
+    commands = rich._toon_tables(rich.read("docs/site.md#💬 横断チャットのコマンド"))["commands"]
+    for command in commands.values():
+        for example in command["examples"]:
+            assert "````text\n" + example + "\n````" in generated
+    page = PAGES.view_markup(SITE, "example-studio")
+    assert page and "例の工房" in page and "rich-fence-error" not in page
+    assert all(f'href="#{row["id"]}"' in page for row in tools)
+    # The projection follows the original immediately; a missing section cannot silently become a blank example page.
+    path = "docs/site.md#maps"
+    read = rich.read
+    monkeypatch.setattr(rich, "read", lambda src, *a, **kw: read(src, *a, **kw).replace(
+        "## 📚 記載例", "## 別の節") if src == path else read(src, *a, **kw))
+    with pytest.raises(ValueError, match=r"docs/site.md#maps"):
+        rich.site_examples()
+
+
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     """🧰 The handbook is a library manuscript, not a separate tool; 🪄 keeps its manuscript around
     its app: its topics are the app's cards, the notes' figures open below them."""
