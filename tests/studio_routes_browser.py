@@ -4608,7 +4608,7 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
             expect(scroll.locator('details[data-example="true"][open]')).to_have_count(0)
             charts = {"thin-lens-imaging": 2, "arrhenius-ramp": 3, "bernoulli-streamline": 1}
             expect(scroll.locator("figure.dragowing-figure")).to_have_count(charts[key])
-            expect(scroll.get_by_text("検算済みの観測図と対応する値")).to_be_visible()
+            expect(scroll.get_by_text("図と対応する値")).to_be_visible()
             expect(scroll.locator("table").last).to_contain_text("条件")
             example = scroll.locator('details[data-example="true"]').first
             expect(example.locator("p").first).not_to_be_visible()

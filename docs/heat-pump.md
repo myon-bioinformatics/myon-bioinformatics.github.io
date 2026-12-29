@@ -1,6 +1,6 @@
 # ❄️ エアコンのヒートポンプ（冷媒の循環と熱移動）
 
-エアコンは冷たい空気を新しく作るのではなく、冷媒を 4 段階で循環させて **室内の熱を外へ運ぶ** 仕組みです（FFSS [fluidlib/heat_pump.py](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122)）。
+エアコンは冷たい空気を新しく作るのではなく、冷媒を 4 段階で循環させて **室内の熱を外へ運ぶ** 仕組みです（[元の計算](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/122)）。
 
 ## 冷媒循環の 4 段階
 
@@ -15,7 +15,7 @@ blocks[1]:
       4️⃣,膨張弁（減圧）,細い穴を通して圧力を下げ、低温・低圧の状態へ戻す。
 ```
 
-## 循環フロー（DRAgoWing）
+## 循環フロー
 
 ```toon
 graph:

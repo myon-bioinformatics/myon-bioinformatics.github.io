@@ -4122,7 +4122,7 @@ export function bindWorldRpg(el){
   }
   const meterFill=worldEl("i"),meterText=worldEl("span");
   const stageBadge=worldEl("strong"),stageDesc=worldEl("p",{className:"ui-rpg-subnote"});
-  const repoLine=worldEl("p",{className:"ui-rpg-subnote",textContent:`📦 関連リポジトリ: ${d.repo}（${d.title}）`});
+  const repoLine=worldEl("p",{className:"ui-rpg-subnote",textContent:d.title});
   const loreLine=worldEl("p",{className:"ui-rpg-text"});
   const careActions=worldEl("div",{className:"ui-rpg-actions"});
   const syncDragon=()=>{
@@ -4348,7 +4348,7 @@ export function bindWorldRpg(el){
       worldEl("div",{className:"ui-rpg-row-top"},
        worldEl("strong",{textContent:seen?`${stg.emoji} ${d.name}（${d.title}）`:"🥚 ？？？（未知の龍）"}),
        worldEl("span",{textContent:seen?`絆 ${bond}/${d.bond_max}`:"未発見"})),
-      worldEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 📦 ${d.repo} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
+      worldEl("p",{className:"ui-rpg-subnote",textContent:seen?`${stg.label} ｜ 🏆 秘宝: ${bond>=d.bond_max?d.relic_label:"【未覚醒】"}`:"まだ出会っていない。探索して見つけよう！"}),
       seen?worldEl("div",{className:"ui-rpg-actions"},worldEl("button",{type:"button",className:"ui-rpg-btn",textContent:"🐉 お世話・話す",onclick:()=>{closeModal();openDragonDialog(sid)}})):null);
     })));
    }else if(activeTab==="fame"&&rpg.fame){

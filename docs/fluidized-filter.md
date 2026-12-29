@@ -1,6 +1,6 @@
 # 🐟 流動性ろ材（MBBR）とロールろ材の比較
 
-FFSSの[簡易モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/d07893c6adf4b23cac712f24957b1fe2d13d1f68/fluidlib/fluidized_filter.py)でろ材2方式を比較します。図はモデルの計算例で、実設備の清掃頻度・水質・魚の健康を予測するものではありません。
+[簡易モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/d07893c6adf4b23cac712f24957b1fe2d13d1f68/fluidlib/fluidized_filter.py)でろ材2方式を比較します。図はモデルの計算例で、実設備の清掃頻度・水質・魚の健康を予測するものではありません。
 
 ## ろ材方式の比較
 
@@ -13,7 +13,7 @@ blocks[1]:
       🫧,流動性ろ材（エア循環）,この計算例では捕捉分がゼロになる設定。目詰まりや清掃の有無を実証したものではない。
 ```
 
-## 14日間の累積換算量（DRAgoWing）
+## 14日間の累積換算量
 
 モデルの既定条件での計算例です。質量はモデル内の同一基準で数え、硝酸イオンの実測質量を表しません。
 
