@@ -2492,7 +2492,7 @@ def test_world_text_manuscript_variants_are_the_words_or_refused(name):
     text = {
         "as-written": WORLD_TEXT_MANUSCRIPT,
         "no-block": re.sub(r"```toon\ntext\[.*?```\n", "", WORLD_TEXT_MANUSCRIPT, flags=re.S),
-        "two-blocks": WORLD_TEXT_MANUSCRIPT + WORLD_TEXT_MANUSCRIPT[WORLD_TEXT_MANUSCRIPT.index("```toon"):],
+        "two-blocks": re.sub(r"(```toon\ntext\[.*?```\n)", r"\1\1", WORLD_TEXT_MANUSCRIPT, flags=re.S),
         "key-twice": WORLD_TEXT_MANUSCRIPT.replace("\n  zoom,", "\n  avatar,", 1),
         "word-missing": WORLD_TEXT_MANUSCRIPT.replace("Badilisha emoji", '""', 1),
     }[name]
@@ -2502,6 +2502,16 @@ def test_world_text_manuscript_variants_are_the_words_or_refused(name):
             W.world_text(text)
         return
     assert W.world_text(text) == W.WORLD_TEXT                 # 🌐 the chrome's words are only their manuscript
+
+
+def test_the_talk_knowledge_is_its_manuscript_and_keeps_the_saved_topic_numbers():
+    from scripts import world_shell
+    graph = world_shell.dialogue_graph(W)
+    assert list(graph["terms"])[:16] == ["昼ヶ丘", "サツマイモ", "ドラゴン", "木の看板", "リバースロンドン", "癒しの水", "火", "パリ", "MP", "設定",
+                                         "復活の呪文", "竜の巻物", "探索の巻物", "敵", "未取得のどうぐ", "やくそう"]   # topic1..3 of a kept adventure are places in this list
+    for fact in graph["facts"]:
+        assert fact["text"] and all((ROOT / url.removeprefix(world_shell.MANUSCRIPTS)).is_file() for url in fact["urls"]), fact
+    assert [fact.get("mode") for fact in graph["facts"][1:3]] == ["field", "battle"]
 
 
 LESSONS_TEXT = (ROOT / "docs/world-lessons.md").read_text(encoding="utf-8")

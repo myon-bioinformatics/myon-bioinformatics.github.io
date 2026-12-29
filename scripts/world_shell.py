@@ -304,67 +304,39 @@ if(tongue){document.addEventListener('ui-lang',e=>follow(e.detail?.lang));follow
 """
 
 
-EXPLORATION_SCROLL_SOURCE = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/904cff96506cb6b8d8e2afeaeb171d0da63f41eb/scripts/world.py#L2280-L2287"
+MANUSCRIPTS = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/"
+TALK_SOURCE = MANUSCRIPTS + "docs/world-text.md"   # 📜 scroll, terms, relations and facts: world.WORLD_TALK
 
 
 def exploration_scroll_guide(world):
     effects = world.exploration_scroll_text()
-    label = escape(world.EXPLORATION_SCROLL["label"])
+    guide = world.WORLD_TALK["guide"]
+    links = [{"label": "道具の定義（GitHub）", "href": TALK_SOURCE}, *guide["links"]]
     return (
         '<article aria-labelledby="exploration-guide-title">'
-        f'<h2 id="exploration-guide-title">{label}をいつ使う？</h2>'
+        f'<h2 id="exploration-guide-title">{escape(world.EXPLORATION_SCROLL["label"])}をいつ使う？</h2>'
         '<h3>効果</h3>'
         f'<p>{escape(effects["reuse"])}</p>'
         f'<ul><li>{escape(effects["field"])}</li><li>{escape(effects["battle"])}</li></ul>'
         '<h3>戦闘での使いどころ</h3>'
-        '<ul><li>巻物を持っていて薬草を補充したいとき、次が通常攻撃でHPに余裕があれば、薬草を探す手があります。</li>'
-        '<li>次が強攻撃なら、まずぼうぎょを優先します。</li>'
-        '<li>次の攻撃が分からなければ、敵の予告や「💡 ヒント」を確認します。</li></ul>'
-        f'<p><a href="{EXPLORATION_SCROLL_SOURCE}">道具の定義（GitHub）</a>'
-        '<a href="https://github.com/myon-bioinformatics/OnTautoLogy/pull/72">攻略判断の検証例（GitHub）</a></p></article>'
+        f'<ul>{"".join(f"<li>{escape(line)}</li>" for line in guide["tactics"])}</ul><p>'
+        + "".join(f'<a href="{escape(link["href"], quote=True)}">{escape(link["label"])}</a>' for link in links) + '</p></article>'
     )
 
 
 def dialogue_graph(world):
-    """Compile the GitHub-backed world facts into bounded paths using the pinned ONTO / OTL APIs."""
+    """Compile the manuscript's world facts (docs/world-text.md) into bounded paths using the pinned ONTO / OTL APIs."""
     from ontautology import reach
     from ontautology_shared._onto.ontology import violations
 
-    source = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py"
-    scrolls = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py"
-    reusable = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py"
-    scroll = world.EXPLORATION_SCROLL
-    scroll_text = world.exploration_scroll_text()
-    field_target, battle_target = (scroll[mode]["target"] for mode in ("field", "battle"))
-    nodes = {
-        "昼ヶ丘": ("場所", ["ヒルガオカ"]), "サツマイモ": ("道具", ["さつまいも", "おいも", "いも", "🍠"]),
-        "ドラゴン": ("住人", ["竜", "りゅう", "🐉"]), "木の看板": ("目印", ["看板", "nogard"]),
-        "リバースロンドン": ("場所", ["ロンドン", "London"]), "癒しの水": ("道具", ["いやしの水", "マナのしずく"]),
-        "火": ("地形", ["炎", "🔥"]), "パリ": ("場所", ["Paris"]), "MP": ("能力", ["魔力"]),
-        "竜の巻物": ("道具", ["竜のまきもの"]), scroll["label"]: ("道具", ["探索のまきもの"]), "敵": ("相手", ["魔物"]),
-        field_target: ("道具", ["未取得のアイテム"]), battle_target: ("道具", ["薬草"]),
-        "設定": ("道具", ["⚙️", "歯車", "セーブ"]), "復活の呪文": ("形式", ["呪文", "じゅもん"]),
-    }
-    vocabulary = {"産物": (["場所"], "道具"), "好物": (["住人"], "道具"), "現れる": (["住人"], "目印"),
-                  "所在地": (["目印", "地形"], "場所"), "消す": (["道具"], "地形"), "回復": (["道具"], "能力"),
-                  "保存形式": (["道具"], "形式")}
-    vocabulary.update({"発見対象": (["道具"], "道具"), "呼べる": (["道具"], "住人"), "攻撃対象": (["道具"], "相手")})
-    facts = [
-        ("竜の巻物", "呼べる", "ドラゴン", "ロンドンで初めてドラゴンをなでると竜の巻物を受け取る。旅先でも同じドラゴンを呼べる。", scrolls + "#L2571", scrolls + "#L2604"),
-        (scroll["label"], "発見対象", field_target, scroll_text["field"] + scroll_text["reuse"], EXPLORATION_SCROLL_SOURCE),
-        (scroll["label"], "発見対象", battle_target, scroll_text["battle"] + scroll_text["reuse"], EXPLORATION_SCROLL_SOURCE),
-        ("竜の巻物", "攻撃対象", "敵", "戦闘中はドラゴンが敵1体を攻撃する。巻物は何度でも使える。", reusable + "#L2925"),
-        ("昼ヶ丘", "産物", "サツマイモ", "昼ヶ丘でサツマイモが育つ。", source + "#L3322"),
-        ("ドラゴン", "好物", "サツマイモ", world.example_data("overworld")["rpg"]["npcs"]["meadow-npc-smith"]["topic"]["answer"], source + "#L3302"),
-        ("ドラゴン", "現れる", "木の看板", "木の看板の陰にドラゴンがいるらしい。", source + "#L2580"),
-        ("木の看板", "所在地", "リバースロンドン", "ロンドンには nogard と書かれた木の看板がある。", source + "#L3259"),
-        ("癒しの水", "消す", "火", "癒しの水は正面の火を一つ消す。", source + "#L2540"),
-        ("火", "所在地", "パリ", "パリでは村で拾った水を火に使える。", source + "#L2540"),
-        ("癒しの水", "回復", "MP", "人に使うとMPを10回復する。", source + "#L3482"),
-        ("設定", "保存形式", "復活の呪文", "冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。",
-         "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246",
-         "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"),
-    ]
+    talk, scroll, effects = world.WORLD_TALK, world.EXPLORATION_SCROLL, world.exploration_scroll_text()
+    npcs = world.example_data("overworld")["rpg"]["npcs"]
+    nodes = {row["name"]: (row["type"], row["aliases"].split()) for row in talk["terms"]}
+    vocabulary = {row["relation"]: (row["from"].split(), row["to"]) for row in talk["relations"]}
+    modes = {(scroll["label"], scroll[mode]["target"]): mode for mode in ("field", "battle")}
+    facts = [(row["source"], row["relation"], row["target"], MANUSCRIPTS + row["evidence"] if row["evidence"] else TALK_SOURCE,
+              npcs[row["text"]]["topic"]["answer"] if row["text"] in npcs else
+              row["text"] or effects[modes[row["source"], row["target"]]] + effects["reuse"]) for row in talk["facts"]]
     edges = [{"source": a, "relation": r, "target": b} for a, r, b, *_ in facts]
     findings = violations({"nodes": [{"id": n, "type": t} for n, (t, _) in nodes.items()], "edges": edges}, vocabulary)
     if findings:
@@ -379,15 +351,10 @@ def dialogue_graph(world):
                 chain = row["via"]
                 steps[row["node"]] = [*steps.get(chain[-2], []), row["edge"]["fact"]]
         paths[start] = list(steps.values())
-    records = [{"edge": f"{a} → {r} → {b}", "text": msg, "urls": urls} for a, r, b, msg, *urls in facts]
-    contexts = {
-        field_target: ("field", "移動", "探索中", "非戦闘"),
-        battle_target: ("battle", "戦闘", "バトル"),
-    }
-    for index, (subject, _, target, *_) in enumerate(facts):
-        if subject == scroll["label"]:
-            mode, *aliases = contexts[target]
-            records[index].update(mode=mode, context=[scroll[mode]["context"], *aliases])
+    records = [{"edge": f"{a} → {r} → {b}", "text": text, "urls": [url]} for a, r, b, url, text in facts]
+    for record, (a, _, b, *_) in zip(records, facts):
+        if mode := modes.get((a, b)):
+            record.update(mode=mode, context=[scroll[mode]["context"], *scroll[mode]["aliases"].split()])
     return {"terms": {name: [name, *aliases] for name, (_, aliases) in nodes.items()}, "facts": records, "paths": paths}
 
 

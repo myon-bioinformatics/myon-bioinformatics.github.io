@@ -2296,7 +2296,7 @@ WORLD_NAMES = ("names", "dots", "off")   # the name layer of a map: see docs/wor
 def world_text(text: str) -> dict[str, tuple[str, ...]]:
     """🌐 The chrome's words from their manuscript (docs/world-text.md): one ```toon table ``text``, a key and its word in
     each of CHROME_LANGS in order; a key written twice or a word missing in a language is refused here."""
-    data = _toon_block(text, "🌐 a world-text manuscript has one ```toon text table")
+    data = _toon_block(text.split("\n## ")[0], "🌐 a world-text manuscript has one ```toon text table under its title")
     codes = [code for code, _ in CHROME_LANGS]
     if not isinstance(data, dict) or set(data) != {"text"} or not isinstance(data["text"], list) or not data["text"]:
         raise ValueError("🌐 the block is a text table, a row per word")
@@ -2311,7 +2311,10 @@ def world_text(text: str) -> dict[str, tuple[str, ...]]:
     return words
 
 
-WORLD_TEXT = world_text((Path(__file__).resolve().parents[1] / "docs/world-text.md").read_text(encoding="utf-8"))
+_words = (Path(__file__).resolve().parents[1] / "docs/world-text.md").read_text(encoding="utf-8")
+WORLD_TEXT = world_text(_words)
+WORLD_TALK = _toon_block(_words.split("\n## ")[1], "📜 its ## section has one ```toon block: scroll, terms, relations and facts")
+EXPLORATION_SCROLL = WORLD_TALK["scroll"]
 
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
@@ -3349,16 +3352,6 @@ globalThis.webUiWorld={fitZoom,clampFocus,travelSeconds,minutesUntil,boardClock,
 bindWorlds();
 """
 
-EXPLORATION_SCROLL = {
-    "id": "meadow-drop-scroll",
-    "label": "探索の巻物",
-    "reusable": True,
-    "field": {"context": "移動中", "target": "未取得のどうぐ", "radius_tiles": 6, "duration_seconds": 3},
-    "battle": {"context": "戦闘中", "target": "やくそう", "item_id": "meadow-drop-herb",
-               "chance_percent": 30, "quantity": 1, "uses_turn": True},
-}
-
-
 def exploration_scroll_text() -> dict[str, str]:
     field, battle = EXPLORATION_SCROLL["field"], EXPLORATION_SCROLL["battle"]
     field_text = (f'{field["context"]}は同じ階の{field["radius_tiles"]}マス以内にある'
@@ -3512,7 +3505,7 @@ export function bindWorldRpg(el){
  for(const it of rpg.shop)stock.set("shop:"+it.id,{...it,atk:0});
  const flags=Object.entries(groups).flatMap(([group,ids])=>[...new Set(ids)].sort().map(id=>[group,id,group+":"+id]));
  // Slot 1 is the most recent exchange.
- const topics=["","昼ヶ丘","サツマイモ","ドラゴン","木の看板","リバースロンドン","癒しの水","火","パリ","MP","設定","復活の呪文","竜の巻物","探索の巻物","敵","未取得のどうぐ","やくそう"];
+ const topics=["",...(typeof worldKnowledge==="undefined"?[]:Object.keys(worldKnowledge.terms))];
  const memoryKeys=["topic1","topic2","topic3"];
  const remember=name=>{   // 🧙 kept at once: what the talk remembers travels in ⚙️ 📜 like the rest
   state.topic3=state.topic2;state.topic2=state.topic1;state.topic1=Math.max(0,topics.indexOf(name));keepAdventure();
