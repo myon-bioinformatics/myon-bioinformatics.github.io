@@ -3905,30 +3905,39 @@ def kinds_apart(fragment):
     return "".join(out), files
 
 
-def example_buttons(fragment, sets, names):
+def example_buttons(fragment, sets, names, *, scope="各工房"):
     """🗃️ 📋 and ▶ beside every example of a drawn page: a code block or a one-line example goes where the last ``examples`` above
     it says (``sets`` collects those), and where it says nowhere it is only copied."""
     at = None
+    heading, count = scope, 0
 
-    def buttons():
+    def buttons(markup):
+        nonlocal count
+        count += 1
+        plain = html.unescape(re.sub(r"<[^>]+>", "", markup))
+        first = next((line.strip() for line in plain.splitlines() if line.strip()), "")
+        label = html.escape(f"写す：{heading}（{scope} {count}）" + (f" {first[:32]}" if first else ""), quote=True)
         opens = at is not None and sets[at].get("into")
         icon, name = names.get(sets[at]["tool"], "▶ ").split(" ", 1) if opens else ("", "")
-        return ('<p class="example-do"><button type="button" class="ui-button" data-example-copy aria-label="写す" title="写す">📋</button>'
+        return (f'<p class="example-do"><button type="button" class="ui-button" data-example-copy aria-label="{label}" title="写す">📋</button>'
                 + (f'<a class="ui-button" href="#{sets[at]["tool"]}" data-example-open aria-label="{html.escape(name, quote=True)}で開く" '
                    f'title="{html.escape(name, quote=True)}で開く">▶ {html.escape(icon, quote=False)}</a>' if opens else "") + "</p>")
 
     def fill(match):
-        nonlocal at
+        nonlocal at, heading
+        if match["heading"] is not None:
+            heading = " ".join(html.unescape(re.sub(r"<[^>]+>", "", match["heading"])).split())[:48] or scope
+            return match[0]
         if match["set"] is not None:
             sets.append(json.loads(html.unescape(match["set"])))
             at = len(sets) - 1
             return "<div>"
         here = f'data-example="{"" if at is None else at}"'
         if match["row"]:
-            return f'<li {here}>{match["row"]}{buttons()}'
-        return f'<div {here}>{match["block"]}{buttons()}</div>'
+            return f'<li {here}>{match["row"]}{buttons(match["row"])}'
+        return f'<div {here}>{match["block"]}{buttons(match["block"])}</div>'
 
-    return re.sub(r'<div data-example-set="(?P<set>[^"]*)">|<li data-example>(?P<row><code translate="no">.*?</code>)'
+    return re.sub(r'<h[2-6]\b[^>]*>(?P<heading>.*?)</h[2-6]>|<div data-example-set="(?P<set>[^"]*)">|<li data-example>(?P<row><code translate="no">.*?</code>)'
                   r'|(?P<block><pre><code\b[^>]*>.*?</code></pre>)', fill, fragment, flags=re.S)
 
 
@@ -3978,7 +3987,7 @@ def examples_panel(ui):
         drawn = re.sub(r'(<h[1-6] id="|<a [^>]*?href="#)([^"]+)"', lambda m: f'{m[1]}{EXAMPLES}-{m[2]}"' if html.unescape(m[2]) in own else m[0], drawn)
         # one kind at a time, never the whole column: no 📖 全部開く (its box stays, unchecked, for the rule that stills a closed section's figures)
         drawn = re.sub(r'(<input type="checkbox" class="ui-nav-every")([^>]*>)<label.*?</label>', r"\1 hidden\2", drawn, count=1)
-        drawn, files = kinds_apart(example_buttons(drawn.replace("language-toon-page", "language-toon"), sets, names))
+        drawn, files = kinds_apart(example_buttons(drawn.replace("language-toon-page", "language-toon"), sets, names, scope="文書見本"))
     fragment = re.sub(r'href="#([^"]*)"', lambda m: f'href="#{ids[html.unescape(m[1])]}"' if html.unescape(m[1]) in ids else m[0], fragment)
     fragment = example_buttons(fragment.replace("language-toon-page", "language-toon"), sets, names)
     if TOOL in sections:

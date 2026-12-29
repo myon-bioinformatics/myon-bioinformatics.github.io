@@ -225,8 +225,19 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
         document = _front_module().document(ROOT, samples=samples)
     doors = tuple(page_doors(document))
     seen = Counter(door['label'] for door in doors)
-    return tuple({**door, 'label': f"{door['path'][-1]} {door['label']}", 'path': door['path'][:-1]}
-                 if seen[door['label']] > 1 and len(door['path']) > 1 else door for door in doors)
+    doors = tuple({**door, 'label': f"{door['path'][-1]} {door['label']}", 'path': door['path'][:-1]}
+                  if seen[door['label']] > 1 and len(door.get('path', [])) > 1 else door for door in doors)
+    # A project's public guide and GitHub repository can share its short name.
+    # Distinguish the two destinations without changing their order or href.
+    identities = Counter((tuple(d.get('path', [])), d['label']) for d in doors)
+    def destination(door):
+        key = (tuple(door.get('path', [])), door['label'])
+        if identities[key] == 1:
+            return door
+        host = urlsplit(door['href']).hostname
+        suffix = 'Pages' if host == 'myon-bioinformatics.github.io' else 'GitHub' if host == 'github.com' else ''
+        return {**door, 'label': f"{door['label'][:40-len(suffix)-3]} · {suffix}"} if suffix else door
+    return tuple(destination(door) for door in doors)
 
 
 def _front_snapshot(root: Path, samples: frozenset, guide_demos=()):
