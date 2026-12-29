@@ -993,6 +993,25 @@ def test_content_refresh_never_renders_shared_assets(tmp_path, monkeypatch):
     assert {p.name for p in tmp_path.iterdir()} == {'uv.lock', 'profile.json', 'projects.json'}
 
 
+def test_content_refresh_derives_manifest_description_from_profile(tmp_path, monkeypatch):
+    shutil.copy2(ROOT / 'uv.lock', tmp_path)
+    manifest = json.loads((ROOT / 'manifest.webmanifest').read_text(encoding='utf-8'))
+    assert manifest['description'] == json.loads((ROOT / 'profile.json').read_text())['headline']
+    path = tmp_path / 'manifest.webmanifest'
+    path.write_text(json.dumps(manifest), encoding='utf-8')
+    profile = {'headline': '新しいプロフィール — new headline'}
+    monkeypatch.setattr(assets._front_module(), 'public_json',
+                        lambda _: {'profile.json': json.dumps(profile), 'projects.json': '[]'})
+    monkeypatch.setattr(assets, 'render', lambda _: pytest.fail('unexpected shared asset generation'))
+    assert set(assets.refresh_content(tmp_path)) == {'profile.json', 'projects.json', 'manifest.webmanifest'}
+    out = json.loads(path.read_text(encoding='utf-8'))
+    assert out == {**manifest, 'description': profile['headline']}
+    assert '新しいプロフィール' in path.read_text(encoding='utf-8')
+    before = path.read_bytes()
+    assets.refresh_content(tmp_path)
+    assert path.read_bytes() == before
+
+
 def test_invalid_output_does_not_refresh(monkeypatch):
     monkeypatch.setattr(assets, 'refresh_content', lambda: pytest.fail('unexpected refresh'))
     with pytest.raises(ValueError, match='source snapshot'):

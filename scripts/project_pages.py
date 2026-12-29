@@ -5,7 +5,7 @@ resolved to one commit in ``uv.lock``; ``uv run --locked --only-group pages`` in
 Normal generation verifies the installed commit against that sole pin. The generated assets and their
 SHA-256 receipt are not kept in git: ``--output DIR`` writes them, and ``--stage DIR`` writes the whole
 site for tests and local previews. CI compares two independent generations byte for byte.
-``--refresh-content`` only refreshes the public JSON and README table from the manuscript.
+``--refresh-content`` only refreshes the public JSON, manifest description and README table from the manuscript.
 
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
@@ -4428,9 +4428,16 @@ def tools_readme() -> str:
 
 
 def refresh_content(root: Path = ROOT) -> tuple[str, ...]:
-    """Refresh only the checked-in public JSON and README table from the manuscript."""
+    """Refresh only the checked-in public JSON, manifest description and README table from the manuscript."""
     verify_pin(installed_commit(), root)
     files = _front_module().public_json(root)
+    manifest = root / 'manifest.webmanifest'
+    if manifest.is_file():
+        # The icon, scope and app identity stay in the manifest; the description
+        # is the same profile headline as the front page's metadata.
+        record = json.loads(manifest.read_text(encoding='utf-8'))
+        record['description'] = json.loads(files['profile.json'])['headline']
+        files['manifest.webmanifest'] = json.dumps(record, ensure_ascii=False, indent=2) + '\n'
     readme = root / 'README.md'
     if readme.is_file():
         text = readme.read_text(encoding='utf-8')
@@ -4449,7 +4456,7 @@ def main(argv=None):
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-content', action='store_true',
-                        help="rewrite profile.json / projects.json from docs/site.md and the README's 🧰 table from the cards")
+                        help="rewrite profile.json / projects.json and the manifest description from docs/site.md, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',

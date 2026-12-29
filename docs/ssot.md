@@ -47,6 +47,12 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 たとえばワールド／大阪のガイド（`docs/world-guide.toon`・`docs/osaka-guide.toon` と同名の `.md`）は、両方ともゲーム仕様からの生成物。Markdown は既存 GitHub 閲覧リンクのため保持し、TOON は Git へ保存せず [Pages のワールド探索ガイド](https://myon-bioinformatics.github.io/docs/world-guide.toon) と [大阪の捜査手帳](https://myon-bioinformatics.github.io/docs/osaka-guide.toon) として毎回生成する。チャット索引はこの生成グラフのバイト数・SHA-256・生成元コミットを記録し、同じファイル名で検索・閲覧・質問できる。グラフは Ironmate の `dump_toon` で TOON に書き、テストは `parse_toon` で読んで生成結果と照合する（ノード・辺・診断の順序と参照もそのまま）。元の証跡と新たな計測を混同しない。
 
+The portfolio web manifest owns its app name, icons, scope and start URL.
+Its description is derived from the manuscript's profile headline by the
+same `--refresh-content` command; it is not a second profile definition.
+The browser evidence GIF's date, browser, counts and digest belong to
+`docs/evidence/browser.json`, rather than a copied README snapshot.
+
 ## Ownership rules
 
 1. Change a fact in its canonical source first.

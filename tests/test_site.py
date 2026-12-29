@@ -4751,6 +4751,7 @@ def test_home_screen_shortcut_opens_the_portfolio_with_its_label_and_real_icons(
     assert (manifest["id"], manifest["start_url"], manifest["scope"], manifest["display"]) == ("./", "./", "./", "browser")
     page = parse_page(SITE / "index.html")
     assert manifest["name"] == page.title
+    assert manifest["description"] == json.loads((SITE / "profile.json").read_text(encoding="utf-8"))["headline"]
     assert len(manifest["short_name"]) <= 12                       # longer home-screen labels are cut off
     for icon in manifest["icons"]:
         assert icon["type"] == "image/png" and icon["sizes"] == png_size(SITE / icon["src"]), icon
