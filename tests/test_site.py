@@ -731,7 +731,10 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell, re.S)[1])
     required = rich.RESERVED_IDS - rich.EXCHANGE_IDS
     expected_exchange = rich.EXCHANGE_IDS if 'latex' in config['languages'] else set()
-    assert set(before) <= rich.RESERVED_IDS and required <= set(order.ids)
+    # 🗃️ the tool that stands first is another view: what it holds is named after that view (``examples-…``) or is a
+    # part's own id with its digest (``ui-nav-7ce8f204-…``), which no heading's words become
+    ahead = {one for one in before if not re.fullmatch(rf'{rich.EXAMPLES}-.+|ui-[a-z]+-[0-9a-f]{{8}}(?:-[a-z-]+)?', one)}
+    assert ahead <= rich.RESERVED_IDS and required <= set(order.ids)
     assert set(order.ids) & rich.EXCHANGE_IDS == expected_exchange
     assert len(before) == len(set(before))
     for ident in sorted(rich.RESERVED_IDS):
@@ -2516,8 +2519,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
     assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
     assert "テスト結果" not in rows["chat"]["text"] and "MCP" in rows["chat"]["text"]
-    assert hrefs[0] == "./tools/#better-than-word" and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
-    assert front.tool_consoles(frozenset({"tools/documents"}))[0] == {"title": "文書生成工房", "emoji": "📝", "href": hrefs[0], "src": "./media/pages/tools/documents.gif"}
+    assert hrefs[0] == "./tools/#examples" and "./tools/#better-than-word" in hrefs and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
+    assert front.tool_consoles(frozenset({"tools/documents"}))[1] == {"title": "文書生成工房", "emoji": "📝", "href": "./tools/#better-than-word", "src": "./media/pages/tools/documents.gif"}   # 🗃️ 例の工房 stands first
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.tool_consoles(frozenset(f"tools/{key}" for key in ids))
@@ -4517,6 +4520,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         return tools, names
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
+    holder = next(card for card in top if held(card))                                   # the first card that holds others
     extra = {code: f'word-{code}' for code in _front().LANGUAGES}
     but = lambda tool, **change: [{**row, **change} if row['id'] == tool else row for row in tools]
     return {
@@ -4528,7 +4532,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired', 'from': ''}], names),
         'tool-missing': (tools[:-2] + tools[-1:], names),
         'tool-twice': ([*tools, tools[-1]], names),
-        'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], names),
+        'held-before-its-card': ([*held(holder), *[row for row in tools if row['id'] != holder['id'] and row['in'] != holder['id']], holder], names),
         'name-for-no-tool': (tools, [*names, {'tool': 'nowhere', **extra}]),
         'name-twice': (tools, [*names, {'tool': 'motion', **extra}]),
         'page-without-manuscript': ([*tools, {**tools[-1], 'id': 'notes'}], names),
