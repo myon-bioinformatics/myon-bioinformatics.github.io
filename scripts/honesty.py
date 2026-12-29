@@ -247,8 +247,22 @@ def _stats(*items) -> dict:
     return {'type': 'stats', 'items': [[name, value if type(value) is int else _plain(value), *note] for name, value, *note in items]}
 
 
+def _toon(dump, kind: str, value) -> list[str]:
+    return ['```toon', dump({kind: value}).rstrip('\n'), '```', '']
+
+
 def _fence(dump, *blocks: dict) -> list[str]:
-    return ['```toon', dump({'blocks': list(blocks)}).rstrip('\n'), '```', '']
+    return _toon(dump, 'blocks', list(blocks))
+
+
+def _checklist(dump, title: str, heading: str, checks: list[dict]) -> list[str]:
+    return _toon(dump, 'checklist', {'title': title, 'sections': [{'heading': heading, 'items': [
+        {'label': check['label'], 'state': 'done' if check['ok'] else 'todo', 'note': ''} for check in checks]}]})
+
+
+def _bar(dump, rows, title: str, y_title: str, suffix: str) -> list[str]:
+    labels, values = zip(*rows)
+    return _toon(dump, 'bar', {'labels': list(labels), 'values': list(values), 'title': title, 'y_title': y_title, 'value_suffix': suffix})
 
 
 def _listing(dump, rows: list[dict], fold: str = '') -> list[str]:
@@ -449,17 +463,10 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     ticks = [*range(0, checked, step), checked]
     out = [f'## 🔎 点検 {passed}/{checked}', '',
            '公開する HTML から機械的に確かめた項目です。検索エンジンの採点ではありません。', '',
-           ':::cards 点検の結果', '```toon', 'needle:', f'  value: {passed}', '  lo: 0', f'  hi: {checked}', '  title: 満たした項目', '  unit: 項目',
-           f'  ticks[{len(ticks)}]: ' + ','.join(map(str, ticks)), '```', '']
+           ':::cards 点検の結果', *_toon(dump, 'needle', {'value': passed, 'lo': 0, 'hi': checked, 'title': '満たした項目', 'unit': '項目', 'ticks': ticks})]
     for page in report['pages']:
-        out += ['---', '```toon', 'checklist:', f'  title: "{page["path"]}"', '  sections[1]:', '    - heading: ページ',
-                f'      items[{len(page["checks"])}]{{label,state,note}}:']
-        out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in page['checks']]
-        out += ['```', '']
-    out += ['---', '```toon', 'checklist:', '  title: サイト全体', '  sections[1]:', '    - heading: ファイル',
-            f'      items[{len(report["site"])}]{{label,state,note}}:']
-    out += [f'        "{check["label"]}",{"done" if check["ok"] else "todo"},""' for check in report['site']]
-    out += ['```', ':::', '', *_observation_lead(observed),
+        out += ['---', *_checklist(dump, page['path'], 'ページ', page['checks'])]
+    out += ['---', *_checklist(dump, 'サイト全体', 'ファイル', report['site'])[:-1], ':::', '', *_observation_lead(observed),
             '## ⚖️ 重さ', '',
             '自己計測の報告を挿入する前の公開ファイルから数えています。自己計測ページの最終サイズは画面の容量表示で確認できます。', '',
             *_fence(dump, _stats(('公開するファイルの合計', _size(report['bytes'])),
@@ -469,10 +476,8 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
     out += [f'| `{_cell(page["path"])}` | {_size(page["bytes"])} | {_size(page["gzip"])} | {_size(page["script"])} | '
             f'{_size(page["style"])} | {page["inert"]} |' for page in report['pages']]
     out += ['', '見出しと画像の点検は、開いてすぐ文書にあるものだけを数えます。道具を開くまで出ない分は、右端の列です。']
-    kinds = list(report['kinds'].items())[:top]
-    out += ['', '```toon', 'bar:', f'  labels[{len(kinds)}]: ' + ','.join(name for name, _ in kinds),
-            f'  values[{len(kinds)}]: ' + ','.join(f'{count / 1_000_000:.2f}' for _, count in kinds),
-            '  title: ファイルの種類ごとの合計', '  y_title: MB', '  value_suffix: " MB"', '```', '']
+    out += ['', *_bar(dump, [(name, round(count / 1_000_000, 2)) for name, count in list(report['kinds'].items())[:top]],
+                      'ファイルの種類ごとの合計', 'MB', ' MB')]
     if views:
         out += _views(views, dump)
     source, drawn = sum(row['source'] for row in gains), sum(row['drawn'] for row in gains)
@@ -482,9 +487,7 @@ def manuscript(report: dict, gains: list[dict], unsupported: list[str], tools: d
                                  ('HTML', f'{drawn:,}', '字'), ('倍率', f'約 {drawn / max(source, 1):.0f}', '倍')))]
     best = gains[:top]
     if best:
-        out += ['```toon', 'bar:', f'  labels[{len(best)}]: ' + ','.join(row['kind'] for row in best),
-                f'  values[{len(best)}]: ' + ','.join(f'{row["times"]:.0f}' for row in best),
-                '  title: 原稿 1 字が何字になるか（大きい順）', '  y_title: 倍', '  value_suffix: 倍', '```', '']
+        out += _bar(dump, [(row['kind'], round(row['times'])) for row in best], '原稿 1 字が何字になるか（大きい順）', '倍', '倍')
     least = sorted(gains, key=lambda row: (row['times'], row['kind']))[:top]
     out += ['ほとんど増えない種類は、Markdown のままで足りる候補です。'
             + ('右端は、手引き以外の原稿で使った回数です。' if used is not None else ''), '',

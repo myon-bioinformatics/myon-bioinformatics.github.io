@@ -66,16 +66,18 @@ const draw = (got, focus) => {
 };
 // 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
 const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
+const ask = async (said, name, payload) => {   // 🐍 one unitcalc function in the one room, which starts on the first ask
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
+  if (!room.ready) { said.textContent = cfg.words.booting; await room.boot(); }
+  return JSON.parse(await room.call("invoke_json", ["unitcalc", name, JSON.stringify(payload)]));
+};
 const answer = async ({unit = null, focus, live = false} = {}) => {
   clearTimeout(timer);
   const text = input.value.trim(), mine = ++turn;
   if (!text) { clearResult(); status.textContent = ""; run.disabled = false; return; }
   if (!live) run.disabled = true;
   try {
-    room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
-    if (!room.ready) { status.textContent = cfg.words.booting; await room.boot(); }
-    const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "answer",
-      JSON.stringify({args: [text], kwargs: {digits: Number($("digits").value), steps: steps(), unit}})]));
+    const got = await ask(status, "answer", {args: [text], kwargs: {digits: Number($("digits").value), steps: steps(), unit}});
     if (mine !== turn) return;
     if (got.ok || !live) draw(got, focus);      // ⌨️ half-typed input never shows an error
     else clearResult();                       // but never display a different expression's answer
@@ -141,9 +143,7 @@ for (const form of home.querySelectorAll("[data-unit-formula]")) {
     for (const field of fields) data.symbols.find(row => row.id === field.dataset.formulaVariable).value = field.value.trim();
     submit.disabled = true;
     try {
-      room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
-      if (!room.ready) { state.textContent = cfg.words.booting; await room.boot(); }
-      const got = JSON.parse(await room.call("invoke_json", ["unitcalc", "calculate", JSON.stringify({args: [data]})]));
+      const got = await ask(state, "calculate", {args: [data]});
       if (mine !== generation) return;
       for (const output of values) {
         const row = got.results.find(row => row.id === output.dataset.formulaResult);
