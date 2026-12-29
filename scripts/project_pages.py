@@ -3352,12 +3352,16 @@ def build(output: Path, root: Path = ROOT) -> None:
 
 
 def _subpage_id(token: str | None, tools: set[str], worlds: set[str]) -> str | None:
-    """Map a panel id or hash to a published subpage. World internals stay with worlds."""
+    """Map a panel id or hash to its published subpage, including internal section links."""
     if not token or token in {'home', 'tools'}:
         return 'tools'
     name = token.split('?', 1)[0]
     if name in tools:
         return name
+    # The example links target sections of one existing hub, not separate pages.
+    if 'examples' in tools and name.startswith('examples-'):
+        section = name.removeprefix('examples-')
+        return 'examples' if section != 'examples' and section in tools else None
     if (name in worlds or name.split('-', 1)[0] in worlds
             or name.startswith(tuple(f'{area}-' for area in worlds))
             or name.startswith(('cities-', 'overworld-', 'school-', 'nagoya-', 'world-'))):

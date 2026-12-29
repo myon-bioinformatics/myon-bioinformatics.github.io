@@ -131,6 +131,36 @@ def test_page_centrality_keeps_link_ownership_through_nested_and_deferred_markup
     assert assets._link_subpage('//elsewhere.example/tools/#beta', 'https://myon-bioinformatics.github.io/tools/', tools, set()) is None
 
 
+def test_page_centrality_counts_example_sections_under_the_examples_panel(monkeypatch):
+    from types import SimpleNamespace
+
+    tools = {'unit-studio', 'examples'}
+    monkeypatch.setattr(assets, '_front_module', lambda: SimpleNamespace(
+        portal_tools=lambda: [{'id': name} for name in tools]))
+    load = assets.load_module
+    monkeypatch.setattr(assets, 'load_module', lambda name, path: SimpleNamespace(SPACES={})
+                        if name == 'world_shell' else load(name, path))
+    shell = (
+        '<section id="unit-studio" data-ui-view><template>'
+        '<a href="#examples-unit-studio">samples</a>'
+        '<a href="#examples-unit-studio?edit=sample">same edge</a>'
+        '<a href="#examples-typo">unknown section</a>'
+        '<a href="https://elsewhere.example/tools/#examples-unit-studio">external</a>'
+        '</template></section><section id="examples" data-ui-view>'
+        '<a href="#examples-unit-studio">within examples</a>'
+        '<a href="#unit-studio">back to the tool</a></section>'
+    )
+    scores = assets.measure_page_centrality('', shell)
+    assert {name: row['degree'] for name, row in scores.items()} == {
+        'front': 0, 'tools': 0, 'unit-studio': 2, 'examples': 2,
+    }
+    base = 'https://myon-bioinformatics.github.io/tools/'
+    for href in ('#examples-typo', '#examples-examples', '#examples-',
+                 'https://elsewhere.example/tools/#examples-unit-studio'):
+        assert assets._link_subpage(href, base, tools, set()) is None
+    assert assets._link_subpage('#examples-unit-studio', base, {'unit-studio'}, set()) is None
+
+
 def test_load_module_not_found():
     with pytest.raises(FileNotFoundError) as exc_info:
         load_module('nonexistent', 'tools/vendor/nonexistent.py')
