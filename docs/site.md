@@ -559,6 +559,8 @@ calculation:
 ```
 :::
 
+定数・変数・記号を区別する場合は、全行に `id`（計算内で一意な英小文字 snake_case の識別名）・`label` を書き、`symbols` に `role: variable`（入力変数）または `role: constant`（そのモデル内の固定定数）を添えます。記号は η や λ など式ごとの慣例に従います。入力の `minimum`・`maximum` はその単位での範囲（端を含む）です。結果の区分は自動で決まり、知識グラフは記号ではなく識別名で結びます。実際のフォームは 📐 単位付き算出工房にあります。
+
 表に書いた記号は、同じ綴りの単位より優先します（上の `T` は温度で、テスラではありません）。取り違えないよう、記号の前後の掛け算は `*` で書きます。`unit` の列はいつも単位で、`results` では見せる単位になります。前の行の記号は、丸める前の値のまま次の行で使えます。計算できない行には ❌ と理由が出ます。式の書き方と使える単位は 📐 単位付き算出工房と同じで、工房の見本もこの部品で書いてあります。
 
 🕸️ `graph: true` を足すと、どの量からどの量が求まるかの図が表の下に付きます。書き足すのはこの1行だけです。サイトの表は、この書き足しがなくても1つの知識グラフにまとまり、[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon) と [Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl) で公開しています。同じ `V` でも、原稿が違えば別の量のままです。
@@ -13062,7 +13064,7 @@ examples:
 ```
 :::
 
-:::details 📏 単位（62）
+:::details 📏 単位（65）
 ```toon
 examples:
   tool: unit-studio
@@ -13102,9 +13104,12 @@ examples:
         1 Torr -> mmHg,≈ 0.999999857533699 mmHg,ほぼ同じ
         5 N / 2 m^2 -> Pa,= 2.5 Pa,パスカル
     - title: ⚡ エネルギー・電気
-      rows[6]{write,shows,note}:
+      rows[9]{write,shows,note}:
         1 eV -> J,= 1.602176634×10⁻¹⁹ J,電子ボルト
-        500 kcal -> kWh,≈ 0.581111111111111 kWh,カロリー
+        500 kcal -> kWh,≈ 0.581111111111111 kWh,熱化学カロリー
+        1 cal_th -> J,= 4.184 J,熱化学カロリー
+        1 cal_IT -> J,= 4.1868 J,国際蒸気表カロリー
+        2 atm*1 L -> J,= 202.65 J,圧力と体積変化の積
         1 erg -> J,= 1×10⁻⁷ J,エルグ
         3 Ah * 3.7 V -> Wh,= 11.1 Wh,電池の容量
         230 V * 10 A -> kVA,= 2.3 kVA,皮相電力
@@ -20347,7 +20352,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: unit-studio
-layout[3]: answer,keys,units
+layout[4]: answer,keys,formulas,units
 design[2]{id,label,labels,unit-gap,unit-answer-size}:
   standard,標準（アイコン・コンパクト）,iconic,8px,16px
   reading,読みやすさ優先（大きな答え・広めの間隔）,words,16px,24px
@@ -20376,6 +20381,20 @@ words:
   unknown: （表にない）
   booting: ⏳ 🐍 計算の準備をしています（Pyodide）。初回は数十秒かかることがあります…
   failed: ⚠️ 計算を始められませんでした。通信を確かめて、もう一度 ▶ を押してください。
+  formulas: 🧮 定数と変数を分けて計算
+  formula_variable: 入力変数
+  formula_constant: 固定定数
+  formula_result: 計算結果
+  formula_id: 識別名
+  formula_pending: 数値を入力して計算
+  formula_invalid: ⚠️ 値または定義域を確かめてください。
+  formula_bounds: 範囲（端を含む）
+  formula_dimensionless: 無次元
+  formula_references: 参照定数
+  formula_updated: 計算しました。
+  digits: 電卓の表示有効桁
+  digits_note: 表示の桁数だけを変えます。厳密な値や近似の包含範囲は別です。
+digits[3]: 6,10,15
 pad[5]: 7 8 9 ÷ ( ),4 5 6 × ^ √(,1 2 3 − ⁻¹ π,0 . ×10^ + → ;,C ⌫ / · % =
 drawers[5]{icon,label,keys}:
   🔁,接頭語,k m µ n p h d c M G T
@@ -20392,7 +20411,7 @@ wolfram[7]{label,question}:
   英ガロンと米ガロン,1 UK gallon to US gallons
   20 dB は何倍,20 decibels to power ratio
 calculation:
-  results[18]{label,premise,expression,unit,expect}:
+  results[23]{label,premise,expression,unit,expect}:
     モル体積,0℃・1 atmの理想気体の値を丸めて22.4とする。,22.4 L×mol^-1,m^3/mol,exact
     オームの法則,電流2 A・抵抗3 kΩと決めて電圧を求める。,I = 2 A; R = 3 kΩ; V = I*R,"",exact
     質量の接頭語,5 mgを1 mLに溶かす。答えの単位は▾で替えられる。,5 mg / 1 mL,mg/mL,exact
@@ -20411,6 +20430,53 @@ calculation:
     薄レンズの像距離,近軸薄レンズで焦点距離0.1 mかつ実物体距離0.3 mを仮定する。,1/(1/(0.1 m)-1/(0.3 m)),m,exact
     一次反応の外部温度,初期290 Kかつ一定上昇率0.8 K/sで10 s経過したと仮定する。反応熱は含まない。,290 K+0.8 K/s*10 s,K,exact
     流線の静圧差,同一高さの理想流線で密度1000 kg/m³・速さ1 m/sから2 m/sを仮定する。損失なし。,(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2,Pa,exact
+    熱化学カロリー,1 cal_th は厳密に4.184 J。,1 kcal_th,J,exact
+    国際蒸気表カロリー,1 cal_IT は厳密に4.1868 J。,1 kcal_IT,J,exact
+    圧力と体積,1 atmの一定圧力と1 Lの体積変化の積。,1 atm*1 L,J,exact
+    圧力だけでは仕事にならない,体積変化を指定しない atm は J に換算できない。,1 atm,J,rejected
+    電力レベル,1 mWを基準とする正の電力比の常用対数。dBmの数値。,10*log10(1 W/(1 mW)),"",exact
+formulas[4]:
+  - id: electrical_energy
+    calculation:
+      title: 電力量と効率
+      condition: 入力電力は一定。使用時間は0以上、効率は0〜100%。有効量と損失量の和は入力エネルギー。
+      symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
+        input_power,P,variable,入力電力,500,W,0,
+        duration,t,variable,使用時間,3,h,0,
+        efficiency,η,variable,効率,80,pct,0,100
+      results[4]{id,symbol,label,expression,unit}:
+        input_energy,E,入力エネルギー,P*t,J
+        useful_energy,E_u,有効エネルギー,η*E,J
+        energy_loss,E_l,損失エネルギー,E-E_u,J
+        converted_energy,,電力量換算,E,kWh
+  - id: heat_energy
+    calculation:
+      title: 熱量
+      condition: 比熱は一定のモデル値とする。相変化や放熱は含まない。負の温度差は放熱を表す。
+      symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
+        mass,m,variable,質量,2,kg,0,
+        specific_heat,c,constant,比熱（モデル値）,4184,J/(kg*K),0,
+        temperature_change,ΔT,variable,温度差,5,K,,
+      results[1]{id,symbol,label,expression,unit}:
+        heat,Q,熱量,m*c*ΔT,J
+  - id: power_level
+    calculation:
+      title: 電力レベル
+      condition: 正の電力を1 mWと比較する。対数の引数が0以下のときは計算できない。答えは dBm の数値。
+      symbols[2]{id,symbol,role,label,value,unit,minimum,maximum}:
+        input_power,P,variable,電力,100,W,0,
+        reference_power,P_ref,constant,基準電力,1,mW,,
+      results[1]{id,symbol,label,expression,unit}:
+        level,L_P,電力レベル（dBmの数値）,10*log10(P/P_ref),1
+  - id: wavelength_energy
+    calculation:
+      title: 光子のエネルギー
+      condition: 真空中の光。波長は正。光速 c_0 とプランク定数 h_P は既存のSI定義値を参照する。
+      symbols[1]{id,symbol,role,label,value,unit,minimum,maximum}:
+        wavelength,λ,variable,真空波長,500,nm,0,
+      results[2]{id,symbol,label,expression,unit}:
+        frequency,ν,振動数,c_0/λ,Hz
+        photon_energy,E,光子のエネルギー,h_P*ν,eV
 graph:
   type: Tool
   name: name
@@ -20436,7 +20502,9 @@ graph:
 | 操作 | できること |
 | --- | --- |
 | `mg ▾` | 答えの単位を替える。内部の値はそのままなので、元の単位に戻せば同じ数字になる |
+| 電卓の表示有効桁 | 6・10・15 桁を選べます。表示の丸めだけを変え、根・対数・三角関数などの近似の保証桁数と同一視しません。 |
 | 📚 ライブラリ | 見本を選ぶと、式を欄に入れて計算する |
+| 🧮 定数と変数を分けて計算 | 入力変数だけ数値を変える。固定定数・量の記号・単位・成立条件・定義域を確認して計算する。 |
 | ▶ の横の 🐺 | 式をコピーして Wolfram\|Alpha を開く。式が渡るのは、開いた先に自分で貼り付けたときだけ |
 | キーの下の 🐺 | 測定値や物質の性質など、この電卓に無いものを聞く例。押すと Wolfram\|Alpha の結果が新しい画面で開く |
 | 上の 🔘 の 🪜 途中式 | 近似が入ったところの途中式を足す |
@@ -20451,16 +20519,21 @@ blocks[1]:
       📝 原稿に表として置く,"文書生成工房の原稿に `calculation` と書くと、同じ計算が表になります。書き方は 📗 書き方の手引きにあります。"
 ```
 
+量の記号はその式の定義の中で使います。たとえば P は仕事率 (W) か圧力 (Pa)、Q は熱量 (J) か電荷 (C) かを単位・意味で区別します。η は効率、ΔT は温度差など、慣例的な記号を使い、識別名は英小文字 snake_case（例: `input_power`）。固定単位のコード上の項目は `energy_j`・`power_w`・`duration_s` のように命名し、TOONでは単位を別列にします。推定エネルギーは `estimated_energy_j`、実測は `measured_energy_j` と区別し、未観測は 0 とせず未測定として扱います。既存の観測記録の名前は無断で変更しません。
+
+換算の比較先: [keisan エネルギー換算](https://keisan.site/ja/exec/system/1236239547)、[電力換算](https://keisan.site/ja/exec/system/1305510551)。熱化学カロリー・国際蒸気表カロリーは [NIST SP 811](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) に合わせます。電子ボルトは [BIPM の現行SI定義](https://www.bipm.org/en/measurement-units/si-defining-constants) を使います。
+
 ## 💡 ヒント
 
 ```toon
-hints[6]{target,title,text}:
+hints[7]{target,title,text}:
   "#unit-studio-expr",式か名前,単位つきの式を書いて ▶ か Enter。-> の後ろに出したい単位を書きます。
   "#unit-studio-shown",👀 見せる値,単位の ▾ で接頭語だけを替えます。内部の値は変わりません。
   "#unit-studio-out",🔒 内部の値,SI 基本単位での値です。= は厳密、≈ は切った値で、δ が切った分です。🧭 は次元です。
   "#unit-studio-keys",キー,打ちにくい記号・単位・定数を、カーソルの位置に入れます。
   "#unit-studio-asked",🐺 聞く例,この電卓に無い値です。押すと Wolfram|Alpha の結果が新しい画面で開きます。
   "#unit-studio-units",🔎 使われている単位,開いて単位を押すと、式の欄に入ります。
+  "#unit-studio-formulas",定数と変数,各式の成立条件を確認して入力変数の値だけを変えます。
 ```
 
 ---

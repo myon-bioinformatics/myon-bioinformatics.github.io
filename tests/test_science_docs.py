@@ -1783,3 +1783,38 @@ def test_simulation_prose_keeps_a_wide_formula_inside_its_own_box() -> None:
     css = pocket_lab.CSS
     assert ".pocket-prose{min-width:0;max-width:100%}" in css
     assert ".pocket-prose .ui-math-scroll{max-width:100%}" in css
+
+def test_contextual_unit_formulas_use_the_provider_for_values_roles_and_graph():
+    from copy import deepcopy
+    from scripts import unit_studio
+    from scripts.cli_support import rich_markdown as rich
+    import pysaiyanweboo as ui
+    calc = rich._equation_unitcalc()
+    data = rich.app_data(rich.read("docs/site.md#unit-studio"), "unit-studio")
+    cases = unit_studio.formula_cases(data, calc)
+    assert list(cases) == ["electrical_energy", "heat_energy", "power_level", "wavelength_energy"]
+    for name, unit in (("estimated_energy_j", "J"), ("measured_energy_j", "J"), ("average_power_w", "W"), ("duration_s", "s")):
+        assert calc.name_unit(name)[0] == unit
+    assert [[r["shown"] for r in checked["results"]] for _, checked in cases.values()] == [
+        ["= 5400000 J", "= 4320000 J", "= 1080000 J", "= 1.5 kWh"],
+        ["= 41840 J"], ["= 50"], ["= 599584916000000 Hz", "≈ 2.47968396866400 eV"]]
+    value = deepcopy(cases["electrical_energy"][0])
+    value["symbols"][0]["value"], value["symbols"][1]["value"], value["symbols"][2]["value"] = "100", "2", "80"
+    got = calc.calculate(value)
+    assert [r["shown"] for r in got["results"]] == ["= 720000 J", "= 576000 J", "= 144000 J", "= 0.2 kWh"]
+    graph = rich.calculation_graph(value, "unit-studio/electrical_energy")
+    assert {e["target"] for e in graph["edges"] if e["source"] == "unit-studio/electrical_energy/useful_energy" and e["relation"] == "uses"} == {
+        "unit-studio/electrical_energy/efficiency", "unit-studio/electrical_energy/input_energy"}
+    bad = deepcopy(value)
+    bad["symbols"][2]["value"] = 101
+    with pytest.raises(ValueError, match="定義域"):
+        calc.calculate(bad)
+    html = unit_studio.unit_panel(ui)["tools/#unit-studio"]
+    assert 'data-unit-formula="electrical_energy"' in html
+    assert 'data-formula-variable="efficiency"' in html and 'data-formula-variable="specific_heat"' not in html
+    assert 'data-formula-result="energy_loss"' in html and "固定定数" in html and "入力変数" in html
+    assert 'data-formula-result="photon_energy"' in html
+    fence = rich.toon_fence("calculation", cases["heat_energy"][0])
+    rendered, terminal = rich.render_fragment(fence, build_time={}), rich.render_terminal(fence, color=False, width=160)
+    for label in ("入力変数", "固定定数", "計算結果", "識別名", "ΔT", "specific_heat", "41840"):
+        assert label in rendered and label in terminal
