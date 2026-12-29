@@ -309,9 +309,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
-    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
     for path, address in far.items():
         taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
+        if path in rich.site_edits():                                      # ✏️ a page's own manuscript, drawn when it is opened
+            assert taken == {'text': rich.site_edits()[path]}
+            continue
         assert set(taken) == {'text', 'fragment'} and taken['text'] == presets[path]
         assert len(taken['fragment']) > len(re.search(r'id="rich-markdown-document"[^>]*>(.*?)</article>', panel, re.S)[1]) > 0
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'} - set(far)   # 🗂️ the room draws the whole site
@@ -1325,7 +1328,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
     assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in {*catalogue, *far}]   # ✏️ then each page
     config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:

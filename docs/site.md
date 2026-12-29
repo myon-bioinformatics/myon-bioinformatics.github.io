@@ -11900,216 +11900,98 @@ examples:
 ::::details 📝 文書事例集の欄（17）
 （必須）のほかは空でも印刷できます。1つの欄は 100 文字までです。
 
-:::cards 教員免許の欄
 ```toon
 examples:
   tool: pdf-studio
-  into: "#pdf-studio-field-form [name=licenseType]"
-  groups[1]:
+  groups[6]:
     - title: 🎓 免許状の区分（必須）
+      into: "#pdf-studio-field-form [name=licenseType]"
       rows[2]{write,shows,note}:
         小学校教諭一種免許状,"",学校の種類と区分
         中学校教諭二種免許状,"",""
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=subject]"
-  groups[1]:
     - title: 📘 教科・領域
+      into: "#pdf-studio-field-form [name=subject]"
       rows[2]{write,shows,note}:
         理科,"",1つ
         国語・書道,"",2つは「・」で並べる
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=applicantName]"
-  groups[1]:
     - title: 👤 氏名・読み（必須）
+      into: "#pdf-studio-field-form [name=applicantName]"
       rows[2]{write,shows,note}:
         見本 太郎（みほん たろう）,"",読みはかっこに
         例示 花子,"",名前だけ
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=birthDate]"
-  groups[1]:
     - title: 🎂 生年月日
+      into: "#pdf-studio-field-form [name=birthDate]"
       rows[2]{write,shows,note}:
         平成12年4月1日,"",和暦
         2000-04-01,"",西暦。形は決まっていない
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=domicile]"
-  groups[1]:
     - title: 🗾 本籍の都道府県
+      into: "#pdf-studio-field-form [name=domicile]"
       rows[1]{write,shows,note}:
         東京都,"",都道府県まで
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=alternateName]"
-  groups[1]:
     - title: 🔁 併記する氏名
+      into: "#pdf-studio-field-form [name=alternateName]"
       rows[1]{write,shows,note}:
         旧姓 例示,"",無ければ空のまま
 ```
-:::
 
-:::cards 申請者の連絡先の欄
 ```toon
 examples:
   tool: pdf-studio
-  into: "#pdf-studio-field-form [name=applicationDate]"
-  groups[1]:
+  groups[4]:
     - title: 📅 日付
+      into: "#pdf-studio-field-form [name=applicationDate]"
       rows[1]{write,shows,note}:
         令和9年1月15日,"",出す日
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=address]"
-  groups[1]:
     - title: 🏠 住所
+      into: "#pdf-studio-field-form [name=address]"
       rows[1]{write,shows,note}:
         東京都見本区例示町1-2-3,"",実在しない住所
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=contact]"
-  groups[1]:
     - title: ☎️ 連絡先
+      into: "#pdf-studio-field-form [name=contact]"
       rows[2]{write,shows,note}:
         00-0000-0000,"",電話
         taro@example.com,"",メール
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=workplace]"
-  groups[1]:
     - title: 🏫 勤務先
+      into: "#pdf-studio-field-form [name=workplace]"
       rows[2]{write,shows,note}:
         見本市立例示小学校,"",""
         なし,"",""
 ```
-:::
 
-:::cards 受付と台帳の欄
 ```toon
 examples:
   tool: pdf-studio
-  into: "#pdf-studio-field-form [name=receipt]"
-  groups[1]:
+  groups[7]:
     - title: 📥 受付
+      into: "#pdf-studio-field-form [name=receipt]"
       rows[1]{write,shows,note}:
         第0001号 1月18日,"",受付側が書く欄
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=verification]"
-  groups[1]:
     - title: 🔍 確認
+      into: "#pdf-studio-field-form [name=verification]"
       rows[1]{write,shows,note}:
         写しと照合ずみ,"",受付側が書く欄
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=attachments]"
-  groups[1]:
     - title: 📎 添付資料
+      into: "#pdf-studio-field-form [name=attachments]"
       rows[1]{write,shows,note}:
         証明書 1通、写真 1枚,"",種類と数
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=applicationNote]"
-  groups[1]:
     - title: 📝 申請書の備考
+      into: "#pdf-studio-field-form [name=applicationNote]"
       rows[2]{write,shows,note}:
         旧姓の併記を希望,"",""
         **急ぎ** <b>至急</b>,**急ぎ** <b>至急</b>,記号は飾りにならない
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=catalogReceipt]"
-  groups[1]:
     - title: 🏺 台帳の受付確認
+      into: "#pdf-studio-field-form [name=catalogReceipt]"
       rows[1]{write,shows,note}:
         受付 第12号,"",""
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=catalogRecorder]"
-  groups[1]:
     - title: ✍️ 台帳の記録担当
+      into: "#pdf-studio-field-form [name=catalogRecorder]"
       rows[1]{write,shows,note}:
         見本 次郎,"",""
-```
-
----
-
-```toon
-examples:
-  tool: pdf-studio
-  into: "#pdf-studio-field-form [name=catalogNote]"
-  groups[1]:
     - title: 🗒️ 台帳の備考
+      into: "#pdf-studio-field-form [name=catalogNote]"
       rows[1]{write,shows,note}:
         展示室Aから移動,"",""
 ```
-:::
 ::::
 
 :::details 🏛️ 東京都の様式の欄・項目名（2組）
@@ -12143,184 +12025,11 @@ examples:
 ```
 
 :::samples 開ける TOON
-住所変更届出書に、記入値と、直した文字（`p1-t032` の `edited`）を入れた形です。
+住所変更届出書を書き出したままの形です。最後の `fields` の空の `value` に、記入する値を書きます。文字を直すときは、その行の `text` を書きかえ、`source` を `edited` にします。
 
-```text
-id: jusho
-label: 住所変更届出書（東京都）
-href: "https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/09_2jyusyo"
-source_sha256: b0a846aa773a62a9fa18914ed8e5de3dc691d90ddc246956911674af598a7986
-pages[1]:
-  - number: 1
-    omitted_drawings: 0
-    omitted_images: 0
-    geometry:
-      unit: 0.01pt
-      page:
-        width: 84192
-        height: 59532
-      x[15]: 6528,6540,20702,20714,33773,33785,43709,43721,56827,56839,70570,70581,70582,78778,78790
-      y[18]: 7802,7803,7814,7815,9326,9338,12794,12806,16274,16286,26333,26345,37459,37471,38959,38971,42643,42655
-      rects[16]{l,t,r,b}:
-        0,1,1,11
-        1,0,14,2
-        1,4,14,5
-        1,10,14,11
-        2,12,3,17
-        3,12,11,13
-        3,14,11,15
-        3,16,11,17
-        4,3,5,11
-        4,13,5,17
-        5,6,14,7
-        5,8,14,9
-        6,13,7,17
-        8,5,9,9
-        10,13,12,17
-        13,3,14,11
-      strokes[16]:
-        - x1: 33779
-          y1: 7820
-          x2: 33779
-          y2: 26339
-          width: 14
-          dash: []
-        - x1: 6534
-          y1: 7808
-          x2: 6534
-          y2: 26339
-          width: 14
-          dash: []
-        - x1: 33779
-          y1: 37477
-          x2: 33779
-          y2: 42649
-          width: 14
-          dash: []
-        - x1: 78784
-          y1: 7820
-          x2: 78784
-          y2: 26339
-          width: 14
-          dash: []
-        - x1: 56833
-          y1: 9344
-          x2: 56833
-          y2: 16280
-          width: 14
-          dash: []
-        - x1: 20708
-          y1: 37465
-          x2: 20708
-          y2: 42649
-          width: 14
-          dash: []
-        - x1: 43715
-          y1: 37477
-          x2: 43715
-          y2: 42649
-          width: 14
-          dash: []
-        - x1: 70576
-          y1: 37477
-          x2: 70576
-          y2: 42649
-          width: 14
-          dash: []
-        - x1: 6546
-          y1: 7808
-          x2: 78784
-          y2: 7808
-          width: 14
-          dash: []
-        - x1: 6546
-          y1: 9332
-          x2: 78784
-          y2: 9332
-          width: 14
-          dash: []
-        - x1: 33791
-          y1: 12800
-          x2: 78784
-          y2: 12800
-          width: 14
-          dash: []
-        - x1: 33791
-          y1: 16280
-          x2: 78784
-          y2: 16280
-          width: 14
-          dash: []
-        - x1: 6546
-          y1: 26339
-          x2: 78784
-          y2: 26339
-          width: 14
-          dash: []
-        - x1: 20720
-          y1: 37465
-          x2: 70576
-          y2: 37465
-          width: 14
-          dash: []
-        - x1: 20720
-          y1: 38965
-          x2: 70576
-          y2: 38965
-          width: 14
-          dash: []
-        - x1: 20720
-          y1: 42649
-          x2: 70576
-          y2: 42649
-          width: 14
-          dash: []
-      texts[36]{id,text,x,y,size,width,font,source}:
-        p1-t001,第9号様式の2（第7条関係）,6720,4140,1104,12696,MS-PGothic,pdf-text
-        p1-t002,住　　所　　変　　更　　届　　出　　書,24068,6204,2004,38473,MS-Mincho,pdf-text
-        p1-t003,内　　　　　　　　　　　　容,49927,9002,1200,16800,MS-Mincho,pdf-text
-        p1-t004,種　　　別,34577,11498,1200,6000,MS-Mincho,pdf-text
-        p1-t005,長さ（全長）,58075,11498,1200,7200,MS-Mincho,pdf-text
-        p1-t006,ｃｍ,74878,11498,1200,2400,MS-Mincho,pdf-text
-        p1-t007,東京都,7332,14102,1200,3600,MS-Mincho,pdf-text
-        p1-t008,反　　　り,34577,14102,1200,6000,MS-Mincho,pdf-text
-        p1-t009,目くぎ穴,58075,14102,1200,4800,MS-Mincho,pdf-text
-        p1-t010,個,74878,14102,1200,1200,MS-Mincho,pdf-text
-        p1-t011,（銃 身 長）,33977,15842,1200,7200,MS-Mincho,pdf-text
-        p1-t012,（口 径）,58075,15842,1200,5400,MS-Mincho,pdf-text
-        p1-t013,ｃｍ,74878,15842,1200,2400,MS-Mincho,pdf-text
-        p1-t014,第　  　　　　　　　  　　 　　号,10932,17474,1200,19800,MS-Mincho,pdf-text
-        p1-t015,銘　　　文,35777,19073,1200,6000,MS-Mincho,pdf-text
-        p1-t016,交付年月日,7332,20537,1200,6000,MS-Mincho,pdf-text
-        p1-t017,（表）,37577,21749,1200,3600,MS-Mincho,pdf-text
-        p1-t018,年　　　月　　　日,19332,22961,1200,10800,MS-Mincho,pdf-text
-        p1-t019,（裏）,37577,24377,1200,3600,MS-Mincho,pdf-text
-        p1-t020,刀            剣            類,17052,28937,1404,14580,MS-PGothic,pdf-text
-        p1-t021,上記の,10284,30437,1404,4212,MS-PGothic,pdf-text
-        p1-t022,火縄式銃砲等の古式銃砲,17052,31939,1404,15446,MS-PGothic,pdf-text
-        p1-t023,令和　　   年　   　月　　   日,12300,35839,1404,16525,MS-PGothic,pdf-text
-        p1-t024,郵便番号,24470,38731,1404,5616,MS-PGothic,pdf-text
-        p1-t025,都道府県,34001,38731,1404,5616,MS-PGothic,pdf-text
-        p1-t026,住　　所,43865,38731,1404,4678,MS-PGothic,pdf-text
-        p1-t027,－,24962,41323,1404,1404,MS-PGothic,pdf-text
-        p1-t028,ふ　り　が　な,34457,43699,804,4518,MS-PGothic,pdf-text
-        p1-t029,氏      名,34001,45562,1404,5394,MS-PGothic,pdf-text
-        p1-t030,電      話,34001,48718,1404,5394,MS-PGothic,pdf-text
-        p1-t031,（　　　　　　）,48847,48718,1404,7019,MS-PGothic,pdf-text
-        p1-t032,見 本 教 育 委 員 会　殿,6780,52078,1596,19039,MS-PGothic,edited
-        p1-t033,※　この届を提出する際には、登録証の写しを添付してください。,17532,54718,1200,32290,MS-PGothic,pdf-text
-        p1-t034,の所有者住所が変更になりましたので、届け出ます。,36803,30389,1404,31169,MS-PGothic,pdf-text
-        p1-t035,登  録  記  号  番  号,13598,8954,1200,13200,MS-Mincho,pdf-text
-        p1-t036,ｃｍ,52039,14054,1200,2400,MS-Mincho,pdf-text
-fields[2]:
-  - name: applicantName
-    value: 見本 太郎
-    placements[1]{page,x,y,width,size}:
-      1,40500,45500,28000,1200
-  - name: address
-    value: 見本区例示町1-2-3
-    placements[1]{page,x,y,width,size}:
-      1,44500,41400,25000,1000
+```toon
+gather:
+  examples: pdf-studio
 ```
 :::
 
@@ -12816,6 +12525,8 @@ examples:
 ```toon
 examples:
   tool: slide-studio
+  into: "#grid-file"
+  file: grid.json
 ```
 
 :::samples ドット絵の JSON
@@ -15803,6 +15514,7 @@ gather:
 ```toon
 examples:
   tool: chat
+  into: "#tools-chat-input"
   groups[8]:
     - title: 🔎 「/」なしの文
       rows[6]{write,shows,note}:
@@ -15907,6 +15619,11 @@ examples:
 
 ::::details 🧰 コマンドの表に足す（4）
 コマンドの一覧・機能・オプション・📇 は、同じ1つの表からできています。
+
+```toon
+examples:
+  tool: chat
+```
 
 :::samples 表に足す行
 ➕ コマンド。`examples` は `/名前` で始め、`book` は索引の本から選びます。`args` と `chip` は無くてもかまいません。返事の中身は、別に作ります。
@@ -16553,83 +16270,51 @@ examples:
 | 🎞 画像・GIF | 画像（`image/*`） | 1コマの長さ（40〜20000 ms） |
 | 👆 指し示しの画像 | 画像（`image/*`） | 横・縦の位置（0〜100 %） |
 
-:::cards GIF の設定
 ```toon
 examples:
   tool: motion
-  into: "#video-hold-ms"
-  groups[1]:
+  groups[6]:
     - title: 🎞 画像を足すときの長さ（ms）
+      into: "#video-hold-ms"
       rows[3]{write,shows,note}:
         "1000","1000 ms",はじめの長さ
         "40","40 ms",いちばん短い
         "20000","20000 ms",いちばん長い
-```
----
-```toon
-examples:
-  tool: motion
-  into: "#gif-size"
-  groups[1]:
     - title: 📐 GIF の大きさ
+      into: "#gif-size"
       rows[5]{write,shows,note}:
         "240x432","240×432 px",縦長・小
         "320x240","320×240 px",""
         "480x360","480×360 px",はじめの大きさ
         "640x480","640×480 px",""
         "392x704","392×704 px",縦長・大
-```
----
-```toon
-examples:
-  tool: motion
-  into: "#gif-delay"
-  groups[1]:
     - title: ⏱ 間隔
+      into: "#gif-delay"
       rows[5]{write,shows,note}:
         "200","200 ms",""
         "400","400 ms",""
         "600","600 ms",""
         "1000","1000 ms",はじめの長さ
         "1500","1500 ms",""
-```
----
-```toon
-examples:
-  tool: motion
-  into: "#gif-order"
-  groups[1]:
     - title: 🔁 再生順
+      into: "#gif-order"
       rows[3]{write,shows,note}:
         forward,▶ 順再生,""
         reverse,◀ 逆再生,""
         pingpong,🔁 往復,行って戻る
-```
----
-```toon
-examples:
-  tool: motion
-  into: "#gif-pointer"
-  groups[1]:
     - title: 👆 指し示し
+      into: "#gif-pointer"
       rows[5]{write,shows,note}:
         none,なし,""
         finger,👆 指,""
         arrow,↖ 矢印,""
         callout,💬 吹き出し,""
         custom,🖼 画像,🖼 で画像を選ぶ
-```
----
-```toon
-examples:
-  tool: motion
-  into: "#gif-pointer-label"
-  groups[1]:
     - title: 💬 吹き出しの文字（40文字まで）
+      into: "#gif-pointer-label"
       rows[1]{write,shows,note}:
         ここ！,ここ！,💬 を選ぶと出る
 ```
-:::
 ::::
 
 ::::details ❌ 断られる例（5）
@@ -16672,97 +16357,12 @@ video:
 
 題材の ID で開く例と、題材を書く `estimate:` の例です。書いた TOON は、原稿の `## ` の見出しの下に `toon` フェンスで置きます。
 
-::::details 📚 題材を開く（57）
+::::details 📚 題材を開く
 ⏱️ 時間の図、📍 条件の図、🗺️ 板、✨ 粒、🪐 軌道、🔁 2本の線の図、🔎 確かめ、🔊 音。
 
 ```toon
-examples:
-  tool: simulation
-  into: "#simulation-case"
-  groups[13]:
-    - title: 🌊 物理・工学 1
-      rows[6]{write,shows,note}:
-        heat,⏱️ 🗺️ 🔎,""
-        orbit,⏱️ 🪐 🔎,""
-        beat,⏱️ 🔎 🔊,""
-        resonance,⏱️ 🔎,""
-        double-pendulum,⏱️ 🔁 🔎,""
-        decay-chain,⏱️ 🔎,""
-    - title: 🌊 物理・工学 2
-      rows[6]{write,shows,note}:
-        two-rooms,⏱️ 🔁 🔎,""
-        rocket,⏱️ 🔎,""
-        stacked-spring,📒 解説,""
-        semicircular-rail,📒 解説,""
-        inverted-pendulum,📒 解説,""
-        pendulum-wall,📒 解説,""
-    - title: 🌊 物理・工学 3
-      rows[5]{write,shows,note}:
-        heat-pump,📒 解説,""
-        ac-transmission,📒 解説,""
-        thin-lens-imaging,📒 解説,""
-        bernoulli-streamline,📒 解説,""
-        ising-chain,🧲 記録,""
-    - title: 🧪 化学
-      rows[6]{write,shows,note}:
-        titration,⏱️ 🔎,""
-        reversible,⏱️ 🔎,""
-        brusselator,⏱️ 🔁,""
-        buffer-ph,📍,""
-        daniell-cell,📒 解説,""
-        arrhenius-ramp,📒 解説,""
-    - title: 🧬 生命・医療 1
-      rows[6]{write,shows,note}:
-        oral-dose,⏱️ 🔎,""
-        half-life,📍,""
-        enzyme,⏱️ 🔎,""
-        epidemic,⏱️ 🔁 🔎,""
-        neuron,⏱️,""
-        creatinine-clearance,📍,""
-    - title: 🧬 生命・医療 2
-      rows[1]{write,shows,note}:
-        nephron-filtration,📒 解説,""
-    - title: 🌍 地球・環境 1
-      rows[6]{write,shows,note}:
-        forest,⏱️ 🗺️,""
-        predator-prey,⏱️ 🔁 🔎,""
-        carbon,⏱️ 🔎,""
-        planet-temperature,⏱️ 🔎,""
-        altitude,⏱️ 🔎,""
-        radiocarbon,📍,""
-    - title: 🌍 地球・環境 2
-      rows[1]{write,shows,note}:
-        fluidized-filter,📒 解説,""
-    - title: 🧠 情報・流れ
-      rows[3]{write,shows,note}:
-        queue,⏱️ 🔎,""
-        bottleneck-queue,📒 解説,""
-        first-order-relaxation,📒 解説,""
-    - title: 🎲 確率・統計
-      rows[2]{write,shows,note}:
-        brown,⏱️ ✨,""
-        selection,⏱️,""
-    - title: 📚 資格・学習 1
-      rows[6]{write,shows,note}:
-        dilution,📍,""
-        drip-rate,📍,""
-        oxygen-cylinder,📍,""
-        bmi,📍,""
-        nursery-staff,📍,""
-        catch-up,📍,""
-    - title: 📚 資格・学習 2
-      rows[6]{write,shows,note}:
-        salt-water,📍,""
-        interest,📍,""
-        how-to-write,✍️ 手引き,""
-        pharmacist-exam-formulas,📒 解説,""
-        nursing-exam-formulas,📒 解説,""
-        care-worker-exam-formulas,📒 解説,""
-    - title: 📚 資格・学習 3
-      rows[3]{write,shows,note}:
-        nursery-teacher-exam-formulas,📒 解説,""
-        civil-service-exam-formulas,📒 解説,""
-        pharmacist-exam-quiz,📝 問題,""
+gather:
+  examples: simulation
 ```
 ::::
 
@@ -17241,7 +16841,7 @@ examples:
 ```
 :::
 
-:::details 🌊 `model` に書ける名前の例（12）
+::::details 🌊 `model` に書ける名前
 「列」は `x`・`lines` で使う名前、⚙️ は `args` に書く名前の一部です。
 
 ```toon
@@ -17265,7 +16865,14 @@ examples:
         "model: second_order_reaction_sim.simulate_second_order_reaction",列 time_s・a・b・c,2つがぶつかる反応 ⚙️ a0・b0・k
         "model: double_slit_sim.simulate_double_slit_profile",列 y_m・intensity,2つのすき間の干渉 ⚙️ slit_sep_m・wavelength_nm
 ```
-:::
+
+🔤 名前の順の一覧です。`args` には `sample_count`（点の数）だけ書けば動きます。
+
+```toon
+gather:
+  examples: simulation-models
+```
+::::
 
 :::details ❌ 止まる書き方（5）
 ```toon

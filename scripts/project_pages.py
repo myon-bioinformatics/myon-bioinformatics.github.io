@@ -2507,7 +2507,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
                 documents[case['case']] |= {'note': case['note'], 'tool': tool}
         if tool != pocket_lab.TOOL and (samples or 'graph' in data):
             read({**data, 'library': samples, 'name': tool}, data.get('graph') or shapes['library'], f'Tool:{tool}', ('name',))
-        fences(page, f'Tool:{tool}', tool)
+        if tool != rich.EXAMPLES:   # 🗃️ its fences are samples of how to write
+            fences(page, f'Tool:{tool}', tool)
         if 'calculation' in data:
             keep(rich.calculation_graph(data['calculation'], tool), f'Tool:{tool}')
     read({'documents': list(documents.values())}, shapes['documents'])

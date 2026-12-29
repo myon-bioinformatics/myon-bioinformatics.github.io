@@ -1056,10 +1056,14 @@ def site_edits() -> dict[str, str]:
 
 
 def edit_link(source):
-    """✏️ The link above a 🧰 page that opens its own manuscript in 📝 Better than Word, to edit, preview and 💾 there."""
+    """✏️ The link above a 🧰 page that opens its own manuscript in 📝 Better than Word, to edit, preview and 💾 there; beside it, 🗃️
+    a tool's own examples."""
     key = html.escape(urllib.parse.quote(page_key(source)), quote=True)
+    tool = source.partition("#")[2]
+    samples = (f' <a href="#{EXAMPLES}-{tool}" title="書き方の例" aria-label="書き方の例">🗃️</a>'
+               if tool != EXAMPLES and tool in {row["id"] for row in _site_written()[1]} else "")
     return (f'<p class="manuscript-edit"><a href="#better-than-word?edit={key}" title="この原稿を直す" '
-            f'aria-label="この原稿を直す">✏️</a></p>')
+            f'aria-label="この原稿を直す">✏️</a>{samples}</p>')
 
 
 def studio_css(fragment):
@@ -1296,7 +1300,8 @@ def example_set(value):
     """🗃️ One ``examples`` value, checked: ``tool`` (the page it is for), where that page takes what is written (``into``, a field's
     or a file input's selector; ``run``, the button pressed after it; ``file``, the name a file input gets it under; ``fence: true``
     for a manuscript, which takes a figure inside its fence), and ``groups`` of one-line examples (``title`` and ``rows`` of
-    ``write``, with what it gives in ``shows`` and what it is an example of in ``note``). The longer examples stand below it as fences."""
+    ``write``, with what it gives in ``shows`` and what it is an example of in ``note``; a group for another field has its own
+    ``into``). The longer examples stand below it as fences."""
     refuse = ValueError("🗃️ examples: tool, then into, run, file, fence and groups (title, rows of write, shows, note)")
     if not isinstance(value, dict) or not set(value) <= {"tool", "into", "run", "file", "fence", "groups"}:
         raise refuse
@@ -1306,11 +1311,12 @@ def example_set(value):
         raise refuse
     for group in groups:
         rows = group.get("rows") if isinstance(group, dict) else None
-        if not isinstance(rows, list) or not rows or set(group) != {"title", "rows"} or not str(group["title"]).strip() or not all(
+        if not isinstance(rows, list) or not rows or set(group) - {"into"} != {"title", "rows"} or not str(group["title"]).strip() \
+                or not isinstance(group.get("into", ""), str) or not all(
                 isinstance(row, dict) and "write" in row and set(row) <= {"write", "shows", "note"} and str(row["write"]).strip() for row in rows):
             raise refuse
     return {**texts, "fence": value.get("fence", False),
-            "groups": [{"title": str(group["title"]), "rows": [{key: "" if row.get(key) is None else str(row.get(key, ""))
+            "groups": [{"title": str(group["title"]), "into": group.get("into", texts["into"]), "rows": [{key: "" if row.get(key) is None else str(row.get(key, ""))
                         for key in ("write", "shows", "note")} for row in group["rows"]]} for group in groups]}
 
 
@@ -1327,17 +1333,21 @@ def examples_html(value):
     """🗃️ The one-line examples as a row of cards to swap sideways, and the mark that says where they and the fences below them go
     (``data-example-set``, read by ``example_buttons`` where the page can open a tool)."""
     given = example_set(value)
-    where = {key: given[key] for key in ("tool", "into", "run", "file", "fence") if given[key]}
     count, cards = len(given["groups"]), []
+
+    def mark(into, inner=""):
+        where = {key: held for key in ("tool", "into", "run", "file", "fence") if (held := {**given, "into": into}[key])}
+        return f'<div data-example-set="{html.escape(json.dumps(where, ensure_ascii=False), quote=True)}">{inner}</div>'
+
     for number, group in enumerate(given["groups"], 1):
         rows = "".join(
-            f'<li data-example><code translate="no">{html.escape(row["write"], quote=False)}</code>'
+            f'<li data-example><code translate="no">{html.escape(row["write"], quote=False).replace("-&gt;", "<span>-&gt;</span>")}</code>'
             + (f'<p>→ {html.escape(row["shows"], quote=False)}</p>' if row["shows"] else "")
             + (f'<small>{html.escape(row["note"], quote=False)}</small>' if row["note"] else "") + "</li>" for row in group["rows"])
         cards.append(f'<section class="markdown-card" aria-label="{number} / {count}"><p><strong>{html.escape(group["title"], quote=False)}</strong></p>'
-                     f'<ul class="example-rows">{rows}</ul></section>')
+                     + mark(group["into"], f'<ul class="example-rows">{rows}</ul>') + "</section>")
     row = f'<div class="markdown-cards" role="group" aria-label="1行の例" tabindex="0">{"".join(cards)}</div>' if cards else ""
-    return f'<div data-example-set="{html.escape(json.dumps(where, ensure_ascii=False), quote=True)}">{row}</div>'
+    return row + mark(given["into"])   # 📍 the last mark is the one the fences below it go by
 
 
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
@@ -2672,12 +2682,14 @@ def panel(ui):
     # 🧺 a document drawn heavier than the one that opens is not shipped with the screen: it is fetched when it is chosen
     far = {path: f"rich-markdown/{page_key(path)}.json" for path, markup in fragments.items()
            if path != SOURCE and path not in whole_site and len(markup) > len(fragments[SOURCE])}
+    edits = {path: text for path, text in site_edits().items() if path not in presets_map}
+    far |= {path: f"rich-markdown/{page_key(path)}.json" for path in edits if path == f"{SITE}#{EXAMPLES}"}   # 🗃️ longer than every other page together
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
                              "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                              "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
-                             "presets": {path: text for path, text in (presets_map | {path: text for path, text in site_edits().items() if path not in presets_map}).items()
+                             "presets": {path: text for path, text in (presets_map | edits).items()
                                          if path != SOURCE and path not in far}, "source": SOURCE, "far": far,
                              "note_paths": note_paths,
                              "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
@@ -2768,7 +2780,7 @@ def panel(ui):
     shared = f"<style>{aa.figure_css('ui-mock')}</style>"
     kept = {fence: markup.replace(shared, MOCK_STYLE) for fence, markup in drawn.items()}
     return {**assets, f"tools/#{TOOL}": page,
-            **{f"tools/{address}": json.dumps({"text": presets_map[path], "fragment": fragments[path]}, ensure_ascii=False)
+            **{f"tools/{address}": json.dumps({"text": (presets_map | edits)[path], **({"fragment": fragments[path]} if path in fragments else {})}, ensure_ascii=False)
                for path, address in far.items()},
             **room_files(room_bundles({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
                                       | {"rich_markdown_drawn.json": json.dumps(kept, ensure_ascii=False)}, ROOM))}
@@ -3068,10 +3080,10 @@ def _manuscript_map():
 
 def site_pages(notes):
     """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
-    page, then each 🧰 tool page in docs/site.md's ``tools`` order, each under its ``# `` title with the manuscript
-    it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
+    page, then each 🧰 tool page in docs/site.md's ``tools`` order (all but 🗃️ 例の工房, samples of how to write), each under its
+    ``# `` title with the manuscript it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
-    pages = [f"{SITE}#{row['id']}" for row in _site_written()[1]]
+    pages = [f"{SITE}#{row['id']}" for row in _site_written()[1] if row["id"] != EXAMPLES]
 
     def drawn(match):
         if match[2].strip() != "toon":
@@ -3692,9 +3704,12 @@ EXAMPLES_CSS = """
 #examples-panel .example-rows>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:0 0 8px;border-bottom:1px solid var(--ui-border)}
 #examples-panel .example-rows>li>:is(p:not(.example-do),small){grid-column:1/-1;margin:0;overflow-wrap:anywhere}
 #examples-panel .example-rows code{overflow-wrap:anywhere;white-space:pre-wrap}
+#examples-panel .example-rows code span{white-space:nowrap}
 #examples-panel .example-do{display:flex;gap:8px;justify-content:end;margin:0}
+#examples-panel [data-example]>pre+.example-do{position:sticky;bottom:0;padding:8px 0 0;background:var(--ui-surface)}
 #examples-panel .example-do .ui-button{min-height:40px;min-width:40px;padding:0 8px;text-decoration:none;display:inline-grid;place-items:center}
 #examples-panel :is(h2,h3){text-wrap:balance}
+#examples-panel .markdown-cards{margin-block-end:32px}
 #examples-panel [hidden]{display:none}
 /* 🖥️ on a wide screen a picture and its source stand side by side; on a phone the source is the next card */
 @media(min-width:901px){#examples-panel .markdown-card:not(:only-child){flex-basis:calc(50% - 16px);scroll-snap-align:start}}
@@ -3706,10 +3721,12 @@ const home = document.getElementById("examples-panel"), {sets, words} = JSON.par
 let asked;
 const put = async ({set, text}, root) => {
   const view = document.getElementById(set.tool), framed = root !== view;
-  let field;
-  for (let n = 0; n < 400 && !((framed || view.dataset.uiViewRan !== undefined) && (field = root.querySelector(set.into))); n++)
-    await new Promise(done => setTimeout(done, 50));
+  const until = async ready => { for (let n = 0; n < 400 && !ready(); n++) await new Promise(done => setTimeout(done, 50)); };
+  let field;   // 💬 the chat's own field is in the site's side panel, not in its view
+  await until(() => (framed || view.dataset.uiViewRan !== undefined) && (field = root.querySelector(set.into) ?? document.querySelector(set.into)));
   if (!field) return;
+  for (let box = field.closest("details:not([open])"); box; box = box.parentElement.closest("details:not([open])")) box.open = true;
+  await new Promise(done => setTimeout(done, 300));   // 📂 what a closed part starts when it opens listens by then
   const {Event, DataTransfer, File} = field.ownerDocument.defaultView;
   if (field.type === "file") {
     const held = new DataTransfer();
@@ -3721,9 +3738,11 @@ const put = async ({set, text}, root) => {
     field.dispatchEvent(new Event("input", {bubbles: true}));
   }
   field.dispatchEvent(new Event("change", {bubbles: true}));
-  for (let box = field.closest("details:not([open])"); box; box = box.parentElement.closest("details:not([open])")) box.open = true;
   (field.hidden || field.type === "file" ? root.querySelector("main") ?? field : field).scrollIntoView({block: "nearest"});
-  if (set.run) root.querySelector(set.run)?.click();
+  const button = set.run && root.querySelector(set.run);
+  if (!button) return;
+  await until(() => !button.disabled);   // ⏳ a tool that is still drawing its own first picture
+  button.click();
 };
 home.addEventListener("click", async event => {
   const button = event.target.closest("[data-example-copy],[data-example-open]");
@@ -3818,11 +3837,14 @@ def handbook_examples(part):
 def example_gathered(where):
     """🗃️ The examples ``where`` already holds, as this page shows them: ``handbook-figures`` / ``handbook-notations`` /
     ``handbook-blocks`` (:func:`handbook_examples`), 📐 ``unit-studio`` (its ``calculation``, each with the calculator's own answer),
-    💬 ``chat`` (each command's), 🎬 ``motion`` (its 📚 manuscripts)."""
+    💬 ``chat`` (each command's), 🎬 ``motion`` (its 📚 manuscripts), 🪄 ``simulation`` (its topics) and ``simulation-models`` (every
+    simulator a ``model`` can name), 📄 ``pdf-studio`` (one form as it is saved)."""
     import markdown as md
 
     if where.startswith("handbook-"):
         return handbook_examples(where.removeprefix("handbook-"))
+    if where == "simulation-models":
+        return toon_fence("examples", {"tool": "simulation", "groups": _module("rich_markdown_lab", ROOT / "scripts/pocket_lab.py").example_models()})
     data = app_data(read(f"{SITE}#{where}"), where)
     if where == "unit-studio":
         rows = [{"write": row["expression"] + (f" -> {row['unit']}" if row.get("unit") else ""), "shows": row["shown"] or "❌ " + row["error"],
@@ -3834,7 +3856,11 @@ def example_gathered(where):
         for name, command in _toon_tables(read(f"{SITE}#💬 横断チャットのコマンド"))["commands"].items():
             for index, write in enumerate(command["examples"]):
                 books.setdefault(command["book"], []).append({"write": write, "note": "" if index else f"{command['icon']} {command['does']}"})
-        return toon_fence("examples", {"tool": where, "groups": [{"title": book, "rows": rows} for book, rows in books.items()]})
+        return toon_fence("examples", {"tool": where, "into": "#tools-chat-input", "groups": [{"title": book, "rows": rows} for book, rows in books.items()]})
+    if where == "simulation":
+        return toon_fence("examples", {"tool": where, "into": "#simulation-case", "groups": _module("rich_markdown_lab", ROOT / "scripts/pocket_lab.py").example_topics()})
+    if where == "pdf-studio":   # 🗂️ one form as 💾 writes it
+        return md.code_block(_toon().dump_toon(next(doc for doc in pdf_form_documents() if doc["id"] == "jusho")), "text")
     if where == "motion":
         shown = next(section for section in _sections(read(f"{SITE}#motion")) if section.startswith("## 📝 原稿の例"))
         return md.samples([f"**{name}**\n\n{fence}" for name, fence in re.findall(r"^### ([^\n]+)\n+(````markdown\n.*?\n````)$", shown, re.S | re.M)], label="原稿の例")
@@ -3895,7 +3921,7 @@ def examples_panel(ui):
     for tool, (_, section) in sections.items():
         page = example_page(tool)
         parts.append(section.rstrip("\n") + (
-            f"\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else ""))
+            f"\n\n```toon\nexamples:\n  tool: {tool}\n```\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else ""))
     fragment = figure_strips(render_fragment(gathered_markdown("\n\n".join(parts), catalog_notes()), build_time={}, heading_ids=True))
     # 🔑 a section's address is its tool's (#examples-maps); the other headings' ids stay the handbook's to give
     ids = {md.slugify(name): f"{EXAMPLES}-{tool}" for tool, name in names.items()}

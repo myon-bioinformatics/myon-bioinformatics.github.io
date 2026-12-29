@@ -662,6 +662,55 @@ def lab(text=None):
     return title, words, topics(text)
 
 
+def example_topics():
+    """🗃️ Every row of the library as an example to open (例の工房): its case, its title and what it draws, by field."""
+    rich = _rich()
+    text = rich.read(SOURCE)
+    data, names, specs = rich.app_data(text, TOOL), dict(case_options(text)), {topic["id"]: topic["spec"] for topic in topics(text)}
+    kinds, groups = {"map": "🗺️", "cloud": "✨", "paths": "🪐"}, []
+    for key, label in data["categories"].items():
+        rows = []
+        for row in (row for row in data["library"] if row["category"] == key):
+            spec = specs.get(row["case"])
+            drawn = "" if spec is None else "".join(("⏱️" if "model" in spec else "📍", kinds.get(spec.get("view", {}).get("kind"), ""),
+                                                     *(icon for part, icon in (("phase", "🔁"), ("check", "🔎"), ("play", "🔊")) if part in spec))) + " "
+            rows.append({"write": row["case"], "shows": names[row["case"]], "note": drawn + row["note"]})
+        groups += [{"title": label + (f" {at // 6 + 1}" if len(rows) > 6 else ""), "rows": rows[at:at + 6]} for at in range(0, len(rows), 6)]
+    return groups
+
+
+@functools.cache
+def example_models():
+    """🗃️ Every simulator a topic's ``model`` can name as it stands: those that run on their own defaults (``sample_count`` apart, how
+    many points to keep) and give ``samples``, each with the columns ``x`` and ``lines`` read (the first dozen) and the conditions
+    ``args`` takes. Asked of the installed simulators, so none is listed by hand."""
+    import contextlib
+    import inspect
+    import io
+    from importlib.resources import files
+
+    rows = []
+    for module in sorted(one.name.removesuffix(".py") for one in files("fluidlib").iterdir()
+                         if one.name.endswith(".py") and "\ndef simulate_" in one.read_text(encoding="utf-8")):
+        try:
+            held = importlib.import_module(f"fluidlib.{module}")
+        except (ImportError, OSError):   # it needs a part of its own repository the package does not carry
+            continue
+        for name, simulate in vars(held).items():
+            if not name.startswith("simulate_") or getattr(simulate, "__module__", "") != held.__name__:
+                continue
+            takes = list(inspect.signature(simulate).parameters)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    samples = simulate(**({"sample_count": 5} if "sample_count" in takes else {}))["samples"]
+                columns = [key for key, value in samples[0].items() if type(value) in (int, float)]
+            except (TypeError, KeyError, IndexError, AttributeError, OSError, ValueError):   # no defaults, or nothing kept over time
+                continue
+            if len(columns) > 1:
+                rows.append({"write": f"model: {module}.{name}", "shows": "列 " + "・".join(columns[:12]) + ("・…" if len(columns) > 12 else ""), "note": "⚙️ " + "・".join(takes)})
+    return [{"title": f"🌊 {rows[at]['write'][7]}〜 {at // 6 + 1}", "rows": rows[at:at + 6]} for at in range(0, len(rows), 6)]
+
+
 def python_sources():
     """🐍 The room's files: this file, DRAgoWing, and the FFSS modules the topics' models import."""
     from importlib.resources import files
