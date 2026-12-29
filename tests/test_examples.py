@@ -1185,7 +1185,8 @@ def test_markdown_base64_and_clock_times_are_read_by_the_page_s_own_functions() 
     from pswlib import workbench
 
     page = workbench._WORKBENCH_SLIDES_JS
-    script = (f"const C = require({json.dumps(str(MODEL))}), D = C.slides, splitMarkdownSlides = C.splitMarkdownSlides;"
+    core = between(workbench.workbench_static_assets()["studio.js"].decode(), "globalThis.StudioCore = ", "const WorkbenchPixelGrid = ")
+    script = (core + f"const C = globalThis.StudioCore, {{slides: D, splitMarkdownSlides}} = require({json.dumps(str(MODEL))});"
               "let serial = 0, made; const uid = kind => kind + ++serial, replaceDeck = next => { made = D.validate(next); };"
               + between(page, "const blank =", "let deck =") + between(page, "function fit(", "// ✂️") + between(page, "const markdownData", "function replaceDeck")
               + between(page, "function openMarkdown", "async function importClipboard") + between(page, "const clockText", "function startEdit") + """
@@ -1223,7 +1224,7 @@ def test_dot_art_shapes_sizes_effects_palettes_and_grids() -> None:
     editor = sources.js_source("pixel-editor.js")
     assert all(f'{key}: "{word}"' in editor for key, word in effects.items()) and "・".join(effects.values()) in section
     assert re.findall(r"`(C\d\d)`", section) == list(pixel_grid.PIXEL_GRID_PALETTE_LABELS)
-    grids = [parse(row["write"]) for row in taken("slide-studio", "#grid-file") if row["language"] == "json"]
+    grids = [parse(row["write"]) for row in taken("slide-studio", "#grid-file") if row["language"]]
     assert len(grids) == 2
     for grid in grids:
         assert pixel_grid.pixel_grid_validate(grid) == grid

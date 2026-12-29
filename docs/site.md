@@ -12457,44 +12457,51 @@ examples:
 | ✨ 加工 | 通常・影・ハイライト・輪郭 |
 | 🎨 配色 | `C01` 草・`C02` 水・`C03` 溶岩・`C04` 毒・`C05` 雪・`C06` 砂・`C07` 石・`C08` 木・`C09` 金・`C10` 花 |
 
-作った絵は JSON で保存でき、「グリッドJSONを開く」で続きから直せます。
+作った絵は TOON で保存でき、「グリッドTOONを開く」で続きから直せます（JSON も開けます）。
 
 ```toon
 examples:
   tool: slide-studio
   into: "#grid-file"
-  file: grid.json
+  file: grid.toon
 ```
 
-:::samples ドット絵の JSON
+:::samples ドット絵の TOON
 👾 いちばん短い形。`colors` は色と濃さ（`#RRGGBBAA`）、`pixels` は色の番号です。1辺は 1〜256 マスです。
 
-```json
-{"schema": "ironmate-pixel-grid/1", "width": 8, "height": 8,
- "colors": ["#00000000", "#7B241CFF", "#D64541FF"],
- "pixels": [
-  [0,1,1,0,0,1,1,0],
-  [1,2,2,1,1,2,2,1],
-  [1,2,2,2,2,2,2,1],
-  [1,2,2,2,2,2,2,1],
-  [0,1,2,2,2,2,1,0],
-  [0,0,1,2,2,1,0,0],
-  [0,0,0,1,1,0,0,0],
-  [0,0,0,0,0,0,0,0]]}
+```text
+schema: ironmate-pixel-grid/1
+width: 8
+height: 8
+colors[3]: "#00000000","#7B241CFF","#D64541FF"
+pixels[8]:
+  - [8]: 0,1,1,0,0,1,1,0
+  - [8]: 1,2,2,1,1,2,2,1
+  - [8]: 1,2,2,2,2,2,2,1
+  - [8]: 1,2,2,2,2,2,2,1
+  - [8]: 0,1,2,2,2,2,1,0
+  - [8]: 0,0,1,2,2,1,0,0
+  - [8]: 0,0,0,1,1,0,0,0
+  - [8]: 0,0,0,0,0,0,0,0
 ```
 ---
 🏷️ `parts` は色ごとの部位の名前、`mask`・`palette`・`effect`・`resampling` は作り方の覚え書きです。5色までなら、配色を選んで塗り替えられます。
 
-```json
-{"schema": "ironmate-pixel-grid/1", "width": 4, "height": 4,
- "mask": "circle", "palette": "C09", "effect": "normal", "resampling": "edited",
- "colors": ["#00000000", "#FFD23FFF", "#C99A17FF"],
- "parts": [null, "面", "影"],
- "pixels": [
-  [0,1,1,0],
-  [1,1,1,2],
-  [1,1,2,2],
-  [0,2,2,0]]}
+```text
+schema: ironmate-pixel-grid/1
+width: 4
+height: 4
+mask: circle
+palette: C09
+effect: normal
+resampling: edited
+colors[3]: "#00000000","#FFD23FFF","#C99A17FF"
+parts[3]: null,面,影
+pixels[4]:
+  - [4]: 0,1,1,0
+  - [4]: 1,1,1,2
+  - [4]: 1,1,2,2
+  - [4]: 0,2,2,0
 ```
 :::
 ::::

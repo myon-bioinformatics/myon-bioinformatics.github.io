@@ -582,16 +582,19 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         expect(studio.locator("#mask")).to_have_value("diamond")
         assert studio.locator("#grid").evaluate("el => el.toDataURL()") != triangle
         studio.locator("#generate").click()  # the existing manual control remains usable
-        # Native JSON save/reopen preserves procedural_mask, but the reopened
+        # Native save/reopen preserves procedural_mask, but the reopened
         # work must be protected when the host's shared library chooses a shape.
         grid = studio.evaluate("IronmateWorkbench.grid")
-        data = _download(page, studio.locator("#grid-json"))
+        with page.expect_download(timeout=180000) as pending:                          # 📜 the Python room is out of reach here: the same grid as JSON
+            studio.locator("#grid-toon").click()
+        assert pending.value.suggested_filename == "ironmate-grid.json"
+        data = pending.value.path().read_bytes()
         assert json.loads(data) == grid
         assert grid["resampling"] == "procedural_mask"
         studio.locator("#grid-file").set_input_files({
             "name": "ironmate-grid.json", "mimeType": "application/json", "buffer": data,
         })
-        expect(studio.locator("#pixel-status")).to_have_text("グリッドJSONを読み込みました。")
+        expect(studio.locator("#pixel-status")).to_have_text("グリッドを読み込みました。")
         assert studio.evaluate("IronmateWorkbench.grid") == grid
         decisions, dialogs = [False, True], []
 
