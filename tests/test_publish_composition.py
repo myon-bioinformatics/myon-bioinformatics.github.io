@@ -680,6 +680,8 @@ class AoiFormulaTests(unittest.TestCase):
         count, low, high = map(int, re.search(r"(\d+) ERB 帯域: (\d+)–(\d+) Hz", music.WORDS["song_cochlea_about"]).groups())
         js = music.audition_js("https://runtime.example/pyodide/")
         self.assertIn(f"kwargs: {{rate, channels: {count}, low_hz: {low}, high_hz: {high}}}", js)          # 🐍 what the page asks SSIS for
+        shown = json.loads(re.search(r"const COCHLEA_BANDS = (\[.+?\]);", js)[1])                          # 👂 the live panel's, from the same call
+        self.assertEqual([row["hz"] for row in shown], [band["center_hz"] for band in music._signal().cochlear_bands(rate=8000, channels=count, low_hz=low, high_hz=high)])
         for band in music._signal().cochlear_bands(rate=8000, channels=count, low_hz=low, high_hz=high):
             part = f"{band['channel']}/{count - 1}"
             ratio = f"((1 + 0.00437*{low})^(1 - {part}) * (1 + 0.00437*{high})^({part}))"

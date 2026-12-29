@@ -37,7 +37,7 @@ from pswlib.study_media import study_validate
 from pswlib.chrome import CHROME_LANGS, chrome_word, shell_js
 from pswlib.page import render_document
 from pswlib.coordinates import EARTH_RADIUS_M, parse_coordinate, tolerance_area, try_parse_maps_url
-from pswlib.play import GARDEN_GLYPHS, GARDEN_REWARDS, counter_garden, play_random
+from pswlib.play import GARDEN_GLYPHS, counter_garden, play_random
 
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
 # file finds it however the caller loaded it (by path, as a script, or as scripts.world).
@@ -4596,11 +4596,6 @@ bindRpgWorlds();
 """)
 
 PIXEL_OBJECT_JS = r"""
-function parsePixelHex(hex){
- const raw=String(hex||"").replace("#","");
- const wide=raw.length===8?raw:raw.padEnd(8,"f");
- return [parseInt(wide.slice(0,2),16),parseInt(wide.slice(2,4),16),parseInt(wide.slice(4,6),16),parseInt(wide.slice(6,8),16)];
-}
 const packPartColor=hex=>parseInt(hex.slice(1,7),16)+1;
 const unpackPartColor=packed=>"#"+(packed-1).toString(16).padStart(6,"0");
 function pixelGridPartColors(original,state,key){
@@ -4613,15 +4608,10 @@ function pixelGridPartColors(original,state,key){
 }
 function pixelGridWithParts(original,state,key){return {...original,colors:pixelGridPartColors(original,state,key),resampling:"edited"};}
 function pixelGridPreviewUrl(original,state,key){
- const grid=pixelGridWithParts(original,state,key),{width,height,pixels}=grid,palette=grid.colors.map(parsePixelHex);
- const rgba=new Uint8ClampedArray(width*height*4);
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const slot=pixels[y][x],at=(y*width+x)*4,color=palette[slot]||[0,0,0,0];
-  rgba[at]=color[0];rgba[at+1]=color[1];rgba[at+2]=color[2];rgba[at+3]=color[3];
- }
+ const grid=pixelGridWithParts(original,state,key),{width,height}=grid;
  const canvas=document.createElement("canvas");
  canvas.width=width;canvas.height=height;
- canvas.getContext("2d").putImageData(new ImageData(rgba,width,height),0,0);
+ canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixelGridRGBA(grid)),width,height),0,0);
  return canvas.toDataURL("image/png");
 }
 // 🎨 the parts the dragon was drawn with, as kept in the adventure (dragonPal1…): {slot: "#rrggbb"}, only the slots not as drawn
@@ -4657,49 +4647,26 @@ def _dragon_rpg_prefix() -> str:
             + PIXEL_OBJECT_JS + OBJECT_PART_COLORS_JS)
 
 
-def rpg_module(records_url: str) -> str:
-    return (f'import {{saveText,saveState}} from {json.dumps(records_url)};\n'
+def _shared_import(names: str, filename: str, base: str) -> str:
+    """📦 PySaiyanWeBoo's module by name: from ``base`` (the site's folder of them), or carried whole when a page is a single file."""
+    url = base + filename if base else "data:text/javascript," + quote(js_source(filename), safe="")
+    return f'import {{{names}}} from {json.dumps(url)};\n'
+
+
+def rpg_module(base: str = "") -> str:
+    return (_shared_import("saveText,saveState", "records.js", base)
+            + _shared_import("pixelGridRGBA", "pixel-grid.js", base)
             + f'const explorationScroll = {json.dumps(EXPLORATION_SCROLL, ensure_ascii=False)};\n'
             + _dragon_rpg_prefix()
             + WORLD_RPG_JS)
 
 
 # 🧭 Included once before WORLD_RPG_JS, WORLD_RESCUE_JS and/or WORLD_DETECTIVE_JS (world_game_modules): what the games share.
-# The garden is PySaiyanWeBoo's counter garden (``counter_garden`` / play.js ``counterGarden``) with its glyphs and rewards,
-# except that a step outside ±1/5/10 is skipped rather than refused (the games only ever send a ``worldGardenStep``).
-WORLD_RADAR_JS = ("const WORLD_GARDEN_GLYPHS=" + json.dumps(GARDEN_GLYPHS, ensure_ascii=False)
-                  + ",WORLD_GARDEN_REWARDS=" + json.dumps(GARDEN_REWARDS, ensure_ascii=False)
-                  + ",WORLD_GLYPH_SVG=" + json.dumps(GLYPH_TILE_SVG, ensure_ascii=False) + ";\n" + r"""
-export function worldRandomWord(seed){
- let x=(Number(seed)>>>0)||0x6D2B79F5;
- x^=((x<<13)&0xFFFFFFFF);x>>>=0;
- x^=(x>>>17);
- x^=((x<<5)&0xFFFFFFFF);
- return x>>>0;
-}
-
+# 🎲 The dice and the garden are PySaiyanWeBoo's (play.js, the ``play_random`` / ``counter_garden`` of the Python side).
+WORLD_RADAR_JS = ("const WORLD_GLYPH_SVG=" + json.dumps(GLYPH_TILE_SVG, ensure_ascii=False) + ";\n" + r"""
 export function worldGardenStep(currentValue,magnitude=5){
  const v=Math.max(-100,Math.min(100,Math.floor(Number(currentValue)||0))),mag=[1,5,10].includes(magnitude)?magnitude:5;
  return v+mag<=100?mag:-mag;
-}
-
-export function worldGarden(seed,actions){
- const s=(Number(seed)>>>0)||0;
- let state=s,value=0,history=[0];
- const cells=new Map();
- for(const d of actions||[]){
-  if(![-10,-5,-1,1,5,10].includes(d))continue;
-  const nextVal=Math.max(-100,Math.min(100,value+d));
-  if(nextVal===value)continue;
-  value=nextVal;history=[value,...history].slice(0,8);
-  state=worldRandomWord(state);const cell=state%64;
-  state=worldRandomWord(state);cells.set(cell,WORLD_GARDEN_GLYPHS[state%WORLD_GARDEN_GLYPHS.length]);
- }
- let mask=0n;
- for(const c of cells.keys())mask|=1n<<BigInt(c);
- return{schema:"pswb-play/1",seed:s,value,history,cells:[...cells.entries()].sort((a,b)=>a[0]-b[0]),
-        mask:mask.toString(16).padStart(16,"0"),rewards:WORLD_GARDEN_REWARDS.slice(0,Math.floor(cells.size/8)),
-        actions:[...(actions||[])]};
 }
 
 // 📈 (exp, level, next) on a threshold ladder; the themed orb readout; a critical-able power; a counter hit; a scattered target's profile
@@ -4768,16 +4735,8 @@ function nearestWorldTarget(px,py,targets,tile=32){
   const sq=(f.x-px)**2+(f.y-py)**2;
   if(sq<bestSq||(sq===bestSq&&(f.y<best.y||(f.y===best.y&&f.x<best.x)))){best=f;bestSq=sq}
  }
- if(!best)return null;
- const dist=Math.hypot(best.x-px,best.y-py);
- const dx=best.x-px,dy=best.y-py,adx=Math.abs(dx),ady=Math.abs(dy);
- let arrow="📍";
- if(adx>tile*0.5||ady>tile*0.5){
-  const sx=adx>tile*0.5?(dx>0?1:-1):0,sy=ady>tile*0.5?(dy>0?1:-1):0;
-  const arrows={"1,0":"➡️","1,1":"↘️","0,1":"⬇️","-1,1":"↙️","-1,0":"⬅️","-1,-1":"↖️","0,-1":"⬆️","1,-1":"↗️"};
-  arrow=arrows[`${sx},${sy}`]||"📍";
- }
- return{id:best.id,x:best.x,y:best.y,arrow,tiles:Math.round(dist/Math.max(1,tile))};
+ return{id:best.id,x:best.x,y:best.y,arrow:globalThis.webUiWorld.direction([px,py],[best.x,best.y],tile),
+        tiles:Math.round(Math.hypot(best.x-px,best.y-py)/Math.max(1,tile))};
 }
 """)
 
@@ -6105,16 +6064,20 @@ bindDetectiveWorlds();
 """)
 
 
-def world_game_modules(specs, records_url: str) -> str:
-    """Include each game module once across the worlds sharing a document."""
+def radar_module(base: str = "") -> str:
+    return _shared_import("randomWord as worldRandomWord,counterGarden as worldGarden,GLYPHS as WORLD_GARDEN_GLYPHS", "play.js", base) + WORLD_RADAR_JS
+
+
+def world_game_modules(specs, base: str = "") -> str:
+    """Include each game module once across the worlds sharing a document; ``base`` is where they import PySaiyanWeBoo's modules from."""
     enabled = {key for spec in specs for key in ("rpg", "rescue", "detective", "education") if spec.get(key)}
     modules = []
     if "education" in enabled:
         modules.extend((_education.STUDY_JS, EDUCATION_JS))
     if enabled & {"rpg", "rescue", "detective"}:
-        modules.append(WORLD_RADAR_JS)
+        modules.append(radar_module(base))
     if "rpg" in enabled:
-        modules.append(rpg_module(records_url))
+        modules.append(rpg_module(base))
     if "rescue" in enabled:
         modules.append(WORLD_RESCUE_JS)
     if "detective" in enabled:
@@ -6125,8 +6088,7 @@ def world_game_modules(specs, records_url: str) -> str:
 def world_document(spec: Any, *, theme: str = "modern") -> str:
     """A single-file page: bundled CSS, the world's CSS, the world's HTML and one inline module."""
     world = world_validate(spec)
-    records_url = "data:text/javascript," + quote(js_source("records.js"), safe="") if world.get("rpg") else ""
-    games = world_game_modules([world], records_url)
+    games = world_game_modules([world])
     js = WORLD_JS + ("\n" + games if games else "")
     # 🌍 world.js lives here now (WORLD_JS), not in PySaiyanWeBoo: the same inline module, after the body.
     return render_document(trusted_html=world_html(world) + module_script(js), title=world["title"], theme=theme,

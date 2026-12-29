@@ -475,7 +475,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
             + psw_chrome.chrome_rows_script({"settings": design["settings"]})
             + _psw_shared.module_script(rich.document_design_js(design, "world-design-panel"))
             + _psw_shared.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + _psw_shared.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + _psw_shared.module_script(HEADER_JS))
+            + _psw_shared.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/")) + _psw_shared.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     css += '''
 [data-ui-design-scope=worlds][data-ui-design=reading] .world-switcher .ui-world-tools{gap:var(--ui-world-design-gap)}
