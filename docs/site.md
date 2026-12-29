@@ -12587,8 +12587,8 @@ words:
   before: 👣 前の結果を点線で残す
   quiz: 📝 クイズ
   quiz_lead: 図と計算を見たあと、ここで確認問題を解けます。🪄 を押すと、問題の条件を入れた題材が開きます。
-  ising_open: 🧲 統計物理・1次元イジング鎖（記録済み例題）
-  ising_help: 記録済みの計算結果を図で見ます。ここでは計算し直しません。
+  ising_open: 🧲 1次元イジング鎖
+  ising_help: 前もって計算した値の図です。条件を変えるつまみはありません。
   ising_premise: "前提：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J、シード {seed}、{steps} 試行。"
   ising_limit_note: はじめの2枚は無限に長い鎖の理論値、そのあとは4スピンの鎖の記録です。別のモデルなので、値をそのまま比べることはできません。
   ising_energy: 無限鎖の1スピン当たり平均エネルギー
@@ -12598,7 +12598,7 @@ words:
   ising_total_energy: 有限鎖の全エネルギー
   ising_attempt: 試行
   ising_states: スピン配置・エネルギー・磁化
-  ising_algorithm_link: 🔺 同じ記録の累積と受理の手順を見る
+  ising_algorithm_link: 🔺 分配関数と、受理・棄却の手順を見る
 categories:
   physics: 🌊 物理・工学
   chemistry: 🧪 化学
@@ -12623,7 +12623,7 @@ graph:
     readings,unit,measuredIn,Unit
     values,uses,uses,Quantity
     values,reads,uses,Reading
-library[56]{case,category,note}:
+library[57]{case,category,note}:
   heat,physics,熱が広がって縁から逃げる様子を色で見て、冷める速さを式で見積もる
   orbit,physics,三体の軌道の乱れとエネルギー保存を3Dで見る
   beat,physics,2つの音の差で音量がふくらむうなりを、聞いて数えて確かめる
@@ -12640,6 +12640,7 @@ library[56]{case,category,note}:
   ac-transmission,physics,電圧を上げると送電の損失が減る理由が分かる
   thin-lens-imaging,physics,物体距離と焦点距離から実像・虚像と倍率の符号を確かめる
   bernoulli-streamline,physics,同じ高さの理想流線で速度と静圧の関係を確かめる
+  ising-chain,physics,隣とそろう磁石の列で、エネルギーと磁化の動きを見る
   titration,chemistry,pH が急に変わる所と、式で求めた当量点が重なるのを見る
   reversible,chemistry,進む速さと戻る速さから、落ち着く濃度を見積もる
   brusselator,chemistry,条件がしきい値を超えると、濃度がひとりでに振動し始める
