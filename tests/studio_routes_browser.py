@@ -1698,8 +1698,8 @@ def test_the_workshop_draws_and_recalculates_in_the_page(molecule_chromium, widt
         assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
         assert page.locator("#scene").count() == 0
         ising = page.locator("#simulation-ising-replay")
-        assert not ising.evaluate("el=>el.open")
-        ising.locator("> summary").click()
+        expect(ising).to_be_hidden()
+        choose_library(page, "simulation-case", "ising-chain")
         expect(ising.locator(".markdown-card")).to_have_count(32)
         expect(ising.locator(".markdown-card").last).to_contain_text("試行 32")
         expect(ising.locator('a[href="#pyramid-math-replay"]')).to_be_visible()
@@ -4752,8 +4752,8 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         expect(physics).to_be_visible()
         assert page.url.endswith("#simulation-ising-replay")
         expect(physics).to_have_attribute("data-math-source-sha", source)
-        if not physics.evaluate("e => e.open"):
-            physics.locator("> summary").click()
+        expect(page.locator('[data-pick-experiment="ising-chain"]')).to_have_attribute("aria-pressed", "true")   # 🔗 the link picks the topic
+        expect(page.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
         expect(physics.locator(".markdown-card")).to_have_count(32)
         expect(physics.locator(".markdown-card").last).to_contain_text("試行 32")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")

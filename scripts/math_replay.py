@@ -48,13 +48,16 @@ def _spin(values):
     return " ".join("↑" if v == 1 else "↓" for v in values)
 
 
-def _section(identifier, title, help_text, source, sha, href, other_id, other_label):
-    fragment = rich.figure_css_once(rich.render_fragment(source, build_time={}))
-    return (f'<details id="{identifier}" data-math-source-sha="{sha}">'
-            f'<summary>{html.escape(title)}</summary><p>{html.escape(help_text)}</p>'
+def _section(identifier, title, help_text, source, sha, href, other_id, other_label, *, case="", note=""):
+    """A fold of its own, or with ``case`` one of 推定・推移工房's library entries: a card like the topics', shown when it is picked."""
+    fragment = rich.figure_strips(rich.figure_css_once(rich.render_fragment(source, build_time={})))
+    opened, closed = (f'<details id="{identifier}" data-math-source-sha="{sha}"><summary>{html.escape(title)}</summary>', "</details>") if not case else (
+        f'<article id="{identifier}" class="ui-card" data-math-source-sha="{sha}" data-library-of="simulation-case" data-library-case="{case}" hidden>'
+        f'<h2>{html.escape(title)}</h2><p class="pocket-note">{html.escape(note)}</p>', "</article>")
+    return (f'{opened}<p>{html.escape(help_text)}</p>'
             f'<p><a href="#{other_id}">{html.escape(other_label)}</a> · '
             f'<a href="{html.escape(href, quote=True)}">📄 元の記録</a></p>'
-            f'<style>{rich.notation_css(fragment, markdown)}</style>{fragment}</details>')
+            f'<style>{rich.notation_css(fragment, markdown)}</style>{fragment}{closed}')
 
 
 def algorithm_replay(words):
@@ -116,7 +119,7 @@ def algorithm_replay(words):
                     sha, href, "simulation-ising-replay", words["math_physical_link"])
 
 
-def physical_replay(words):
+def physical_replay(words, note):
     data, sha, href = read_record()
     ising = data["ising"]
     p = ising["premises"]
@@ -135,4 +138,4 @@ def physical_replay(words):
         f"**{words['ising_attempt']} {r['step']}**\n\n{_spin(r['after'])}\n\nE = {r['energy_j']:.6g} J / m = {r['magnetization_per_spin']}"
         for r in trace])
     return _section("simulation-ising-replay", words["ising_open"], words["ising_help"], source,
-                    sha, href, "pyramid-math-replay", words["ising_algorithm_link"])
+                    sha, href, "pyramid-math-replay", words["ising_algorithm_link"], case="ising-chain", note=note)

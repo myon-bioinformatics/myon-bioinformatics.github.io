@@ -3481,11 +3481,15 @@ def library_marked(markup, library, *, id):
 LIBRARY_PICKER_CSS = (".library-picker select{max-width:100%}"   # 📄 PDF工房's look: the label and the pull-down side by side
                       "[data-library-of][hidden]{display:none}")
 # 📐 a figure drawn while hidden (Plotly's responsive ones) takes its width again on the resize the switch sends
-LIBRARY_PICKER_JS = (
+LIBRARY_PICKER_JS = (   # 🔗 an address inside an entry (another workshop's link to it) picks that entry, once for each address
     "(()=>{for(const pick of document.querySelectorAll('.library-picker select')){if(pick.dataset.libraryBound)continue;"
-    "pick.dataset.libraryBound='1';pick.addEventListener('change',()=>{"
-    "document.querySelectorAll('[data-library-of=\"'+pick.id+'\"]').forEach(el=>{el.hidden=el.dataset.libraryCase!==pick.value});"
-    "dispatchEvent(new Event('resize'))})}})()"
+    "pick.dataset.libraryBound='1';const all='[data-library-of=\"'+pick.id+'\"]';let at='';pick.addEventListener('change',()=>{"
+    "document.querySelectorAll(all).forEach(el=>{el.hidden=el.dataset.libraryCase!==pick.value});"
+    "dispatchEvent(new Event('resize'))});"
+    "const follow=()=>{if(at===location.hash||!pick.isConnected)return;at=location.hash;let entry;"
+    "try{entry=document.getElementById(decodeURIComponent(at.slice(1)))?.closest(all)}catch{}if(!entry)return;"
+    "if(entry.hidden){pick.value=entry.dataset.libraryCase;pick.dispatchEvent(new Event('change',{bubbles:true}))}entry.scrollIntoView()};"
+    "document.addEventListener('ui-chrome-view',follow);follow()}})()"
 )
 
 
