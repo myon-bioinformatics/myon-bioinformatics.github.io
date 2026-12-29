@@ -4807,6 +4807,114 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not errors, errors
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's kana-power-number.mjs")
+@pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1280,"modern"),(1280,"github-like")])
+def test_unit_studio_handwriting_and_pc_candidates(staged_chromium, request, width, theme):
+    """BTK browser gesture, known synthetic digit, explicit correction, one calculator."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, has_touch=width == 320) as context:
+        page = context.new_page()
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda req: requests.append(req.url))
+        assert page.goto(f"{origin}/tools/#unit-studio").ok
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        field, root = page.locator("#unit-studio-expr"), page.locator("[data-unit-handwriting]")
+        expect(root).to_be_hidden()
+        assert not any("handwriting.js" in url or "kana-power-number.mjs" in url for url in requests)
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        mode = settings.locator('[data-chrome-choice="unit-studio-design"]')
+        mode.select_option("reading")
+        settings.locator(":scope > summary").click()
+        expect(root).to_be_visible()
+        field.fill("12.5 J")
+        target = root.locator('[data-hand-target] button[data-start="1"]')
+        expect(target).to_have_text("2")
+        target.click()
+        assert not any("kana-power-number.mjs" in url for url in requests)
+        pad = root.locator("[data-hand-pad]")
+        draft, confirm = root.locator("[data-hand-draft]"), root.locator("[data-hand-confirm]")
+        points = [(45,31),(29,38),(14,31),(10,18),(20,8),(35,9),(46,23),(42,49),(30,65),(17,65)]
+        def draw_nine():
+            pad.scroll_into_view_if_needed()
+            box = pad.bounding_box()
+            def point_xy(x, y):
+                return {"x": box["x"] + (55 + x*1.4)*box["width"]/320,
+                        "y": box["y"] + (10 + y*1.4)*box["height"]/128}
+            if width == 320:
+                touch = context.new_cdp_session(page)
+                touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point_xy(*points[0])]})
+                for point in points[1:]:
+                    touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point_xy(*point)]})
+                touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                touch.detach()
+            else:
+                def move(x, y):
+                    xy = point_xy(x, y)
+                    page.mouse.move(xy["x"], xy["y"])
+                move(*points[0])
+                page.mouse.down()
+                for point in points[1:]:
+                    move(*point)
+                page.mouse.up()
+            root.locator("[data-hand-read]").click()
+            expect(draft).to_have_value("9", timeout=15000)  # independent, known stroke
+        draw_nine()
+        expect(field).to_have_value("12.5 J")
+        draft.fill("9,2")
+        confirm.click()
+        expect(field).to_have_value("12.5 J")
+        draft.fill("9")
+        confirm.click()
+        expect(field).to_have_value("19.5 J")
+        target.click()
+        draw_nine()
+        field.fill("20 J")
+        expect(confirm).to_be_disabled()
+        settings.locator(":scope > summary").click()
+        mode.select_option("standard")
+        settings.locator(":scope > summary").click()
+        expect(root).to_be_hidden()
+        expect(field).to_have_value("20 J")
+        field.fill("5 mLx")
+        field.press("Enter")
+        candidates = page.locator("#unit-studio-tries [data-unit-studio-fill]")
+        expect(candidates).to_have_count(2, timeout=120000)
+        assert all(candidate.is_visible() for candidate in candidates.all())
+        field.focus()
+        field.press("Tab")
+        expect(candidates.first).to_be_focused()
+        candidate_values = [b.get_attribute("data-unit-studio-fill") for b in candidates.all()]
+        for control in (candidates.nth(1), page.locator("#unit-studio-run"),
+                        page.locator("#unit-studio-wolfram"), page.locator("#unit-studio-digits")):
+            page.keyboard.press("Tab")
+            expect(control).to_be_focused()
+        for control in (page.locator("#unit-studio-wolfram"), page.locator("#unit-studio-run"),
+                        candidates.nth(1), candidates.first, field):
+            page.keyboard.press("Shift+Tab")
+            expect(control).to_be_focused()
+        for key_name in ("Space", "Enter"):
+            field.press("Tab")
+            expect(candidates.first).to_be_focused()
+            page.keyboard.press(key_name)
+            expect(field).to_have_value(candidate_values[0])
+            field.fill("5 mLx")
+            field.press("Enter")
+            expect(candidates).to_have_count(2, timeout=120000)
+        settings.locator(":scope > summary").click()
+        mode.select_option("reading")
+        settings.locator(":scope > summary").click()
+        expect(candidates.first).to_be_visible()
+        expect(candidates.nth(1)).to_be_hidden()
+        page.locator("[data-unit-more]").click()
+        expect(candidates.nth(1)).to_be_visible()
+        field.fill("19.5 J")
+        field.press("Enter")
+        expect(page.locator("#unit-studio-out")).to_contain_text("19.5", timeout=30000)
+        assert not errors, errors
+
+
 @pytest.mark.parametrize("width,theme", [(320,"modern"),(320,"github-like"),(1000,"modern"),(1280,"modern"),(1280,"github-like")])
 def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_chromium, request, width,theme):
     """📐 The keys type, Aoi's unitcalc answers in the page's room, the pull-down changes the preview only, and 🐺 copies the question."""
