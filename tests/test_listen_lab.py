@@ -580,8 +580,11 @@ class ListenPanelTests(unittest.TestCase):
         self.assertIsNotNone(summary)
         self.assertEqual(page.count(disclosure), 1)
         start = page.index(disclosure)
-        self.assertEqual(page[start:page.index("</details>", start)].count("<audio"), 16)
-        self.assertIn("if (!preview.open) pauseClips();", lab.LISTEN_SCRIPT)
+        self.assertEqual(page[start:page.index("</main>", start)].count("<audio"), 16)
+        # 🗂️ the four sources are folds side by side, the first one open; closing one, or all of 🎧, stops what it plays
+        self.assertEqual(re.findall(r'<details name="listen-source"( open)?>', page[start:]), [" open", "", "", ""])
+        self.assertIn("for (const fold of [preview, ...preview.querySelectorAll('details')])", lab.LISTEN_SCRIPT)
+        self.assertIn("if (!fold.open) pauseClips();", lab.LISTEN_SCRIPT)
 
     def test_spectra_follow_the_page_background_else_the_os(self):
         script = lab.LISTEN_SCRIPT

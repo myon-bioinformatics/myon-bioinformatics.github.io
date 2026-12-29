@@ -64,6 +64,15 @@ def _png(width, height, rgb):
 
 # ═══ 🎬 動画・GIF工房 and 🎥 moving samples (PySaiyanWeBoo gif.js) ═══════════════════════════════════════════════════
 
+def motion_fold(page, inside):
+    """🗂️ 🎬 Press the button of the fold that holds ``inside`` (📝 🔊 🎞 🎨 ➕ GIF: one is open at a time)."""
+    fold = page.locator(f'details[name="motion-tracks"]:has({inside})')
+    if fold.get_attribute("open") is None:
+        fold.locator("> summary").click()
+    expect(page.locator('details[name="motion-tracks"][open]')).to_have_count(1)
+    expect(fold).to_have_attribute("open", "")
+
+
 def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     (tmp_path / "red.png").write_bytes(_png(64, 48, (229, 57, 53)))
     (tmp_path / "blue.png").write_bytes(_png(48, 64, (30, 136, 229)))
@@ -80,6 +89,7 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
         page.click(opens + ' [data-chrome-io-row] label:has-text("🖼 画像")')
     assert chooser.value.is_multiple()
     chooser.value.set_files([str(tmp_path / "red.png"), str(tmp_path / "blue.png")])
+    expect(page.locator("#gif-make")).to_be_visible()                                           # 🗂️ picking for the GIF opened its fold
     page.check("#gif-names")
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 2枚")
@@ -3397,7 +3407,7 @@ def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(s
         cam.hold(1200)
         console.click()                                                                         # 🎮 the console is the way in
         page.wait_for_url(site[1] + "/tools/#motion")
-        expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
+        expect(page.locator("#motion-script")).to_be_visible()                                  # 📝 the fold it opens with
         cam.hold(1200)
         gif = gif_recorder.encode_gif(cam.shots, width=392)
     finally:
@@ -3418,6 +3428,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
     expect(above).to_contain_text("端末内だけで")
+    motion_fold(page, "#gif-make")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
@@ -3426,6 +3437,9 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     expect(words).to_have_count(1)                                      # no prose below its app: no empty section there
     expect(words).to_have_attribute("data-at", "top")
     expect(words).to_contain_text("質問を送ると")
+    record = page.locator("#chat [data-chat-record]")                   # 🧾 the examples to try and record are a closed fold: the chat comes first
+    expect(record).not_to_have_attribute("open", "")
+    record.evaluate("fold => { fold.open = true; }")                    # (the open chat covers it on this narrow window)
     row = page.locator("#chat .ui-steps.ui-shelf-row:visible").first     # ↔️ the examples go sideways, not down
     assert row.evaluate("(row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).display === 'flex'")
     words.scroll_into_view_if_needed()
@@ -3498,6 +3512,8 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     expect(page.locator('[data-ui-design-scope="motion"]')).to_have_attribute("data-ui-design","editing")
     assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
     assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500","2500","2500"]
+    expect(script).to_be_visible()                                                               # 🗂️ 🎨 keeps the manuscript in sight
+    motion_fold(page, "#gif-make")
     page.locator("#gif-make").scroll_into_view_if_needed()
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 3")
@@ -3901,6 +3917,7 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     assert_preview_contains_text()
     expect(page.locator('[data-motion-script] code')).to_have_text(["---", "|1500"])
     assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    motion_fold(page, "#video-speech")
     page.locator("#video-speech").fill("")
     expect(page.locator("#video-idle")).to_be_visible()
     expect(page.locator("#video-idle")).to_contain_text("🎨 コマにする")

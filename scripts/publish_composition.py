@@ -56,7 +56,7 @@ def _track_fieldset(index, track):
     from pswlib.element_appearance import default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
     color = resolve_appearance(track["appearance"], song()["appearance"], default_appearance(index))["color"]
     return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track["id"], quote=True)}" style="--studio-track-color:{color}">
-    <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no"></code></legend>
+    <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <button class="ui-button" type="button" data-track-remove title="{w("song_remove_track")}" aria-label="{w("song_remove_of", name=name)}">➖</button> <code class="ui-muted" data-track-now translate="no"></code></legend>
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{escape(track["voice"], quote=True)}" aria-label="{w("song_voice_of", name=name)}"></select></label>
       <label title="{w("song_track_octave")}">🎚 <input class="ui-input" type="number" data-track-octave autocomplete="off" value="{track["octave_shift"]}" min="-2" max="2" step="1" required aria-label="{w("song_track_octave_of", name=name)}"></label>
@@ -64,7 +64,6 @@ def _track_fieldset(index, track):
       <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop{" checked" if track["loop"] else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
       <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo aria-label="{w("song_solo_of", name=name)}"> 🎧</label>
       <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
-      <button class="ui-button" type="button" data-track-remove title="{w("song_remove_track")}" aria-label="{w("song_remove_of", name=name)}">➖</button>
     </div>
     <div class="listen-notes">
       <span class="listen-parts" data-track-parts>
@@ -129,8 +128,6 @@ def editor_html():
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}"{design_label_attrs("➕ " + WORDS["song_add_track"])}>➕ {w("song_add_track")}</button>
-  </div>
-  <div class="ui-studio-row">
     <label title="{w("song_stamp_title")}"><input type="checkbox" switch id="song-key-stamp"> {w("song_stamp")}</label>
     <label title="{w("song_pc_title")}"><input type="checkbox" switch id="song-pc-keys" checked> {w("song_pc")}</label>
     <small class="ui-muted" id="song-pc-hint"><kbd>1</kbd>〜<kbd>9</kbd> 🎵 <kbd>0</kbd> ⏸ <kbd>⇧</kbd> ♭⭕🎚</small>
@@ -138,6 +135,19 @@ def editor_html():
     <button class="ui-button" type="button" popovertarget="song-syntax-help" title="{w("song_syntax_title")}">{w("song_syntax")}</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="{w("song_credit")}">©</a>
   </div>
+  <div id="song-syntax-help" popover class="ui-panel">
+    <h3>{w("song_syntax_heading")}</h3>
+    <p>{w("song_syntax_notes", inline_code=True)}</p>
+    <p>{w("song_syntax_more", inline_code=True)}</p>
+    <p>{w("song_syntax_kit", inline_code=True)}</p>
+    <h3>{w("song_pc")}</h3>
+    <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
+  </div>
+  <p class="ui-status" id="song-status" role="status"></p>
+  <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
+  <div id="song-timeline" hidden></div>
+  <p class="ui-status" id="song-timeline-status" hidden></p>
+  <div class="fold-tabs" data-song-folds>
   <details class="ui-panel listen-fold" id="song-keys-fold" data-keys-panel>
     <summary title="{w("song_keypad_title")}">{w("song_keypad")}</summary>
     <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
@@ -157,19 +167,7 @@ def editor_html():
         f"<option>{degree}</option>" for degree in _song_toon().degree_names("C")) + f"""</select></label>
     </div>
   </details>
-  <div id="song-syntax-help" popover class="ui-panel">
-    <h3>{w("song_syntax_heading")}</h3>
-    <p>{w("song_syntax_notes", inline_code=True)}</p>
-    <p>{w("song_syntax_more", inline_code=True)}</p>
-    <p>{w("song_syntax_kit", inline_code=True)}</p>
-    <h3>{w("song_pc")}</h3>
-    <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
-  </div>
-  <p class="ui-status" id="song-status" role="status"></p>
-  <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
-  <div id="song-timeline" hidden></div>
-  <p class="ui-status" id="song-timeline-status" hidden></p>
-  <details class="ui-panel listen-fold" id="song-pads" data-pads-panel>
+  <details class="ui-panel listen-fold" id="song-pads" name="listen-tools" data-pads-panel>
     <summary>🎛 {w("song_pad")}</summary>
     <div class="ui-studio-row" data-song-pads>
       <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
@@ -189,11 +187,11 @@ def editor_html():
     <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
     <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
   </details>
-  <details class="ui-panel listen-fold" id="song-look" data-look-panel>
+  <details class="ui-panel listen-fold" id="song-look" name="listen-tools" data-look-panel>
     <summary>🎨 {w("studio_track_appearance")}</summary>
     <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   </details>
-  <details class="ui-panel listen-fold" id="song-lyrics-fold" data-lyrics-panel{" open" if song()['lyrics'] else ""}>
+  <details class="ui-panel listen-fold" id="song-lyrics-fold" name="listen-tools" data-lyrics-panel{" open" if song()['lyrics'] else ""}>
     <summary>📝 <span id="song-lyrics-label" data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span></summary>
     <textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" rows="4" placeholder="{w("song_lyrics_hint")}" aria-labelledby="song-lyrics-label" aria-describedby="song-lyrics-note">{escape(song()['lyrics'], quote=False)}</textarea>
     <p class="ui-muted" id="song-lyrics-note" data-texts='{_texts("song_lyrics_note")}'>{w("song_lyrics_note")}</p>
@@ -219,7 +217,7 @@ def editor_html():
     </div>
     <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
   </details>
-""" + cochlea_html() + "</section>"
+""" + cochlea_html() + (effects_html() + "\n" if SFX else "") + "  </div>\n</section>"
 
 
 def cochlea_html():
@@ -251,7 +249,7 @@ def effects_html(effects=SFX):
         values = {name: value for name, value in row.items() if name not in ("id", "title", "effect")}
         cards.append(effect_html(row["effect"], id="song-sfx-" + row["id"], module_base="./vendor/pswb", title=row["title"],
                                  params=values, edit=True, wav=row["id"] + ".wav"))
-    return (f'<details class="ui-panel listen-sfx-panel" name="listen-tools" data-sfx-panel>\n    <summary>{_said("song_effects")}</summary>\n'
+    return (f'  <details class="ui-panel listen-sfx-panel" name="listen-tools" data-sfx-panel>\n    <summary>{_said("song_effects")}</summary>\n'
             f'    <div class="listen-grid">{"".join(cards)}</div>\n  </details>') if cards else ""
 
 
@@ -967,7 +965,7 @@ if (editor) {
   });
   $("song-track-add")?.addEventListener("click", () => {
     if (trackBoxes().length >= 16) return $("song-status").textContent = words.song_track_limit;
-    addTrackBox({});
+    addTrackBox({}).scrollIntoView({block: "nearest", inline: "nearest"});   // ↔️ on a phone the tracks stand sideways
     keepDraft();
     $("song-status").textContent = words.song_track_added;
   });
@@ -1964,8 +1962,6 @@ def attach_music_view(panels):
         raise ValueError("The staged music view needs the listening disclosure and closing body")
     player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
     editor = editor_html()
-    if SFX:
-        editor = editor.replace("\n</section>", "\n  " + effects_html() + "\n</section>")
     panels[music] = (lab.replace(panel, editor.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
     return True
 

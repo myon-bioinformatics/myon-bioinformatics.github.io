@@ -128,7 +128,7 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'data-song-pad-sampler', doc)
         self.assertLess(doc.index(b'id="song-pad-register"'), doc.index(b'data-xy-panel'))
         # 🗂️ the core stays in sight (basics, tracks, the ✍️ ⌨️ switches); 🎹 the keypad, 🎛 pads, 🎨 look and 📝 lyrics fold after it, closed, each with its controls inside
-        folds = re.findall(rb'<details class="ui-panel listen-fold" id="([a-z-]+)" data-[a-z]+-panel>(.*?)</details>', doc, re.S)
+        folds = re.findall(rb'<details class="ui-panel listen-fold" id="([a-z-]+)"(?: name="listen-tools")? data-[a-z]+-panel>(.*?)</details>', doc, re.S)
         self.assertEqual([name for name, _ in folds], [b"song-keys-fold", b"song-pads", b"song-look", b"song-lyrics-fold"])
         for (_, body), inside in zip(folds, ((b'id="song-keys"', b'class="listen-piano"', b'data-token="vii"', b'id="song-octave"', b'id="song-unit"', b'id="song-ending"'),
                                              (b'id="song-channel"', b'id="song-pad"', b'id="song-pad-assign"', b'id="song-sample-rec"', b'id="song-pad-register"', b'id="song-sample-track"', b'id="song-pad-status"'),
@@ -137,6 +137,10 @@ class CompositionMountTests(unittest.TestCase):
                 self.assertIn(mark, body)
         for outside in (b'id="song-key-stamp"', b'id="song-pc-keys"', b'id="song-pc-bind"'):   # reachable with the keypad folded
             self.assertLess(doc.index(outside), doc.index(b'id="song-keys-fold"'))
+        # 🗂️ all of them stand side by side as buttons; one is open at a time, 🎹 beside any of them (👂 shows what it plays)
+        tabs = doc[doc.index(b'<div class="fold-tabs" data-song-folds>'):doc.index(b"</section>")]
+        self.assertEqual(re.findall(rb'<details [^>]*?(?:id="([a-z-]+)" )?(?:name="(listen-tools)" )?data-[a-z]+-panel', tabs),
+                         [(b"song-keys-fold", b""), *((name, b"listen-tools") for name in (b"song-pads", b"song-look", b"song-lyrics-fold", b"", b"", b"", b""))])
         self.assertIn('$("song-keys-fold").open = target.checked', js)
         self.assertLess(doc.index(b'id="song-pc-bind"'), doc.index(b'id="song-pads"'))
         self.assertLess(doc.index(b'id="song-lyrics"'), doc.index(b'data-xy-panel'))

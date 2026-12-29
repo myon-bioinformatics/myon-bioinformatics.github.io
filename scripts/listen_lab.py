@@ -334,7 +334,7 @@ LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4
               ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-clip-min,18rem),100%),1fr));gap:var(--ui-music-gap,1rem)}"
               "[data-song-tracks].listen-grid{grid-template-columns:repeat(auto-fit,minmax(min(var(--ui-music-track-min,18rem),100%),1fr))}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
-              ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}"
+              ".listen-clip dd{margin:0}.listen-preview>summary{cursor:pointer;font-weight:600}"
               ".listen-piano{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:3.2rem 2.3rem;gap:2px;width:100%;max-width:28rem;margin:.5rem 0;user-select:none}"
               ".listen-piano button{min-width:0;padding:.25rem .1rem;margin:0;display:flex;align-items:flex-end;justify-content:center;font-size:.75rem;line-height:1.1;border-radius:0 0 6px 6px;cursor:pointer}"
               ".listen-piano-white{grid-row:1 / span 2;z-index:1;background:#fff;color:#111;border:1px solid #888}"
@@ -347,15 +347,20 @@ LISTEN_CSS = ("[data-song-track]{border:1px solid var(--ui-border);border-left:4
               ".listen-piano [data-note='G♭']{grid-column:8 / span 2}.listen-piano [data-note='G']{grid-column:9 / span 2}"
               ".listen-piano [data-note='A♭']{grid-column:10 / span 2}.listen-piano [data-note='A']{grid-column:11 / span 2}"
               ".listen-piano [data-note='B♭']{grid-column:12 / span 2}.listen-piano [data-note='B']{grid-column:13 / span 2}"
-              # 🗂️ the composer's folds (🎛 🎨 📝): a summary like the other panels'; a label never breaks inside its own words,
+              # 🗂️ the composer's folds stand side by side (rich_markdown.fold_tabs_css); a label never breaks inside its own words,
               # and 🎛 the pad fields stand label-above-control and wrap as whole fields
-              ".listen-fold summary{cursor:pointer;font-weight:600}#composition .ui-studio-row label{white-space:nowrap}"
+              "#composition .ui-studio-row label{white-space:nowrap}#composition>h2{margin-block:0 8px}"
+              # 🎚 a track keeps its voice's name readable; ↔️ on a phone the tracks, and everywhere the sounds to compare, go sideways
+              "[data-song-tracks] legend{display:flex;align-items:center;gap:8px;max-inline-size:100%;box-sizing:border-box}[data-track-name]{inline-size:16ch}"
+              "[data-song-tracks] [data-track-remove]{min-inline-size:40px;min-block-size:40px;padding:0}"
+              "#song-sections:empty{display:none}[data-song-tracks] fieldset{margin:0;align-content:start}[data-song-tracks] label:has([data-track-voice]){flex:1 1 160px}[data-track-voice]{flex:1;min-inline-size:112px}"
+              "@media(max-width:600px){[data-song-tracks].listen-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(100% - 24px);overflow-x:auto;scroll-snap-type:x proximity;padding-block-end:8px}"
+              "[data-song-track]{scroll-snap-align:start}}"
+              ".listen-preview summary h3{margin:0;font:inherit}"
+              ".listen-preview .listen-grid,[data-sfx-panel] .listen-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(288px,calc(100% - 24px));overflow-x:auto;padding-block-end:8px}"
               "[data-song-pads] label{flex:1 1 128px;flex-direction:column;align-items:stretch;gap:4px}[data-song-pads] label>.ui-input{flex:none}"
-              ".listen-cochlea-panel summary{cursor:pointer;font-weight:600}"
               ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0}"
-              ".listen-xy-panel summary{cursor:pointer;font-weight:600}"
               ".listen-xy{width:100%;max-width:24rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0;touch-action:none;cursor:crosshair}"
-              ".listen-soundtest-panel summary{cursor:pointer;font-weight:600}"
               "[data-song-tracks] fieldset,[data-song-tracks] label{min-inline-size:0}[data-song-tracks] .ui-input{max-inline-size:100%;box-sizing:border-box}"
               "[data-music-editor] textarea{field-sizing:content;max-height:16rem}"
               # 🎼 a track's notes as chips that wrap (the chosen one outlined), and the track notes go to
@@ -408,7 +413,7 @@ if (root && !root.dataset.bound) {
   }
   const pauseClips = () => { for (const [audio] of clips) audio.pause(); };
   const preview = root.querySelector('[data-listen-preview]');
-  preview.addEventListener('toggle', () => { if (!preview.open) pauseClips(); });
+  for (const fold of [preview, ...preview.querySelectorAll('details')]) fold.addEventListener('toggle', () => { if (!fold.open) pauseClips(); });
   const view = root.closest('[data-ui-view]');
   if (view) new MutationObserver(() => {
     if (view.hidden) {
@@ -443,8 +448,8 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
     sections = []
     for source in SOURCES:
         clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
-        sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
-                        f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
+        sections.append(f'<details name="listen-source"{"" if sections else " open"}><summary><h3 id="listen-{source}">'
+                        f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3></summary><div class="listen-grid">{clips}</div></details>')
     intro = f'<p>{abbr_html(WORDS["intro"].format_map({"rate": rate}))}</p>'
     said = html.escape(json.dumps({"play": WORDS["studio_play"], "stop": WORDS["studio_stop"]}, ensure_ascii=False), quote=True)
     text = lambda name: html.escape(WORDS[name], quote=False)
@@ -452,10 +457,10 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
             + design["chooser"] + '<div data-ui-design-workspace>'
             f'<details class="ui-panel listen-preview" data-listen-preview data-ui-design-region="listening" data-ui-design-live>'
             f'<summary{psw_theme.design_label_attrs(WORDS["open"])}>{text("open")}</summary>'
-            f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></div></main>')
+            f'{intro}<div class="fold-tabs">{"".join(sections)}</div><noscript><p>{text("noscript")}</p></noscript></details></div></main>')
     chrome = psw_chrome.chrome_rows_script({"settings": design["settings"]})
     return psw_page.render_document(title=TITLE, trusted_html=body + chrome + _psw_shared.module_script(LISTEN_SCRIPT),
-                              css=psw_sources.bundled_css() + LISTEN_CSS + design["css"])
+                              css=psw_sources.bundled_css() + LISTEN_CSS + _rm.fold_tabs_css() + design["css"])
 
 
 @functools.lru_cache(maxsize=1)
