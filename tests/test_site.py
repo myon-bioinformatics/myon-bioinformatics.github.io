@@ -1702,7 +1702,8 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
     for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
                     '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
         assert english not in panel, english
-    assert "`⏹️ ${trace.step_cap} 回で打ち切り（${trace.name} は終わらない）`" in panel
+    live = json.loads(re.search(r'<script type="application/json" data-psw-words>(.*?)</script>', panel, re.S)[1])
+    assert live == {name: words[name] for name in ("ops", "status", "sorted", "sweep", "done", "capped")}   # 🔤 what the replay writes
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
@@ -1714,7 +1715,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
 def test_graph_replay_uses_onto_events_and_existing_cards():
     panel = shell_panel("pyramid-sort-wave")
     fragment = panel.split('<details id="pyramid-graph-replay"', 1)[1].split("</details>", 1)[0]
-    raw = re.search(r'<script type="application/json" data-onto-trace>(.*?)</script>', fragment, re.S)[1]
+    raw = re.search(r'<script type="application/json" data-onto-trace="graph">(.*?)</script>', fragment, re.S)[1]
     trace = json.loads(raw)
     assert len(trace["events"]) == 10
     assert [e["node"] for e in trace["events"] if e["kind"] == "settle"] == ["S", "B", "A", "G"]
@@ -1725,8 +1726,8 @@ def test_graph_replay_uses_onto_events_and_existing_cards():
     assert trace["edges"][0] == {"source": "S", "target": "A", "weight": 4}
     cards = re.findall(r'<section class="markdown-card"[^>]*>(.*?)</section>', fragment, re.S)
     assert len(cards) == 11 and all('class="dragowing-figure"' in card for card in cards)
-    assert all("Z: 未到達" in card for card in cards)
-    assert "S: 0" in cards[0] and "A: 未到達" in cards[0]
+    assert all("Z: —" in card for card in cards)
+    assert "S: 0" in cards[0] and "A: —" in cards[0]
     assert "A: 4" in cards[2] and "A: 2" in cards[5]
     assert "改善なし" in cards[8] and "G: 4" in cards[8]
     assert "古いキュー項目" in cards[9] and "A: 2" in cards[9]
@@ -1772,6 +1773,7 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     from scripts.math_replay import read_record
     original, sha, href = read_record()
     assert original["schema"] == "aoi-math-replay/1"
+    assert re.fullmatch(r"https://github\.com/myon-bioinformatics/Aoi/blob/[0-9a-f]{40}/research/math_replay\.md", href)
     math_panel = shell_panel("pyramid-sort-wave")
     physical_panel = shell_panel("simulation")
     def section(page, tag, identifier):
@@ -1953,27 +1955,28 @@ def test_stick_experience_is_a_separate_hash_with_canonical_sources(tmp_path):
     # Materialize the exact room manifests like MAKIMONO, then call the actual
     # provider via the same invoke_json boundary as the browser.
     from scripts.cli_support import rich_markdown as rich
-    from scripts.stick_studio import ROOM
+    from scripts.stick_studio import ROOM, shown
+    words = rich.app_words(SITE_READ("docs/site.md#stick-studio"), "stick-studio")[1]      # 🧍 ↩️ in the room says what the page was built with
     for bundle in rich.room_bundles(sources, ROOM).values():
         for name, value in bundle.items():
             path = tmp_path / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(value if isinstance(value, str) else (tmp_path / value["same"]).read_text(encoding="utf-8"), encoding="utf-8")
-    code = """import json,sys,makimono_pyodide
-state=json.load(sys.stdin)
+    code = """import json,re,sys,makimono_pyodide
+first,words,shown=json.load(sys.stdin)
+state=first
 for action in (dict(kind='move',dx_m=-1,dy_m=.5,turn_deg=90),dict(kind='step',index=1),dict(kind='focus')):
-    got=json.loads(makimono_pyodide.invoke_json('stick_layout','render_experience',json.dumps(dict(args=[state,action]))))
+    got=json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[state,action,words]))))
     state=got['state']
-    assert '<svg' in got['svg']
-    figure=json.loads(makimono_pyodide.invoke_json('dragowing','spatial_figure',json.dumps(dict(kwargs=got['spatial']))))
-    drawn=json.loads(makimono_pyodide.invoke_json('dragowing','figure_themed_svg',json.dumps(dict(args=[figure],kwargs=dict(label='a / b')))))
-    assert drawn.startswith('<svg role="img" aria-label="a / b"') and 'currentColor' in drawn and 'light-dark(' in drawn
-    print(json.dumps([got['view'][0]['in_view'],got['sound']['status']]))
+    drawn=got['shown']['scene']
+    assert drawn.startswith('<svg role="img" aria-label="観客 / ') and 'currentColor' in drawn and 'light-dark(' in drawn
+    print(json.dumps([re.search('data-visible="(.*?)"',got['shown']['rows'])[1],got['sound']]))
+assert json.loads(makimono_pyodide.invoke_json('stick_studio','act',json.dumps(dict(args=[first,None,words]))))['shown']==shown
 """
     result = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
-                            input=json.dumps(initial["state"]), text=True, capture_output=True, check=True)
+                            input=json.dumps([initial["state"], words, shown(initial, words)]), text=True, capture_output=True, check=True)
     assert [json.loads(line) for line in result.stdout.splitlines()] == [
-        [False, "estimated"], [False, "no_source"], [True, "no_source"]]
+        ["false", "estimated"], ["false", "no_source"], ["true", "no_source"]]
 
 
 def test_stick_experience_initial_html_supports_each_valid_sound_status(monkeypatch):
