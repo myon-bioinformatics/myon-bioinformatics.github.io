@@ -4408,6 +4408,10 @@ def _music_keyboard_checkpoint(surface):
     from scripts.publish_composition import OCTAVE
     from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
 
+    # ⏳ The composer lays itself out when its module runs and again when the voices' receipt has come (each track's voice menu appears).
+    expect(surface.locator("#song-audio")).to_be_visible()
+    surface.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.endsWith('/tone-studio.build.json') && e.responseEnd)")
+    surface.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
     surface.locator("#song-keys-fold").evaluate("fold => { fold.open = true; }")   # 🗂️ the keypad is folded until ✍️ 入力 or its summary opens it
     piano = surface.locator("#song-keys > .listen-piano")
     expect(piano).to_have_count(1)
