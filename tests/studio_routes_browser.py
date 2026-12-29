@@ -4621,29 +4621,29 @@ def test_reviewed_equations_across_three_workshops(staged_chromium, width, theme
         field = page.locator("#unit-studio-expr")
         expect(field).to_have_value("")
         expect(field).to_have_attribute("placeholder","単位つきの式・等式を入力")
-        examples = page.locator('#unit-studio-panel details[data-example="true"]')
-        expect(examples.locator('button').first).not_to_be_visible()
-        examples.locator("summary").click()
-        expect(examples.locator("button").first).to_be_visible()
-        expect(examples.locator('[data-example-kind="rejected"]')).to_contain_text("時間の指定なし")
+        # 📚 the calculator's own examples are the samples of its 📚, each with what it assumes; the page itself stacks none
+        samples = page.locator('#tools-chrome [data-library-source="unit-studio-case"] label')
+        expect(page.locator('#unit-studio-panel [data-example]')).to_have_count(0)
         from scripts.cli_support import rich_markdown
         authored = rich_markdown.app_data(SITE_READ("docs/site.md#unit-studio"), "unit-studio")["calculation"]["results"]
-        rows = examples.locator('[data-example-kind]')
-        expect(rows).to_have_count(len(authored))
+        expect(samples).to_have_count(len(authored))
         for index, item in enumerate(authored):
-            row = rows.nth(index)
-            expect(row).to_have_attribute("data-example-kind", item["expect"])
-            expect(row.locator("strong")).to_have_text(item["label"])
-            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", item["expression"] + (" -> " + item["unit"] if item["unit"] else ""))
+            row = samples.nth(index)
+            expect(row).to_contain_text(item["label"])
+            expect(row.locator("small")).to_have_text(item["premise"])
+            expect(row.locator("input")).to_have_attribute("value", item["expression"] + (" -> " + item["unit"] if item["unit"] else ""))
         for label, expression in (
             ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m"),
             ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K"),
             ("流線の静圧差", "(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa"),
         ):
-            row = examples.locator('[data-example-kind="exact"]').filter(has_text=label)
-            expect(row.locator("button")).to_have_attribute("data-unit-studio-fill", expression)
-        examples.locator("summary").click()
-        expect(examples.locator("button").first).not_to_be_visible()
+            choose_library(page, "unit-studio-case", expression)
+            expect(field).to_have_value(expression)
+            expect(samples.filter(has_text=label).locator("input")).to_be_checked()
+        # 🐺 what this calculator does not hold is one row of links under the keys, sent sideways
+        asked = page.locator("#unit-studio-asked")
+        expect(asked.locator("a").first).to_be_visible()
+        assert asked.locator("a").evaluate_all("links => links.every(a => a.target === '_blank' && a.href.startsWith('https://www.wolframalpha.com/input'))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         # 🖍️ 📱 the unit list: every unit carries the mark a unit has in a sentence, and the wide table scrolls inside its own box
         units = page.locator("#unit-studio-units")

@@ -90,7 +90,7 @@ DOCUMENT_CARD_CSS = """
 ){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
-) form>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
+) :is(form,fieldset)>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
 ) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
@@ -2248,9 +2248,25 @@ def pdf_form_cases():
     return [pdf_geometry_case(document) for document in pdf_form_documents()]
 
 
-def document_field_form(fields, *, scope, state, geometry=False):
-    """One field definition and control renderer for document and PDF workspaces."""
-    field_controls = "".join(
+def document_field_groups(source, fields):
+    """🗂️ The fields under the heading their table cells stand below in the manuscript, as (heading, fields) in its order."""
+    import markdown as md
+
+    marked = {f'［{field["name"]}］': field for field in fields}
+    groups, title = {}, ""
+    for block in md.markdown_to_blocks(source):
+        if block["kind"] == "heading":
+            title = block["text"]
+        elif block["kind"] == "table":
+            for cell in (cell for row in block["rows"][1:] for cell in row if cell in marked):
+                groups.setdefault(title, []).append(marked[cell])
+    return list(groups.items())
+
+
+def document_field_form(fields, *, scope, state, geometry=False, groups=None):
+    """One field definition and control renderer for document and PDF workspaces. ``groups`` (``document_field_groups``)
+    puts the same fields on one card per group, side by side in a row that scrolls sideways."""
+    controls = lambda rows: "".join(
         f'<label>{html.escape(row["label"])}'
         + ("（必須）" if row["required"] else "") +
         # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
@@ -2259,12 +2275,14 @@ def document_field_form(fields, *, scope, state, geometry=False):
         f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
-        for row in fields)
+        for row in rows)
+    field_controls = controls(fields) if groups is None else '<div class="field-groups">' + "".join(
+        f'<fieldset><legend>{html.escape(title)}</legend>{controls(rows)}</fieldset>' for title, rows in groups) + '</div>'
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>未入力の欄は、印刷では空欄です。値はこの端末内だけで使い、自動保存しません。</p>' if geometry else
+        + ('<p>値はこの端末内だけで使い、自動保存しません。</p>' if geometry or groups else
          '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
-         + ('' if scope.startswith('pdf-studio') else '欄の下の小さい英字は、原稿の中での名前です。') + '</p>')
+         '欄の下の小さい英字は、原稿の中での名前です。</p>')
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
@@ -2401,7 +2419,7 @@ fieldForm.addEventListener('reset', () => {++editRevision;setTimeout(update, 0);
 preview.addEventListener('load', () => {
   const body = preview.contentDocument?.body;
   if (body) {
-    preview.style.height = Math.min(1100, Math.max(320, body.scrollHeight + 32)) + 'px';
+    preview.style.height = Math.max(320, body.scrollHeight + 32) + 'px';   // 📏 up to the frame's own max-height, then it scrolls inside
     // Derive navigation from the actual paged preview, not a second page list.
     const toc = panel.querySelector("#pdf-studio-page-toc ol");
     toc.replaceChildren(...[...body.querySelectorAll(".markdown-page")].map((section,index)=>{
@@ -2529,8 +2547,8 @@ def pdf_panel(ui):
     library_hidden = " hidden" if initial_geometry else ""
     geometry_hidden = "" if initial_geometry else " hidden"
     form = (
-        document_field_form(fields, scope="pdf-studio", state="open" + library_hidden)
-        + f'<div id="pdf-studio-mode"{geometry_hidden}><p>PDF・HTML に出すものを選びます。「枠線のみ」でも、💾 の TOON・Markdown には記入値が残ります。</p>'
+        document_field_form(fields, scope="pdf-studio", state="open" + library_hidden, groups=document_field_groups(source, fields))
+        + f'<div id="pdf-studio-mode"{geometry_hidden}>'
         + '<div role="radiogroup" aria-label="表示">'
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-view-frames" value="frames"> 枠線のみ</label> '
         + '<label><input type="radio" name="pdf-studio-view" id="pdf-studio-text-visible" value="form" checked> 枠＋様式</label>'
@@ -2576,22 +2594,30 @@ def pdf_panel(ui):
     page = psw_page.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
-                              "#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
-                              "@media(min-width:901px){#pdf-studio-panel:is([data-ui-design=review],[data-ui-design=cards]) #pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview))}}"
+                              # 📝 | 📑 the fields beside their preview, and the preview a window of one height that scrolls inside
+                              "#pdf-studio-workspace{display:grid;gap:var(--ui-document-gap)}"
+                              "@media(min-width:901px){#pdf-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,var(--ui-document-preview));align-items:start}}"
+                              # 🗂️ one card per group of fields, sent sideways: the next card's edge shows that there is more
+                              "#pdf-studio-panel #pdf-studio-fields #pdf-studio-field-form{grid-template-columns:minmax(0,1fr)}#pdf-studio-panel #pdf-studio-fields #pdf-studio-field-form>button{grid-row:auto}"
+                              ".field-groups{display:grid;grid-auto-flow:column;grid-auto-columns:calc(100% - 32px);gap:8px;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}"
+                              ".field-groups>fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;align-content:start;min-width:0;margin:0;padding:8px 16px 16px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:8px;scroll-snap-align:start}"
+                              "#pdf-studio-fields .field-groups>fieldset>label{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:4px}.field-groups input{box-sizing:border-box}"
+                              "@media(min-width:901px){.field-groups{grid-template-rows:auto auto}}"   # 🗂️ beside the tall preview two cards stand in a column
                               + design["css"] +
-                              "#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
+                              "#pdf-studio-text,#pdf-studio-workspace+details{margin-block-start:8px}#pdf-studio-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
-                              "#pdf-studio-page-toc ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}"
+                              "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
+                              "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
                               "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               ".ui-studio-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}"
                               ".ui-studio-output{min-width:0}"
-                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;overflow:auto}"
+                              "#pdf-studio-preview{display:block;width:100%;box-sizing:border-box;border:1px solid var(--ui-border);min-height:320px;max-height:640px;overflow:auto}"
                               "#pdf-studio-mode [role=radiogroup]{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}"
                               "#pdf-studio-mode [role=radiogroup] label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-border);border-radius:8px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}"
                               # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
-                              "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column;gap:12px}"
+                              "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}"
                               "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}")
     return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 

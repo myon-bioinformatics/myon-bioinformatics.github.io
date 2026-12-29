@@ -106,6 +106,8 @@ $("wolfram").addEventListener("click", () => {           // 🐺 copied inside t
     () => { status.textContent = cfg.words.copied; }, () => { status.textContent = cfg.words.not_copied; });
 });
 $("keys").addEventListener("pointerdown", event => { if (event.target.closest("[data-unit-studio-key]")) event.preventDefault(); });   // 📱 the phone keyboard stays as it is
+const fill = (text, go) => { input.value = text; typed(); input.focus(); if (go) answer(); };
+$("case").addEventListener("change", () => { if ($("case").value) fill($("case").value, true); });   // 📚 a sample is written in the field and worked out
 home.addEventListener("click", event => {
   const button = event.target.closest("[data-unit-studio-key]");
   const key = button?.dataset.unitStudioKey;
@@ -118,10 +120,7 @@ home.addEventListener("click", event => {
     return typed();
   }
   const pick = event.target.closest("[data-unit-studio-fill]");
-  if (!pick) return;
-  input.value = pick.dataset.unitStudioFill;
-  typed(); input.focus();
-  if (pick.dataset.unitStudioRun !== undefined) answer();
+  if (pick) fill(pick.dataset.unitStudioFill, pick.dataset.unitStudioRun !== undefined);
 });
 """
 # 📐 ⚙️ 画面デザイン (docs/site.md#unit-studio design): only the gap and the answer's size change; the input, answer and list stay.
@@ -137,9 +136,12 @@ CSS = ("#unit-studio-expr{flex:1 1 16rem;min-width:0}"
        "#unit-studio-out{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-size:var(--ui-unit-answer-size,16px)}"
        ".unit-studio-pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:480px}"
        ".unit-studio-pad .ui-button,.unit-studio-row .ui-button{min-height:40px;min-width:40px;padding:0 8px;touch-action:manipulation}"
+       # 🔢 | 📏 the keypad beside the rows of units, each row sent sideways; a phone puts the rows below
+       ".unit-studio-drawers{display:grid;align-content:start;gap:8px;min-width:0}#unit-studio-status{margin:0}"
+       "@media(min-width:901px){[data-unit-studio-workspace]>#unit-studio-keys{grid-template-columns:minmax(0,480px) minmax(0,1fr);column-gap:16px}}"
        ".unit-studio-row{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:4px}.unit-studio-row>*{flex:none}"
+       "#unit-studio-panel a.ui-button{display:inline-flex;align-items:center;text-decoration:none}"
        ".unit-studio-chips{display:flex;flex-wrap:wrap;gap:var(--ui-unit-gap,8px)}.unit-studio-chips:empty{display:none}"
-       "#unit-studio-keys .ui-shelf-row>li{grid-template-rows:auto 1fr auto;justify-items:start}#unit-studio-keys .ui-shelf-row .ui-button{max-width:100%;overflow-wrap:anywhere;text-align:start}"
        ".unit-studio-scroll{overflow:auto;max-height:64vh}.unit-studio-table thead th{position:sticky;top:0;background:var(--ui-bg)}.unit-studio-table{border-collapse:collapse;width:100%}"
        ".unit-studio-table th,.unit-studio-table td{padding:4px 8px;border-bottom:1px solid #8884;text-align:right}"
        ".unit-studio-table th:nth-child(-n+2),.unit-studio-table td:first-child,.unit-studio-table td:nth-child(2){text-align:left}")
@@ -180,12 +182,9 @@ def unit_panel(ui) -> dict[str, str]:
     said = {name: html.escape(value, quote=True) for name, value in words.items()}
     record = units_in_use()
     labels = [source["label"] for source in record["sources"]]
-    chips = "".join(
-        f'<li class="ui-card" data-example-kind="{row["kind"]}"><strong>{html.escape(row["label"])}</strong>'
-        f'<p>{html.escape(row.get("premise", ""))}</p>'
-        f'<button type="button" class="ui-button" data-unit-studio-fill="{html.escape(row["fill"], quote=True)}" '
-        f'data-unit-studio-run>{html.escape(row["fill"], quote=False)}</button></li>'
-        for row in examples)
+    # 📚 the same examples as the page's samples; the blank first one is the empty field the page opens with
+    picker = rich.library_picker(ui, [("", words["own"]), *((row["fill"], row["label"]) for row in examples)], id="unit-studio-case",
+                                 library=[{"case": "", "note": words["own_note"]}, *({"case": row["fill"], "note": row["premise"]} for row in examples)])
     def key(name, label=None):
         name = html.escape(str(name), quote=True)
         return f'<button type="button" class="ui-button" data-unit-studio-key="{name}"' + (
@@ -197,7 +196,7 @@ def unit_panel(ui) -> dict[str, str]:
                       f'<span title="{html.escape(row["label"], quote=True)}">{html.escape(row["icon"], quote=False)}</span>'
                       + "".join(key(name) for name in str(row["keys"]).split()) + "</div>" for row in data["drawers"])
     asked = "".join(f'<a class="ui-button" target="_blank" rel="noopener noreferrer" translate="no" title="{html.escape(row["question"], quote=True)}" '
-                    f'href="{html.escape(wolfram.read("link", {"query": row["question"]})["url"], quote=True)}">🐺 {html.escape(row["label"], quote=False)} ↗</a>'
+                    f'href="{html.escape(wolfram.read("link", {"query": row["question"]})["url"], quote=True)}">{html.escape(row["label"], quote=False)} ↗</a>'
                     for row in data["wolfram"])
     handoff = wolfram.read("handoff", {"query": examples[0]["fill"]})   # 🔗 only its address is used here: the text is copied in the page
 
@@ -212,7 +211,7 @@ def unit_panel(ui) -> dict[str, str]:
     head = f'<tr><th scope="col">{said["unit"]}</th><th scope="col">{said["dimension"]}</th>' + "".join(
         f'<th scope="col">{html.escape(name, quote=False)}</th>' for name in words["units_in"].split(" / ")) + "</tr>"
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
-            + design["chooser"] + f'<div class="ui-studio-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
+            + picker + design["chooser"] + f'<div class="ui-studio-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
             f'<button type="button" class="ui-button" id="unit-studio-run" aria-label="{said["run"]}">▶</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
@@ -221,9 +220,8 @@ def unit_panel(ui) -> dict[str, str]:
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
             f'<div class="unit-studio-display" role="group" aria-label="{said["answer"]}" translate="no"><output id="unit-studio-shown" for="unit-studio-expr"></output>'
             f'<pre id="unit-studio-out"></pre></div><div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div></div>'
-            f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div>{drawers}'
-            f'<details data-example="true"><summary>{said["examples"]}（{len(examples)}）</summary><ul class="ui-shelf-row" tabindex="0" aria-label="{said["examples"]}">{chips}</ul></details>'
-            f'<details id="unit-studio-asked"><summary>{said["asked"]}</summary><p class="ui-muted">{said["asked_note"]}</p><div class="unit-studio-chips">{asked}</div></details></div>'
+            f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div><div class="unit-studio-drawers">{drawers}'
+            f'<div class="unit-studio-row" id="unit-studio-asked" role="group" aria-label="{said["asked"]}"><span title="{said["asked"]}">🐺</span>{asked}</div></div></div>'
             f'<details id="unit-studio-units" data-ui-design-region="units" data-ui-design-live><summary>{said["units"]}（{len(record["units"])}）</summary>'
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
@@ -233,7 +231,7 @@ def unit_panel(ui) -> dict[str, str]:
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
                          "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied")}}, ensure_ascii=False).replace("</", "<\\/")
     page = psw_page.render_document(
-        title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + design["css"],
+        title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": [*design["settings"], rich.emoji_sign_row("switch.steps", "steps", False)]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
         + _psw_shared.module_script(SCRIPT))
