@@ -78,10 +78,6 @@ CSS = """
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
 #video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
-/* 📱 a phone lists voices with long names: the pull-down takes the track width, the page does not widen.
-   An inline label grows with the select, so a percentage max-width never shrinks it. */
-#video-speech-options,#video-lab fieldset[data-video-track]>label{display:block;max-width:100%;min-width:0}
-#video-speech-options select,#video-lab fieldset[data-video-track]>label>select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
@@ -102,7 +98,7 @@ CSS = """
 """
 
 EDITOR_HTML = """
-<section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}" data-design="{design}">
+<section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}">
   <h1>{title}</h1>{picker}
   <div class="ui-studio-row" id="video-transport">
     <button class="ui-button" type="button" id="video-play"{studio_play_attrs}>{studio_play}</button>
@@ -156,7 +152,6 @@ EDITOR_HTML = """
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
       <textarea class="ui-input" id="video-speech" aria-label="{speech}" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
-      <div id="video-speech-options"></div>
     </fieldset>
     <div id="video-extra-speech"></div>
     <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
@@ -207,7 +202,7 @@ EDITOR_HTML = """
 def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
-import {bindDesignPresets} from "../vendor/pswb/js/records.js";
+import {downloadText} from "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 import {loadSpeech, speechBuffer} from "./speech.mjs";
 
@@ -216,9 +211,6 @@ if (!editor) throw new Error("video editor missing");
 const home = editor.closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#" + id);
 const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#motion
-// Fixed preview, track editor and timeline nodes: only the shared design preference changes CSS and text-only labels.
-const disposeDesign = bindDesignPresets(home,JSON.parse(editor.dataset.design),{chromeKey:"motion-design",view:"motion"});
-
 const status = $("video-status");
 const say = text => { status.textContent = text; };
 const timelineHost = $("video-timeline");
@@ -304,31 +296,6 @@ let nextTrack = 0;
 const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
 const trackLabel = id => videoTrackLabels[id]?.() ??
   `${extraKind(id) === "display" ? words.captions : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
-const voices = () => window.speechSynthesis?.getVoices?.() ?? [];
-const trackOption = (host, title, {read,write,choices,defaultLabel,unavailableLabel}) => {
-  const label = document.createElement("label");
-  const select = document.createElement("select");
-  label.textContent = title + " ";
-  select.className = "ui-input";
-  label.append(select);
-  host.append(label);
-  select.onchange = () => { write(select.value); refreshPreview(); };
-  return () => {
-    const value = read(), entries = choices();
-    select.replaceChildren(new Option(defaultLabel,""));
-    for (const [id,name] of entries) select.add(new Option(name,id));
-    if (value && !entries.some(([id]) => id === value)) select.add(new Option(unavailableLabel,value));
-    select.value = value;
-  };
-};
-const bindVoice = (host,row) => trackOption(host,words.voice,{
-  read:() => row.voice, write:voice => { row.voice = voice; },
-  choices:() => voices().map(v => [v.voiceURI,`${v.name} (${v.lang})${v.localService === false ? " · " + words.voice_remote : ""}`]),
-  defaultLabel:words.voice_default, unavailableLabel:words.voice_unavailable,
-});
-const originalSpeech = {voice:""};
-const fillOriginalVoice = bindVoice($("video-speech-options"),originalSpeech);
-fillOriginalVoice();
 const MARKS = ["text", "box", "arrow"];
 const markFields = {x:[0,100,12,"annotation_x"], y:[0,100,33,"annotation_y"], size:[1,100,28,"annotation_size"],
   turn:[-180,180,0,"annotation_turn"], at:[0,1200,0,"annotation_at"], duration:[.04,1200,2,"annotation_for"]};
@@ -379,13 +346,9 @@ const addTextTrack = (kind, saved = null) => {
   entry.setAttribute("aria-label", legend.textContent);
   entry.value = saved?.text ?? "";
   entry.addEventListener("input", refreshPreview);
-  const row = {box, entry, kind, voice: saved?.voice ?? ""};
+  const row = {box, entry, kind};
   box.append(legend, entry);
   if (kind === "annotation") { entry.maxLength = 256; addMarkFields(row, saved?.annotation); }
-  if (kind === "narration") {
-    row.fillVoice = bindVoice(box,row);
-    row.fillVoice();
-  }
   const target = kind === "narration" ? "speech" : kind;
   const remove = document.createElement("button");
   remove.type = "button";
@@ -443,7 +406,7 @@ const buildPlan = ({assets = false} = {}) => {
   const tracks = [];
   const text_tracks = [...extraTracks].map(([id, row]) => {
     const text = row.entry.value;
-    if (row.kind !== "annotation") return {id,text,...(row.voice ? {voice:row.voice} : {}),clips:textPlan(text,id)};
+    if (row.kind !== "annotation") return {id,text,clips:textPlan(text,id)};
     const vals = {mark:row.mark.value, ...Object.fromEntries(Object.entries(row.fields).map(([key,field]) => [key,field.valueAsNumber]))};
     const annotation = markSettings(vals);
     const clips = annotation && (annotation.mark !== "text" || text.trim()) ? [{id:id+"-cue",
@@ -462,16 +425,10 @@ const buildPlan = ({assets = false} = {}) => {
   if (visuals.length) tracks.push(lane("gif", visuals));
   for (const row of text_tracks) tracks.push(lane(row.id, row.clips));
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
-  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), ...(originalSpeech.voice ? {speech_voice:originalSpeech.voice} : {}), speech, sfx: assets ? sfx : sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: assets ? visuals : visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
+  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), speech, sfx: assets ? sfx : sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: assets ? visuals : visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
 
-const keep = (name, blob) => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+const keep = (name, blob) => downloadText(name, blob, blob.type);
 
 const showLayer = () => {
   const kind = $("video-layer").value;
@@ -632,7 +589,6 @@ const stopPlayback = (position_us = null) => {
     capture.stream.getTracks().forEach(track => track.stop());
     capture.audioCtx?.close().catch(() => {});
   } else capture?.audioCtx?.close().catch(() => {});
-  try { speechSynthesis.cancel(); } catch {}
   state.playing = null;
   timeline?.position(position_us);
 };
@@ -957,17 +913,6 @@ $("video-speech").addEventListener("input", refreshPreview);
 $("video-add-annotation").addEventListener("click", () => addTextTrack("annotation"));
 $("video-add-display").onclick = () => addTextTrack("display");
 $("video-add-speech").onclick = () => addTextTrack("narration");
-const voicesChanged = () => { fillOriginalVoice(); extraTracks.forEach(row => row.fillVoice?.()); };
-window.speechSynthesis?.addEventListener("voiceschanged",voicesChanged);
-const shown = editor.closest("[data-ui-view]") ?? editor;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
-const releaseVoiceOptions = () => {
-  if (shown.isConnected) return;
-  disposeDesign?.();
-  window.speechSynthesis?.removeEventListener?.("voiceschanged",voicesChanged);
-  document.removeEventListener("ui-chrome-view",releaseVoiceOptions);
-};
-document.addEventListener("ui-chrome-view",releaseVoiceOptions);
-
 // 📝 原稿 → 🎨: each scene's heading is a 🗣️ line, its pictures 🎞 clips sharing its time, and all of them the 🎞 GIF's frames
 // (named by the heading, which the GIF's 🏷 writes under each frame). The page's example was drawn at build; what is typed is
 // drawn by tools/rich_markdown.py's motion in MAKIMONO's Pyodide room, booted on the first 🎨.
@@ -1241,19 +1186,16 @@ $("video-open-plan").addEventListener("change", async event => {
     const ids = new Set();
     for (const row of savedTracks) {
       if (!row || typeof row.id !== "string" || !extraKind(row.id) || ids.has(row.id)
-          || typeof row.text !== "string" || (row.voice != null && typeof row.voice !== "string")) throw new Error("track");
+          || typeof row.text !== "string") throw new Error("track");
       ids.add(row.id);
     }
     for (const row of savedTracks)
       if (extraKind(row.id) === "annotation" && (!markSettings(row.annotation) || row.text.length > 256))
         throw new Error("annotation");
-    if (plan.speech_voice != null && typeof plan.speech_voice !== "string") throw new Error("speech_voice");
     const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
-    originalSpeech.voice = plan.speech_voice ?? "";
-    fillOriginalVoice();
     for (const row of extraTracks.values()) row.box.remove();
     extraTracks.clear();
     nextTrack = 0;
@@ -1275,7 +1217,7 @@ refreshPreview();
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
-def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
+def editor_html(gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) as the last of the folds beside the preview, one open at a time."""
     from pswlib import theme as psw_theme
@@ -1288,7 +1230,7 @@ def editor_html(ui, design, gif_maker: str = "", picker: str = "") -> str:
     room = {"pyodide": _RM._module("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": _RM.room_addresses()}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
-    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), design=attribute(design["data"]), room=attribute(room),
+    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(WORDS), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM.motion_look(EXAMPLE)),
                                        example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
                                        examples=attribute([text for _, text in EXAMPLES]),
@@ -1318,9 +1260,10 @@ def motion_document(ui) -> str:
     maker = (f'<details name="motion-tracks" data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
-        f'<main class="ui-page"{design["root"]}>{editor_html(ui, design, maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        f'<main class="ui-page" id="motion-design-panel"{design["root"]}>{editor_html(maker, picker + design["chooser"])}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"]})
-        + _psw_shared.classic_script(psw_sources.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
+        + _psw_shared.classic_script(psw_sources.js_source("gif.js")) + _psw_shared.module_script(_RM.document_design_js(design, "motion-design-panel"))
+        + f'<script type="module" src="/{PLAYER}"></script>'
     )
     return psw_page.render_document(title=TITLE, trusted_html=body, css=psw_sources.bundled_css() + CSS + _RM.fold_tabs_css() + design["css"] + _RM.LIBRARY_PICKER_CSS)
 

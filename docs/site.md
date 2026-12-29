@@ -15967,13 +15967,12 @@ speech[2]{text,duration_us}:
   説明書を出します,2000000
 ```
 ---
-🎨 見た目と声。`appearance` が全体、`tracks` がトラックごと。`speech_voice` は端末の声の名前で、無い声なら既定の声になります。
+🎨 見た目。`appearance` が全体、`tracks` がトラックごと。
 
 ```text
 schema: portfolio-video-plan/1
 speech[1]{text,duration_us}:
   おはようございます,1800000
-speech_voice: Google 日本語
 appearance:
   color: "#2a78d6"
   font: Meiryo
@@ -16000,7 +15999,6 @@ text_tracks[2]:
     text: "小麦粉 200 g|1500\n牛乳 150 mL|1500"
   - id: narration-1
     text: だまがなくなるまで|3000
-    voice: ""
 tracks[1]:
   - id: display-1
     appearance:
@@ -16388,7 +16386,7 @@ video:
 | 例 | 入力・条件 | 操作 | 確認できること |
 | --- | --- | --- | --- |
 | 短い字幕 | 原稿に `# 開始\|1500` と1場面を書く | 🎨 コマにする → ▶ | 1500 msの場面を確認する |
-| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する（音声は端末の対応による） |
+| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する |
 | 編集計画 | 2場面の字幕原稿を作る | 💾 計画TOON → 📂 | 字幕・時間が復元される（外部音声・画像は含まない） |
 :::
 
@@ -20766,10 +20764,6 @@ words:
   add_tracks: ➕ トラック
   add_display: ＋ 表示
   add_speech: ＋ 読み上げ
-  voice: 声
-  voice_default: 端末の既定
-  voice_unavailable: この端末にない声（既定で再生）
-  voice_remote: ブラウザの外部サービス
   remove_track: トラックを削除
   export_note: 🔊 音声も 💾 WebM に入ります。
   extra_tracks_note: 画面の文字・音声・注釈を、別のトラックとして重ねます。
@@ -22668,8 +22662,7 @@ words:
     song_track_octave:
       _: オクターブ移動（−2〜+2）
       of: {name} のオクターブ移動
-    song_degrees_now: 📥 以前の曲を度数の表に直しました（キー {key}）。
-    song_older_waits: 📥 以前の曲は残してあります。Python を読み込めたら出ます（▶ 再生でもう一度試せます）。
+    song_older_waits: 📥 前回の曲は残してあります。ページを開き直すと、もう一度読み込みます。それまでの編集は次回に残りません。
     song_kit:
       _: 🥁 キットの音
       none: 🥁 このキットにその音はありません。
@@ -22761,7 +22754,7 @@ words:
     song_sampler: 🎛 XYパッド
     song_mode: モード
     song_xy:
-      scale: "🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）"
+      scale: "🎹 音階スワイプ（X: 音階 / Y: LPF）"
       effect: "🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）"
       pad: XY エフェクター・音階パッド
       hint: パッドに触れて動かすと演奏・フィルタ操作ができます。
