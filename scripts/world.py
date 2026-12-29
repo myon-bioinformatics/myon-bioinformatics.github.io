@@ -3372,6 +3372,7 @@ def exploration_scroll_text() -> dict[str, str]:
 
 # 🎲 The RPG's dice, DOM builder and level ladder are WORLD_RADAR_JS's (world_game_modules puts it first); its numbers are the Python ones.
 WORLD_RPG_JS = ("export const RPG_LEVEL_THRESHOLDS=" + json.dumps(RPG_LEVEL_THRESHOLDS) + ";\n"
+                + "export const FAN_FAME_RANKS=" + json.dumps(FAN_FAME_RANKS, ensure_ascii=False) + ";\n"
                 + "const DEFAULT_ORBS=" + json.dumps({"attack": COUNTER_ATTACK_ORBS, "heal": COUNTER_HEAL_ORBS, "max": COUNTER_MAX_ORBS}, ensure_ascii=False) + ";\n" + r"""
 export function rpgOrbEffect(amount,heal=false,orbs=DEFAULT_ORBS){
  const amt=Math.max(0,Math.floor(Number(amount)||0));
@@ -3397,13 +3398,6 @@ export function rpgDragonStage(bond,bondMax=30){
  if(b<bm)return{stage:2,label:"若竜",emoji:"🐲",desc:"力強い翼が育ち、魔力が高まっている。"};
  return{stage:3,label:"契約・相棒竜",emoji:"🐉",desc:"真の力を覚醒させ、秘宝の加護を授けてくれた！"};
 }
-export const FAN_FAME_RANKS=[
- [0,"見習いファン","🥉","ドラ魂を胸に宿したばかりの見習い。まずは街の空気に親しもう。"],
- [20,"熱心な応援団員","🥈","応援歌もバッチリ！街やファンの仲間からも頼られる存在。"],
- [45,"聖地ナゴヤの名物ファン","🥇","ドームや大須でも顔が知られ始めた、情熱あふれる名物サポーター。"],
- [70,"全国に轟くファンの鑑","💎","全国の野球ファン・街の人々から敬愛される模範的サポーター！"],
- [95,"世界一のファンの鑑","👑","国境を越え全ドラゴンズファン・生命の頂点に立つ至高のファンの鑑！"]
-];
 export function rpgFanFameRank(fame){
  const f=Math.max(0,Math.floor(Number(fame)||0));
  let cur=FAN_FAME_RANKS[0];
