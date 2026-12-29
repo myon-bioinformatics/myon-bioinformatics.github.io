@@ -2870,47 +2870,8 @@ def test_tools_built_from_other_repositories_never_404():
         assert receipt['made'] == [] and 'slide-studio' in receipt['failed'] and kept.read_text(encoding='utf-8') == 'kept'
 
 
-def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_path):
-    provider, mapped = tmp_path / "provider", tmp_path / "mapped"
-    (provider / "tools").mkdir(parents=True)
-    (provider / "brand").mkdir()
-    (provider / "index.html").write_text('<script src="studio.js"></script><a href="tools/">tools</a>')
-    (provider / "studio.js").write_text("shared")
-    (provider / "slides").mkdir()                                            # 🧰 a second address of the editor, which no card names
-    (provider / "slides/index.html").write_text('<script src="../studio.js"></script>')
-    (provider / "tools/index.html").write_text(
-        '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
-        '<nav><a href="../">Image Studio ↗</a> <a href="../slides/">Slides</a> <a href="#brand">ロゴ素材</a></nav></header>'
-        '<a href="#digest">画像一覧</a\n><a href="#composition">音楽工房</a>'
-        '<p id="message" role="status" aria-live="polite"></p>'
-        '<section id="digest"><input id="images"><div id="image-list"></div></section>'
-        '<section id="composition">作曲する</section>'
-        '<table><tr><td>画像一覧・比較</td><td><a href="#digest">一覧作成</a></td><td>image_digest.py</td></tr>'
-        '<tr><td>PPTX</td></tr></table>'
-        '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
-    )
-    (provider / "brand/heatmap.svg").write_text("<svg/>")
-    (provider / "brand/manifest.webmanifest").write_text('{"shortcuts":[{"url":"../"}]}')
-    routes = {"": "tools/slide-studio/"}                                     # 🧰 one card: the editor. The build's tools/ is no card
-    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("portfolio:slide-studio",))] == {"": "slide-studio"}
-    assert PAGES.place_built(provider, routes, mapped) == set()
-    studio = mapped / "tools/slide-studio/index.html"
-    assert 'href="./"' in studio.read_text() and 'src="studio.js"' in studio.read_text()     # a link to tools/ leads to the card's page
-    assert not (mapped / "tools/image-studio").exists() and not (mapped / "tools/browser-tools").exists()
-    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # the card's page only
-        "tools/slide-studio/index.html"]
-    assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
-    assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
-        "shortcuts": [{"url": "../"}], "scope": "../../",
-    }
-    import html
-    import pysaiyanweboo as ui
-    panels = {
-        "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
-    }
-    rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
-    assert 'id="browser-tools"' not in rendered and all(marker not in rendered for marker in ('id="digest"', '#digest', '画像一覧'))
-    assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
+def test_ironmate_publication_places_the_editor_and_leaves_what_was_there_without_a_page(tmp_path, monkeypatch):
+    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("portfolio:slide-studio",))] == "slide-studio"
     out = tmp_path / "site"                                              # 🧩 a build with the editor alone is the whole card
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -2940,6 +2901,11 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
     from pswlib import components as _psw_components, shared as _psw_shared
     from pswlib import sources as psw_sources
+    from types import SimpleNamespace
+    monkeypatch.setattr(PAGES, "load_module", lambda *_: SimpleNamespace(publish=lambda _, built: built.mkdir()))   # ⏸ a build with no index.html
+    receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {})
+    assert receipt["made"] == [] and receipt["failed"] == {"slide-studio": "FileNotFoundError"}
+    assert (package / "index.html").read_text(encoding="utf-8") == document
     from pswlib import page as psw_page
     import html
     import re

@@ -55,7 +55,7 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
         assert all((path / '.git').exists() for path in checkouts.values())
 
     repository = repositories['studio']
-    monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): {'index.html': 'studio'}})
+    monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): 'studio'})
 
     def collect(output, checkouts, commits):
         capture(checkouts, commits)

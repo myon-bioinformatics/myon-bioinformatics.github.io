@@ -43,7 +43,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 import posixpath
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
@@ -2670,101 +2670,41 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
 # from their default branches at deploy time; each lives at tools/<card id>/, not at the repository's name ──
 TOOLS = 'media/tools/receipt.json'       # what this build recorded; the pages live under their folders (not kept in git)
 CHECKOUTS = '.test-deps'   # 🧪 local checkouts (CI pins them) that --stage builds the tools from, one folder per repository
-_LINK_ATTR = re.compile(r'(?P<attr>\b(?:href|src)=)(?P<quote>["\'])(?P<url>[^"\']+)(?P=quote)')
-_FORWARD_ONLY = re.compile(r'<meta\s+http-equiv=["\']?refresh', re.IGNORECASE)   # 🗑 a page that only forwards is not published
 
 
-def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
-    """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → {page: card id}, one
-    build for the cards that share one, each placed at tools/<id>/."""
-    builds = {}
-    for card in _front_module().portal_tools():
-        if 'build' in card:
-            build = card['build']
-            builds.setdefault((build['repository'], tuple(build['run'])), {})[build.get('page', '')] = card['id']
-    return builds
-
-
-def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
-    """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
-    (``{'': 'tools/slide-studio/', 'tools/': 'tools/other/'}``), and the links between them, a web manifest's shortcuts and
-    scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
-    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out, and so is a page no card names
-    (a second address of the same tool, or one no card took: Ironmate's slides/ and tools/): a link to it leads to its card's."""
-    if '' not in routes:
-        raise ValueError('a build places its root somewhere (routes has "")')
-    missing = {page for page in routes if not (built / page / 'index.html').is_file()}
-    routes = {page: folder for page, folder in routes.items() if not page or page not in missing}
-    order, pages = sorted(routes, key=len, reverse=True), {page + 'index.html' for page in routes}
-    def moved(path: str) -> str:
-        prefix = next(prefix for prefix in order if path.startswith(prefix))
-        if (path.endswith('/') and (built / path / 'index.html').is_file() and path not in routes) or (path.endswith('.html') and path not in pages):
-            return routes[prefix] + ('' if path.endswith('/') else 'index.html')          # 🧰 an unnamed page: its card's page
-        return routes[prefix] + path[len(prefix):]
-    def link(source: str, url: str) -> str:
-        parts = urlsplit(url)
-        if not parts.path or parts.scheme or parts.netloc or parts.path.startswith('/'):
-            return url
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(source), parts.path))
-        if parts.path.endswith('/'):
-            target = '' if target == '.' else target + '/'
-        if target == '..' or target.startswith('../'):
-            return url
-        path = posixpath.relpath(moved(target), posixpath.dirname(moved(source))) + ('/' if parts.path.endswith('/') else '')
-        return urlunsplit(('', '', path, parts.query, parts.fragment))
-    for path in built.rglob('*'):
-        if not path.is_file() or path.name == '.nojekyll':
-            continue
-        source = path.relative_to(built).as_posix()
-        page = path.read_text(encoding='utf-8') if path.suffix == '.html' else ''
-        if _FORWARD_ONLY.search(page) or path.suffix == '.html' and source not in pages:
-            continue
-        target = mapped / moved(source)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix == '.html':
-            target.write_text(_LINK_ATTR.sub(lambda m: m['attr'] + m['quote'] + link(source, m['url']) + m['quote'], page), encoding='utf-8')
-        elif path.suffix == '.webmanifest':                    # 📱 one shared app opens its sibling tools under tools/
-            manifest = json.loads(path.read_text(encoding='utf-8'))
-            manifest['scope'] = posixpath.relpath('tools', posixpath.dirname(moved(source))) + '/'
-            for shortcut in manifest.get('shortcuts', []):
-                shortcut['url'] = link(source, shortcut['url'])
-            target.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        else:
-            shutil.copyfile(path, target)
-    return missing
+def tool_builds() -> dict[tuple[str, tuple[str, ...]], str]:
+    """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → the card's id, placed at tools/<id>/."""
+    return {(card['build']['repository'], tuple(card['build']['run'])): card['id'] for card in _front_module().portal_tools() if 'build' in card}
 
 
 def collect_tools(output: Path, checkouts: dict[str, Path], commits: dict[str, str]) -> dict:
-    """Build each repository's tools (``tool_builds``) from its checkout (``checkouts``: repository → path) with this ``python``
+    """Build each repository's tool (``tool_builds``) from its checkout (``checkouts``: repository → path) with this ``python``
     (📦 its pages group carries the locked PySaiyanWeBoo the tools render through) and place each at ``output/tools/<id>/`` (the 🧰
-    screen takes its page in: ``tool_panels``), then write the receipt; a build that fails is left out, what was there stays."""
+    screen takes its page in: ``tool_panels``), then write the receipt; a build that fails, or has no index.html, is left out and
+    what was there stays."""
     made, failed = [], {}
-    for (repository, run), pages in tool_builds().items():
+    for (repository, run), card in tool_builds().items():
         if repository not in checkouts:
             continue
         try:
             with tempfile.TemporaryDirectory() as tmp:       # build aside; what was there stays for a card the build did not make
-                built, mapped = Path(tmp) / 'site', Path(tmp) / 'mapped'
+                built, dest = Path(tmp) / 'site', Path(output) / 'tools' / card
                 if run == ('portfolio:slide-studio',):
                     # Only the Office model and shell come from Ironmate. No historical site builder is executed.
                     load_module('publish_slide_studio', 'scripts/publish_slide_studio.py').publish(checkouts[repository], built)
-                else:
-                    done = subprocess.run([sys.executable, *(str(built) if arg == '{out}' else arg for arg in run)], cwd=checkouts[repository],
-                                          check=True, capture_output=True, timeout=900, env=_their_env())
-                    if '{out}' not in run:                   # 🌡️ one page on stdout
-                        built.mkdir()
-                        (built / 'index.html').write_bytes(done.stdout)
-                missing = place_built(built, {page: f'tools/{card}/' for page, card in pages.items()}, mapped)
-                failed.update({card: 'no page' for page, card in pages.items() if page in missing})   # ⏸ that card only
-                for card in (card for page, card in pages.items() if page not in missing):
-                    dest = Path(output) / 'tools' / card
-                    if dest.exists():
-                        shutil.rmtree(dest)
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(mapped / 'tools' / card), str(dest))
-                    made.append(card)
+                else:                                        # 🌡️ one page on stdout
+                    done = subprocess.run([sys.executable, *run], cwd=checkouts[repository], check=True, capture_output=True, timeout=900, env=_their_env())
+                    built.mkdir()
+                    (built / 'index.html').write_bytes(done.stdout)
+                if not (built / 'index.html').is_file():
+                    raise FileNotFoundError('index.html')
+                if dest.exists():
+                    shutil.rmtree(dest)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(built, dest)
+                made.append(card)
         except (OSError, subprocess.SubprocessError, ValueError, ImportError) as exc:
-            failed.update({card: type(exc).__name__ for card in pages.values() if card not in made})
+            failed[card] = type(exc).__name__
     receipt = {'schema': 'portfolio-tools/2', 'commits': commits, 'made': made, 'failed': failed}
     path = Path(output) / TOOLS
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -2782,10 +2722,10 @@ def record_tools(output: Path, remote: str = 'https://github.com/', *, root: Pat
         except (OSError, subprocess.SubprocessError) as exc:
             lines.append(f'⏸ {repository}: checkout failed ({type(exc).__name__})')
     receipt = collect_tools(output, checkouts, commits)
-    for (repository, _), pages in tool_builds().items():
+    for (repository, _), card in tool_builds().items():
         if repository in checkouts:
-            lines += [f"✅ {card} @ {commits[repository][:7]} → tools/{card}/" if card in receipt['made'] else
-                      f"⏸ {card}: {receipt['failed'].get(card, 'not built')}" for card in pages.values()]
+            lines.append(f"✅ {card} @ {commits[repository][:7]} → tools/{card}/" if card in receipt['made'] else
+                         f"⏸ {card}: {receipt['failed'].get(card, 'not built')}")
     return lines
 
 
