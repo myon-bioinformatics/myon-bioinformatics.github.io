@@ -991,7 +991,7 @@ def test_workshop_manuals_use_real_parts_where_a_mock_stood(tool, part, links):
     sheet = manual["html"]
     assert rich_markdown.app_named(body) == rich_markdown.app_named(source) == [tool]
     assert "（モック）" not in source and "aa-mock" not in sheet and "blocks[" not in sheet
-    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet.partition("📚 記載例")[0]) == links   # 🧭 the table of what to try below may link too
+    assert sheet.count(part) == 1 and re.findall(r'<a [^>]*href="#([^"]+)"', sheet) == [*links, f"examples-{tool}"]   # 🗃️ the last one is the tool's examples
     assert sheet.count('<input type="checkbox">') == (3 if tool == "better-than-word" else 0)
 
 
@@ -1035,6 +1035,7 @@ def test_document_workshop_manuals_hold_real_parts_that_lead_to_their_fields():
             assert not re.search(r'<[^>]+\sstyle=', sheet) and "<style>" not in sheet
             assert re.findall(r"<details[^>]*>", sheet)[0].endswith(" open>") and sheet.count("<details") == 2
         if tool == "model-studio":                             # 🔺 the triangle to paste is the one its table lists
+            source = rich_markdown.read("docs/site.md#examples").split("details 🔢 頂点と面の関係\n")[1].split("\n::::")[0]   # 🗃️ beside the other examples
             mesh = rich_markdown._toon().parse_toon(re.search(r"```text\n(type: mesh3d\n.*?)```", source, re.S)[1])
             rows = [tuple(map(int, row)) for row in re.findall(r"^\| (\d) \| (\d) \| (\d) \| (\d) \|$", source, re.M)]
             assert rows == [(n, *point) for n, point in enumerate(zip(mesh["x"], mesh["y"], mesh["z"], strict=True))]
@@ -1210,7 +1211,7 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
     page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("\n# 🪄 推定・推移工房", 1)[1].split("\n# ", 1)[0]
     assert rich_markdown.toon_values(source, "ffss") == []                                           # 📗 the handbook does not run a circuit
-    assert "```toon\nestimate:\n" in page.split("## ✍️ 書き方", 1)[1] and "✍️" not in "".join(rich_markdown.estimate_sections(page))  # 🪄 the sample stays a sample
+    assert "## 🚿 水をためる" not in page and "```toon\nestimate:\n" in rich_markdown.read("docs/site.md#examples").split("✍️ 題材の書き方", 1)[1]  # 🪄 how a topic is written is on 🗃️ 例の工房, a sample there
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
     assert rich_markdown.app_named(shown.format("app: maps")) == []
 

@@ -499,9 +499,19 @@ if (menu) {
         menu.open = false;
       });
     }
+    // 🗃️ below the samples, the tool's own examples: the link its page has beside ✏️, so a tool without samples opens them here too
+    const examples = root?.querySelector('.manuscript-edit a[href^="#examples-"]');
+    if (examples) {
+      const row = document.createElement('a');
+      row.href = examples.getAttribute('href');
+      row.dataset.libraryExamples = '';
+      row.textContent = `${examples.textContent} ${examples.title}`;
+      row.addEventListener('click', () => { menu.open = false; });
+      panel.append(row);
+    }
     // Keep the dock's fixed geometry: the unavailable library is a visibly
     // muted, inert indicator, not an empty slot or an operable menu (#819).
-    menu.inert = !binding.size;
+    menu.inert = !binding.size && !examples;
     menu.toggleAttribute('data-library-unavailable', menu.inert);
     summary.dataset.labels = menu.inert ? unavailableLabels : availableLabels;
     const labels = JSON.parse(summary.dataset.labels);
@@ -526,7 +536,7 @@ if (menu) {
 LIBRARY_CHROME_CSS = (
     # 📚 one row per choice; the checked one is marked (HTML radios, no pull-down)
     '#tools-chrome .ui-world-side .library-list{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}'   # 📜 the panel scrolls a long list: one scrollbar
-    '#tools-chrome .ui-world-side .library-list label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
+    '#tools-chrome .ui-world-side :is(.library-list label,[data-library-examples]){display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;box-sizing:border-box;'
     'border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;overflow-wrap:anywhere}'
     '#tools-chrome .ui-world-side .library-list label:has(:checked){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}'
     '#tools-chrome .ui-world-side .library-list input{margin:0;flex:none}'

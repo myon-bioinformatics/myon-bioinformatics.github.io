@@ -907,8 +907,8 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
-    manual = SITE_READ("docs/site.md#better-than-word")
-    source = manual.split("````markdown\n")[1].split("\n````")[0]
+    manual = SITE_READ("docs/site.md#examples")
+    source = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     for paged in (False, True):
         shown = rich.preview(source, paged=paged)
         drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
@@ -7373,19 +7373,18 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
 
 
-def test_every_tool_s_help_says_what_to_try_and_the_examples_page_gathers_it(monkeypatch):
-    """🧭 The table under ``### 📚 記載例`` in each tool's ❓ (what to enter, what to do, what to see) is shown in 🗃️ 例の工房 too, from there."""
+def test_every_tool_s_help_leads_to_its_examples_and_holds_none_itself():
+    """🧭 What to try with each tool (what to enter, what to do, what to see) is on 🗃️ 例の工房 alone; the tool's ❓ ends with the link to it."""
+    import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
+    sections = rich.example_sections(rich.read('docs/site.md#examples'))
     page = PAGES.view_markup(SITE, 'examples')
-    for row in _front().manuscript(ROOT)['tools']:
-        if row['from'] and row['id'] != rich.EXAMPLES:
-            tried = rich.tried_examples(row['id'])
-            assert len(re.findall(r'^\| ', tried, re.M)) >= 5, row['id']   # the heading, the rule, three rows
-            assert html.escape(tried.splitlines()[2].split(' | ')[0].strip('| '), quote=False) in html.unescape(page), row['id']
-    assert page.count('🧭 操作の例') == len(rich.example_sections(rich.read('docs/site.md#examples')))
-    read = rich.read
-    monkeypatch.setattr(rich, 'read', lambda src, *a, **kw: read(src, *a, **kw).replace('### 📚 記載例', '### 別の節'))
-    assert rich.tried_examples('maps') == ''
+    for tool, (_, section) in sections.items():
+        table = section.partition(':::details 🧭 操作の例\n')[2].partition('\n:::')[0]
+        assert len(re.findall(r'^\| ', table, re.M)) >= 5, tool   # the heading, the rule, three rows
+        manual = rich.help_parts(ui, rich.read(f'docs/site.md#{tool}'), tool)[1][0]['html']
+        assert manual.count(f'href="#examples-{tool}"') == 1 and '記載例' not in manual, tool
+    assert page.count('🧭 操作の例') == len(sections)
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
@@ -7403,7 +7402,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.around_app(ui, made['tools/#simulation'], card['source'], card['id'])
     assert '<title>🪄 推定・推移工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-    assert 'id="simulation-case"' in page and '<option value="how-to-write"' in page
+    assert 'id="simulation-case"' in page and 'how-to-write' not in page   # ✍️ how a topic is written is on 🗃️ 例の工房
     applied = '<mrow><mi>ln</mi><mrow><mo>(</mo><mn>2</mn><mo>)</mo></mrow></mrow>'
     assert f'<mfrac>{applied}<mi>T</mi></mfrac>' in page                 # 🧮 ln(2)/T is ln(2) over T, not ln of 2/T
     assert 'id="simulation-status"' not in page and 'ui-studio-lead' in page and 'ui-studio-row' in page

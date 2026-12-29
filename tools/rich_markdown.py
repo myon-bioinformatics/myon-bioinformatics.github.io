@@ -3105,12 +3105,6 @@ def site_pages(notes):
     return "\n---\n\n".join(out)
 
 
-def tried_examples(tool):
-    """🧭 What to try with a tool and what to see: the table under ``### 📚 記載例`` in its own ❓, or nothing."""
-    help_text = next((section for section in _sections(read(f"{SITE}#{tool}")) if section.startswith("## ❓")), "")
-    return help_text.partition("\n### 📚 記載例\n")[2].partition("\n### ")[0].strip()
-
-
 def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
@@ -3372,6 +3366,8 @@ def help_parts(ui, text, key):
         body = "".join(lines[start + 1:end])
         title = title.strip()
         if mark == "❓":
+            if key != EXAMPLES and key in {row["id"] for row in _site_written()[1]}:   # 🗃️ the manual says how it is used, that page how it is written
+                body = body.rstrip() + "\n\n" + md.make_link("🗃️ 書き方と操作の例", f"#{EXAMPLES}-{key}") + "\n"
             fragment = render_fragment(body, build_time={}).strip()
             # Standalone mock sheets may be hosted inside Ironmate's strict-CSP frame.
             # Move only an exact, provider-owned stylesheet into the host part;
@@ -3445,11 +3441,11 @@ def estimate_sections(text):
 
 def picked_out(text, tool):
     """The manuscript below a tool without the ``## `` sections that the 📚 pull-down at the top of its page opens:
-    🪄 the topics and how to write one, 🎬 the examples."""
+    🪄 the topics, 🎬 the examples."""
     if tool == EXAMPLES:   # 🗃️ its sections are the page
         out = {section for _, section in example_sections(text).values()}
     elif tool == "simulation":
-        out = {*estimate_sections(text), *(section for section in _sections(text) if section.startswith("## ✍️"))}
+        out = set(estimate_sections(text))
     else:
         out = {section for section in _sections(text) if tool == "motion" and section.startswith("## 📝 原稿の例")}
     for section in out:
@@ -3582,10 +3578,8 @@ def estimate_transition_scroll_projections():
 
 
 def simulation_cases(source=None, *, text=None):
-    """🪄 What 推定・推移工房's library opens besides its topics: how to write one (the manuscript's ``## ✍️`` section), then each
-    science and exam note, as ``(key, title, manuscript)``."""
+    """🪄 What 推定・推移工房's library opens besides its topics: each science and exam note, as ``(key, title, manuscript)``."""
     text = read(source or f"{SITE}#simulation") if text is None else text
-    written = [section for section in _sections(text) if section.startswith("## ✍️")]
     verified = estimate_transition_scroll_projections()
     def note(path):
         text = read(path)
@@ -3597,8 +3591,7 @@ def simulation_cases(source=None, *, text=None):
             raise ValueError(f"{path}: expected its existing next/previous links")
         return body.rstrip() + "\n\n" + verified[key] + marker + pager
 
-    return ([("how-to-write", section.partition("\n")[0][3:].strip(), section) for section in written]
-            + [(page_key(path), label, note(path)) for path, label in simulation_entries()])
+    return [(page_key(path), label, note(path)) for path, label in simulation_entries()]
 
 
 ESTIMATE_TRANSITION_CSS = (
@@ -3639,7 +3632,7 @@ def simulation_library_html(source=None):
                      + figure_strips(render_fragment(after, build_time={}, ffss_all_axes=True)))
         else:
             drawn = figure_strips(render_fragment(body, build_time={}, ffss_all_axes=True))
-        drawn = drawn if key == "how-to-write" else _without_note_title(drawn)
+        drawn = _without_note_title(drawn)
         articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     return '<section data-simulation-library>' + "".join(articles) + "</section>"
 
@@ -3942,8 +3935,8 @@ def examples_panel(ui):
                      for icon, name in (name.split(" ", 1) for name in names.values())]}
     parts = [toon_fence("blocks", [nav])]
     for tool, (_, section) in sections.items():
-        page, tried = example_page(tool), tried_examples(tool)
-        parts.append(section.rstrip("\n") + (f"\n\n:::details {words['tried']}\n{tried}\n:::" if tried else "") + (
+        page = example_page(tool)
+        parts.append(section.rstrip("\n") + (
             f"\n\n```toon\nexamples:\n  tool: {tool}\n```\n\n:::details {words['page']}\n{words['page_note']}\n\n```toon-page\n{page}```\n:::" if page else ""))
     fragment = figure_strips(render_fragment(gathered_markdown("\n\n".join(parts), catalog_notes()), build_time={}, heading_ids=True))
     # 🔑 a section's address is its tool's (#examples-maps); the other headings' ids stay the handbook's to give
