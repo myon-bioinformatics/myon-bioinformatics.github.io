@@ -427,7 +427,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     article = frame.locator("#rich-markdown-document")
     config = json.loads(page.locator("#rich-markdown-config").text_content())
     fragments = config["preset_fragments"] | {   # 🧺 a heavy document is its own file, fetched when it is chosen
-        path: json.loads((site[0] / "tools" / address).read_text(encoding="utf-8"))["fragment"] for path, address in config["far"].items()} | {
+        path: json.loads((site[0] / "tools" / address).read_text(encoding="utf-8"))["fragment"] for path, address in config["far"].items()
+        if path not in rich.site_edits()} | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
     for path, _ in rich.preset_entries():
@@ -670,7 +671,9 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     ask.click()
     manual = page.locator("#better-than-word-manual")
     expect(manual).to_be_visible()
-    expect(manual.locator("table")).to_have_count(1)
+    expect(manual.locator("table")).to_have_count(2)
+    expect(manual.locator("table").first.get_by_role("columnheader", name="操作", exact=True)).to_be_visible()
+    expect(manual.locator("table").last.get_by_role("columnheader", name="入力・条件", exact=True)).to_be_visible()
     page.keyboard.press("Escape")
     expect(manual).not_to_be_visible()
     tip.click()
@@ -3531,6 +3534,60 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     assert gif[:6] == b"GIF89a"
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
+
+def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_its_tool_with_a_gif(page):
+    """🗃️ 例の工房: the 🗃️ beside a tool's ✏️ opens that tool's section alone, 📋 copies an example, and ▶ puts it into the field its tool
+    takes it in: a line (📐), a manuscript (🧊) and the chat's own field, which is beside the view (💬, nothing is sent). Frames go to
+    test-results/tools/tools-examples-open-in-their-tools-<UTC>.gif."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    cam = gif_recorder.GifCamera(page)
+    page.goto("/tools/#unit-studio")
+    page.locator("#unit-studio .manuscript-edit a[href='#examples-unit-studio']").click()
+    page.wait_for_function("uiViews.current === 'examples'")
+    expect(page.locator("#examples-unit-studio")).to_be_in_viewport()
+    for tool, field, begins in (("unit-studio", "#unit-studio-expr", ""), ("model-studio", "#model-source", "type: mesh3d"), ("chat", "#tools-chat-input", "/help")):
+        page.goto(f"/tools/#examples-{tool}")
+        page.wait_for_function("uiViews.current === 'examples'")
+        example = page.locator(f"details:has(#examples-{tool}) [data-example]:has([data-example-open])").first
+        expect(example).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), tool
+        written = example.locator("code").text_content().removesuffix("\n")
+        assert written.startswith(begins)
+        cam.hold(800)
+        example.locator("[data-example-open]").click()
+        expect(page.locator(field)).to_have_value(written, timeout=60000)
+        assert page.evaluate("uiViews.current") == tool
+        cam.hold(1200)
+    assert errors == []
+    gif = gif_recorder.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-examples-open-in-their-tools"], run_details=["timestamp"])
+    target["tools-examples-open-in-their-tools"].write_bytes(gif)
+
+def test_examples_do_not_replace_a_typed_expression_without_confirmation(page):
+    page.goto("/tools/#unit-studio")
+    page.wait_for_function("uiViews.current === 'unit-studio'")
+    field = page.locator("#unit-studio-expr")
+    field.fill("123 W")
+    page.goto("/tools/#examples-unit-studio")
+    page.wait_for_function("uiViews.current === 'examples'")
+    example = page.locator("details:has(#examples-unit-studio) [data-example]:has([data-example-open])").first
+    dialogs = []
+    def decline(dialog):
+        dialogs.append(dialog.message)
+        dialog.dismiss()
+    page.on("dialog", decline)
+    try:
+        with page.expect_event("dialog", timeout=15000):
+            example.locator("[data-example-open]").click()
+        page.wait_for_function("uiViews.current === 'unit-studio'")
+        assert len(dialogs) == 1 and "置き換" in dialogs[0]
+        expect(field).to_have_value("123 W")
+    finally:
+        page.remove_listener("dialog", decline)
+
 
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
     """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),

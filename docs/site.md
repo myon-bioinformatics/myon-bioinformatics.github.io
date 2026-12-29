@@ -198,9 +198,10 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[23]{id,in,title,text,text_en,from}:
+tools[24]{id,in,title,text,text_en,from}:
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
+  examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
@@ -222,9 +223,10 @@ tools[23]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[23]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
+  examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
@@ -441,6 +443,14 @@ slides[2]:
 - `scene` と `slides` は原稿全体の上限（16 MiB）まで、ほかの TOON は1ブロック 65,536 バイトまでです。
 - ⚠️ が出たブロックは、原稿を直すと描き直されます。
 - あとで直すなら Markdown か Base64、見せるだけなら改ページ HTML で保存します。
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 見出しと箇条書き | `# 作業記録` の次の行以降に `- 確認する` を書く | 原稿を貼って仕上がりを確認 | 見出しと箇条書きが表示される |
+| 表と改ページ | `\| 項目 \| 値 \|` と区切り行・データ行、その後に空行と `---` を置く | 🔍 改ページプレビュー | 表と水平線後の次ページを別々に確認できる |
+| 画像のない原稿 | 📚 書き方の手引きから図を選び、ラベルを変更 | ✍️ → 💾 Markdown | 修正した原稿が保存され、元の見本は変わらない |
 
 ## 💡 ヒント
 
@@ -11485,7 +11495,8 @@ blocks[1]:
 | 部品 | 書くもの |
 | --- | --- |
 | `app` | `app: <道具の id>`。その下に、道具が読む TOON を続けて書ける |
-| `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site` のどれか1つ |
+| `gather` | `kind: <部品の名前>`、`manuscripts: site`、`pages: site`、`examples: <集める所>`（🗃️ 例の工房のページだけ）のどれか1つ |
+| `examples` | 例の工房の1行の例。`tool`・`into`・`run`・`file`・`fence`・`groups`（1組は `title`・`rows`。1行は `write`・`shows`・`note`） |
 | `video` | `appearance` と `tracks`（1件は `id`・`appearance`）。どちらも省ける |
 | `hints` | 道具のページの 💡 に出す行 |
 
@@ -11565,7 +11576,7 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（`kind: ffss` なら、ノートの回路をすべて並べます）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（`kind: ffss` なら、ノートの回路をすべて並べます）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページ、`examples: <集める所>` は 🗃️ 例の工房のページだけで使い、工房や手引きがもう持っている例を集めます。
 
 ````markdown
 ```toon
@@ -11761,6 +11772,14 @@ blocks[1]:
       ⋯,地点リンク・Apple Maps・Google Maps の URL,⋯ から写す,""
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 2地点の比較 | 東京駅 → 新橋駅 | 始点と終点を選んで表示 | 直線距離と真北基準の方角が出る |
+| 順序を逆にする | 新橋駅 → 東京駅 | 始点と終点を入れ替える | 距離を保ち反対向きの方角になる |
+| 同一点 | 東京駅 → 東京駅 | 表示 | 距離は0、方角は未定義（経路案内ではない） |
+
 ## 💡 ヒント
 
 ```toon
@@ -11815,6 +11834,18 @@ blocks[1]:
       🥖,Fake Paris,"#paris"
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 村 | [村](#world) | 📍 で場所を選ぶ | 地図上の目標へ歩く |
+| 学校 | [Quiz School](#school) | 黒板の問題を開く | 問題・選択肢・答え合わせが分かる |
+| 尾張 | [世界の尾張](#nagoya) | 場所と冒険手帳を見る | 進行・実績・地図を確認する |
+| 東京 | [パラレル東京](#tokyo) | 駅から移動する | 仮想空間内の移動を確認する |
+| 大阪 | [せやかて大阪](#osaka) | 攻略ガイドとエリアを見る | 現場と階層の確認ができる |
+| ロンドン | [Reverse London](#london) | 冒険手帳を開く | 進行中の課題が分かる |
+| パリ | [Fake Paris](#paris) | 🛗 で移動して地図を見る | 別のエリアを確認する |
+
 ## 💡 ヒント
 
 ```toon
@@ -11823,6 +11854,8138 @@ hints[4]{target,title,text}:
   "#world-relics-btn",🐉 竜と秘宝,集めた秘宝の数です。開くと、まだの秘宝の取り方が分かります。
   "#overworld-map",地図,場所に近づくとイベントが起きます。🛗 で別の土地へ移れます。
   "#overworld-map [data-rpg-journal-btn]",📜 冒険手帳,クエストの進みと実績・図鑑・装備がここで分かります。まず 🌿 や 🎁 を探してみましょう。
+```
+
+---
+
+# 🗃️ 例の工房
+
+工房を選ぶと、書けるものの例が並びます。📋 で写し、▶ でその工房に入れて開けます。
+
+```toon
+app: examples
+words:
+  tools: 工房
+  replace: 工房に書きかけの内容があります。例に置き換えますか？
+  tried: 🧭 操作の例
+  page: 📄 このページの原稿
+  page_note: 工房のページそのものも TOON で書いてあります。長い表は、はじめの数行だけを出しています。
+```
+
+## 📝 文書生成工房
+
+文章は Markdown、図や部品は `toon` フェンスで書きます。1つずつの見本です。残りは 📗 から開けます。
+
+### 📊 図
+
+```toon
+examples:
+  tool: better-than-word
+  into: "#rich-markdown-source"
+  fence: true
+```
+
+```toon
+gather:
+  examples: handbook-figures
+```
+
+### 🔤 Markdown の記法
+
+```toon
+gather:
+  examples: handbook-notations
+```
+
+### 🧱 ページの部品
+
+```toon
+gather:
+  examples: handbook-blocks
+```
+
+## 📄 PDF工房
+
+様式を選び、欄に値を書きます。氏名や住所は、どれも架空の見本です。
+
+```toon
+examples:
+  tool: pdf-studio
+  into: "#pdf-studio-case"
+  groups[2]:
+    - title: 📚 様式を選ぶ
+      rows[4]{write,shows,note}:
+        library,文書事例集・記入フォーム,欄は17個。はじめに開く様式
+        geometry,教員免許様式（東京都）・全2頁の枠線・様式,""
+        kantei,鑑定申請書（東京都）・全2頁の枠線・様式,""
+        toroku,登録申請書（東京都）・全2頁の枠線・様式（一部図形省略）,""
+    - title: 📚 様式を選ぶ（つづき）
+      rows[4]{write,shows,note}:
+        saikofu,再交付申請書（東京都）・全2頁の枠線・様式,""
+        jusho,住所変更届出書（東京都）・全1頁の枠線・様式,""
+        naiyo,内容変更事項届出書（東京都）・全1頁の枠線・様式,""
+        shoyusha,所有者変更届出書（東京都）・全2頁の枠線・様式（一部図形省略）,""
+```
+
+::::details 📝 文書事例集の欄（17）
+（必須）のほかは空でも印刷できます。1つの欄は 100 文字までです。
+
+```toon
+examples:
+  tool: pdf-studio
+  groups[6]:
+    - title: 🎓 免許状の区分（必須）
+      into: "#pdf-studio-field-form [name=licenseType]"
+      rows[2]{write,shows,note}:
+        小学校教諭一種免許状,"",学校の種類と区分
+        中学校教諭二種免許状,"",""
+    - title: 📘 教科・領域
+      into: "#pdf-studio-field-form [name=subject]"
+      rows[2]{write,shows,note}:
+        理科,"",1つ
+        国語・書道,"",2つは「・」で並べる
+    - title: 👤 氏名・読み（必須）
+      into: "#pdf-studio-field-form [name=applicantName]"
+      rows[2]{write,shows,note}:
+        見本 太郎（みほん たろう）,"",読みはかっこに
+        例示 花子,"",名前だけ
+    - title: 🎂 生年月日
+      into: "#pdf-studio-field-form [name=birthDate]"
+      rows[2]{write,shows,note}:
+        平成12年4月1日,"",和暦
+        2000-04-01,"",西暦。形は決まっていない
+    - title: 🗾 本籍の都道府県
+      into: "#pdf-studio-field-form [name=domicile]"
+      rows[1]{write,shows,note}:
+        東京都,"",都道府県まで
+    - title: 🔁 併記する氏名
+      into: "#pdf-studio-field-form [name=alternateName]"
+      rows[1]{write,shows,note}:
+        旧姓 例示,"",無ければ空のまま
+```
+
+```toon
+examples:
+  tool: pdf-studio
+  groups[4]:
+    - title: 📅 日付
+      into: "#pdf-studio-field-form [name=applicationDate]"
+      rows[1]{write,shows,note}:
+        令和9年1月15日,"",出す日
+    - title: 🏠 住所
+      into: "#pdf-studio-field-form [name=address]"
+      rows[1]{write,shows,note}:
+        東京都見本区例示町1-2-3,"",実在しない住所
+    - title: ☎️ 連絡先
+      into: "#pdf-studio-field-form [name=contact]"
+      rows[2]{write,shows,note}:
+        00-0000-0000,"",電話
+        taro@example.com,"",メール
+    - title: 🏫 勤務先
+      into: "#pdf-studio-field-form [name=workplace]"
+      rows[2]{write,shows,note}:
+        見本市立例示小学校,"",""
+        なし,"",""
+```
+
+```toon
+examples:
+  tool: pdf-studio
+  groups[7]:
+    - title: 📥 受付
+      into: "#pdf-studio-field-form [name=receipt]"
+      rows[1]{write,shows,note}:
+        第0001号 1月18日,"",受付側が書く欄
+    - title: 🔍 確認
+      into: "#pdf-studio-field-form [name=verification]"
+      rows[1]{write,shows,note}:
+        写しと照合ずみ,"",受付側が書く欄
+    - title: 📎 添付資料
+      into: "#pdf-studio-field-form [name=attachments]"
+      rows[1]{write,shows,note}:
+        証明書 1通、写真 1枚,"",種類と数
+    - title: 📝 申請書の備考
+      into: "#pdf-studio-field-form [name=applicationNote]"
+      rows[2]{write,shows,note}:
+        旧姓の併記を希望,"",""
+        **急ぎ** <b>至急</b>,**急ぎ** <b>至急</b>,記号は飾りにならない
+    - title: 🏺 台帳の受付確認
+      into: "#pdf-studio-field-form [name=catalogReceipt]"
+      rows[1]{write,shows,note}:
+        受付 第12号,"",""
+    - title: ✍️ 台帳の記録担当
+      into: "#pdf-studio-field-form [name=catalogRecorder]"
+      rows[1]{write,shows,note}:
+        見本 次郎,"",""
+    - title: 🗒️ 台帳の備考
+      into: "#pdf-studio-field-form [name=catalogNote]"
+      rows[1]{write,shows,note}:
+        展示室Aから移動,"",""
+```
+::::
+
+:::details 🏛️ 東京都の様式の欄・項目名（2組）
+📚 で東京都の様式を選んでから、欄に書きます。
+
+```toon
+examples:
+  tool: pdf-studio
+  groups[2]:
+    - title: 👤 記入欄
+      rows[3]{write,shows,note}:
+        見本 太郎,"",氏名・読み
+        見本区例示町1-2-3,"",住所。空のままなら、印刷でも空欄
+        東京都見本区例示町一丁目2番3号 見本ハイツ405号室,"",住所。長いと字の幅が縮む
+    - title: 📝 項目名の修正（ロックを外す）
+      rows[3]{write,shows,note}:
+        住所変更届出書,"",字の間の空きをつめる
+        見 本 教 育 委 員 会　殿,"",あて先を見本に替える
+        電話（自宅）,"",200 文字まで
+```
+:::
+
+::::details 🗂️ 座標・文字TOON（10）
+💾 で書き出し、📂 で続きから開くファイルです。変えてよいのは、文字の `text`・`source` と、欄の `value` だけです。
+
+```toon
+examples:
+  tool: pdf-studio
+  into: "#pdf-studio-text-file"
+  file: jusho-geometry.toon
+```
+
+:::samples 開ける TOON
+住所変更届出書を書き出したままの形です。最後の `fields` の空の `value` に、記入する値を書きます。文字を直すときは、その行の `text` を書きかえ、`source` を `edited` にします。
+
+```toon
+gather:
+  examples: pdf-studio
+```
+:::
+
+:::samples 断られる TOON
+一覧に無い様式の `id`。「文字編集に対応する様式ではありません」と出ます。
+
+```text
+id: sample
+pages[0]:
+```
+
+---
+
+一覧に無い文字の番号。「文字データが一致しません」と出ます。
+
+```text
+id: jusho
+pages[1]:
+  - number: 1
+    geometry:
+      texts[1]{id,text,source}:
+        p9-t999,知らない文字,edited
+```
+
+---
+
+その様式に無い欄。「記入欄の値が一致しません」と出ます。
+
+```text
+id: jusho
+pages[0]:
+fields[1]{name,value}:
+  birthDate,2000-04-01
+```
+
+---
+
+枠の座標が足りないか、もとと違う。「原本の座標または頁が一致しません」と出ます。
+
+```text
+id: jusho
+pages[1]:
+  - number: 1
+    geometry:
+      unit: 0.01pt
+```
+:::
+
+```toon
+examples:
+  tool: pdf-studio
+```
+
+:::samples TOON の読み方
+🔲 枠は、`x`・`y` に並べた座標の番号（0 から）で、左・上・右・下を指します。単位は 0.01pt です。
+
+```text
+geometry:
+  unit: 0.01pt
+  page:
+    width: 20000
+    height: 10000
+  x[4]: 1000,1050,18950,19000
+  y[4]: 1000,1050,8950,9000
+  rects[4]{l,t,r,b}:
+    0,0,3,1
+    0,2,3,3
+    0,0,1,3
+    2,0,3,3
+  strokes[0]:
+```
+
+---
+
+〰️ 線は両端の座標と太さです。`dash` に長さと空きを並べると、点線になります。
+
+```text
+geometry:
+  unit: 0.01pt
+  page:
+    width: 20000
+    height: 10000
+  x[1]: 0
+  y[1]: 0
+  rects[0]:
+  strokes[2]:
+    - x1: 1000
+      y1: 3000
+      x2: 19000
+      y2: 3000
+      width: 14
+      dash: []
+    - x1: 1000
+      y1: 5000
+      x2: 19000
+      y2: 5000
+      width: 28
+      dash[2]: 200,100
+```
+
+---
+
+🖍️ 枠の上に重ねる白い四角（`white-rect`）と曲線（`cubic`）です。
+
+```text
+geometry:
+  unit: 0.01pt
+  page:
+    width: 20000
+    height: 10000
+  x[1]: 0
+  y[1]: 0
+  rects[0]:
+  strokes[0]:
+  overlays[2]:
+    - kind: white-rect
+      bounds[4]: 2000,2000,8000,5000
+      width: 14
+    - kind: cubic
+      start[2]: 10000,4000
+      segments[1]:
+        - [6]: 12000,2000,14000,6000,16000,4000
+      width: 14
+```
+
+---
+
+🔤 もとの文字は `pdf-text`、直した文字は `edited` になります。
+
+```text
+geometry:
+  unit: 0.01pt
+  page:
+    width: 20000
+    height: 10000
+  x[1]: 0
+  y[1]: 0
+  rects[0]:
+  strokes[0]:
+  texts[2]{id,text,x,y,size,width,font,source}:
+    p1-t001,氏名,1500,2500,1000,2000,MS-Mincho,pdf-text
+    p1-t002,住所（直した文字）,1500,4500,1000,9000,MS-Gothic,edited
+```
+
+---
+
+✍️ 記入欄の値と、置く場所です。`vertical` は縦書きです。
+
+```text
+fields[2]:
+  - name: applicantName
+    value: 見本 太郎
+    placements[1]{page,x,y,width,size}:
+      1,5000,2500,9000,1000
+  - name: address
+    value: 見本区例示町
+    placements[1]{page,x,y,width,size,direction}:
+      1,17000,1500,7000,1000,vertical
+```
+:::
+::::
+
+::::details 📚 事例集の原稿と欄を足す（3）
+原稿の表に `［名前］` を1つ置き、欄の表に同じ名前を1行足すと、記入欄が増えます。
+
+:::samples 原稿と欄
+原稿です。`［ ］` は、表のセルに1つだけ入れます。`---` の行で改ページします。
+
+````markdown
+## 📛 名札の見本
+
+| 項目 | 記入欄 |
+| --- | --- |
+| 氏名・読み | ［applicantName］ |
+| 呼び名 | ［nickname］ |
+
+---
+
+## 📦 持ち物
+
+| 持ち物 |
+| --- |
+| ［belongings］ |
+````
+
+---
+
+欄の表です。名前は英小文字で始まる英数字、右が画面に出る名前です。必ず書く欄は `requiredFields` に並べます。
+
+```text
+documentFields:
+  applicantName: 氏名・読み
+  nickname: 呼び名
+  belongings: 持ち物
+requiredFields[1]: applicantName
+```
+
+---
+
+⛔ 断られる原稿です。文の中や、セルのほかの文字と一緒には置けません。
+
+````markdown
+呼び名は ［nickname］ です。
+
+| 項目 | 記入欄 |
+| --- | --- |
+| 氏名・読み | ［applicantName］ 様 |
+| 持ち物 | ［belongings］ |
+````
+:::
+::::
+
+## 📽️ 画像・スライド工房
+
+TOON・JSON・Markdown・画像の文字を、そのまま取り込めます。スライドは置き換わりますが、↩️ で戻せます。
+
+```toon
+examples:
+  tool: slide-studio
+  into: "[data-ui-file=open]"
+  file: slides.toon
+```
+
+:::samples レイヤーの種類（TOON）
+🔷 図形は `rect`・`ellipse`・`triangle`。`fill` が中、`stroke` が線の色で、塗らないなら `none` です。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#F8FAFC"
+layers[3]{id,kind,x,y,w,h,rotation,opacity,fill,stroke,strokeWidth}:
+  floor,rect,40,248,560,56,0,1,"#D6EAF8",none,0
+  ball,ellipse,96,120,128,128,0,0.8,"#EB6834","#7B241C",4
+  tent,triangle,336,104,176,144,-8,1,none,"#157047",8
+```
+---
+🔤 文字。`font` は5つから選びます。`wrap: false` で折り返しをやめ、`mono: true` で絵文字も1色にします。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#FFFFFF"
+layers[6]{id,kind,x,y,w,h,rotation,opacity,text,fontSize,fill,font,bold,italic,wrap,mono}:
+  a,text,32,24,576,64,0,1,ふつうの文字,40,"#194566",sans,true,false,true,false
+  b,text,32,96,576,40,0,1,"code = 1",24,"#157047",mono,false,false,false,false
+  c,text,32,144,576,40,0,1,ゴシック体,24,"#000000",sans-serif,false,false,true,false
+  d,text,32,192,576,40,0,1,明朝体,24,"#000000",serif,false,false,true,false
+  e,text,32,240,576,40,0,1,Slanted words,24,"#000000",Times New Roman,false,true,true,false
+  f,text,32,288,576,56,0,1,"🌱(・∀・)",32,"#D05B78",sans,false,false,false,true
+```
+---
+➡️ 矢印。`headSize` は先の大きさ、`headPlacement` は `tip`（端）か `middle`（中央）、`headStyle` は `triangle` か `beginner`（🔰）です。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#FFFFFF"
+layers[3]{id,kind,x,y,w,h,rotation,opacity,fill,stroke,strokeWidth,headSize,headPlacement,headStyle}:
+  go,arrow,48,48,240,56,0,1,none,"#194566",6,40,tip,triangle
+  mid,arrow,336,48,240,56,0,1,none,"#C0392B",6,32,middle,triangle
+  new,arrow,176,184,288,72,20,1,none,"#D59C22",8,64,tip,beginner
+```
+---
+🕒 時計。`hour` は 0〜23、`minute` は 0〜59 です。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#F8FAFC"
+layers[2]{id,kind,x,y,w,h,rotation,opacity,hour,minute,fill,stroke,strokeWidth}:
+  open,clock,80,80,200,200,0,1,10,8,"#FFFFFF","#194566",6
+  close,clock,360,80,200,200,0,1,17,45,"#FFF8E1","#D59C22",6
+```
+---
+🌡️ 色の表。`null` は欠測、`labels: true` で値を出し、`palette` で色の並び、`levels` で段の数（0 はなめらか）を決めます。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#FFFFFF"
+layers[1]:
+  - id: seats
+    kind: heatmap
+    x: 24
+    y: 24
+    w: 592
+    h: 312
+    rotation: 0
+    opacity: 1
+    z[2]:
+      - [4]: 4,9,null,12
+      - [4]: 16,20,7,2
+    low: 0
+    high: 20
+    xlabels[4]: 朝,昼,夕,夜
+    ylabels[2]: 窓側,奥
+    labels: true
+    levels: 5
+    palette[3]: "#FFFFFF","#7EC8E3","#194566"
+```
+---
+🖼️ 画像は埋め込みの PNG です。`cell` はモザイクのマス、`levels` は色の段、`sampling` は `pixelated` か `smooth`。何もかけないなら `cell: 1`・`levels: 256` です。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#FFFFFF"
+layers[2]{id,kind,x,y,w,h,rotation,opacity,cell,levels,sampling,src}:
+  house,image,48,72,224,224,0,1,1,256,pixelated,"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg=="
+  rough,image,352,72,224,224,0,1,4,4,smooth,"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg=="
+```
+---
+✂️ 画像の `crop` は見せる所（元の絵に対する 0〜1 の割合）、`blur` はぼかし（0〜64 px）。`mono: true` と `fill` で、形だけを1色にします。
+
+```text
+schema: ironmate-image-studio/1
+width: 640
+height: 360
+background: "#E8F8F0"
+layers[2]{id,kind,x,y,w,h,rotation,opacity,cell,levels,crop{x,y,w,h},blur,mono,fill,src}:
+  roof,image,48,112,256,128,0,1,1,256,0,0,1,0.5,4,false,none,"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg=="
+  shade,image,368,64,224,224,0,0.6,1,256,0,0,1,1,0,true,"#6250D6","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg=="
+```
+:::
+
+::::details 📚 スライド全体と JSON（3）
+:::samples スライド全体（TOON）
+📚 何枚もまとめるときは `slides` に並べます（1〜20枚、大きさはそろえる）。`name: md-title` の文字は、💾 Markdown で見出しになります。
+
+```text
+schema: ironmate-slide-deck/1
+title: 発表の下書き
+slides[2]:
+  - schema: ironmate-image-studio/1
+    width: 1280
+    height: 720
+    background: "#194566"
+    layers[1]{id,kind,name,x,y,w,h,rotation,opacity,text,fontSize,fill,bold}:
+      t,text,md-title,96,280,1088,128,0,1,春の観察,80,"#FFFFFF",true
+  - schema: ironmate-image-studio/1
+    width: 1280
+    height: 720
+    background: none
+    layers[1]{id,kind,name,x,y,w,h,rotation,opacity,text,fontSize,fill}:
+      b,text,text,96,96,1088,240,0,1,"芽が出た日\n花が咲いた日",48,"#157047"
+```
+:::
+
+```toon
+examples:
+  tool: slide-studio
+  into: "[data-ui-file=open]"
+  file: slides.json
+```
+
+:::samples JSON
+🧾 1枚だけの JSON。TOON と同じ項目です。
+
+```json
+{"schema": "ironmate-image-studio/1", "width": 640, "height": 360, "background": "#FFFFFF",
+ "layers": [
+  {"id": "card", "kind": "rect", "x": 80, "y": 80, "w": 480, "h": 200, "rotation": 0, "opacity": 1,
+   "fill": "#FFF8E1", "stroke": "#D59C22", "strokeWidth": 4},
+  {"id": "word", "kind": "text", "x": 120, "y": 140, "w": 400, "h": 80, "rotation": 0, "opacity": 1,
+   "text": "お知らせ", "fontSize": 56, "fill": "#7B241C"}]}
+```
+---
+🧾 全スライドの JSON。`title` は資料の名前です。
+
+```json
+{"schema": "ironmate-slide-deck/1", "title": "2枚の資料", "slides": [
+  {"schema": "ironmate-image-studio/1", "width": 640, "height": 360, "background": "#D6EAF8", "layers": []},
+  {"schema": "ironmate-image-studio/1", "width": 640, "height": 360, "background": "#FDEBD0", "layers": []}]}
+```
+:::
+::::
+
+::::details 📝 Markdown からスライド（3）
+1〜20枚、1枚2000文字まで。入りきらない本文は、文字が小さくなります。
+
+```toon
+examples:
+  tool: slide-studio
+  into: "[data-ui-file=markdown]"
+  file: slides.md
+```
+
+:::samples Markdown
+📄 `---` ごとに1枚。`#` の行が大きな太字、残りが本文です。
+
+````markdown
+# 朝の3分体操
+
+肩を回して、背のびをします。
+
+---
+
+# つづけるこつ
+
+- 同じ時刻にする
+- できた日に丸をつける
+````
+---
+⚙️ はじめの設定（`---` で囲んだ所）は読み飛ばします。`***` と `___` でも分かれ、コードの中の `---` では分かれません。
+
+````markdown
+---
+title: 練習
+---
+
+## 小さい見出しも同じ大きさ
+
+***
+
+本文だけのページ
+
+___
+
+# コードを見せる
+
+```text
+A
+---
+B
+```
+````
+---
+🔤 `**太字**`・リンク・表の記号は、書いたとおりの文字で出ます。飾りは取り込んだあと 🎨 で付けます。
+
+````markdown
+# 記号はそのまま
+
+**大事** と [地図](https://example.com) と `code`
+````
+:::
+::::
+
+::::details 🧬 画像・Markdown の文字（10）
+```toon
+examples:
+  tool: slide-studio
+  into: "#slides-paste-text"
+  run: "#slides-paste-form button[value=apply]"
+  groups[3]:
+    - title: 🖼️ 画像の文字
+      rows[4]{write,shows,note}:
+        "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAdQvKrUuv+BiOh/AAA=",image/webp,WebP の data URI
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg==",image/png,PNG
+        "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z",image/jpeg,JPEG
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAD1BMVEX////WRUH969AqeNYnrmAKg/YxAAAAAXRSTlMAQObYZgAAADlJREFUeNp9zFEKACAIBFFHu/+ZM4hoDZsPwQdq1gR1VwEVUAEVUIEq5qf9wyPWlrOFDO6TP4zSAxNaPwEzbi2d0QAAAABJRU5ErkJggg==,image/png,前置きなしの Base64
+    - title: 📝 Markdown の文字
+      rows[2]{write,shows,note}:
+        "data:text/markdown;base64,IyAx5p6a55uuCgotLS0KCiMgMuaemuebrg==","2枚","--- で分かれる"
+        "data:text/markdown;charset=utf-8;base64,IyDopovlh7rjgZcKCuacrOaWhw==","1枚",文字コードつき
+    - title: ❌ 読めないもの
+      rows[4]{write,shows,note}:
+        "data:image/gif;base64,R0lGODlhAQABAAAAACw=",対応していない画像MIMEです,GIF・SVG は不可
+        "data:image/png;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAdQvKrUuv+BiOh/AAA=",画像形式またはMIME宣言が実データと一致しません,中身が WebP
+        iVBORw0KGgo,Base64形式または容量が不正です,途中で切れている
+        "data:text/markdown;base64,####",MarkdownのBase64が不正です。,Base64 でない
+```
+::::
+
+::::details 👾 ドット絵（7）
+```toon
+examples:
+  tool: slide-studio
+  into: "#pixel-library"
+  groups[1]:
+    - title: 👾 形
+      rows[5]{write,shows,note}:
+        triangle,"32 × 32 cells · 5 colors",🔺 三角（8 マスから）
+        diamond,"32 × 32 cells · 5 colors",🔷 ひし形（16 マスから）
+        cloud,"32 × 32 cells · 5 colors",☁️ 雲（16 マスから）
+        circle,"32 × 32 cells · 5 colors",⚪ 丸（8 マスから）
+        rock,"32 × 32 cells · 5 colors",🪨 岩（8 マスから）
+```
+
+| 選ぶもの | 選べる値 |
+| --- | --- |
+| 📐 元サイズ | `8`・`16`・`32`・`64`・`128` |
+| ✨ 加工 | 通常・影・ハイライト・輪郭 |
+| 🎨 配色 | `C01` 草・`C02` 水・`C03` 溶岩・`C04` 毒・`C05` 雪・`C06` 砂・`C07` 石・`C08` 木・`C09` 金・`C10` 花 |
+
+作った絵は JSON で保存でき、「グリッドJSONを開く」で続きから直せます。
+
+```toon
+examples:
+  tool: slide-studio
+  into: "#grid-file"
+  file: grid.json
+```
+
+:::samples ドット絵の JSON
+👾 いちばん短い形。`colors` は色と濃さ（`#RRGGBBAA`）、`pixels` は色の番号です。1辺は 1〜256 マスです。
+
+```json
+{"schema": "ironmate-pixel-grid/1", "width": 8, "height": 8,
+ "colors": ["#00000000", "#7B241CFF", "#D64541FF"],
+ "pixels": [
+  [0,1,1,0,0,1,1,0],
+  [1,2,2,1,1,2,2,1],
+  [1,2,2,2,2,2,2,1],
+  [1,2,2,2,2,2,2,1],
+  [0,1,2,2,2,2,1,0],
+  [0,0,1,2,2,1,0,0],
+  [0,0,0,1,1,0,0,0],
+  [0,0,0,0,0,0,0,0]]}
+```
+---
+🏷️ `parts` は色ごとの部位の名前、`mask`・`palette`・`effect`・`resampling` は作り方の覚え書きです。5色までなら、配色を選んで塗り替えられます。
+
+```json
+{"schema": "ironmate-pixel-grid/1", "width": 4, "height": 4,
+ "mask": "circle", "palette": "C09", "effect": "normal", "resampling": "edited",
+ "colors": ["#00000000", "#FFD23FFF", "#C99A17FF"],
+ "parts": [null, "面", "影"],
+ "pixels": [
+  [0,1,1,0],
+  [1,1,1,2],
+  [1,1,2,2],
+  [0,2,2,0]]}
+```
+:::
+::::
+
+::::details 🕒 時計の時刻（4）
+時計を選んで ✏️ を押し、時刻を書きます。
+
+```toon
+examples:
+  tool: slide-studio
+  groups[1]:
+    - title: 🕒 時刻
+      rows[4]{write,shows,note}:
+        "14:30","14:30",""
+        "9:05","09:05",時は1けたでもよい
+        "7：00","07:00",全角の「：」
+        "25:00",変わらない,"❌ 23:59 まで"
+```
+::::
+
+::::details ❌ 断られる例（8）
+```toon
+examples:
+  tool: slide-studio
+  into: "[data-ui-file=open]"
+  file: slides.json
+  groups[2]:
+    - title: ❌ スライドの形
+      rows[4]{write,shows,note}:
+        "{\"scene\":{\"width\":320,\"height\":180,\"layers\":[]}}",スライドは1〜20枚です。,手引きの scene の形
+        "{\"schema\":\"ironmate-slide-deck/1\",\"slides\":[]}",スライドは1〜20枚です。,"0枚"
+        "{\"schema\":\"ironmate-slide-deck/1\",\"slides\":[{\"schema\":\"ironmate-image-studio/1\",\"width\":640,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[]},{\"schema\":\"ironmate-image-studio/1\",\"width\":320,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[]}]}",全スライドを同じ幅・高さにしてください。,大きさが違う
+        "{\"schema\":\"ironmate-image-studio/1\",\"width\":32,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[]}",シーンの形式・サイズが不正です（最大100レイヤー、4MP）,"64 px より小さい"
+    - title: ❌ レイヤー
+      rows[4]{write,shows,note}:
+        "{\"schema\":\"ironmate-image-studio/1\",\"width\":640,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[{\"id\":\"a\",\"kind\":\"star\",\"x\":0,\"y\":0,\"w\":64,\"h\":64,\"rotation\":0,\"opacity\":1}]}",レイヤーのIDまたは種類が不正です,無い種類
+        "{\"schema\":\"ironmate-image-studio/1\",\"width\":640,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[{\"id\":\"a\",\"kind\":\"rect\",\"x\":0,\"y\":0,\"w\":64,\"h\":64,\"fill\":\"#FFFFFF\",\"stroke\":\"none\",\"strokeWidth\":0}]}",角度または不透明度が不正です,rotation と opacity が無い
+        "{\"schema\":\"ironmate-image-studio/1\",\"width\":640,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[{\"id\":\"a\",\"kind\":\"rect\",\"x\":0,\"y\":0,\"w\":64,\"h\":64,\"rotation\":0,\"opacity\":1,\"fill\":\"red\",\"stroke\":\"none\",\"strokeWidth\":0}]}",図形の色または線幅が不正です,色の名前
+        "{\"schema\":\"ironmate-image-studio/1\",\"width\":640,\"height\":360,\"background\":\"#FFFFFF\",\"layers\":[{\"id\":\"a\",\"kind\":\"image\",\"x\":0,\"y\":0,\"w\":64,\"h\":64,\"rotation\":0,\"opacity\":1,\"cell\":1,\"levels\":256,\"src\":\"https://example.com/a.png\"}]}",画像は埋め込みPNGが必要です,外の画像
+```
+::::
+
+## 🧮 表作成工房
+
+数や `=` で始まる式を、カンマ区切りや JSON で書きます。A1 は、見出しを除いた最初のセルです。
+
+:::details ƒ 式（32）
+1行の表です。左から A1・B1・C1 と並びます。式の中にカンマがあるときは、式を `"` で囲みます。
+
+```toon
+examples:
+  tool: simplex-cells
+  into: "#source"
+  run: "#draw-btn"
+  groups[6]:
+    - title: ➕ 計算の記号
+      rows[6]{write,shows,note}:
+        "2,3,=A1+B1","5",足す
+        "7,2,=A1-B1","5",引く
+        "2,3,4,=(A1+B1)*C1","20",掛ける。かっこが先
+        "7,4,=A1/B1","1.75",割る
+        "3,=A1^2","9",2乗
+        "2,=A1^3^2","512",⚠️ 右から計算して 2 の 9 乗。Excel は左からで 64
+    - title: ✍️ 式の書き方
+      rows[6]{write,shows,note}:
+        "=B1*2,=C1+1,4",10 5,式が別の式を見てもよい
+        "2,3,=a1*b1","6",小文字でも同じ
+        "10,=A1*1.5e2","1500",1.5e2 は 150
+        "4,=.5*A1","2",0 を省いた小数
+        "3,=-A1^2","9",⚠️ (−3)² と読む（表計算ソフトと同じ）
+        "5,=+A1","5",先頭の + は無くても同じ
+    - title: ƒ 範囲をまとめる
+      rows[6]{write,shows,note}:
+        "1,2,3,4,=SUM(A1:D1)","10",合計
+        "1,2,3,4,=AVERAGE(A1:D1)","2.5",平均
+        "5,2,9,=MIN(A1:C1)","2",いちばん小さい数
+        "5,2,9,=MAX(A1:C1)","9",いちばん大きい数
+        "5,,9,=COUNT(A1:C1)","2",数の入ったセルの数
+        "1,2,3,4,\"=SUM(A1:B1,D1)\"","7",範囲とセルをカンマで並べる
+    - title: ƒ 1つの数
+      rows[6]{write,shows,note}:
+        "-3,=ABS(A1)","3",絶対値
+        "16,=SQRT(A1)","4",平方根
+        "3.14159,\"=ROUND(A1,2)\"","3.14",小数2桁に四捨五入
+        "1234,\"=ROUND(A1,-2)\"","1200",百の位に
+        "2.5,=ROUND(A1)","3",桁を省くと整数に
+        "3,4,\"=SQRT(SUM(A1^2,B1^2))\"","5",関数の中に関数や式
+    - title: 🕳️ 空き・端数
+      rows[6]{write,shows,note}:
+        "3,,=A1+B1",欠測,空きとの足し算は欠測
+        "3,,=SUM(A1:B1)","3",SUM は空きを飛ばす
+        ",,=AVERAGE(A1:B1)",欠測,数が1つも無い平均
+        "3,NA,n/a,null",3 欠測 欠測 欠測,空きの書き方。何も書かなくてもよい
+        "0.1,0.2,=A1+B1","0.30000000000000004",小数の端数がそのまま出る
+        "0.1,0.2,\"=ROUND(A1+B1,1)\"","0.3",ROUND で端数を消す
+    - title: 🔢 数の書き方
+      rows[2]{write,shows,note}:
+        "1E3,-2.5,+4,.5,7.",1000 -2.5 4 0.5 7,指数・符号・小数点
+        "1,2,3,=sum(c1:a1)","6",範囲は逆向きでも、関数は小文字でもよい
+```
+:::
+
+::::details 📋 表の書き方・貼り方（10）
+```toon
+examples:
+  tool: simplex-cells
+  into: "#source"
+  run: "#draw-btn"
+```
+
+:::samples 貼り付けられる表の形
+📈 **行と列に見出し**。文字のセルが見出しになり、A1 は 120 です。
+
+```csv
+,1月,2月,3月,合計
+売上,120,135,150,=SUM(A1:C1)
+費用,80,95,90,=SUM(A2:C2)
+利益,=A1-A2,=B1-B2,=C1-C2,=SUM(A3:C3)
+```
+---
+🌡️ **列の見出しだけ**。
+
+```csv
+朝,昼,夜
+36.4,36.8,36.6
+36.5,37.0,36.7
+```
+---
+📚 **行の見出しだけ**。
+
+```csv
+国語,78,82,90
+数学,91,88,79
+```
+---
+📅 **年や番号の見出し**。数字だけだと値になるので、`2025年` のように文字を付けます。
+
+```csv
+,2025年,2026年
+1番,12,15
+2番,9,11
+```
+---
+🕳️ **空きのある表**。空き・`NA`・`n/a`・`null` は、どれも欠測です。
+
+```csv
+,朝,昼,夜
+月,3,,5
+火,NA,4,null
+水,n/a,2,6
+```
+---
+🏷️ **カンマや `"` の入った見出し**。`"` で囲み、中の `"` は2つ重ねます。
+
+```csv
+"りんご, みかん","通称 ""A"" 型"
+12,8
+9,14
+```
+---
+📗 **タブ区切り**。表計算ソフトでコピーした表は、そのまま貼れます。
+
+```tsv
+品名	個数	単価	金額
+えんぴつ	12	80	=A1*B1
+ノート	5	150	=A2*B2
+```
+---
+🧩 **JSON の行列**。式は `" "` で囲み、空きは `null` です。
+
+```json
+[[2, 3, "=A1*B1"],
+ [4, null, "=SUM(A2:B2)"]]
+```
+---
+🎚️ **見出しと色の範囲つきの JSON**。`x` が列、`y` が行、`zmin`・`zmax` が色の両端です。
+
+```json
+{"z": [[1, 0.6, -0.3], [0.6, 1, -0.8], [-0.3, -0.8, 1]],
+ "x": ["あ", "い", "う"], "y": ["あ", "い", "う"],
+ "zmin": -1, "zmax": 1}
+```
+---
+📊 **Plotly の図の JSON**。ヒートマップが2つ以上あると、どれを出すかを選べます。
+
+```json
+{"data": [
+  {"type": "heatmap", "name": "平日", "z": [[5, 8], [3, 9]], "x": ["朝", "夜"], "y": ["1階", "2階"]},
+  {"type": "heatmap", "name": "休日", "z": [[2, 4], [7, 6]], "x": ["朝", "夜"], "y": ["1階", "2階"]}
+]}
+```
+:::
+::::
+
+::::details 🧪 計算の見本（6）
+```toon
+examples:
+  tool: simplex-cells
+  into: "#source"
+  run: "#draw-btn"
+```
+
+:::samples 計算の見本
+💯 **平均・最高・最低**
+
+```csv
+,1回目,2回目,3回目,平均,最高,最低
+国語,72,80,85,"=ROUND(AVERAGE(A1:C1),1)",=MAX(A1:C1),=MIN(A1:C1)
+数学,65,78,91,"=ROUND(AVERAGE(A2:C2),1)",=MAX(A2:C2),=MIN(A2:C2)
+```
+---
+🥧 **全体に占める割合（%）**
+
+```csv
+,りんご,みかん,ぶどう
+個数,12,30,18
+割合,"=ROUND(A1/SUM(A1:C1)*100,1)","=ROUND(B1/SUM(A1:C1)*100,1)","=ROUND(C1/SUM(A1:C1)*100,1)"
+```
+---
+📉 **前の月との差と、のび率（%）**
+
+```csv
+,4月,5月,6月
+売上,200,230,207
+差,,=B1-A1,=C1-B1
+のび率,,=B2/A1*100,=C2/B1*100
+```
+---
+🐚 **前の2つを足していく数列**
+
+```csv
+1,1,=A1+B1,=B1+C1,=C1+D1,=D1+E1,=E1+F1,=F1+G1
+```
+---
+📐 **2点の距離**
+
+```csv
+,x,y,距離
+点1,1,2,
+点2,4,6,"=SQRT((A2-A1)^2+(B2-B1)^2)"
+```
+---
+📏 **ばらつき（標準偏差）**。平均との差を2乗して平均し、平方根をとります。
+
+```csv
+,1,2,3,4,平均,標準偏差
+値,2,4,4,6,=AVERAGE(A1:D1),"=SQRT(SUM((A1-E1)^2,(B1-E1)^2,(C1-E1)^2,(D1-E1)^2)/COUNT(A1:D1))"
+```
+:::
+::::
+
+:::details 🎨 配色と設定（10）
+```toon
+examples:
+  tool: simplex-cells
+  into: "#palette"
+  groups[1]:
+    - title: 🌈 配色パレット
+      rows[6]{write,shows,note}:
+        viridis,"",紫 → 緑 → 黄
+        cividis,"",紺 → 灰 → 黄。色の見え方の違いに配慮
+        plasma,"",紺 → 赤紫 → 黄
+        rdbu,"",青 → 白 → 赤。0 をはさむ値に
+        blues,"",白 → 青
+        white,"",値では色分けしない
+```
+
+```toon
+examples:
+  tool: simplex-cells
+  into: "#steps"
+  groups[1]:
+    - title: 🪜 色の段階
+      rows[4]{write,shows,note}:
+        "0",連続色,なめらかに変わる
+        "5",5段階,色の数を5つに
+        "256",256段階,いちばん細かい
+        "1",❌ 色の範囲または段階数が不正です,2 から 256 まで
+```
+
+| 選ぶもの | 中身 |
+| --- | --- |
+| ☑️ 図の出し方 | 値を表示・配色を反転・転置（行⇄列）・上下反転・軸ラベル・凡例を表示 |
+| 🎚️ 色の下限・上限 | `zmin`・`zmax`。空欄なら表の最小と最大に合わせる。`0` と `100` のように決めておくと、別の表と色をくらべられる |
+| 📋 入力形式 | 自動判定・JSON（行列 / Plotly）・CSV（カンマ区切り）・TSV（引用符を確認）・TSV（引用符を文字として残す）・TSV（引用符を区切りの記法として使う） |
+| 🔤 表の書体 | Meiryo・游明朝・游ゴシック・等幅。色と大きさ（1〜512）も選べる |
+| 🎨 塗る色 | `#FFCC00` のような色。セルを選んで 🎨 塗る |
+:::
+
+::::details 📂 ファイルで開く形（2）
+開けるのは `.toon`・`.json`・`.csv`・`.tsv`・`.txt`・`.xlsx`（2 MB まで）です。セルの塗り `colors` は、ファイルで開いたときだけ付きます。写して保存し、📂 で開きます。
+
+```toon
+examples:
+  tool: simplex-cells
+```
+
+:::samples 塗りのあるファイル
+🎨 `table.json`。`colors` は `z` と同じ形で、塗らないセルは `null` です。`appearance` は表の文字の色・書体・大きさです。
+
+```json
+{"z": [[2, "=A1*3"], [4, null]],
+ "x": ["朝", "昼"], "y": ["月", "火"],
+ "colors": [[null, "#FFCC00"], ["#99DDFF", null]],
+ "appearance": {"color": "#7c3aed", "font": "mono", "size": 24}}
+```
+---
+📜 `matrix.toon`。💾 の「行列 TOON」で保存すると、この形になります。
+
+```text
+z[2]:
+  - [2]: 2,=A1*3
+  - [2]: 4,null
+x[2]: 朝,昼
+y[2]: 月,火
+colors[2]:
+  - [2]: null,"#FFCC00"
+  - [2]: "#99DDFF",null
+```
+:::
+::::
+
+::::details ❌ 断られる書き方（25）
+```toon
+examples:
+  tool: simplex-cells
+  into: "#source"
+  run: "#draw-btn"
+  groups[5]:
+    - title: ❌ 式が計算できない
+      rows[5]{write,shows,note}:
+        "5,0,=A1/B1","❌ C1: 0 で割っています",0 で割る
+        "=B1,=A1","❌ A1: 循環参照です",お互いを見ている
+        "2,=C1+1","❌ B1: C1 は表の外です",表に無いセル
+        "4,=SQRT(-A1)","❌ B1: 値が有限ではありません",負の数の平方根
+        "10,=A1^400","❌ B1: 値が有限ではありません",大きすぎる
+    - title: ❌ 式が読めない
+      rows[5]{write,shows,note}:
+        "2,3,=A1+","❌ C1: 式が途中で終わっています",途中で終わる
+        "2,3,=(A1+B1","❌ C1: 「)」がありません",かっこが閉じていない
+        "2,3,=A1:B1","❌ C1: 「:」から先が読めません",範囲は関数の中だけ
+        "2,=A1%","❌ B1: 「%」から先が読めません",% は無い。/100 と書く
+        "2,3,=$A$1","❌ C1: 「$」が読めません",$ は付けない
+    - title: ❌ 使えない関数・記号
+      rows[4]{write,shows,note}:
+        "2,\"=IF(A1,1,0)\"","❌ B1: IF は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）",条件分け
+        "2,=MEDIAN(A1)","❌ B1: MEDIAN は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）",中央値は 🌡️ の統計に出る
+        "2,3,=SUM(A:B)","❌ C1: A は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）","列ごとの範囲。A1:B1 と書く"
+        "2,3,=A1>B1","❌ C1: 「>」から先が読めません",くらべる記号
+    - title: ❌ 数として読めない
+      rows[4]{write,shows,note}:
+        50%,"❌ 数値として読めない値があります: 50%",% や単位は付けない
+        "１２,３","❌ 数値として読めない値があります: １２",全角の数字
+        1;2;3,"❌ 数値として読めない値があります: 1;2;3",; 区切り
+        "9007199254740993","❌ 数値として読めない値があります: 9007199254740993",大きすぎる整数
+    - title: ❌ JSON の形
+      rows[5]{write,shows,note}:
+        "[1,2,3]",❌ 行列は行の配列にしてください,"行の [ ] が無い"
+        "[[1,2],[3]]",❌ 1〜4096セルの長方形の数値行列が必要です,行の長さがちがう
+        "[[1,\"2\"]]",❌ 有限の数値またはnullを指定してください（巨大な整数は非対応）,"数字を \" \" で囲んだ"
+        "{\"z\":[[1,2]],\"x\":[\"a\"]}",❌ 軸ラベルの数が一致しません,見出しの数がちがう
+        "{\"data\":[{\"type\":\"bar\"}]}","❌ Plotly JSON に type: 'heatmap' のトレースが見つかりません",ヒートマップの無い Plotly
+```
+
+:::samples 断られる表
+📏 列の数がそろっていない表。❌ 各行の列数が揃っていません
+
+```csv
+朝,昼,夜
+1,2,3
+4,5
+```
+---
+❓ タブ区切りで、`"` が文字か囲みか決まらない表。❌ TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）。⋯ 表示設定・中間データ の「入力形式」で TSV の読み方を選びます。
+
+```tsv
+"朝"	"昼"
+3	5
+```
+:::
+::::
+
+## 📐 単位付き算出工房
+
+式を1行で書きます。`->` の後ろは、見せたい単位です。
+
+```toon
+gather:
+  examples: unit-studio
+```
+
+:::details ✍️ 書き方（49）
+```toon
+examples:
+  tool: unit-studio
+  into: "#unit-studio-expr"
+  run: "#unit-studio-run"
+  groups[8]:
+    - title: ➕ 計算の記号
+      rows[6]{write,shows,note}:
+        1.5 kg + 300 g -> g,= 1800 g,足す。単位はそろっていなくてよい
+        2 h − 45 min -> min,= 75 min,引く。− は - と同じ
+        60 km / 45 min -> km/h,= 80 km/h,割る
+        (2 m)^3,= 8 m³,冪。かっこの中ごと3乗
+        100 mL // 30 mL,= 3,割り切れた回数（切り捨て）
+        100 mL % 30 mL -> mL,= 10 mL,割った余り
+    - title: 🔢 数
+      rows[6]{write,shows,note}:
+        "1,234,567 m -> km",= 1234.567 km,3桁区切りのカンマ
+        .5 L -> mL,= 500 mL,0 を省いた小数
+        6.02e23 / N_A,≈ 0.999644518438655 mol,e で 10 の冪
+        1.5×10³ m -> km,= 1.5 km,×10³。1つの数として読む
+        5×10^-3 g -> mg,= 5 mg,×10^ でも同じ
+        "-40 K + 300 K",= 260 K,負の数
+    - title: 🍰 分数
+      rows[6]{write,shows,note}:
+        ½ L -> mL,= 500 mL,1文字の分数
+        2½ h -> min,= 150 min,帯分数
+        2¹/₇ m,≈ 2.14285714285714 m,上付き・下付きの分数
+        ⅟₈ in -> mm,= 3.175 mm,⅟ と下付き
+        (1/3) m -> cm,≈ 33.3333333333333 cm,かっこで1つの数にする
+        1/4 m,= 0.25 m⁻¹,⚠️ 1 ÷ (4 m) と読む
+    - title: 📈 冪と根
+      rows[7]{write,shows,note}:
+        5 m² * 2 m,= 10 m³,上付き数字
+        9.8 m·s⁻²,= 9.8 m·s⁻²,上付きのマイナス
+        (3 m)**2,= 9 m²,** も冪
+        "4 m^{2}",= 4 m²,"^{ } も読む"
+        (8 m^3)^(1/3),= 2 m,分数の冪。割り切れれば厳密
+        √2,≈ 1.41421356237310,根号。範囲で答える
+        √(9 m^2),= 3 m,単位ごと根号に入れる
+    - title: 💯 割合と角度
+      rows[6]{write,shows,note}:
+        5% * 200 g -> g,= 10 g,百分率
+        25 % -> ppm,= 250000 ppm,% から ppm へ
+        9‰ * 1 L -> mL,= 9 mL,千分率（パーミル）
+        30° -> rad,≈ 0.523598775598299 rad,度
+        1° + 30′ -> deg,≈ 1.50000000000000 °,分は ′。+ でつなぐ
+        30″ -> arcmin,≈ 0.500000000000000 arcmin,秒は ″
+    - title: ⌨️ 全角・絵文字・似た記号
+      rows[6]{write,shows,note}:
+        ３ ｋＷ ＊ ４ ｈ -> kWh,= 12 kWh,全角
+        70 ㎏ ➗ 2 ㎡,= 35 kg·m⁻²,1文字の単位と ➗
+        5 ㎖ ➕ 2 ㎖ -> mL,= 7 mL,➕
+        "[2 m ➖ 50 cm] ✖️ 3 → cm",= 450 cm,"[ ]・➖・✖️・→"
+        6 x 7 cm,= 0.42 m,間の x は掛け算
+        8 N・m ÷ 2 m,= 4 N,・ と ÷
+    - title: 🧷 単位の並べ方
+      rows[6]{write,shows,note}:
+        8 J K⁻¹ mol⁻¹,= 8 J·K⁻¹·mol⁻¹,空白は掛け算
+        8 J/(K mol),= 8 J/(K·mol),かっこの中でも同じ
+        5 kg/m/s^2,= 5 kg/m/s²,続けた / は左から順に割る
+        4 N.m,= 4 N·m,点でつなぐ
+        3 m2 -> cm2,= 30000 cm2,^ を省いた m2
+        5 (km/h) -> m/s,≈ 1.38888888888888 m/s,かっこの単位
+    - title: 👉 見せる単位
+      rows[6]{write,shows,note}:
+        90 min -> h,= 1.5 h,"->"
+        5 mi to km,= 8.04672 km,to
+        180 lb in kg,= 81.6466266 kg,in
+        2 km ⇒ m,= 2000 m,⇒
+        3 N * 2 m,= 6 J,省くと、合う単位を選ぶ
+        9.8 kg*m/s^2 -> N,= 9.8 N,組み立てた単位から名前のある単位へ
+```
+:::
+
+:::details 🔤 変数・等式・温度・名前（58）
+```toon
+examples:
+  tool: unit-studio
+  into: "#unit-studio-expr"
+  run: "#unit-studio-run"
+  groups[9]:
+    - title: 🏷 値に名前を付ける
+      rows[6]{write,shows,note}:
+        m_1 = 2 kg; g_n * m_1,= 19.6133 N,; で区切って続ける
+        a = 3 m；b = 4 m；sqrt(a^2 + b^2),= 5 m,全角の ；
+        距離 = 120 km; 時間 = 1.5 h; 距離/時間 -> km/h,= 80 km/h,日本語の名前
+        k = 3; 10^k m -> km,= 1 km,名前を指数に使う
+        x = 5; 2*x + 1,= 11,x も名前にできる
+        y = 2 m * 3 m,= 6 m²,名前 = 式 だけなら、右の値
+    - title: ⚖️ 等しいか
+      rows[5]{write,shows,note}:
+        1 atm = 760 mmHg,≠ 左辺 < 右辺（Δ = 左辺 − 右辺）,ほぼ同じだが、等しくない
+        1 cal == 4.184 J,左辺 = 右辺（厳密） ✅,== でも同じ
+        1 mi 🟰 1.6 km,≠ 左辺 > 右辺（Δ = 左辺 − 右辺）,差も出る
+        sin(30°) = 1/2,❓ 誤差の範囲が重なり、等しいか判定できない,範囲が重なると決められない
+        100% = 1,左辺 = 右辺（厳密） ✅,単位のない数どうし
+    - title: ⚡ 量の記号（電気・光）
+      rows[6]{write,shows,note}:
+        U = 12 V; I = 2 A; P = U*I; P,= 24 W,電圧・電流・仕事率
+        U = 5 V; R = 250 Ω; I = U/R; I -> mA,= 20 mA,抵抗から電流
+        q = 2 µC; E = q*(9 V); E -> µJ,= 18 µJ,電荷を電圧で運ぶ仕事
+        I = 0.5 A; Q = I*(1 h); Q,= 1800 C,流れた電気量
+        λ = 500 nm; f = c_0/λ; f -> THz,= 599.584916 THz,波長から振動数
+        I_v = 10 cd; I_v * 2 sr -> lm,= 20 lm,光度から光束
+    - title: 🌊 量の記号（動き・物質）
+      rows[5]{write,shows,note}:
+        ρ = 1000 kg/m^3; v = 3 m/s; ρ*v^2/2 -> kPa,= 4.5 kPa,密度と速さ
+        r = 10 cm; ω = 50 rad/s; r*ω,= 5 m·s⁻¹,半径と角速度
+        η = 1 mPa*s; η * (10 s^-1) -> mPa,= 10 mPa,粘度とずり速度
+        c = 0.5 mol/L; n = c*(200 mL); n -> mmol,= 100 mmol,濃度から物質量
+        x = 3 m; v = x/(2 s); v,= 1.5 m·s⁻¹,位置から速さ
+    - title: 🌡️ 温度
+      rows[6]{write,shows,note}:
+        100 °C -> °F,= 212 °F,摂氏から華氏
+        98.6 ℉ -> ℃,= 37 °C,1文字の ℉・℃
+        "-40 degC -> degF",= -40 °F,キーボードだけで書く
+        20 °C + 5 K -> °C,= 25 °C,温度に差を足す
+        30 °C - 72 °F,≈ 7.77777777777777 K,温度どうしの差は K
+        310.15 K -> °C,= 37 °C,ケルビンから
+    - title: 🔖 名前の終わりから単位を読む
+      rows[7]{write,shows,note}:
+        gap_nm,🏷 gap_nm → nm  🧭 m,長さなので nm
+        ligand_nm,🏷 ligand_nm → nM  🧭 m⁻³·mol,濃度なので nM
+        room_temp_c,🏷 room_temp_c → degC  🧭 K,温度なので °C
+        conc_mg_per_ml,🏷 conc_mg_per_ml → mg/mL  🧭 kg·m⁻³,per の後ろが分母
+        area_cm2,🏷 area_cm2 → cm^2  🧭 m²,末尾の数は冪
+        viscosity_pa_s,🏷 viscosity_pa_s → Pa*s  🧭 kg·m⁻¹·s⁻¹,掛け算で読む組
+        spring_constant_n_m,🏷 spring_constant_n_m → N/m  🧭 kg·s⁻²,割り算で読む組
+    - title: 🗣️ 語で書く（日常）
+      rows[9]{write,shows,note}:
+        5 kilograms -> グラム,= 5000 グラム,英語・カタカナ
+        3 キロメートル -> feet,≈ 9842.51968503937 feet,接頭語も語で書ける
+        2 日 -> hours,= 48 hours,日・時間
+        90 秒 -> minutes,= 1.5 minutes,秒・分
+        250 ミリリットル -> liter,= 0.25 liter,ミリリットル
+        300 kelvin -> °C,= 26.85 °C,ケルビン
+        10 inch -> センチメートル,= 25.4 センチメートル,インチ
+        26 miles -> km,= 41.842944 km,マイル
+        150 pounds -> kg,= 68.0388555 kg,ポンド
+    - title: 🗣️ 語で書く（もの・電気）
+      rows[8]{write,shows,note}:
+        12 percent * 50 mole,= 6 mol,パーセント・モル
+        5 newton * 2 meter -> ジュール,= 10 ジュール,ニュートン
+        1000 hectopascal -> メガパスカル,= 0.1 メガパスカル,ヘクト・メガ
+        3 kilowatt * 1 hour -> メガジュール,= 10.8 メガジュール,ワット
+        2 アンペア * 5 オーム -> ボルト,= 10 ボルト,アンペア・オーム
+        1 coulomb / 2 volt -> マイクロファラド,= 500000 マイクロファラド,クーロン・ファラド
+        1 / 20 millisecond -> hertz,= 50 hertz,ヘルツ
+        3 weber / 2 m^2 -> テスラ,= 1.5 テスラ,ウェーバ・テスラ
+    - title: 🗣️ 語で書く（電気・角度・接頭語）
+      rows[6]{write,shows,note}:
+        5 weber / 10 ampere -> ヘンリー,= 0.5 ヘンリー,ヘンリー
+        4 ampere / 2 volt -> ジーメンス,= 2 ジーメンス,ジーメンス
+        7 candela * 1 sr,= 7 cd,カンデラ
+        90 degree -> ラジアン,≈ 1.57079632679490 ラジアン,度・ラジアン
+        5 decimeter -> ナノメートル,= 500000000 ナノメートル,デシ・ナノ
+        2 ギガワット / 4 picoampere -> V,= 5×10²⁰ V,ギガ・ピコ
+```
+:::
+
+:::details 📏 単位（62）
+```toon
+examples:
+  tool: unit-studio
+  into: "#unit-studio-expr"
+  run: "#unit-studio-run"
+  groups[10]:
+    - title: 📏 長さ
+      rows[6]{write,shows,note}:
+        1 mi -> yd,= 1760 yd,マイル・ヤード
+        6 ft -> in,= 72 in,フィート・インチ
+        1 nmi -> km,= 1.852 km,海里
+        1 ly -> au,≈ 63241.0770842662 au,光年・天文単位
+        1.54 Å -> nm,= 0.154 nm,オングストローム（angstrom）
+        1 au -> km,= 149597870.7 km,天文単位
+    - title: 🟦 面積・体積・重さ
+      rows[6]{write,shows,note}:
+        1 acre -> ha,= 0.40468564224 ha,エーカー・ヘクタール
+        250 cc -> L,= 0.25 L,cc・リットル
+        1 lb -> oz,= 16 oz,ポンド・オンス
+        1.2 t -> kg,= 1200 kg,トン
+        5 ℓ -> mL,= 5000 mL,ℓ・l も同じ
+        500 g -> kg,= 0.5 kg,グラム
+    - title: ⏱️ 時間・速さ・放射能
+      rows[6]{write,shows,note}:
+        1 yr -> d,= 365.25 d,365.25 日の年
+        2 h -> min,= 120 min,時・分
+        10 kn -> km/h,= 18.52 km/h,ノット
+        60 mph -> m/s,= 26.8224 m/s,マイル毎時
+        50 Hz -> min^-1,= 3000 min⁻¹,ヘルツ。1/min は min^-1 と書く
+        1 Ci -> GBq,= 37 GBq,キュリー・ベクレル
+    - title: 💪 力・圧力
+      rows[6]{write,shows,note}:
+        1 kgf -> N,= 9.80665 N,重量キログラム
+        1 lbf -> dyn,= 444822.16152605 dyn,ダイン
+        32 psi -> kPa,≈ 220.632233381387 kPa,psi
+        1 atm -> bar,= 1.01325 bar,気圧・バール
+        1 Torr -> mmHg,≈ 0.999999857533699 mmHg,ほぼ同じ
+        5 N / 2 m^2 -> Pa,= 2.5 Pa,パスカル
+    - title: ⚡ エネルギー・電気
+      rows[6]{write,shows,note}:
+        1 eV -> J,= 1.602176634×10⁻¹⁹ J,電子ボルト
+        500 kcal -> kWh,≈ 0.581111111111111 kWh,カロリー
+        1 erg -> J,= 1×10⁻⁷ J,エルグ
+        3 Ah * 3.7 V -> Wh,= 11.1 Wh,電池の容量
+        230 V * 10 A -> kVA,= 2.3 kVA,皮相電力
+        1 A * 1 s -> C,= 1 C,クーロン
+    - title: 🧲 電気と磁気の組立単位
+      rows[6]{write,shows,note}:
+        1 / 4 S -> Ω,= 0.25 Ω,ジーメンス・オーム
+        6 C / 3 V -> F,= 2 F,ファラド
+        1 V * 1 s -> Wb,= 1 Wb,ウェーバ
+        1 Wb / 1 m^2 -> T,= 1 T,テスラ
+        2 Wb / 4 A -> H,= 0.5 H,ヘンリー
+        12 V * 2 A -> W,= 24 W,ワット
+    - title: 🧪 化学・粘り気
+      rows[6]{write,shows,note}:
+        0.1 M * 250 mL -> mmol,= 25 mmol,モル濃度
+        140 mEq/L -> mol/m^3,= 140 mol/m³,当量。mol と同じ数え方
+        3 kat -> mmol/s,= 3000 mmol/s,酵素の働き
+        1 cP -> mPa*s,= 1 mPa·s,粘度
+        1 cSt -> mm^2/s,= 1 mm²/s,動粘度
+        5 ppm -> ppb,= 5000 ppb,ごく薄い割合
+    - title: 💡 光・放射線・角度
+      rows[6]{write,shows,note}:
+        800 lm / 4 m^2 -> lx,= 200 lx,ルーメン・ルクス
+        2 cd * 3 sr -> lm,= 6 lm,カンデラ・ステラジアン
+        1 J / 2 kg -> Gy,= 0.5 Gy,吸収線量
+        2.4 mSv -> µSv,= 2400 µSv,線量当量
+        1 rad -> deg,≈ 57.2957795130823 °,ラジアン・度
+        1 deg -> arcsec,≈ 3600.00000000000 arcsec,度・秒
+    - title: 🔁 大きい接頭語
+      rows[7]{write,shows,note}:
+        1 Qm -> Rm,= 1000 Rm,クエタ・ロナ
+        1 Yg -> Zg,= 1000 Zg,ヨタ・ゼタ
+        1 EJ -> PJ,= 1000 PJ,エクサ・ペタ
+        1 TW -> GW,= 1000 GW,テラ・ギガ
+        1 MPa -> kPa,= 1000 kPa,メガ・キロ
+        1013.25 hPa -> kPa,= 101.325 kPa,ヘクト
+        1 daN -> N,= 10 N,デカ
+    - title: 🔁 小さい接頭語
+      rows[7]{write,shows,note}:
+        5 dL -> cL,= 50 cL,デシ・センチ
+        1 mg -> µg,= 1000 µg,ミリ・マイクロ
+        250 ug -> mg,= 0.25 mg,µ は u でも
+        1 nm -> pm,= 1000 pm,ナノ・ピコ
+        1 fs -> as,= 1000 as,フェムト・アト
+        1 zg -> yg,= 1000 yg,ゼプト・ヨクト
+        1 rg -> qg,= 1000 qg,ロント・クエクト
+```
+:::
+
+:::details ƒ 関数・📌 定数（24）
+```toon
+examples:
+  tool: unit-studio
+  into: "#unit-studio-expr"
+  run: "#unit-studio-run"
+  groups[4]:
+    - title: ƒ 根と指数・対数
+      rows[6]{write,shows,note}:
+        sqrt(16 m^2),= 4 m,平方根
+        cbrt(27 cm^3) -> cm,= 3 cm,立方根
+        exp(1),≈ 2.71828182845905,e の冪
+        ln(2),≈ 0.693147180559945,自然対数
+        log10(1000),= 3,ちょうどなら厳密
+        log2(1/8),= -3,2 を底とする対数
+    - title: ƒ 三角関数
+      rows[6]{write,shows,note}:
+        sin(30°),≈ 0.500000000000000,度
+        cos(60 deg),≈ 0.500000000000000,deg と書いても同じ
+        tan(pi/4),≈ 1.00000000000000,ラジアン
+        asin(1/2) -> °,≈ 30.0000000000000 °,逆関数。度で見る
+        acos(0) -> deg,≈ 90.0000000000000 °,逆余弦
+        atan(1) -> °,≈ 45.0000000000000 °,逆正接
+    - title: 📌 SI の定義値
+      rows[6]{write,shows,note}:
+        c_0 -> km/s,= 299792.458 km/s,光の速さ
+        h_P -> J*s,= 6.62607015×10⁻³⁴ J·s,プランク定数
+        k_B -> J/K,= 1.380649×10⁻²³ J/K,ボルツマン定数
+        N_A,= 6.02214076×10²³ mol⁻¹,アボガドロ定数
+        q_e,= 1.602176634×10⁻¹⁹ C,電気素量
+        R_gas -> J/(mol*K),= 8.31446261815324 J/(mol·K),気体定数
+    - title: 📌 使ってみる
+      rows[6]{write,shows,note}:
+        h_P * c_0 / 500 nm -> eV,≈ 2.47968396866400 eV,光子のエネルギー
+        k_B * 300 K -> meV,≈ 25.8519997864355 meV,熱のエネルギー
+        F_Far -> C/mol,≈ 96485.3321233100 C/mol,ファラデー定数
+        70 kg * g_n -> N,= 686.4655 N,体重を力に
+        T_0 -> °C,= 0 °C,0 ℃ の絶対温度
+        2 π * 5 cm -> cm,≈ 31.4159265358979 cm,円周率 pi（π）
+```
+:::
+
+:::details ❌ 断られる書き方（34）
+```toon
+examples:
+  tool: unit-studio
+  into: "#unit-studio-expr"
+  run: "#unit-studio-run"
+  groups[6]:
+    - title: 🧭 次元が合わない
+      rows[6]{write,shows,note}:
+        5 kg + 2 m,❌ 🧭 kg ≠ m  (+),重さと長さは足せない
+        10 km/h -> m,"❌ 🧭 出力の次元が合わない: 結果 m·s⁻¹ ≠ 単位 m",速さを長さで
+        1 kWh = 1 kW,❌ 🧭 左辺 kg·m²·s⁻² ≠ 右辺 kg·m²·s⁻³,仕事と仕事率
+        ln(5 m),❌ 🧭 ln の中は単位のない数だけ（比にするか、-> で単位をそろえて割る）,関数の中に単位
+        sqrt(2 m),❌ 次元の指数が整数にならない（1/2 倍）,単位の冪が整数にならない
+        (1 m)^40,❌ 次元の指数が -32..31 を超えた,単位の冪が大きすぎる
+    - title: 🤔 2通りに読める
+      rows[6]{write,shows,note}:
+        8.3 J/mol K,❌ 割り算のあとの空白は、どこまでが分母か決まらない。J/(mol*K) か J/mol*K と書く,K は分母か分子か
+        2^3^2,❌ 冪が続く式は (2^3)^2 か 2^(3^2) と括弧で書く,冪が続く
+        10²¹/₇,❌ どこまでが分子か決まらない分数。帯分数は 2¹/₇（分子が分母より小さい）、ほかは ¹⁵/₇ か 15/7 と書く,10² と ¹/₇ か、10²¹ ÷ 7 か
+        3 in m,❌ in はインチ。換算は -> か to で書く,in はインチ
+        10 °C * 2,❌ °C・°F は 0 の位置がずれる目盛。式の中では K で書く,0 の位置がずれる目盛は掛けられない
+        20 °C - 10 °C -> °C,❌ 温度の差は K で書く（°C にすると 273.15 ずれる）,差は K で書く
+    - title: ⚖️ 値が1つに決まらない（国・定義）
+      rows[5]{write,shows,note}:
+        10 gal -> L,❌ gal は米ガロンと英ガロンで値が違う,ガロン
+        150 hp -> kW,❌ hp は英馬力と仏馬力で値が違う,馬力
+        1 BTU -> J,❌ BTU は定義がいくつもある,熱量
+        3000 rpm -> Hz,❌ rpm は回転数（1/min）か角速度（2*pi rad/min）か決まらない,回転数か角速度か
+        log(100),❌ log は底が決まらない（log10・ln・log2 と書く）,底が書いてない
+    - title: ⚖️ 値が1つに決まらない（測定・比）
+      rows[5]{write,shows,note}:
+        12 u -> kg,❌ u は測定値で、誤差がある,原子質量単位
+        1 amu -> kg,❌ amu は測定値で、誤差がある,u と同じもの
+        1 Da -> kg,❌ Da は測定値で、誤差がある,ダルトン
+        20 dB,❌ dB は比の対数で、何の比かで値が変わる（10*log10(…) と書く）,デシベル
+        1 Np,❌ Np は比の対数（ln(…) と書く）,ネーパ
+    - title: 🔤 名前が読めない
+      rows[6]{write,shows,note}:
+        5 KG -> g,"❌ 未知の単位: KG",大文字と小文字は別の文字
+        3 kkg,"❌ 未知の単位: kkg",接頭語は1つだけ
+        V = I*R,"❌ I は量の記号（電流）。値を先に決める: I = 1 A; …",記号の値を先に決める
+        5 foo,"❌ 未知の単位: foo",無い単位
+        m = 2 kg; m * g_n,❌ m は単位か定数の名前、または決めたばかりの名前なので、値の名前にできない（m_1 のように書く）,m はメートル。m_1 のように書く
+        "1,5 kg","❌ 余分な入力: ,",小数点はピリオド
+    - title: 🚫 計算できない
+      rows[6]{write,shows,note}:
+        5 / 0,❌ 0 で割る,0 で割る
+        sqrt(-4),❌ 負の数の 2 乗根,負の数の平方根
+        asin(2),❌ asin・acos の中は −1 から 1 まで,−1 から 1 まで
+        ln(0),❌ ln・log10・log2 の中は正の数だけ,正の数だけ
+        exp(3000),❌ exp の中が大きすぎる（±2000 まで）,大きすぎる
+        "-300 °C -> K",❌ 絶対零度より低い温度,絶対零度より低い
+```
+:::
+
+## 🧊 3D工房
+
+頂点（x・y・z）と、頂点の番号を3つずつ並べた面（i・j・k）を書きます。番号は 0 から数え、外から見て反時計回りに並べると、面が外を向きます。
+
+```toon
+examples:
+  tool: model-studio
+  into: "#model-source"
+  run: "#model-apply"
+```
+
+:::samples TOON で書く立体
+📐 三角形。x・y・z の軸の上に1点ずつ置いた、斜めの面です。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[3]: 0,1,0
+z[3]: 0,0,1
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
+
+---
+
+◻️ 四角形。対角線で2枚の三角形に分け、頂点 0 と 2 を両方の面で使います。
+
+```text
+type: mesh3d
+x[4]: 0,1,1,0
+y[4]: 0,0,1,1
+z[4]: 0,0,0,0
+i[2]: 0,0
+j[2]: 1,2
+k[2]: 2,3
+```
+
+---
+
+👯 離れた2枚。頂点の番号は続けて数え（2枚目は 3 から）、2枚目は並べる順を逆にして、面の向きを裏返しています。
+
+```text
+type: mesh3d
+x[6]: 0,1,0,2,3,2
+y[6]: 0,0,1,0,0,1
+z[6]: 0,0,0,0,0,0
+i[2]: 0,3
+j[2]: 1,5
+k[2]: 2,4
+```
+
+---
+
+🧊 立方体。頂点は下の段が 0〜3、上の段が 4〜7。6つの面が2枚ずつで、三角形は12枚です。
+
+```text
+type: mesh3d
+x[8]: 0,1,1,0,0,1,1,0
+y[8]: 0,0,1,1,0,0,1,1
+z[8]: 0,0,0,0,1,1,1,1
+i[12]: 0,0,4,4,0,0,1,1,2,2,3,3
+j[12]: 2,3,5,6,1,5,2,6,3,7,0,4
+k[12]: 1,2,6,7,5,4,6,5,7,6,4,7
+```
+
+---
+
+🔺 正四面体。立方体の角を1つおきに選んだ4点です。
+
+```text
+type: mesh3d
+x[4]: 1,1,-1,-1
+y[4]: 1,-1,1,-1
+z[4]: 1,-1,-1,1
+i[4]: 0,0,0,1
+j[4]: 1,2,3,3
+k[4]: 2,3,1,2
+```
+
+---
+
+💎 正八面体。6つの頂点は、軸の上の ±1 です。
+
+```text
+type: mesh3d
+x[6]: 1,0,-1,0,0,0
+y[6]: 0,1,0,-1,0,0
+z[6]: 0,0,0,0,1,-1
+i[8]: 0,1,2,3,1,2,3,0
+j[8]: 1,2,3,0,0,1,2,3
+k[8]: 4,4,4,4,5,5,5,5
+```
+
+---
+
+⛺ 三角柱。底の三角形 0〜2 と、上の三角形 3〜5 を、横の四角形3つでつなぎます。
+
+```text
+type: mesh3d
+x[6]: 0,2,1,0,2,1
+y[6]: 0,0,1.5,0,0,1.5
+z[6]: 0,0,0,2,2,2
+i[8]: 0,3,0,0,1,1,2,2
+j[8]: 2,4,1,4,2,5,0,3
+k[8]: 1,5,4,3,5,4,3,5
+```
+
+---
+
+🏠 家。立方体と同じ数え方の箱に、屋根の棟の2点（8・9）を足します。中の天井は書きません。
+
+```text
+type: mesh3d
+x[10]: 0,2,2,0,0,2,2,0,1,1
+y[10]: 0,0,3,3,0,0,3,3,0,3
+z[10]: 0,0,0,0,1.5,1.5,1.5,1.5,2.5,2.5
+i[16]: 0,0,0,0,1,1,2,2,3,3,4,6,5,5,7,7
+j[16]: 2,3,1,5,2,6,3,7,0,4,5,7,6,9,4,8
+k[16]: 1,2,5,4,6,5,7,6,4,7,8,9,9,8,8,9
+```
+:::
+
+::::details 🧾 JSON で書く（3）
+TOON と同じ7つの項目です。`{` で始めると JSON として読みます。
+
+:::samples JSON で書く立体
+◻️ 四角形です。
+
+```json
+{
+  "type": "mesh3d",
+  "x": [0, 1, 1, 0],
+  "y": [0, 0, 1, 1],
+  "z": [0, 0, 0, 0],
+  "i": [0, 0],
+  "j": [1, 2],
+  "k": [2, 3]
+}
+```
+
+---
+
+🔺 正四面体です。
+
+```json
+{
+  "type": "mesh3d",
+  "x": [1, 1, -1, -1],
+  "y": [1, -1, 1, -1],
+  "z": [1, -1, -1, 1],
+  "i": [0, 0, 0, 1],
+  "j": [1, 2, 3, 3],
+  "k": [2, 3, 1, 2]
+}
+```
+
+---
+
+🧊 立方体です。
+
+```json
+{
+  "type": "mesh3d",
+  "x": [0, 1, 1, 0, 0, 1, 1, 0],
+  "y": [0, 0, 1, 1, 0, 0, 1, 1],
+  "z": [0, 0, 0, 0, 1, 1, 1, 1],
+  "i": [0, 0, 4, 4, 0, 0, 1, 1, 2, 2, 3, 3],
+  "j": [2, 3, 5, 6, 1, 5, 2, 6, 3, 7, 0, 4],
+  "k": [1, 2, 6, 7, 5, 4, 6, 5, 7, 6, 4, 7]
+}
+```
+:::
+::::
+
+::::details ⛔ 断られる書き方（10）
+どれも「頂点の数値か、面の番号に誤りがあります」と出ます。
+
+:::samples 断られる立体
+頂点の個数が違う。x は3つ、y は2つ。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[2]: 0,1
+z[3]: 0,0,1
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
+
+---
+
+番号が範囲の外。頂点が3つなら、番号は 0〜2。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[3]: 0,1,0
+z[3]: 0,0,1
+i[1]: 0
+j[1]: 1
+k[1]: 3
+```
+
+---
+
+同じ頂点を2回使う。面には異なる3点が要ります。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[3]: 0,1,0
+z[3]: 0,0,1
+i[1]: 0
+j[1]: 1
+k[1]: 1
+```
+
+---
+
+面の i・j・k の個数が違う。
+
+```text
+type: mesh3d
+x[4]: 0,1,1,0
+y[4]: 0,0,1,1
+z[4]: 0,0,0,0
+i[2]: 0,0
+j[2]: 1,2
+k[1]: 2
+```
+
+---
+
+頂点が2つだけ。3つから 1,000 までです。
+
+```text
+type: mesh3d
+x[2]: 0,1
+y[2]: 0,0
+z[2]: 0,0
+i[1]: 0
+j[1]: 1
+k[1]: 1
+```
+
+---
+
+面が無い。1枚から 2,000 枚までです。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[3]: 0,1,0
+z[3]: 0,0,1
+i: []
+j: []
+k: []
+```
+
+---
+
+数でない座標がある。
+
+```text
+type: mesh3d
+x[3]: 1,0,0
+y[3]: 0,1,0
+z[3]: 0,0,高い
+i[1]: 0
+j[1]: 1
+k[1]: 2
+```
+
+---
+
+ほかの種類の図。使えるのは `mesh3d` だけです。
+
+```json
+{
+  "type": "surface",
+  "x": [1, 0, 0],
+  "y": [0, 1, 0],
+  "z": [0, 0, 1],
+  "i": [0],
+  "j": [1],
+  "k": [2]
+}
+```
+
+---
+
+決まった7つのほかの項目がある。色は付けられません。
+
+```json
+{
+  "type": "mesh3d",
+  "x": [1, 0, 0],
+  "y": [0, 1, 0],
+  "z": [0, 0, 1],
+  "i": [0],
+  "j": [1],
+  "k": [2],
+  "color": "red"
+}
+```
+
+---
+
+JSON の閉じ忘れ。
+
+```json
+{"type": "mesh3d", "x": [0, 1, 0]
+```
+:::
+::::
+
+```toon
+examples:
+  tool: model-studio
+```
+
+::::details 💇 毛束の見本の表（3）
+📚 の「毛束」は、この表から作った立体です。
+
+| 項目 | 決めること | 使える値 |
+| --- | --- | --- |
+| `radii` | 頭の半径（x・y・z） | 0.1〜10 |
+| `angles` | 毛束を並べる段。頭のてっぺんからの角度 | 5〜85 を小さい順に8つまで |
+| `around` | 1段の本数 | 3〜24 |
+| `length` | 毛束の長さ | 0.01〜10 |
+| `bundle_radius` | 毛束の太さ | 0.001〜（いちばん小さい半径の 1/6） |
+| `cut_z` | 切る高さ | 頭のてっぺん〜20 |
+
+:::samples 毛束の表
+✂️ 短い毛束。2段を6本ずつで、12束です。
+
+```text
+hair:
+  radii[3]: 0.9,0.72,1
+  angles[2]: 30,60
+  around: 6
+  length: 0.3
+  bundle_radius: 0.03
+  cut_z: 1.05
+```
+
+---
+
+🦁 多い毛束。5段を16本ずつで、80束です。
+
+```text
+hair:
+  radii[3]: 1,1,1
+  angles[5]: 15,30,45,60,75
+  around: 16
+  length: 1
+  bundle_radius: 0.02
+  cut_z: 1.2
+```
+
+---
+
+⛔ 断られる表。切る高さが、頭のてっぺん（1）より低くなっています。
+
+```text
+hair:
+  radii[3]: 1,1,1
+  angles[2]: 30,60
+  around: 6
+  length: 0.3
+  bundle_radius: 0.03
+  cut_z: 0.8
+```
+:::
+::::
+
+## 📍 地図・座標生成工房
+
+候補の地点名・「緯度, 経度」・地図の URL のどれでも書けます。値は、もう片方が最初のまま（東京駅→新橋駅）のときの直線距離と方角です。
+
+```toon
+examples:
+  tool: maps
+  into: "#map-reference-start"
+  run: "[data-route-show]"
+  groups[6]:
+    - title: 🚉 候補の地点名 1
+      rows[4]{write,shows,note}:
+        札幌駅,834.36 km / 南 190.0°,""
+        東京駅,1.84 km / 南西 205.6°,""
+        富士山（剣ヶ峰）,99.28 km / 東 69.7°,""
+        名古屋駅,266.43 km / 東 77.2°,""
+    - title: 🚉 候補の地点名 2
+      rows[4]{write,shows,note}:
+        バンテリンドーム ナゴヤ,260.19 km / 東 77.3°,""
+        京都駅,370.62 km / 東 77.1°,""
+        大阪駅,401.87 km / 東 73.3°,""
+        博多駅,884.62 km / 東 72.3°,""
+    - title: 🔤 名前の書き方
+      rows[5]{write,shows,note}:
+        富士,富士山（剣ヶ峰）：99.28 km / 東 69.7°,名前の一部。候補が1つに決まれば使える
+        mount-fuji,富士山（剣ヶ峰）：99.28 km / 東 69.7°,候補の id
+        OSAKA-STATION,大阪駅：401.87 km / 東 73.3°,大文字でもよい
+        大手町駅,大手町駅：2.31 km / 南 190.8°,🗼 パラレル東京の駅も候補
+        ﾅｺﾞﾔ,バンテリンドーム ナゴヤ：260.19 km / 東 77.3°,半角カナでもよい
+    - title: 🔢 緯度・経度の書き方
+      rows[6]{write,shows,note}:
+        "35.360556, 138.727778",99.28 km / 東 69.7°,"緯度, 経度の順（富士山）"
+        35.360556 138.727778,99.28 km / 東 69.7°,空白で区切る
+        35.360556、138.727778,99.28 km / 東 69.7°,読点で区切る
+        ３５．３６０５５６，１３８．７２７７７８,99.28 km / 東 69.7°,全角でもよい
+        "-33.856784, 151.215297",7821.81 km / 北 350.1°,南緯は − をつける（シドニーのオペラハウス）
+        "40.689249, -74.0445",10849.46 km / 北西 332.9°,西経も − をつける（自由の女神）
+    - title: 🔗 地図の URL も入る
+      rows[2]{write,shows,note}:
+        "https://www.google.com/maps/search/?api=1&query=34.985849,135.758767",370.62 km / 東 77.1°,京都駅
+        "https://maps.apple.com/?ll=43.068661,141.350755&q=札幌駅",834.36 km / 南 190.0°,札幌駅
+    - title: ❌ 断られる
+      rows[6]{write,shows,note}:
+        渋谷駅,❌ 候補にある地点名か、緯度・経度を入力してください。ほかの地名は探せません。,候補にない名前
+        銀座,❌ 同じ文字を含む地点がいくつかあります。候補から選んでください。,銀座駅と銀座一丁目駅で決まらない
+        "138.727778, 35.360556",❌ 候補にある地点名か、緯度・経度を入力してください。ほかの地名は探せません。,経度が先になっている
+        35°21′38″N 138°43′40″E,❌ 候補にある地点名か、緯度・経度を入力してください。ほかの地名は探せません。,度・分・秒
+        "90, 0",❌ この2点では方角が決まりません（同じ地点、地球の真裏、北極や南極）。,北極からは、どこも南
+        新橋駅,❌ この2点では方角が決まりません（同じ地点、地球の真裏、北極や南極）。,終点と同じ地点
+```
+
+::::details 🏁 終点・🔎 目印・📍 別の地点（17）
+```toon
+examples:
+  tool: maps
+  into: "#map-reference-end"
+  run: "[data-route-show]"
+  groups[1]:
+    - title: 🏁 終点（始点は東京駅）
+      rows[5]{write,shows,note}:
+        大阪駅,403.06 km / 西 255.6°,候補の名前
+        博多,885.75 km / 西 257.5°,名前の一部
+        "-33.856784, 151.215297",7823.30 km / 南 169.9°,緯度・経度
+        "https://maps.google.com/?q=34.985849,135.758767",371.71 km / 西 259.2°,地図の URL
+        東京駅,❌ この2点では方角が決まりません（同じ地点、地球の真裏、北極や南極）。,始点と同じだと断られる
+```
+
+```toon
+examples:
+  tool: maps
+  into: "[data-route-radius]"
+  groups[1]:
+    - title: 🔎 直線の周囲を検索（東京駅→新橋駅）
+      rows[6]{write,shows,note}:
+        "0",目印なし,目印を出さない
+        "25",この範囲に目印はありません。,いちばん狭い
+        "100",有楽町駅 (32.5 m),100 m まで
+        "350",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),はじめの値
+        "1000",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),目印は、近い順に3つまで
+        "3000",有楽町駅 (32.5 m)、日比谷駅 (248.3 m)、銀座駅 (186.6 m),いちばん広い
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-reference-observer"
+  run: "[data-route-observe]"
+  groups[1]:
+    - title: 📍 別の地点から見る（終点は新橋駅）
+      rows[6]{write,shows,note}:
+        有楽町駅,1.07 km / 南西 203.9°、ずれ 32.5 m / 右側 / 始点と終点の間,目印の名前
+        日比谷,866.9 m / 南 189.0°、ずれ 248.3 m / 右側 / 始点と終点の間,名前の一部
+        富士山,99.28 km / 東 69.7°、ずれ 69.75 km / 右側 / 終点より先の延長上,遠くてもよい
+        "35.6586, 139.7454",1.45 km / 北東 53.7°、ずれ 680.3 m / 右側 / 終点より先の延長上,緯度・経度（東京タワー）
+        東京駅,1.84 km / 南西 205.6°、ずれ 0.0 m / 直線上 / 始点と終点の間,始点そのもの
+        渋谷,❌ 候補にある地点名か、緯度・経度を入力してください。ほかの地名は探せません。,候補にない名前は断られる
+```
+
+::::
+
+::::details 🔗 地図の URL から読み取る（21）
+「📍 座標の詳細」の URL の欄です。始点・終点にも、同じ URL を書けます。
+
+```toon
+examples:
+  tool: maps
+  into: "#map-url"
+  run: "[data-use-url]"
+  groups[4]:
+    - title: 🔵 Google マップ
+      rows[6]{write,shows,note}:
+        "https://www.google.com/maps/search/?api=1&query=35.360556,138.727778","35.360556, 138.727778",検索のリンク（query=）
+        "https://www.google.com/maps/@35.170915,136.881537,17z","35.170915, 136.881537","地図を開いた画面（@緯度,経度,ズーム）"
+        "https://www.google.com/maps/place/名古屋駅/@35.1702,136.8790,17z/data=!3d35.170915!4d136.881537","35.170915, 136.881537",場所のページ。画面の中心より、ピン（!3d !4d）が先
+        "https://maps.google.com/?q=34.985849,135.758767","34.985849, 135.758767",q=
+        "https://maps.google.com/?ll=34.985849,135.758767&z=16","34.985849, 135.758767",ll=
+        "https://www.google.com/maps/search/?api=1&query=35.360556%2C138.727778","35.360556, 138.727778",コンマが %2C になったもの
+    - title: 🍎 Apple マップ
+      rows[3]{write,shows,note}:
+        "https://maps.apple.com/?ll=43.068661,141.350755","43.068661, 141.350755",ll=
+        "https://maps.apple.com/?q=43.068661,141.350755","43.068661, 141.350755",q=
+        "https://maps.apple.com/?ll=43.068661,141.350755&q=札幌駅","43.068661, 141.350755",名前つき
+    - title: 🌐 そのほか
+      rows[6]{write,shows,note}:
+        "https://waze.com/ul?ll=35.170915,136.881537&navigate=yes","35.170915, 136.881537",ll= か q= があれば、ほかの地図でもよい
+        "geo:0,0?q=35.170915,136.881537(名古屋駅)","35.170915, 136.881537","スマホの geo: リンク"
+        "京都駅で待ち合わせ https://maps.google.com/?q=34.985849,135.758767","34.985849, 135.758767",文の中の URL
+        "https://www.google.com/url?q=https%3A%2F%2Fmaps.google.com%2F%3Fq%3D34.985849%252C135.758767","34.985849, 135.758767",別の URL に包まれたもの
+        "https://maps.google.com/?q=34.985849,+135.758767","34.985849, 135.758767",コンマのあとの空白（+）
+        "https://maps.google.com/?q=３４．９８５８４９，１３５．７５８７６７","34.985849, 135.758767",全角の数字
+    - title: ❌ 読み取れない
+      rows[6]{write,shows,note}:
+        "https://maps.app.goo.gl/AbCdEf12345",❌ URLから座標を読み取れませんでした。,短縮 URL。開いたあとの長い URL を貼る
+        "https://www.google.com/maps/place/東京駅",❌ URLから座標を読み取れませんでした。,座標が入っていない
+        "https://www.google.com/maps/dir/?api=1&destination=35.681236,139.767125",❌ URLから座標を読み取れませんでした。,道順のリンク（destination=）
+        "https://www.openstreetmap.org/#map=17/35.681236/139.767125",❌ URLから座標を読み取れませんでした。,/ で区切った座標
+        "https://maps.google.com/?q=95.0,139.7",❌ URLから座標を読み取れませんでした。,緯度が範囲の外
+        "35.681236, 139.767125",❌ URLから座標を読み取れませんでした。,座標だけは、緯度・経度の欄へ
+```
+
+::::
+
+::::details 📍 座標の詳細（31）
+```toon
+examples:
+  tool: maps
+  into: "#map-place"
+  groups[1]:
+    - title: 📍 代表地点の id
+      rows[8]{write,shows,note}:
+        sapporo-station,"札幌駅：43.068661, 141.350755",""
+        tokyo-station,"東京駅：35.681236, 139.767125",""
+        mount-fuji,"富士山（剣ヶ峰）：35.360556, 138.727778",""
+        nagoya-station,"名古屋駅：35.170915, 136.881537",""
+        nagoya-dome,"バンテリンドーム ナゴヤ：35.185833, 136.947778",""
+        kyoto-station,"京都駅：34.985849, 135.758767",""
+        osaka-station,"大阪駅：34.702485, 135.495951",""
+        hakata-station,"博多駅：33.589728, 130.420727",""
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-lat"
+  groups[1]:
+    - title: ↕️ 緯度
+      rows[6]{write,shows,note}:
+        "35.360556",35° 21′ 38.00″ N,北緯
+        "-33.856784",33° 51′ 24.42″ S,南緯は − をつける
+        ３５．３６,35° 21′ 36.00″ N,全角でもよい
+        "3.5e1",35° 00′ 00.00″ N,指数の形
+        "90",90° 00′ 00.00″ N,北極（いちばん大きい値）
+        "90.1",❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,−90〜90 の外
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-lon"
+  groups[1]:
+    - title: ↔️ 経度
+      rows[6]{write,shows,note}:
+        "138.727778",138° 43′ 40.00″ E,東経
+        "-74.0445",74° 02′ 40.20″ W,西経は − をつける
+        "+139.767125",139° 46′ 01.65″ E,＋ をつけてもよい
+        "180",180° 00′ 00.00″ E,日付変更線
+        "-180.5",❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,−180〜180 の外
+        139°46′,❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,度・分の書き方
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-name"
+  groups[1]:
+    - title: 🏷️ 地点名（80文字まで）
+      rows[2]{write,shows,note}:
+        待ち合わせ ☕,"",共有テキストの1行目になる
+        3番出口 → 右,"",記号も書ける
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-radius"
+  run: "#map input[name=map-preset][value=custom]"
+  groups[1]:
+    - title: ⭕ 半径（m、自由指定）
+      rows[4]{write,shows,note}:
+        "500","半径: 500 m",500 m
+        "1.5","半径: 1.5 m",小数でもよい
+        "20000","半径: 20000 m",20 km
+        "0",❌,0 より大きい数だけ
+```
+
+```toon
+examples:
+  tool: maps
+  into: "#map-zoom"
+  groups[1]:
+    - title: 🔍 タイルのズーム（0〜22）
+      rows[5]{write,shows,note}:
+        "0",0/0/0,世界が1枚
+        "10",10/909/403,都市
+        "16",16/58211/25806,はじめの値
+        "22",22/3725557/1651624,いちばん細かい
+        "23",❌,範囲の外
+```
+
+::::
+
+::::details 🔗 地点リンク（9）
+アドレスに地点を書いたリンクです。開くと、その地点が始点になります。
+
+```toon
+examples:
+  tool: maps
+  groups[2]:
+    - title: 🔗 地点リンク
+      rows[6]{write,shows,note}:
+        "https://myon-bioinformatics.github.io/tools/?lat=35.360556&lon=138.727778&name=%E5%AF%8C%E5%A3%AB%E5%B1%B1&radius_m=3000#maps","富士山、35.360556, 138.727778、半径: 3000 m",地区
+        "https://myon-bioinformatics.github.io/tools/?lat=34.985849&lon=135.758767&name=%E4%BA%AC%E9%83%BD%E9%A7%85&radius_m=350#maps","京都駅、34.985849, 135.758767、半径: 350 m",駅
+        "https://myon-bioinformatics.github.io/tools/?lat=35.185833&lon=136.947778&name=%E3%83%90%E3%83%B3%E3%83%86%E3%83%AA%E3%83%B3%E3%83%89%E3%83%BC%E3%83%A0+%E3%83%8A%E3%82%B4%E3%83%A4&radius_m=1000#maps","バンテリンドーム ナゴヤ、35.185833, 136.947778、半径: 1000 m",公園
+        "https://myon-bioinformatics.github.io/tools/?lat=43.068661&lon=141.350755&name=%E6%9C%AD%E5%B9%8C%E9%A7%85&radius_m=100#maps","札幌駅、43.068661, 141.350755、半径: 100 m",建物
+        "https://myon-bioinformatics.github.io/tools/?lat=33.589728&lon=130.420727&name=%E5%BE%85%E3%81%A1%E5%90%88%E3%82%8F%E3%81%9B&radius_m=25#maps","待ち合わせ、33.589728, 130.420727、半径: 25 m",GPS
+        "https://myon-bioinformatics.github.io/tools/?lat=35.681236&lon=139.767125&name=&radius_m=0#maps","35.681236, 139.767125、地点のみ",地点だけ
+    - title: ✍️ 手で書くとき
+      rows[3]{write,shows,note}:
+        "https://myon-bioinformatics.github.io/tools/?lat=35.360556&lon=138.727778#maps","35.360556, 138.727778、半径: 100 m",名前と範囲は省ける（範囲は 100 m）
+        "https://myon-bioinformatics.github.io/tools/?lat=35.360556&lon=138.727778&name=富士山&radius_m=500#maps","富士山、35.360556, 138.727778、半径: 500 m",名前は日本語のまま、範囲は好きな m
+        "https://myon-bioinformatics.github.io/tools/?lat=95&lon=139.7#maps",❌ 緯度は−90〜90度、経度は−180〜180度の数値を入力してください。,範囲の外の緯度
+```
+
+::::
+
+::::details ✍️ ページの表に足す（4）
+```toon
+examples:
+  tool: maps
+```
+
+:::samples ページの表に足す例
+**📍 候補の地点を足す**
+
+`places` に1行足すと、候補の名前と代表地点の両方に出ます。
+
+```text
+app: maps
+places[3]{id,label,lat,lon}:
+  tokyo-station,東京駅,35.681236,139.767125
+  sendai-station,仙台駅,38.260,140.882
+  tsutenkaku,通天閣,34.6525,135.5063
+```
+
+---
+
+**🚉 目印にもする**
+
+`id` の終わりを `-station` にすると、直線のそばの目印にも出ます。
+
+```text
+app: maps
+places[2]{id,label,lat,lon}:
+  tokyo-station,東京駅,35.681236,139.767125
+  gotemba-station,御殿場駅,35.300,138.934
+```
+
+---
+
+**🧭 方角の言葉を変える**
+
+`route` の言葉は1つずつ変えられます。方角は北から時計回りに8つです。
+
+```text
+app: maps
+route:
+  north: N
+  directions: "N,NE,E,SE,S,SW,W,NW"
+```
+
+---
+
+**🎨 画面デザインを足す**
+
+```text
+app: maps
+design[3]{id,label,labels,map-space}:
+  standard,標準（コンパクト）,iconic,0.75rem
+  reading,読みやすさ優先（縦並び・広めの間隔）,words,1.25rem
+  wide,ゆったり,words,2rem
+```
+:::
+::::
+
+## 🪐 仮想・拡張エリア
+
+歩いて回る世界に書きこめるものと、世界そのものの原稿です。原稿は `#` に世界、`##` に階を1つずつ書きます。
+
+```toon
+examples:
+  tool: worlds
+  into: .ui-world-goto
+  groups[3]:
+    - title: 🌍 村の土地
+      rows[7]{write,shows,note}:
+        meadow,🌍 村 › 🌱 草原,""
+        forest,🌍 村 › 🌲 森,""
+        mountain,🌍 村 › ⛰️ 山,""
+        desert,🌍 村 › 🏜️ 砂漠,""
+        coast,🌍 村 › 🌊 海辺,""
+        castle,🌍 村 › 🏰 城下町,""
+        real,🌍 村 › 📷 実空間×仮想,""
+    - title: 🏫 学校
+      rows[5]{write,shows,note}:
+        "#school:classroom",🏫 Quiz School › 教室,""
+        "#school:yard",🏫 Quiz School › 校庭,""
+        "#school:lab",🏫 Quiz School › 🔬 理科室,""
+        "#school:library",🏫 Quiz School › 📚 図書室,""
+        "#school:computer-lab",🏫 Quiz School › 💻 情報実習室,""
+    - title: 🏙️ 名古屋・世界の街
+      rows[6]{write,shows,note}:
+        "#nagoya:nagoya-map",🏯 世界の尾張 › 聖地ナゴヤ,""
+        "#nagoya:nagoya-city",🏯 世界の尾張 › 名古屋の街歩き,""
+        "#tokyo",🗼 パラレル東京,""
+        "#osaka",🏮 せやかて大阪,""
+        "#london",🎡 Reverse London,""
+        "#paris",🥖 Fake Paris,""
+```
+
+::::details 🧑 主人公・歩く先・見え方・呪文（36）
+```toon
+examples:
+  tool: worlds
+  into: ".ui-world-pick-form [name=emoji]"
+  run: ".ui-world-pick-form [type=submit]"
+  groups[1]:
+    - title: 🧑 主人公（16文字まで）
+      rows[6]{write,shows,note}:
+        🧙,"",絵文字1つ
+        旅人,"",文字でもよい
+        A,"",1文字のしるし
+        🦊こんた,"",絵文字と文字をならべる
+        🧑‍🚀,"",組みあわせの絵文字
+        とても長い名前の旅人はここまで来られません,❌ 1〜16文字の絵文字か文字を入力してください,17文字から上
+```
+
+```toon
+examples:
+  tool: worlds
+  into: ".ui-world-walk [name=x]"
+  groups[1]:
+    - title: ↔️ X（左から）
+      rows[5]{write,shows,note}:
+        "0","",左の端
+        "400","",村のまんなかの道
+        "620.5","",小数でもよい
+        "-1",❌,0 より小さい数
+        "999",❌,村の右の端は 768
+```
+
+```toon
+examples:
+  tool: worlds
+  into: ".ui-world-walk [name=y]"
+  groups[1]:
+    - title: ↕️ Y（上から）
+      rows[4]{write,shows,note}:
+        "0","",上の端
+        "272","",村のまんなかの道
+        "464","",村の入口
+        "600",❌,村の下の端は 512
+```
+
+```toon
+examples:
+  tool: worlds
+  into: "[data-names-pick]"
+  groups[1]:
+    - title: 🏷️ 名前の出し方
+      rows[3]{write,shows,note}:
+        names,"",どの場所も名前つき
+        dots,"",点だけ。近くと指の先は名前も
+        off,"",点だけ
+```
+
+```toon
+examples:
+  tool: worlds
+  into: "[data-alpha]"
+  groups[1]:
+    - title: 🫥 操作ボタンの透け具合
+      rows[3]{write,shows,note}:
+        "0.2","",いちばんうすい
+        "0.9","",はじめの値
+        "1","",透けない
+```
+
+```toon
+examples:
+  tool: worlds
+  into: ".ui-world-zoom [name=zoom]"
+  groups[1]:
+    - title: 🔍 拡大
+      rows[3]{write,shows,note}:
+        "0.5","",引いて見る
+        "1","",はじめの値
+        "4","",いちばん大きい
+```
+
+```toon
+examples:
+  tool: worlds
+  groups[1]:
+    - title: 🔗 場所へのリンク
+      rows[6]{write,shows,note}:
+        "https://myon-bioinformatics.github.io/tools/#tokyo",🗼 パラレル東京,エリアの名前
+        "https://myon-bioinformatics.github.io/tools/#school",🏫 Quiz School,エリアの名前
+        "https://myon-bioinformatics.github.io/tools/#overworld-spot-meadow-landmark",🌼 ひろば,村のスポット
+        "https://myon-bioinformatics.github.io/tools/#school-spot-lab-dna-card",DNA塩基カード,理科室のスポット
+        "https://myon-bioinformatics.github.io/tools/#nagoya-spot-nagoya-dome",バンテリンドーム ナゴヤ,名古屋のスポット
+        "https://myon-bioinformatics.github.io/tools/#cities-spot-osaka-namba",なんば,街の駅
+```
+
+呪文は、上の ⚙️ の 📜 の欄に入れて 🔮 を押します。
+
+```toon
+examples:
+  tool: worlds
+  groups[1]:
+    - title: 📜 復活の呪文
+      rows[6]{write,shows,note}:
+        じりああま じしごりでそへ けやればみ てごもへだ せげへきなもそ もこぎまぬ ぶぐしねい げへりつらふだ ざれふじこ ぶ,📜 0,ひらがな64種。何も変えない呪文
+        いまロげお ポりへつそツぢ ゲごエデざ マゼきれけ ドもだメぎビヂ ぞヨゾでほ すガピざナ ゾつみらがび,📜 0,ひらがなとカタカナ
+        あまロげお Yりへつそツぢ DごエNざ マIきれけ OもだメぎQL ぞヨJでほ すAVざナ Jつみでりお,📜 0,英大文字も使う
+        く愉悒挾謬 眼筑哄莞健惣ワ 缶雰塑叛租 嘯惣疑是扞 跡愍張芳追,📜 0,漢字も使うので短い
+        じりああま じしごりでそへ,❌,とちゅうで切れている
+        ひらけごま,❌,呪文ではない
+```
+
+::::
+
+```toon
+examples:
+  tool: worlds
+```
+
+:::samples はじめの原稿
+**🌱 はじめの村**
+
+`#` の下に `world:`、`##` ごとに `floor:`。下の見本は、この村に足していきます。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+```
+
+## 村
+
+井戸のある小さな村です。
+
+```toon
+floor:
+  id: village
+  label: 🌱 村
+  land:
+    theme: meadow
+  spots[7]{id,x,y,label,mark,body,item{emoji,label,body}}:
+    well,400,272,井戸,⛲,村のまんなかの井戸。,"","",""
+    elder,336,272,長老,🧓,村のことにくわしい。,"","",""
+    shop,464,272,よろず屋,🏪,旅のどうぐがそろう。,"","",""
+    herb,400,336,やくそう,🌿,道ばたに生えている。,🌿,やくそう,かむとにがい。
+    chest,400,400,木の宝箱,🎁,かぎはかかっていない。,🗡️,木の剣,軽くてふりやすい。
+    slime,272,272,スライム,🟢,ぷるぷるしている。,"","",""
+    dragon,528,272,子どもの竜,🐉,おなかをすかせている。,"","",""
+```
+````
+
+---
+
+**🎬 場面と階だけの、いちばん短い原稿**
+
+階には、名前とスポットが1つあれば足ります。
+
+````markdown
+# 🚪 一部屋
+
+```toon
+world:
+  id: one-room
+  title: 一部屋
+```
+
+## 部屋
+
+```toon
+floor:
+  id: room
+  label: 部屋
+  width: 320
+  height: 320
+  spots[1]{id,x,y,label}:
+    table,160,160,テーブル
+```
+````
+:::
+
+::::details 🌍 世界全体 world:（19）
+`#` の下の `world:` を、これに入れ替えます。
+
+:::samples 世界全体の例
+**🙂 主人公・名前・動き方**
+
+`mark_scale` は印の横と縦の倍率、`zoom_max` は拡大の上限です。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+  avatars[6]: 🙂,🧙,🦊,🚀,旅人,A
+  names: dots
+  move: confirm
+  mark_scale[2]: 1.5,1.5
+  zoom_max: 6
+  shell: true
+```
+````
+
+---
+
+**🎬 はじめに見せる場面**
+
+地図の上に、スクロールで進む場面を12まで置けます。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+  shots[2]{id,label,title,body,bg}:
+    gate,場面 1,村の入口,朝の霧の中を歩いてきました。,"#0d1f3a"
+    well,場面 2,井戸のまわり,村の人が集まっています。,"#164a41"
+```
+````
+
+---
+
+**🧭 絵文字のボタン**
+
+絵文字1つに働きを1つ。場所の一覧・階・文・リンクの一覧・リンクの5つから選びます。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+  tools:
+    "🧭":
+      label: 見どころ
+      label_en: Highlights
+      labels:
+        fr: À voir
+        de: Sehenswert
+      spots[2]: well,elder
+    "🌱":
+      label: 村へ
+      floor: village
+    "💡":
+      label: 遊び方
+      slot: side
+      body: 矢印キーで歩けます。人に近づくと話せます。
+    "🔗":
+      label: 道具
+      links[2]{label,href}:
+        📍 地図,./#maps
+        🎵 音楽,./#listen-compose
+    "🗼":
+      label: 東京へ
+      href: "#tokyo"
+```
+````
+
+---
+
+**📋 掲示板**
+
+1行ごとに `text`。`at` は時刻、`gauge` は時間の目盛り、`zone` は時計を分ける場所です。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+  board:
+    title: おしらせ
+    offset_label: true
+    zones[2]{id,label,tz}:
+      tokyo,東京,Asia/Tokyo
+      paris,パリ,Europe/Paris
+    items[4]{text,at,zone,gauge{from,to,cells,glyphs}}:
+      朝市は井戸のまわりです,"","","","","",""
+      紙しばい,"10:30","","","","",""
+      パリの昼,"12:00",paris,"","","",""
+      よろず屋があいている時間,"","","09:00","17:00",8,moon
+```
+````
+
+---
+
+**📝 書きこめる掲示板**
+
+`post` は手元だけのメモ、`shared_issue` は GitHub の公開 Issue のコメントを読みます。`offset_minutes` は時計の時差（分）で、540 は UTC+9 です。
+
+````markdown
+# 🌱 わたしの村
+
+```toon
+world:
+  id: my-village
+  title: わたしの村
+  board:
+    title: ひとこと
+    post: true
+    offset_minutes: 540
+    shared_issue: your-name/your-repo/1
+    items[1]:
+      - text: 旅のメモ
+        gauge:
+          from: "06:00"
+          to: "18:00"
+          glyphs[2]: 🔥,🪵
+```
+````
+:::
+```toon
+examples:
+  tool: worlds
+  groups[3]:
+    - title: 🌍 名前と動き方
+      rows[5]{write,shows,note}:
+        "names: names","",どの場所も名前つき
+        "names: dots","",点だけ。近くは名前も
+        "names: off","",点だけ
+        "move: direct","",押すとすぐ歩く
+        "move: confirm","",歩く前に聞く
+    - title: 🧭 絵文字のボタンの置き場所
+      rows[2]{write,shows,note}:
+        "slot: head","",上のならび
+        "slot: side","",横のならび
+    - title: ⏳ 目盛りの絵（gauge）
+      rows[7]{write,shows,note}:
+        "glyphs: hourglass",⌛⌛⌛⏳⏳,""
+        "glyphs: moon",🌕🌕🌕🌑🌑,""
+        "glyphs: heart",❤️❤️❤️🤍🤍,""
+        "glyphs: square",🟩🟩🟩⬜⬜,""
+        "glyphs: dot",●●●○○,""
+        "glyphs: block",███░░,""
+        "glyphs: star",⭐⭐⭐☆☆,""
+```
+::::
+
+::::details 🗺️ 階を1つ足す floor:（36）
+`##` を1つ足すと、階が1つふえます。階は8つまで。
+
+:::samples 階を1つ足すの例
+**🏞️ 土地**
+
+`theme` を選ぶと、道・木・家が自動で並びます。`seed` を変えると並び方が変わります。
+
+````markdown
+## 雪どけの山
+
+```toon
+floor:
+  id: hill
+  label: ⛰️ 雪どけの山
+  land:
+    theme: mountain
+    cols: 32
+    rows: 20
+    seed: 7
+    tile: 32
+```
+````
+
+---
+
+**🧳 土地に、自分の人と主人公を置く**
+
+`land`・`classroom`・`place` の階でも、`spots`・`actors`・`player` は書いたものに入れ替わります。`real` は背景にカメラや写真を映せる印です。
+
+````markdown
+## 砂の町
+
+```toon
+floor:
+  id: dunes
+  label: 🏜️ 砂の町
+  real: true
+  land:
+    theme: desert
+  actors[1]{id,emoji,label}:
+    camel,🐫,らくだ
+  player:
+    emoji: 🧕
+    x: 400
+    y: 464
+    speed: 120
+```
+````
+
+---
+
+**🏫 教室**
+
+列と島の数から、机・黒板・出入口ができます。
+
+````markdown
+## 教室
+
+```toon
+floor:
+  id: study
+  label: 🏫 教室
+  classroom:
+    rows: 3
+    groups: 2
+    per_group: 2
+    tile: 32
+```
+````
+
+---
+
+**🗾 本物の場所**
+
+緯度・経度を書くと、`meters` で1ますの広さを決めて地図になります。`links` は道です。
+
+````markdown
+## 京都
+
+```toon
+floor:
+  id: kyoto
+  label: 🏯 京都
+  place:
+    points[4]{id,label,lat,lon,category,body}:
+      station,京都駅,34.985849,135.758767,station,旅のはじまり。
+      toji,東寺,34.9806,135.7478,temple,五重塔が見える。
+      sanjusangendo,三十三間堂,34.9879,135.7717,temple,長いお堂。
+      kiyomizu,清水寺,34.994856,135.785046,temple,坂の上にある。
+    meters: 120
+    links[3]:
+      - [2]: station,toji
+      - [2]: station,sanjusangendo
+      - [2]: sanjusangendo,kiyomizu
+```
+````
+
+---
+
+**🌉 川・看板・印**
+
+`maps` は地図の URL、`rivers` は川、`sign` と `flip` は裏返せる看板、`scatter` はちりばめる飾りです。道が川をわたると橋になります。
+
+````markdown
+## 鴨川のほとり
+
+```toon
+floor:
+  id: kamogawa
+  label: 🌉 鴨川のほとり
+  place:
+    points[4]{id,label,maps,category,body,sign,flip,mark}:
+      station,京都駅,"https://maps.google.com/?q=34.985849,135.758767",station,"","","",""
+      sanjusangendo,三十三間堂,"https://maps.google.com/?q=34.9879,135.7717",temple,長いお堂。,"","",🛕
+      board,つぎは七条,"https://maps.google.com/?q=34.9868,135.7625",guide,"",led,Next: Shichijo,""
+      kiyomizu,清水寺,"https://maps.google.com/?q=34.994856,135.785046",temple,坂の上にある。,"","",""
+    area:
+      center[2]: 34.989,135.77
+      radius: 1800
+    start: station
+    meters: 100
+    tile: 32
+    links[2]:
+      - [2]: station,sanjusangendo
+      - [2]: sanjusangendo,kiyomizu
+    rivers[1]:
+      - width: 1
+        line[3]:
+          - [2]: 34.9958,135.7681
+          - [2]: 34.9893,135.7677
+          - [2]: 34.98,135.7675
+    marks:
+      station: 🚉
+      temple: 🏯
+    always_named[1]: temple
+    scatter:
+      kind: fire
+      every: 8
+      seed: 3
+    actors[1]{id,emoji,label}:
+      heron,🐦,さぎ
+```
+````
+
+---
+
+**🌷 ますめから作る庭**
+
+`tile` で割り切れる大きさにします。`props` は x・y・幅・高さで置き、あとに書いたものが上に重なります。
+
+````markdown
+## 庭
+
+```toon
+floor:
+  id: garden
+  label: 🌷 庭
+  width: 384
+  height: 256
+  tile: 32
+  props[6]{kind,x,y,w,h}:
+    grass,0,0,384,256
+    water,128,64,32,192
+    road,32,128,320,32
+    bridge,128,128,32,32
+    tree,0,0,384,32
+    house,256,64,64,32
+  spots[1]{id,x,y,label,body}:
+    bench,336,144,ベンチ,ひと休みできる。
+  player:
+    emoji: 🙂
+    x: 48
+    y: 144
+    speed: 96
+```
+````
+
+---
+
+**📷 カメラや写真を背景に**
+
+`real` を付けた階は、うしろに写真かカメラを映せます。`tile` が無ければ、どこへでも歩けます。
+
+````markdown
+## 机の上
+
+```toon
+floor:
+  id: desk
+  label: 📷 机の上
+  real: true
+  width: 384
+  height: 384
+  spots[1]{id,x,y,label}:
+    cup,192,128,コップ
+  player:
+    emoji: 🐜
+    x: 192
+    y: 320
+```
+````
+:::
+```toon
+examples:
+  tool: worlds
+  groups[6]:
+    - title: 🏞️ 土地の種類（land）
+      rows[6]{write,shows,note}:
+        "theme: meadow",🌱 草原,村と池
+        "theme: forest",🌲 森,木が多い
+        "theme: mountain",⛰️ 山,岩山
+        "theme: desert",🏜️ 砂漠,オアシス
+        "theme: coast",🌊 海辺,北がわは海
+        "theme: castle",🏰 城下町,まんなかに城
+    - title: 🟩 地面
+      rows[4]{write,shows,note}:
+        "kind: grass",歩ける,草
+        "kind: sand",歩ける,砂
+        "kind: road",歩ける,道
+        "kind: bridge",歩ける,橋。水の上も歩ける
+    - title: 🚶 上を歩ける飾り
+      rows[5]{write,shows,note}:
+        "kind: chair",歩ける,いす
+        "kind: rug",歩ける,じゅうたん
+        "kind: mat",歩ける,マット
+        "kind: fire",🔥 歩ける,火。消防の現場
+        "kind: shadow",👤 歩ける,影。探偵の現場
+    - title: 🌲 外のもの
+      rows[6]{write,shows,note}:
+        "kind: water",🌊 通れない,水
+        "kind: tree",🌲 通れない,木
+        "kind: cactus",🌵 通れない,サボテン
+        "kind: mountain",⛰️ 通れない,山
+        "kind: house",🏠 通れない,家
+        "kind: castle",🏰 通れない,城。1つの絵
+    - title: 🏠 部屋のもの
+      rows[4]{write,shows,note}:
+        "kind: wall",通れない,かべ
+        "kind: desk",通れない,机
+        "kind: board",通れない,黒板
+        "kind: shelf",通れない,棚
+    - title: 🔬 特別な部屋のもの
+      rows[4]{write,shows,note}:
+        "kind: plant",🪴 通れない,植木ばち
+        "kind: lab",🧪 通れない,実験台
+        "kind: book",📚 通れない,本棚
+        "kind: pc",💻 通れない,パソコン
+```
+::::
+
+::::details 🧓 スポット・人・宝箱・クイズ（8）
+階の `spots` と `actors` に書けるものです。`talk`・`quiz`・鍵つきの宝箱は、`education:` に入れた階で使えます。
+
+:::samples スポット・人・宝箱・クイズの例
+**📍 スポットの見た目**
+
+`category` は絞り込みの分類、`always_named` は名前を出す側（`left`・`right`・`true`）です。
+
+````markdown
+## 駅前
+
+```toon
+floor:
+  id: square
+  label: 🚉 駅前
+  width: 640
+  height: 320
+  spots[5]{id,x,y,label,category,mark,body,sign,flip,always_named}:
+    exit-a,160,160,A 出口,exit,🎫,北側の出口。,"","",left
+    exit-b,480,160,B 出口,exit,🎫,南側の出口。,"","",right
+    clock,320,80,時計台,sight,🕰️,待ち合わせの目印。,"","",true
+    train,320,160,つぎの電車,sign,"","",led,Next train,""
+    map,320,240,駅のまわり,sign,"","",wood,Around here,""
+```
+````
+
+---
+
+**🐈 歩きまわる人や動物**
+
+`speed` は速さ（8〜240）、`seed` は歩き方です。16まで置けます。
+
+````markdown
+## 広場
+
+```toon
+floor:
+  id: park
+  label: 🌼 広場
+  width: 640
+  height: 320
+  spots[1]{id,x,y,label}:
+    bench,320,160,ベンチ
+  actors[3]{id,emoji,label,body,speed,seed}:
+    cat,🐈,ねこ,気ままに歩く。,64,3
+    turtle,🐢,かめ,ゆっくり進む。,12,8
+    robot,🤖,そうじロボット,"","",""
+```
+````
+
+---
+
+**💬 話しかける**
+
+`contact: false` は、近づいても話し出さない人。`if_item` を持っていると `has_lines` に変わります。
+
+````markdown
+## 図書室
+
+```toon
+floor:
+  id: library
+  label: 📚 図書室
+  width: 384
+  height: 256
+  spots[2]:
+    - id: librarian
+      x: 96
+      y: 128
+      label: 図書委員
+      mark: 🦉
+      talk:
+        speaker: 🦉 図書委員
+        lines[2]: しずかにお願いします。,しおりをなくした人がいます。
+        if_item: bookmark
+        has_lines[1]: そのしおりです。ありがとう。
+        contact: true
+    - id: bookmark
+      x: 288
+      y: 128
+      label: 落ちているしおり
+      mark: 🔖
+      item:
+        emoji: 🔖
+        label: しおり
+        body: 押し花がはさんである。
+        kind: drop
+        xp: 5
+  actors[1]:
+    - id: reader
+      emoji: 🧑
+      label: 本を読む人
+      talk:
+        lines[1]: いま、いいところなんだ。
+        contact: false
+```
+
+## 学ぶ階
+
+```toon
+education:
+  floors[1]: library
+```
+````
+
+---
+
+**🎁 鍵つきの宝箱とクイズ**
+
+`need` のどうぐを持ち、`quiz` に正解すると開きます。`answer` は 0 から数えます。
+
+````markdown
+## 理科室
+
+```toon
+floor:
+  id: lab
+  label: 🔬 理科室
+  width: 384
+  height: 256
+  spots[2]:
+    - id: key
+      x: 96
+      y: 128
+      label: 棚の鍵
+      mark: 🔑
+      item:
+        emoji: 🔑
+        label: 鍵
+        kind: take
+    - id: ice
+      x: 288
+      y: 128
+      label: 氷の宝箱
+      mark: 🎁
+      item:
+        emoji: 🧊
+        label: とけない氷
+        kind: chest
+        need: key
+        xp: 20
+      quiz:
+        question: 1気圧で、水がこおり始める温度は？
+        choices[3]: 0 ℃,10 ℃,100 ℃
+        answer: 0
+        hint: 冷凍庫より少し高い温度です。
+        explain: 1気圧では 0 ℃ でこおり始めます。
+        xp: 25
+      talk:
+        lines[1]: 箱から冷たい風がもれている。
+        after_quiz[1]: ふたが、ことりと開いた。
+      link:
+        label: 📐 温度を計算する
+        href: ./#unit-studio
+```
+
+## 学ぶ階
+
+```toon
+education:
+  title: 学習ログ
+  floors[1]: lab
+  ranks[6]: 🌱 見学中,🔍 観察係,📝 記録係,🔬 実験係,📚 案内係,🎓 達人
+```
+````
+
+---
+
+**🗾 本物の場所で話しかける・問題を出す**
+
+`place` の地点にも、`item`・`talk`・`quiz`・`link` を書けます。ほかから指すときの `id` は、頭に階の `id` が付きます。
+
+````markdown
+## 京都さんぽ
+
+```toon
+floor:
+  id: walk
+  label: 🚶 京都さんぽ
+  place:
+    meters: 100
+    points[2]:
+      - id: station
+        label: 京都駅
+        lat: 34.985849
+        lon: 135.758767
+        item:
+          emoji: 🎫
+          label: さんぽ券
+      - id: sanjusangendo
+        label: 三十三間堂
+        lat: 34.9879
+        lon: 135.7717
+        talk:
+          lines[1]: 長いお堂ですね。
+          if_item: walk-station
+          has_lines[1]: さんぽ券をお持ちですね。どうぞ。
+        quiz:
+          question: 名前の「三十三」は、何の数？
+          choices[3]: 屋根の数,柱と柱の間の数,階段の数
+          answer: 1
+          explain: 正面の柱と柱の間が33あります。
+        link:
+          label: 📍 地図で見る
+          href: "./?lat=34.9879&lon=135.7717#maps"
+```
+
+## 学ぶ階
+
+```toon
+education:
+  floors[1]: walk
+```
+````
+:::
+```toon
+examples:
+  tool: worlds
+  groups[1]:
+    - title: 🎒 どうぐの種類（item）
+      rows[3]{write,shows,note}:
+        "kind: take","",手で取る
+        "kind: drop","",近づくと拾う
+        "kind: chest","",宝箱
+```
+::::
+
+::::details ⚔️ 冒険とクエスト rpg:（18）
+村のスポットの `id` に、役わりを付けます。`rpg:` は何回に分けてもよく、同じ部分は1回だけ書けます。
+
+:::samples 冒険とクエストの例
+**🧓 主人公・村の人・お店の人**
+
+`topic` は聞けること、`heal` は回復、`shop` は買い物、`quiz` は問題を出す人です。
+
+````markdown
+## 村の人
+
+```toon
+rpg:
+  seed: 20270101
+  floors[1]: village
+  hero:
+    hp: 40
+    mp: 18
+    atk: 8
+    def: 4
+    wisdom: 8
+    gold: 30
+  npcs:
+    elder:
+      speaker: 長老
+      emoji: 🧓
+      greeting: よく来たな、旅の人。
+      lines[2]: 西にスライムがおる。,東の竜はおなかをすかせておる。
+      topic:
+        question: 竜の好物は？
+        answer: 焼きいもじゃよ。
+      on_contact: true
+      heal: true
+      quiz: true
+    shop:
+      speaker: よろず屋
+      emoji: 🧑‍🌾
+      greeting: いらっしゃい。
+      shop: true
+```
+````
+
+---
+
+**🤝 お手伝いと知名度**
+
+`help` はその場のお願い、`deeds` は記録に残るお手伝いです。`cost` はかかるお金、`req_item` は要るどうぐです。
+
+````markdown
+## お手伝い
+
+```toon
+rpg:
+  fame:
+    initial: 5
+    target: 60
+    label: 知名度
+  npcs:
+    well:
+      speaker: 水くみの人
+      emoji: 🪣
+      greeting: 井戸のおけが重くて。
+      help:
+        deed_id: draw-water
+        title: 水くみ
+        fame: 10
+        action_label: 手伝う
+        done_text: おけがいっぱいになった！
+        req_item: herb
+        repeatable: true
+        cost: 5
+        stamina_cost: 6
+        heal_hp: 10
+    shop:
+      speaker: よろず屋
+      emoji: 🧑‍🌾
+      greeting: いらっしゃい。
+      shop: true
+  deeds[2]{id,title,desc,fame,npc_id,reward_label,cost,on_purchase}:
+    clean-well,井戸そうじ,井戸のまわりをきれいにする。,15,well,ぴかぴかのおけ,3,""
+    first-buy,はじめての買い物,よろず屋で1つ買う。,5,shop,"","",true
+```
+````
+
+---
+
+**⚔️ 落としもの・宝箱・魔物**
+
+`requires_enemy` は、その魔物に勝つまで開かない宝箱。`drop_spot` は、勝つと「封印がとけた」と知らせる宝箱です。
+
+````markdown
+## 魔物と宝
+
+```toon
+rpg:
+  loot:
+    herb:
+      kind: drop
+      item_type: heal
+      hp: 15
+      exp: 2
+      consumable: true
+    chest:
+      kind: chest
+      item_type: weapon
+      atk: 4
+      def: 1
+      mp: 3
+      gold: 20
+      opened_mark: 📭
+      requires_enemy: slime
+  enemies:
+    slime:
+      name: スライム
+      emoji: 🟢
+      level: 1
+      hp: 16
+      atk: 5
+      def: 1
+      exp: 12
+      gold: 8
+      weakness: 火
+      taunt: ぷるるん。
+      drop_spot: chest
+      on_contact: true
+    dragon:
+      name: ねぼけた竜
+      emoji: 🐲
+      level: 5
+      hp: 80
+      atk: 14
+      boss: true
+```
+````
+
+---
+
+**📜 クエストとバッジ**
+
+`kind` は13種類。`target` は相手のスポット・階・お手伝いの `id` で、省けるものは空のままにします。
+
+````markdown
+## クエスト
+
+```toon
+rpg:
+  quests[13]{id,title,desc,kind,target,count,reward_exp,reward_gold,reward_emoji,reward_label}:
+    q-talk,あいさつ,長老と話す。,talk,elder,1,5,5,👋,あいさつ上手
+    q-drop,草むしり,やくそうを拾う。,drop,herb,1,5,"","",""
+    q-chest,宝さがし,宝箱を開ける。,chest,chest,1,10,"","",""
+    q-battle,うでだめし,スライムに勝つ。,battle,slime,3,20,10,"",""
+    q-boss,竜との勝負,ねぼけた竜に勝つ。,boss,dragon,1,50,50,"",""
+    q-item,どうぐ集め,どうぐを手に入れる。,item,herb,2,5,"","",""
+    q-quiz,ものしり,問題に正解する。,quiz,"",3,15,"","",""
+    q-floor,村めぐり,村をおとずれる。,floor,village,1,5,"","",""
+    q-dragon,竜と友だち,竜と仲よくなる。,dragon,"",1,30,"","",""
+    q-care,竜のお世話,竜のお世話をする。,care,"",3,10,"","",""
+    q-bond,竜とのきずな,きずなを深める。,bond,"",10,20,"","",""
+    q-fame,人気者,知名度を上げる。,fame,"",30,20,"","",""
+    q-deed,お手伝い,お手伝いをする。,deed,"",2,10,"","",""
+  badges[2]{id,emoji,label,desc}:
+    first-step,👣,はじめの一歩,村を歩いた。
+    dragon-friend,🐉,竜の友だち,竜と仲よくなった。
+```
+````
+
+---
+
+**🛒 お店の品と技**
+
+品は `heal`・`mana`・`care`、技は `attack`・`heal`・`guard`。`orbs` は当たったときに飛ぶ絵文字です。
+
+````markdown
+## お店と技
+
+```toon
+rpg:
+  shop[3]{id,spot_id,emoji,label,cost,item_type,hp,mp,desc}:
+    potion,herb,🧪,きずぐすり,12,heal,20,"",HP が 20 もどる。
+    tea,"",🍵,にがいお茶,10,mana,"",8,MP が 8 もどる。
+    yam,"",🍠,焼きいも,8,care,"","",竜がよろこぶ。
+  skills[3]{id,emoji,label,mp,min_wisdom,kind,mult_pct,power,desc}:
+    slash,⚔️,ひとふり,0,0,attack,100,"",ふつうに切る。
+    breath,🌬️,深呼吸,3,0,heal,"",12,HP をもどす。
+    shield,🛡️,身がまえ,2,9,guard,"","",受ける力を弱める。
+  orbs:
+    attack[2]: 💥,⚡
+    heal[2]: 💚,✨
+    max: 6
+```
+````
+
+---
+
+**🐉 竜と秘宝**
+
+`relic_…` は仲よくなるともらえる秘宝、`cross_effect` はその力です。`synergy` は、よその世界のどうぐの力です。
+
+````markdown
+## 竜
+
+```toon
+rpg:
+  dragons:
+    dragon:
+      name: いも竜
+      emoji: 🐉
+      title: 畑をまもる子ども竜
+      repo: my-village
+      favorite_item: 焼きいも
+      bond_max: 30
+      greeting: ぐう。おなかがすいた。
+      desc: いものにおいに目がない。
+      lore: 村ができる前から、畑の下でねむっていた。
+      care_lines[2]: しっぽをふっている。,うとうとしている。
+      relic_label: 竜のうろこ
+      relic_emoji: 💠
+      relic_desc: ほんのりあたたかい。
+      cross_effect:
+        atk: 3
+        def: 2
+        hp: 10
+        mp: 5
+        gold_pct: 10
+        skill_label: いもの息
+        skill_emoji: 🍠
+        skill_mult_pct: 150
+        skill_mp: 4
+        skill_desc: あたたかい息でつつむ。
+  synergy:
+    star-lamp:
+      label: 星のランプ
+      emoji: 🏮
+      origin: となりの国
+      atk: 2
+      def: 1
+      hp: 5
+      mp: 5
+      gold_pct: 5
+      skill:
+        label: 星あかり
+        emoji: 🌟
+        mp: 3
+        mult_pct: 120
+        kind: heal
+        power: 10
+        desc: 夜道をてらす。
+```
+````
+
+---
+
+**❓ 問題**
+
+選択肢は3つ、`correct` は 0 から数えます。`quiz: true` の人が出します。
+
+````markdown
+## 問題
+
+```toon
+rpg:
+  quizzes[2]:
+    - prompt: 1日は何分？
+      choices[3]: 1440 分,1200 分,2400 分
+      correct: 0
+      explanation: 24 時間 × 60 分です。
+    - prompt: 三角形の内角の和は？
+      choices[3]: 90 度,180 度,360 度
+      correct: 1
+      explanation: 平らな面にかいた三角形は、いつも 180 度です。
+      repo: 算数ノート
+```
+````
+
+---
+
+**🏫 黒板の問題をまるごと使う**
+
+`quizzes:` に、黒板の問題集の題を書きます。
+
+````markdown
+## 問題
+
+```toon
+rpg:
+  quizzes: 村の研究室
+```
+````
+:::
+```toon
+examples:
+  tool: worlds
+  groups[2]:
+    - title: 🎁 落としもの・宝箱の中身（loot） 1
+      rows[5]{write,shows,note}:
+        "item_type: heal","",HP をもどす
+        "item_type: mana","",MP をもどす
+        "item_type: care","",竜のお世話
+        "item_type: food","",食べもの
+        "item_type: weapon","",武器
+    - title: 🎁 落としもの・宝箱の中身（loot） 2
+      rows[5]{write,shows,note}:
+        "item_type: armor","",よろい
+        "item_type: charm","",お守り
+        "item_type: scroll","",巻物
+        "item_type: relic","",秘宝
+        "item_type: trophy","",記念品
+```
+::::
+
+::::details 🚒 消防隊 rescue:（4）
+火（`fire`）のある階と、隊員が立つ場所を書きます。はじめに1枚目の階を足します。
+
+:::samples 消防隊の例
+**🔥 火の出た町**
+
+`fire` を置いた所が現場です。主人公から歩いて行けるようにします。
+
+````markdown
+## 火の出た町
+
+```toon
+floor:
+  id: town
+  label: 🔥 火の出た町
+  width: 384
+  height: 256
+  tile: 32
+  props[5]{kind,x,y,w,h}:
+    road,0,0,384,256
+    house,0,0,384,32
+    fire,96,64,32,32
+    fire,224,128,32,32
+    fire,320,192,32,32
+  spots[1]{id,x,y,label}:
+    town-hall,48,48,役場
+  player:
+    emoji: 🧑‍🚒
+    x: 48
+    y: 208
+```
+````
+
+---
+
+**🧑‍🚒 隊員・消火せん・放水・お店**
+
+`boss_cell` は大きな火のます（左から・上から、0 から数える）。人は `npc`、水の補給は `hydrant` です。
+
+````markdown
+## 出動
+
+```toon
+rescue:
+  floor: town
+  seed: 20270101
+  boss_cell[2]: 10,6
+  hero:
+    hp: 40
+    medals: 20
+  kit:
+    water: 48
+    power: 8
+    shield: 2
+  nodes[2]:
+    - id: chief
+      kind: npc
+      tx: 2
+      ty: 6
+      emoji: 👩‍🚒
+      label: 隊長
+      speaker: 隊長
+      greeting: 落ち着いて行こう。
+      lines[2]: 風上から近づくんだ。,水がへったら消火せんへ。
+      refill: true
+      shop: true
+      quiz: true
+      on_contact: true
+    - id: hydrant-a
+      kind: hydrant
+      tx: 5
+      ty: 6
+      emoji: 🚰
+      label: 消火せん
+      on_contact: true
+      greeting: 水がいっぱいになった。
+  jets[2]{id,emoji,label,water,kind,mult_pct,heal_hp,desc}:
+    spray,💦,ひろがる放水,4,splash,100,"",広く水をまく。
+    curtain,🌊,水のかべ,6,guard,"",5,熱をふせぐ。
+  shop[3]{id,emoji,label,cost,item_type,hp,water,power,desc}:
+    bottle,💧,予備の水,5,water,"",20,"",水が 20 もどる。
+    kit-box,🩹,救急箱,8,heal,15,"","",HP が 15 もどる。
+    fire-ball,🧯,消火弾,12,bomb,"","",30,なげて火を消す。
+```
+````
+
+---
+
+**🧰 落としものと宝箱**
+
+どうぐの種類は7つ。`requires_fires` は、その数の火を消すと開く宝箱。`on_contact: false` は、押すまで拾いません。
+
+````markdown
+## 出動
+
+```toon
+rescue:
+  floor: town
+  nodes[7]{id,kind,tx,ty,emoji,label,desc,item_type,hp,water,power,shield,exp,medals,item_emoji,item_label,consumable,opened_emoji,requires_fires,on_contact}:
+    r-water,drop,1,2,💧,水のびん,水が 10 もどる。,water,"",10,"","",2,"","","",true,"","",""
+    r-heal,drop,2,3,🩹,ばんそうこう,HP が 10 もどる。,heal,10,"","","","","","","","","","",""
+    r-bomb,drop,3,4,🧯,消火弾,なげて使う。,bomb,"","",20,"","","","","","","","",false
+    r-nozzle,chest,5,2,🎁,銀の箱,放水が強くなる。,nozzle,"","",3,"",5,5,🚿,銀のノズル,"",📭,1,""
+    r-suit,chest,6,5,🎁,布の箱,熱に強い。,suit,"","","",3,"","",🧥,防火服,"",📭,"",""
+    r-tank,chest,8,2,🎁,大きな箱,水を多く持てる。,tank,"",12,"","","","",🛢️,大きなタンク,"",📭,"",""
+    r-helm,chest,9,5,🎁,丸い箱,頭をまもる。,helm,5,"","",2,"","",⛑️,ヘルメット,"",📭,2,""
+```
+````
+
+---
+
+**🎖️ 任務・勲章・問題**
+
+`kind` は8種類。`target` は `talk` の相手だけに書きます。
+
+````markdown
+## 任務
+
+```toon
+rescue:
+  quests[8]{id,title,desc,kind,target,count,reward_exp,reward_medals}:
+    f-talk,隊長の話,隊長と話す。,talk,chief,1,5,2
+    f-drop,装備をひろう,落としものをひろう。,drop,"",2,5,""
+    f-chest,箱を開ける,宝箱を開ける。,chest,"",1,10,""
+    f-fire,火を消す,小さな火を消す。,fire,"",3,20,5
+    f-boss,大きな火,いちばん大きな火を消す。,boss_fire,"",1,50,20
+    f-refill,水の補給,消火せんで水を入れる。,refill,"",2,5,""
+    f-replenish,緑をもどす,焼けた所に緑をもどす。,replenish,"",3,10,""
+    f-quiz,防火の問題,問題に正解する。,quiz,"",1,10,""
+  badges[1]{id,emoji,label,desc}:
+    first-fire,🎖️,はじめての消火,火を1つ消した。
+  quizzes[1]:
+    - prompt: 天ぷら油の火に、してはいけないことは？
+      choices[3]: 水をかける,火元を切る,消火器を使う
+      correct: 0
+      explanation: 水をかけると、油が飛びちって燃え広がります。
+      repo: 防火ノート
+```
+````
+:::
+::::
+
+::::details 🕵️ 探偵 detective:（4）
+影（`shadow`）のある階と、手がかりの場所を書きます。はじめに1枚目の階を足します。
+
+:::samples 探偵の例
+**👤 影のある路地**
+
+`shadow` を置いた所が事件の現場です。
+
+````markdown
+## 影のある路地
+
+```toon
+floor:
+  id: alley
+  label: 👤 影のある路地
+  width: 384
+  height: 256
+  tile: 32
+  props[4]{kind,x,y,w,h}:
+    road,0,0,384,256
+    shadow,96,64,32,32
+    shadow,224,128,32,32
+    shadow,320,192,32,32
+  spots[1]{id,x,y,label}:
+    alley-gate,48,48,路地の入口
+  player:
+    emoji: 🕵️
+    x: 48
+    y: 208
+```
+````
+
+---
+
+**🕵️ 聞きこみ・休けい所・手口・お店**
+
+`boss_cell` は黒幕のいる影、`composure` はポーカーフェイスをためられる量、`walk_cost` は通りがかりに小さな影を解くとへる元気です。
+
+````markdown
+## 捜査
+
+```toon
+detective:
+  floor: alley
+  seed: 20270101
+  boss_cell[2]: 10,6
+  composure: 2
+  walk_cost: 6
+  hero:
+    hp: 40
+    stamina: 48
+    wisdom: 8
+    medals: 5
+  nodes[2]:
+    - id: witness
+      kind: npc
+      tx: 2
+      ty: 6
+      emoji: 🧑‍🍳
+      label: 屋台の人
+      speaker: 屋台の人
+      greeting: あやしい影を見たよ。
+      lines[1]: 東の角で消えたんだ。
+      shop: true
+      refill: true
+      quiz: true
+    - id: bench
+      kind: stand
+      tx: 5
+      ty: 6
+      emoji: 🍵
+      label: 茶屋
+      greeting: ひと休みできる。
+  tactics[3]{id,emoji,label,stamina,kind,mult_pct,heal_hp,desc}:
+    look,🔍,よく見る,3,inspect,100,"",手がかりをさがす。
+    reason,💡,ひらめき,8,logic_burst,180,"",一気に見ぬく。
+    calm,😐,すまし顔,4,pokerface,"",5,まどわされない。
+  shop[3]{id,emoji,label,cost,item_type,usage,hp,stamina,logic,pokerface,desc}:
+    dango,🍡,だんご,5,heal,consumable,12,"","","",HP が 12 もどる。
+    coffee,☕,コーヒー,6,stamina,"","",15,"","",元気が 15 もどる。
+    memo,📝,切りぬき帳,9,logic,"","","",10,1,謎を少しとく。
+```
+````
+
+---
+
+**🔎 落としものと宝箱**
+
+どうぐの種類は7つ。`usage` は使うもの（`consumable`）か、身につけるもの（`equipment`）。`requires_clues` は、要る手がかりの数です。
+
+````markdown
+## 捜査
+
+```toon
+detective:
+  floor: alley
+  boss_cell[2]: 10,6
+  nodes[7]{id,kind,tx,ty,emoji,label,desc,item_type,usage,hp,stamina,logic,pokerface,exp,medals,item_emoji,item_label,opened_emoji,requires_clues}:
+    d-stamina,drop,1,2,🍙,おにぎり,元気が出る。,stamina,consumable,"",10,"","",2,"","","","",""
+    d-heal,drop,2,3,🩹,ばんそうこう,HP がもどる。,heal,"",10,"","","","","","","","",""
+    d-logic,drop,3,4,📄,メモ,謎を少しとく。,logic,"","","",8,"","","","","","",""
+    d-shoes,chest,5,2,🎁,細い箱,歩きやすい。,shoes,equipment,"",5,"","",5,3,👟,しのび足のくつ,📭,1
+    d-coat,chest,6,5,🎁,布の箱,風をふせぐ。,coat,"",5,"","","","","",🧥,長いコート,📭,""
+    d-canteen,chest,8,2,🎁,丸い箱,元気がもつ。,canteen,"","",10,"","","","",🫙,水とう,📭,""
+    d-hat,chest,9,5,🎁,帽子の箱,顔をかくす。,hat,"","","","",2,"","",🎩,黒い帽子,📭,2
+  tactics[1]{id,emoji,label,kind,desc}:
+    look,🔍,よく見る,inspect,手がかりをさがす。
+```
+````
+
+---
+
+**📁 事件・バッジ・問題**
+
+`kind` は7種類。バッジは `kind` と `count` で、もらえる条件を決められます。`witness` は証言する人です。
+
+````markdown
+## 事件ファイル
+
+```toon
+detective:
+  quests[7]{id,title,desc,kind,target,count,reward_exp,reward_medals}:
+    c-talk,聞きこみ,屋台の人と話す。,talk,witness,1,5,2
+    c-drop,落としもの,落としものをひろう。,drop,"",2,5,""
+    c-chest,かくし箱,宝箱を開ける。,chest,"",1,10,""
+    c-clue,手がかり,影をしらべる。,clue,"",2,20,5
+    c-boss,黒幕,黒幕を見つける。,boss_clue,"",1,50,20
+    c-refill,ひと休み,休けい所で休む。,refill,"",1,5,""
+    c-quiz,推理,問題に正解する。,quiz,"",1,10,""
+  badges[2]{id,emoji,label,desc,kind,count}:
+    first-clue,🔍,はじめの手がかり,影を1つしらべた。,clue,1
+    night-walk,🌙,夜の散歩,路地を歩いた。,"",""
+  quizzes[1]:
+    - prompt: 12 人のうち、5 人が帰った。残りは？
+      choices[3]: 5 人,7 人,17 人
+      correct: 1
+      explanation: 12 − 5 = 7 です。
+      repo: 探偵ノート
+      witness: witness
+```
+````
+:::
+::::
+
+::::details 🏫 黒板の問題集・🌐 画面の言葉・❌ 断られる（8）
+:::samples 問題集と言葉
+**🏫 黒板の問題集**
+
+題ごとに問題を並べます。`quizzes:` に題を書くと、まるごと使えます。
+
+````markdown
+# 🏫 黒板の問題集
+
+```toon
+lessons:
+  空のふしぎ[2]:
+    - prompt: 太陽がしずむ方角は？
+      choices[3]: 東,西,北
+      correct: 1
+      explanation: 太陽は東からのぼり、西へしずみます。
+    - prompt: 月の光は、どこから来る？
+      choices[2]: 月が自分で光る,太陽の光をはね返す
+      correct: 1
+      explanation: 月は太陽の光をはね返して光って見えます。
+      repo: 空のノート
+```
+````
+
+---
+
+**🌐 画面の言葉**
+
+1行に1つの言葉を、11の言語でそろえて書きます。
+
+````markdown
+# 🌐 画面の言葉
+
+```toon
+text[1]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  rest,ひと休み,Take a break,Faire une pause,Descansar,Descansar,استراحة,休息一下,Отдохнуть,Istirahat,Pause machen,Pumzika
+```
+````
+:::
+```toon
+examples:
+  tool: worlds
+  groups[1]:
+    - title: ❌ 断られる
+      rows[6]{write,shows,note}:
+        "theme: ocean","❌ theme is one of meadow, forest, mountain, desert, coast, castle",無い土地
+        "sign: neon","❌ sign is one of led, wood",無い看板
+        "names: all","❌ names is names (every spot shows its name), dots (a dot; the name beside the player, under the pointer or focused) or off (dots only)",無い出し方
+        "glyphs: sun","❌ unknown glyph set 'sun' (one of hourglass, moon, heart, square, dot, block, star)",無い絵
+        "item_type: sword","❌ item_type is one of heal, mana, care, food, weapon, armor, charm, scroll, relic, trophy",無い種類
+        "mark: \"⛲ 井戸\"","❌ a mark is one emoji or 1..2 characters, without spaces, quotes or control characters",空白が入っている
+```
+
+::::
+
+## 💬 横断チャット
+
+`/` で始まるコマンドを書いて送ります。`/` なしの文は、言葉で探します。
+
+```toon
+gather:
+  examples: chat
+```
+
+### ✍️ ほかの書き方・オプション
+
+```toon
+examples:
+  tool: chat
+  into: "#tools-chat-input"
+  groups[8]:
+    - title: 🔎 「/」なしの文
+      rows[6]{write,shows,note}:
+        こんにちは,コマンド,一覧が出る
+        設定,⚙️ config,種類の別名だけでも探せる
+        オントロジー,🧬 onto,種類の別名
+        テスト,🧪 test,種類の別名
+        ndjson,🧾 jsonl,種類の別名
+        markdown json,"",リポジトリ名と種類の言葉を並べる
+    - title: 🔎 種類とオプション
+      rows[4]{write,shows,note}:
+        /find --kind data,📊 data,ほかの5種に入らないデータ
+        /find index --repo markdown,📦 markdown,言葉とリポジトリ
+        /find package --repo markdown --kind config,⚙️ config,3つとも組み合わせる
+        "/show https://github.com/myon-bioinformatics/markdown/blob/main/package.json","",GitHub のアドレスでも開ける
+    - title: 🔌 道具を名指しする
+      rows[6]{write,shows,note}:
+        /mcp fetch_wikipedia_section 東京タワー heading=歴史,"",記事の1つの見出しだけ
+        /mcp fetch_wikipedia_article Coffee lang=en,"",lang で言語
+        /mcp fetch_wikidata_entity Q6607 lang=en,"",項目の番号で
+        /mcp search_wikidata コーヒー,"",概念を探す
+        /mcp search_uniprot insulin size=3,"",size で件数
+        /mcp fetch_github_repo python/cpython,"",公開リポジトリの概要
+    - title: 🔌 値の書き方
+      rows[5]{write,shows,note}:
+        "/mcp fetch_oembed url=https://youtu.be/dQw4w9WgXcQ","",key=値
+        /mcp find words=index kind=jsonl repo=markdown,"\"kind\": \"jsonl\"",key=値 を並べる
+        "/mcp find {\"words\": [\"index\"], \"kind\": \"lock\"}","\"kind\": \"lock\"",JSON で
+        /mcp show markdown/package.json,"\"target\": \"markdown/package.json\"",必須の値は名前を省ける
+        /mcp onto ギター,"\"word\": \"ギター\"",""
+    - title: 🧮 電卓の言葉
+      rows[7]{write,shows,note}:
+        /olnm calc 10 plus 5,"15",足す
+        /olnm calc 10 minus 5,"5",引く
+        /olnm calc lpar 1 plus 2 rpar mul 3,"9",かっこ
+        /olnm calc 7 div 2,"3.5",割る
+        /olnm calc 17 floordiv 5,"3",商
+        /olnm calc 17 mod 5,"2",余り
+        /olnm calc 2 pow 10,"1024",累乗
+    - title: 🤖 モデルなしで答える問い
+      rows[3]{write,shows,note}:
+        /ask ニュートンのSI基本単位は？,1 N = 1 kg·m·s⁻²,単位計算機が答える
+        /ask パスカルのSI基本単位は？,1 Pa = 1 kg·m⁻¹·s⁻²,""
+        "ModuleNotFoundError: No module named yaml","",`/` なしのエラー文は 🧭 の案内になる
+    - title: 📝 ほかの書き方
+      rows[5]{write,shows,note}:
+        /flow 材料 -> 切る → 煮る,"","-> と → でもつなげる"
+        /olnm ls git,push current branch,分類で絞る
+        /olnm gp,git push,ワンライナーの名前だけ
+        /ascii 2026-12,"",数字と記号
+        /guess パス,"",当てっこの途中で、わからないとき
+    - title: ⛔ 断られる例
+      rows[7]{write,shows,note}:
+        "/tabel 品名,個数;りんご,3",もしかして /table,コマンドの打ち間違い
+        /find --kind tset,もしかして --kind test,無い種類
+        "/table 品名,個数",の次の行,値の行が無い
+        /flow 材料,2つ以上,つなぐ相手が無い
+        "/mcp find {\"words\": ",引数が JSON ではない,JSON の閉じ忘れ
+        /mcp show,"arguments.target: 必須",必須の値が無い
+        /olnm calc 1 div 0,ZeroDivisionError,0 で割る
+```
+
+::::details ↩️ 改行を入れる例（3）
+改行もそのまま送れます。
+
+:::samples 改行を入れる例
+📊 1行目が見出し、2行目からが値です。
+
+```text
+/table 品名,個数
+りんご,3
+みかん,5
+```
+
+---
+
+📝 見出し・チェック・リンク・コードを数えます。
+
+```text
+/md ## 🛒 買い物
+
+- [ ] 牛乳
+- [x] 卵
+
+[店の地図](https://example.com/map)
+
+~~~text
+合計 2 点
+~~~
+```
+
+---
+
+⚖️ 2行で書くと、前提と命題の関係だけを判定します。
+
+```text
+/ask --nli 前提: この店は毎週火曜が休み。
+命題: この店は毎日開いている。
+```
+:::
+::::
+
+::::details 🧰 コマンドの表に足す（4）
+コマンドの一覧・機能・オプション・📇 は、同じ1つの表からできています。
+
+```toon
+examples:
+  tool: chat
+```
+
+:::samples 表に足す行
+➕ コマンド。`examples` は `/名前` で始め、`book` は索引の本から選びます。`args` と `chip` は無くてもかまいません。返事の中身は、別に作ります。
+
+```text
+commands:
+  dice:
+    icon: 🎲
+    args: 個数
+    does: さいころを振る
+    book: 🎨 ASCII art
+    chip: true
+    examples[2]: /dice,/dice 3
+```
+
+---
+
+⌨️ 打ち間違いの見本。索引の「もしかして」に出ます。
+
+```text
+typos[2]: /flwo a > b,/dcie 3
+```
+
+---
+
+🔌 道具。`type` は string か array、`need` は 必須 か 任意 です。
+
+```text
+tools:
+  dice:
+    does: さいころを振った目を返す
+    args[2]{name,type,need,does}:
+      count,string,必須,振る個数
+      labels,array,任意,目に付ける名前
+```
+
+---
+
+🗂️ ファイルの種類の別名。空白で区切って足します。種類そのものは6つで決まっています。
+
+```text
+kinds[2]{name,icon,aliases}:
+  config,⚙️,設定 せってい
+  test,🧪,テスト 試験
+```
+:::
+::::
+
+## 🎬 動画・GIF工房
+
+原稿は `---` で区切った1枚が1場面です。見出しが字幕、図がコマになります。
+
+```toon
+examples:
+  tool: motion
+  into: "#motion-script"
+  run: "#motion-draw"
+```
+
+```toon
+gather:
+  examples: motion
+```
+
+::::details 📝 原稿に書けること（7）
+:::samples 原稿
+⏱ 見出しが字幕、`|1200` が長さ（ms）です。書かなければ文字数から決まります。`***`・`___` でも場面が分かれます。
+
+````markdown
+---
+title: 予告
+---
+# 予告編|1200
+
+---
+
+## 長さは文字数から
+
+***
+
+# 東か|西か|800
+
+___
+
+見出しのない場面は、番号が字幕になります。
+````
+---
+🎨 字幕の見た目。`video:` の `appearance` が全体、`tracks` が読み上げ（`speech`）・効果音（`sfx`）・映像（`gif`）ごとです。何回書いても足されます。
+
+````markdown
+# 大きな字幕|1500
+
+```toon
+video:
+  appearance:
+    color: "#2a78d6"
+    font: Meiryo
+    size: 24
+```
+
+---
+
+# 太い字幕|1500
+
+```toon
+video:
+  tracks[3]:
+    - id: speech
+      appearance:
+        size: 48
+        bold: true
+        italic: false
+    - id: sfx
+      appearance:
+        color: "#ea580c"
+    - id: gif
+      appearance:
+        color: "#16a34a"
+```
+````
+---
+📊 1場面に図を2つ書くと、場面の長さを分け合います（ここでは 1.5 秒ずつ）。
+
+````markdown
+# 好きな季節|3000
+
+```toon
+pie:
+  labels[4]: 春,夏,秋,冬
+  values[4]: 9,6,11,4
+  title: 円で見る
+```
+
+```toon
+bar:
+  labels[4]: 春,夏,秋,冬
+  values[4]: 9,6,11,4
+  title: 棒で見る
+```
+````
+---
+🎞 `gif-series` と `gif-chain` は、動くままコマに入ります。
+
+````markdown
+# 坂をのぼる線|2400
+
+```toon
+gif-series:
+  series[1]:
+    - x[4]: 0,1,2,3
+      y[4]: 0,1,3,6
+  frames: 8
+```
+
+---
+
+# ふりこ|1600
+
+```toon
+gif-chain:
+  frames[3]:
+    - [2]:
+      - [2]: 0,0
+      - [2]: -1,-1
+    - [2]:
+      - [2]: 0,0
+      - [2]: 0,-1.4
+    - [2]:
+      - [2]: 0,0
+      - [2]: 1,-1
+```
+````
+---
+🎬 `frames` は、中の1つずつが1コマになります。
+
+````markdown
+# 写真がふえる|2000
+
+```toon
+frames:
+  title: 写真のフォルダ
+  frames[2]:
+    - label: 朝
+      terminal:
+        command: ls photos
+        status[1]{key,value}:
+          写真,3枚
+    - label: 夕方
+      terminal:
+        command: ls photos
+        status[1]{key,value}:
+          写真,24枚
+```
+````
+---
+📱 `ui-mock` は、画面の絵が1コマになります。
+
+````markdown
+# 予約の画面|1800
+
+```toon
+ui-mock:
+  title: 予約
+  chrome: phone
+  theme: dark
+  parts[2]:
+    - kind: text
+      text: 人数を選んでください
+    - kind: buttons
+      items[2]{label,tone}:
+        2人,accent
+        4人,neutral
+```
+````
+---
+🖍️ `scene` は1コマ、`slides` は枚数ぶんのコマになります。
+
+````markdown
+# 夜明け|900
+
+```toon
+scene:
+  width: 320
+  height: 180
+  background: "#194566"
+  layers[1]{id,kind,x,y,w,h,fill,stroke,strokeWidth}:
+    sun,ellipse,128,88,64,64,"#F5B041",none,0
+```
+
+---
+
+# 朝になる|1800
+
+```toon
+slides[2]:
+  - width: 320
+    height: 180
+    background: "#7EC8E3"
+    layers[1]{id,kind,x,y,w,h,fill,stroke,strokeWidth}:
+      sun,ellipse,128,56,64,64,"#F5B041",none,0
+  - width: 320
+    height: 180
+    background: "#D6EAF8"
+    layers[1]{id,kind,x,y,w,h,fill,stroke,strokeWidth}:
+      sun,ellipse,128,24,64,64,"#F5B041",none,0
+```
+````
+:::
+
+| 場面に書くもの | 映像 |
+| --- | --- |
+| 📊 `bar`・`stacked-bar`・`waterfall`・`pie`・`sankey`・`series`・`multi-series`・`spatial`・`matrix`・`graph`・`clock`・`needle` | 🎞 1コマ |
+| 🗃️ `contact-distance`・`range-screen`・`rank-trajectory`・`team-heatmap`・`region-grid`・`region-breakdown` | 🎞 1コマ |
+| 🌀 `gif-series`・`gif-chain` | 🎞 動くまま1コマ |
+| 🖼️ `ui-mock`・`scene` | 🎞 1コマ |
+| 🎬 `frames`・`slides` | 🎞 中の数だけ |
+| ✍️ 文章・表・数式、`tree`・`flow`・`diagram`・`sequence` など文字の図 | ⬛ 黒い画面に字幕だけ |
+::::
+
+::::details 🗣️ 読み上げの行（10）
+```toon
+examples:
+  tool: motion
+  into: "#video-speech"
+  groups[2]:
+    - title: ⏱ 長さ
+      rows[5]{write,shows,note}:
+        ボタンを押します,"720 ms","1文字 90 ms"
+        はい,"700 ms",短くても 700 ms
+        "保存します|1200","1200 ms",長さを書く
+        "保存します | 1200","1200 ms",空白があってもよい
+        "ゆっくり読む|1500.5","1500.5 ms",小数も書ける
+    - title: 🔍 まちがえやすい形
+      rows[4]{write,shows,note}:
+        "東か|西か|900","「東か|西か」 900 ms","最後の | だけを読む"
+        "終わり|10","40 ms",いちばん短くて 40 ms
+        "押します|はやく","720 ms",数字でないと文の一部
+        "|1200","700 ms",文がないと、そのまま読む
+```
+
+:::samples 何行も書く
+🗣️ 1行が1フレーズ。空の行はとばします。
+
+```text
+朝の放送です。|1500
+
+今日は晴れ、風はおだやかです。
+体操は校庭で行います。|2500
+```
+:::
+::::
+
+::::details 🧾 計画ファイル（5）
+🧾 で保存した計画の形です。画像と効果音は入らないので、選び直します。
+
+```toon
+examples:
+  tool: motion
+  into: "#video-open-plan"
+  file: video-plan.toon
+```
+
+:::samples 計画（TOON）
+🗣️ 読み上げの文と長さ（`duration_us` は 100万分の1秒）。これだけでも開けます。
+
+```text
+schema: portfolio-video-plan/1
+speech[2]{text,duration_us}:
+  箱を開けます,1500000
+  説明書を出します,2000000
+```
+---
+🎨 見た目と声。`appearance` が全体、`tracks` がトラックごと。`speech_voice` は端末の声の名前で、無い声なら既定の声になります。
+
+```text
+schema: portfolio-video-plan/1
+speech[1]{text,duration_us}:
+  おはようございます,1800000
+speech_voice: Google 日本語
+appearance:
+  color: "#2a78d6"
+  font: Meiryo
+  size: 32
+  bold: true
+  italic: false
+tracks[2]:
+  - id: speech
+    appearance:
+      size: 48
+  - id: gif
+    appearance:
+      color: "#16a34a"
+```
+---
+➕ 足したトラック。`display-1` は画面だけの文字、`narration-1` は声だけの読み上げです。文は 🗣️ と同じ書き方です。
+
+```text
+schema: portfolio-video-plan/1
+speech[1]{text,duration_us}:
+  材料をまぜます,3000000
+text_tracks[2]:
+  - id: display-1
+    text: "小麦粉 200 g|1500\n牛乳 150 mL|1500"
+  - id: narration-1
+    text: だまがなくなるまで|3000
+    voice: ""
+tracks[1]:
+  - id: display-1
+    appearance:
+      color: "#ffffff"
+      size: 40
+```
+---
+✏️ 注釈は `text`（文字）・`box`（枠）・`arrow`（矢印）。位置と幅は画面の %、`turn` は角度、`at` と `duration` は秒です。
+
+```text
+schema: portfolio-video-plan/1
+speech[1]{text,duration_us}:
+  右上のボタンです,4000000
+text_tracks[3]:
+  - id: annotation-1
+    text: ここ！
+    annotation:
+      mark: text
+      x: 60
+      y: 24
+      size: 30
+      turn: 0
+      at: 0
+      duration: 4
+  - id: annotation-2
+    text: ""
+    annotation:
+      mark: box
+      x: 68
+      y: 4
+      size: 28
+      turn: 0
+      at: 1
+      duration: 3
+  - id: annotation-3
+    text: ""
+    annotation:
+      mark: arrow
+      x: 40
+      y: 12
+      size: 24
+      turn: -20
+      at: 1.5
+      duration: 2.5
+```
+:::
+
+```toon
+examples:
+  tool: motion
+  into: "#video-open-plan"
+  file: video-plan.json
+```
+
+:::samples 計画（JSON）
+🧾 JSON の計画も開けます。
+
+```json
+{"schema": "portfolio-video-plan/1",
+ "speech": [{"text": "右へ曲がります", "duration_us": 1600000}],
+ "text_tracks": [{"id": "display-1", "text": "→ 右|1600"}]}
+```
+:::
+::::
+
+::::details 🗺️ Archify の図（10）
+開くと、さわって動かせる図になります。▶ Story で動画にすると、🗣️ 読み上げの文が字幕になります。
+
+```toon
+examples:
+  tool: motion
+  into: "#video-open-plan"
+  file: diagram.json
+```
+
+:::samples 図の種類（JSON）
+🌳 `tree`：親子の図。根は1つで、ほかは `parent` に親の `id` を書きます。
+
+```json
+{"schema_version": 1, "diagram_type": "tree",
+ "meta": {"title": "文化祭の係"},
+ "layout": {"direction": "right"},
+ "nodes": [
+  {"id": "all", "label": "実行委員会"},
+  {"id": "show", "label": "舞台", "parent": "all", "sublabel": "演奏・劇"},
+  {"id": "food", "label": "食べもの", "parent": "all"},
+  {"id": "sound", "label": "音響", "parent": "show"}
+ ]}
+```
+---
+💬 `sequence`：やり取りの順。`y` が上からの位置、`variant` が線の種類です。
+
+```json
+{"schema_version": 1, "diagram_type": "sequence",
+ "meta": {"title": "本を借りる", "output": "loan.html"},
+ "participants": [
+  {"id": "reader", "type": "external", "label": "読む人"},
+  {"id": "desk", "type": "frontend", "label": "受付"},
+  {"id": "shelf", "type": "database", "label": "書庫"}
+ ],
+ "messages": [
+  {"from": "reader", "to": "desk", "y": 170, "label": "本の名前", "variant": "emphasis"},
+  {"from": "desk", "to": "shelf", "y": 230, "label": "さがす"},
+  {"from": "shelf", "to": "desk", "y": 290, "label": "ありました", "variant": "return"},
+  {"from": "desk", "to": "reader", "y": 350, "label": "貸し出し", "variant": "return"}
+ ]}
+```
+---
+🛤️ `workflow`：担当ごとの帯（`lanes`）に、左から `col` の順で作業を置きます。
+
+```json
+{"schema_version": 1, "diagram_type": "workflow",
+ "meta": {"title": "記事を出すまで", "output": "article.html"},
+ "lanes": [{"id": "write", "label": "書く人"}, {"id": "check", "label": "見る人"}],
+ "nodes": [
+  {"id": "draft", "lane": "write", "col": 0, "type": "frontend", "label": "下書き"},
+  {"id": "review", "lane": "check", "col": 1, "type": "security", "label": "確かめる"},
+  {"id": "publish", "lane": "write", "col": 2, "type": "cloud", "label": "公開"}
+ ],
+ "edges": [
+  {"from": "draft", "to": "review", "label": "渡す"},
+  {"from": "review", "to": "publish", "label": "よし", "variant": "emphasis"}
+ ]}
+```
+---
+🌊 `dataflow`：データの流れ。`stages` が段、`stage` が何段目か（0 から）です。
+
+```json
+{"schema_version": 1, "diagram_type": "dataflow",
+ "meta": {"title": "気温の記録", "output": "weather.html"},
+ "stages": [{"label": "測る"}, {"label": "ためる"}, {"label": "見せる"}],
+ "nodes": [
+  {"id": "sensor", "type": "external", "label": "温度計", "stage": 0},
+  {"id": "log", "type": "database", "label": "記録", "stage": 1},
+  {"id": "chart", "type": "frontend", "label": "グラフ", "stage": 2}
+ ],
+ "flows": [
+  {"from": "sensor", "to": "log", "label": "1時間ごと"},
+  {"from": "log", "to": "chart", "label": "1日分", "variant": "emphasis"}
+ ]}
+```
+---
+🏗️ `architecture`：部品と置き場所。`row`・`col` で並べ、`boundaries` で囲みます。
+
+```json
+{"schema_version": 1, "diagram_type": "architecture",
+ "meta": {"title": "写真を見せるしくみ", "output": "photo.html"},
+ "layout": {"mode": "grid"},
+ "components": [
+  {"id": "phone", "type": "external", "label": "スマホ", "row": 0, "col": 0},
+  {"id": "web", "type": "frontend", "label": "ページ", "row": 0, "col": 1},
+  {"id": "api", "type": "backend", "label": "受付", "row": 0, "col": 2},
+  {"id": "photos", "type": "database", "label": "写真", "row": 0, "col": 3}
+ ],
+ "boundaries": [{"kind": "region", "label": "サーバー", "wraps": ["api", "photos"]}],
+ "connections": [
+  {"from": "phone", "to": "web", "label": "開く"},
+  {"from": "web", "to": "api", "label": "たのむ", "variant": "emphasis"},
+  {"from": "api", "to": "photos", "label": "読む"}
+ ]}
+```
+---
+🗃️ `erd`：表と表のつながり。`key` は `pk`・`fk`・`uk`、つながりは `one`・`many` です。
+
+```json
+{"schema_version": 1, "diagram_type": "erd",
+ "meta": {"title": "図書室の表"}, "layout": {"mode": "grid"},
+ "entities": [
+  {"id": "reader", "label": "読む人", "row": 0, "col": 0, "attributes": [
+   {"name": "id", "type": "int", "key": "pk"}, {"name": "name", "type": "text"}]},
+  {"id": "loan", "label": "貸し出し", "row": 0, "col": 1, "attributes": [
+   {"name": "id", "type": "int", "key": "pk"},
+   {"name": "reader_id", "type": "int", "key": "fk", "references": "reader.id"}]}
+ ],
+ "relationships": [
+  {"from": "reader", "to": "loan", "label": "借りる", "fromCardinality": "one", "toCardinality": "many"}
+ ]}
+```
+---
+🧩 `class`：クラス図。`kind` は `class`・`interface` など、つながりは `inheritance`・`composition` などです。
+
+```json
+{"schema_version": 1, "diagram_type": "class",
+ "meta": {"title": "図形のクラス"}, "layout": {"mode": "grid"},
+ "types": [
+  {"id": "Shape", "label": "Shape", "kind": "abstract", "row": 0, "col": 0,
+   "methods": [{"name": "area", "returns": "float", "visibility": "public", "abstract": true}]},
+  {"id": "Circle", "label": "Circle", "kind": "class", "row": 1, "col": 0,
+   "attributes": [{"name": "radius", "type": "float", "visibility": "private"}]}
+ ],
+ "relationships": [{"from": "Circle", "to": "Shape", "kind": "inheritance"}]}
+```
+---
+🔄 `lifecycle`：状態の移り変わり。`mainPath` に、ふつうに進む道を書きます。
+
+```json
+{"schema_version": 3, "diagram_type": "lifecycle",
+ "meta": {"title": "荷物の状態", "output": "parcel.html"},
+ "mainPath": ["packed", "moving", "arrived"],
+ "states": [
+  {"id": "packed", "type": "start", "label": "荷づくり"},
+  {"id": "moving", "type": "active", "label": "配達中"},
+  {"id": "arrived", "type": "success", "label": "届いた"},
+  {"id": "away", "type": "waiting", "label": "留守"}
+ ],
+ "transitions": [
+  {"from": "packed", "to": "moving", "label": "出発"},
+  {"from": "moving", "to": "arrived", "label": "手わたし"},
+  {"from": "moving", "to": "away", "label": "不在", "variant": "dashed"}
+ ]}
+```
+---
+📅 `timeline`：時刻の順に並べます。`at` は時差つきの日時、`evidence` は `observed`（記録）か `illustrative`（たとえ）です。
+
+```json
+{"schema_version": 1, "diagram_type": "timeline",
+ "meta": {"title": "遠足の朝", "evidence": "illustrative"},
+ "events": [
+  {"id": "wake", "at": "2027-04-24T06:00:00+09:00", "title": "起きる"},
+  {"id": "rain", "at": "2027-04-24T06:30:00+09:00", "title": "雨の知らせ", "kind": "alert"},
+  {"id": "go", "at": "2027-04-24T08:00:00+09:00", "title": "出発", "kind": "action"}
+ ]}
+```
+---
+📶 `waterfall`：かかった時間を階段に。`start`・`duration` の単位は `unit`（`us`・`ms`・`s`）です。
+
+```json
+{"schema_version": 1, "diagram_type": "waterfall",
+ "meta": {"title": "カレーができるまで", "evidence": "illustrative", "unit": "s"},
+ "spans": [
+  {"id": "all", "name": "全体", "start": 0, "duration": 1800},
+  {"id": "cut", "name": "切る", "start": 0, "duration": 600, "parent": "all"},
+  {"id": "boil", "name": "煮る", "start": 600, "duration": 1200, "parent": "all", "status": "ok"}
+ ]}
+```
+:::
+::::
+
+::::details 🎯 図の Story（2）
+図を `diagram`、動かし方を `story` に入れます。
+
+```toon
+examples:
+  tool: motion
+  into: "#video-open-plan"
+  file: story.json
+```
+
+:::samples Story（JSON）
+🎯 図と原稿（第2版）。`story` の `scenes` が場面、`points` が注目点で、`anchor` に図の `id` を書きます。
+
+```json
+{"diagram": {
+  "schema_version": 1, "diagram_type": "tree", "meta": {"title": "水のゆくえ"},
+  "nodes": [
+   {"id": "rain", "label": "雨"},
+   {"id": "river", "label": "川", "parent": "rain"},
+   {"id": "sea", "label": "海", "parent": "river"}]},
+ "story": {
+  "version": 2, "title": "水のゆくえ", "intro": "雨のあとを追います。", "outro": "海へ着きました。",
+  "accent": "#2a78d6",
+  "scenes": [
+   {"title": "山から海へ", "points": [
+    {"anchor": "rain", "title": "雨", "text": "空から落ちてきます。"},
+    {"anchor": "river", "title": "川", "text": "集まって流れます。", "seconds": 6},
+    {"anchor": "sea", "title": "海", "text": "広いところへ出ます。"}]}]}}
+```
+---
+🎞️ ショット計画（第1版）。1枚ずつ `preset`（`establish`・`follow`・`inspect`・`resolve`）と `duration`（秒）を決めます。
+
+```json
+{"diagram": {
+  "schema_version": 1, "diagram_type": "tree", "meta": {"title": "朝のしたく"},
+  "nodes": [
+   {"id": "wake", "label": "起きる"},
+   {"id": "eat", "label": "食べる", "parent": "wake"},
+   {"id": "go", "label": "出かける", "parent": "wake"}]},
+ "story": {
+  "version": 1, "title": "朝のしたく", "eyebrow": "毎日", "phases": [{"label": "朝"}],
+  "shots": [
+   {"preset": "establish", "duration": 3, "phase": -1, "headline": "朝のしたく",
+    "caption": "全体を見ます。", "nodes": [], "edges": [], "annotations": []},
+   {"preset": "follow", "duration": 4, "phase": 0, "headline": "まず食べる",
+    "caption": "起きたら食べます。", "nodes": ["wake", "eat"], "edges": [],
+    "annotations": [{"anchor": "eat", "title": "朝ごはん", "body": "温かいもの"}]},
+   {"preset": "inspect", "duration": 3, "phase": 0, "headline": "出かける",
+    "caption": "かばんを持って。", "nodes": ["go"], "edges": [], "annotations": []},
+   {"preset": "resolve", "duration": 2, "phase": 0, "headline": "いってきます",
+    "caption": "おしまい。", "nodes": [], "edges": [], "annotations": []}]}}
+```
+:::
+::::
+
+::::details 🎞 GIF の設定と素材
+| 入れるもの | 形式 | 決めること |
+| --- | --- | --- |
+| 💿 効果音 | 音声（`audio/*`） | 始まる時刻（秒） |
+| 🎞 画像・GIF | 画像（`image/*`） | 1コマの長さ（40〜20000 ms） |
+| 👆 指し示しの画像 | 画像（`image/*`） | 横・縦の位置（0〜100 %） |
+
+```toon
+examples:
+  tool: motion
+  groups[6]:
+    - title: 🎞 画像を足すときの長さ（ms）
+      into: "#video-hold-ms"
+      rows[3]{write,shows,note}:
+        "1000","1000 ms",はじめの長さ
+        "40","40 ms",いちばん短い
+        "20000","20000 ms",いちばん長い
+    - title: 📐 GIF の大きさ
+      into: "#gif-size"
+      rows[5]{write,shows,note}:
+        "240x432","240×432 px",縦長・小
+        "320x240","320×240 px",""
+        "480x360","480×360 px",はじめの大きさ
+        "640x480","640×480 px",""
+        "392x704","392×704 px",縦長・大
+    - title: ⏱ 間隔
+      into: "#gif-delay"
+      rows[5]{write,shows,note}:
+        "200","200 ms",""
+        "400","400 ms",""
+        "600","600 ms",""
+        "1000","1000 ms",はじめの長さ
+        "1500","1500 ms",""
+    - title: 🔁 再生順
+      into: "#gif-order"
+      rows[3]{write,shows,note}:
+        forward,▶ 順再生,""
+        reverse,◀ 逆再生,""
+        pingpong,🔁 往復,行って戻る
+    - title: 👆 指し示し
+      into: "#gif-pointer"
+      rows[5]{write,shows,note}:
+        none,なし,""
+        finger,👆 指,""
+        arrow,↖ 矢印,""
+        callout,💬 吹き出し,""
+        custom,🖼 画像,🖼 で画像を選ぶ
+    - title: 💬 吹き出しの文字（40文字まで）
+      into: "#gif-pointer-label"
+      rows[1]{write,shows,note}:
+        ここ！,ここ！,💬 を選ぶと出る
+```
+::::
+
+::::details ❌ 断られる例（5）
+```toon
+examples:
+  tool: motion
+  into: "#video-open-plan"
+  file: video-plan.json
+  groups[1]:
+    - title: ❌ 開けない計画
+      rows[4]{write,shows,note}:
+        "{\"speech\":[]}",計画（TOON・JSON）を読めませんでした。,schema が無い
+        "{\"schema\":\"portfolio-video-plan/1\",\"text_tracks\":[{\"id\":\"title-1\",\"text\":\"題\"}]}",計画（TOON・JSON）を読めませんでした。,無い種類の id
+        "{\"schema\":\"portfolio-video-plan/1\",\"text_tracks\":[{\"id\":\"display-1\",\"text\":\"a\"},{\"id\":\"display-1\",\"text\":\"b\"}]}",計画（TOON・JSON）を読めませんでした。,同じ id が2つ
+        "{\"schema\":\"portfolio-video-plan/1\",\"text_tracks\":[{\"id\":\"annotation-1\",\"text\":\"\",\"annotation\":{\"mark\":\"box\",\"x\":120,\"y\":0,\"size\":20,\"turn\":0,\"at\":0,\"duration\":1}}]}",計画（TOON・JSON）を読めませんでした。,x は 0〜100
+```
+
+```toon
+examples:
+  tool: motion
+  into: "#motion-script"
+  run: "#motion-draw"
+```
+
+:::samples 描けない原稿
+❌ `video:` に書けるのは `appearance` と `tracks` だけです。ほかの名前があると、コマになりません。
+
+````markdown
+# 速くしたい|1000
+
+```toon
+video:
+  speed: 2
+```
+````
+:::
+::::
+
+## 🪄 推定・推移工房
+
+題材の ID で開く例と、題材を書く `estimate:` の例です。書いた TOON は、原稿の `## ` の見出しの下に `toon` フェンスで置きます。
+
+::::details 📚 題材を開く
+⏱️ 時間の図、📍 条件の図、🗺️ 板、✨ 粒、🪐 軌道、🔁 2本の線の図、🔎 確かめ、🔊 音。
+
+```toon
+gather:
+  examples: simulation
+```
+::::
+
+:::details 🧮 式と関数（44）
+```toon
+examples:
+  tool: simulation
+  groups[9]:
+    - title: ➕ 四則・べき
+      rows[6]{write,shows,note}:
+        (1 + 2)*3,(1 + 2) × 3 = 9,かっこを先に
+        7/2,7 ÷ 2 = 3.5,割り算は小数まで
+        2**10,"2^10 = 1,024",べき乗は ** を2つ
+        "-3**2",−3² = −9,マイナスはあと
+        1.5e-13*2,1.5×10⁻¹³ × 2 = 3.00×10⁻¹³,とても小さい数
+        2*pi*5,2 × π × 5 = 31.42,pi は円周率
+    - title: 📏 数に単位を付ける
+      rows[2]{write,shows,note}:
+        90*'min'/(60*'min/h'),90 min ÷ 60 min/h = 1.5,単位は式の表示だけに出る
+        9.8*'m/s²'*2*'s',9.8 m/s² × 2 s = 19.6,数のすぐ後ろに書く
+    - title: 🔧 関数 1
+      rows[6]{write,shows,note}:
+        sqrt(9 + 16),√(9 + 16) = 5,平方根
+        exp(1),e^(1) = 2.718,e の何乗
+        ln(100),ln(100) = 4.605,自然対数
+        log10(1000),"log₁₀(1,000) = 3",常用対数
+        sin(pi/2),sin(π ÷ 2) = 1,角度はラジアン
+        cos(60*pi/180),cos(60 × π ÷ 180) = 0.5,60° は 180 で割って pi を掛ける
+    - title: 🔧 関数 2
+      rows[6]{write,shows,note}:
+        abs(3 - 10),|3 − 10| = 7,絶対値
+        "min(3, 8, 5)","min(3, 8, 5) = 3",いちばん小さい数
+        "max(3, 8, 5)","max(3, 8, 5) = 8",いちばん大きい数
+        floor(2.7),切り捨て(2.7) = 2,切り捨て
+        ceil(2.1),切り上げ(2.1) = 3,切り上げ
+        floor(2.5 + 0.5),切り捨て(2.5 + 0.5) = 3,四捨五入の書き方
+    - title: 🔧 関数 3
+      rows[4]{write,shows,note}:
+        "exp_diff_ratio(0.8, 0.3, 2)","指数差商（連続）(0.8, 0.3, 2) = 0.6938",(e^(−0.8×2) − e^(−0.3×2)) ÷ (0.3 − 0.8)
+        "exp_diff_ratio(0.5, 0.5, 2)","指数差商（連続）(0.5, 0.5, 2) = 0.7358",2つの速さが同じでも割れる
+        "log_ratio_over_diff(0.8, 0.3)","対数差商（連続）(0.8, 0.3) = 1.962",ln(0.8 ÷ 0.3) ÷ (0.8 − 0.3)
+        "log_ratio_over_diff(0.5, 0.5)","対数差商（連続）(0.5, 0.5) = 2",同じ数でも割れる
+    - title: ➖ 値がない
+      rows[3]{write,shows,note}:
+        1/0,1 ÷ 0 = —,0 で割る
+        ln(0),ln(0) = —,0 の対数
+        sqrt(-1),√−1 = —,マイナスの平方根
+    - title: 👀 図から読む（📈 の 🌊 の例）
+      rows[5]{write,shows,note}:
+        peak(b),「B の濃度の最大」 = 0.5552,線の最大
+        trough(b),「B の濃度の最小」 = 0,線の最小
+        when_peak(b),「B の濃度が最大になる時」 = 1.96,最大になる時刻
+        first(a),「A の濃度の最初の値」 = 1,はじめの値
+        last(c),「C の濃度の最後の値」 = 0.9205,最後の値
+    - title: 👀 図から読む 2（📈 の 🌊 の例）
+      rows[6]{write,shows,note}:
+        "at(a, 2)",「2 のときのA の濃度」 = 0.2019,2 秒のときの値
+        "crossing(a, 0.5)",「A の濃度が 0.5 になる時」 = 0.8666,半分になる時刻
+        "crossing(a, 3)",「A の濃度が 3 になる時」 = —,届かないときは値がない
+        "gap(a, b)",「A の濃度と B の濃度 の差の最大」 = 1,2本の差の最大
+        peak(a + b + c),「a + b + cの最大」 = 1,線の式も読める
+        result(initial_a),「initial_a」 = 1,計算が返した値
+    - title: ❌ 止まる式
+      rows[6]{write,shows,note}:
+        2^3,❌,べき乗は 2**3
+        7%2,❌,余りは無い
+        7//2,❌,切り捨ては floor(7/2)
+        log(100),❌,ln か log10 と書く
+        round(2.5),❌,無い関数
+        (-3)*'km',❌,単位は数のすぐ後ろだけ
+```
+:::
+
+::::details 📈 題材の形（9）
+:::samples 題材の形
+**🔤 単位と名前**
+
+`1/h` は「/h」、`k_e` は小さい e で出ます。整数だけの条件は整数に、小数があれば小数で動きます。
+
+```text
+estimate:
+  id: first-order
+  x:
+    key: t
+    label: 時間
+    unit: h
+  params[3]{name,label,unit,value,min,max,step}:
+    C0,💊 はじめの量,mg,100,10,500,10
+    k_e,📉 へる速さ,1/h,0.2,0.05,1,0.05
+    t,⏱️ 時間,h,4,0,24,1
+  lines[1]{key,label,unit}:
+    C,残る量,mg
+  values[1]{name,label,formula,unit}:
+    C,残る量,C0*exp(-k_e*t),mg
+```
+
+---
+
+**🪜 上の値を下で使う**
+
+`values` は上から順に計算します。数だけの値は引用符で囲みます。単位が違う線は、図が2枚に分かれます。
+
+```text
+estimate:
+  id: free-fall
+  x:
+    key: h
+    label: 高さ
+    unit: m
+  params[1]{name,label,unit,value,min,max,step}:
+    h,📏 高さ,m,20,1,100,1
+  lines[2]{key,label,unit}:
+    t,落ちる時間,s
+    v,着く速さ,m/s
+  values[3]{name,label,formula,unit}:
+    g,重力加速度,"9.8",m/s²
+    t,落ちる時間,sqrt(2*h/g),s
+    v,着く速さ,g*t,m/s
+```
+
+---
+
+**📊 同じ単位の線を重ねる**
+
+単位が同じ線は1枚に重なります。`y` は、その縦軸の名前です。
+
+```text
+estimate:
+  id: phone-plan
+  x:
+    key: 通話
+    label: 話した時間
+    unit: 分
+  params[1]{name,label,unit,value,min,max,step}:
+    通話,📞 話した時間,分,60,0,200,5
+  lines[2]{key,label,unit}:
+    定額,定額プラン,円
+    従量,従量プラン,円
+  y: 料金
+  values[3]{name,label,formula,unit}:
+    定額,定額プラン,1500*'円',円
+    従量,従量プラン,800*'円' + 12*'円/分'*通話,円
+    得,安いほうの料金,"min(定額, 従量)",円
+```
+
+---
+
+**🔁 2本の線を縦横に取る**
+
+`phase` に線を2本書くと、片方を横、もう片方を縦にした図が増えます。
+
+```text
+estimate:
+  id: figure-eight
+  x:
+    key: t
+    label: 時間
+    unit: s
+  params[3]{name,label,unit,value,min,max,step}:
+    t,⏱️ 時間,s,0.1,0,1,0.01
+    a,↔️ 横の振動数,Hz,1,1,5,1
+    b,↕️ 縦の振動数,Hz,2,1,5,1
+  lines[2]{key,label,unit}:
+    横,横の位置,""
+    縦,縦の位置,""
+  y: 位置
+  phase[2]: 横,縦
+  values[2]{name,label,formula,unit}:
+    横,横の位置,cos(2*pi*a*t),""
+    縦,縦の位置,sin(2*pi*b*t),""
+```
+
+---
+
+**🌊 時間の図と 🔎 確かめ**
+
+`model` の結果は、列の名前（`a` `b` `c`）で読みます。`check` で、計算と式のずれを見せます。
+
+```text
+estimate:
+  id: a-to-b-to-c
+  model: consecutive_reaction_sim.simulate_consecutive_reaction
+  args:
+    duration_s: =t_end
+    a0: =A0
+    k1: =k_1
+    k2: =k_2
+    sample_count: 241
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[4]{name,label,unit,value,min,max,step}:
+    A0,🧪 はじめの A,mol/L,1,0.1,2,0.1
+    k_1,A が B になる速さ,1/s,0.8,0.1,2,0.1
+    k_2,B が C になる速さ,1/s,0.3,0.1,2,0.1
+    t_end,⏱️ 見る時間,s,10,2,20,1
+  lines[3]{key,label,unit}:
+    a,A の濃度,mol/L
+    b,B の濃度,mol/L
+    c,C の濃度,mol/L
+  y: 濃度
+  values[2]{name,label,formula,unit}:
+    b_max,B の最大,peak(b),mol/L
+    t_max,B が最大の時刻,when_peak(b),s
+  check:
+    label: A の式との差
+    formula: "gap(a, A0*exp(-k_1*time_s))"
+    unit: mol/L
+```
+
+---
+
+**✏️ 線と横軸に式を書く**
+
+`key` には式も書けます。秒をミリ秒に、A を mA に変えて描きます。
+
+```text
+estimate:
+  id: ringing-circuit
+  model: rlc_circuit_sim.simulate_rlc_circuit
+  args:
+    duration_s: 0.01
+    resistance_ohm: =R
+    inductance_h: 0.01
+    capacitance_f: 0.000001
+    q0_c: 0.00001
+    sample_count: 241
+  x:
+    key: time_s*1000
+    label: 時間
+    unit: ms
+  params[1]{name,label,unit,value,min,max,step}:
+    R,🔌 抵抗,Ω,20,0,100,5
+  lines[1]{key,label,unit}:
+    current_a*1000,電流,mA
+  values[1]{name,label,formula,unit}:
+    I_max,電流の最大,peak(current_a*1000),mA
+```
+
+---
+
+**🔢 計算が返した値を読む**
+
+`result(名前)` で、線でない結果を読みます。`counted` は、その名前の読み方です。
+
+```text
+estimate:
+  id: spikes
+  model: fitzhugh_nagumo_sim.simulate_fitzhugh_nagumo
+  args:
+    duration_s: 200
+    i_ext: =I
+    sample_count: 401
+  x:
+    key: time_s
+    label: 時間
+    unit: ""
+  params[1]{name,label,unit,value,min,max,step}:
+    I,⚡ 入れる電流,"",0.5,0,1,0.05
+  lines[1]{key,label,unit}:
+    v,膜の電位,""
+  values[2]{name,label,formula,unit}:
+    回数,発火の回数,result(spike_count),回
+    間隔,発火の間隔の目安,200/回数,""
+  counted:
+    spike_count: しきい値を超えた回数
+```
+
+---
+
+**🔊 音を鳴らす**
+
+`play` に書いた条件（Hz）を、🔊 でいっしょに鳴らします。
+
+```text
+estimate:
+  id: chord
+  x:
+    key: 高い音
+    label: 高い音
+    unit: Hz
+  params[2]{name,label,unit,value,min,max,step}:
+    低い音,🎵 低い音,Hz,220,110,440,1
+    高い音,🎶 高い音,Hz,330,110,880,1
+  lines[1]{key,label,unit}:
+    比,音の高さの比,倍
+  values[1]{name,label,formula,unit}:
+    比,音の高さの比,高い音/低い音,倍
+  play[2]: 低い音,高い音
+```
+
+---
+
+**📝 クイズから条件を受け取る**
+
+`asked` は、クイズの条件の名前と `params` の名前の対応です。
+
+```text
+estimate:
+  id: halving
+  x:
+    key: t
+    label: 時間
+    unit: h
+  params[2]{name,label,unit,value,min,max,step}:
+    T,⏳ 半減期,h,6,1,24,1
+    t,⏱️ 時間,h,12,0,48,1
+  lines[1]{key,label,unit}:
+    残り,残る割合,%
+  values[1]{name,label,formula,unit}:
+    残り,残る割合,100*'%'*0.5**(t/T),%
+  asked:
+    half_life_h: T
+```
+:::
+::::
+
+::::details 🎞️ 動く図 `view`（4）
+:::samples 動く図
+**🌡️ 色の目盛りの板**
+
+`kind: map` です。`at` には式も書けます（はじめの行は数）。`args` の `=` の無い文字は、そのまま渡ります。
+
+```text
+estimate:
+  id: cooling-plate
+  model: heat_plate_sim.simulate_heat_plate
+  args:
+    initial: mode
+    cells: 16
+    side_cm: =L
+    hot_c: =T0
+    sample_count: 21
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[2]{name,label,unit,value,min,max,step}:
+    L,📏 板の一辺,cm,32,16,64,8
+    T0,🔥 まん中の温度,℃,80,10,200,10
+  lines[1]{key,label,unit}:
+    peak_c,最高温度,℃
+  values[1]{name,label,formula,unit}:
+    残り,最後の最高温度,last(peak_c),℃
+  view:
+    kind: map
+    title: 板の温度
+    label: ℃
+    across: 板の位置
+    across_unit: cm
+    side: L
+    colors[3]{at,color}:
+      0,"#D6EAF8"
+      T0*0.5,"#FDE68A"
+      T0,"#B91C1C"
+```
+
+---
+
+**🌲 名前の付いた色の板**
+
+`colors` に `label` を書くと、目盛りでなく種類ごとの色になります。`side` を省くと、マスの数で測ります。
+
+```text
+estimate:
+  id: small-forest
+  model: forest_fire_sim.simulate_forest_fire
+  args:
+    steps: 40
+    cells: 32
+    density: =木/100
+    seed: 3
+  x:
+    key: step
+    label: ターン
+    unit: ""
+  params[1]{name,label,unit,value,min,max,step}:
+    木,🌲 はじめの木の割合,%,60,10,100,5
+  lines[1]{key,label,unit}:
+    trees_percent,木,%
+  values[1]{name,label,formula,unit}:
+    最少,木が最も少ない割合,trough(trees_percent),%
+  view:
+    kind: map
+    title: 森のようす
+    label: ""
+    across: マス
+    colors[3]{at,color,label}:
+      0,"#E7E5E4",空き地
+      1,"#2E7D32",木
+      2,"#E65100",火
+```
+
+---
+
+**✨ 散らばる粒**
+
+`kind: cloud` です。`reach` は、中心から図の端までの長さです。
+
+```text
+estimate:
+  id: scatter
+  model: brownian_particles_sim.simulate_brownian_particles
+  args:
+    duration_s: =t_end
+    steps: 30
+    particles: 100
+  x:
+    key: time_s
+    label: 時間
+    unit: s
+  params[1]{name,label,unit,value,min,max,step}:
+    t_end,⏱️ 見る時間,s,3,1,10,1
+  lines[1]{key,label,unit}:
+    msd_um2,広がり（2乗の平均）,µm²
+  values[1]{name,label,formula,unit}:
+    広がり,最後の広がり,sqrt(last(msd_um2)),µm
+  view:
+    kind: cloud
+    title: 粒の位置
+    across: 位置
+    across_unit: µm
+    reach: result(reach_um)*1.2
+```
+
+---
+
+**🪐 3つの軌道**
+
+`kind: paths` です。`x1` `y1` `z1` から `x3` `y3` `z3` までの列を、立体の線で描きます。
+
+```text
+estimate:
+  id: three-stars
+  model: three_body_sim.simulate_three_body
+  args:
+    duration: 5
+    speed: =v
+    sample_count: 61
+  x:
+    key: t
+    label: 時間
+    unit: ""
+  params[1]{name,label,unit,value,min,max,step}:
+    v,🚀 初速の倍率,"",0.9,0.5,1.5,0.05
+  lines[1]{key,label,unit}:
+    closest,いちばん近い2つの距離,""
+  values[1]{name,label,formula,unit}:
+    最接近,最も近づいた距離,trough(closest),""
+  view:
+    kind: paths
+    title: 軌道
+```
+:::
+::::
+
+:::details ⚙️ 条件の欄に入れる数（7）
+[🌡️ 金属板の熱拡散](#simulation) の欄に入れたときの値です。
+
+```toon
+examples:
+  tool: simulation
+  groups[2]:
+    - title: "🔥 はじめの温度（10〜1,000 ℃）"
+      rows[4]{write,shows,note}:
+        "250","250",範囲の中はそのまま
+        "9999","1,000",大きすぎる数は上の端に
+        "-5","10",小さすぎる数は下の端に
+        "105.4","105",整数の条件は整数に
+    - title: 💧 熱拡散率（0.2〜1.7 cm²/s）
+      rows[3]{write,shows,note}:
+        "0.95","0.95",小数の条件は小数のまま
+        "3","1.7",上の端に
+        "0","0.2",下の端に
+```
+:::
+
+::::details 🌊 `model` に書ける名前
+「列」は `x`・`lines` で使う名前、⚙️ は `args` に書く名前の一部です。
+
+```toon
+examples:
+  tool: simulation
+  groups[2]:
+    - title: 🌊 動き・熱
+      rows[6]{write,shows,note}:
+        "model: bouncing_ball_sim.simulate_bouncing_ball",列 time_s・height_m・velocity_mps,はねるボール ⚙️ height_m・restitution
+        "model: nonlinear_pendulum_sim.simulate_nonlinear_pendulum",列 time_s・theta_rad・omega_rad_s,大きくゆれる振り子 ⚙️ length_m・theta0_rad
+        "model: kepler_orbit_sim.simulate_kepler_orbit",列 time_s・x_m・y_m・radius_m,だ円の軌道 ⚙️ r0_m・v_perp0_mps
+        "model: lorenz_convection_sim.simulate_lorenz_convection",列 time_s・x・y・z,カオスの流れ ⚙️ sigma・rho・beta
+        "model: radiative_cooling_sim.simulate_radiative_cooling",列 time_s・temperature_k,光を出して冷める物 ⚙️ t0_k・t_env_k・area_m2
+        "model: stokes_settling_sim.simulate_stokes_settling",列 time_s・distance_m・velocity_mps,液に沈む粒 ⚙️ radius_m・viscosity_pa_s
+    - title: 🌊 生き物・反応・光
+      rows[6]{write,shows,note}:
+        "model: logistic_growth_sim.simulate_logistic_growth",列 time_s・population,頭打ちの増え方 ⚙️ n0・r・carrying_capacity
+        "model: chemostat_sim.simulate_chemostat",列 time_s・substrate・biomass,培養そうの菌とえさ ⚙️ dilution_rate・s_in
+        "model: hill_kinetics_sim.simulate_hill_kinetics",列 time_s・substrate・product,S字の反応の速さ ⚙️ v_max・k_half・hill_n
+        "model: pharmacokinetics_sim.simulate_two_compartment_pk",列 time_h・central_mg・peripheral_mg,薬の2つの部屋 ⚙️ dose_mg・k12_per_h・ke_per_h
+        "model: second_order_reaction_sim.simulate_second_order_reaction",列 time_s・a・b・c,2つがぶつかる反応 ⚙️ a0・b0・k
+        "model: double_slit_sim.simulate_double_slit_profile",列 y_m・intensity,2つのすき間の干渉 ⚙️ slit_sep_m・wavelength_nm
+```
+
+🔤 名前の順の一覧です。`args` には `sample_count`（点の数）だけ書けば動きます。
+
+```toon
+gather:
+  examples: simulation-models
+```
+::::
+
+:::details ❌ 止まる書き方（5）
+```toon
+examples:
+  tool: simulation
+  groups[1]:
+    - title: ❌ 止まる書き方
+      rows[5]{write,shows,note}:
+        "model: heat_plate_sim.draw",❌,simulate_ で始まる名前だけ
+        "kind: surface",❌,map・cloud・paths のどれか
+        "t,⏱️ 時間,h,\"4\",0,24,1",❌,条件の値は、文字でなく数
+        "C,残る量,peak(C),mg",❌,model の無い題材の values では、図から読めない
+        "C,残る量,C0*exp(-k*t),mg",❌,無い名前（k）を使っている
+```
+:::
+
+::::details 📋 ページの表（2）
+:::samples ページの表
+**📚 一覧に1行足す**
+
+`case` は題材の `id`、`category` は分野の ID です。どちらも一覧と題材でそろえます。
+
+```text
+app: simulation
+categories:
+  study: 📚 資格・学習
+library[2]{case,category,note}:
+  first-order,study,一定の割合でへる量を読む
+  free-fall,study,高さから、落ちる時間と速さを出す
+```
+
+---
+
+**🎛️ 画面デザインを1つ足す**
+
+はじめの行が、開いたときのデザインです。`regions` で ⚙️ 条件と 📊 図の順を入れ替えます。
+
+```text
+app: simulation
+layout[2]: conditions,observation
+design[2]{id,label,labels,regions,"pocket-space","pocket-card"}:
+  iconic,A · 標準,iconic,"",8px,16rem
+  wide,B · 図が先・ゆったり,words,observation conditions,16px,24rem
+```
+:::
+::::
+
+## 🎵 音楽工房
+
+曲は `song` に、キーと度数で書きます。`.toon` のファイルにして 📂 TOON で開きます。
+
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-open-toon"
+  file: song.toon
+```
+
+:::samples 🎼 旋律
+🎵 きらきら星（フランス民謡）のはじめです。1音が1行です。
+
+```toon
+song:
+  title: きらきら星
+  key: C
+  bpm: 100
+  notes[7]{degree,octave,note_value}:
+    I,4,4
+    I,4,4
+    V,4,4
+    V,4,4
+    VI,4,4
+    VI,4,4
+    V,4,2
+```
+
+---
+
+🎶 音階です。上の `I` は `octave` が1つ増えます。
+
+```toon
+song:
+  title: 長調の音階
+  key: G
+  bpm: 120
+  notes[8]{degree,octave,note_value}:
+    I,4,8
+    II,4,8
+    III,4,8
+    IV,4,8
+    V,4,8
+    VI,4,8
+    VII,4,8
+    I,5,8
+```
+
+---
+
+♭ 音階の外の音は、上の度数に `♭` を付けます。
+
+```toon
+song:
+  title: 半音ずつ
+  key: C
+  bpm: 120
+  notes[13]{degree,octave,note_value}:
+    I,4,8
+    ♭II,4,8
+    II,4,8
+    ♭III,4,8
+    III,4,8
+    IV,4,8
+    ♭V,4,8
+    V,4,8
+    ♭VI,4,8
+    VI,4,8
+    ♭VII,4,8
+    VII,4,8
+    I,5,8
+```
+
+---
+
+🌙 短調は `key` に `m` を付けます。`♭IV` は長い3度、次の `I` のすぐ下の音は `♭I` です。
+
+```toon
+song:
+  title: 短調
+  key: Am
+  bpm: 90
+  notes[7]{degree,octave,note_value}:
+    I,4,8
+    III,4,8
+    ♭IV,4,8
+    V,4,8
+    VI,4,8
+    ♭I,5,8
+    I,5,4
+```
+
+---
+
+⏱️ 長さは 1・2・4・8・16 分音符の数字です。
+
+```toon
+song:
+  title: 長さ
+  key: F
+  bpm: 120
+  notes[5]{degree,octave,note_value}:
+    I,4,1
+    I,4,2
+    I,4,4
+    I,4,8
+    I,4,16
+```
+
+---
+
+🔸 `dots` は付点の数（0〜2）、`null` は休符です。
+
+```toon
+song:
+  title: 付点と休符
+  key: D
+  bpm: 120
+  notes[5]{degree,octave,note_value,dots}:
+    V,4,4,1
+    III,4,8,0
+    null,null,4,0
+    I,4,2,2
+    null,null,8,0
+```
+
+---
+
+🎚 `octave` は −1 から 9 まで。`voice` で音色を選びます。
+
+```toon
+song:
+  title: いちばん低い音と高い音
+  key: C
+  bpm: 60
+  voice: sine
+  notes[3]{degree,octave,note_value}:
+    I,-1,4
+    I,4,4
+    V,9,4
+```
+:::
+
+::::details 🎹 和音（7）
+:::samples 🎹 和音
+🎹 `chords: yes` で度数が和音になります。大文字は長三和音、小文字は短三和音です。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[7]{degree,octave,note_value}:
+    I,4,8
+    ii,4,8
+    iii,4,8
+    IV,4,8
+    V,4,8
+    vi,4,8
+    viidim,4,8
+```
+
+---
+
+7️⃣ 7 の和音です。`7` は、もとの和音の3度のままで付きます。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[6]{degree,octave,note_value}:
+    ii7,4,8
+    V7,4,8
+    Imaj7,4,8
+    VIm7,4,8
+    viim7♭5,3,8
+    viidim7,3,8
+```
+
+---
+
+➕ `6`・`sus`・`add` で音を足したり替えたりします。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[6]{degree,octave,note_value}:
+    I6,4,8
+    IIm6,4,8
+    IIsus2,4,8
+    Vsus4,4,8
+    Iadd9,4,8
+    IVadd11,4,8
+```
+
+---
+
+🌗 `m` は短三和音、`aug` は5度を半音上げます。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[4]{degree,octave,note_value}:
+    IV,4,8
+    IVm,4,8
+    I,4,8
+    Iaug,4,8
+```
+
+---
+
+⬇️ `on` は低音です。和音がどの度数の上に乗るかを書きます。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[5]{degree,octave,note_value,on}:
+    I,4,8,null
+    I,4,8,III
+    V,4,8,VII
+    IV,4,8,I
+    V7,4,8,♭VII
+```
+
+---
+
+♭ 音階の外の和音です。`dots` で長さも変えられます。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[3]{degree,octave,note_value,dots}:
+    ♭VI,3,8,1
+    ♭VII,3,8,1
+    I,4,4,0
+```
+
+---
+
+✍️ 同じ和音の、別の書き方です。
+
+```toon
+song:
+  key: C
+  bpm: 90
+  voice: guitar
+  chords: yes
+  notes[13]{degree,octave,note_value}:
+    Imaj7,4,8
+    IM7,4,8
+    I△7,4,8
+    viim7♭5,3,8
+    viim7b5,3,8
+    viim7-5,3,8
+    viiø7,3,8
+    viidim,3,8
+    vii°,3,8
+    viidim7,3,8
+    vii°7,3,8
+    Iaug,4,8
+    I+,4,8
+```
+:::
+::::
+
+::::details 🥁 ドラムと効果音（3）
+:::samples 🥁 ドラムと効果音
+🥁 `sound` に名前を書きます。打てる音は9つで、キーを変えても同じ音です。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  notes[9]{sound,note_value}:
+    kick,8
+    snare,8
+    closed_hat,8
+    low_tom,8
+    open_hat,8
+    mid_tom,8
+    crash,8
+    high_tom,8
+    cowbell,8
+```
+
+---
+
+🎶 8ビートです。`loop: yes` のトラックは、曲の長さまで繰り返します。
+
+```toon
+song:
+  key: C
+  bpm: 100
+  tracks[3]:
+    - id: hat
+      name: 🎩 ハイハット
+      voice: drums
+      notes[8]{sound,note_value}:
+        closed_hat,8
+        closed_hat,8
+        closed_hat,8
+        closed_hat,8
+        closed_hat,8
+        closed_hat,8
+        closed_hat,8
+        open_hat,8
+    - id: beat
+      name: 🥁 キックとスネア
+      voice: drums
+      loop: yes
+      notes[2]{sound,note_value}:
+        kick,4
+        snare,4
+    - id: bell
+      name: 🔔 カウベル
+      voice: drums
+      notes[3]{sound,note_value,dots}:
+        null,2,1
+        cowbell,8,0
+        cowbell,8,0
+```
+
+---
+
+💿 効果音は C の度数で読みます。`I` の `4` が録音のままの高さで、キーでは動きません。
+
+```toon
+song:
+  key: G
+  bpm: 120
+  tracks[2]:
+    - id: melody
+      name: 🎻 旋律
+      voice: violin
+      notes[2]{degree,octave,note_value}:
+        V,4,4
+        I,5,4
+    - id: dog
+      name: 🐕 犬
+      voice: dog
+      notes[2]{degree,octave,note_value}:
+        null,null,2
+        I,4,4
+```
+:::
+::::
+
+::::details 🎚 トラックと曲順（4）
+:::samples 🎚 トラックと曲順
+🧩 パートに名前を付けて、`order` で並べます。`( … )*2` は繰り返しです。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  order: ( Aメロ サビ )*2 終わり
+  tracks[1]:
+    - id: melody
+      name: 🎤 旋律
+      voice: piano
+      parts[3]:
+        - name: Aメロ
+          notes[2]{degree,octave,note_value}:
+            I,4,4
+            II,4,4
+        - name: サビ
+          notes[2]{degree,octave,note_value}:
+            V,4,4
+            VI,4,4
+        - name: 終わり
+          notes[1]{degree,octave,note_value}:
+            I,4,1
+```
+
+---
+
+1️⃣ トラックが1本なら、`parts` をそのまま書けます。
+
+```toon
+song:
+  title: 呼びかけと答え
+  key: B♭
+  bpm: 96
+  order: 呼ぶ 呼ぶ 答える
+  parts[2]:
+    - name: 呼ぶ
+      notes[2]{degree,octave,note_value}:
+        V,4,8
+        I,5,4
+    - name: 答える
+      notes[2]{degree,octave,note_value}:
+        III,5,8
+        I,5,2
+```
+
+---
+
+🔁 輪唱です（フランス民謡 フレール・ジャックのはじめ）。2本目は休符で遅らせます。
+
+```toon
+song:
+  key: F
+  bpm: 120
+  tracks[2]:
+    - id: first
+      name: 1️⃣ 先に歌う
+      voice: flute
+      notes[8]{degree,octave,note_value}:
+        I,4,4
+        II,4,4
+        III,4,4
+        I,4,4
+        I,4,4
+        II,4,4
+        III,4,4
+        I,4,4
+    - id: second
+      name: 2️⃣ 後から歌う
+      voice: bassoon
+      octave_shift: -1
+      notes[5]{degree,octave,note_value}:
+        null,null,1
+        I,4,4
+        II,4,4
+        III,4,4
+        I,4,4
+```
+
+---
+
+🎛 トラックに書けるものです。`octave_shift` は −2〜2、`pad` は録音を置いたパッドの番号（0〜1023）です。
+
+```toon
+song:
+  key: Gm
+  bpm: 84
+  tracks[2]:
+    - id: chords
+      name: 🎸 伴奏
+      voice: guitar
+      octave_shift: 1
+      chords: yes
+      loop: yes
+      notes[2]{degree,octave,note_value}:
+        i,3,8
+        iv,3,8
+    - id: voice
+      name: 🎙 録音
+      voice: piano
+      octave_shift: 0
+      chords: no
+      loop: no
+      pad: 12
+      notes[2]{degree,octave,note_value}:
+        I,4,2
+        V,4,2
+```
+:::
+::::
+
+::::details 🎨 見た目と歌詞（2）
+:::samples 🎨 見た目と歌詞
+🎨 `appearance` は、曲全体にもトラックにも書けます。トラックに書いた分だけが全体と変わります。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  appearance:
+    color: "#2563eb"
+    font: Meiryo
+    size: 16
+  tracks[2]:
+    - id: melody
+      name: 🎤 主役
+      voice: piano
+      appearance:
+        color: "#dc2626"
+        size: 24
+        bold: true
+      notes[1]{degree,octave,note_value}:
+        I,4,4
+    - id: harmony
+      name: 🎶 ひかえめ
+      voice: harp
+      appearance:
+        italic: true
+      notes[1]{degree,octave,note_value}:
+        III,4,4
+```
+
+---
+
+📝 `lyrics` は曲と一緒に残すメモです。改行は `\n` で書きます。
+
+```toon
+song:
+  key: D
+  bpm: 72
+  lyrics: "あさの みなとに\nふねが いく"
+  tracks[1]:
+    - id: melody
+      name: 🎤 旋律
+      voice: harmonium
+      notes[3]{degree,octave,note_value}:
+        V,4,4
+        III,4,4
+        I,4,2
+```
+:::
+::::
+
+::::details 📥 以前の形の曲（5）
+:::samples 📥 以前の形
+🔤 音名で書いた曲です。長さは ♬ ♪ ♩ 🎵 🎶（足せる。省くと ♪）で、開くと度数の表に直ります。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  tracks[1]{id,name,voice,text}:
+    m,旋律,piano,C4♩ D♭4♪ E4🎵 null♬ ( G4 A4 )*2 C5♩♪
+```
+
+---
+
+🎹 和音の名前と、1行に1つのパートです。`C/E` と `I on III` は同じ和音です。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  order: A B A
+  tracks[1]{id,name,voice,chords,text}:
+    c,伴奏,guitar,yes,"A = C/E Am7\nB = I on III G7"
+```
+
+---
+
+🔀 `transpose` は半音の数です。12 で割り切れるとオクターブ移動、ほかは音に足されます。
+
+```toon
+song:
+  key: G
+  bpm: 120
+  tracks[2]{id,name,voice,transpose,text}:
+    up,1オクターブ上,piano,12,G4 B4
+    down,短3度下,piano,-3,G4 B4
+```
+
+---
+
+🔢 はじめの表です。`value` は長さ、`octave` は 0 から、`sound` はドラムの番号で数えます。
+
+```toon
+song:
+  key: C
+  bpm: 120
+  tracks[2]:
+    - id: m
+      name: 旋律
+      voice: piano
+      octave: 1
+      notes[2]{degree,octave,value}:
+        I,0,4
+        V,-1,4
+    - id: r
+      name: リズム
+      voice: drums
+      notes[2]{sound,value}:
+        1,4
+        2,4
+```
+
+---
+
+♯ で書いたものは ♭ に直ります。この曲のキーは `G♭m` になります。
+
+```toon
+song:
+  key: F♯m
+  bpm: 120
+  notes[3]{degree,octave,note_value}:
+    ♯IV,4,4
+    bII,4,4
+    I,4,4
+```
+:::
+::::
+
+::::details ⚠️ 断られる曲（6）
+:::samples ⚠️ 断られる例
+🔢 長さは 1・2・4・8・16 だけです。
+
+⚠️ `note_value must be 1, 2, 4, 8 or 16: 3`
+
+```text
+song:
+  key: C
+  bpm: 120
+  notes[1]{degree,octave,note_value}:
+    I,4,3
+```
+
+---
+
+🎼 音は度数（I〜VII）で書きます。
+
+⚠️ `degree must be I to VII (♭ before it) or null: 'ド'`
+
+```text
+song:
+  key: C
+  bpm: 120
+  notes[1]{degree,octave,note_value}:
+    ド,4,4
+```
+
+---
+
+🥁 ドラムは9つの名前だけです。
+
+⚠️ `sound must be one of kick, snare, closed_hat, low_tom, open_hat, mid_tom, crash, high_tom, cowbell, or null: 'clap'`
+
+```text
+song:
+  key: C
+  bpm: 120
+  notes[1]{sound,note_value}:
+    clap,4
+```
+
+---
+
+⏱️ `bpm` は 30〜300 です。
+
+⚠️ `bpm must be an integer from 30 to 300`
+
+```text
+song:
+  key: C
+  bpm: 20
+  notes[1]{degree,octave,note_value}:
+    I,4,4
+```
+
+---
+
+🧩 `notes` と `parts` は、どちらか1つです。
+
+⚠️ `a track has notes or parts, not both`
+
+```text
+song:
+  key: C
+  bpm: 120
+  notes[1]{degree,octave,note_value}:
+    I,4,4
+  parts[1]:
+    - name: A
+      notes[1]{degree,octave,note_value}:
+        V,4,4
+```
+
+---
+
+🎨 見た目に書けるのは5つだけです。
+
+⚠️ `appearance takes color, font, size, bold, italic (not border)`
+
+```text
+song:
+  key: C
+  bpm: 120
+  appearance:
+    border: thin
+  notes[1]{degree,octave,note_value}:
+    I,4,4
+```
+:::
+::::
+
+:::details 🎛 音色（28）
+`voice` の行に書きます。トラックの上の欄からも選べます。
+
+```toon
+examples:
+  tool: listen-compose
+  groups[4]:
+    - title: 〰️ 波形とドラム
+      rows[5]{write,shows,note}:
+        "voice: sine",〰️ 正弦波,""
+        "voice: triangle",🔺 三角波,""
+        "voice: square",🟥 矩形波,""
+        "voice: sawtooth",🪚 のこぎり波,""
+        "voice: drums",🥁 ドラム,""
+    - title: 🎹 鍵盤と弦
+      rows[8]{write,shows,note}:
+        "voice: guitar",🎸 ギター,""
+        "voice: piano",🎹 ピアノ,""
+        "voice: harmonium",🪗 ハーモニウム,""
+        "voice: organ",⛪ オルガン,""
+        "voice: harp",🎼 ハープ,""
+        "voice: violin",🎻 バイオリン,""
+        "voice: contrabass",🎻 コントラバス,""
+        "voice: xylophone",🥁 木琴,""
+    - title: 🎺 管
+      rows[6]{write,shows,note}:
+        "voice: flute",🪈 フルート,""
+        "voice: bassoon",🎶 ファゴット,""
+        "voice: trumpet",🎺 トランペット,""
+        "voice: french-horn",📯 ホルン,""
+        "voice: trombone",🎺 トロンボーン,""
+        "voice: tuba",🎺 チューバ,""
+    - title: 💿 効果音
+      rows[9]{write,shows,note}:
+        "voice: scratch",💿 スクラッチ,""
+        "voice: backspin",⏪ 逆回し,""
+        "voice: dog",🐕 犬,""
+        "voice: rooster",🐓 おんどり,""
+        "voice: crow",🐦 カラス,""
+        "voice: bell",🔔 ベル,""
+        "voice: door",🚪 ドア,""
+        "voice: swoosh",💨 風を切る音,""
+        "voice: snap",🫰 指を鳴らす音,""
+```
+:::
+
+:::details ⭕ キー（24）
+矢印の右は、その音階です。黒鍵は ♭ で書きます。
+
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-key"
+  groups[4]:
+    - title: ⭕ 長調 1
+      rows[6]{write,shows,note}:
+        C,C D E F G A B,平行短調 Am
+        G,G A B C D E G♭,平行短調 Em
+        D,D E G♭ G A B D♭,平行短調 Bm
+        A,A B D♭ D E G♭ A♭,平行短調 G♭m
+        E,E G♭ A♭ A B D♭ E♭,平行短調 D♭m
+        B,B D♭ E♭ E G♭ A♭ B♭,平行短調 A♭m
+    - title: ⭕ 長調 2
+      rows[6]{write,shows,note}:
+        G♭,G♭ A♭ B♭ B D♭ E♭ F,平行短調 E♭m
+        D♭,D♭ E♭ F G♭ A♭ B♭ C,平行短調 B♭m
+        A♭,A♭ B♭ C D♭ E♭ F G,平行短調 Fm
+        E♭,E♭ F G A♭ B♭ C D,平行短調 Cm
+        B♭,B♭ C D E♭ F G A,平行短調 Gm
+        F,F G A B♭ C D E,平行短調 Dm
+    - title: ⭕ 短調 1
+      rows[6]{write,shows,note}:
+        Am,A B C D E F G,平行長調 C
+        Em,E G♭ G A B C D,平行長調 G
+        Bm,B D♭ D E G♭ G A,平行長調 D
+        G♭m,G♭ A♭ A B D♭ D E,平行長調 A
+        D♭m,D♭ E♭ E G♭ A♭ A B,平行長調 E
+        A♭m,A♭ B♭ B D♭ E♭ E G♭,平行長調 B
+    - title: ⭕ 短調 2
+      rows[6]{write,shows,note}:
+        E♭m,E♭ F G♭ A♭ B♭ B D♭,平行長調 G♭
+        B♭m,B♭ C D♭ E♭ F G♭ A♭,平行長調 D♭
+        Fm,F G A♭ B♭ C D♭ E♭,平行長調 A♭
+        Cm,C D E♭ F G A♭ B♭,平行長調 E♭
+        Gm,G A B♭ C D E♭ F,平行長調 B♭
+        Dm,D E F G A B♭ C,平行長調 F
+```
+:::
+
+:::details ⌨️ 曲順・BPM・歌詞（13）
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-order"
+  groups[2]:
+    - title: 🧩 曲順
+      rows[4]{write,shows,note}:
+        サビ Aメロ サビ,サビ Aメロ サビ,並べた順
+        ( Aメロ サビ )*2,Aメロ サビ Aメロ サビ,まとめて2回
+        Aメロ ( サビ )*3,Aメロ サビ サビ サビ,サビだけ3回
+        ((Aメロ)*2 サビ)*2,Aメロ Aメロ サビ Aメロ Aメロ サビ,入れ子
+    - title: ⚠️ 断られる曲順
+      rows[4]{write,shows,note}:
+        ( Aメロ サビ,"❌ 「( … )*回数」の形で入力してください: ( Aメロ サビ",閉じていない
+        (サビ),"❌ 「( … )*回数」の形で入力してください: (サビ)",回数がない
+        (サビ)*65,"❌ 繰り返しは 1〜64 回です: (サビ)*65",64回まで
+        Aメロ Cメロ,"❌ 並び順の名前を確認してください: Cメロ",無いパート
+```
+
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-bpm"
+  groups[1]:
+    - title: ⏱️ BPM
+      rows[4]{write,shows,note}:
+        "30",1拍 2 s,いちばん遅い
+        "60",1拍 1 s,1秒に1拍
+        "120",1拍 0.5 s,はじめの速さ
+        "300",1拍 0.2 s,いちばん速い
+```
+
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-lyrics"
+  groups[1]:
+    - title: 📝 歌詞メモ
+      rows[1]{write,shows,note}:
+        あさの みなとに ふねが いく,"",再生では歌わない
+```
+:::
+
+::::details 📥 MusicXML（6）
+```toon
+examples:
+  tool: listen-compose
+  into: "#song-open"
+  file: song.musicxml
+```
+
+:::samples 📥 MusicXML
+🎵 いちばん短い形です。楽譜ソフトが書き出す `score-partwise` を読みます。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>旋律</part-name><score-instrument id="P1-I1"><instrument-name>piano</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>half</type></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+---
+
+⭕ キーは `fifths`（♯は正、♭は負の数）と `mode`、速さは `tempo`、♯♭ は `alter` です。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>旋律</part-name><score-instrument id="P1-I1"><instrument-name>violin</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>2</divisions><key><fifths>-3</fifths><mode>minor</mode></key></attributes>
+      <sound tempo="84"/>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+      <note><pitch><step>E</step><alter>-1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+      <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>half</type></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+---
+
+🔸 休符と付点です。タイでつないだ音は2音になり、和音は最初の1音だけ、飾りの音（`grace`）は読みません。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>旋律</part-name><score-instrument id="P1-I1"><instrument-name>piano</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><type>quarter</type><dot/></note>
+      <note><rest/><duration>2</duration><type>eighth</type></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><grace/><pitch><step>D</step><octave>4</octave></pitch><type>16th</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><tie type="start"/><type>quarter</type></note>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>16</duration><tie type="stop"/><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+---
+
+🥁 2本のトラックです。`chromatic` は移調（半音）、`unpitched` は音程のない打楽器です。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>低音</part-name><score-instrument id="P1-I1"><instrument-name>contrabass</instrument-name></score-instrument></score-part>
+    <score-part id="P2"><part-name>リズム</part-name><score-instrument id="P2-I1"><instrument-name>drums</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><transpose><chromatic>-12</chromatic></transpose></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>half</type></note>
+      <note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><type>half</type></note>
+    </measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes><divisions>1</divisions></attributes>
+      <note><unpitched><display-step>C</display-step><display-octave>2</display-octave></unpitched><duration>2</duration><type>half</type></note>
+      <note><unpitched><display-step>D</display-step><display-octave>2</display-octave></unpitched><duration>2</duration><type>half</type></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+---
+
+💾 工房が書き出すと、曲順・歌詞と打ち込んだ表も `miscellaneous-field` に残ります。あればそちらで開きます。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <identification><miscellaneous><miscellaneous-field name="order">A A</miscellaneous-field><miscellaneous-field name="lyrics">らら</miscellaneous-field></miscellaneous></identification>
+  <part-list>
+    <score-part id="P1"><identification><miscellaneous><miscellaneous-field name="text">parts[1]:
+  - name: A
+    notes[1]{degree,octave,note_value}:
+      I,4,8</miscellaneous-field><miscellaneous-field name="chords">yes</miscellaneous-field><miscellaneous-field name="loop">yes</miscellaneous-field></miscellaneous></identification><part-name>伴奏</part-name><score-instrument id="P1-I1"><instrument-name>guitar</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+---
+
+⚠️ 3連符は読めません。
+
+⚠️ `unsupported MusicXML note length in 旋律`
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1"><part-name>旋律</part-name><score-instrument id="P1-I1"><instrument-name>piano</instrument-name></score-instrument></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>3</divisions></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+:::
+::::
+
+::::details 💥 効果音の表（3）
+工房のページの原稿にある `sfx` の表です。1行が1枚のカードになります。
+
+```toon
+examples:
+  tool: listen-compose
+```
+
+:::samples 💥 効果音の表
+〰️ `tone` は音程のある音です。`f` から `f2`（Hz）へ `dur` 秒で動きます。空の欄は、その音のもとの値です。
+
+```text
+app: listen-compose
+sfx[4]{id,title,effect,f,f2,type,dur,vol,wet,pan}:
+  pi,📟 ピッ,tone,1000,,sine,0.1,0.2,0,
+  rise,⤴️ 上がる,tone,220,880,triangle,0.5,,,-1
+  fall,⤵️ 下がる,tone,880,110,sawtooth,0.6,0.1,,1
+  beep,👾 ブー,tone,150,,square,0.3,0.08,,
+```
+
+---
+
+🌬️ `noise` は雑音です。`type` は音を削るフィルタ、`q` はその鋭さです。
+
+```text
+app: listen-compose
+sfx[8]{id,title,effect,f,f2,type,q,dur,vol,wet,pan}:
+  wind,🍃 風,noise,400,1200,bandpass,0.8,1.2,0.2,0.3,0
+  far,🌊 遠い波,noise,500,,lowpass,,1.5,,,
+  hiss,🚿 シャワー,noise,3000,,highpass,,0.8,,,
+  low,🔉 低音を持ち上げる,noise,300,,lowshelf,,0.4,,,
+  high,🔊 高音を持ち上げる,noise,4000,,highshelf,,0.4,,,
+  peak,⛰️ 一部を持ち上げる,noise,1000,,peaking,4,0.4,,,
+  notch,🕳️ 一部を抜く,noise,1000,,notch,4,0.4,,,
+  all,🌀 位相だけ変える,noise,1000,,allpass,,0.4,,,
+```
+
+---
+
+🥂 `clink` は澄んだ金属の音、`glass` はガラスの割れる音です。
+
+```text
+app: listen-compose
+sfx[2]{id,title,effect,base,decay,partials,vol,wet,gain,pan}:
+  toast,🥂 乾杯,clink,3200,0.4,6,0.08,0.3,,0
+  crash,💥 割れる,glass,,,,,,0.8,0
+```
+:::
+::::
+
+## ⚛️ 分子ビューア
+
+分子のファイルを開くか、PDB ID を入れます。座標の単位は Å（100億分の1 m）です。
+
+:::cards 📂 ファイルの形式
+**💧 水** `water.xyz`
+
+1行目は原子の数、2行目は題、3行目から元素と x・y・z（Å）です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: water.xyz
+```
+
+```text
+3
+water
+O   0.000   0.000   0.000
+H   0.757   0.586   0.000
+H  -0.757   0.586   0.000
+```
+
+---
+
+**🧴 エチレン** `ethylene.sdf`
+
+4行目に原子と結合の数、その下に座標と結合です。結合の3つ目の数字 `2` が二重結合です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: ethylene.sdf
+```
+
+```text
+ethylene
+  sample
+
+  6  5  0  0  0  0  0  0  0  0999 V2000
+   -0.6695    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.6695    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2321    0.9289    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2321   -0.9289    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2321    0.9289    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2321   -0.9289    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  2  0
+  1  3  1  0
+  1  4  1  0
+  2  5  1  0
+  2  6  1  0
+M  END
+> <FORMULA>
+C2H4
+
+$$$$
+```
+
+---
+
+**🍶 エタノール** `ethanol.mol`
+
+SDF と同じ書き方で、分子が1つのファイルです。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: ethanol.mol
+```
+
+```text
+ethanol
+  sample
+
+  9  8  0  0  0  0  0  0  0  0999 V2000
+    1.8932    1.4396    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4310    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    2.9820    1.4910    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.5239    1.9591    0.8842 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.5239    1.9591   -0.8842 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.8072   -0.5168   -0.8952 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.8072   -0.5168    0.8952 H   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.2579   -0.9361    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+  1  4  1  0
+  1  5  1  0
+  1  6  1  0
+  2  7  1  0
+  2  8  1  0
+  3  9  1  0
+M  END
+```
+
+---
+
+**⏣ ベンゼン** `benzene.mol2`
+
+`@<TRIPOS>` の見出しで区切ります。結合の `ar` は芳香環です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: benzene.mol2
+```
+
+```text
+@<TRIPOS>MOLECULE
+benzene
+12 12 1 0 0
+SMALL
+NO_CHARGES
+@<TRIPOS>ATOM
+ 1 C1     1.397   0.000   0.000 C.ar 1 BEN 0.0
+ 2 C2     0.699   1.210   0.000 C.ar 1 BEN 0.0
+ 3 C3    -0.698   1.210   0.000 C.ar 1 BEN 0.0
+ 4 C4    -1.397   0.000   0.000 C.ar 1 BEN 0.0
+ 5 C5    -0.699  -1.210   0.000 C.ar 1 BEN 0.0
+ 6 C6     0.699  -1.210   0.000 C.ar 1 BEN 0.0
+ 7 H7     2.481   0.000   0.000 H    1 BEN 0.0
+ 8 H8     1.241   2.149   0.000 H    1 BEN 0.0
+ 9 H9    -1.240   2.149   0.000 H    1 BEN 0.0
+10 H10   -2.481   0.000   0.000 H    1 BEN 0.0
+11 H11   -1.241  -2.149   0.000 H    1 BEN 0.0
+12 H12    1.241  -2.149   0.000 H    1 BEN 0.0
+@<TRIPOS>BOND
+ 1  1  2 ar
+ 2  2  3 ar
+ 3  3  4 ar
+ 4  4  5 ar
+ 5  5  6 ar
+ 6  6  1 ar
+ 7  1  7 1
+ 8  2  8 1
+ 9  3  9 1
+10  4 10 1
+11  5 11 1
+12  6 12 1
+```
+
+---
+
+**🧬 グリシン（水素なし）** `glycine.pdb`
+
+桁の位置が決まっています。`ATOM` が原子、`CONECT` が登録された接続です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: glycine.pdb
+```
+
+```text
+ATOM      1  N   GLY A   1       0.000   0.000   0.000  1.00  0.00           N
+ATOM      2  CA  GLY A   1       1.460   0.000   0.000  1.00  0.00           C
+ATOM      3  C   GLY A   1       2.007   1.424   0.000  1.00  0.00           C
+ATOM      4  O   GLY A   1       1.186   2.367   0.000  1.00  0.00           O
+ATOM      5  OXT GLY A   1       3.247   1.576   0.000  1.00  0.00           O
+CONECT    1    2
+CONECT    2    1    3
+CONECT    3    2    4    5
+END
+```
+
+---
+
+**🔥 メタン** `methane.cif`
+
+`_atom_site` の列名を並べ、その順に1行1原子で書きます。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: methane.cif
+```
+
+```text
+data_methane
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+HETATM 1 C C  CH4 A 1  0.000  0.000  0.000
+HETATM 2 H H1 CH4 A 1  0.628  0.628  0.628
+HETATM 3 H H2 CH4 A 1 -0.628 -0.628  0.628
+HETATM 4 H H3 CH4 A 1 -0.628  0.628 -0.628
+HETATM 5 H H4 CH4 A 1  0.628 -0.628 -0.628
+```
+:::
+
+::::details 📏 計測で見つかる種類（8）
+📏 で測れるのは PDB と mmCIF です。どれも座標から見た候補で、結合の確定ではありません。
+
+:::cards 📏 計測で見つかる種類
+**💧 水2分子** `waters.mmcif`
+
+酸素どうしが 2.9 Å。水素が向いているので 🔗 水素結合の候補が出ます。鎖が A と B なので 🤝 鎖間にも入ります。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: waters.mmcif
+```
+
+```text
+data_waters
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+HETATM 1 O O  HOH A 1  0.000  0.000 0.000
+HETATM 2 H H1 HOH A 1  0.957  0.000 0.000
+HETATM 3 H H2 HOH A 1 -0.240  0.927 0.000
+HETATM 4 O O  HOH B 2  2.900  0.000 0.000
+HETATM 5 H H1 HOH B 2  3.236  0.757 0.480
+HETATM 6 H H2 HOH B 2  3.236 -0.757 0.480
+```
+
+---
+
+**⚡ 塩橋** `saltbridge.ent`
+
+リシンの `NZ` とアスパラギン酸の `OD1` が 2.8 Å。側鎖の先だけを書いています。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: saltbridge.ent
+```
+
+```text
+ATOM      1  CE  LYS A  15      -0.558   1.382   0.000  1.00  0.00           C
+ATOM      2  NZ  LYS A  15       0.000   0.000   0.000  1.00  0.00           N
+ATOM      3  CB  ASP B  30       2.827   2.378   0.000  1.00  0.00           C
+ATOM      4  CG  ASP B  30       3.517   1.024   0.000  1.00  0.00           C
+ATOM      5  OD1 ASP B  30       2.800   0.000   0.000  1.00  0.00           O
+ATOM      6  OD2 ASP B  30       4.766   0.980   0.000  1.00  0.00           O
+END
+```
+
+---
+
+**🟡 S–S** `disulfide.cif`
+
+システイン2つの `SG` が 2.05 Å。`_struct_conn` に書いた接続は「登録された接続の記録」に出ます。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: disulfide.cif
+```
+
+```text
+data_disulfide
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+ATOM 1 C CB CYS A 3  -0.438 1.756 0.000
+ATOM 2 S SG CYS A 3   0.000 0.000 0.000
+ATOM 3 C CB CYS A 40  2.488 0.000 1.756
+ATOM 4 S SG CYS A 40  2.050 0.000 0.000
+loop_
+_struct_conn.id
+_struct_conn.conn_type_id
+_struct_conn.ptnr1_label_asym_id
+_struct_conn.ptnr1_label_comp_id
+_struct_conn.ptnr1_label_seq_id
+_struct_conn.ptnr1_label_atom_id
+_struct_conn.ptnr2_label_asym_id
+_struct_conn.ptnr2_label_comp_id
+_struct_conn.ptnr2_label_seq_id
+_struct_conn.ptnr2_label_atom_id
+_struct_conn.pdbx_dist_value
+disulf1 disulf A CYS 3 SG A CYS 40 SG 2.05
+```
+
+---
+
+**🟡 S–S（PDB の書き方）** `disulfide.pdb`
+
+PDB では接続を `SSBOND`・`LINK`・`CONECT` の行に書きます。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: disulfide.pdb
+```
+
+```text
+SSBOND   1 CYS A    3    CYS A   40
+ATOM      1  CB  CYS A   3      -0.438   1.756   0.000  1.00  0.00           C
+ATOM      2  SG  CYS A   3       0.000   0.000   0.000  1.00  0.00           S
+ATOM      3  CB  CYS A  40       2.488   0.000   1.756  1.00  0.00           C
+ATOM      4  SG  CYS A  40       2.050   0.000   0.000  1.00  0.00           S
+CONECT    2    1    4
+CONECT    4    2    3
+END
+```
+
+---
+
+**🧲 マグネシウムとリン酸** `magnesium.pdb`
+
+RNA のリン酸の酸素と水5つが、マグネシウムを 2.07 Å で囲みます。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: magnesium.pdb
+```
+
+```text
+LINK         OP1   G A   8                MG    MG A 101     1555   1555  2.07
+ATOM      1  P     G A   8       3.120   1.050   0.000  1.00  0.00           P
+ATOM      2  OP1   G A   8       2.070   0.000   0.000  1.00  0.00           O
+ATOM      3  OP2   G A   8       2.686   2.470   0.000  1.00  0.00           O
+ATOM      4  O5'   G A   8       4.067   0.799  -1.256  1.00  0.00           O
+HETATM    5 MG    MG A 101       0.000   0.000   0.000  1.00  0.00          MG
+HETATM    6  O   HOH A 201      -2.070   0.000   0.000  1.00  0.00           O
+HETATM    7  O   HOH A 202       0.000   2.070   0.000  1.00  0.00           O
+HETATM    8  O   HOH A 203       0.000  -2.070   0.000  1.00  0.00           O
+HETATM    9  O   HOH A 204       0.000   0.000   2.070  1.00  0.00           O
+HETATM   10  O   HOH A 205       0.000   0.000  -2.070  1.00  0.00           O
+END
+```
+
+---
+
+**🧬 A–U の塩基対** `au.pdb`
+
+塩基だけを平らに並べました。`N1`–`N3` と `N6`–`O4` が WC 型接触の候補です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: au.pdb
+```
+
+```text
+ATOM      1  N9    A A   1      -1.291   4.498   0.000  1.00  0.00           N
+ATOM      2  C8    A A   1       0.024   4.897   0.000  1.00  0.00           C
+ATOM      3  N7    A A   1       0.877   3.902   0.000  1.00  0.00           N
+ATOM      4  C5    A A   1       0.071   2.771   0.000  1.00  0.00           C
+ATOM      5  C6    A A   1       0.369   1.398   0.000  1.00  0.00           C
+ATOM      6  N6    A A   1       1.611   0.909   0.000  1.00  0.00           N
+ATOM      7  N1    A A   1      -0.668   0.532   0.000  1.00  0.00           N
+ATOM      8  C2    A A   1      -1.912   1.023   0.000  1.00  0.00           C
+ATOM      9  N3    A A   1      -2.320   2.290   0.000  1.00  0.00           N
+ATOM     10  C4    A A   1      -1.267   3.124   0.000  1.00  0.00           C
+ATOM     11  N1    U B   8      -1.284  -4.500   0.000  1.00  0.00           N
+ATOM     12  C2    U B   8      -1.462  -3.131   0.000  1.00  0.00           C
+ATOM     13  O2    U B   8      -2.563  -2.608   0.000  1.00  0.00           O
+ATOM     14  N3    U B   8      -0.302  -2.397   0.000  1.00  0.00           N
+ATOM     15  C4    U B   8       0.989  -2.884   0.000  1.00  0.00           C
+ATOM     16  O4    U B   8       1.935  -2.094   0.000  1.00  0.00           O
+ATOM     17  C5    U B   8       1.089  -4.311   0.000  1.00  0.00           C
+ATOM     18  C6    U B   8      -0.024  -5.053   0.000  1.00  0.00           C
+END
+```
+
+---
+
+**🧬 G–U の塩基対** `gu.pdb`
+
+ずれて組む形です。`O6`–`N3` と `N1`–`O2` が G–U 型接触の候補です。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: gu.pdb
+```
+
+```text
+ATOM      1  N9    G A   2      -1.289   4.551   0.000  1.00  0.00           N
+ATOM      2  C8    G A   2       0.023   4.962   0.000  1.00  0.00           C
+ATOM      3  N7    G A   2       0.870   3.969   0.000  1.00  0.00           N
+ATOM      4  C5    G A   2       0.071   2.833   0.000  1.00  0.00           C
+ATOM      5  C6    G A   2       0.424   1.460   0.000  1.00  0.00           C
+ATOM      6  O6    G A   2       1.554   0.955   0.000  1.00  0.00           O
+ATOM      7  N1    G A   2      -0.700   0.641   0.000  1.00  0.00           N
+ATOM      8  C2    G A   2      -1.999   1.087   0.000  1.00  0.00           C
+ATOM      9  N2    G A   2      -2.949   0.139   0.000  1.00  0.00           N
+ATOM     10  N3    G A   2      -2.342   2.364   0.000  1.00  0.00           N
+ATOM     11  C4    G A   2      -1.265   3.177   0.000  1.00  0.00           C
+ATOM     12  N1    U B   7       1.103  -3.954   0.000  1.00  0.00           N
+ATOM     13  C2    U B   7       0.865  -2.594   0.000  1.00  0.00           C
+ATOM     14  O2    U B   7      -0.258  -2.120   0.000  1.00  0.00           O
+ATOM     15  N3    U B   7       1.992  -1.811   0.000  1.00  0.00           N
+ATOM     16  C4    U B   7       3.303  -2.241   0.000  1.00  0.00           C
+ATOM     17  O4    U B   7       4.214  -1.410   0.000  1.00  0.00           O
+ATOM     18  C5    U B   7       3.465  -3.662   0.000  1.00  0.00           C
+ATOM     19  C6    U B   7       2.386  -4.452   0.000  1.00  0.00           C
+END
+```
+
+---
+
+**🎞️ 二酸化炭素のモデルが2つ** `models.pdb`
+
+`MODEL` で分けると、画面には1つ目が出て、📏 は両方を数えます。
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: models.pdb
+```
+
+```text
+MODEL        1
+HETATM    1  O1  CO2 A   1      -1.162   0.000   0.000  1.00  0.00           O
+HETATM    2  C   CO2 A   1       0.000   0.000   0.000  1.00  0.00           C
+HETATM    3  O2  CO2 A   1       1.162   0.000   0.000  1.00  0.00           O
+ENDMDL
+MODEL        2
+HETATM    1  O1  CO2 A   1       0.000  -1.162   0.000  1.00  0.00           O
+HETATM    2  C   CO2 A   1       0.000   0.000   0.000  1.00  0.00           C
+HETATM    3  O2  CO2 A   1       0.000   1.162   0.000  1.00  0.00           O
+ENDMDL
+END
+```
+:::
+::::
+
+:::details 🔎 PDB ID と表示（12）
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-id"
+  run: "#molecule-fetch"
+  groups[2]:
+    - title: 🔎 PDB ID
+      rows[4]{write,shows,note}:
+        1bna,"",DNA の二重らせん。小文字でもよい
+        1EHZ,"",酵母のフェニルアラニン tRNA
+        4INS,"",インスリンと亜鉛
+        1EMA,"",緑色蛍光タンパク質
+    - title: ⚠️ 断られる ID
+      rows[2]{write,shows,note}:
+        1CR,⚠️ PDB ID は 4 文字（例 1CRN）,3文字
+        ABCD,⚠️ PDB ID は 4 文字（例 1CRN）,数字で始まらない
+```
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-style"
+  groups[1]:
+    - title: 👁️ 表示
+      rows[4]{write,shows,note}:
+        ballstick,🍡 球棒,原子と結合
+        stick,🦯 棒,結合だけを太く
+        sphere,⚪ 球,原子の大きさ
+        line,〰️ 線,大きな分子に
+```
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-color"
+  groups[1]:
+    - title: 🎨 色
+      rows[2]{write,shows,note}:
+        element,⚛️ 元素,炭素は灰、酸素は赤
+        chain,🧬 鎖,鎖ごとに1色
+```
+:::
+
+::::details ⚠️ 開けないファイル（2）
+:::cards ⚠️ 開けないファイル
+**🔤 SMILES** `water.smi`
+
+⚠️ `未対応の形式: water.smi`
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: water.smi
+```
+
+```text
+O
+```
+
+---
+
+**🫙 原子の行がない** `empty.pdb`
+
+⚠️ `原子がありません`
+
+```toon
+examples:
+  tool: molecule
+  into: "#molecule-file"
+  file: empty.pdb
+```
+
+```text
+TITLE     EMPTY
+END
+```
+:::
+::::
+
+::::details 🗂️ 表に行を足す（2）
+工房のページの原稿にある表です。
+
+```toon
+examples:
+  tool: molecule
+```
+
+:::cards 🗂️ 表に行を足す
+上の選ぶ欄に並ぶ PDB ID です。`note` は選ぶ時の説明になります。
+
+```text
+app: molecule
+library[2]{case,note}:
+  1CRN,46残基の小さなタンパク質で、まず形を見る
+  1BNA,DNA の二重らせんを横と上から見る
+```
+
+---
+
+計測の種類の、名前と候補線の色です。色が空の種類は線を引きません。
+
+```text
+app: molecule
+kinds[3]{id,label,color}:
+  geometry-contact,📏 すべて,
+  hydrogen-bond-candidate,🔗 水素結合,#2da44e
+  disulfide-candidate,🟡 S–S,#bf8700
+```
+:::
+::::
+
+## 🔺 アルゴリズム可視化工房
+
+並べ方の番号（0〜8）と、再生の速さを入れます。🕸️ グラフ探索の図は、原稿の `graph_replay:` に書いた点と矢印から作ります。
+
+```toon
+examples:
+  tool: pyramid-sort-wave
+  into: "[data-psw-algo]"
+  groups[2]:
+    - title: 🔀 並べ方 1
+      rows[5]{write,shows,note}:
+        "0",Pancake Sort,先頭からまとめてひっくり返す
+        "1",Tim Sort,短い列を作り、つなげていく
+        "2",Odd-Even Sort,隣どうしを、交互に比べる
+        "3",Merge Sort,半分に分け、並べながら合わせる
+        "4",Patience Sort,トランプのように山に積む
+    - title: 🔀 並べ方 2
+      rows[4]{write,shows,note}:
+        "5",Comb Sort,遠い2つから比べ、間をつめる
+        "6",PDQ Sort,並び方を見て、方法を切り替える
+        "7",Selection Sort,残りの最小を選んで前へ
+        "8",Bogo Sort,"並ぶまでまぜ直す（1,000回で打ち切り）"
+```
+
+```toon
+examples:
+  tool: pyramid-sort-wave
+  into: "[data-psw-speed]"
+  run: "[data-psw-play]"
+  groups[1]:
+    - title: ⏩ 速さ（1〜64）
+      rows[3]{write,shows,note}:
+        "1",1/8 倍,いちばん遅い
+        "8",等倍,はじめの速さ
+        "64",8 倍,いちばん速い
+```
+
+::::details 🕸️ グラフ `graph_replay`（8）
+1つの表から、Dijkstra・A*・BFS・DFS・Kruskal の図ができます。カッコの中は、いちばん安い道です。
+
+```toon
+examples:
+  tool: pyramid-sort-wave
+```
+
+:::samples グラフ
+**🔰 いちばん小さい形**
+
+矢印は 出る点・道の名前・着く点・コスト の順です。（S → G・コスト 3）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    G: 0
+  nodes[2]: S,G
+  edges[1]{source,relation,target,weight}:
+    S,道,G,3
+```
+
+---
+
+**🛣️ 同じ2点に道が2本**
+
+道の名前を変えて書きます。コストの小さいほうを使います。（S → G・コスト 2）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    G: 0
+  nodes[2]: S,G
+  edges[2]{source,relation,target,weight}:
+    S,高速,G,5
+    S,近道,G,2
+```
+
+---
+
+**🔀 遠回りのほうが安い**
+
+直通より、A を通る道のほうが安くなります。（S → A → G・コスト 5）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    A: 0
+    G: 0
+  nodes[3]: S,A,G
+  edges[3]{source,relation,target,weight}:
+    S,直通,G,9
+    S,歩く,A,2
+    A,歩く,G,3
+```
+
+---
+
+**🧭 見積りで寄り道をへらす**
+
+`heuristic` は、終点までの見積りです。A* は、遠い B を調べる前に着きます。（S → A → G・コスト 4）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 4
+    A: 2
+    B: 6
+    G: 0
+  nodes[4]: S,A,B,G
+  edges[4]{source,relation,target,weight}:
+    S,東,A,2
+    S,西,B,2
+    A,東,G,2
+    B,東,G,6
+```
+
+---
+
+**🚫 届かない終点**
+
+矢印は一方通行です。G から出る矢印だけでは、G に着けません。（着けない）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    A: 0
+    G: 0
+  nodes[3]: S,A,G
+  edges[2]{source,relation,target,weight}:
+    S,道,A,1
+    G,道,A,1
+```
+
+---
+
+**↔️ 往復と、つながらない点**
+
+行きと帰りは2行で書きます。Z のように矢印の無い点も置けます。（S → G・コスト 2）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    G: 0
+    Z: 0
+  nodes[3]: S,G,Z
+  edges[2]{source,relation,target,weight}:
+    S,行き,G,2
+    G,帰り,S,3
+```
+
+---
+
+**🔺 輪になる矢印**
+
+Kruskal は、輪になる最後の1本を見送ります。（S → A → G・コスト 3）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: S
+  goal: G
+  heuristic:
+    S: 0
+    A: 0
+    G: 0
+  nodes[3]: S,A,G
+  edges[3]{source,relation,target,weight}:
+    S,道,A,1
+    A,道,G,2
+    S,道,G,4
+```
+
+---
+
+**🚉 日本語の名前と小数**
+
+点の名前は日本語でも、コストは小数でも書けます。（家 → 駅 → 会社・コスト 2.7）
+
+```text
+app: pyramid-sort-wave
+graph_replay:
+  start: 家
+  goal: 会社
+  heuristic:
+    家: 2.5
+    駅: 1.5
+    会社: 0
+  nodes[3]: 家,駅,会社
+  edges[3]{source,relation,target,weight}:
+    家,歩く,駅,1.2
+    駅,電車,会社,1.5
+    家,車,会社,4
+```
+:::
+::::
+
+:::details ❌ 止まる書き方（6）
+```toon
+examples:
+  tool: pyramid-sort-wave
+  groups[1]:
+    - title: ❌ 止まる書き方（🔰 の形から）
+      rows[6]{write,shows,note}:
+        "S,道,G,-3",❌,コストは 0 以上
+        "S,道,X,3",❌,nodes に無い点
+        "S,道,G,\"3\"",❌,コストは文字でなく数
+        "S: 9",❌,見積りが本当のコストより大きい
+        "G: 1",❌,終点の見積りは 0
+        "nodes[3]: S,G,Z",❌,Z の見積りが無い
+```
+:::
+
+::::details 🎛️ ページの表（1）
+:::samples ページの表
+**🎛️ 画面デザインを1つ足す**
+
+はじめの行が、開いたときのデザインです。`labels` は、ボタンを絵文字（iconic）か文字（words）にします。
+
+```text
+app: pyramid-sort-wave
+layout[3]: head,controls,stage
+design[2]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,8px,8px,12px
+  wide,B · 広め,words,16px,16px,16px
+```
+:::
+::::
+
+## ✏️ バーチャル・マジックスケッチ
+
+線は ↔️ ↕️ のダイヤルで描きます。書けるのは、画面デザインとボタンの言葉だけです。
+
+```toon
+examples:
+  tool: etch-sketch
+  into: "#etch-sketch-design-choice"
+  groups[1]:
+    - title: ⚙️ 画面デザインを選ぶ
+      rows[2]{write,shows,note}:
+        standard,A · 標準,アイコンのボタン
+        compact,B · 文字操作・コンパクト,文字のボタンで間隔がせまい
+```
+
+```toon
+examples:
+  tool: etch-sketch
+```
+
+::::details 📝 デザインと言葉を書きかえる（4）
+変える行だけを書いています。残りはもとの原稿のままです。
+
+:::samples マジックスケッチの原稿
+**➕ デザインを1つ足す** 長さは間隔・ボタンの余白・ダイヤルの字の順です。
+
+```text
+app: etch-sketch
+layout[3]: head,stage,controls
+design[3]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,0.75rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+  large,C · 大きめ,words,16px,12px,1.2em
+```
+---
+**🔤 言葉を子ども向けに** `sensor_hint` は 📳 にさわると出る説明です。
+
+```text
+app: etch-sketch
+words:
+  shake: 🫨 ふってけす
+  sensor: 📳 ほんとうにふる
+  sensor_hint: 📳 スマホをふると、えがきえるよ
+  dial_x: ⬅️➡️
+  dial_y: ⬆️⬇️
+  horizontal: よこのダイヤル
+  vertical: たてのダイヤル
+  noscript: この道具には JavaScript がいります。
+```
+---
+**❌ 断られる：無い名前の言葉** 決まった名前のほかは書けません。
+
+```text
+app: etch-sketch
+words:
+  eraser: 🧽 消しゴム
+```
+---
+**❌ 断られる：並べかえ** `regions` で画面とダイヤルの順は変えられません。
+
+```text
+app: etch-sketch
+layout[3]: head,stage,controls
+design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",12px,8px,12px
+  top,B · ダイヤルを上に,words,head controls stage,12px,8px,12px
+```
+:::
+::::
+
+## 🧱 テトリス風盤面
+
+見るだけの道具です。速さと画面デザインを選べます。
+
+```toon
+examples:
+  tool: tetris-board
+  into: "#tetris-board-demo [data-tb-speed]"
+  groups[1]:
+    - title: ⏩ 速さ（1秒に60回描く画面での1周）
+      rows[4]{write,shows,note}:
+        1,16 秒,🐢 いちばん遅い
+        4,4 秒,はじめの速さ
+        8,2 秒,2倍
+        16,1 秒,🐇 いちばん速い
+```
+
+```toon
+examples:
+  tool: tetris-board
+  into: "#tetris-board-design-choice"
+  groups[1]:
+    - title: ⚙️ 画面デザインを選ぶ
+      rows[2]{write,shows,note}:
+        standard,A · 標準,アイコンのボタンが盤の下
+        compact,B · 文字操作・操作優先,文字のボタンが盤の上
+```
+
+```toon
+examples:
+  tool: tetris-board
+```
+
+::::details 📝 デザインと言葉を書きかえる（4）
+変える行だけを書いています。残りはもとの原稿のままです。
+
+:::samples 盤面の原稿
+**➕ デザインを1つ足す** `regions` は並び順です。動かせるのは操作（controls）だけです。
+
+```text
+app: tetris-board
+layout[3]: head,stage,controls
+design[3]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",8px,8px,16px
+  compact,B · 文字操作・操作優先,words,head controls stage,4px,6px,18px
+  top,C · 操作をいちばん上に,words,controls head stage,2vw,3%,1.1rem
+```
+---
+**🔤 言葉を子ども向けに**
+
+```text
+app: tetris-board
+words:
+  play: ⏯️ うごかす・とめる
+  restart: ↩️ さいしょから
+  speed: ⏩ はやさ
+  controls: 🎛️ ボタン
+  noscript: この道具には JavaScript がいります。
+```
+---
+**❌ 断られる：盤を見出しの前に** 見出し（head）と盤（stage）の順は決まっています。
+
+```text
+app: tetris-board
+layout[3]: head,stage,controls
+design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",8px,8px,16px
+  board,B · 盤を先に,words,stage head controls,8px,8px,16px
+```
+---
+**❌ 断られる：単位のない長さ** `8` ではなく `8px` と書きます。
+
+```text
+app: tetris-board
+layout[3]: head,stage,controls
+design[1]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",8,8px,16px
+```
+:::
+::::
+
+## 🧩 バーチャルパズル
+
+お手本1つとカード3枚で1問です。正解が1枚だけになるように、形・配色・効果を選びます。
+
+```toon
+examples:
+  tool: pixel-toy
+  groups[5]:
+    - title: 🔺 形（shapes に足す行）
+      rows[5]{write,shows,note}:
+        "triangle,三角",56 マス,🔺
+        "circle,丸",156 マス,⚫
+        "diamond,ひし形",112 マス,🔶
+        "cloud,雲",70 マス,☁️
+        "rock,石",108 マス,🪨
+    - title: 🎨 配色 1（palettes に足す行）
+      rows[5]{write,shows,note}:
+        "C01,草色","#5BBD3E・影 #418A2D",🌿
+        "C02,水色","#63B3FF・影 #3F75CC",💧
+        "C03,溶岩色","#FF6A00・影 #CC3D00",🌋
+        "C04,紫","#A84DFF・影 #7520B8",🍇
+        "C05,雪色","#FFFFFF・影 #CFD8E6",❄️
+    - title: 🎨 配色 2（palettes に足す行）
+      rows[5]{write,shows,note}:
+        "C06,砂色","#E0C072・影 #B08D45",🏖️
+        "C07,石色","#9EA4AB・影 #6D737B",🗿
+        "C08,木の色","#A8693A・影 #744423",🪵
+        "C09,金色","#FFD23F・影 #C99A17",⭐
+        "C10,桜色","#FF86C0・影 #C9568F",🌸
+    - title: ✨ 効果（effects に足す行）
+      rows[4]{write,shows,note}:
+        "normal,単色",1色,地の色だけ
+        "shadow,影",2色,暗い色が入る
+        "highlight,光",2色,明るい色が入る
+        "outline,ふちどり",2色,まわりを濃い色で囲む
+    - title: 🔎 見比べるところ（puzzles の criterion）
+      rows[4]{write,shows,note}:
+        shape,形,塗られたマスの位置が同じなら正解
+        palette,配色,使う色が同じなら正解
+        pattern,模様,形と効果が同じなら正解
+        picture,絵,形・配色・効果の全部が同じなら正解
+```
+
+:::samples 問題を1つ作る
+**🔺 同じ形はどれ？** 正解は B です。色と効果が違っても、形は同じです。
+
+```text
+app: pixel-toy
+shapes[3]{id,label}:
+  circle,丸
+  rock,石
+  cloud,雲
+palettes[3]{id,label}:
+  C03,溶岩色
+  C05,雪色
+  C08,木の色
+effects[2]{id,label}:
+  normal,単色
+  highlight,光
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  same-shape,shape,お手本と同じ形はどれ？,rock,C08,normal
+choices[3]{puzzle,mask,palette,effect}:
+  same-shape,circle,C08,normal
+  same-shape,rock,C03,highlight
+  same-shape,cloud,C05,normal
+```
+---
+**🎨 同じ色はどれ？** 正解は A です。形と効果が違っても、配色は同じです。
+
+```text
+app: pixel-toy
+shapes[2]{id,label}:
+  triangle,三角
+  diamond,ひし形
+palettes[3]{id,label}:
+  C04,紫
+  C06,砂色
+  C07,石色
+effects[2]{id,label}:
+  normal,単色
+  shadow,影
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  same-color,palette,お手本と同じ色はどれ？,triangle,C04,normal
+choices[3]{puzzle,mask,palette,effect}:
+  same-color,diamond,C04,shadow
+  same-color,triangle,C06,normal
+  same-color,triangle,C07,normal
+```
+---
+**✨ 同じ模様はどれ？** 正解は C です。形と効果が同じで、色だけが違います。
+
+```text
+app: pixel-toy
+shapes[1]{id,label}:
+  circle,丸
+palettes[2]{id,label}:
+  C01,草色
+  C02,水色
+effects[3]{id,label}:
+  highlight,光
+  outline,ふちどり
+  shadow,影
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  same-pattern,pattern,お手本と同じ模様はどれ？,circle,C01,outline
+choices[3]{puzzle,mask,palette,effect}:
+  same-pattern,circle,C01,shadow
+  same-pattern,circle,C01,highlight
+  same-pattern,circle,C02,outline
+```
+---
+**🖼️ まったく同じ絵はどれ？** 正解は B です。3つとも同じカードは1枚だけです。
+
+```text
+app: pixel-toy
+shapes[2]{id,label}:
+  cloud,雲
+  rock,石
+palettes[2]{id,label}:
+  C09,金色
+  C10,桜色
+effects[2]{id,label}:
+  shadow,影
+  outline,ふちどり
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  same-picture,picture,まったく同じ絵はどれ？,cloud,C09,shadow
+choices[3]{puzzle,mask,palette,effect}:
+  same-picture,cloud,C10,shadow
+  same-picture,cloud,C09,shadow
+  same-picture,rock,C09,outline
+```
+:::
+
+::::details ❌ 断られる問題（4）
+:::samples 断られる問題
+**❌ 正解が2枚** A と B が、どちらもお手本と同じ形です。
+
+```text
+app: pixel-toy
+shapes[2]{id,label}:
+  circle,丸
+  cloud,雲
+palettes[2]{id,label}:
+  C01,草色
+  C02,水色
+effects[1]{id,label}:
+  normal,単色
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  two-answers,shape,同じ形はどれ？,circle,C01,normal
+choices[3]{puzzle,mask,palette,effect}:
+  two-answers,circle,C01,normal
+  two-answers,circle,C02,normal
+  two-answers,cloud,C01,normal
+```
+---
+**❌ カードが2枚** カードは、ちょうど3枚です。
+
+```text
+app: pixel-toy
+shapes[2]{id,label}:
+  circle,丸
+  cloud,雲
+palettes[1]{id,label}:
+  C01,草色
+effects[1]{id,label}:
+  normal,単色
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  two-cards,shape,同じ形はどれ？,circle,C01,normal
+choices[2]{puzzle,mask,palette,effect}:
+  two-cards,circle,C01,normal
+  two-cards,cloud,C01,normal
+```
+---
+**❌ 無い形** `star` は、上の「🔺 形」にありません。
+
+```text
+app: pixel-toy
+shapes[3]{id,label}:
+  star,星
+  circle,丸
+  cloud,雲
+palettes[1]{id,label}:
+  C01,草色
+effects[1]{id,label}:
+  normal,単色
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  no-shape,shape,同じ形はどれ？,star,C01,normal
+choices[3]{puzzle,mask,palette,effect}:
+  no-shape,star,C01,normal
+  no-shape,circle,C01,normal
+  no-shape,cloud,C01,normal
+```
+---
+**❌ どの問題のカードか分からない** `choices` の `puzzle` は、`puzzles` の `id` と同じにします。
+
+```text
+app: pixel-toy
+shapes[3]{id,label}:
+  circle,丸
+  cloud,雲
+  rock,石
+palettes[1]{id,label}:
+  C01,草色
+effects[1]{id,label}:
+  normal,単色
+puzzles[1]{id,criterion,question,mask,palette,effect}:
+  shape,shape,同じ形はどれ？,circle,C01,normal
+choices[4]{puzzle,mask,palette,effect}:
+  shape,circle,C01,normal
+  shape,cloud,C01,normal
+  shape,rock,C01,normal
+  color,rock,C01,normal
+```
+:::
+::::
+
+::::details 🔤 言葉を書きかえる（2）
+変える行だけを書いています。同じ始まりの名前は、まとめて書けます（`hint:` の下の `shape:` は `hint_shape`）。
+
+:::samples パズルの言葉
+**🆕 新しい問題のところ**
+
+```text
+app: pixel-toy
+words:
+  random:
+    title: きょうのかたち
+    new: 🆕 つぎのもんだい
+    ready: おなじかたちをえらんでね。
+    loading: かたちをつくっています。
+    error: つくれませんでした。もういちどひらいてね。
+    noscript: このもんだいには JavaScript がいります。
+    question: おなじかたちはどれ？
+    hint: マスのつながりかたを見てね。
+    explain: ぬられたマスの場所がおなじです。
+    correct: "せいかい:"
+    row: だんめ
+    card:
+      a: カード A
+      b: カード B
+      c: カード C
+```
+---
+**🧩 4つの問題のところ**
+
+```text
+app: pixel-toy
+words:
+  fixed: 🧩 4つのもんだい（よこに送ってね）
+  target: おてほん
+  answer: どれかな？
+  explain:
+    shape: 色がちがっても、かたちがおなじです。
+    palette: かたちがちがっても、色がおなじです。
+    pattern: 色がちがっても、もようがおなじです。
+    picture: ぜんぶおなじです。
+  hint:
+    shape: そとがわを見てね。
+    palette: 色を見てね。
+    pattern: ふちとかげを見てね。
+    picture: ぜんぶくらべてね。
+```
+:::
+::::
+
+## 🧍 棒人間工房
+
+体験する人物・段取り・場面を選びます。▶ で選んだ結果に変わります。
+
+```toon
+examples:
+  tool: stick-studio
+  into: "#stick-studio-role"
+  groups[1]:
+    - title: 🧍 体験する人物
+      rows[3]{write,shows,note}:
+        performer,"演者: (1.5, 4.5) m / -45.0°",🎭 舞台の左奥
+        audience,"観客: (5.5, 1.5) m / 135.0°",👀 はじめに選ばれている
+        staff,"進行係: (1.0, 1.0) m / 60.0°",📋 舞台の左手前
+```
+
+::::details 🎬 段取り（6）
+観客のときの、音の強さレベル（模式値）です。
+
+```toon
+examples:
+  tool: stick-studio
+  into: "#stick-studio-step"
+  groups[1]:
+    - title: 🎬 段取り
+      rows[6]{write,shows,note}:
+        0,進行係 / 4.53 m / 56.9 dB,開始前の合図を出す
+        1,視覚の合図（音源なし）,演者にスポットライトを当てる
+        2,視覚の合図（音源なし）,演者が手を上げる
+        3,演者 / 5.00 m / 56.0 dB,客席へ挨拶する
+        4,自分の声（未算出）,挨拶へ応答する
+        5,進行係 / 4.53 m / 56.9 dB,終了の合図を出す
+```
+::::
+
+::::details 🖼️ 姿勢と五感の場面（5）
+```toon
+examples:
+  tool: stick-studio
+  into: "#stick-scene [data-choice]"
+  groups[1]:
+    - title: 🖼️ 場面
+      rows[5]{write,shows,note}:
+        0,舞台：互いに向く,🎭
+        1,舞台：演者は正面の別方向,🎭
+        2,メイク：座る人と対面する人,💄
+        3,散髪・整髪：座る人と後ろの人,💈
+        4,五感：感覚器の位置と種類,👂
+```
+::::
+
+::::details 🔢 Seed と復活の呪文（7）
+```toon
+examples:
+  tool: stick-studio
+  into: "#stick-scene [data-seed]"
+  groups[1]:
+    - title: 🔢 Seed（5で割った余りの場面が出る）
+      rows[6]{write,shows,note}:
+        7,メイク：座る人と対面する人,余り 2
+        2026,舞台：演者は正面の別方向,余り 1
+        4294967295,舞台：互いに向く,いちばん大きい数
+        4294967296,もとの数に戻る,❌ 大きすぎる
+        -1,もとの数に戻る,❌ 0 より小さい
+        1.5,もとの数に戻る,❌ 整数ではない
+```
+
+呪文は、工房の「保存」を押すと出ます。それを写しておき、同じ欄に入れて「復元」を押します。
+
+```toon
+examples:
+  tool: stick-studio
+  into: "#stick-scene [data-spell]"
+  run: "#stick-scene [data-import]"
+  groups[1]:
+    - title: 🪄 復活の呪文
+      rows[1]{write,shows,note}:
+        ひらけごま,復活の呪文が違います,❌ 自分で考えた言葉では戻せない
+```
+::::
+
+```toon
+examples:
+  tool: stick-studio
+```
+
+::::details 🎭 場面のデータの書き方（3）
+「📄 場面のデータ」と同じ形です。工房に入れる欄はないので、書き方の見本です。
+
+:::samples 場面のデータ
+**🎤 声・動作・照明** 人物は2〜8人、段取りは1〜32個です。声だけに `speaker` と `power_w` を書き、ほかは `null` にします。
+
+```text
+experience:
+  schema: stick-experience/1
+  title: 朗読の練習
+  stage:
+    width_m: 6
+    height_m: 4
+  senses:
+    fov_deg: 120
+    range_m: 8
+    near_sound_m: 0.5
+  actors[2]{id,role,x_m,y_m,heading_deg}:
+    reader,読む人,1,2,0
+    listener,聞く人,4,2,180
+  steps[3]{speaker,focus,kind,cue,reply,power_w}:
+    null,reader,spotlight,読む人を照らす,聞く人は前を向く,null
+    reader,reader,voice,題名を読む,聞く人は声のほうを向く,0.0001
+    null,listener,action,聞く人が手をたたく,読む人はおじぎをする,null
+  selected: listener
+  step: 1
+```
+---
+**❌ 断られる：照明に声の主** 照明と動作には、`speaker` と `power_w` を書けません。
+
+```text
+experience:
+  schema: stick-experience/1
+  title: 照明の練習
+  stage:
+    width_m: 6
+    height_m: 4
+  senses:
+    fov_deg: 120
+    range_m: 8
+    near_sound_m: 0.5
+  actors[2]{id,role,x_m,y_m,heading_deg}:
+    reader,読む人,1,2,0
+    listener,聞く人,4,2,180
+  steps[1]{speaker,focus,kind,cue,reply,power_w}:
+    reader,reader,spotlight,読む人を照らす,聞く人は前を向く,0.0001
+  selected: listener
+  step: 0
+```
+---
+**❌ 断られる：舞台の外の人** 立つ位置は、舞台の幅と奥行きの中にします。
+
+```text
+experience:
+  schema: stick-experience/1
+  title: 位置の練習
+  stage:
+    width_m: 6
+    height_m: 4
+  senses:
+    fov_deg: 120
+    range_m: 8
+    near_sound_m: 0.5
+  actors[2]{id,role,x_m,y_m,heading_deg}:
+    reader,読む人,1,2,0
+    listener,聞く人,9,2,180
+  steps[1]{speaker,focus,kind,cue,reply,power_w}:
+    null,reader,action,読む人が手を上げる,聞く人は前を向く,null
+  selected: listener
+  step: 0
+```
+:::
+::::
+
+::::details 🔤 言葉を書きかえる（2）
+変える行だけを書いています。`_操作:` のように `_` で始まる行は、並びを分ける見出しです。
+
+:::samples 棒人間工房の言葉
+**🎛️ 選ぶところとボタン**
+
+```text
+app: stick-studio
+words:
+  _選ぶ:
+    role: だれになる？
+    step: なにがおきる？
+  _操作:
+    movement: うごく・むきをかえる
+    left: ひだりへ
+    right: みぎへ
+    forward: おくへ
+    back: てまえへ
+    turn:
+      left: ひだりをむく
+      right: みぎをむく
+    focus: あいずのほうを見る
+    reset: さいしょから
+  _図:
+    plan: うえから見たちず
+    poses: 🖼️ しせいと五感
+    original: 📄 もとのデータ
+```
+---
+**📏 結果の言葉**
+
+```text
+app: stick-studio
+words:
+  _見える:
+    view: 見えるところ
+    position: いまいるところ
+    actor: あいて
+    distance: きょり
+    relative: 目の向きからの角度
+    inside: 見える
+    outside: 見えない
+    unknown: わからない
+  _聞こえる:
+    sound: 音のつよさ（練習用の値）
+    source: 声を出した人
+    no_source: 音のないあいず
+    self: じぶんの声
+    too_near: ちかすぎてはかれない
+  _進み:
+    booting: じゅんび中
+    ready: できました
+    failed: うごきませんでした。べつのものをえらんでね。
+    noscript: この道具には JavaScript がいります。
+```
+:::
+::::
+
+## 🌀 回転工房
+
+物体と抵抗を選んで ⏯️ を押します。🔤 の文字は、そのまま回ります。
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-demo [data-rotor-shape]"
+  groups[1]:
+    - title: 🔸 回転する物体
+      rows[4]{write,shows,note}:
+        ball,慣性モーメント 0.000025 kg m²,⚫ 球（鉄球）
+        spinner,慣性モーメント 0.000054 kg m²,🌀 ハンドスピナー
+        custom,慣性モーメント 0.00005 kg m²,🎨 任意の外観
+        golden,慣性モーメント 0.00005 kg m²,🟨 黄金比の長方形
+```
+
+::::details 🧪 抵抗の条件（4）
+3秒後の角速度です。はじめは 12 rad/s で、どの物体でも同じ値になります。
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-demo [data-rotor-drag]"
+  groups[1]:
+    - title: 🧪 抵抗の条件
+      rows[4]{write,shows,note}:
+        ideal,12 rad/s,理想・抵抗ゼロ
+        near,11.96405 rad/s,ゼロに近い抵抗
+        damped,3.614331 rad/s,抵抗あり
+        fast,0.02974503 rad/s,強い抵抗
+```
+::::
+
+::::details 🎨 文字・時刻・画面デザイン（12）
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-demo [data-rotor-custom]"
+  groups[1]:
+    - title: 🔤 回す文字・絵文字（32字まで）
+      rows[5]{write,shows,note}:
+        ★,★,はじめの文字
+        🚲,🚲,絵文字
+        回れ右,回れ右,言葉
+        (^_^)/,(^_^)/,顔文字
+        →↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗,→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗→↘↓↙←↖↑↗,ちょうど32字
+```
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-demo [data-rotor-step]"
+  groups[1]:
+    - title: 🎞️ 記録時刻（0〜60 番）
+      rows[4]{write,shows,note}:
+        0,0 s,はじめ
+        1,0.05 s,1つで 0.05 秒進む
+        20,1 s,1秒後
+        60,3 s,おわり
+```
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-design-choice"
+  groups[1]:
+    - title: ⚙️ 画面デザインを選ぶ
+      rows[2]{write,shows,note}:
+        standard,A · 標準,アイコンのボタン
+        compact,B · 文字操作・コンパクト,文字のボタンで間隔がせまい
+```
+
+📂 の画像は PNG・JPEG・WebP（2 MiB、1600万画素まで）です。
+
+```toon
+examples:
+  tool: rotation-studio
+  into: "#rotation-studio-demo [data-rotor-file]"
+  file: star.svg
+```
+
+:::samples 画像
+**❌ 断られる：SVG** PNG・JPEG・WebP のほかは開けません。
+
+```text
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 5 61 39H98L68 60 79 95 50 74 21 95 32 60 2 39H39Z"/></svg>
+```
+:::
+::::
+
+```toon
+examples:
+  tool: rotation-studio
+```
+
+::::details 📝 デザインと言葉を書きかえる（6）
+変える行だけを書いています。残りはもとの原稿のままです。
+
+:::samples 回転工房の原稿
+**➕ デザインを1つ足す** すきまをなくすときも `0px` と単位をつけます。
+
+```text
+app: rotation-studio
+layout[3]: head,controls,stage
+design[3]{id,label,labels,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,0.75rem,0.45rem,1rem
+  compact,B · 文字操作・コンパクト,words,0.35rem,0.3rem,0.9rem
+  joined,C · すきまなし,iconic,0px,8px,20px
+```
+---
+**🔤 物体と抵抗の名前**
+
+```text
+app: rotation-studio
+words:
+  shape: 🔸 まわすもの
+  ball: たま
+  spinner: ハンドスピナー
+  custom: すきな文字や絵
+  golden: 金色の長四角
+  golden_note: 見た目だけが違います。回り方は「すきな文字や絵」と同じです。
+  drag: 🧪 とまりやすさ
+  ideal: とまらない（理想）
+  near: ほとんどとまらない
+  damped: とまっていく
+  fast: すぐとまる
+```
+---
+**🔤 ボタンと知らせ**
+
+```text
+app: rotation-studio
+words:
+  play: ⏯️ まわす・とめる
+  restart: ↩️ さいしょに
+  scrub: 🎞️ 見る時刻
+  controls: 🎛️ ボタン
+  appearance: 🎨 すきな文字や絵
+  text: 🔤 文字・絵文字
+  image: 📂 絵や写真
+  invalid: 開けない絵です。PNG・JPEG・WebP をえらんでね。
+  note: 3秒のあいだの記録です。
+  unsupported: ここでは動きません。時刻をえらぶと向きが出ます。
+  noscript: この道具には JavaScript がいります。
+```
+---
+**🔤 数値とグラフの名前**
+
+```text
+app: rotation-studio
+words:
+  inertia: まわしにくさ
+  drag_b: とめる力の強さ
+  time: 時刻
+  angle: 回った角度
+  omega: 回る速さ
+  energy: 回るエネルギー
+  loss: へったエネルギー
+  power: いま、へる速さ
+  comparisons: 📈 とまり方をくらべる
+  time_axis: 時刻 [s]
+  energy_axis: 回るエネルギー [J]
+  loss_axis: へったエネルギー [J]
+```
+---
+**❌ 断られる：並べかえ** `regions` で操作と図の順は変えられません。
+
+```text
+app: rotation-studio
+layout[3]: head,controls,stage
+design[2]{id,label,labels,regions,game-control-gap,game-control-padding,game-status-size}:
+  standard,A · 標準,iconic,"",12px,8px,16px
+  below,B · 操作を下に,words,head stage controls,12px,8px,16px
+```
+---
+**❌ 断られる：無い名前の言葉** 物体や抵抗は、言葉を足しても増えません。
+
+```text
+app: rotation-studio
+words:
+  cube: さいころ
+```
+:::
+::::
+
+## ⚖️ 多角的判断工房
+
+質問・検索概念・資料を入れます。根拠を探すのも行の判定も、自分でボタンを押したときに始まります。
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-text"
+  run: "#search-concept-extract"
+  groups[1]:
+    - title: 🧩 質問から概念候補
+      rows[4]{write,shows,note}:
+        平均気温と最高気温は同じ傾向か,平均気温・最高気温・傾向,「同じ」「他の」などは選ばれない
+        緑茶とコーヒーのカフェイン量を比べると？,緑茶・コーヒー・カフェイン量・比べる,はじめの4つが欄に入る
+        Pythonのリストと辞書の違いは？,Python・リスト・辞書・違い,英字とかなが混ざっても分ける
+        Why is coffee more popular than green tea in Europe?,coffee・more・popular・green,why や is は除く
+```
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-concepts"
+  groups[1]:
+    - title: 🔎 検索概念（4件まで）
+      rows[3]{write,shows,note}:
+        平均気温、最高気温,平均気温・最高気温（2件）,「、」で区切る
+        "coffee, green tea, caffeine",coffee・green tea・caffeine（3件）,"「,」で区切る。空白は語の一部"
+        緑茶、緑茶、コーヒー,緑茶・コーヒー（2件）,同じ語は1件に数える
+```
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-concepts"
+  run: "#search-evidence"
+  groups[1]:
+    - title: ⛔ 断られる検索概念
+      rows[2]{write,shows,note}:
+        緑茶、紅茶、麦茶、抹茶、ほうじ茶,検索概念は1〜4件、各80文字以内で指定してください。,5件ある
+        毎朝同じ時刻に起きて同じ量のコーヒーを飲む人と起きる時刻も飲む量も日によって変わる人とを比べたときに昼すぎの眠気の強さや仕事の進み方にどのような違いが出るのかという長い問い,検索概念は1〜4件、各80文字以内で指定してください。,80文字を超える。短い語に分ける
+```
+
+::::details 📥 置く資料（6）
+置くと一覧に並びます。⚖️ を押すまで判定はしません。
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-text"
+  run: "#search-place"
+```
+
+:::samples 文字で置く資料
+📄 本文と、画面のボタンの文字（共有・いいね）が混ざった文です。判定で分けられます。
+
+```text
+会議は10時から始まる。
+共有
+資料は前日までに配る。
+いいね 12
+次回は来月の第1月曜日。
+```
+
+---
+
+💻 字下げのあるコードです。行ごとに分け、字下げは残ります。
+
+```text
+合計を出す手順
+
+for price in prices:
+    total += price
+print(total)
+```
+:::
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-file"
+  file: page.html
+```
+
+:::samples HTML
+🌐 HTML は文字だけを取り出します。`style`・`script` は落ち、タグの間の改行が行の区切りになります。
+
+```html
+<!doctype html>
+<title>題名は入らない</title>
+<style>p { color: teal }</style>
+<h1>図書室の案内</h1>
+<p>開室は 9 時から 17 時まで。</p>
+<button>共有</button>
+<script>document.title = "動かない"</script>
+```
+:::
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-file"
+  file: memo.md
+```
+
+:::samples Markdown・テキスト
+📝 Markdown は記号のまま行になります。続く空行は1行につめます。
+
+````markdown
+# 持ち物
+
+
+
+- 水筒
+- 雨具（**予報が雨のとき**）
+````
+:::
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-file"
+  file: sample.pdf
+```
+
+:::samples PDF
+📄 1ページだけの小さな PDF です。文字の情報とページの画像を合わせて読みます。
+
+```text
+%PDF-1.4
+1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj
+2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj
+3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 300 120]
+  /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>> endobj
+4 0 obj <</Length 53>> stream
+BT /F1 18 Tf 24 56 Td (Meeting starts at 10:00) Tj ET
+endstream endobj
+5 0 obj <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>> endobj
+trailer <</Size 6 /Root 1 0 R>>
+%%EOF
+```
+:::
+
+```toon
+examples:
+  tool: judgment
+  into: "#search-file"
+  file: data.csv
+```
+
+:::samples 置けないファイル
+⛔ `.csv` は、選んでも一覧に並びません。文字を写して 📥 で置きます。
+
+```text
+品名,個数
+りんご,3
+```
+:::
+
+| 入れるもの | 入れ方 |
+| --- | --- |
+| `.txt` `.md` `.html` `.htm` | 📎 で選ぶ・落とす・貼り付ける |
+| 画像（PNG・JPEG など） | 📎・貼り付け・📸 画面を撮る。✂️ で範囲を残せる |
+| `.pdf` | 📎。ページごとに読む |
+::::
+
+```toon
+examples:
+  tool: judgment
+```
+
+::::details 📜 TOON の結果（3）
+📜 TOON にする で出る形です。
+
+:::samples 結果の TOON
+⚖️ 文を置いて行に分け、2行目を消す・3行目を取り消しにした形です。判定が済むと、`keep` と `drop` に数が入ります。
+
+```text
+entries[1]{kind,name,time,width,height,crop,text}:
+  text,テキスト,"2026-12-29T01:00:00.000Z",null,null,null,"会議は10時から始まる。\n共有\n資料は前日までに配る。"
+source_index: 0
+research: null
+prepared: []
+markdown: "会議は10時から始まる。\n共有\n資料は前日までに配る。"
+lines[3]{text,mark,keep,drop}:
+  会議は10時から始まる。,keep,null,null
+  共有,drop,null,null
+  資料は前日までに配る。,strike,null,null
+reader: null
+```
+
+---
+
+🖼️ PDF と、✂️ で切った画像を置いた形です。2ページ目は読めず、`read` が false になっています。
+
+```text
+entries[2]:
+  - kind: pdf
+    name: sample.pdf
+    time: "2026-12-29T01:00:00.000Z"
+    width: null
+    height: null
+    crop: null
+    text: null
+  - kind: image
+    name: image.png
+    time: "2026-12-29T01:00:00.000Z"
+    width: 1280
+    height: 720
+    crop:
+      x: 40
+      y: 80
+      width: 600
+      height: 300
+    text: null
+source_index: 0
+research: null
+prepared[2]{page,textLayer,width,height,image,read}:
+  1,"Meeting starts at 10:00",450,180,true,true
+  2,"",450,180,true,false
+markdown: "Meeting starts at 10:00"
+lines[1]{text,mark,keep,drop}:
+  "Meeting starts at 10:00",keep,null,null
+reader:
+  quant: Q8_0
+  weights: "https://example.com/model.gguf"
+```
+
+---
+
+🔎 根拠を探した形です。`status` は、見つかった（found）・無かった（empty）・取れなかった（unavailable）です。
+
+```text
+entries: []
+source_index: null
+research:
+  question: 緑茶とコーヒーのカフェイン量を比べると？
+  candidates[4]: 緑茶,コーヒー,カフェイン量,比べる
+  terms[2]: 緑茶,カフェイン量
+  perspectives: （確かめる観点の文）
+  results[3]:
+    - term: 緑茶
+      tool: fetch_wikipedia_article
+      status: found
+      sources[1]{title,url,excerpt,kind,scope}:
+        緑茶,"https://ja.wikipedia.org/wiki/%E7%B7%91%E8%8C%B6",（記事の抜粋）,article,lead
+    - term: カフェイン量
+      tool: fetch_wikipedia_article
+      status: empty
+      sources: []
+    - term: カフェイン量
+      tool: search_wikidata
+      status: unavailable
+      sources: []
+  complete: false
+prepared: []
+markdown: ""
+lines: []
+reader: null
+```
+:::
+::::
+
+::::details 🪄 判定の2文を替える（1）
+行がどちらの文に近いかで、残す・消すを決めます。
+
+:::samples 判定の2文
+🍳 レシピから、手順の行だけを残す見本です。
+
+```text
+judge:
+  keep: この行は料理の手順である
+  drop: この行は感想や宣伝である
+```
+:::
+::::
+
+## 🪞 セルフ正直工房
+
+見るだけの道具です。書けるのは「🧱 制約と負債」の表だけです。数はビルドのたびに測ります。
+
+```toon
+examples:
+  tool: honesty
+```
+
+:::samples 制約と負債の表
+**➕ 行を1つ足す** `tags` は、上の札から選びます。2つ付けるときは `|` で区切ります。
+
+```toon
+blocks[1]:
+  - type: filter
+    label: 種類で絞る
+    tags[4]: 📱 実行環境,🧱 負債,🔎 検証課題,✅ 移管完了
+    items[4]{text,note,href,tags}:
+      カメラ,許可がないときは写真から選ぶ。実機の確認が必要。,"https://example.com/issues/1",📱 実行環境
+      古い部品,更新が止まっている。置き換えるまで固定版を使う。,"https://example.com/issues/2",🧱 負債
+      長い表,スマホでの読み上げを確かめていない。,"https://example.com/issues/3",📱 実行環境|🔎 検証課題
+      書き出し,共通の部品へ移し終えた。,"https://example.com/issues/4",✅ 移管完了
+```
+---
+**🔘 札を1つだけ選ぶ形** `one: true` にすると「すべて」が付きます。絵と数も書け、リンクは無くてもかまいません。
+
+```toon
+blocks[1]:
+  - type: filter
+    label: 急ぐ順
+    one: true
+    tags[2]: 🔴 すぐ,🟡 あとで
+    items[3]{icon,text,note,value,tags}:
+      🐛,押せないボタン,スマホの横向きで隠れる,3 件,🔴 すぐ
+      🐢,重い画面,画像を小さくする,2 件,🟡 あとで
+      🔤,読みにくい言葉,短く言いかえる,5 件,🟡 あとで
+```
+:::
+
+::::details ❌ 断られる表（2）
+:::samples 断られる表
+**❌ 無い札** `💤 保留` を使うなら、先に `tags` に足します。
+
+```text
+blocks[1]:
+  - type: filter
+    label: 種類で絞る
+    tags[2]: 🧱 負債,🔎 検証課題
+    items[1]{text,note,tags}:
+      古い部品,更新が止まっている。,💤 保留
+```
+---
+**❌ `http://` のリンク** リンクは `https://` で始めます。
+
+```text
+blocks[1]:
+  - type: filter
+    label: 種類で絞る
+    tags[1]: 🧱 負債
+    items[1]{text,note,href,tags}:
+      古い部品,更新が止まっている。,"http://example.com/issues/2",🧱 負債
+```
+:::
+::::
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 上の見出し | 工房を選ぶ。📖 全部開く で、全部の工房の例が並ぶ |
+| 横に送る | 次の例へ移る。PC では出来上がりと原稿が隣どうし、スマホでは原稿が次のカード |
+| 📋 | 例を写す |
+| ▶ | その工房を開き、例を欄に入れる。書きかけの原稿があるときは、置き換える前に聞く |
+| 📄 このページの原稿 | 工房のページがどんな TOON で書いてあるかを見る |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#examples-panel .ui-navbar",工房を選ぶ,押した工房の例だけが出ます。
+  "#examples-panel [data-example-copy]",📋 写す,例をそのまま写します。
+  "#examples-panel [data-example-open]",▶ 工房で開く,工房を開いて、例を欄に入れます。
 ```
 
 ---
@@ -11889,6 +20052,14 @@ blocks[1]:
       📝,枠＋様式,固定の項目名と記入値を分けて出し、記入欄も開く,"#pdf-studio-mode"
       📑,プレビュー,未入力の欄は印刷では空欄。仮の表示は印刷しない,"#pdf-studio-preview"
 ```
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 事例集の記入 | 文書事例集で架空の氏名・日付を入力 | 📑 → 💾 PDF（印刷） | 入力内容が帳票に反映される |
+| 空欄の扱い | 必須ではない値を空欄のままにする | 改ページプレビューと印刷 | 未入力の値は印刷に出ない |
+| 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
 
 ## 💡 ヒント
 
@@ -11961,6 +20132,14 @@ blocks[1]:
         note: 1枚目のレイヤーとは別に、自分のレイヤーを持つ。
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 形の見本 | 📚 ひし形を選ぶ | 👾 の形と配色を変えて置く | 輪郭と色の違いをプレビューできる |
+| 2枚のスライド | 1枚目に「観測」、2枚目に「結果」と書く | ➕📄 → 🔤 → 📑 | 順番と文字を見比べられる |
+| 保存して続ける | 文字と図形が重なる1枚 | 💾 TOON → 📂 同じTOON | 位置とレイヤーが保持される |
+
 ## 💡 ヒント
 
 ```toon
@@ -12024,6 +20203,14 @@ blocks[1]:
       🎨,セルの塗り,塗っても値と式は変わらない,"#paint-cell"
       🌈,値の配色,値から色を決める。塗りとは別,"#palette"
 ```
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| セルの加算 | A1=4、B1=7、C1に `=A1+B1` | セルに入力 | C1が11になり、式も保持される |
+| 範囲の集計 | A1=1、B1=2、C1に `=SUM(A1:B1)` | 式を入力して統計を見る | C1に3が表示される |
+| 配色と値 | 1、2、3の表で白とCividisを切り替える | 🌈 配色パレット | 見た目だけが変わり、数値は同じ |
 
 ## 💡 ヒント
 
@@ -12144,6 +20331,14 @@ blocks[1]:
       📝 原稿に表として置く,"文書生成工房の原稿に `calculation` と書くと、同じ計算が表になります。書き方は 📗 書き方の手引きにあります。"
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 長さ | `2 km -> m` | ▶ 計算 | 2000 m、長さの次元 |
+| 仕事率 | `120 J / 4 s -> W` | ▶ 計算 | 30 W |
+| 単位の不一致 | `2 kg + 3 m` | ▶ 計算 | 次元が合わないため拒否される |
+
 ## 💡 ヒント
 
 ```toon
@@ -12254,6 +20449,14 @@ blocks[1]:
       🧊,立体プレビュー,"#model-view"
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 四角錐 | 📚 四角錐（TOON） | ▶ プレビュー更新、回転 | 頂点・面の関係を確認できる |
+| 毛束の比較 | 📚 カット前／水平カット後 | 2つの見本を順に選ぶ | 根元を残して先だけ短くした毛束を比較できる |
+| 無効な面 | ある面の頂点番号を存在しない番号にする | ▶ プレビュー更新 | 誤った番号を拒否する |
+
 ## 💡 ヒント
 
 ```toon
@@ -12306,6 +20509,14 @@ blocks[5]:
       📖,読書,文字ラベル
       🔎,調査,資料・出典・判定・モデルの補足をカードで並べる
 ```
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| Markdown | `/md **確認**` | 入力欄に貼り、必要なら送信 | 太字の表示と構造が出る |
+| 表 | `/table 名前,数;A,2;B,3` | 入力欄に貼って送信 | 2行の表が出る |
+| 操作の一覧 | `/help` | 入力欄に貼って送信 | 利用可能なコマンドが出る |
 
 ## 💡 ヒント
 
@@ -12467,6 +20678,14 @@ blocks[3]:
     title: 🎨 見た目
     text: "トラックを選び、🎨 色・フォント・サイズを変えます。🌐 全体は全トラック共通です。原稿では video: の appearance に書けます。⚙️ 画面デザインの「編集優先」は、トラックを広げて文字ラベルを出します。"
 ```
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 短い字幕 | 原稿に `# 開始\|1500` と1場面を書く | 🎨 コマにする → ▶ | 1500 msの場面を確認する |
+| 読み上げと表示 | 読み上げ欄に `確認します\|1200` と1行書く | ▶ プレビュー | 1フレーズと表示時間を確認する（音声は端末の対応による） |
+| 編集計画 | 2場面の字幕原稿を作る | 💾 計画TOON → 📂 | 字幕・時間が復元される（外部音声・画像は含まない） |
 
 ## 💡 ヒント
 
@@ -14242,6 +22461,14 @@ args:
 
 35題材の条件・式・値は、知識グラフ（[TOON](https://myon-bioinformatics.github.io/docs/knowledge-graph.toon)・[Turtle](https://myon-bioinformatics.github.io/docs/knowledge-graph.ttl)）でも読めます。
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 薄レンズ | 焦点距離0.1 m、物体距離0.3 m | 📚 薄レンズの実像・虚像と倍率を開き、収束・実像の検算例と図・表を見る | 像距離0.15 m、倍率−0.5（倒立） |
+| 一次緩和 | 初期電荷100 µC、時定数2・4・8秒 | 📚 コンデンサの放電と一次の緩和を開き、3条件を2000 msで比較 | 残留電荷は約36.8・60.7・77.9 µC |
+| 数値と単位 | ⚙️ 条件のつまみがある題材を選び1条件だけ変える | 式・途中値・図・検査を見る | 式と図の対応を確認する（測定値ではない） |
+
 ## 💡 ヒント
 
 ```toon
@@ -14627,6 +22854,14 @@ blocks[1]:
 - 開いたときの曲は、このページの `song`（💾 TOON と同じ形）。書き方は 📗 書き方の手引きの `song` にあります。
 - 💥 効果音の種類と値は、このページの `sfx`（`f`・`f2` は Hz、`dur` は秒）。
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| テンポの比較 | 空のトラックに自分で試験用の単音を1つだけ入力 | BPMを変えて再生・停止 | 音の長さの変化を確認する |
+| 音の観察 | 試験音を選びLPFとHPFを比較 | 試聴・スペクトルを確認 | 帯域による違いが分かる |
+| 保存の比較 | 自分で入力した短い単音の練習データ | 💾 TOON → 📂（またはMusicXML） | トラック・音価が読み戻せる。TOONは外観も保存する |
+
 ## 💡 ヒント
 
 ```toon
@@ -14797,6 +23032,14 @@ blocks[1]:
       🔗,候補線,結合の確定ではない,"#molecule-links"
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 小さな分子 | 📚 1CRN | 表示を球棒と線で切り替える | 同一座標を別の表現で観察する |
+| 原子間距離 | 表示中の構造 | 📏 で原子間を計測 | 距離が数値で表示される |
+| 候補と登録 | 既存PDBの構造 | 候補線を表示・非表示 | 計算候補を登録された結合と区別する |
+
 ## 💡 ヒント
 
 ```toon
@@ -14958,6 +23201,14 @@ blocks[1]:
 | 🕸️ グラフ探索・🧮 数学 | 見出しを押して開き、↔️ 横に送って1コマずつ見る |
 | ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| ソート | 9種の中から1つを選ぶ | ▶ → 速さを変更 | 並び替えの途中と完了波を確認する |
+| 最短経路 | 🕸️ グラフ探索のA*を選ぶ | 横に1ステップずつ進む | 探索の順と最終距離を確認する |
+| 最小全域木 | 最小全域木の見本を選ぶ | 辺を選ぶ手順を進める | 重みの合計・成分を比較する |
+
 ## 💡 ヒント
 
 ```toon
@@ -14997,6 +23248,14 @@ words:
 | ⚙️ 画面デザイン | 標準か、文字のボタンが盤の上に来る操作優先を選ぶ |
 
 最後まで進むと、自動で最初から繰り返します。
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 再生の初期状態 | 決まった盤面の記録 | ↩️ 最初から → ▶ | 初期状態からミノが落ちる |
+| 行の消去 | Iミノが2つ並ぶ場面 | ゆっくり再生 | そろった1行が消える |
+| 再生速度 | 低速と高速 | ⏩ 速度を変える | 同じ記録を別の速さで見る（ミノ操作ではない） |
 
 ## 💡 ヒント
 
@@ -15042,6 +23301,14 @@ words:
 | ⚙️ 画面デザイン | 標準か、文字のボタンで間隔のせまいコンパクトを選ぶ |
 
 ↔️ と ↕️ を一緒に回すと、斜めの線や曲線になります。ペン先は画面の端で止まります。
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 横線 | 横のダイヤルだけ回す | ↔️ 操作 | 横方向に線が引かれる |
+| 縦横の図形 | 横と縦を交互に動かす | ↔️ ↕️ 操作 | 直角でつながった線を描ける |
+| 消去 | 線を引いた後 | 🫨 振る | 線が少しずつ薄れる |
 
 ## 💡 ヒント
 
@@ -15151,6 +23418,14 @@ graph:
 
 一期一会のかたちは保存しません。前に見た形がまた出ることもあります。
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 形の一致 | 一期一会の形 | A・B・Cから選ぶ | 答え合わせが出る |
+| 同じ問題を再挑戦 | 一度答えを選ぶ | もう一度 | 同じ問題で再挑戦できる |
+| 新規問題 | 解答済みの問題 | 🆕 新しい問題 | 直前とは異なる形が生成される |
+
 ## 💡 ヒント
 
 ```toon
@@ -15233,6 +23508,14 @@ blocks[1]:
 | 音の強さレベル | 距離に応じた模式値です。音源がないとき、自分の声、0.5 m より近いときは数値を出しません |
 | 最初から | 最初の配置と段取りに戻します |
 | 🖼️ 姿勢と五感の模式図 | 場面を選び、位置と視線の向き、五感の場所を見比べます |
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 視野 | 観客を選ぶ | 目線を2回、45°ずつ回す | 視野に入る相手の表が変わる |
+| 照明の合図 | 照明を選ぶ | 合図へ視線を向ける | 合図の相手へ向くことを確認する |
+| 立場と音 | 演者・観客を順に選ぶ | 音の強さと視野を見比べる | 位置に応じた模式値が変わる |
 
 ## 💡 ヒント
 
@@ -15338,6 +23621,14 @@ blocks[1]:
 | 🎞️ 記録時刻 | 見たい時刻を選びます |
 | 🎨 任意の外観 | 📂 画像や 🔤 文字・絵文字を回します。慣性は仮定の値のままです |
 | 📈 同じ物体で抵抗を比べる | 4つの抵抗のエネルギーと損失を、同じ時刻のグラフで比べます |
+
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 理想回転 | 球・抵抗ゼロ | ▶ 再生 | 理想条件下で損失が0のままになる |
+| 抵抗あり | 同じ球・抵抗あり | 記録時刻を進める | 角速度とエネルギーが減る |
+| 外観変更 | 任意の文字「●」に変更 | 同条件で表示 | 見た目だけ変わり、仮定した慣性は変わらない |
 
 ## 💡 ヒント
 
@@ -15479,6 +23770,14 @@ blocks[1]:
             text: 判定は端末内で動き、資料を外部推論サーバーに送信しません。
 ```
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 概念候補 | 「水の沸点と気圧の関係」 | 🧩 概念候補を抽出 | 検索対象の候補が出る（事実の確定ではない） |
+| 合成テキスト | 「1気圧で水は約100℃で沸騰する。」 | 📥 テキストを置く → 行判定 | 資料の行と判定を別々に確認する |
+| 判定の記録 | 架空の資料のカード | 📜 TOONにする | 文字・判定・根拠が出る。画像本体は入りません |
+
 ## 💡 ヒント
 
 ```toon
@@ -15536,6 +23835,14 @@ blocks[1]:
 | 🔗 公開リンクの中心性 | 画面どうしのリンクの集まり方。アクセス数や人気ではありません |
 | 🧱 制約と負債 | 現行の制約・固定コピー・検証課題と完了した移管の一覧。札で絞り、行を押すと Issue やリポジトリへ移ります |
 
+### 📚 記載例
+
+| 例 | 入力・条件 | 操作 | 確認できること |
+| --- | --- | --- | --- |
+| 新鮮さ | GitHubの観測時刻とビルドの表示 | 🔎 点検・観測原本を開く | 実観測とビルド時点を区別する |
+| 失敗率 | CIの失敗数と取得実行数 | 📉 客観指標を見る | 実際の対象範囲・失敗ワークフローを確認する |
+| 移管の記録 | 制約と負債の札 | ✅ 移管完了を選ぶ | 完了と未解決事項を区別して見られる |
+
 ## 💡 ヒント
 
 ```toon
@@ -15544,6 +23851,7 @@ hints[3]{target,title,text}:
   "#honesty h2",🔎 満たした数／全項目数,チェックの付いていない項目が、次に直す候補です。
   "#honesty h2:nth-of-type(4)",📐 線を越えた画面,次に短くする候補です。いちばん長い画面から並びます。
 ```
+
 
 ---
 

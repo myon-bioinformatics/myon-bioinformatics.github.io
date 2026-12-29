@@ -309,9 +309,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
-    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
     for path, address in far.items():
         taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
+        if path in rich.site_edits():                                      # ✏️ a page's own manuscript, drawn when it is opened
+            assert taken == {'text': rich.site_edits()[path]}
+            continue
         assert set(taken) == {'text', 'fragment'} and taken['text'] == presets[path]
         assert len(taken['fragment']) > len(re.search(r'id="rich-markdown-document"[^>]*>(.*?)</article>', panel, re.S)[1]) > 0
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'} - set(far)   # 🗂️ the room draws the whole site
@@ -1325,7 +1328,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
     assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in {*catalogue, *far}]   # ✏️ then each page
     config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:
@@ -1342,7 +1345,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     # 🆔 PSWB's views put the view's name after a part's id (a filter, tabs, a switch, a dialog …), so two views' controls stay apart:
     # only that differs from the bare drawing (a tally's one-choice radio group keeps its bare name: PSWB's view leaves it)
     named = lambda shown: re.sub(r'\bui-(?!tally-)[a-z]+-[0-9a-f]{8}\b', r'\g<0>-better-than-word', shown)
-    taken = {path: got['fragment'] for path, got in far.items()}
+    taken = {path: got['fragment'] for path, got in far.items() if 'fragment' in got}
     assert not set(taken) & set(config['preset_fragments'])               # 🧺 drawn the same way as the documents shipped inside
     # (a document in its own file is outside the view, so its ids stay bare: it is shown alone, inside the preview's own frame)
     assert config['preset_fragments'] | taken == {path: shown if path in far else named(shown) for path, _, shown in expected
@@ -2632,6 +2635,21 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
         assert not any(f'<a class="ui-console" href="{href}">' in page for _, href in card['links'][1:]), card['title']
         links = card['links'] if isinstance(card['links'], list) else []
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
+
+
+def test_every_example_goes_to_a_field_and_a_button_its_tool_s_view_has():
+    """🗃️ 例の工房: where ▶ puts an example (``into``) and what it presses then (``run``) stand in the published view of that tool."""
+    config = json.loads(re.search(r'id="examples-config">(.*?)</script>', PAGES.view_markup(SITE, 'examples'), re.S)[1])
+    whole = PAGES.whole_screen(SITE)
+    aims = {(one['tool'], one[key]) for one in config['sets'] for key in ('into', 'run') if one.get(key)}
+    assert {tool for tool, _ in aims} >= {'better-than-word', 'unit-studio', 'model-studio', 'motion', 'chat', 'slide-studio'}
+    for tool, selector in sorted(aims):
+        view = whole if tool == 'chat' else shell_frame(tool) or PAGES.view_markup(SITE, tool)   # 💬 the chat's field is in the side panel
+        if '⏸ この道具は、このビルドでは作っていない' in view:   # built from another repository's checkout, which this lane has not taken
+            continue
+        for mark, name, held in re.findall(r'([#.\[])([\w-]+)(?:=([^\]]*))?', selector):   # #id, .class, [name] or [name=value]
+            written = {'#': rf'\bid="{name}"', '.': rf'\bclass="[^"]*(?<![\w-]){name}(?![\w-])', '[': rf'(?<![\w-]){name}' + (f'="?{held}\\b' if held else r'(?![\w-])')}[mark]
+            assert re.search(written, view), (tool, selector, written)
 
 
 # 🧰 This site's own panels (render_pages: PySaiyanWeBoo's tool documents, 🌍 the world, …) and the other repositories' tools are panels of the screen.
@@ -7346,13 +7364,28 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     rich = _front()._rich_markdown()
     documents = rich.preset_documents()
     text = documents['docs/site-pages.md']
-    pages = [f"docs/site.md#{row['id']}" for row in _front().manuscript(ROOT)['tools'] if row['from']]
+    pages = [f"docs/site.md#{row['id']}" for row in _front().manuscript(ROOT)['tools'] if row['from'] and row['id'] != rich.EXAMPLES]   # 🗃️ samples of how to write
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
     assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
     assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(rich._outside_examples(text))   # 📗 a gather shown as written stays
     assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
     drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
+
+
+def test_every_tool_s_help_says_what_to_try_and_the_examples_page_gathers_it(monkeypatch):
+    """🧭 The table under ``### 📚 記載例`` in each tool's ❓ (what to enter, what to do, what to see) is shown in 🗃️ 例の工房 too, from there."""
+    rich = _front()._rich_markdown()
+    page = PAGES.view_markup(SITE, 'examples')
+    for row in _front().manuscript(ROOT)['tools']:
+        if row['from'] and row['id'] != rich.EXAMPLES:
+            tried = rich.tried_examples(row['id'])
+            assert len(re.findall(r'^\| ', tried, re.M)) >= 5, row['id']   # the heading, the rule, three rows
+            assert html.escape(tried.splitlines()[2].split(' | ')[0].strip('| '), quote=False) in html.unescape(page), row['id']
+    assert page.count('🧭 操作の例') == len(rich.example_sections(rich.read('docs/site.md#examples')))
+    read = rich.read
+    monkeypatch.setattr(rich, 'read', lambda src, *a, **kw: read(src, *a, **kw).replace('### 📚 記載例', '### 別の節'))
+    assert rich.tried_examples('maps') == ''
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
