@@ -119,10 +119,6 @@ document.addEventListener("ui-chrome-action", event => { if (event.detail?.key =
 input.addEventListener("input", typed);
 input.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.isComposing) { clearTimeout(timer); answer(); }
-  if (event.key === "Tab" && !event.shiftKey && !event.isComposing && home.dataset.uiDesign === "standard") {
-    const first = tries.querySelector("[data-unit-studio-fill]");
-    if (first) {event.preventDefault(); first.focus();}
-  }
 });
 // Both modes use the same input and calculator; neither handwriting module is
 // fetched by a PC-only visitor. The recognizer is loaded only when requested.
@@ -239,6 +235,7 @@ CSS = ("[data-unit-handwriting]{display:none}"
        ".unit-studio-drawers{display:grid;align-content:start;gap:8px;min-width:0}#unit-studio-status{margin:0}"
        "@media(min-width:901px){[data-unit-studio-workspace]>#unit-studio-keys{grid-template-columns:minmax(0,480px) minmax(0,1fr);column-gap:16px}}"
        ".unit-studio-row{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:4px}.unit-studio-row>*{flex:none}"
+       "#unit-studio-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;overflow-x:visible}#unit-studio-input-row:has(#unit-studio-tries:not(:empty)) #unit-studio-expr,#unit-studio-tries{grid-column:1/-1}#unit-studio-input-row:has(#unit-studio-tries:not(:empty)) #unit-studio-run{grid-column:2}#unit-studio-tries>.ui-button{max-width:100%;white-space:normal;overflow-wrap:anywhere}"
        "#unit-studio-panel a.ui-button{display:inline-flex;align-items:center;text-decoration:none}"
        ".unit-studio-chips{display:flex;flex-wrap:wrap;gap:var(--ui-unit-gap,8px)}.unit-studio-chips:empty{display:none}"
        "#unit-studio-formulas details{border:1px solid #8884;border-radius:8px;padding:8px;margin-block:8px;min-width:0}"
@@ -374,8 +371,9 @@ def unit_panel(ui) -> dict[str, str]:
     head = f'<tr><th scope="col">{said["unit"]}</th><th scope="col">{said["dimension"]}</th>' + "".join(
         f'<th scope="col">{html.escape(name, quote=False)}</th>' for name in words["units_in"].split(" / ")) + "</tr>"
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
-            + picker + design["chooser"] + f'<div class="ui-studio-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
+            + picker + design["chooser"] + f'<div class="ui-studio-row" id="unit-studio-input-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
+            f'<div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div>'
             f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'
@@ -393,7 +391,7 @@ def unit_panel(ui) -> dict[str, str]:
             f'<select class="ui-input" id="unit-studio-digits">{digit_options}</select></label>'
             f'<p id="unit-studio-status" class="ui-muted" role="status"></p>'
             f'<div class="unit-studio-display" role="group" aria-label="{said["answer"]}" translate="no"><output id="unit-studio-shown" for="unit-studio-expr" data-placeholder="{said["answer_empty"]}"></output>'
-            f'<pre id="unit-studio-out"></pre></div><div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div></div>'
+            f'<pre id="unit-studio-out"></pre></div></div>'
             f'<div id="unit-studio-keys" data-ui-design-region="keys" data-ui-design-live translate="no"><div class="unit-studio-pad" role="group" aria-label="{said["keys"]}">{pad}</div><div class="unit-studio-drawers">{drawers}'
             f'<div class="unit-studio-row" id="unit-studio-asked" role="group" aria-label="{said["asked"]}"><span title="{said["asked"]}">🐺</span>{asked}</div></div></div>'
             f'<details id="unit-studio-formulas" data-ui-design-region="formulas" data-ui-design-live><summary>{said["formulas"]}</summary>'
