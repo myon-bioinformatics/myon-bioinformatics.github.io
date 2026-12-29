@@ -11,15 +11,15 @@ lessons:
       correct: 0
       explanation: "PySaiyanWeBooの counter_effect は 🔥💧🌳💡🔮 や ❤️💚✨ のオーブ最大6個でダメージと回復を可視化します。"
     - repo: "Ironmate"
-      prompt: "Ironmate（テスト・検査系プロジェクト）が大切にする設計原則として正しいものは？"
-      choices[3]: "表示用UIと計算結果が常に一致（見かけも中身も同じ）","常にクラウドへ自動アップロード","乱数で毎回UIレイアウトを変える"
+      prompt: "Ironmate が受け持つ仕事はどれ？"
+      choices[3]: "PowerPoint・Excel・Word などの中身を調べて書き換える","ファイルをいつもクラウドへ自動で送る","画面の配置を乱数で毎回変える"
       correct: 0
-      explanation: "画面に見えている数値・文字とバックエンドや検証オラクルの計算がズレない設計を重視しています。"
+      explanation: "PPTX・XLSX・DOCX のほか、HTML・XML・MathML・SVG の読み書きと構造の検査も受け持ちます。"
     - repo: "SciSeqInfSuites"
       prompt: "バイオインフォマティクスツール SciSeqInfSuites が解決する課題は？"
-      choices[3]: "空白や改行を含む塩基配列テキストの検索","PNG画像の圧縮率向上","音声ファイルのノイズ除去"
+      choices[3]: "前後が決まっていて、間の長さが変わる配列を探す","PNG画像の圧縮率を上げる","動画に字幕を付ける"
       correct: 0
-      explanation: "論文やコピー＆ペースト由来の空白入り配列文字列から、柔軟に部分配列を検索できるよう設計されたツールです。"
+      explanation: "DNA・RNA・タンパク質の配列から、前と後ろの目印にはさまれた並びを探し、結果を CSV などに書き出します。"
     - repo: "Aoi"
       prompt: "ポートフォリオやツール群における Aoi / myon-bioinformatics の連携方針は？"
       choices[3]: "共通部品を明確にピン留めして各成果物を単体完結させる","1つの巨大モノリスに全て混ぜる","依存をバージョン未指定にする"
@@ -32,9 +32,9 @@ lessons:
       explanation: "xprobe は対象の状態や出力を素早く調べ・検証できるプローブ指向のツールとして作られています。"
     - repo: "gh_identity / cli_args"
       prompt: "gh_identity や cli_args が支えている開発基盤の特徴は？"
-      choices[3]: "再利用可能な認証・CLI引数パーサの安全で明快な扱い","ブラウザ拡張の広告ブロック","OSカーネルのスケジューラ改造"
+      choices[3]: "GitHub の操作と CLI の引数の確かめを、小さな部品として使い回す","ブラウザ拡張の広告ブロック","OSカーネルのスケジューラ改造"
       correct: 0
-      explanation: "CLIツール間で共通する引数検証やGitHubアイデンティティ判定を小さな責務で安全に共有しています。"
+      explanation: "gh_identity はリポジトリ・PR・コミットなどを取り違えないように扱い、cli_args は引数の定義と打ち間違いの案内を受け持ちます。"
     - repo: "MAKIMONO"
       prompt: "MAKIMONO が目指していることはどれ？"
       choices[3]: "実行環境をまたぐ機能統合：必要な道具を呼び出して使う","WebGLのシェーダー最適化","ブロックチェーンのマイニング"
@@ -47,30 +47,30 @@ lessons:
       explanation: "条件を動かすと、図と式の途中の値・結果が一緒に変わります。薬・熱・化学反応・生態系から資格試験の計算まで同じ組み方です。"
   "ロンドンの研究室"[6]:
     - repo: "PythDRagoras"
-      prompt: "PythDRagorasが幾何学計算とアルゴリズム設計で重視している基本原理は？"
-      choices[3]: "直角三角形の斜辺と三平方の定理の美しい調和","未定義動作の積極的活用","乱数による近似のみに頼る計算"
+      prompt: "PythDRagorasが、説明の正しさを調べる時のやり方は？"
+      choices[3]: "説明を命題として書き、反例を探して確かめる","都合のよい例だけを集める","多数決で決める"
       correct: 0
-      explanation: "PythDRagorasは直角三角形や幾何構造の厳密なアルゴリズムを美しく体系化したライブラリです。"
+      explanation: "合い言葉は『命題・先例・反論』です。条件を変えて調べ、説明が崩れる場合が無いかを確かめます。"
     - repo: "DRAgoWing"
-      prompt: "DRAgoWingが扱うシミュレーション技術の主眼は何？"
-      choices[3]: "翼周りの大気流動と揚力・抗力の流体シミュレーション","株式市場のローソク足予測","SNSのハッシュタグ拡散"
+      prompt: "DRAgoWingが受け持つ仕事はどれ？"
+      choices[3]: "渡された数値や関係を、判定し直さずに図にする","株価の値動きを予測する","SNSのハッシュタグを広める"
       correct: 0
-      explanation: "DRAgoWingは航空力学・流体力学に基づく翼形状や気流の挙動を高速に解析・可視化します。"
+      explanation: "数値・点・線を渡すと、折れ線・棒・関係図・立体などの図になります。元の記録の値は変えません。"
     - repo: "QueRyu"
       prompt: "QueRyu（クエリ龍）が提供するアーキテクチャの強みは？"
-      choices[3]: "キュー構造とストリーム検索の高速・効率的なパイプライン処理","手動での全件スキャン強制","同期ブロッキングによる処理待ち"
+      choices[3]: "いつ・どこから取ったかを残し、同じデータを再現できる","毎回かならず全部を取り直す","取得元を記録に残さない"
       correct: 0
-      explanation: "QueRyuはキューイングとクエリ探索を巧みに組み合わせ、大量データの円滑なストリーム処理を実現します。"
+      explanation: "ウェブから取ったものを手元に置き、変わっていなければ取り直しません。取得の記録も毎回残します。"
     - repo: "CaChereCyCle"
       prompt: "CaChereCyCle（カシェールサイクル）の設計思想として正しいものは？"
-      choices[3]: "計算結果の再利用とメモリサイクルの効率的循環・パージ","一度計算したデータを即座に破棄","メモリリークを許容する設計"
+      choices[3]: "アイコンなどの小さな素材を1か所に集め、使う分だけ手元に戻す","使った素材をその場で捨てる","同じ素材を使う場所ごとに作り直す"
       correct: 0
-      explanation: "CaChereCyCleは再計算の無駄を省くスマートなキャッシュ管理とライフサイクル循環を提供します。"
+      explanation: "素材を Base64 という文字の形で1つのファイルに集め、必要な分だけ手元に取り出します。"
     - repo: "OnTautoLogy"
       prompt: "OnTautoLogyが探求する数理・論理学的なテーマはどれ？"
-      choices[3]: "トートロジー（恒真式）の形式的検証と論理整合性の探求","絵画の色彩心理学","料理のレシピ自動生成"
+      choices[3]: "主張を、候補から証明まで段階で確かめること","絵画の色彩心理学","料理のレシピ自動生成"
       correct: 0
-      explanation: "OnTautoLogyは論理学における恒真性や命題論理の構造をプログラミング的に探究するプロジェクトです。"
+      explanation: "候補、規則で導いたもの、観測、証明の順に段を上ります。最上段は、どんな場合も成り立つトートロジー（恒真）です。"
     - repo: "FluidFullSpeedSimulation"
       prompt: "FluidFullSpeedSimulationとポートフォリオの連携における見どころは？"
       choices[3]: "水流やエネルギーの動的な遅延・流れの可視化","音声コーデックの変換","ブロック崩しゲーム"
@@ -85,10 +85,10 @@ lessons:
       choices[3]: "銀の鯱","黄金の金シャチ","青銅の鯱"
       correct: 1
       explanation: "正解！天守閣の金シャチは城の守り神にして名古屋のシンボルです。"
-    - prompt: "当ポートフォリオ『PySaiyanWeBoo』(PSWB)の共通モジュールが提供する代表的機能は？"
-      choices[3]: "仮想世界の歩行経路・状態管理","動画編集エフェクト","機械学習モデル訓練"
+    - prompt: "当ポートフォリオの画面を支える PySaiyanWeBoo（PSWB）が提供する代表的な機能は？"
+      choices[3]: "色や形のテーマと、ボタンやカードなどの画面の部品","スタジアムの座席の予約","機械学習モデルの訓練"
       correct: 0
-      explanation: "正解！PSWBの共通ユーティリティやワールド連携機能により、豊かな仮想空間が実現しています。"
+      explanation: "正解！ページの見た目と部品を1か所で作り、いくつものサイトで使い回します。"
   "パリの技術"[6]:
     - repo: "PySaiyanWeBoo"
       prompt: "PySaiyanWeBooの counter_garden で、火災鎮火ごとに街に花を咲かせる緑化グリッドは何マスで構成されている？"
@@ -96,20 +96,20 @@ lessons:
       correct: 0
       explanation: "counter_garden は xorshift32 乱数で 64マス (8×8) のグリッドに花や樹木を咲かせ、8セルごとに記念スタンプ報酬を解放します。"
     - repo: "FluidFullSpeedSimulation"
-      prompt: "FluidFullSpeedSimulation で追求されているセーヌ川の水流・消火ノズル計算の中核方針はどれ？"
-      choices[3]: "格子ボルツマン法による高速並列シミュレーション","手動でのセル単位ペイント","外部GPUクラウドへの全フレーム依存"
+      prompt: "セーヌ川のような水の流れを、FluidFullSpeedSimulation はどう計算する？"
+      choices[3]: "量を整数で持ち、移した分だけ足し引きして総量を変えない","流れを1コマずつ手で描く","乱数で水の量を決める"
       correct: 0
-      explanation: "FluidFullSpeedSimulation は格子ボルツマン法 (LBM) 等の流体物理計算を極限まで軽量・高速化し、リアルタイムでの水流再現を可能にしています。"
+      explanation: "水槽・管・堰などの部品を組み合わせて流れを作ります。手本は、水が流れ落ちる1949年の機械 MONIAC です。"
     - repo: "TalkCompress"
       prompt: "司令室との高速通信で活躍する TalkCompress の主な目的はどれ？"
-      choices[3]: "テキスト文脈の意味を保ちつつトークン数を大幅に圧縮する","音声を録音してMP3に変換する","画像をドット絵にモザイク処理する"
+      choices[3]: "共有の知識や規則をもとに、意味を保つ短い表現を探す","音声を録音してMP3に変換する","画像をドット絵にモザイク処理する"
       correct: 0
-      explanation: "TalkCompress は大規模言語モデルのコンテキストウィンドウを効率活用するため、意味を損なわずにトークン表現を凝縮します。"
+      explanation: "文字数・バイト数・トークン数を測り、だれがどの規則を知っていれば短い表現が伝わるかを調べます。"
     - repo: "OnTautoLogy"
       prompt: "OnTautoLogy のツール群が検証する命題論理の性質はどれ？"
-      choices[3]: "常に真となる恒真式（トートロジー）の自動判定と簡約","画像のアスペクト比の自動補正","CSSグリッドの折り返し計算"
+      choices[3]: "書き換えた規則が、真偽のどの組み合わせでも元と同じか","画像のアスペクト比の自動補正","CSSグリッドの折り返し計算"
       correct: 0
-      explanation: "OnTautoLogy は論理式の真理値表生成や構文解析を通じて、恒真式（トートロジー）の厳密な判定と教育的可視化を行います。"
+      explanation: "真偽の組み合わせを全部試し、2つの規則が同じ意味かを確かめます。"
     - repo: "BrowserTestKit"
       prompt: "本ポートフォリオのブラウザテスト自動化を支える BrowserTestKit の役割はどれ？"
       choices[3]: "実ブラウザ環境での操作再現と画面乱れ・回帰テストの堅牢化","動画のストリーミング配信サーバー","3Dポリゴンモデルのテクスチャベイク"
@@ -117,9 +117,9 @@ lessons:
       explanation: "BrowserTestKit は Headless Chrome / Playwright 等を統合し、実画面でのレイアウト・キー操作・回帰テストを決定論的に検証します。"
     - repo: "CaChereCyCle"
       prompt: "消火リソースや街の状態を無駄なく循環利用する発想に通じる CaChereCyCle の特徴は？"
-      choices[3]: "計算結果やメモリキャッシュの効率的なライフサイクル管理","自転車の走行ルート記録","ゴミ分別のスケジュール通知"
+      choices[3]: "アイコンなどの小さな素材を1か所に集め、使う分だけ手元に戻す","自転車の走行ルート記録","ゴミ分別のスケジュール通知"
       correct: 0
-      explanation: "CaChereCyCle はキャッシュの生存期間と再利用サイクルを最適化し、低オーバーヘッドで高スループットを実現します。"
+      explanation: "素材を Base64 という文字の形で1つのファイルに集め、必要な分だけ手元に取り出します。"
   "大阪の技術"[6]:
     - repo: "PySaiyanWeBoo"
       prompt: "PySaiyanWeBooの counter_garden で、事件解決ごとに街に花を咲かせる緑化グリッドは何マスで構成されている？"
@@ -127,20 +127,20 @@ lessons:
       correct: 0
       explanation: "counter_garden は xorshift32 乱数で 64マス (8×8) のグリッドに花や樹木を咲かせ、8セルごとに記念スタンプ報酬を解放します。"
     - repo: "FluidFullSpeedSimulation"
-      prompt: "FluidFullSpeedSimulation で追求されている大川・水都大阪の流体シミュレーションの中核方針はどれ？"
-      choices[3]: "格子ボルツマン法による高速並列シミュレーション","手動でのセル単位ペイント","外部GPUクラウドへの全フレーム依存"
+      prompt: "大川のような水の流れを、FluidFullSpeedSimulation はどう計算する？"
+      choices[3]: "量を整数で持ち、移した分だけ足し引きして総量を変えない","流れを1コマずつ手で描く","乱数で水の量を決める"
       correct: 0
-      explanation: "FluidFullSpeedSimulation は格子ボルツマン法 (LBM) 等の流体物理計算を極限まで軽量・高速化し、リアルタイムでの水流再現を可能にしています。"
+      explanation: "水槽・管・堰などの部品を組み合わせて流れを作ります。手本は、水が流れ落ちる1949年の機械 MONIAC です。"
     - repo: "TalkCompress"
       prompt: "探偵無線との超高速通信で活躍する TalkCompress の主な目的はどれ？"
-      choices[3]: "テキスト文脈の意味を保ちつつトークン数を大幅に圧縮する","音声を録音してMP3に変換する","画像をドット絵にモザイク処理する"
+      choices[3]: "共有の知識や規則をもとに、意味を保つ短い表現を探す","音声を録音してMP3に変換する","画像をドット絵にモザイク処理する"
       correct: 0
-      explanation: "TalkCompress は大規模言語モデルのコンテキストウィンドウを効率活用するため、意味を損なわずにトークン表現を凝縮します。"
+      explanation: "文字数・バイト数・トークン数を測り、だれがどの規則を知っていれば短い表現が伝わるかを調べます。"
     - repo: "OnTautoLogy"
       prompt: "OnTautoLogy のツール群が検証する命題論理の性質はどれ？"
-      choices[3]: "常に真となる恒真式（トートロジー）の自動判定と簡約","画像のアスペクト比の自動補正","CSSグリッドの折り返し計算"
+      choices[3]: "書き換えた規則が、真偽のどの組み合わせでも元と同じか","画像のアスペクト比の自動補正","CSSグリッドの折り返し計算"
       correct: 0
-      explanation: "OnTautoLogy は論理式の真理値表生成や構文解析を通じて、恒真式（トートロジー）の厳密な判定と教育的可視化を行います。"
+      explanation: "真偽の組み合わせを全部試し、2つの規則が同じ意味かを確かめます。"
     - repo: "BrowserTestKit"
       prompt: "本ポートフォリオのブラウザテスト自動化を支える BrowserTestKit の役割はどれ？"
       choices[3]: "実ブラウザ環境での操作再現と画面乱れ・回帰テストの堅牢化","動画のストリーミング配信サーバー","3Dポリゴンモデルのテクスチャベイク"
@@ -148,7 +148,7 @@ lessons:
       explanation: "BrowserTestKit は Headless Chrome / Playwright 等を統合し、実画面でのレイアウト・キー操作・回帰テストを決定論的に検証します。"
     - repo: "CaChereCyCle"
       prompt: "捜査リソースや街の状態を無駄なく循環利用する発想に通じる CaChereCyCle の特徴は？"
-      choices[3]: "計算結果やメモリキャッシュの効率的なライフサイクル管理","自転車の走行ルート記録","ゴミ分別のスケジュール通知"
+      choices[3]: "アイコンなどの小さな素材を1か所に集め、使う分だけ手元に戻す","自転車の走行ルート記録","ゴミ分別のスケジュール通知"
       correct: 0
-      explanation: "CaChereCyCle はキャッシュの生存期間と再利用サイクルを最適化し、低オーバーヘッドで高スループットを実現します。"
+      explanation: "素材を Base64 という文字の形で1つのファイルに集め、必要な分だけ手元に取り出します。"
 ```
