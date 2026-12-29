@@ -4877,6 +4877,23 @@ def test_unit_studio_handwriting_and_pc_candidates(staged_chromium, request, wid
         field.focus()
         field.press("Tab")
         expect(candidates.first).to_be_focused()
+        candidate_values = [b.get_attribute("data-unit-studio-fill") for b in candidates.all()]
+        for control in (candidates.nth(1), page.locator("#unit-studio-run"),
+                        page.locator("#unit-studio-wolfram"), page.locator("#unit-studio-digits")):
+            page.keyboard.press("Tab")
+            expect(control).to_be_focused()
+        for control in (page.locator("#unit-studio-wolfram"), page.locator("#unit-studio-run"),
+                        candidates.nth(1), candidates.first, field):
+            page.keyboard.press("Shift+Tab")
+            expect(control).to_be_focused()
+        for key_name in ("Space", "Enter"):
+            field.press("Tab")
+            expect(candidates.first).to_be_focused()
+            page.keyboard.press(key_name)
+            expect(field).to_have_value(candidate_values[0])
+            field.fill("5 mLx")
+            field.press("Enter")
+            expect(candidates).to_have_count(2, timeout=120000)
         settings.locator(":scope > summary").click()
         mode.select_option("reading")
         settings.locator(":scope > summary").click()
