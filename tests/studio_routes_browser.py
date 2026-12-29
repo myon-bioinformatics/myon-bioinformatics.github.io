@@ -187,9 +187,9 @@ def _imported(page, action, file, *, chooser_trace=None):
 
 
 def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
-    """The manual's own draft, a PNG, and a refused image. Only the editor needs Pyodide."""
-    manual = SITE_READ("docs/site.md#better-than-word")
-    example = manual.split("````markdown\n")[1].split("\n````")[0]
+    """The draft 🗃️ 例の工房 gives, a PNG, and a refused image. Only the editor needs Pyodide."""
+    manual = SITE_READ("docs/site.md#examples")
+    example = manual.split("### 📽️ 画像とスライド\n")[1].split("````markdown\n")[1].split("\n````")[0]
     png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
     assert len(png) > 256 * 1024
     image = '''```toon
