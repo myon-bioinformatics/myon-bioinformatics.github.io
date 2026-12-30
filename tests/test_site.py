@@ -8362,11 +8362,14 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     data = {**tool.tables(ROOT), "programs": [{**row, "relations": [], "sources": [source("https://a.example/1#top", "最高で200万円", "10 万円"), source("https://a.example/2", "書いていない句")]}]}
     pages = {"https://a.example/1": tool.page_text("<p>最高で<b>200</b>万円、\n10万円</p><script>x</script>".encode("shift_jis"), "text/html; charset=Shift_JIS"),
              "https://a.example/2": "別の文"}
+    assert tool.page_text("<title>会議録</title>二十三区は全て".encode("cp932")) == "会議録二十三区は全て"                  # 📜 an old page that does not say its charset
+    assert "pypdf[crypto]" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")                                                    # 🔒 or the locked official PDFs go unread
     first = tool.observe(data, {}, pages.__getitem__, "2026-12-30")
     assert [first[url]["state"] for url in pages] == ["same", "unmatched"]
     assert tool.observe(data, first, None, "2027-01-02") == first                                    # read this week: nothing is fetched
     away = tool.observe(data, first, {}.__getitem__, "2027-01-06")
     assert [away[url]["state"] for url in pages] == ["unread", "unread"] and len(away["https://a.example/1"]["found"]) == 2
+    assert tool.observe(data, away, None, "2027-01-06") == away and tool.observe(data, away, pages.__getitem__, "2027-01-07")["https://a.example/1"]["state"] == "same"   # asked again the next day
     pages["https://a.example/1"] = "最高で300万円、10万円"
     for before in (first, away):
         changed = tool.observe(data, before, pages.__getitem__, "2027-01-20")

@@ -626,9 +626,15 @@ def page_text(raw: bytes, content_type: str = "") -> str:
     if raw.startswith(b"%PDF"):
         import io
         from pypdf import PdfReader
-        return plain("".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages))
+        text = plain("".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages))
+        if not text:
+            raise ValueError("📄 文字の無いPDF")                            # a scan says nothing about the rule
+        return text
     named = re.search(r"charset=[\"']?([\w-]+)", content_type + raw[:2048].decode("ascii", "ignore"), re.I)
-    text = raw.decode(named[1] if named else "utf-8", "replace")
+    try:
+        text = raw.decode(named[1] if named else "utf-8", "replace" if named else "strict")
+    except UnicodeDecodeError:                                              # no charset said, and not UTF-8
+        text = raw.decode("cp932", "replace")
     return plain(html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?is)<(script|style)\b.*?</\1>|<!--.*?-->", "", text))))
 
 
@@ -636,7 +642,7 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days:
     """Read each official page again and look for the sentences the rules rest on. ``same``: all are there. ``changed``: one that a run had
     found before is gone, so the rule may have been amended. ``unmatched``: one was never found (the wording or the page's form, not an
     amendment). ``unread``: the page did not answer, which keeps what the last run found. The oldest are read first, ``limit`` at a time, and a
-    page read within ``days`` waits, so the file changes only where there is something to say."""
+    page read within ``days`` waits (one that did not answer, only until the next day), so the file changes only where there is something to say."""
     from datetime import date
     wanted = {}
     for row in data["programs"]:
@@ -645,7 +651,7 @@ def observe(data: dict, before: dict, fetch, today: str, limit: int = 150, days:
     after = {url: before[url] for url in wanted if url in before}
     due = sorted((after.get(url, {}).get("on", ""), url) for url in wanted
                  if set(after.get(url, {}).get("found", [])) | set(after.get(url, {}).get("missing", [])) != wanted[url]
-                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= days)
+                 or (date.fromisoformat(today) - date.fromisoformat(after[url]["on"])).days >= (1 if after[url]["state"] == "unread" else days))
     for _, url in due[:limit]:
         had = after.get(url, {})
         try:
