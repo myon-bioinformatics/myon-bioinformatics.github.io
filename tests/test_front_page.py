@@ -2193,6 +2193,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.add_init_script(r"""
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
+      Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: undefined});
       window.readerReleases = 0;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
@@ -2231,6 +2232,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.goto("/tools/#judgment")
     page.wait_for_function("uiViews.current === 'judgment'")
     cards = page.locator("#search-list > li")
+    expect(page.locator("#search-capture")).to_be_hidden()   # 📱 no screen capture on this device: no button that can only fail
     for size in ((17, 13), (13, 17)):
         page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
         page.wait_for_function("width => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === 'sample.png' && value.entries[0].width === width;}", arg=size[0])

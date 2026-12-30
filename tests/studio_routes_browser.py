@@ -4865,6 +4865,9 @@ def test_unit_studio_handwriting_and_pc_candidates(staged_chromium, request, wid
         mode.select_option("reading")
         settings.locator(":scope > summary").click()
         expect(root).to_be_visible()
+        # 🔢 the phone design keeps the keypad's own rows: 7 4 1 0 stand in one column
+        lefts = [page.locator(f'#unit-studio-keys [data-unit-studio-key="{digit}"]').bounding_box()["x"] for digit in "7410"]
+        assert max(lefts) - min(lefts) < 1, lefts
         field.fill("12.5 J")
         target = root.locator('[data-hand-target] button[data-start="1"]')
         expect(target).to_have_text("2")
