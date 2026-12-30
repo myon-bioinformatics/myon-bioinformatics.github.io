@@ -170,3 +170,26 @@ def test_door_and_example_labels_identify_destinations_and_targets(tmp_path):
     assert len(sample.copy_names) == 2 and len(set(sample.copy_names)) == 2
     assert all('例 & 条件' in n and '<a "x">' in n for n in sample.copy_names)
     assert rendered.count('&lt;a &quot;x&quot;&gt;</code>') == 2
+
+
+def test_aria_contract_in_page_sources():
+    """♿ #1050: a labelled div has a role, a th says its scope, aria-selected only on tabs, a modal dialog keeps Tab inside,
+    and the world's invisible radios show their keyboard focus on their labels."""
+    sources = {path.name: path.read_text(encoding='utf-8') for path in (ROOT / 'scripts').glob('*.py')}
+    for name, text in sources.items():
+        for tag in re.findall(r'<div\b[^>]*\baria-label=[^>]*>', text):
+            assert 'role=' in tag, (name, tag)
+        for tag in re.findall(r'<th\b[^>]*>', text):
+            assert 'scope=' in tag, (name, tag)
+        if 'aria-selected' in text:
+            assert 'role="tab"' in text or "role:'tab'" in text or 'role:"tab"' in text, name
+    world = sources['world.py']
+    assert world.count("'aria-modal','true'") == 1 and '"aria-modal":' not in world and "e.key==='Tab'" in world   # 🪟 the ask is modal; the game card is not
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('world', ROOT / 'scripts/world.py')
+    W = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(W)
+    css = W.world_css(W.example_data('cities'))
+    wid = W.world_validate(W.example_data('cities'))['id']
+    for radio in re.findall(rf'id="({re.escape(wid)}-(?:floor|cat)-[^"]+)"', W.world_html(W.example_data('cities'))):
+        assert f':has(#{radio}:focus-visible) label[for="{radio}"]{{outline:' in css, radio

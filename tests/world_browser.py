@@ -127,12 +127,23 @@ class AreaTests(unittest.TestCase):
             expect(space.locator(f'.ui-floor[data-floor="{route}"]')).to_be_visible()
         space.locator(".ui-world-pick-grid [data-emoji]").first.click()
         expect(space.locator(".ui-floor:visible .ui-player")).to_be_visible()
+        home = space.locator("[data-home]")
+        if home.count() and home.first.is_visible():           # ❓ the world's modal ask: Tab and Shift+Tab stay on its buttons
+            home.first.click()
+            ask = space.locator(".ui-world-ask [role=dialog][aria-modal=true]")
+            expect(ask).to_be_visible()
+            for key in ("Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"):
+                page.keyboard.press(key)
+                self.assertTrue(ask.evaluate("card => card.contains(document.activeElement)"), key)
+            page.keyboard.press("Escape")
+            expect(ask).to_have_count(0)
         if route in HUD:
             expect(space.locator(HUD[route]).first).to_be_visible()
         if route in JOURNAL:                                    # 🪟 one card for every game: the focus goes in, Escape gives it back to the map
             space.locator(JOURNAL[route]).click()
             card = space.locator(".ui-rpg-overlay [role=dialog]")
-            expect(card.locator(".ui-rpg-tabs [aria-selected=true]")).to_have_count(1)
+            expect(card.locator(".ui-rpg-tabs [aria-pressed=true]")).to_have_count(1)
+            expect(card).not_to_have_attribute("aria-modal", "true")   # 📜 outside the card stays usable: a non-modal dialog
             expect(card.locator(".ui-rpg-close")).to_be_focused()
             page.keyboard.press("Escape")
             expect(card).to_have_count(0)

@@ -120,7 +120,7 @@ EDITOR_HTML = """
   <div id="video-timeline" hidden></div>
   <div class="ui-grid" data-video-workspace data-ui-design-workspace>
     <section data-video-preview data-ui-design-region="preview" data-ui-design-live aria-label="{preview}">
-  <div id="video-stage" aria-label="{stage}">
+  <div id="video-stage" role="group" aria-label="{stage}">
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
@@ -170,7 +170,7 @@ EDITOR_HTML = """
   </details>
   <details name="motion-tracks" data-video-look>
     <summary title="{studio_track_appearance}">{track_look}</summary>
-    <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
+    <div data-video-appearance-host role="group" aria-label="{studio_track_appearance}"></div>
   </details>
   <details name="motion-tracks">
     <summary title="{extra_tracks_note}">{add_tracks}</summary>

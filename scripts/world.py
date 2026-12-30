@@ -2521,7 +2521,7 @@ def _rpg_hud_html(rpg: dict[str, Any] | None) -> str:
     fame_hud = ('<button type="button" class="ui-rpg-pill" data-rpg-fame-btn aria-label="ファンの鑑・知名度手帳">📣 <span data-rpg-fame-text>知名度 0pt (見習い)</span></button>'
                 if rpg.get("fame") else "")
     return (
-        '<div class="ui-rpg-hud" hidden aria-label="冒険ステータス">'
+        '<div class="ui-rpg-hud" role="group" hidden aria-label="冒険ステータス">'
         '<span class="ui-rpg-stat ui-rpg-hero" data-rpg-hero>🧙 Lv.1</span>'
         + _hud_meter("rpg-hp", "❤️", hero["hp"], stat_class=" ui-rpg-hp")
         + _hud_meter("rpg-mp", "💧", hero["mp"], secondary=True, stat_class=" ui-rpg-mp")
@@ -2842,7 +2842,7 @@ _WORLD_RPG_CSS = (
     ".ui-rpg-btn:hover:not(:disabled),.ui-rpg-btn:focus-visible:not(:disabled){border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 14%,var(--ui-panel))}"
     ".ui-rpg-btn:disabled{opacity:.48;cursor:not-allowed}"
     ".ui-rpg-btn[data-primary]{background:var(--ui-accent);color:var(--ui-bg);border-color:var(--ui-accent)}"
-    ".ui-rpg-btn[aria-selected=\"true\"]{background:var(--ui-accent);color:var(--ui-bg);border-color:var(--ui-accent)}"
+    ".ui-rpg-btn[aria-pressed=\"true\"]{background:var(--ui-accent);color:var(--ui-bg);border-color:var(--ui-accent)}"
     ".ui-rpg-cmd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}"
     ".ui-rpg-foe-box{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel)}"
     ".ui-rpg-foe-sprite{font-size:2.4rem;line-height:1;min-width:48px;text-align:center}"
@@ -2924,6 +2924,7 @@ def world_css(spec: Any, *, base: bool = True) -> str:
         radio = f"#{wid}-floor-{f['id']}"
         rules.append(f'.ui-world:has({radio}:checked) .ui-floor[data-floor="{f["id"]}"]{{display:block}}')
         rules.append(f'.ui-world:has({radio}:checked) label[for="{wid}-floor-{f["id"]}"]{{background:var(--ui-accent);color:var(--ui-bg)}}')
+        rules.append(f'.ui-world:has({radio}:focus-visible) label[for="{wid}-floor-{f["id"]}"]{{outline:2px solid var(--ui-fg);outline-offset:2px}}')
     for kind in sorted({q["kind"] for f in world["floors"] for q in f.get("props", [])} & WORLD_LOOK.keys()):
         colour, glyph, once = WORLD_LOOK[kind]
         picture = ""
@@ -2948,6 +2949,8 @@ def world_css(spec: Any, *, base: bool = True) -> str:
     for c in [""] + categories if categories else []:
         rules.append(f'.ui-world:has(#{wid}-cat-{"value-" + c if c else "all"}:checked) label[for="{wid}-cat-{"value-" + c if c else "all"}"]'
                      f'{{background:var(--ui-accent);color:var(--ui-bg)}}')
+        rules.append(f'.ui-world:has(#{wid}-cat-{"value-" + c if c else "all"}:focus-visible) label[for="{wid}-cat-{"value-" + c if c else "all"}"]'
+                     f'{{outline:2px solid var(--ui-fg);outline-offset:2px}}')   # ⌨️ the radio itself is invisible: its label shows the focus
     if world["shots"]:
         rules.append('.ui-world-shots[data-js]:not(:has(.ui-shot-mark[data-lit])) .ui-shot[data-i="0"]{opacity:1;transform:none}')
     for i, s in enumerate(world["shots"]):
@@ -3162,6 +3165,7 @@ if(pick){const box=pick.querySelector('input');showPick(true);pick.addEventListe
  pick.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const g=cleanAvatar(box.value);if(g)choose(g);else if(!box.value.trim())closePick();else{box.setCustomValidity(chromeWord(lang,'invalid'));box.reportValidity()}});
  box.addEventListener('input',()=>box.setCustomValidity(''));el.querySelector('[data-pick-open]')?.addEventListener('click',()=>{box.value='';box.setCustomValidity('');showPick(true)})}
 // ask(glyph,choices,t): the world's one dialog for choosing or confirming. Icons in, the picked value out (a promise; null = ✖️, Esc or a tap outside).
+// It is modal (aria-modal): Tab and Shift+Tab go round its buttons and never reach the map behind it.
 // A choice is {glyph,t,value} with t naming a catalogue word; el.ask lets the page that embeds the world call it too.
 let asking=null;
 const ask=(glyph,choices,t)=>new Promise(done=>{asking?.(null);const box=document.createElement('div'),card=document.createElement('div'),head=document.createElement('h3'),grid=document.createElement('div');
@@ -3169,7 +3173,7 @@ const ask=(glyph,choices,t)=>new Promise(done=>{asking?.(null);const box=documen
  head.setAttribute('aria-hidden','true');head.textContent=glyph;grid.className='ui-world-pick-grid';
  const end=v=>{asking=null;box.remove();el.removeAttribute('data-ask');view.focus({preventScroll:true});done(v)};
  for(const c of[...choices,{glyph:'✖️',t:'close',value:null}]){const b=document.createElement('button');b.type='button';b.textContent=c.glyph;b.dataset.t=c.t;b.addEventListener('click',()=>end(c.value));grid.append(b)}
- box.addEventListener('click',e=>{if(e.target===box)end(null)});box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();end(null)}});
+ box.addEventListener('click',e=>{if(e.target===box)end(null)});box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();end(null)}else if(e.key==='Tab'){e.preventDefault();const bs=[...grid.querySelectorAll('button')];bs.at((bs.indexOf(document.activeElement)+(e.shiftKey?-1:1))%bs.length).focus()}});
  card.append(head,grid);box.append(card);(pick?pick.parentElement:view.parentElement).append(box);say(box);el.setAttribute('data-ask','');asking=end;grid.querySelector('button').focus()});
 el.ask=ask;
 // 🖼️📷 a floor marked real can show a photo you pick or your camera behind its props. It is only shown (an object URL or a camera stream on an element of this page):
@@ -4509,7 +4513,8 @@ const worldBtn=(textContent,onclick,more={})=>worldEl("button",{type:"button",cl
 const worldP=(textContent,className="ui-rpg-subnote")=>worldEl("p",{className,textContent});
 
 // 🪟 A map's one card (a dialog over it, whichever of its games opens it) and one toast. Focus goes into the card and back to the map;
-// Escape closes it, also when the pressed button went away and the focus fell to the page. What stands outside the card stays usable (📜).
+// Escape closes it, also when the pressed button went away and the focus fell to the page. What stands outside the card stays usable (📜),
+// so the card is a non-modal dialog (no aria-modal).
 function worldCards(el){
  if(el.worldCards)return el.worldCards;
  const overlay=worldEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=worldEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
@@ -4517,7 +4522,7 @@ function worldCards(el){
  const say=msg=>{toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{toast.hidden=true},3200)};
  const close=()=>{overlay.hidden=true;overlay.replaceChildren();el.querySelector(".ui-world-view")?.focus({preventScroll:true})};
  const show=(title,label,kids,{name="",leave="とじる"}={})=>{
-  const card=worldEl("div",{className:"ui-rpg-card"+name,role:"dialog","aria-modal":"true","aria-label":label},
+  const card=worldEl("div",{className:"ui-rpg-card"+name,role:"dialog","aria-label":label},
    worldEl("div",{className:"ui-rpg-card-head"},worldEl("h3",{className:"ui-rpg-card-title",textContent:title}),
     worldEl("button",{type:"button",className:"ui-rpg-close","aria-label":leave,textContent:"✖️",onclick:close})),...kids);
   overlay.replaceChildren(card);overlay.hidden=false;card.querySelector("[data-primary],button")?.focus({preventScroll:true});return card;
@@ -4525,7 +4530,7 @@ function worldCards(el){
  // 📖 a card of tabs [[key, words, draw(again) → nodes]]
  const tabbed=(title,label,tabs,active)=>{
   const body=worldEl("div"),draw=()=>body.replaceChildren(...tabs.find(([key])=>key===active)[2](draw));
-  const buttons=tabs.map(([key,words])=>worldBtn(words,()=>{active=key;tabs.forEach(([k],i)=>buttons[i].setAttribute("aria-selected",String(k===key)));draw()},{"aria-selected":String(key===active)}));
+  const buttons=tabs.map(([key,words])=>worldBtn(words,()=>{active=key;tabs.forEach(([k],i)=>buttons[i].setAttribute("aria-pressed",String(k===key)));draw()},{"aria-pressed":String(key===active)}));
   draw();show(title,label,[worldEl("div",{className:"ui-rpg-tabs"},...buttons),body],{name:" ui-rpg-journal-card"});
  };
  document.addEventListener("keydown",e=>{
