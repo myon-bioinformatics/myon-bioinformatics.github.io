@@ -646,8 +646,7 @@ def test_village_names_picker_and_relic_header_are_readable(site, browser, width
             settings.locator("> summary").click()
         world.locator("[data-names-pick]").select_option("names")
         expect(world).to_have_attribute("data-names", "names")
-        page.wait_for_timeout(50)
-        overlap = world.locator('.ui-floor[data-floor="meadow"] .ui-spot').evaluate_all("""spots => {
+        overlapping = """spots => {
           const wanted = ['道具屋の店主', '村長', 'はじまりの村', '研究員'];
           const boxes = spots.filter(e => wanted.some(name => e.textContent.includes(name))).map(e => {
             const r = e.getBoundingClientRect();
@@ -660,7 +659,11 @@ def test_village_names_picker_and_relic_header_are_readable(site, browser, width
             if (ox > 2 && oy > 2) hits.push([a.text, b.text, ox, oy]);
           }
           return {boxes, hits};
-        }""")
+        }"""
+        # ⏳ retried until the four names stand apart (a condition, not a fixed pause), then measured once more for the message
+        page.wait_for_function(f"""world => {{ const seen = ({overlapping})([...world.querySelectorAll('.ui-floor[data-floor="meadow"] .ui-spot')]);
+          return seen.boxes.length === 4 && !seen.hits.length; }}""", arg=world.element_handle(), timeout=5000)
+        overlap = world.locator('.ui-floor[data-floor="meadow"] .ui-spot').evaluate_all(overlapping)
         assert len(overlap["boxes"]) == 4 and not overlap["hits"], overlap
     finally:
         page.close()
