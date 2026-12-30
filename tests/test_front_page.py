@@ -3695,6 +3695,106 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
 
+@pytest.mark.parametrize(("scenario", "attempt"), (
+    ("cold-examples", 1), ("cold-worlds", 1),
+    ("cold-worlds", 2), ("cold-examples", 2),
+    ("cold-examples", 3), ("cold-worlds", 3),
+    ("warm-examples", 1), ("nested-example", 1),
+))
+def test_workshop_startup_trace(page, capsys, record_property, scenario, attempt):
+    """#1061: separate shell transfer, route transfer, visibility and a working user action.
+
+    Each parameter gets the existing fresh visitor/context. The staged server isolates
+    browser work; these times are observations, never a threshold or real-network claim.
+    """
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    marks = {}
+    now = lambda: page.evaluate("performance.now()")
+    if scenario == "warm-examples":
+        page.goto("/tools/#home", wait_until="domcontentloaded")
+        page.wait_for_function("uiViews.current === 'home' && !document.documentElement.dataset.uiViewLoading")
+        marks["start"] = now()
+        page.goto("/tools/#examples")
+    else:
+        anchor = ("worlds" if scenario == "cold-worlds" else
+                  "examples--markdown-の記法" if scenario == "nested-example" else "examples")
+        page.goto("/tools/#" + anchor, wait_until="commit")
+        marks["start"] = 0
+    if scenario == "cold-worlds":
+        shell = page.locator('[data-world-shell][data-world-route="world"]')
+        expect(shell).to_be_visible(timeout=30000)
+        marks["route_visible"] = now()
+        picker = page.locator("#overworld-map .ui-world-pick-grid [data-emoji]").first
+        expect(picker).to_be_visible(timeout=30000)
+        marks["first_control_visible"] = now()
+        picker.click()
+        expect(page.locator("#overworld-map .ui-world-pick")).to_be_hidden()
+        marks["first_action"] = now()
+        # Pause is inside a deliberately closed settings menu; use the primary
+        # visible world lift instead and verify the actual selected floor.
+        lift = page.locator("#overworld-map .ui-world-goto")
+        expect(lift).to_be_visible(timeout=30000)
+        expect(lift).to_have_value("meadow")
+        lift.select_option("forest")
+        expect(page.locator("#overworld-floor-forest")).to_be_checked()
+        expect(lift).to_have_value("forest")
+        marks["post_gate_action"] = now()
+        route = "#world-design-panel"
+        wanted = ["/tools/views/worlds.html"]
+    else:
+        # Navigation at commit precedes module initialization on cold routes.
+        page.wait_for_function("typeof uiViews !== 'undefined' && uiViews.current === 'examples' && !document.documentElement.dataset.uiViewLoading", timeout=30000)
+        expect(page.locator("#examples-panel h1")).to_be_visible(timeout=30000)
+        marks["route_visible"] = now()
+        if scenario == "nested-example":
+            section = page.locator('details.ui-nav-section:has(> h3[id="examples--markdown-の記法"])')
+            expect(section.locator(":scope > template[data-src]")).to_have_count(0, timeout=30000)
+            wanted = ["/tools/views/examples.html", "/tools/views/examples-2.html"]
+        else:
+            menu = page.locator('#examples-panel a[href="#examples-unit-studio"]').first
+            expect(menu).to_be_visible(timeout=30000)
+            marks["first_control_visible"] = now()
+            menu.click()
+            section = page.locator("details.ui-nav-section:has(> h2#examples-unit-studio)")
+            wanted = ["/tools/views/examples.html"]
+        example = section.locator("[data-example]:has([data-example-copy])").filter(visible=True).first
+        button = example.locator("[data-example-copy]")
+        expect(button).to_be_visible(timeout=30000)
+        marks.setdefault("first_control_visible", now())
+        marks["copy_control_visible"] = now()
+        written = example.locator("code").first.text_content().removesuffix("\n")
+        assert written
+        button.click()
+        expect(button).to_have_text("✅")
+        assert written in page.evaluate("navigator.clipboard.readText()")
+        marks["first_action"] = now()
+        route = "#examples-panel"
+
+    trace = page.evaluate("""selector => {
+      const root = document.querySelector(selector);
+      const visible = [...root.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')].filter(e =>
+        !e.disabled && e.getClientRects().length && getComputedStyle(e).visibility === 'visible' &&
+        !e.closest('[hidden],[inert]')).length;
+      const entry = e => ({path:new URL(e.name).pathname,start:e.startTime,
+        responseStart:e.responseStart,end:e.responseEnd,transfer:e.transferSize,decoded:e.decodedBodySize});
+      return {navigation:entry(performance.getEntriesByType('navigation')[0]),
+        resources:performance.getEntriesByType('resource').map(entry),layoutVisibleCandidates:visible,
+        routeElements:root.querySelectorAll('*').length};
+    }""", route)
+    matching = [e for e in trace["resources"] if e["path"] in wanted]
+    assert set(e["path"] for e in matching) == set(wanted), matching
+    assert all(e["end"] >= e["responseStart"] >= e["start"] >= 0 for e in matching), matching
+    assert marks["first_action"] >= marks["route_visible"] >= marks["start"]
+    trace["resources"] = matching
+    trace.update(scenario=scenario, attempt=attempt, viewport=[390, 800], marks=marks,
+                 browser=page.context.browser.version, scope="staged-local; layout visible candidates are not proven operable")
+    receipt = json.dumps(trace, sort_keys=True, ensure_ascii=False)
+    record_property("workshop_startup_trace", receipt)
+    with capsys.disabled():
+        print("WORKSHOP_STARTUP_TRACE " + receipt, flush=True)
+
+
 def test_the_examples_page_shows_one_tool_at_a_time_and_each_example_opens_in_its_tool_with_a_gif(page):
     """🗃️ 例の工房: the 🗃️ beside a tool's ✏️ opens that tool's section alone, 📋 copies an example, and ▶ puts it into the field its tool
     takes it in: a line (📐), a manuscript (🧊) and the chat's own field, which is beside the view (💬, nothing is sent). Frames go to
