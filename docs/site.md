@@ -265,11 +265,12 @@ made_of[16]{name,role}:
   TalkCompress,会話の短縮
   Err-o-RoadRunner,エラーの手がかり
   myon-bioinformatics,自己紹介と一覧の元
-words[14]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[15]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   ワールド,Worlds,Mondes,Mundos,Mundos,العوالم,世界,Миры,Dunia,Welten,Ulimwengu
   地図のピン,Map pins,Épingles de la carte,Marcadores del mapa,Marcadores do mapa,دبابيس الخريطة,地图标记,Метки на карте,Pin peta,Kartenpins,Pini za ramani
   曲,Song,Morceau,Canción,Música,المقطوعة,乐曲,Мелодия,Lagu,Stück,Wimbo
   下書き,Drafts,Brouillons,Borradores,Rascunhos,المسودات,草稿,Черновики,Draf,Entwürfe,Rasimu
+  原稿・入力,Manuscripts and inputs,Manuscrits et saisies,Manuscritos y entradas,Manuscritos e entradas,المخطوطات والمدخلات,文稿和输入,Рукописи и ввод,Naskah dan masukan,Manuskripte und Eingaben,Miswada na ingizo
   スライド,Slides,Diapositives,Diapositivas,Slides,الشرائح,幻灯片,Слайды,Slide,Folien,Slaidi
   コピー履歴,Copy history,Historique des copies,Historial de copias,Histórico de cópias,سجل النسخ,复制记录,История копирования,Riwayat salinan,Kopierverlauf,Historia ya nakala
   録音,Recordings,Enregistrements,Grabaciones,Gravações,التسجيلات,录音,Записи,Rekaman,Aufnahmen,Rekodi

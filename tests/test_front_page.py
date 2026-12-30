@@ -5477,7 +5477,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                     "Hiragana", "Hiragana + Katakana",
                     "Hiragana + Katakana + Latin letters", "All (+ Kanji)",
                 )
-            )
+            ) + Counter({("text", "label", None, "📝 Manuscripts and inputs"): 1})
         return [*blueprobe["locale"].filter_items(items, allow_patterns=allowed),
                 *({"kind": "missing_expected", "item": list(key), "count": count}
                   for key, count in (required - actual).items())]

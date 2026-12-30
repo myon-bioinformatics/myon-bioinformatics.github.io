@@ -3111,7 +3111,7 @@ def panel(ui):
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     editor = (
         f'<details data-ui-design-region="editor" data-ui-design-live><summary{psw_theme.design_label_attrs("✍️ Markdown 原稿を編集")}>✍️ Markdown 原稿を編集</summary>'
-        '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
+        '<textarea id="rich-markdown-source" data-ui-draft="myon-portable-markdown" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details>'
     )
