@@ -1169,7 +1169,7 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         before = target.evaluate(stored)
         said, reads = target.locator(root + "[data-spell-said]"), target.locator(root + "[data-spell-file]")
         reads.set_input_files({"name": "spell.png", "mimeType": "image/png", "buffer": photo})
-        expect(said).to_contain_text("🔎 🎨 設定 · 🌍 ワールド · 📍 地図のピン · 🎼 曲 · 📝 下書き · 8 → 🔮")
+        expect(said).to_contain_text(f"🔎 🎨 設定 · 🌍 ワールド · 📍 地図のピン · 🎼 曲 · 📝 下書き · {len(kept)} → 🔮")
         assert target.evaluate(stored) == before
         address = target.locator(root + "[data-spell-text]").input_value()
         cast(target)
