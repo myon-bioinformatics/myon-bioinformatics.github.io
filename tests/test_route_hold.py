@@ -120,6 +120,12 @@ def test_framed_view_keeps_the_previous_view_until_its_frame_loads_and_closes_th
             assert held, "the frame's assets must still be intercepted"
             assert held_view(page) == 'pdf-studio'
             assert visible_views(page) == ['pdf-studio']
+            assert page.evaluate("uiViews.current") == 'slide-studio'
+            pdf = page.locator('#pdf-studio')
+            sync_api.expect(pdf).to_have_attribute('aria-busy', 'true')
+            assert pdf.evaluate('v => v.inert')
+            assert pdf.evaluate("v => getComputedStyle(v).opacity") == '0.6'
+            assert pdf.evaluate('v => v.childNodes.length') > 0
             assert not library.evaluate('e => e.open')                                  # 📚 closed on leaving
             assert page.locator('#pdf-studio .library-picker').evaluate('e => e.hidden')   # the folded picker stays folded
             for route in held:

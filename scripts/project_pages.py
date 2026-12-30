@@ -3057,7 +3057,19 @@ addEventListener('hashchange', () => {
 });
 new MutationObserver(() => {
   if (hold) {
-    if (target.hidden === false && target.querySelector(':scope>[data-ui-view-wait]')) target.hidden = true;
+    // The deferred markup itself can contain a frame. When PSWB activates that markup it hides the old view
+    // and shows the new one again, but its frame has not necessarily loaded (ui-chrome-view has not fired).
+    const waiting = target.querySelector(':scope>[data-ui-view-wait]')
+      || (globalThis.uiViews?.current === target.id && target.querySelector('iframe.ui-view-frame:not([data-ready])'));
+    if (waiting) {
+      if (hold.hidden) {
+        hold.hidden = false;
+        hold.inert = true;
+        styles(hold, false);
+        for (const picker of folded) if (hold.contains(picker)) picker.hidden = true;
+      }
+      if (!target.hidden) target.hidden = true;
+    }
     return;
   }
   const prev = shown && document.getElementById(shown);
