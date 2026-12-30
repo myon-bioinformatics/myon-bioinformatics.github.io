@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T21:07:16Z",
+  "generatedAt": "2026-12-30T23:22:03Z",
   "owner": "myon-bioinformatics",
   "day14": "2026-12-16",
   "day30": "2026-11-30",
@@ -38,16 +38,16 @@
             "sampled": 2,
             "failed": 0
           },
-          "Links": {
-            "sampled": 2,
-            "failed": 0
-          },
           "DRAgoWing reports": {
             "sampled": 2,
             "failed": 0
           },
           "Canonical package integration": {
             "sampled": 1,
+            "failed": 0
+          },
+          "Links": {
+            "sampled": 2,
             "failed": 0
           }
         },
@@ -223,27 +223,36 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 1,
+        "failed": 2,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 18,
+            "sampled": 16,
             "failed": 1
           },
-          "Pages": {
+          "npm_and_yarn in /. for glob - Update #1839328859": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "npm_and_yarn in /. for glob - Update #1839204573": {
             "sampled": 1,
             "failed": 0
           },
-          "npm_and_yarn in /. for minimatch - Update #1837717319": {
+          "Graph Update: uv in /. #1839200780": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Pages": {
             "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 3,
           "unobservedRuns": 0,
           "failedJobs": {
+            "Dependabot": 1,
             "node": 1
           },
           "failureIdentity": {
@@ -443,11 +452,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 17,
+            "sampled": 18,
             "failed": 0
           },
           "Pages": {
-            "sampled": 2,
+            "sampled": 1,
             "failed": 0
           },
           "Graph Update: uv in /. #1836774029": {
@@ -456,7 +465,7 @@
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -804,27 +813,33 @@
       "stalePulls30": 0,
       "ci": {
         "sampled": 20,
-        "failed": 0,
+        "failed": 1,
         "latest": "success",
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 18,
+            "sampled": 17,
+            "failed": 0
+          },
+          "npm_and_yarn in /tools/build/browser-modules for tar - Update #1839263631": {
+            "sampled": 1,
+            "failed": 1
+          },
+          "Graph Update: uv in /. #1839260530": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
             "sampled": 1,
             "failed": 0
-          },
-          "Galleria optional UI": {
-            "sampled": 1,
-            "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 1,
+          "observedRuns": 2,
           "unobservedRuns": 0,
-          "failedJobs": {},
+          "failedJobs": {
+            "Dependabot": 1
+          },
           "failureIdentity": {
             "sampled": 0,
             "succeeded": 0,
@@ -860,7 +875,11 @@
         "observed": true,
         "byWorkflow": {
           "CI": {
-            "sampled": 15,
+            "sampled": 14,
+            "failed": 0
+          },
+          "Graph Update: uv in /. #1839237263": {
+            "sampled": 1,
             "failed": 0
           },
           "Pages": {
@@ -945,33 +964,37 @@
         "latest": "success",
         "observed": true,
         "byWorkflow": {
-          "Python tests": {
+          "Recommended vendor candidate": {
             "sampled": 6,
             "failed": 0
           },
-          "Parent pin check": {
-            "sampled": 2,
-            "failed": 0
-          },
-          "Recommended vendor candidate": {
-            "sampled": 5,
-            "failed": 0
-          },
-          "Vendor consumer lock reconciliation": {
-            "sampled": 3,
-            "failed": 0
-          },
-          "Vendor fleet registration plan": {
-            "sampled": 3,
+          "Python tests": {
+            "sampled": 6,
             "failed": 0
           },
           "Parent child CI": {
             "sampled": 1,
             "failed": 0
+          },
+          "Parent pin check": {
+            "sampled": 4,
+            "failed": 0
+          },
+          "Pages": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Vendor consumer lock reconciliation": {
+            "sampled": 1,
+            "failed": 0
+          },
+          "Vendor fleet registration plan": {
+            "sampled": 1,
+            "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 0,
+          "observedRuns": 1,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -994,10 +1017,22 @@
     {
       "name": "myon-bioinformatics.github.io",
       "archived": false,
-      "openIssues": 5,
+      "openIssues": 7,
       "openPulls": 0,
       "labeled": [],
       "otherOpen": [
+        {
+          "kind": "issue",
+          "number": 1119,
+          "title": "動画題材のシミュレーション工房化（題材特定から）— Aoi/SSIS/FFS組合せと不足機能の検討",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/1119"
+        },
+        {
+          "kind": "issue",
+          "number": 1118,
+          "title": "ブルネレスキのドーム（型枠なし・二重殻・ヘリンボーン・チェーン）— Aoi/SSIS/FFS組合せと不足機能の検討",
+          "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/issues/1118"
+        },
         {
           "kind": "issue",
           "number": 1114,
@@ -1039,33 +1074,29 @@
         "latest": null,
         "observed": true,
         "byWorkflow": {
-          "Update repos API": {
-            "sampled": 1,
-            "failed": 0
-          },
-          "Graph Update: uv in /. #1839115149": {
-            "sampled": 1,
-            "failed": 0
-          },
-          "Vendor lock": {
-            "sampled": 7,
-            "failed": 0
-          },
-          "CI": {
+          "Pages": {
             "sampled": 4,
             "failed": 0
           },
           "Stagehand v4 dual-SDK reference": {
-            "sampled": 4,
+            "sampled": 5,
             "failed": 0
           },
-          "Pages": {
-            "sampled": 3,
+          "CI": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Vendor lock": {
+            "sampled": 5,
+            "failed": 0
+          },
+          "Update repos API": {
+            "sampled": 1,
             "failed": 0
           }
         },
         "jobs": {
-          "observedRuns": 2,
+          "observedRuns": 0,
           "unobservedRuns": 0,
           "failedJobs": {},
           "failureIdentity": {
@@ -1075,8 +1106,8 @@
             "skipped": 0
           },
           "deploy": {
-            "sampled": 2,
-            "succeeded": 2,
+            "sampled": 0,
+            "succeeded": 0,
             "failed": 0,
             "skipped": 0
           }
@@ -1401,7 +1432,7 @@
         "observed": true,
         "byWorkflow": {
           "Platform matrix": {
-            "sampled": 9,
+            "sampled": 11,
             "failed": 0
           },
           "Pages": {
@@ -1409,11 +1440,11 @@
             "failed": 0
           },
           "UI smoke": {
-            "sampled": 4,
+            "sampled": 3,
             "failed": 0
           },
           "CI": {
-            "sampled": 4,
+            "sampled": 3,
             "failed": 0
           }
         },
@@ -1455,16 +1486,16 @@
         "latest": "success",
         "observed": true,
         "byWorkflow": {
+          "LittleBit-Jev 3-Way and 5-Way Survey Verification": {
+            "sampled": 3,
+            "failed": 0
+          },
           "CI": {
-            "sampled": 17,
+            "sampled": 16,
             "failed": 0
           },
           "Pages": {
             "sampled": 1,
-            "failed": 0
-          },
-          "LittleBit-Jev 3-Way and 5-Way Survey Verification": {
-            "sampled": 2,
             "failed": 0
           }
         },
@@ -1590,7 +1621,7 @@
       "ci": {
         "sampled": 20,
         "failed": 0,
-        "latest": null,
+        "latest": "success",
         "observed": true,
         "byWorkflow": {
           "CI": {
@@ -2011,14 +2042,14 @@
     }
   ],
   "totals": {
-    "openIssues": 7,
+    "openIssues": 9,
     "openPulls": 0,
     "staleIssues14": 0,
     "staleIssues30": 0,
     "stalePulls14": 0,
     "stalePulls30": 0,
     "labeled": 0,
-    "ciFailed": 4,
+    "ciFailed": 6,
     "ciSampled": 600,
     "missingTests": 0,
     "codeScanning": null
