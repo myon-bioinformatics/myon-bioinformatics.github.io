@@ -26,6 +26,8 @@ from scripts.cli_support import load_module, rich_markdown
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = rich_markdown.read   # 📄 a page of docs/site.md
 PNG = __import__('runpy').run_path(str(ROOT / 'vendor/png.py'))           # 🖼 DRAgoWing's stdlib PNG module (encode)
+PYODIDE_BOOT_TIMEOUT_MS = 180_000   # 🐍 Cold Pyodide boot only
+WARM_PYODIDE_TIMEOUT_MS = 30_000    # ⚡ Already-warm Pyodide room, prebuilt preset, or JS view init
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 CURATED = json.loads((ROOT / "projects.json").read_text(encoding="utf-8"))
@@ -451,7 +453,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         }""", fragments[path])
         open_document(page, path)
         expect(box).to_have_value(source)
-        expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
+        expect(article).to_have_js_property("innerHTML", expected, timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
         expect(article.locator(".ui-params")).to_have_count(0)
         expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
@@ -1151,7 +1153,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     assert page.locator("#simplex-cells [data-waiting]").count() == 0     # numbers alone are drawn at once
     cells.first.fill("=B1+C1")
     page.locator("#preview-heading").click()
-    expect(cells.first).to_have_text("3", timeout=180000)                  # 🐍 the first formula starts the room (⏳ until then)
+    expect(cells.first).to_have_text("3", timeout=PYODIDE_BOOT_TIMEOUT_MS)                  # 🐍 the first formula starts the room (⏳ until then)
     assert "=B1+C1" in page.locator("#source").input_value()
     # The provider's computed CSV keeps its existing format, while the raw
     # expression remains in the input.
@@ -1224,7 +1226,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     assert reordered != data
     save.locator('summary').click()
     matrix_save = save.get_by_role('button', name='行列 TOON（元の順序・数式付き）', exact=True)
-    with page.expect_download(timeout=180000) as saved:   # 🐍 the room starts on this press and writes Ironmate's TOON
+    with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as saved:   # 🐍 the room starts on this press and writes Ironmate's TOON
         matrix_save.click()
     assert saved.value.suggested_filename == 'matrix.toon'
     toon = saved.value.path().read_text(encoding='utf-8')
@@ -1243,8 +1245,8 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         })
         reopened_table = reopened.locator("#simplex-cells #table-details")
         formula = reopened_table.locator('td[title^="A1 "][data-formula="=B1+C1"]')
-        expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=180000)
-        expect(formula).to_have_text("3", timeout=180000)          # 🐍 a new context: the formula waits for its own cold start
+        expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(formula).to_have_text("3", timeout=PYODIDE_BOOT_TIMEOUT_MS)          # 🐍 a new context: the formula waits for its own cold start
         expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
         reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
         assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data
@@ -1324,7 +1326,7 @@ def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, wi
              "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
     box, live = edit_manuscript(page), page.locator("#rich-markdown-live")
     box.fill(typed)
-    expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
+    expect(live).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)                     # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h3", has_text="終わり")).to_be_visible()
     expect(frame.locator(".rich-markdown-contents")).to_have_count(0)
@@ -1385,7 +1387,7 @@ def test_a_search_and_page_links_act_in_the_page_and_in_the_frame(page):
             page.goto("/tools/#examples-better-than-word")
             page.wait_for_function("uiViews.current === 'examples'")
             catalogue.locator("[data-example]").filter(has_text="🧭 進む").locator("[data-example-open]").click()
-            expect(article).to_contain_text("🧭 進む", timeout=180000)
+            expect(article).to_contain_text("🧭 進む", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         article.locator(".ui-tabs label").filter(has_text="🧭 進む").click()
         search = article.locator("form.ui-search")
         expect(search).to_be_visible()
@@ -1416,7 +1418,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
              "## 途中\n\n終わり\n")
     edit_manuscript(page).fill(typed)
     live = page.locator("#rich-markdown-live")
-    expect(live).to_be_visible(timeout=180000)
+    expect(live).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="途中")).to_be_visible()
     expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
@@ -3227,7 +3229,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         # Identify the tables by their headers, not by a positional/global cell.
         summary = scope.get_by_role("table").filter(has_text="総量の誤差（整数単位）")
         label = "RC = 8 s（編集）"
-        expect(summary.get_by_role("cell", name=label, exact=True)).to_be_visible(timeout=180000)
+        expect(summary.get_by_role("cell", name=label, exact=True)).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
         comparison = scope.get_by_role("table").filter(has_text="計算ステップ")
         rows = comparison.get_by_role("row").filter(has_text=label)
         expect(rows).to_have_count(3)
@@ -3300,7 +3302,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
                           "quantity: step\n    label: 経過ターン\n    unit: ターン").replace("dt: 1", "dt: 0.5")
     assert turn != edited
     source.fill("# ターン制の回路\n\n" + turn)
-    expect(live.locator(".dw-read li").last).to_contain_text("経過ターン (ターン) 24", timeout=180000)
+    expect(live.locator(".dw-read li").last).to_contain_text("経過ターン (ターン) 24", timeout=WARM_PYODIDE_TIMEOUT_MS)
     end_frame = live.locator("figure.aa-term").last.locator('pre[aria-label="🔢 経過ターン 24 ターン"]')
     expect(end_frame).to_have_count(1)
     expect(end_frame).to_contain_text("ポテンシャル")
@@ -3340,7 +3342,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.press("Control+End")
     page.keyboard.insert_text(addition)
     assert box.input_value() == typed
-    expect(live).to_be_visible(timeout=180000)                    # 🐍 the room starts on the first keystroke
+    expect(live).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)                    # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
     expect(frame.locator(".ui-nav-section[open] > summary")).to_have_text("📏決まり")   # 📖 the words typed at the end show: their section opened
@@ -3935,7 +3937,7 @@ def test_music_example_confirms_before_replacing_saved_score(page, field, marker
     assert page.evaluate("localStorage.getItem('portfolio-song')") == old
     _open_project_example(page, "listen-compose", field, marker, True)
     # The existing importer has been invoked exactly once; wait for its real saved-score replacement, not playback.
-    page.wait_for_function("(old)=>localStorage.getItem('portfolio-song')!==old", arg=old, timeout=180000)
+    page.wait_for_function("(old)=>localStorage.getItem('portfolio-song')!==old", arg=old, timeout=PYODIDE_BOOT_TIMEOUT_MS)
     expect(page.locator("#song-status")).to_contain_text("song.", timeout=15000)
     assert page.evaluate("window.exampleChanges") == 1
 
@@ -4025,7 +4027,7 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     text = rich.preset_documents()["docs/site-pages.md"]
     expect(page.locator("#rich-markdown-source")).to_have_value(text, timeout=60000)
     live = page.frame_locator("#rich-markdown-live")
-    expect(live.locator("h1").first).to_have_text("🗂️ サイトの全ページ", timeout=180000)
+    expect(live.locator("h1").first).to_have_text("🗂️ サイトの全ページ", timeout=PYODIDE_BOOT_TIMEOUT_MS)
     cam.hold(700)
     page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
     page.locator("#rich-markdown-layer").select_option("paged")
@@ -4955,10 +4957,10 @@ def test_music_silent_arrangement_preview_uses_score_time_without_playing(page, 
     menu.locator("> summary").click()
     expect(page.locator("#song-order")).to_have_value("A B A")
     button = page.locator("#song-preview")
-    expect(button).to_be_enabled(timeout=180000)
+    expect(button).to_be_enabled(timeout=WARM_PYODIDE_TIMEOUT_MS)
     button.click()
     timeline = page.locator("#song-timeline figure")
-    expect(timeline).to_be_visible(timeout=180000)
+    expect(timeline).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
     expect(timeline).to_have_attribute("data-duration-us", "1250000")
     expect(page.locator("#song-sections li")).to_have_text(["A", "B", "A"])
     expect(timeline.locator('[aria-current="time"]')).to_have_count(0)
@@ -5008,7 +5010,7 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
     page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
     menu.locator("> summary").click()
     a, b, c = (page.locator(f'[data-track-id="{name}"]') for name in ("route-a", "route-b", "route-c"))
-    expect(a).to_be_visible(timeout=180000)
+    expect(a).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
     for track, voice in ((a, "sine"), (b, "triangle"), (c, "square")):
         field = track.locator("[data-track-voice]")
         expect(field).to_have_attribute("data-track-voice", voice)
@@ -5529,7 +5531,7 @@ def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(pag
     before = canvas.evaluate("el => el.toDataURL()")
     editor.locator("#song-cochlea-python").click()
     expect(editor.locator("#song-cochlea-status")).to_have_text(
-        re.compile(r"^🐍 A4 \(440 Hz\) → 最大発火 ch\d+"), timeout=180000,
+        re.compile(r"^🐍 A4 \(440 Hz\) → 最大発火 ch\d+"), timeout=PYODIDE_BOOT_TIMEOUT_MS,
     )
     assert canvas.evaluate("el => el.toDataURL()") != before
 
@@ -6070,7 +6072,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     routed.clear()
     edit_manuscript(page).fill("# CSP probe")
     frame = page.frame_locator("#rich-markdown-live")
-    expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
+    expect(frame.locator("h1")).to_have_text("CSP probe", timeout=PYODIDE_BOOT_TIMEOUT_MS)
     policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
     assert "default-src 'none'" in policy and "img-src 'self' data: blob:" in policy
     page.locator("#rich-markdown-conversion > summary").click()
