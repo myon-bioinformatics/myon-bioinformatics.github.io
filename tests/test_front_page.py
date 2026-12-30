@@ -3032,7 +3032,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         menu.locator(f'[data-chrome-action="{key}"]:visible').click()
 
     save("paged-html")
-    expect(panel.locator("[role=status]")).to_contain_text("免許状の区分")
+    expect(panel.locator("#pdf-studio-status")).to_contain_text("免許状の区分")
     values = {"licenseType": "DEMO-PDF", "applicantName": "架空 花子", "address": "TEST-ADDR",
               "contact": "<script>literal</script>", "catalogRecorder": "DEMO-REC"}
     for name, value in values.items():
@@ -3098,7 +3098,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     finally:
         exported.close()
     save("pdf-print")
-    expect(panel.locator("[role=status]")).to_have_text("📄 印刷")
+    expect(panel.locator("#pdf-studio-status")).to_have_text("📄 印刷")
     expect(fields.locator('[name="licenseType"]')).to_have_value("DEMO-PDF")
     fields.locator('button[type="reset"]').click()
     expect(preview.locator('[data-document-field="licenseType"]')).to_have_text("")

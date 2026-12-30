@@ -2526,7 +2526,7 @@ textFile.addEventListener("change",async()=>{
       const originalPage=original.pages.find(p=>p.number===page.number);
       const retained=[],added=[];
       for(const row of page.geometry.texts||[]){
-        if(!row||ids.has(row.id))throw new Error("文字IDが重複しています");ids.add(row.id);
+        if(!row||ids.has(row.id))throw new Error("文字データが一致しません");ids.add(row.id);
         const prior=base.get(row.id);
         if(!prior){
           if(!pdfLocalSupplementValid(row,page.number,originalPage?.geometry?.page)||added.length>=128)
