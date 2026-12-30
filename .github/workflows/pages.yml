@@ -408,9 +408,3 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: ${{ needs.build.outputs.pages_artifact }}
-      - name: Record what was deployed
-        env:
-          DEPLOYED_SHA: ${{ needs.build.outputs.staged_checkout }}
-          PAGES_ARTIFACT: ${{ needs.build.outputs.pages_artifact }}
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: printf '🚀 %s · 📦 %s · 🔗 %s\n' "$DEPLOYED_SHA" "$PAGES_ARTIFACT" "$PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
