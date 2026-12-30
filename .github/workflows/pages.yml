@@ -158,7 +158,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 956484ff5372b116b131a1e44199db534890ecc5 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
+          ref: e11e13bb097fe7d945b4a4fb78ea6d4499ffd7cd # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
@@ -235,7 +235,7 @@ jobs:
         run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/
 
       - name: Build Composition Studio and deliver molecule, flow and 🔊 voice modules
-        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly kome-tts mame-tts kana-power-number voice
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly qr kome-tts mame-tts kana-power-number voice
       # 📦 Reuse this staged build for the per-browser clipboard jobs.
       # The Open JTalk narration dictionary is not used by the clipboard/scroll-reader tests.
       # Omit only this archive from the test artifact, never from the full Pages deployment.

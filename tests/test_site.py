@@ -2,6 +2,7 @@
 
 import base64
 import csv
+import hashlib
 import html
 import io
 import importlib.util
@@ -1542,25 +1543,54 @@ class LinkParser(HTMLParser):
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
 
-def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing_else():
+def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing_else():
     """📜 ⚙️'s 復活の呪文 is the same on the front page and the 🧰 screen (one scope, one list), so a spell from either is cast on the
-    other: 🎨 💻⇄📱 🌐 ⭐ the view, 📍 the pins and every area of the world (each ``data-ui-world="map"`` the screen carries), read
-    from what the pages write; the checklists' drafts stay out (their own 📤 JSON)."""
+    other, and it carries everything the built pages keep in this browser: each area of the world and its adventure, the pins, every
+    ``data-ui-draft`` field, the song, the slides and the settings. What the site's own scripts name and it leaves out is said here."""
     found = {}
-    for name in ("index.html", "tools/index.html"):
-        page = (SITE / name).read_text(encoding="utf-8")
-        config = re.findall(r'data-spell-config="([^"]+)"', page)
+    for name, module in (("index.html", "./tools/spell.mjs"), ("tools/index.html", "../tools/spell.mjs")):
+        config = re.findall(r'data-spell-config="([^"]+)"', (SITE / name).read_text(encoding="utf-8"))
         assert len(config) == 1, name
-        found[name] = json.loads(config[0].replace("&quot;", '"'))
+        found[name] = json.loads(html.unescape(config[0]))
+        assert found[name].pop("module") == module
     spell, screen = found["index.html"], PAGES.whole_screen(SITE)
-    assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(spell["keys"])) == len(spell["keys"])
+    keys = [key for group in spell["keys"].values() for key in group]
+    carried = lambda key: any(key.startswith(k[:-1]) if k.endswith("*") else key == k for k in keys)   # noqa: E731
+    assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
+    assert spell["private"] == ["📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
-    pins = re.findall(r'data-pins="([^"]+)"', screen)
-    assert areas and pins and {f"ui-world:{area}" for area in areas} | set(pins) <= set(spell["keys"])
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
-    assert adventures and {f"ui-world-rpg:{area}" for area in adventures} <= set(spell["keys"])   # 🧙 each adventure too
-    assert {"pswb-theme", "pswb-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
-    assert not any(key.startswith(("portfolio/chat/", "ui-chat:")) for key in spell["keys"])
+    pins = re.findall(r'data-pins="([^"]+)"', screen)
+    drafts = set()
+    for part in ((SITE / "tools/index.html"), *(SITE / "tools/views").glob("*.html")):             # a tool built elsewhere names its own scope
+        text = html.unescape(part.read_text(encoding="utf-8"))
+        scope = (re.findall(r'bindDrafts\(document, ?\{ ?scope: ?"([^"]+)"', text) or ["pswb-drafts"])
+        assert len(scope) == 1, part.name
+        drafts |= {f"{scope[0]}:{html.unescape(name)}" for name in re.findall(r'data-ui-draft="([^"]+)"', text) if name != "key"}
+    from pswlib import workbench                                                                    # 🎞️ built at deploy time only: read from its part
+    studio = Path(workbench.__file__).read_text(encoding="utf-8")
+    slides = [*re.findall(r'STORE = "([^"]+)"', studio), *(f"pswb-drafts:{name}" for name in re.findall(r'data-ui-draft="([^"]+)"', studio))]
+    assert areas and adventures and pins and len(drafts) > 20 and len(slides) == 2
+    kept = [*(f"ui-world:{area}" for area in areas), *(f"ui-world-rpg:{area}" for area in adventures), *pins, *slides, *sorted(drafts)]
+    assert [key for key in kept if not carried(key)] == []
+    # 🔎 the names the site's own scripts pass to the browser's storage, wherever they are written
+    source = "\n".join(path.read_text(encoding="utf-8") for path in (*(ROOT / "scripts").glob("*.py"), *(ROOT / "tools").glob("*.py")))
+    named = set(re.findall(r"""(?:keeper|stored)\(["']([\w:/-]+)["']\)""", source)) | set(re.findall(r"""(?:STORAGE|_KEY) = ["']([\w:/-]+)["'];""", source))
+    assert {"portfolio-song", "portfolio-song-pc-keys", "site:view-mode"} <= named and [key for key in sorted(named) if not carried(key)] == []
+    assert not any(carried(key) for key in ("portfolio-warm-v1:chat", "ui-chat:tools", "another-project"))   # 🔥 each device's own yes, no chat, no other site
+
+
+def test_a_spell_written_before_stays_readable():
+    """🔳 The words spells are deflated with never change: with other ones a spell already printed or kept could not be read."""
+    from pswlib.parts import save_state, save_text
+    words = (ROOT / "assets/spell-dictionary.txt").read_bytes()
+    assert hashlib.sha256(words).hexdigest() == "d0198fab807519a4a509851fb970a7f642448ae8123f1b8741fe99cba24fe5a9", "never edit assets/spell-dictionary.txt"
+    kept = {"scope": "myon-portfolio", "📜": {"pswb-theme": "green"}}
+    assert save_state("0154038929827578848350634130777602127681281805233463073025185979310653737", 10, dictionary=words) == kept
+    assert len(save_text(kept, 10, dictionary=words)) < len(save_text(kept, 10))
+    module = (SITE / "tools/spell.mjs").read_text(encoding="utf-8")
+    assert json.loads(module.partition("export const dictionary = ")[2].strip()[:-1]).encode() == words
+    assert PAGES._rich()._dragowing().static_svg().QR_SVG_JS in module and "qrMatrix" in module      # 🐉 DRAgoWing draws what MAKIMONO's part gives
 
 
 def test_model_design_presets_use_provider_on_real_fixed_plotly_region():
@@ -2938,7 +2968,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         lang = 'ja' if '<html lang="ja"' in page else 'en'                          # 🌐 the chrome starts in the page's own language
         assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
-        assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
+        assert page.count('<div class="ui-chrome ') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
         foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
                          r'aria-label="自己紹介"(?: aria-description="[^"]*")?>🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
@@ -6329,7 +6359,7 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     page = (SITE / 'index.html').read_text(encoding='utf-8')
     body = re.search(r'<body[^>]*>', page)
     assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
-    assert page.count('<div class="ui-chrome') == 1 and page.count('class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
+    assert page.count('<div class="ui-chrome ') == 1 and page.count('class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
     assert page.count('<footer class="ui-door-foot">') == 1   # 🚪 the foot is the page's footer landmark (#620)
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
     from html import escape

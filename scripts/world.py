@@ -3453,7 +3453,7 @@ export function bindWorldRpg(el){
  // 🧙 The adventure stays in this browser, one key per world: a reload keeps it, and ⚙️ 📜 (the site's header) is the one way to
  // carry it. The hero is the shell's, one for every world, so each world keeps it again when it changes anywhere (world-player).
  const keep="ui-world-rpg:"+el.id;let kept="",keeping=false;
- const keepAdventure=()=>{if(!keeping)return;try{const line=saveText({world:wid,data:snapshot()});
+ const keepAdventure=()=>{if(!keeping)return;try{const line=JSON.stringify({world:wid,data:snapshot()});
   if(line!==kept){localStorage.setItem(keep,line);kept=line}}catch{}};
  el.closest("[data-world-shell]")?.addEventListener("world-player",keepAdventure);
  const syncSpotMarks=()=>{
@@ -4352,8 +4352,8 @@ export function bindWorldRpg(el){
   }
   setTimeout(()=>requestAnimationFrame(watch),110);
  };
- try{const line=localStorage.getItem(keep),save=line&&saveState(line);   // 🧙 where this browser left it
-  if(save&&save.world===wid){restore(save.data);kept=line}}catch{}
+ try{const line=localStorage.getItem(keep),save=JSON.parse(line);   // 🧙 where this browser left it
+  if(save?.world===wid){restore(save.data);kept=line}}catch{}
  keeping=true;
  syncActive();checkQuests();renderHud();requestAnimationFrame(watch);
  return el;
@@ -4422,8 +4422,7 @@ def _shared_import(names: str, filename: str, base: str) -> str:
 
 
 def rpg_module(base: str = "") -> str:
-    return (_shared_import("saveText,saveState", "records.js", base)
-            + _shared_import("pixelGridRGBA", "pixel-grid.js", base)
+    return (_shared_import("pixelGridRGBA", "pixel-grid.js", base)
             + f'const explorationScroll = {json.dumps(EXPLORATION_SCROLL, ensure_ascii=False)};\n'
             + _dragon_rpg_prefix()
             + WORLD_RPG_JS)

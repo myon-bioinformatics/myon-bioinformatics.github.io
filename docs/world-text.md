@@ -157,5 +157,5 @@ facts[12]{source,relation,target,text,evidence}:
   癒しの水,消す,火,癒しの水は正面の火を一つ消す。,docs/world-overworld.md
   火,所在地,パリ,パリでは村で拾った水を火に使える。,docs/world-cities.md
   癒しの水,回復,MP,人に使うとMPを10回復する。,docs/world-overworld.md
-  設定,保存形式,復活の呪文,冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。,README.md
+  設定,保存形式,復活の呪文,冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、文字か 🔳 QRコードで渡して、別のブラウザで 🔮 すると戻る。,README.md
 ```

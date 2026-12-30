@@ -398,7 +398,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
     assert plan["root"] == ".."
     steps = plan["step"]
-    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer", "kome-tts", "mame-tts", "kana-power-number", "voice"]
+    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer", "qr", "kome-tts", "mame-tts", "kana-power-number", "voice"]
     assert [s["name"] for s in steps] == names
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
@@ -417,7 +417,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
     # 🎼 Tone and archify's viewer are built into the per-pin cache only when it misses; the rest of the pipeline runs every time.
     cached = entry + " --only tone archify-viewer -v assets=.test-deps/pinned-modules"
-    rest = entry + " --only publish-composition 3dmol plotly kome-tts mame-tts kana-power-number voice"
+    rest = entry + " --only publish-composition 3dmol plotly qr kome-tts mame-tts kana-power-number voice"
     assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(cached) < job.index(rest)
     assert {name for name in names if name in cached + rest} == set(names[3:])     # every step after temml, once
     assert "path: .test-deps/pinned-modules\n" in job and "cp -R .test-deps/pinned-modules/. _site/tools/vendor/" in job
@@ -531,7 +531,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-n", "2",
-                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools)"
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or read_aloud or restore_spell_code or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools)"
                         " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
         ]
 
@@ -572,7 +572,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
             assert run.call_args_list == [
                 call([*environment, "playwright", "install", "--with-deps", engine]),
                 call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                      "-k", "takes_the_clipboard or read_aloud"]),
+                      "-k", "takes_the_clipboard or read_aloud or restore_spell_code"]),
             ]
 
 

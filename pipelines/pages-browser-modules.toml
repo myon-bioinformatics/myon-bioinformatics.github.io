@@ -41,6 +41,11 @@ run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-too
 name = "archify-viewer"
 run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--adopt-tool", "{adopt}"]
 
+# 🔳 ⚙️ 📜: writes a QR code and reads one from the camera or a photo (tools/spell.mjs adds the site's words to it).
+[[step]]
+name = "qr"
+run = ["python3", "-S", "{builder}/build.py", "qr", "{assets}", "--adopt-tool", "{adopt}"]
+
 [[step]]
 name = "kome-tts"
 run = ["python3", "-S", "{builder}/build.py", "kome-tts", "{assets}", "--adopt-tool", "{adopt}"]
