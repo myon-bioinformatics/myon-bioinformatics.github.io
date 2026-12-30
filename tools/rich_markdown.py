@@ -2560,7 +2560,11 @@ def pdf_panel(ui):
                               # 📱 #842: on a narrow screen the form alone fills the first view, so 📑 改ページプレビュー
                               # comes first there; the authored DOM order (form, preview) stays for wider screens and readers.
                               "@media(max-width:900px){#pdf-studio-workspace{display:flex;flex-direction:column}#pdf-studio-preview{max-height:480px}"
-                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}}")
+                              "#pdf-studio-workspace>[data-ui-design-region=preview]{order:-1}"
+                              # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
+                              "#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
+                              "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
+                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
     return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
 
 
