@@ -190,6 +190,7 @@ def test_catalog_refresh_receipt_binds_producer_not_later_main(tmp_path, monkeyp
     (repo / "api").mkdir()
     (repo / "api/repos.json").write_text('{"generatedAt":"before"}', encoding="utf-8")
     (repo / "api/honesty.json").write_text('{"open":4}', encoding="utf-8")
+    (repo / "api/procedures.json").write_text("{}", encoding="utf-8")
     if scenario != "marker-only":
         (repo / ".nojekyll").touch()
     git("add", ".")

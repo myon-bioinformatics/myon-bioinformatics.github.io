@@ -198,11 +198,12 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `from` is the repositories a tool is made from, spaces between them; a card with none (📝 文書生成工房) only holds others and has no page. `names` is a title's name (the words after its emoji) in 🌐's other languages; a tool with no row there keeps its name in all of them. `words` are the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes (💾 📂's MusicXML words are the 🎵 music studio page's). `progress` is what 🔔 tells, a tool's `id` and todo, doing or done. `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). A tool's page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part. `made_of` says in a few words what each of those repositories does: every tool's page ends with them in a closed list, and its own words name none.
 
 ```toon
-tools[24]{id,in,title,text,text_en,from}:
+tools[25]{id,in,title,text,text_en,from}:
   examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
   pdf-studio,"",📄 申請・PDF工房,行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。,"Estimate administrative procedures, find required documents, and fill and print sample forms.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
+  procedure-guide,"",🧭 行政手続きナビ,困りごとを話し言葉で書くと、使えそうな手続き・概算・必要書類・公式の入口が出る。,"Describe your situation in plain Japanese; get likely public procedures, estimates, papers and official links.",PythDRagoras PySaiyanWeBoo
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
@@ -223,11 +224,12 @@ tools[24]{id,in,title,text,text_en,from}:
   rotation-studio,"",🌀 回転工房,鉄球やハンドスピナーを回し、抵抗と散逸を比較。任意の画像や文字も端末内で回せる。,Rotate a ball or spinner and compare energy loss; replay local image or text art.,Aoi SciSeqInfSuites FluidFullSpeedSimulation DRAgoWing PySaiyanWeBoo
   judgment,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバーへ送らない。,"Judge pasted text, HTML, images, and PDF on this device.",PySaiyanWeBoo markdown
   honesty,"",🪞 セルフ正直工房,このサイトの点検・重さ・画面の長さを、公開のたびに測ってそのまま出す。,"Checks, weight, and page length of this site, measured at every release.",markdown ascii_artist DRAgoWing PySaiyanWeBoo
-names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+names[25]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   pdf-studio,Applications & PDF studio,Atelier démarches et PDF,Taller de trámites y PDF,Estúdio de pedidos e PDF,استوديو الطلبات وPDF,申请与 PDF 工坊,Заявления и PDF,Studio pratiche e PDF,Antrags- und PDF-Werkstatt,Studio ya maombi na PDF
+  procedure-guide,Public procedures guide,Guide des démarches administratives,Guía de trámites públicos,Guia de serviços públicos,دليل الإجراءات الحكومية,行政手续导航,Навигатор госуслуг,Panduan layanan publik,Wegweiser für Behördengänge,Mwongozo wa huduma za serikali
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
   unit-studio,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
@@ -248,7 +250,7 @@ names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
-made_of[16]{name,role}:
+made_of[17]{name,role}:
   PySaiyanWeBoo,画面の部品と操作
   markdown,本文・表・見出し
   ascii_artist,文字で組む図
@@ -258,6 +260,7 @@ made_of[16]{name,role}:
   SciSeqInfSuites,科学の計算（配列・分子・波形・式）
   FluidFullSpeedSimulation,時間とともに変わる動きの計算
   Aoi,計算と検証の記録
+  PythDRagoras,条件の判定と次の一問の選び方
   ONTO,つながりの確認とグラフの手順
   OnTautoLogy,言葉の定義とつながり
   cli_args,コマンドの打ち間違いの補助
@@ -12188,6 +12191,38 @@ requiredFields[1]: applicantName
 | 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
 :::
 
+## 🧭 行政手続きナビ
+
+困りごとを書いて 🔎 を押すと、出来事と金額が読み取られ、候補と次の一問が出ます。
+
+```toon
+examples:
+  tool: procedure-guide
+  into: "#procedure-guide-text"
+  run: "#procedure-guide-go"
+  groups[2]:
+    - title: 💬 出来事から
+      rows[4]{write,shows,note}:
+        会社をクビになって保険料が払えない,仕事を辞めた・失った／生活費・家賃・保険料が苦しい,辞めた理由は「会社の都合」と読む
+        父が亡くなった,家族が亡くなった,続柄は次の一問で聞く
+        妻が妊娠していて育休を取る,妊娠・出産,育児休業を取ることも読む
+        台風で屋根が壊れた,災害・盗難,原因は「地震・台風・大雨など」と読む
+    - title: 🔢 金額や年齢も一緒に
+      rows[3]{write,shows,note}:
+        去年入院して病院代が30万円かかった,病院代・薬代がかかった,医療費は30万円
+        私は62歳で年金が気になる,年金が近い・受けている,年齢は62歳
+        年収400万円で家を買った,家を買った・直した・売った,給料の年収は400万円
+```
+
+:::details 🧭 操作の例
+| 入れる物 | すること | 見る物 |
+| --- | --- | --- |
+| 「去年入院して病院代が30万円かかった」 | 🔎 さがす を押す | 医療費控除・高額療養費などが ❔ 要確認 で並び、次の一問が出る |
+| 出てきた一問 | 当てはまる答えを押す | 件数が減り、条件のそろった手続きが ✅ 見込みあり に変わって概算が出る |
+| 分からない一問 | わからない を押す | 次の質問へ進み、その手続きは ❔ 要確認 のまま残る |
+| ✏️ 答えたこと | 1つ押して取り消す | 外れていた手続きが戻る |
+:::
+
 ## 📽️ 画像・スライド工房
 
 TOON・JSON・Markdown・画像の文字を、そのまま取り込めます。スライドは置き換わりますが、↩️ で戻せます。
@@ -20230,6 +20265,95 @@ hints[3]{target,title,text}:
   "#pdf-studio-fields",入力項目,（必須）の欄から記入します。
   "#pdf-studio-preview",📑 改ページプレビュー,記入した値がここに出ます。
   "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
+```
+
+---
+
+# 🧭 行政手続きナビ
+
+制度の名前を知らなくても大丈夫です。困りごとを書くか、あったことを選ぶと、使えそうな手続きが出ます。
+
+```toon
+app: procedure-guide
+words:
+  consult: 💬 何があったか、話し言葉で書く
+  placeholder: 例）去年入院して、病院代が30万円かかった
+  samples_label: 書き方の例
+  samples: 去年入院して病院代が30万円かかった / 会社を辞めて保険料が払えない / 子どもが生まれる / 父が亡くなった / 台風で家が壊れた / 親の介護が始まった
+  events: ☑️ あったこと（いくつでも）
+  go: 🔎 さがす
+  back: ↩️ 1つ戻す
+  reset: 🔄 最初から
+  next: 次の一問
+  found: 手続きの候補
+  copy: 📋 候補をコピー
+  copied: 📋 コピーしました。答えた内容は入っていません。
+  not_copied: ⚠️ コピーできませんでした。
+  answered: ✏️ 答えたこと（押すと取り消し）
+  gone: 🚫 外した手続きと理由
+  booting: ⏳ 準備しています。初回は数十秒かかることがあります…
+  failed: ⚠️ 動かせませんでした。通信を確かめて、もう一度押してください。
+  not_read: 💡 言葉から読み取れませんでした。☑️ あったこと から選んでください。
+  likely: ✅ 見込みあり
+  confirm: ❔ 要確認
+  zero: 0️⃣ いまの金額では0円
+  held: ⏸ 確認未完了（根拠のページが変わりました）
+  changed: ⚠️ 前に確かめた文が見つかりません
+  either: どちらか一方
+  first: 先に差し引く
+  ask_open: まだ分からないこと
+  ask_amount: 概算に使うこと
+  why_decide: ❓ 次の一問（{0}件の候補に関わります）
+  why_estimate: 🧮 概算のための一問
+  why_picked: ❓ この手続きのための一問
+  exact: 金額や数が分かるなら
+  exact_example: 数字だけ
+  unknown: わからない
+  docs: 📎 必要書類と出す先
+  check: ⚠️ 確かめること
+  sources: 📚 根拠
+  as_of: ページの基準日
+  checked: 確認日
+  count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
+  waiting: （選んでいない出来事の手続きが、ほかに{0}件）
+  done: 🏁 聞くことは終わりました。候補の 📄 から公式のページへ進めます。
+  start: ☑️ あったこと を選ぶと始まります。
+  premise: ※ 目安です。対象になるか・金額・期限は、申請先の公式ページか窓口で確かめてください。
+```
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 💬 話し言葉 | 起きたこと・金額・年齢を拾って、候補を出す |
+| ☑️ あったこと | 言葉にしにくい時は、ここから選ぶ。いくつでもよい |
+| ❓ 次の一問 | 答えると、対象外の手続きが外れ、残りが絞れる |
+| わからない | 止まらずに次へ進む。その手続きは ❔ 要確認 のまま残り、何を見れば分かるかが出る |
+| ✅ 見込みあり | 聞いた条件がそろった手続き。必ず受けられるという意味ではない |
+| 📄 💻 | 公式の様式のページと、オンラインの入口。ここから申請は送らない |
+| ✏️ 答えたこと | 押すと取り消して、選び直せる |
+| 🚫 外した手続き | どの答えで外れたかが分かる |
+
+### ⚠️ 使う前に
+
+```toon
+blocks[1]:
+  - type: accordion
+    one: true
+    items[4]{text,note}:
+      🧮 金額は目安です,答えた範囲から計算した幅です。実際の額は、申請先が決めます。
+      🗾 全国共通の手続きだけです,市区町村だけの助成は入っていません。自治体で条件や書類が違うものは「確かめること」に書いています。
+      📅 確認日のあとに変わることがあります,それぞれの「根拠」に、読んだ公式ページと確認日があります。申請の前に、そのページで確かめてください。根拠の文が毎週の自動の見直しで見つからなくなった手続きは、確かめ直すまで概算を出しません。
+      🔒 答えは端末の外へ出ません,名前やマイナンバーは聞きません。答えは保存されず、ページを閉じると消えます。
+```
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#procedure-guide-text",💬 制度の名前は要りません,「病院代が30万円」「会社を辞めた」のように、金額や出来事をそのまま書きます。
+  "#procedure-guide-form .guide-events",☑️ 選ぶだけでも始められます,当てはまるものを選んで 🔎 を押します。
+  "#procedure-guide-back",↩️ 答え直せます,1つずつ戻れます。答えの一覧からも取り消せます。
 ```
 
 ---
