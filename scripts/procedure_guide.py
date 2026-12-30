@@ -237,6 +237,8 @@ class Guide:
                     fact, _, value = pair.partition("=")
                     if value.startswith("$"):
                         value = int(float(hit[1]) * int(value[1:]))
+                    elif self.facts.get(fact, {}).get("kind") == "number":
+                        value = int(value)
                     got.setdefault(fact, value)
         if not any(name in got for name in self.events):
             for program in self.programs.values():
@@ -278,7 +280,8 @@ def step(guide: Guide, state: dict, action: dict | None) -> dict:
     if kind == "consult":
         read = guide.read(str(action.get("text", ""))[:2000])
         ticked = [name for name in action.get("events", []) if name in guide.events]
-        state["facts"] |= read | {name: "yes" for name in ticked}
+        kept = {name: value for name, value in state["facts"].items() if name not in guide.events}      # ☑️ an unticked event is taken back
+        state["facts"] = kept | read | {name: "yes" for name in ticked}
     elif kind in ("answer", "skip", "drop", "ask"):
         fact = action["fact"]
         if fact not in guide.facts and fact not in guide.events:

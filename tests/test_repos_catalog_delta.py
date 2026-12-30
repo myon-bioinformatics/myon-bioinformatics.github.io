@@ -253,6 +253,48 @@ def test_catalog_refresh_receipt_binds_producer_not_later_main(tmp_path, monkeyp
     assert json.loads(receipt_path.read_text()) == receipt
     git("merge-base", "--is-ancestor", target, later)
 
+def test_procedure_sources_land_on_main_as_it_is_by_then(tmp_path, monkeypatch):
+    """🔁 Main moves while the official pages are read, and once more under the first push: both commits stay, and the file lands."""
+    import subprocess
+    from scripts import ci_checks, procedure_guide
+    remote, repo, other = tmp_path / "remote.git", tmp_path / "producer", tmp_path / "other"
+    git = lambda where, *args: subprocess.check_output(["git", "-C", str(where), *args], text=True).strip()
+    subprocess.run(["git", "init", "--bare", "-q", "-b", "main", str(remote)], check=True)
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True, capture_output=True)
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+        git(other, "config", key, value)
+    (other / "api").mkdir()
+    def moves(name, text):
+        (other / name).write_text(text, encoding="utf-8")
+        git(other, "add", ".")
+        git(other, "commit", "-qm", name)
+        git(other, "push", "-q", "origin", "HEAD:main")
+    moves("api/procedures.json", "{}\n")
+    subprocess.run(["git", "clone", "-q", str(remote), str(repo)], check=True)
+    for key, value in {"GITHUB_REPOSITORY": REPOSITORY, "GITHUB_TOKEN": "synthetic-token"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(ci_checks, "ROOT", repo)
+    def reads(path):
+        moves("evidence.txt", "one")
+        path.write_text('{"https://a.example/": {"state": "same"}}\n', encoding="utf-8")
+        return json.loads(path.read_text(encoding="utf-8"))
+    monkeypatch.setattr(procedure_guide, "refresh_sources", reads)
+    actual_run, pushes = ci_checks._run, []
+    def local_run(argv, **kwargs):                                             # the address is replaced by the local repository, never the network
+        if argv[:2] == ["git", "push"]:
+            pushes.append(argv)
+            if len(pushes) == 1:
+                moves("later.txt", "two")
+        return actual_run([str(remote) if str(part).startswith("https://github.com/") else part for part in argv], **kwargs)
+    monkeypatch.setattr(ci_checks, "_run", local_run)
+    assert ci_checks._cmd_refresh_procedure_sources(None) == 0 and len(pushes) == 2
+    assert set(git(remote, "ls-tree", "-r", "--name-only", "main").splitlines()) == {"api/procedures.json", "evidence.txt", "later.txt"}
+    assert "a.example" in git(remote, "show", "main:api/procedures.json")
+    head = git(remote, "rev-parse", "main")
+    monkeypatch.setattr(procedure_guide, "refresh_sources", lambda path: json.loads(path.read_text(encoding="utf-8")))
+    assert ci_checks._cmd_refresh_procedure_sources(None) == 0 and git(remote, "rev-parse", "main") == head     # nothing new: no commit
+
+
 def test_catalog_receipt_existing_file_never_claimed_as_current(tmp_path, monkeypatch):
     from scripts import ci_checks
     path = tmp_path / "repos-api-refresh.json"
