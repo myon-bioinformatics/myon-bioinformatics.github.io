@@ -8458,7 +8458,8 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     assert "pypdf[crypto]" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")                                                    # 🔒 or the locked official PDFs go unread
     first = tool.observe(data, {}, pages.__getitem__, "2026-12-30")
     assert [first[url]["state"] for url in pages] == ["same", "unmatched"]
-    assert tool.observe(data, first, None, "2027-01-02") == first                                    # read this week: nothing is fetched
+    assert "now" not in first["https://a.example/1"] and first["https://a.example/2"]["now"] == {"書いていない句": "別の文"}
+    assert tool.observe(data, first, {"https://a.example/2": "別の文"}.__getitem__, "2027-01-02") == {**first, "https://a.example/2": {**first["https://a.example/2"], "on": "2027-01-02"}}   # what matched waits a week, what did not is read the next day
     away = tool.observe(data, first, {}.__getitem__, "2027-01-06")
     assert [away[url]["state"] for url in pages] == ["unread", "unread"] and len(away["https://a.example/1"]["found"]) == 2
     assert tool.observe(data, away, None, "2027-01-06") == away and tool.observe(data, away, pages.__getitem__, "2027-01-07")["https://a.example/1"]["state"] == "same"   # asked again the next day
@@ -8466,6 +8467,7 @@ def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
     for before in (first, away):
         changed = tool.observe(data, before, pages.__getitem__, "2027-01-20")
         assert changed["https://a.example/1"]["state"] == "changed" and changed["https://a.example/2"]["state"] == "unmatched"
+        assert changed["https://a.example/1"]["now"] == {"最高で200万円": "最高で300万円、10万円"}                                   # 🔎 what the page says instead
     assert tool.observe(data, changed, pages.__getitem__, "2027-01-27")["https://a.example/1"]["state"] == "changed"     # until the manuscript is read again
     assert tool.published(data, first)["programs"][0]["held"] is False
     held = tool.Guide(tool.published(data, changed))
