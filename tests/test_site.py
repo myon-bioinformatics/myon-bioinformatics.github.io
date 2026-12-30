@@ -1903,6 +1903,10 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
     assert "n/(n+1) ≤ n ln(1+1/n) ≤ 1" in math
     assert "1,048,576" in math and f'{limit["rows"][-1]["scaled_natural_log"]:.12g}' in math
     assert "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}" in math
+    assert math.count('class="dragowing-figure compact-math-series"') == 2
+    assert math.count('viewBox="0 0 300 260"') == 2
+    assert "#pyramid-math-replay .dw-plot>svg{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important}" in math
+    assert "#pyramid-math-replay .compact-math-series .dw-plot{width:min(100%,560px)}" in math
     assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
     assert "300" in phys and "K" in phys
     assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)

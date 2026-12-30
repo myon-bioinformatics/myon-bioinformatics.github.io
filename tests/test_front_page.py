@@ -2687,6 +2687,8 @@ def test_pdf_studio_geometry_remains_selectable_and_exports_same_coordinates(pag
     page.locator("#pdf-studio-text-unlock").check()
     choice = page.locator("#pdf-studio-text-choice")
     value = page.locator("#pdf-studio-text-value")
+    # Closed guide must have no visible or geometrically laid-out controls (even with native details behavior).
+    assert page.locator("#procedure-guide-fold").evaluate("d => !d.open && [...d.querySelectorAll('input,select')].every(el => el.getClientRects().length === 0)")
     # Long native-select options may inflate its intrinsic width even when a short row is selected.
     # Retain full option text, but both controls must fit the open editor at the mobile viewport.
     def assert_page_fits():

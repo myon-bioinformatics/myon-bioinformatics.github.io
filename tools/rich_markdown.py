@@ -3262,7 +3262,7 @@ def pdf_panel(ui, guide=None):
                               # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
-                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + (guide[1] if guide else ""))
+                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + ("#procedure-guide-fold:not([open])> :not(summary){display:none}" + guide[1] if guide else ""))
     return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 

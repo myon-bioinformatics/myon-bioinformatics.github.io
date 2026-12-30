@@ -1335,7 +1335,7 @@ def test_text_art_box_cells_are_aligned_and_all_styles_reachable(engine, playwri
             ["single（細い線）", "double（二重線）", "ascii（半角の記号）", "heavy（太い線）"])
         def check(pre):
             pre.scroll_into_view_if_needed()
-            result = pre.evaluate("""box => {
+            result = pre.evaluate(r"""box => {
               // Direct spans use the generator's cells; newline text nodes still separate the rows.
               const rows = [[]];
               for (const child of box.childNodes) {
@@ -5480,13 +5480,18 @@ def test_algorithm_workshop_draws_natural_log_limit(staged_chromium, request, wi
             geometry = svg.evaluate("""el=>{
                 const box=el.getBoundingClientRect(), plot=el.closest('.dw-plot').getBoundingClientRect();
                 const labels=[...el.querySelectorAll('text')].map(t=>t.getBoundingClientRect()).filter(r=>r.width&&r.height);
-                return {svg:[box.left,box.right,box.width], plot:[plot.left,plot.right],
+                return {svg:[box.left,box.right,box.width,box.height], plot:[plot.left,plot.right,plot.width],
+                        native:[el.viewBox.baseVal.width,el.viewBox.baseVal.height],
+                        labelHeight:Math.min(...labels.map(r=>r.height)),
                         labels:labels.every(r=>r.left>=box.left-1&&r.right<=box.right+1), viewport:innerWidth};
             }""")
-            left, right, drawn_width = geometry["svg"]
+            left, right, drawn_width, drawn_height = geometry["svg"]
             assert drawn_width > 0 and left >= -1 and right <= geometry["viewport"] + 1, geometry
             assert geometry["plot"][0] >= -1 and geometry["plot"][1] <= geometry["viewport"] + 1, geometry
-            assert geometry["labels"], geometry
+            assert abs(drawn_width - geometry["plot"][2]) <= 1, geometry
+            assert geometry["native"] == [300, 260], geometry
+            assert abs(drawn_height - drawn_width * 260 / 300) <= 1, geometry
+            assert geometry["labels"] and geometry["labelHeight"] >= 8, geometry
         expect(topic.locator(".markdown-card")).to_have_count(10)
         expect(topic.locator(".markdown-card").last).to_contain_text("1,048,576")
         expect(topic.locator(".markdown-card").last).to_contain_text("1 との絶対誤差")

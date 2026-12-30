@@ -572,7 +572,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
             assert run.call_args_list == [
                 call([*environment, "playwright", "install", "--with-deps", engine]),
                 call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                      "-k", "takes_the_clipboard or read_aloud or restore_spell_code"]),
+                      "-k", "takes_the_clipboard or read_aloud or restore_spell_code or text_art_box_cells or standard_sort_replay"]),
             ]
 
 
