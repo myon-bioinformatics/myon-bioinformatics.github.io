@@ -1698,17 +1698,20 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    open_document(page, rich.DOCUMENT_LIBRARY)
+    expect(page.locator("#rich-markdown-fields")).to_have_count(0)
+    source = rich.read(rich.DOCUMENT_LIBRARY)
+    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    page.locator("#rich-markdown-application-link a").click()
+    page.wait_for_function("uiViews.current === 'pdf-studio'")
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    fields = page.locator("#rich-markdown-fields")
-    expect(fields).to_be_hidden()
-    open_document(page, rich.DOCUMENT_LIBRARY)
+    fields = page.locator("#pdf-studio-fields")
     expect(fields).to_be_visible()
     expect(fields.locator("input")).to_have_count(17)
-    source = rich.read(rich.DOCUMENT_LIBRARY)
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     menu = page.locator('.ui-chrome [data-menu="save"]')
 
     def save_action(key):
@@ -1718,7 +1721,7 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
     # Missing required values must not silently produce a filled document.
     save_action("paged-html")
-    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
+    expect(page.locator("#pdf-studio-status")).to_contain_text("免許状の区分")
     fields.locator('[name="licenseType"]').fill("DEMO-LIC")
     fields.locator('[data-ontology="urn:portfolio:document-field:applicantName"]').fill("架空 花子")
     fields.locator('[name="address"]').fill("架空市 TEST-ADDR")
@@ -1734,10 +1737,10 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
     # Leaving the document screen must park, not reset, the field form.
     page.evaluate("location.hash = 'maps'")
-    page.wait_for_function("() => uiViews.current === 'maps' && !document.getElementById('better-than-word').childNodes.length")
-    page.evaluate("location.hash = 'better-than-word'")
+    page.wait_for_function("() => uiViews.current === 'maps' && !document.getElementById('pdf-studio').childNodes.length")
+    page.evaluate("location.hash = 'pdf-studio'")
     expect(fields).to_be_visible()
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
     expect(fields.locator('[name="catalogNote"]')).to_have_value("［applicantName］")
 
@@ -1745,7 +1748,7 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
         save_action("paged-html")
     target = tmp_path / "filled.html"
     event.value.save_as(target)
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
     assert not any("/pyodide@" in url or url.endswith("/rich-markdown/python.json") for url in requests)
     pdf = tmp_path / "filled.pdf"
@@ -1774,32 +1777,22 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     # Headless Chromium completes the same native print request. The OS's
     # Save-as-PDF dialog itself is deliberately not automated.
     save_action("pdf-print")
-    expect(page.locator("#rich-markdown-status")).to_have_text("📄 印刷")
-    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
+    expect(page.locator("#pdf-studio-source")).to_have_value(source)
     expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
 
-    # Only an accepted case change clears values; merely cancelling does not.
-    dialogs = []
-
-    def cancel_switch(dialog):
-        dialogs.append(dialog.type)
-        dialog.dismiss()
-
-    page.once("dialog", cancel_switch)
-    open_document(page, rich.SOURCE)
-    assert dialogs == ["confirm"]
-    expect(fields).to_be_visible()
-    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
-    page.once("dialog", lambda dialog: dialog.accept())
-    open_document(page, rich.SOURCE)
+    # Switching case previews does not clear the independently retained application values.
+    choose_library(page, "pdf-studio-case", "geometry")
     expect(fields).to_be_hidden()
-    open_document(page, rich.DOCUMENT_LIBRARY)
+    choose_library(page, "pdf-studio-case", "library")
     expect(fields).to_be_visible()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    expect(fields.locator('[name="catalogNote"]')).to_have_value("［applicantName］")
+    fields.locator('button[type="reset"]').click()
     for input_ in fields.locator("input").all():
         expect(input_).to_have_value("")
     save_action("paged-html")
-    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
-
+    expect(page.locator("#pdf-studio-status")).to_contain_text("免許状の区分")
     fields.locator('[name="applicantName"]').fill("TEST-RESET")
     fields.locator('button[type="reset"]').click()
     expect(fields.locator('[name="applicantName"]')).to_have_value("")

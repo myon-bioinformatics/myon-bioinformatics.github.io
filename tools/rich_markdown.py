@@ -71,13 +71,13 @@ PREVIEW_DOCUMENT = (
 )
 
 FIELD_CSS = """
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;align-items:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) :is(label,input){display:block;width:100%;min-width:0}
+:is(#pdf-studio-fields,[data-pdf-value-case]) small{display:block;overflow-wrap:anywhere;align-self:start}
 /* 📏 every field spans the same three rows (name, its URN, the box): a URN on two lines moves no box beside it, nor 入力をクリア (#808 #810) */
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
-:is(#rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>:is(label,button){grid-row:span 3}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>label{display:grid;grid-template-rows:subgrid;row-gap:4px;align-content:start}
+:is(#pdf-studio-fields,[data-pdf-value-case]) form>button{align-self:end}
 """
 
 # Third whole-mock design: real existing disclosures and form labels become
@@ -87,13 +87,13 @@ DOCUMENT_CARD_CSS = """
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
   #rich-markdown-workspace>details,
   [data-studio-inspector="rich-markdown-inspector"],#rich-markdown-conversion,#rich-markdown-exchange,
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
+  #pdf-studio-fields,[data-pdf-value-case]>details,#pdf-studio-mode,#pdf-studio-text
 ){border:1px solid var(--ui-border);border-radius:12px;padding:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+  #pdf-studio-fields,[data-pdf-value-case]
 ) :is(form,fieldset)>label{border:1px solid var(--ui-border);border-radius:8px;padding:12px;box-sizing:border-box;overflow-wrap:anywhere}
 :is(#rich-markdown-panel,#pdf-studio-panel)[data-ui-design=cards] :is(
-  #rich-markdown-fields,#pdf-studio-fields,[data-pdf-value-case]
+  #pdf-studio-fields,[data-pdf-value-case]
 ) form{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 #rich-markdown-panel[data-ui-design=cards] [data-studio-inspector="rich-markdown-inspector"] .object-element-appearance{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:start
@@ -268,8 +268,7 @@ def notation_css(fragment, markdown, typed=False):
     return css
 
 
-PDF_FORM_JS = r"""
-import { downloadText } from './vendor/pswb/js/records.js';
+PDF_FIELD_JS = r"""
 // The authored template has exactly one data-document-field per variable.
 const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) => {
   const template = document.createElement('template');
@@ -288,6 +287,10 @@ const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) =>
   }
   return template.innerHTML;
 };
+"""
+
+PAGED_SAVE_JS = r"""
+import { downloadText } from './vendor/pswb/js/records.js';
 let printFrame;
 const printDocument = async bytes => {
   printFrame?.remove();
@@ -353,16 +356,10 @@ let room, booting, asked = 0, manuscriptVersion = 0, later;
 const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📚 the page's pull-down at its top opens the documents
 let presetValue = initialPreset, presetText = box.value;
 cfg.presets = {[initialPreset]: box.defaultValue, ...cfg.presets};   // 📗 the opened manuscript ships once, in the box
-const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
-fieldForm.addEventListener('submit', event => event.preventDefault());
-const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
-  fieldForm.elements.namedItem(field.name).value !== '');
-const picker = at('case');
+const picker = at('case'), applicationLink = at('application-link');
 const selectManuscript = value => {
-  if (presetValue === library.path && value !== library.path) fieldForm.reset();
   presetValue = value;
-  fieldsPanel.hidden = value !== library.path;
-  if (!fieldsPanel.hidden) fieldsPanel.open = true;
+  applicationLink.hidden = value !== cfg.note_paths["document-library"];
   const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
   picker.value = note ?? '';   // ✏️ a page's own manuscript is none of them
 };
@@ -596,14 +593,10 @@ document.addEventListener('ui-chrome-action', async event => {
   const next = cfg.presets[path];
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
-  const leavingFilledLibrary = path !== library.path && libraryHasValues();
   const replacingDraft = box.value !== presetText && box.value !== next;
-  const prompt = leavingFilledLibrary
-    ? (english ? 'Open another document and clear the values entered for this case?'
-      : '別の文書を開き、この事例に入力した値を消去しますか？')
-    : (english ? 'Replace the current Markdown draft with the selected document?'
-      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？');
-  if ((leavingFilledLibrary || replacingDraft) && !window.confirm(prompt)) {
+  const prompt = english ? 'Replace the current Markdown draft with the selected document?'
+      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？';
+  if (replacingDraft && !window.confirm(prompt)) {
     selectManuscript(presetValue);
     return;
   }
@@ -700,7 +693,6 @@ if (texInput && mathInput) {
   at('exchange-forward').addEventListener('click', () => convert(true));
   at('exchange-reverse').addEventListener('click', () => convert(false));
 }
-const filledLibrary = () => fillDocumentFields(library, fieldForm, fieldsPanel);
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
@@ -709,9 +701,7 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
     const original = box.value, progress = text => report(text, false);
     let made, bytes;
     if (key === 'paged-html' || key === 'pdf-print') {
-      const pages = presetValue === library.path && original === cfg.presets[library.path]
-        ? filledLibrary()
-        : await enhance(await python(progress, 'preview', original, cfg.languages, true));
+      const pages = await enhance(await python(progress, 'preview', original, cfg.languages, true));
       bytes = pagedDocument(pages, cfg.paged_css);
       if (key === 'pdf-print') {
         await printDocument(bytes);
@@ -803,7 +793,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
+    "rich-markdown-application-link", "rich-markdown-case",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
@@ -2227,16 +2217,17 @@ def document_field_groups(source, fields):
 
 
 def document_field_form(fields, *, scope, state, geometry=False, groups=None):
-    """One field definition and control renderer for document and PDF workspaces. ``groups`` (``document_field_groups``)
+    """One field definition and control renderer in the PDF workshop. ``groups`` (``document_field_groups``)
     puts the same fields on one card per group, side by side in a row that scrolls sideways."""
+    if not scope.startswith("pdf-studio"):
+        raise ValueError("structured application fields belong in the PDF workshop")
     controls = lambda rows: "".join(
         f'<label>{html.escape(row["label"])}'
         + ("（必須）" if row["required"] else "") +
         # 📄 PDF工房の記入欄は日本語ラベルだけを見せる。変数名と URN は data-ontology に残す（#842）
-        ('' if scope.startswith('pdf-studio') else f'<small>{row["name"]} · {row["ontology"]}</small>')
-        + f'<input class="ui-input" name="{row["name"]}"'
+        f'<input class="ui-input" name="{row["name"]}"'
         f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off"'
-        + f' placeholder="{html.escape(row["label"] if scope.startswith("pdf-studio") else "値を入力", quote=True)}"'
+        + f' placeholder="{html.escape(row["label"], quote=True)}"'
         + (f' value="{html.escape(row["value"], quote=True)}"' if geometry else "")
         + (' required' if row["required"] else '') + '></label>'
         for row in rows)
@@ -2244,9 +2235,7 @@ def document_field_form(fields, *, scope, state, geometry=False, groups=None):
         f'<fieldset><legend>{html.escape(title)}</legend>{controls(rows)}</fieldset>' for title, rows in groups) + '</div>'
     return (
         f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
-        + ('<p>値はこの端末内だけで使い、自動保存しません。</p>' if geometry or groups else
-         '<p>（必須）を記入し、💾 で PDF（印刷）か HTML を選びます。値はこの端末内だけで使い、自動保存しません。'
-         '欄の下の小さい英字は、原稿の中での名前です。</p>')
+        + '<p>値はこの端末内だけで使い、自動保存しません。</p>'
         + f'<form id="{scope}-field-form" data-chrome-private>' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
 
@@ -2953,7 +2942,7 @@ def pdf_panel(ui):
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
                               "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
-    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
+    return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 
 def ffss_files(*modules):
@@ -3034,9 +3023,6 @@ def panel(ui):
     for body in (body for kind in ("blocks", "hypothesis", "ui-mock") for body in _toon_fences(catalogue(), kind)):
         render_fragment(f"```toon\n{body}```\n", build_time=build_time, drawn=drawn)
     fragment = fragments[SOURCE]
-    fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
-    library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
-        lambda page: render_fragment(page, build_time=build_time, drawn=drawn)) if fields else "")
     saves = SAVES
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
@@ -3069,7 +3055,6 @@ def panel(ui):
                              "presets": {path: text for path, text in (presets_map | edits).items()
                                          if path != SOURCE and path not in far}, "source": SOURCE, "far": far,
                              "note_paths": note_paths,
-                             "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
                              "preset_fragments": {path: markup for path, markup in fragments.items()
                                                   if path != SOURCE and path not in whole_site and path not in far}})
     equation_exchange = (
@@ -3105,7 +3090,8 @@ def panel(ui):
         appearance + psw_forms.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
-    library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
+    application_link = ('<p id="rich-markdown-application-link" hidden>この原稿の記入フォームは '
+                        '<a href="#pdf-studio">📄 申請・PDF工房</a> で使います。ここでは原稿を編集できます。</p>')
     manuscript = read(f"{SITE}#{TOOL}")
     layout = app_layout(manuscript, TOOL, "page", "workspace")
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -3136,16 +3122,16 @@ def panel(ui):
     body = (
         f'<main class="ui-page" id="rich-markdown-panel"{design["root"]}>'
         + region_html(layout["page"], {
-            "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + library_form, "workspace": workspace, "inspector": inspector,
+            "library": picker + '<div class="ui-studio-row">' + design["chooser"] + '</div>' + application_link, "workspace": workspace, "inspector": inspector,
             "conversion": conversion, "equation": equation_exchange,
         })
         + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = psw_page.render_document(title="📝 文書生成工房", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
+                              css=shared_css + PREVIEW_CSS + CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + design["css"]
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
-    page = psw_page.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
+    page = psw_page.add_part(page, {"js": PAGED_SAVE_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     room = _room_paths()
     assets = {}
     if build_time:

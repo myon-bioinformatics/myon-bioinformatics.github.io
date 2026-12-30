@@ -304,10 +304,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
-    library = config.pop('document_library')
-    assert library['path'] == rich.DOCUMENT_LIBRARY
-    assert library['fields'] == rich.document_fields()
-    assert library['paged'].count('data-document-field=') == len(library['fields'])
+    assert 'document_library' not in config
+    assert 'id="rich-markdown-fields"' not in panel and 'const fillDocumentFields' not in panel
+    assert 'id="rich-markdown-application-link" hidden' in panel and 'href="#pdf-studio"' in panel
+    assert config['note_paths']['document-library'] == rich.DOCUMENT_LIBRARY
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
     assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}

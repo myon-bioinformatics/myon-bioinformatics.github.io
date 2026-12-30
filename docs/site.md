@@ -371,7 +371,7 @@ layout:
   workspace[2]: editor,preview
 library[11]{case,note}:
   handbook,原稿の書き方が一通り分かり、どのページも直せる
-  document-library,帳票の事例に値を入れて書類に仕上げる
+  document-library,帳票の原稿を編集する。項目の記入・印刷は申請・PDF工房
   site-pages,サイト全ページの原稿を1つで見渡せる
   ui-mock-screens,よく見る画面の型を写して、すぐ自分の画面にできる
   chemistry-physics-formulas,式と成立条件を数式の表示で確かめる
@@ -6097,7 +6097,7 @@ blocks[1]:
       🧭,エージェント運用パターン12,カード盤と早見表,🤖 AI,"#better-than-word?edit=agent-pattern-sheet"
       💣,AI開発の公開前チェック 12,GitHub へ出す前に見直す,🤖 AI|🔧 開発,"#better-than-word?edit=pre-publish-landmines"
       🌿,Git の合流と巻き戻し,5つの合流を図で比べる,🔧 開発,"#better-than-word?edit=git-merge-strategies"
-      📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#better-than-word?edit=document-library"
+      📚,文書ライブラリ（事例集）,帳票の事例に値を入れる,📄 書類,"#pdf-studio"
       💬,会話シーンの演出名,止め絵の見せ方の名前,🎬 演出,"#better-than-word?edit=chat-scene-staging"
       🖼️,UIモックの画面集,画面の型と動く版,📱 画面,"#better-than-word?edit=ui-mock-screens"
 ```

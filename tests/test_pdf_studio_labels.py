@@ -19,8 +19,9 @@ def test_pdf_studio_fields_hide_variable_names_and_urns():
     assert "氏名・読み" in pdf
     assert 'placeholder="氏名・読み"' in pdf and 'value=""' in pdf
     assert "概念ID" not in pdf + RICH["document_field_form"](fields, scope="pdf-studio", state="open")
-    library = RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
-    assert "<small>applicantName · urn:portfolio:document-field:applicantName</small>" in library
+    import pytest
+    with pytest.raises(ValueError, match="PDF workshop"):
+        RICH["document_field_form"](fields, scope="rich-markdown", state="hidden")
 
 
 def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_its_manual():
