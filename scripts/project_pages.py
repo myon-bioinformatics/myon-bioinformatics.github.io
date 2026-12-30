@@ -1760,6 +1760,68 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
+// Home discovery uses this same lazy Python room. No model, no submitted text to an external service.
+const discoveryForm = document.getElementById("portfolio-discovery-form");
+if (discoveryForm) {
+  const query = discoveryForm.querySelector("[name=query]"), kind = discoveryForm.querySelector("[name=kind]"),
+        topic = discoveryForm.querySelector("[name=topic]"), resultList = discoveryForm.querySelector("#discovery-results"),
+        resultStatus = discoveryForm.querySelector("#discovery-status");
+  const local = (ja, en) => lang() === "ja" ? ja : en;
+  const route = href => href.startsWith("https://myon-bioinformatics.github.io/tools/#") ? "#" + href.split("#")[1] : href;
+  let searchVersion = 0;
+  const clear = () => {
+    ++searchVersion;
+    discoveryForm.removeAttribute("aria-busy");
+    resultList.replaceChildren(); resultStatus.textContent = "";
+  };
+  discoveryForm.addEventListener("input", clear);
+  discoveryForm.addEventListener("change", clear);
+  discoveryForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const text = query.value.trim(), token = ++searchVersion;
+    resultList.replaceChildren();
+    if (!text) {discoveryForm.removeAttribute("aria-busy");resultStatus.textContent = local("検索語を入力してください。","Enter search terms.");return;}
+    discoveryForm.setAttribute("aria-busy","true");
+    resultStatus.textContent = local("検索中…","Searching…");
+    try {
+      const answer = JSON.parse(await python("navigation_search_json", [text], {kind:kind.value,topic:topic.value}));
+      if (token !== searchVersion) return;
+      if (!answer.available) {
+        resultStatus.textContent = local("索引を取得できませんでした。","The discovery index is unavailable.");
+        return;
+      }
+      // Scope choices arrive from explicit graph parent and about relations only.
+      const selected = topic.value;
+      topic.replaceChildren(topic.options[0], ...answer.topics.map(row => new Option(row.label, row.id)));
+      topic.value = selected;
+      for (const row of answer.rows) {
+        const item = document.createElement("li"), anchor = document.createElement("a"), reason = document.createElement("small");
+        anchor.href = route(row.href); anchor.textContent = row.label;
+        const match = row.match_scope === "label" ? local("名称のキーワード一致","Label keyword match")
+          : row.match_scope === "metadata" ? local("記録のキーワード一致","Metadata keyword match") : local("ベクトル候補","Vector candidate");
+        reason.textContent = match + (row.vector_score === null ? "" : " · " + row.vector_score.toFixed(3))
+          + (row.reference_only ? local(" · 参考資料（提出可否未確認）"," · Reference only (submission not verified)") : "");
+        item.dataset.discoveryMatch = row.match_scope;
+        item.append(anchor, document.createTextNode(" "), reason);
+        // Reference-only rows link to the pinned Aoi record, not the raw PDF.
+        if (row.workshop) {
+          const workshop = document.createElement("a");
+          workshop.href = route(row.workshop); workshop.textContent = local("PDF工房","PDF workshop");
+          item.append(document.createTextNode(" · "), workshop);
+        }
+        resultList.append(item);
+      }
+      resultStatus.textContent = (answer.rows.length
+        ? local("候補 ", "Candidates: ") + answer.rows.length : local("候補なし","No candidates"))
+        + (answer.pdf_available ? "" : local("（PDF参照の取得記録なし）"," (PDF references unavailable)"));
+    } catch (_) {
+      if (token === searchVersion) resultStatus.textContent = local("検索を完了できませんでした。","Search could not complete.");
+    } finally {
+      if (token === searchVersion) discoveryForm.removeAttribute("aria-busy");
+    }
+  });
+}
+
 const {lite: liteUrl, ...normalRuntime} = cfg.runtime;
 const generateAnswer=createLocalModel(normalRuntime,{leanGb:3});   // 🧠 lean: half the context, compact prompts and no tool schemas
 let nliJudge, judgeLoading, unknownJudgeReady = false, judgeWarming = false, liteAnswer, liteWorking = false, liteWarmReady = false;
@@ -2232,6 +2294,8 @@ def chat_sources() -> dict[str, str]:
     only the modules ``chat.MODULES`` names and what they import of their package)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
+               'discovery.py': (ROOT / 'scripts/discovery.py').read_text(encoding='utf-8'),
+               'ontolib/knowledgegraph.py': (ROOT / 'vendor/ontolib/knowledgegraph.py').read_text(encoding='utf-8'),
                'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
                'toon-guide.md': chat.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # 📗 🗃️ derived from the manuscript the site is made of
                'toon-contracts.toon': toon.dump_toon(toon_contracts()),  # graph-derived provider facts
@@ -2522,7 +2586,7 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     written for the graph. What two tables say of one thing meets only on a column declared as its ``key``, and the node keeps that
     column's name; the same symbol in two manuscripts stays two quantities."""
     from ontautology_shared._onto.ontology import turtle
-    from scripts import pocket_lab
+    from scripts import pocket_lab, discovery
     from scripts.cli_support import rich_markdown as rich
 
     graphs, shown = rich._onto_graphs(), rich._equation_unitcalc().shown_unit   # 📏 one spelling of a unit, as in a calculation
@@ -2552,6 +2616,8 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
                 read(block, shapes[block['type']], scope, inside=inside)
 
     (front, tools), presets = rich._site_written(), rich.preset_documents()
+    tool_ids = {tool['id'] for tool in _front_module().portal_tools()}
+    features = {}
     site = rich._toon_tables(front)
     shapes = site['graphs']
     repos = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))['repos']   # what changes every day (stars, dates) stays there
@@ -2562,6 +2628,9 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     for row in tools:
         tool, page = row['id'], rich.read(f"{rich.SITE}#{row['id']}")
         data = rich.app_data(page, tool) if tool in rich.app_named(page) else {}
+        if tool in tool_ids and isinstance(data.get('design'), list):
+            features[tool] = [design['label'] for design in data['design']
+                              if isinstance(design, dict) and isinstance(design.get('label'), str)]
         if tool == 'chat':
             data |= rich._toon_tables(rich.read(f'{rich.SITE}#💬 横断チャットのコマンド'))
         samples = [case for case in data.get('library', ()) if case['case'] not in notes]
@@ -2603,7 +2672,12 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
     names, used = toon.parse_toon((root / 'vendor/emoji_names.toon').read_text(encoding='utf-8')), {node['id'] for part in parts for node in part['nodes']}
     keep(graphs.table_graph({'names': {key: name for key, name in names['names'].items() if f'Emoji:{key}' in used}}, names['graph']))   # 🔤 QueRyu's names, for the emoji met above
     graph = graphs.join_graphs(parts)
-    return {'docs/knowledge-graph.toon': toon.dump_toon(graph).encode('utf-8'), 'docs/knowledge-graph.ttl': turtle(graph).encode('utf-8')}
+    # Only a compact projection of this same graph and actual TOON design labels is loaded on discovery requests.
+    search = discovery.catalog(graph, tool_ids, features=features,
+                               active_repos={repo['name'] for repo in repos if not repo.get('archived')})
+    discovery.validate_catalog(search)
+    return {'docs/knowledge-graph.toon': toon.dump_toon(graph).encode('utf-8'), 'docs/knowledge-graph.ttl': turtle(graph).encode('utf-8'),
+            discovery.CATALOG_PATH: (json.dumps(search, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')}
 
 
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
@@ -2663,6 +2737,14 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         if text and not repo.get('archived'):
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
+    if aoi_commit := commits.get('Aoi'):
+        # Reference metadata only, from the Aoi commit observed by this same recording. Never ship a PDF or its extracted text.
+        from scripts import discovery
+        try:
+            index['pdf_discovery'] = discovery.pdf_receipt(
+                raw(f'{OWNER}/Aoi', aoi_commit, discovery.PDF_REPORT), aoi_commit, toon.parse_toon)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+            missed.append(f'⏸ Aoi PDF references: {type(exc).__name__}')
     # The two public guide graphs are generated from this checkout, not a remote
     # Git tree. Replace any old rows rather than offering two copies of a guide.
     portfolio = 'myon-bioinformatics.github.io'
@@ -3142,6 +3224,33 @@ def whole_screen(site: Path) -> str:
                   (site / SHELL_PAGE).read_text(encoding='utf-8'))
 
 
+def discovery_form() -> str:
+    """Native discovery controls on the existing Tools home (no second screen)."""
+    ui_text = _front_module().ui_text
+
+    def option(value, en, ja):
+        words = html.escape(json.dumps({'en': en, 'ja': ja}, ensure_ascii=False), quote=True)
+        return f'<option value="{value}" data-texts="{words}">{html.escape(ja)}</option>'
+
+    return ('<section class="ui-panel" aria-labelledby="discovery-heading">'
+            f'<h2 id="discovery-heading">{ui_text("Find a workshop or topic", "工房・トピック・様式を探す")}</h2>'
+            f'<p>{ui_text("Keyword matches first; similar text is only a candidate. PDF references lead to the source record, not a completed official form.", "キーワード一致を優先し、ベクトルで近い候補も表示します。PDF参照は出典記録への案内であり、公式提出用の完成様式ではありません。")}</p>'
+            '<form id="portfolio-discovery-form" class="ui-panel">'
+            f'<label for="discovery-query">{ui_text("Search terms", "検索語")}</label>'
+            '<input type="search" class="ui-input" id="discovery-query" name="query" maxlength="160" autocomplete="off" enterkeyhint="search" placeholder="工房・トピック・様式">'
+            f'<label for="discovery-kind">{ui_text("Content type", "種類")}</label>'
+            '<select class="ui-input" id="discovery-kind" name="kind">'
+            + option('', 'All types', 'すべて') + option('workshop', 'Workshops', '工房')
+            + option('topic', 'Topics', 'トピック') + option('form', 'PDF reference forms', 'PDF参考様式')
+            + option('repository', 'Repositories', 'リポジトリ') + '</select>'
+            f'<label for="discovery-topic">{ui_text("Topic scope", "トピックの絞り込み")}</label>'
+            '<select class="ui-input" id="discovery-topic" name="topic">'
+            + option('', 'All topics', 'すべてのトピック') + '</select>'
+            f'<button type="submit" class="ui-button">{ui_text("Search", "検索")}</button>'
+            '<p id="discovery-status" role="status" aria-live="polite"></p>'
+            '<ul id="discovery-results"></ul></form></section>')
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
                  doors: tuple[dict, ...] | None = None, files: dict[str, bytes] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#motion``, ``#maps``, …; 🏠 ``#home`` lists them), built with
@@ -3197,6 +3306,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         files |= {posixpath.join(posixpath.dirname(SHELL_PAGE), address): rendered[address].encode('utf-8')
                   for address in asked['deferred'].values()}
     screen = _psw_components.component_parts('views', views, **asked)
+    home_list = '<ul class="ui-view-index">'
+    if screen['html'].count(home_list) != 1:
+        raise ValueError('Tools home must have one discovery location')
+    screen['html'] = screen['html'].replace(home_list, discovery_form() + home_list, 1)
     _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's

@@ -905,7 +905,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'assets/spell-dictionary.txt',                                                    # 🔳 the words 📜 spells are deflated with
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         *(path for path, _ in load_module('fixture_rich_markdown_simulations', 'tools/rich_markdown.py').simulation_entries()),
-        'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
+        'scripts/london-dragon.toon', 'scripts/chat.py', 'scripts/discovery.py', 'scripts/honesty.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'vendor/fleet_check.py',                                                          # 🔍 the parent's check_imports: which errlib modules the chat's room needs

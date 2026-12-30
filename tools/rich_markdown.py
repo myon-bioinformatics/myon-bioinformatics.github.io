@@ -796,6 +796,7 @@ EXCHANGE_IDS = frozenset({
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
     "examples",   # 🗃️ the view that stands first on the shelf, ahead of the document (EXAMPLES, below)
+    "portfolio-discovery-form", *(f"discovery-{part}" for part in ("heading", "query", "kind", "topic", "status", "results")),
     "chat-command-choice", "chat-command-example", "chat-design-choice", "chat-design-workspace", "judgment-design-choice",
     *(f"tools-face-{part}" for part in ("part", "part-color", "reset-part", "reset-parts")),   # ⚙️ 🫧 the round face, its 🎨 parts
     "better-than-word", "better-than-word-design-choice", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
@@ -857,7 +858,8 @@ SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": 
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
                 "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",),
-                "song": ("song_toon.py", "ssislib/signal.py", "queryu.py")}
+                "song": ("song_toon.py", "ssislib/signal.py", "queryu.py"),
+                "onto": ("ontolib/knowledgegraph.py",)}
 
 
 def room_bundles(sources, own):

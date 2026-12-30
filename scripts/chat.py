@@ -199,7 +199,7 @@ _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'conce
 def configure(index=None, base: str = '', fetch=None) -> None:
     """For the page: the recorded index (dict or JSON text), the URL of media/chat/ and an optional fetch(url) -> text."""
     _STATE.update(index=json.loads(index) if isinstance(index, str) else index, base=base, fetch=fetch,
-                  error_guide=None, error_guide_key=None)
+                  error_guide=None, error_guide_key=None, discovery=None, discovery_pdf_available=False)
 
 
 def configure_url(index_url: str, base: str) -> str:
@@ -748,6 +748,66 @@ def query_terms(text: str) -> tuple[list[str], str | None]:
     return [w for w in words if w.lower() not in aliases], kind
 
 
+def _navigation_discovery(index, fetch=None):
+    """Load only the compact build-time projection, on first local search."""
+    if not _STATE['base']:
+        return None, False
+    current = index is _STATE['index']
+    if current and _STATE.get('discovery') is not None:
+        return _STATE['discovery'], _STATE['discovery_pdf_available']
+    # The same canonical module as the Markdown room; no second provider copy or model.
+    discovery = cli_args.load_vendored('portfolio_discovery', _CHAT_SOURCE.with_name('discovery.py'))
+    path = (_CHAT_SOURCE.parent.parent / 'vendor/ontolib/knowledgegraph.py'
+            if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('ontolib') / 'knowledgegraph.py')
+    kg = cli_args.load_vendored('portfolio_discovery_kg', path)
+    data = json.loads((fetch or _STATE['fetch'] or _fetch)(urljoin(_STATE['base'], '../../' + discovery.CATALOG_PATH)))
+    index = index or {}
+    data, pdf_available = discovery.with_pdf_receipt(data, index.get('pdf_discovery'), index.get('commits', {}).get('Aoi'))
+    found = discovery.Discovery(data, kg, xprobe.search_text)
+    if current:
+        _STATE.update(discovery=found, discovery_pdf_available=pdf_available)
+    return found, pdf_available
+
+
+def navigation_search_json(query, *, kind='', topic='', index=None, fetch=None):
+    """Discovery for the native Tools home form; the query stays in the Python room."""
+    index = _STATE['index'] if index is None else index
+    try:
+        found, pdf_available = _navigation_discovery(index, fetch)
+        if found is None:
+            raise ValueError('no discovery source')
+        result = {'available': True, 'pdf_available': pdf_available, 'rows': found.search(query, kind=kind, topic=topic),
+                  'topics': found.scope_choices()}
+    except Exception:  # offline / unavailable or invalid recorded source is not zero matches
+        result = {'available': False, 'pdf_available': False, 'rows': [], 'topics': []}
+    return json.dumps(result, ensure_ascii=False, separators=(',', ':'))
+
+
+def _navigation_reply(text, index):
+    # Explicit /find still searches files with its original scope. A configured
+    # site room adds navigation to ordinary text search, without changing CLI.
+    if not _STATE['base'] or index is not _STATE['index']:
+        return ''
+    if len(text) > 160:
+        return '🧭 工房・トピック検索は160文字まで。'
+    result = json.loads(navigation_search_json(text, index=index))
+    if not result['available']:
+        return '⏸ 工房・トピック索引を取得できません。'
+    lines = ['### 🧭 工房・トピック検索']
+    for row in result['rows']:
+        # Markdown links only to the validated native target or fixed evidence.
+        label = re.sub(r'([\\\\`*_\[\]<>])', r'\\\1', row['label'])
+        match = {'label': '名称のキーワード一致', 'metadata': '記録のキーワード一致', 'vector': 'ベクトル候補'}[row['match_scope']]
+        score = f" · {row['vector_score']:.3f}" if row['vector_score'] is not None else ''
+        note = ' · 参考資料（提出可否未確認）' if row.get('reference_only') else ''
+        lines.append(f"- [{label}]({row['href']}) — {match}{score}{note}")
+    if not result['rows']:
+        lines.append('候補なし。')
+    if not result['pdf_available']:
+        lines.append('⏸ PDF参照の取得記録なし。')
+    return '\n'.join(lines)
+
+
 def chat_reply(text: str, index: dict | None) -> str:
     """Text without a command searches: a kind's name (onto, jsonl, …; オントロジー) filters by kind, the other words must all
     appear in ``repo/path``; a greeting gets the help."""
@@ -760,7 +820,7 @@ def chat_reply(text: str, index: dict | None) -> str:
         loose = [w for w in rest if find(index or {}, [w], None, kind)]
         if loose:
             reply = find_reply(index, loose, None, kind)
-    return reply
+    return '\n\n'.join(part for part in (_navigation_reply(text, index), reply) if part)
 
 
 # ── 🧬 /onto and 🎯 /guess: OnTautoLogy's canonical concept ledger (ontautology-concepts/1) ──────────────────
