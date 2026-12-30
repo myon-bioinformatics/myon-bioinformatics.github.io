@@ -2656,6 +2656,16 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             from scripts.application_assistance_ui import definition
             procedure, _, _ = definition()
             keep(graphs.table_graph(procedure, scope=f'{tool}/{procedure["procedure"]}'), f'Tool:{tool}')
+            # The same canonical procedure manuscript supplies the guide and the global index.
+            # Aoi's detailed medical rule above owns its existing node; do not add a second one.
+            from scripts.procedure_guide import tables
+            rows = [row for row in tables(root)["programs"] if row["id"] != "iryohi-kojo"]
+            nodes = [{"id": f"{tool}/procedure/{row['id']}", "type": "Procedure",
+                      "name": row["name"], "text": row["plain"], "keywords": row["words"]}
+                     for row in rows]
+            keep({"nodes": nodes, "edges": [{"source": node["id"], "relation": "partOf",
+                   "target": f"Tool:{tool}"} for node in nodes]})
+
     read({'documents': list(documents.values())}, shapes['documents'])
     for key, (_, text) in notes.items():
         values = rich.toon_values(text, 'calculation')

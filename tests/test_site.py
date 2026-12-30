@@ -5981,6 +5981,16 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     assert all(rows[f'Tool:{tool}']['href'] == discovery.SITE + 'tools/#' + tool for tool in routes)
     assert all(row['href'].split('#')[-1] in routes for row in rows.values() if row['kind'] != 'repository')
     assert any(row['id'].startswith('Feature:unit-studio:') and '手書き' in row['label'] for row in rows.values())
+    from scripts.procedure_guide import tables
+    programs = {row["id"]: row for row in tables()["programs"] if row["id"] != "iryohi-kojo"}
+    indexed = {ident.rsplit("/", 1)[-1]: row for ident, row in rows.items() if ident.startswith("pdf-studio/procedure/")}
+    assert indexed.keys() == programs.keys()
+    for ident, row in indexed.items():
+        assert row["label"] == programs[ident]["name"]
+        assert row["href"] == discovery.SITE + "tools/#pdf-studio"
+        assert row["parent"] == "Tool:pdf-studio"
+    assert "Tool:procedure-guide" not in rows
+
     assert {row['label'] for row in rows.values() if row['kind'] == 'repository'} == {
         repo['name'] for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')
     }
@@ -8144,3 +8154,157 @@ def test_every_tool_lists_its_repositories_once_at_its_end_and_not_in_its_words(
                        if row['id'] not in {'chat', 'honesty'}] + notes:   # 🔎 a search over the repositories, and the list of what is owed to them
         shown = re.sub(r'https?://[^\s)"]+', '', re.sub(r'^python -S .+$', '', text, flags=re.M))
         assert not re.findall(own, shown), path
+
+
+# ── 🧭 行政手続きナビ (scripts/procedure_guide.py, docs/procedures.md) ──────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def guide():
+    sys.path.insert(0, str(ROOT / "vendor"))
+    from scripts import procedure_guide
+    return procedure_guide, procedure_guide.Guide(procedure_guide.tables(ROOT))
+
+
+def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
+    tool, ready = guide
+    for name, program in ready.programs.items():
+        said = {sample["truth"] for sample in program["tests"]}
+        assert {"true", "false"} <= said, name                                             # each has a sample that fits and one that does not
+        for sample in program["tests"]:
+            assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
+            if sample.get("amount") is not None:
+                got, _ = tool.estimate(program["amounts"][0]["expr"], sample["facts"], ready.cuts)
+                assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+
+
+def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide):
+    tool, ready = guide
+    used = {tool.condition(atom)[0] for atom in ready.atoms}
+    for name, program in ready.programs.items():
+        assert program["kind"] in tool.KINDS and program["docs"] and program["deadline"] and program["where"], name
+        assert all(tool.condition(atom)[0] in ready.events for atom in ready._atoms(program["needs"][0])), name    # what happened comes first
+        assert all(one["with"] in ready.programs and one["kind"] in ("either", "first") for one in program["relations"]), name
+        assert program["sources"] and all(re.fullmatch(r"\d{4}-\d\d-\d\d", one["checked"]) and one["quotes"] for one in program["sources"]), name
+        for link in (program["form"], program.get("online"), *program["sources"]):
+            assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
+        for row in program["amounts"]:
+            used |= tool.names_in(row["expr"])
+            beside = [atom for side in ("when", "unless") for atom in (row.get(side) or "").split(" & ") if atom]
+            assert {tool.condition(atom)[0] for atom in beside} <= set(ready.facts), (name, beside)
+    assert used - set(ready.events) == set(ready.facts)                                       # no question that changes nothing (マイナンバー, 氏名 …)
+
+
+def test_a_range_decides_only_when_all_of_it_lies_on_one_side(guide):
+    tool, ready = guide
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [100001, 200000]}) is True
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [50000, 100000]}) is False
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [50000, 200000]}) is None and tool.holds("medical_paid > 100000", {}) is None
+    amount = ready.programs["iryohi-kojo"]["amounts"][0]["expr"]
+    facts = {"medical_paid": [200000, 299999], "reimbursed": 0, "salary": 5000000}
+    assert tool.estimate(amount, facts, ready.cuts) == ((100000, 199999), [])
+    assert tool.estimate(amount, {"medical_paid": 300000}, ready.cuts)[0] is None             # nothing is guessed for what was not said
+    with pytest.raises(ValueError):
+        tool.value_of("__import__('os')", {})
+
+
+def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own(guide):
+    """❗ A need with ``else`` never sends anyone away; ``when`` / ``unless`` leave only the estimate that is theirs."""
+    tool, ready = guide
+    late = {"ev_death": "yes", "dead_relation": "parent", "debt_refuse": "yes", "death_months": 5}
+    got = tool.results(ready, {**tool.start(), "facts": late})
+    row = next(row for row in got["confirm"] if row["id"] == "sozoku-hoki")
+    assert row["open"] == [] and "知ってから3か月以内" in row["exceptions"][0]
+    assert ready.truth({**late, "debt_refuse": "no"})["sozoku-hoki"] == "false" and ready.truth({**late, "death_months": 1})["sozoku-hoki"] == "true"
+    paid = {"ev_medical": "yes", "insurance": "kenpo", "age": 45, "salary": 3000000, "medical_month": 90000}
+    shown = lambda **more: [amount["expr"] for amount in ready.amounts(ready.programs["kogaku-ryoyohi"], paid | more)]
+    every = [amount["expr"] for amount in ready.programs["kogaku-ryoyohi"]["amounts"]]
+    assert shown() == every[:2] and shown(nontax="yes") == every[1:2] and shown(nontax="no", kogaku_many="yes") == [every[0], every[2]]
+    for eligible, name in (({"ev_sick": "yes", "work_injury": "yes", "work": "none"}, "rosai"),                      # hurt at work, then left the job
+                           ({"ev_child": "yes", "single_parent": "no", "yoikusha": "yes", "kids": 1, "salary": 2000000}, "jido-fuyo"),
+                           ({"ev_death": "yes", "dead_living": "yes", "dead_relation": "child", "dead_kousei": "no", "kids18": 1}, "izoku-nenkin")):
+        assert ready.truth(eligible)[name] == "true", name
+
+
+def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
+    tool, ready = guide
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "去年入院して、病院代が３０万円かかった", "events": []})
+    assert state["facts"] == {"ev_medical": "yes", "medical_paid": 300000}
+    first = tool.results(ready, state)
+    assert "iryohi-kojo" in {row["id"] for row in first["confirm"]} and first["question"]["for"] == "decide"
+    asked = []
+    while question := tool.results(ready, state)["question"]:                                  # わからない to everything: it ends, and what is open stays
+        assert question["fact"] not in asked
+        asked.append(question["fact"])
+        state = tool.step(ready, state, {"kind": "skip", "fact": question["fact"]})
+    last = tool.results(ready, state)
+    assert asked and {row["id"] for row in last["confirm"]} == {row["id"] for row in first["confirm"]} and not last["likely"]
+    state = tool.step(ready, state, {"kind": "answer", "fact": "medical_paid", "value": 0})
+    assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["away"]}          # 🚫 said with the answer that took it away
+    state = tool.step(ready, state, {"kind": "drop", "fact": "medical_paid"})
+    assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["confirm"]}
+    for wrong in ({"kind": "answer", "fact": "taxed", "value": "maybe"}, {"kind": "answer", "fact": "name", "value": "yes"}):
+        with pytest.raises(ValueError):
+            tool.step(ready, state, wrong)
+
+
+def test_the_guide_reads_the_examples_the_page_offers(guide):
+    tool, ready = guide
+    from scripts.cli_support import rich_markdown as rich
+    words = tool.guide_words()
+    for text in words["samples"].split(" / "):
+        assert any(name in ready.read(text) for name in ready.events), text
+    assert ready.read("こんにちは") == {}
+    shown = tool.view(ready, tool.step(ready, tool.start(), {"kind": "consult", "text": "<b>父が亡くなった</b>"}), words)
+    assert "<b>" not in "".join(shown.values()) and "相続放棄" in shown["cards"]
+
+
+def test_a_source_that_loses_its_sentence_holds_the_estimate(guide):
+    """🔁 Found before and gone now is a change; never found is not one; a page that does not answer keeps what was known."""
+    tool, _ = guide
+    source = lambda url, *quotes: {"url": url, "title": "t", "as_of": "", "checked": "2026-12-30", "quotes": list(quotes)}
+    row = next(row for row in tool.tables(ROOT)["programs"] if row["id"] == "iryohi-kojo")
+    data = {**tool.tables(ROOT), "programs": [{**row, "relations": [], "sources": [source("https://a.example/1#top", "最高で200万円", "10 万円"), source("https://a.example/2", "書いていない句")]}]}
+    pages = {"https://a.example/1": tool.page_text("<p>最高で<b>200</b>万円、\n10万円</p><script>x</script>".encode("shift_jis"), "text/html; charset=Shift_JIS"),
+             "https://a.example/2": "別の文"}
+    first = tool.observe(data, {}, pages.__getitem__, "2026-12-30")
+    assert [first[url]["state"] for url in pages] == ["same", "unmatched"]
+    assert tool.observe(data, first, None, "2027-01-02") == first                                    # read this week: nothing is fetched
+    away = tool.observe(data, first, {}.__getitem__, "2027-01-06")
+    assert [away[url]["state"] for url in pages] == ["unread", "unread"] and len(away["https://a.example/1"]["found"]) == 2
+    pages["https://a.example/1"] = "最高で300万円、10万円"
+    for before in (first, away):
+        changed = tool.observe(data, before, pages.__getitem__, "2027-01-20")
+        assert changed["https://a.example/1"]["state"] == "changed" and changed["https://a.example/2"]["state"] == "unmatched"
+    assert tool.observe(data, changed, pages.__getitem__, "2027-01-27")["https://a.example/1"]["state"] == "changed"     # until the manuscript is read again
+    assert tool.published(data, first)["programs"][0]["held"] is False
+    held = tool.Guide(tool.published(data, changed))
+    state = {**tool.start(), "facts": {"ev_medical": "yes", "taxed": "yes", "medical_paid": 300000, "reimbursed": 0, "salary": 5000000}}
+    assert held.truth(state["facts"]) == {"iryohi-kojo": "true"} and tool.results(held, state)["likely"][0]["amounts"] == []
+    assert tool.results(tool.Guide(data), state)["likely"][0]["amounts"][0]["range"] == (200000, 200000)  # immutable manuscript comparison
+    published = tool.published(data, first)
+    public_program = published["programs"][0]
+    assert public_program["amount_owner"] == "application-assistance" and public_program["amounts"] == []
+    assert [source["observation"] for source in public_program["sources"]] == ["same", "unmatched"]
+    assert tool.results(tool.Guide(published), state)["likely"][0]["amounts"] == []
+    cards = tool.view(tool.Guide(published), state, tool.guide_words())["cards"]
+    assert "data-guide-detail" in cards and "data-guide-source-state=\"unmatched\"" in cards
+    assert "200,000" not in cards and "20万円" not in cards
+    unknown = tool.published(data, {})["programs"][0]
+    unread = tool.published(data, away)["programs"][0]
+    assert all(row["observation"] == "unverified" for row in unknown["sources"])
+    assert all(row["observation"] == "unread" for row in unread["sources"])
+    assert unread["sources"][0]["observed_on"] == "2027-01-06"
+    assert "data-guide-detail" not in tool.view(held, state, tool.guide_words())["cards"]
+
+
+def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
+    tool, _ = guide
+    for name, source in tool.python_sources(ROOT).items():
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
+    from scripts.cli_support import rich_markdown as rich
+    words = tool.guide_words()
+    asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})
+    code = f"import makimono_pyodide as room; print(room.invoke_json('procedure_guide', 'act', {asked!r}))"
+    got = json.loads(subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout)
+    assert got["events"] == ["ev_left_job"] and "雇用保険の基本手当" in got["shown"]["cards"] and got["state"]["facts"]["leave_reason"] == "company"

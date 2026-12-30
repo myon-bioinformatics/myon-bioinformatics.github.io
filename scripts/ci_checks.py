@@ -82,7 +82,7 @@ def _record_catalog_refresh(base_sha: str, target_sha: str, api_changed: str) ->
 
 
 def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
-    files = ["api/repos.json", "api/honesty.json", ".nojekyll"]
+    files = ["api/repos.json", "api/honesty.json", "api/procedures.json", ".nojekyll"]
     base_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     if base_sha != os.environ["GITHUB_SHA"]:
         raise ValueError("catalog checkout differs from its triggering SHA")
@@ -90,7 +90,7 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     if not status_res.stdout.strip():
         _record_catalog_refresh(base_sha, base_sha, "false")
         return 0
-    diff_res = _run(["git", "diff", "--quiet", "--", "api/repos.json", "api/honesty.json"], cwd=ROOT, check=False)
+    diff_res = _run(["git", "diff", "--quiet", "--", "api/repos.json", "api/honesty.json", "api/procedures.json"], cwd=ROOT, check=False)
     api_changed = "true" if diff_res.returncode != 0 else "false"
     _run(["git", "config", "user.name", "github-actions[bot]"], cwd=ROOT)
     _run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=ROOT)
@@ -111,6 +111,16 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     _run(["git", "push", url, "HEAD:main"], cwd=ROOT, env=env)
     target_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
     _record_catalog_refresh(base_sha, target_sha, api_changed)
+    return 0
+
+
+def _cmd_refresh_procedure_sources(_args: argparse.Namespace) -> int:
+    """🔁 Look the sentences behind 🧭 行政手続きナビ up in the official pages again (api/procedures.json)."""
+    from collections import Counter
+    from scripts.procedure_guide import refresh_sources
+    got = refresh_sources(ROOT / "api/procedures.json")
+    _append_file("GITHUB_STEP_SUMMARY", "🧭 " + ", ".join(f"{state} {count}" for state, count in sorted(Counter(row["state"] for row in got.values()).items()))
+                 + "\n" + "".join(f"\n- {row['state']}: {url}" for url, row in got.items() if row["state"] != "same") + "\n")
     return 0
 
 
@@ -340,7 +350,7 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     if "chromium" in browsers:
         workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or pdf_studio_application_assistance or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or read_aloud or restore_spell_code or molecule or model_studio or rich_markdown_live_esm or reviewed_equations_across_three_workshops or unit_studio_handwriting_and_pc_candidates or pdf_studio_application_assistance or procedure_guide_leads_from_words or line_chart_time or spectral_readouts or video_archify or workshop_draws or switching_tools)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", *workers, "-k", selection])
     return 0
@@ -431,6 +441,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("commit-repos-api").set_defaults(func=_cmd_commit_repos_api)
+    sub.add_parser("refresh-procedure-sources").set_defaults(func=_cmd_refresh_procedure_sources)
     sub.add_parser("prepare-catalog-codec").set_defaults(func=_cmd_prepare_catalog_codec)
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)

@@ -283,16 +283,25 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "7ee7d7d1e2eef3a116a69190a060125d9998731d",
+      "commit": "f9415aed8b3cebcf9405eecc5f2b6040dc76158e",
       "source": "pythlib/conditions.py",
       "destination": "vendor/pythdragoras_conditions.py",
-      "blob_sha": "da5c59d3d5cfc85a4f23f866f25512907622a899",
-      "sha256": "afe82063c303343af5c8baf063631bd6def6cae28120dc8f822922270fff4c88"
+      "blob_sha": "5fdb7e192a1aaf333360d2413b9175bbec6dbac8",
+      "sha256": "b4cce9c839efc709d96f819eb3ccada842fdefb0eb862da9f406c4eb663da7f5"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "7ee7d7d1e2eef3a116a69190a060125d9998731d",
+      "commit": "f9415aed8b3cebcf9405eecc5f2b6040dc76158e",
+      "source": "pythlib/observable_choice.py",
+      "destination": "vendor/pythdragoras_observable_choice.py",
+      "blob_sha": "7ca23b3f696bb082944145422d542f5ee5341dbf",
+      "sha256": "ae01fcc00f6355a1d45d3be3f6ac3f3a7546c56ffe9d6a6dc23a7c11fd8b7eee"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "f9415aed8b3cebcf9405eecc5f2b6040dc76158e",
       "source": "LICENSE",
       "destination": "vendor/pythdragoras-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

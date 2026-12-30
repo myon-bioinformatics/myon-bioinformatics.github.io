@@ -22,6 +22,7 @@ pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "ca
          "fluid-full-speed-simulation"]   # 🪄 FFSS's fluidlib: the simulators 推定・推移工房 runs at build time and in the page
 # 🧵 pytest-xdist spreads the static plan over the runner's cores (.github/scripts/test-plan.py) and splits the Pages artifact's
 # Chromium checks (scripts/ci_checks.py pages-clipboard) over two processes.
+sources = ["pypdf>=6.0.0"]   # 📄 scripts/procedure_guide.py refresh_sources: the text of an official PDF
 test = [{ include-group = "smoke" }, { include-group = "pages" }, "stagehand>=4.2.1", "pytest-xdist>=3.8", "browsertestkit",
         "rdflib>=7.6.0"]   # 🐢 reads the published docs/knowledge-graph.ttl back
 # 🎥 project_pages.py --record-samples: the generator, Playwright, Pillow (the GIF encoder) and

@@ -899,7 +899,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
-        'api/repos.json', 'api/honesty.json',
+        'api/repos.json', 'api/honesty.json', 'api/procedures.json',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py', 'scripts/search_tool.py', 'scripts/cli_support.py',   # 📦 the sibling-module loader (#622)
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         'assets/spell-dictionary.zlib',                                                    # 🔳 the words 📜 spells are deflated with
@@ -928,6 +928,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
+        'scripts/procedure_guide.py', 'docs/procedures.md', 'vendor/pythdragoras_conditions.py', 'vendor/pythdragoras_observable_choice.py',   # 🧭 the procedures guide and PythDRagoras's decisions
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)

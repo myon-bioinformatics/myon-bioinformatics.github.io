@@ -202,7 +202,7 @@ tools[24]{id,in,title,text,text_en,from}:
   examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
-  pdf-studio,"",📄 申請・PDF工房,行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。,"Estimate administrative procedures, find required documents, and fill and print sample forms.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
+  pdf-studio,"",📄 申請・PDF工房,日常語から行政手続を探す。概算・必要書類・公式様式から記入・印刷へ。,"Find procedures from everyday words; estimates, official forms and sample PDF editing.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi PythDRagoras
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
@@ -248,7 +248,7 @@ names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   rotation-studio,Rotation studio,Atelier de rotation,Taller de rotación,Estúdio de rotação,ورشة الدوران,旋转工坊,Мастерская вращения,Studio rotasi,Rotationswerkstatt,Studio ya mzunguko
   judgment,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   honesty,Self-honesty workshop,Atelier d'auto-évaluation,Taller de autoevaluación,Oficina de autoavaliação,ورشة التقييم الذاتي,自我诚实工坊,Мастерская честной самооценки,Bengkel evaluasi diri,Werkstatt für ehrliche Selbstprüfung,Karakana ya kujitathmini
-made_of[16]{name,role}:
+made_of[17]{name,role}:
   PySaiyanWeBoo,画面の部品と操作
   markdown,本文・表・見出し
   ascii_artist,文字で組む図
@@ -258,6 +258,7 @@ made_of[16]{name,role}:
   SciSeqInfSuites,科学の計算（配列・分子・波形・式）
   FluidFullSpeedSimulation,時間とともに変わる動きの計算
   Aoi,計算と検証の記録
+  PythDRagoras,条件の判定と次の一問の選び方
   ONTO,つながりの確認とグラフの手順
   OnTautoLogy,言葉の定義とつながり
   cli_args,コマンドの打ち間違いの補助
@@ -12187,6 +12188,38 @@ requiredFields[1]: applicantName
 | 枠の比較 | 教員免許の学習用様式を選ぶ | 枠線のみ → 枠＋様式 | 枠の位置は同じで項目名と記入値の表示が変わる |
 :::
 
+### 🧭 行政手続きナビ
+
+困りごとを書いて 🔎 を押すと、出来事と金額が読み取られ、候補と次の一問が出ます。
+
+```toon
+examples:
+  tool: pdf-studio
+  into: "#procedure-guide-text"
+  run: "#procedure-guide-go"
+  groups[2]:
+    - title: 💬 出来事から
+      rows[4]{write,shows,note}:
+        会社をクビになって保険料が払えない,仕事を辞めた・失った／生活費・家賃・保険料が苦しい,辞めた理由は「会社の都合」と読む
+        父が亡くなった,家族が亡くなった,続柄は次の一問で聞く
+        妻が妊娠していて育休を取る,妊娠・出産,育児休業を取ることも読む
+        台風で屋根が壊れた,災害・盗難,原因は「地震・台風・大雨など」と読む
+    - title: 🔢 金額や年齢も一緒に
+      rows[3]{write,shows,note}:
+        去年入院して病院代が30万円かかった,病院代・薬代がかかった,医療費は30万円
+        私は62歳で年金が気になる,年金が近い・受けている,年齢は62歳
+        年収400万円で家を買った,家を買った・直した・売った,給料の年収は400万円
+```
+
+:::details 🧭 操作の例
+| 入れる物 | すること | 見る物 |
+| --- | --- | --- |
+| 「去年入院して病院代が30万円かかった」 | 🔎 さがす を押す | 医療費控除・高額療養費などが ❔ 要確認 で並び、次の一問が出る |
+| 出てきた一問 | 当てはまる答えを押す | 件数が減り、条件のそろった手続きが ✅ 見込みあり に変わって概算が出る |
+| 分からない一問 | わからない を押す | 次の質問へ進み、その手続きは ❔ 要確認 のまま残る |
+| ✏️ 答えたこと | 1つ押して取り消す | 外れていた手続きが戻る |
+:::
+
 ## 📽️ 画像・スライド工房
 
 TOON・JSON・Markdown・画像の文字を、そのまま取り込めます。スライドは置き換わりますが、↩️ で戻せます。
@@ -20156,7 +20189,7 @@ hints[3]{target,title,text}:
 
 # 📄 申請・PDF工房
 
-様式を選んで記入すると、帳票にすぐ反映されます。東京都の様式などをもとにした学習用の見本で、提出には使えません。
+制度名を知らなくても、出来事から行政手続を探せます。正式様式は公式の出典へ。下の記入・印刷は東京都の様式などをもとにした学習用見本です。
 
 ```toon
 app: pdf-studio
@@ -20176,6 +20209,55 @@ design[3]{id,label,labels,document-gap,document-preview}:
   standard,標準（アイコン）,iconic,16px,2fr
   review,ゆったり（文字ラベル）,words,24px,2fr
   cards,カード操作（入力・設定をまとめる）,words,16px,1.5fr
+words:
+  consult: 💬 何があったか、話し言葉で書く
+  placeholder: 例）去年入院して、病院代が30万円かかった
+  samples_label: 書き方の例
+  samples: 去年入院して病院代が30万円かかった / 会社を辞めて保険料が払えない / 子どもが生まれる / 父が亡くなった / 台風で家が壊れた / 親の介護が始まった
+  events: ☑️ あったこと（いくつでも）
+  go: 🔎 さがす
+  back: ↩️ 1つ戻す
+  reset: 🔄 最初から
+  next: 次の一問
+  found: 手続きの候補
+  copy: 📋 候補をコピー
+  copied: 📋 コピーしました。答えた内容は入っていません。
+  not_copied: ⚠️ コピーできませんでした。
+  answered: ✏️ 答えたこと（押すと取り消し）
+  gone: 🚫 外した手続きと理由
+  booting: ⏳ 準備しています。初回は数十秒かかることがあります…
+  failed: ⚠️ 動かせませんでした。通信を確かめて、もう一度押してください。
+  not_read: 💡 言葉から読み取れませんでした。☑️ あったこと から選んでください。
+  likely: ✅ 見込みあり
+  confirm: ❔ 要確認
+  zero: 0️⃣ いまの金額では0円
+  held: ⏸ 確認未完了（根拠のページが変わりました）
+  changed: ⚠️ 前に確かめた文が見つかりません
+  either: どちらか一方
+  first: 先に差し引く
+  ask_open: まだ分からないこと
+  ask_amount: 概算に使うこと
+  why_decide: ❓ 次の一問（{0}件の候補に関わります）
+  why_estimate: 🧮 概算のための一問
+  why_picked: ❓ この手続きのための一問
+  exact: 金額や数が分かるなら
+  exact_example: 数字だけ
+  unknown: わからない
+  docs: 📎 必要書類と出す先
+  check: ⚠️ 確かめること
+  sources: 📚 根拠
+  as_of: ページの基準日
+  checked: 確認日
+  count: ✅ 見込みあり {likely}件・❔ 要確認 {confirm}件・🚫 対象外 {away}件
+  waiting: （選んでいない出来事の手続きが、ほかに{0}件）
+  done: 🏁 聞くことは終わりました。候補の 📄 から公式のページへ進めます。
+  start: ☑️ あったこと を選ぶと始まります。
+  premise: ※ 目安です。対象になるか・金額・期限は、申請先の公式ページか窓口で確かめてください。
+  unverified: 未照合（公式の記載は要確認）
+  unmatched: 未照合（根拠の文が一致しません）
+  unread: 未取得（今回の確認ができませんでした）
+  observed: 自動確認日
+  medical_detail: 🧮 医療費控除の詳細な概算へ
 ```
 
 ## ❓ 使い方
@@ -20222,13 +20304,43 @@ blocks[1]:
       🏛️ NPO法人の設立認証（公式手続き・参照のみ）,"[公式の申請方法（オンライン・郵送・窓口）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/establishment/0000001148.html)と[公式様式（PDF・Word・Excel）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/0000001161.html)。活動予算書には[計算式付きExcel・書式9（その他の事業なし）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/011-shoshiki9-keisan.xlsx)と[書式10（その他の事業あり）](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/012-shoshiki10-keisan.xlsx)があります。8資料は設立認証に関する参照で、工房で編集・印刷する様式には含まれません。Excelの計算内容は未検証です。"
 ```
 
+
+### 🧭 行政手続きナビの使い方
+
+| 操作 | できること |
+| --- | --- |
+| 💬 話し言葉 | 起きたこと・金額・年齢を拾って、候補を出す |
+| ☑️ あったこと | 言葉にしにくい時は、ここから選ぶ。いくつでもよい |
+| ❓ 次の一問 | 答えると、対象外の手続きが外れ、残りが絞れる |
+| わからない | 止まらずに次へ進む。その手続きは ❔ 要確認 のまま残り、何を見れば分かるかが出る |
+| ✅ 見込みあり | 聞いた条件がそろった手続き。必ず受けられるという意味ではない |
+| 📄 💻 | 公式の様式のページと、オンラインの入口。ここから申請は送らない |
+| ✏️ 答えたこと | 押すと取り消して、選び直せる |
+| 🚫 外した手続き | どの答えで外れたかが分かる |
+
+### ⚠️ 使う前に
+
+```toon
+blocks[1]:
+  - type: accordion
+    one: true
+    items[4]{text,note}:
+      🧮 金額は目安です,答えた範囲から計算した幅です。実際の額は、申請先が決めます。
+      🗾 全国共通の手続きだけです,市区町村だけの助成は入っていません。自治体で条件や書類が違うものは「確かめること」に書いています。
+      📅 確認日のあとに変わることがあります,それぞれの「根拠」に、読んだ公式ページと確認日があります。申請の前に、そのページで確かめてください。根拠の文が毎週の自動の見直しで見つからなくなった手続きは、確かめ直すまで概算を出しません。
+      🔒 答えは端末の外へ出ません,名前やマイナンバーは聞きません。答えは保存されず、ページを閉じると消えます。
+```
+
 ## 💡 ヒント
 
 ```toon
-hints[3]{target,title,text}:
+hints[6]{target,title,text}:
   "#pdf-studio-fields",入力項目,（必須）の欄から記入します。
   "#pdf-studio-preview",📑 改ページプレビュー,記入した値がここに出ます。
   "#pdf-studio-mode",枠線のみ / 枠＋様式,📚 で東京都の様式を選ぶと出ます。枠だけか、項目名と記入値も出すかを選びます。
+  "#procedure-guide-text",💬 制度の名前は要りません,「病院代が30万円」「会社を辞めた」のように、金額や出来事をそのまま書きます。
+  "#procedure-guide-form .guide-events",☑️ 選ぶだけでも始められます,当てはまるものを選んで 🔎 を押します。
+  "#procedure-guide-back",↩️ 答え直せます,1つずつ戻れます。答えの一覧からも取り消せます。
 ```
 
 ---

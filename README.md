@@ -113,7 +113,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | --- | --- | --- | --- | --- |
 | 🗃️ 例の工房 | 工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#examples) |
 | 📝 文書生成工房 | 文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。 | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics · SciSeqInfSuites · FluidFullSpeedSimulation · ONTO | [📝 文書生成工房](https://myon-bioinformatics.github.io/tools/#better-than-word) |
-| 📄 申請・PDF工房 | 行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
+| 📄 申請・PDF工房 | 日常語から行政手続を探す。概算・必要書類・公式様式から記入・印刷へ。 | このサイト | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · Ironmate · Aoi · PythDRagoras | [開く](https://myon-bioinformatics.github.io/tools/#pdf-studio) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
 | 📐 単位付き算出工房 | 単位つきの式をそのまま計算し、単位の合わない式は止める。 | このサイト | Aoi · SciSeqInfSuites · FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#unit-studio) |

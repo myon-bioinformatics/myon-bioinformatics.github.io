@@ -3107,7 +3107,7 @@ def valid_pdf_reader(pdf):
     return True
 
 
-def pdf_panel(ui):
+def pdf_panel(ui, guide=None):
     """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
     from pswlib import shared as _psw_shared
     from pswlib import forms as psw_forms
@@ -3221,6 +3221,7 @@ def pdf_panel(ui):
     }) + '</div>'
     body = (
         f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 申請・PDF工房</h1>'
+        + (guide[0] if guide else "")
         + assistance.panel(application, application_link)
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
@@ -3261,8 +3262,15 @@ def pdf_panel(ui):
                               # Page navigation is host UI: unlike the preview, it must not require horizontal panning.
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
-                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
+                              "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}" + (guide[1] if guide else ""))
     return psw_page.add_part(page, {"js": PAGED_SAVE_JS + PDF_FIELD_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
+
+
+def pdf_panel_with_guide(ui):
+    """One application-workshop panel plus the existing procedure room assets."""
+    from scripts import procedure_guide
+    guide = procedure_guide.guide_parts()
+    return {"tools/#pdf-studio": pdf_panel(ui, guide), **guide[2]}
 
 
 def ffss_files(*modules):
