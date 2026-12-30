@@ -8140,7 +8140,8 @@ def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
         for sample in program["tests"]:
             assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
             if sample.get("amount") is not None:
-                got, _ = tool.estimate(program["amounts"][0]["expr"], sample["facts"], ready.cuts)
+                own = ready.amounts(program, sample["facts"]) or program["amounts"]                   # the first estimate this person sees
+                got, _ = tool.estimate(own[0]["expr"], sample["facts"], ready.cuts)
                 assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
 
 

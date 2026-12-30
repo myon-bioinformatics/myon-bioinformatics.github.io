@@ -496,7 +496,9 @@ CSS = """#procedure-guide-panel{min-width:0}
 .guide-card{scroll-snap-align:start;min-width:0;overflow-wrap:anywhere}
 .guide-card[data-truth=true]{border-inline-start:8px solid var(--ui-accent)}
 .guide-card ul,#procedure-guide-away ul{margin:0;padding-inline-start:24px}
-.guide-card .ui-button{white-space:normal;text-align:start;margin:0 0 8px}
+.guide-card .ui-button{display:inline-flex;align-items:center;white-space:normal;text-align:start;margin:0 0 8px}
+[data-started=true] .guide-events{display:flex;flex-wrap:nowrap;overflow-x:auto}.guide-events label{flex:none}
+[data-started=true] [data-guide-samples]{display:none}
 """
 
 
@@ -610,7 +612,7 @@ def guide_panel(ui) -> dict[str, str]:
     body = (f'<main class="ui-page" id="{TOOL}-panel" data-started="false" data-chrome-private><h1>{e(title)}</h1>'
             f'<form id="{TOOL}-form"><label for="{TOOL}-text">{w("consult")}</label>'
             f'<textarea class="ui-input" id="{TOOL}-text" rows="2" maxlength="2000" autocomplete="off" data-chrome-private placeholder="{w("placeholder")}"></textarea>'
-            f'<div class="guide-row" role="group" aria-label="{w("samples_label")}">{samples}</div>'
+            f'<div class="guide-row" data-guide-samples role="group" aria-label="{w("samples_label")}">{samples}</div>'
             f'<fieldset><legend>{w("events")}</legend><div class="guide-events" tabindex="0" role="region" aria-label="{w("events")}">{events}</div></fieldset>'
             f'<div class="guide-row"><button type="submit" class="ui-button" id="{TOOL}-go">{w("go")}</button>{button("back", " disabled")}{button("reset")}</div></form>'
             f'<p id="{TOOL}-status" class="ui-muted" role="status"></p>'
