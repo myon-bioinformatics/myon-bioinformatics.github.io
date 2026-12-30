@@ -857,7 +857,8 @@ SHARED_ROOMS = {"toon": ("toon_format/", "ironlib/json_structure.py"), "words": 
                 "figure": ("dragowing.py", "dragolib/static_svg.py"), "xml": ("ironlib/xml_structure.py",),
                 "ooxml": ("ironlib/page_ooxml.py", "ironlib/xlsx_ooxml.py", "ironlib/xlsx_spec.py"), "room": ("makimono_pyodide.py",),
                 "look": ("pswlib/element_appearance.py", "ironlib/html_structure.py"), "unit": ("unitcalc.py",),
-                "song": ("song_toon.py", "ssislib/signal.py", "queryu.py")}
+                "song": ("song_toon.py", "ssislib/signal.py", "queryu.py"),
+                "onto": ("ontolib/knowledgegraph.py",)}
 
 
 def room_bundles(sources, own):

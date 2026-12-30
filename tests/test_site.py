@@ -320,7 +320,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert len(taken['fragment']) > len(re.search(r'id="rich-markdown-document"[^>]*>(.*?)</article>', panel, re.S)[1]) > 0
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'} - set(far)   # 🗂️ the room draws the whole site
     assert config['sources'] == ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/figure.json', 'python/xml.json', 'python/ooxml.json',
-                                 'python/room.json', 'python/look.json', 'python/unit.json', 'python/song.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
+                                 'python/room.json', 'python/look.json', 'python/unit.json', 'python/song.json', 'python/onto.json', 'rich-markdown/python.json'] == rich.room_addresses()   # 📦 the shared bundles first, its own last
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': rich.room_addresses(),
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
@@ -5886,6 +5886,96 @@ def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
     assert '⏸ 会話を短くする部品を読めない（OSError）' in CHAT.respond('/compress a\n\n\n\nb', index={})
 
 
+DISCOVERY_TEST_REPORT = '''# 東京都様式の検査資産
+
+## NPO法人の設立認証
+```toon
+schema: tokyo-pdf-source-intake-v1
+source_index: "https://example.test/form-index"
+forms[2]{id,name,url,source_sha256}:
+  npo-permit,設立認証申請書,"https://example.test/permit.pdf","1111111111111111111111111111111111111111111111111111111111111111"
+  npo-budget,活動予算書,"https://example.test/budget.pdf","2222222222222222222222222222222222222222222222222222222222222222"
+```
+
+## 観測値
+```toon
+schema: tokyo-pdf-benchmark-v1
+forms[1]{id,url,sha256}:
+  privacy-request,"https://example.test/privacy.pdf","3333333333333333333333333333333333333333333333333333333333333333"
+```
+'''.encode()
+
+
+def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkeypatch, tmp_path):
+    from scripts import discovery
+
+    data = json.loads((SITE / discovery.CATALOG_PATH).read_text(encoding='utf-8'))
+    rows = discovery.validate_catalog(data)
+    routes = {tool['id'] for tool in PAGES._front_module().portal_tools()}
+    assert {f'Tool:{tool}' for tool in routes} <= rows.keys()
+    assert all(rows[f'Tool:{tool}']['href'] == discovery.SITE + 'tools/#' + tool for tool in routes)
+    assert all(row['href'].split('#')[-1] in routes for row in rows.values() if row['kind'] != 'repository')
+    assert any(row['id'].startswith('Feature:unit-studio:') and '手書き' in row['label'] for row in rows.values())
+    assert {row['label'] for row in rows.values() if row['kind'] == 'repository'} == {
+        repo['name'] for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')
+    }
+    # Record exactly the Aoi commit observed by the same chat-index build.
+    root = tmp_path / 'root'
+    (root / 'api').mkdir(parents=True)
+    (root / 'api/repos.json').write_text('{"repos":[{"name":"Aoi"}]}', encoding='utf-8')
+    raw_calls = []
+    def raw(repo, commit, path):
+        raw_calls.append((repo, commit, path))
+        return DISCOVERY_TEST_REPORT
+    PAGES.record_chat(tmp_path / 'site', root, head=lambda repo: 'b' * 40, raw=raw, tree=lambda repo, commit: ([], False))
+    index = json.loads((tmp_path / 'site/media/chat/index.json').read_text(encoding='utf-8'))
+    assert raw_calls == [(f'{PAGES.OWNER}/Aoi', 'b'*40, discovery.PDF_REPORT)]
+    receipt = index['pdf_discovery']
+    assert receipt['source_commit'] == index['commits']['Aoi']
+    assert receipt['source_sha256'] == hashlib.sha256(DISCOVERY_TEST_REPORT).hexdigest()
+    assert 'example.test' not in json.dumps(receipt)          # no deep-link expansion
+    assert {row['label'] for row in receipt['rows'] if row['kind'] == 'form'} == {'設立認証申請書', '活動予算書', 'privacy-request'}
+    merged, ready = discovery.with_pdf_receipt(data, receipt, 'b'*40)
+    assert ready
+    assert discovery.with_pdf_receipt(data, receipt, 'c'*40) == (data, False)
+    malformed = {**receipt, 'rows': [{**receipt['rows'][0], 'href': 'javascript:alert(1)'}, *receipt['rows'][1:]]}
+    assert discovery.with_pdf_receipt(data, malformed, 'b'*40) == (data, False)
+    assert len(merged['rows']) == len(data['rows']) + 5
+    # Same entry point the browser calls, with the local generated projection.
+    monkeypatch.setattr(CHAT, '_STATE', dict(CHAT._STATE))
+    fetches = []
+    def fetch(url):
+        fetches.append(url)
+        assert url == 'https://site.test/docs/discovery.json'
+        return json.dumps(data, ensure_ascii=False)
+    CHAT.configure(index, 'https://site.test/media/chat/', fetch)
+    search = lambda q, **kw: json.loads(CHAT.navigation_search_json(q, **kw))
+    result = search('calculator', kind='workshop')
+    assert result['available'] and result['pdf_available'] and result['rows'][0]['id'] == 'Tool:unit-studio'
+    assert result['rows'][0]['keyword_match']
+    assert result['rows'][0]['match_scope'] in ('label', 'metadata')
+    scoped = search('手書き', kind='topic', topic='Tool:unit-studio')
+    assert scoped['rows'][0]['href'] == discovery.SITE + 'tools/#unit-studio'
+    assert scoped['rows'][0]['keyword_match']
+    result = search('NPO 法人 設立', kind='topic')
+    group = next(row for row in result['rows'] if row['label'] == 'NPO法人の設立認証')
+    assert group['keyword_match'] and group['match_scope'] == 'label'
+    forms = search('NPO', kind='form', topic=group['id'])['rows']
+    assert {row['reference_id'] for row in forms} == {'npo-permit', 'npo-budget'}
+    assert all(row['reference_only'] and row['href'] == discovery.A0+'b'*40+'/'+discovery.PDF_REPORT for row in forms)
+    assert not search('🦄🛸🦄')['rows']
+    reply = CHAT.respond('calculator')
+    assert '単位付き算出工房' in reply and 'キーワード一致' in reply
+    assert CHAT.respond('/find --repo Aoi') == CHAT.find_reply(index, [], 'Aoi', None)
+    assert len(fetches) == 1                                    # one lightweight projection per configured room
+    CHAT.configure({'commits': {'Aoi': 'c'*40}, 'pdf_discovery': receipt}, 'https://site.test/media/chat/', fetch)
+    partial = search('calculator', kind='workshop')
+    assert partial['available'] and not partial['pdf_available'] and partial['rows']
+    assert len(fetches) == 2                                    # a new recording resets the cache
+    CHAT.configure({}, 'https://site.test/media/chat/', lambda url: (_ for _ in ()).throw(OSError('offline')))
+    assert search('PDF')['available'] is False
+
+
 def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modules(tmp_path, monkeypatch):
     """💬 --record (the chat card's record) records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
     the page carries chat.py and exactly the installed markdown / ascii_artist / cli_args, and an index of every example."""
@@ -5961,7 +6051,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
     page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
-    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', 'tools/python/unit.json', PAGES.CHAT_SOURCES]
+    assert list(PAGES.chat_rooms()) == ['tools/python/toon.json', 'tools/python/words.json', 'tools/python/cli.json', 'tools/python/unit.json', 'tools/python/onto.json', PAGES.CHAT_SOURCES]
     sources = room_of(PAGES.chat_rooms(), '.')                                          # 🐍 fetched when the chat opens
     import importlib.util as util
     from tautolib import embedded_sources
@@ -5973,6 +6063,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        'toon-guide.md': CHAT.toon_guide_text((ROOT / 'docs/site.md').read_text(encoding='utf-8')),  # exact derived handbook excerpt
                        'toon-contracts.toon': CHAT.toon.dump_toon(PAGES.toon_contracts()),  # exact provider scope graph projection
                        'unitcalc.py': (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
+                       'discovery.py': (ROOT / 'scripts/discovery.py').read_text(encoding='utf-8'),
+                       'ontolib/knowledgegraph.py': (ROOT / 'vendor/ontolib/knowledgegraph.py').read_text(encoding='utf-8'),
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
                           for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        'ironlib/json_structure.py': (ROOT / 'vendor/ironlib/json_structure.py').read_text(encoding='utf-8'),   # 📜 parse_toon
@@ -5992,7 +6084,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/unit.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': ['python/toon.json', 'python/words.json', 'python/cli.json', 'python/unit.json', 'python/onto.json', 'chat/sources.json'], 'nli': 'vendor/pswb/js/nli-judge.js',
                       'commands': {name: {'args': entry.args, 'does': entry.does, 'examples': list(entry.examples)}
                                    for name, entry in CHAT.COMMANDS.items()},
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
@@ -6113,7 +6205,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     def local_media(r):
         name = r.request.url.split('/media/chat/', 1)[1]
         if name == 'index.json':
-            index = CHAT_INDEX | {'scan_errors': {'onto': 'truncated_tree', 'Broken': 'unavailable'}}
+            from scripts import discovery
+            index = CHAT_INDEX | {'scan_errors': {'onto': 'truncated_tree', 'Broken': 'unavailable'},
+                                  'pdf_discovery': discovery.pdf_receipt(DISCOVERY_TEST_REPORT, CHAT_INDEX['commits']['Aoi'], CHAT.toon.parse_toon)}
             return r.fulfill(body=json.dumps(index), content_type='application/json')
         if mirror and name.startswith('talkcompress/') and (mirror / name).is_file():
             return r.fulfill(path=str(mirror / name))
@@ -6135,9 +6229,40 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # Capture only the proposed handoff at the Worker boundary, not other conversation traffic.
             model_requests = []
             context.on('request', lambda request: model_requests.append(request.url)
-                       if request.url.startswith(CHAT.RUNTIME['model']) else None)
+                       if request.url.startswith((CHAT.RUNTIME['model'], CHAT.RUNTIME['lite'])) else None)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
+            # The same room handles the existing Tools home search before any model request.
+            page.goto(base + 'tools/#home')
+            form = page.locator('#portfolio-discovery-form')
+            for width in (320, 1280):
+                page.set_viewport_size({'width': width, 'height': 800})
+                page.select_option('#discovery-kind', 'workshop')
+                page.fill('#discovery-query', 'calculator')
+                form.locator('button[type=submit]').click()
+                page.wait_for_function("() => document.querySelector('#discovery-results li a')?.getAttribute('href') === '#unit-studio'", timeout=180_000)
+                assert not model_requests
+                assert page.locator('#discovery-results li').first.get_attribute('data-discovery-match') in ('label', 'metadata')
+                assert page.locator('#discovery-query').bounding_box()['width'] <= width
+            page.select_option('#discovery-kind', 'topic')
+            page.select_option('#discovery-topic', 'Tool:unit-studio')
+            page.fill('#discovery-query', '手書き')
+            form.locator('button[type=submit]').click()
+            page.wait_for_function("() => document.querySelector('#discovery-results li a')?.getAttribute('href') === '#unit-studio'", timeout=180_000)
+            assert '手書き' in page.locator('#discovery-results li').first.inner_text()
+            page.locator('#discovery-results li a').first.click()
+            page.wait_for_url(base + 'tools/#unit-studio')
+            assert not model_requests
+            page.goto(base + 'tools/#home')
+            page.select_option('#discovery-kind', 'form')
+            page.select_option('#discovery-topic', '')
+            page.fill('#discovery-query', 'NPO 法人 設立')
+            form.locator('button[type=submit]').click()
+            page.wait_for_function("() => document.querySelector('#discovery-results li a')?.href.includes('/Aoi/blob/')", timeout=180_000)
+            assert '設立認証申請書' in page.locator('#discovery-results').inner_text()
+            assert '提出可否未確認' in page.locator('#discovery-results').inner_text()
+            assert not model_requests
+            page.set_viewport_size({'width': 640, 'height': 800})
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
@@ -7930,6 +8055,8 @@ def test_direct_si_unit_reference_is_exact_and_unambiguous():
                  "/ask ジュールのSI基本単位は？\n次の質問", "/ask ジュールについて詳しく"):
         assert not CHAT.ask_unit_reference(text)
     assert PAGES.chat_sources()['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
+    assert 'ontolib/knowledgegraph.py' in PAGES.chat_rooms()['tools/python/onto.json']
+    assert 'ontolib/knowledgegraph.py' not in PAGES.chat_rooms()[PAGES.CHAT_SOURCES]
     assert 'unitcalc.py' in PAGES.chat_rooms()['tools/python/unit.json']
     assert 'unitcalc.py' not in PAGES.chat_rooms()[PAGES.CHAT_SOURCES]
 

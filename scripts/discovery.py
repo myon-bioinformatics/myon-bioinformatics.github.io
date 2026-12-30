@@ -1,0 +1,256 @@
+"""Search projection of the site's canonical graph and public PDF reference report."""
+from collections import defaultdict
+from hashlib import sha256
+import re
+import unicodedata
+from urllib.parse import urlsplit
+
+
+SITE = "https://myon-bioinformatics.github.io/"
+A0 = "https://github.com/myon-bioinformatics/Aoi/blob/"
+PDF_REPORT = "research/tokyo_pdf_text_layer.md"
+SCHEMA = "portfolio-discovery/1"
+PDF_SCHEMA = "portfolio-pdf-references/1"
+CATALOG_PATH = "docs/discovery.json"
+VECTOR_FLOOR = .25
+
+def _clean(value):
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+def _search_text(value):
+    return unicodedata.normalize("NFKC", value).casefold()
+
+def _https(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        p = urlsplit(url)
+        return p.scheme == "https" and bool(p.hostname) and not p.username and not p.password
+    except ValueError:
+        return False
+
+def pdf_rows(report, commit, parse_toon):
+    """Read source intake TOON only; do not publish extracted text or turn URLs into new deep links."""
+    if not report:
+        return []
+    if not isinstance(report,str) or not re.fullmatch(r"[a-f0-9]{40}",commit or ""):
+        raise ValueError("PDF source receipt must be pinned")
+    result=[]; seen=set(); groups=set()
+    evidence = A0+commit+"/"+PDF_REPORT
+    heading=""
+    report_title = next((_clean(line[2:]) for line in report.splitlines() if line.startswith("# ")), "")
+    # Keep each block bound to its actual section; a heading inside a fenced block is not seen.
+    for hit in re.finditer(r"^##[ \t]+([^\n]+)$|^```toon[ \t]*\n(.*?)^```[ \t]*$",report,re.M|re.S):
+        if hit[1] is not None:
+            heading=_clean(hit[1]); continue
+        raw=hit[2]
+        if not raw.startswith(("schema: tokyo-pdf-source-intake-v1\n","schema: tokyo-pdf-benchmark-v1\n")):
+            continue
+        data=parse_toon(raw)
+        source_index = data.get("source_index")
+        if source_index and not _https(source_index):
+            raise ValueError("malformed reference source index")
+        topic_id = "PdfSource:" + sha256((source_index or "initial-benchmark").encode()).hexdigest()[:20]
+        title = (heading if source_index else report_title) or topic_id
+        topic = dict(id=topic_id, kind="topic", label=title, about="東京都 PDF 申請様式",
+                     parent="Tool:pdf-studio", href=evidence, workshop=SITE+"tools/#pdf-studio", reference_only=True)
+        if topic_id not in groups:
+            result.append(topic);groups.add(topic_id)
+        for row in data["forms"]:
+            ident=row["id"]; digest=row.get("source_sha256") or row.get("sha256")
+            if not isinstance(ident, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", ident) or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest) or not _https(row["url"]):
+                raise ValueError("malformed reference identity")
+            key=(ident,digest)
+            if key in seen:continue
+            seen.add(key)
+            result.append(dict(id="PdfReference:"+ident+":"+digest,kind="form",label=_clean(row.get("name")) or ident,
+                about=title, parent=topic_id, href=evidence,workshop=SITE+"tools/#pdf-studio",source_sha256=digest,
+                reference_only=True,reference_id=ident))
+    return result
+
+def catalog(graph, tool_ids, report="", aoi_commit="", *, parse_toon=None, features=None, active_repos=None):
+    nodes={n["id"]:n for n in graph["nodes"]}
+    by=defaultdict(list)
+    for e in graph["edges"]:by[e["source"],e["relation"]].append(e["target"])
+    tools={"Tool:"+ident for ident in tool_ids}
+    if not tools <= nodes.keys():raise ValueError("unknown published tool route")
+    result=[]
+    for ident in nodes:
+        n=nodes[ident]; typ=n["type"]
+        # A parent group maps to the first actual routed child, rather than an invented hash.
+        route=ident if ident in tools else next((i for i in nodes if i in tools and ident in by[i,"partOf"]),None) if typ=="Tool" else next((i for i in by[ident,"partOf"] if i in tools),None)
+        if route and typ in ("Tool","Document","Topic","Sample"):
+            label=_clean(n.get("name") or n.get("case") or ident)
+            if typ=="Sample": label=_clean(n.get("note")) or label
+            parent=nodes[route]
+            about=_clean(" ".join(_clean(n.get(f)) for f in ("text","text_en","note","case")))
+            if typ!="Tool":about=_clean(about+" "+parent["name"])
+            result.append(dict(id=ident,kind="workshop" if typ=="Tool" else "topic",label=label,about=about,
+                               parent=route,href=SITE+"tools/#"+route.split(":",1)[1]))
+        elif typ=="Repository" and (active_repos is None or n["name"] in active_repos) and _https(n.get("url") or ""):
+            topics=[{"id": i, "label": nodes[i]["name"]} for i in by[ident,"about"] if i in nodes and nodes[i]["type"]=="Keyword"]
+            result.append(dict(id=ident,kind="repository",label=n["name"],
+                about=_clean(" ".join(_clean(n.get(f)) for f in ("label","desc","description"))),topics=topics,href=n["url"]))
+    for tool, labels in (features or {}).items():
+        route="Tool:"+tool
+        if route not in tools:raise ValueError("feature for unknown tool")
+        for label in sorted(set(labels)):
+            label=_clean(label)
+            if not label:continue
+            result.append(dict(id="Feature:"+tool+":"+sha256(label.encode()).hexdigest()[:20],kind="topic",
+                label=label,about=nodes[route]["name"],parent=route,href=SITE+"tools/#"+tool))
+    result+=pdf_rows(report,aoi_commit,parse_toon)
+    if len({r["id"] for r in result})!=len(result):raise ValueError("duplicate discovery id")
+    return {"schema":SCHEMA,"rows":result}
+
+def _fields(row):
+    return [row["label"], row.get("reference_id") or row["id"].split(":",1)[-1],row.get("about",""),*(tag["label"] for tag in row.get("topics",()))]
+
+def _topic_ids(row):
+    return {tag["id"] for tag in row.get("topics", ())}
+
+
+def _known_link(row):
+    href = row.get("href")
+    if row.get("reference_only"):
+        return (isinstance(href, str)
+                and re.fullmatch(re.escape(A0)+r"[0-9a-f]{40}/"+re.escape(PDF_REPORT), href)
+                and row.get("workshop") == SITE+"tools/#pdf-studio")
+    if row.get("kind") == "repository":
+        return (isinstance(href, str)
+                and re.fullmatch(r"https://github\.com/myon-bioinformatics/[A-Za-z0-9_.-]+", href))
+    return isinstance(href, str) and re.fullmatch(re.escape(SITE)+r"tools/#[a-z0-9-]+", href)
+
+
+def validate_catalog(data):
+    """Reject missing/unsafe identity and targets before rendering any result."""
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("rows"), list):
+        raise ValueError("invalid discovery schema")
+    rows = {}
+    for row in data["rows"]:
+        if (not isinstance(row, dict) or set(row) - {"id", "kind", "label", "about", "parent", "href", "topics",
+                "workshop", "reference_only", "reference_id", "source_sha256"}
+                or not all(isinstance(row.get(key), str) and row[key] for key in ("id", "kind", "label", "href"))
+                or row["kind"] not in ("workshop", "topic", "form", "repository")
+                or not isinstance(row.get("about", ""), str)
+                or ("parent" in row and not isinstance(row["parent"], str))
+                or not _known_link(row)):
+            raise ValueError("invalid discovery row")
+        if row["id"] in rows:
+            raise ValueError("duplicate search identity")
+        if "topics" in row:
+            if (not isinstance(row["topics"], list) or any(not isinstance(tag, dict) or set(tag) != {"id", "label"}
+                    or not isinstance(tag["id"], str) or not tag["id"].startswith("Keyword:")
+                    or not isinstance(tag["label"], str) or not tag["label"] for tag in row["topics"])):
+                raise ValueError("invalid recorded topics")
+        if row["kind"] == "form":
+            digest = row.get("source_sha256")
+            ident = row.get("reference_id")
+            if (row.get("reference_only") is not True or not isinstance(ident, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]+", ident)
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or row["id"] != f"PdfReference:{ident}:{digest}"):
+                raise ValueError("invalid reference-only form")
+        rows[row["id"]] = row
+    for row in rows.values():
+        parent = row.get("parent")
+        if parent and parent not in rows:
+            raise ValueError("unknown discovery parent")
+        # Cycles other than the self-parent of an actual tool are invalid.
+        seen = {row["id"]}
+        while parent and parent != row["id"]:
+            if parent in seen:
+                raise ValueError("cyclic discovery parent")
+            seen.add(parent)
+            row = rows[parent]
+            parent = row.get("parent")
+    return rows
+
+
+def pdf_receipt(report, commit, parse_toon):
+    """The deploy-time Aoi observation; only metadata enters the chat index."""
+    if not isinstance(report, bytes) or not report or len(report) > 2 * 1024 * 1024:
+        raise ValueError("missing or unbounded source report")
+    rows = pdf_rows(report.decode("utf-8"), commit, parse_toon)
+    if not rows:
+        raise ValueError("missing PDF reference records")
+    return {"schema": PDF_SCHEMA, "source_commit": commit, "source_sha256": sha256(report).hexdigest(), "rows": rows}
+
+
+def with_pdf_receipt(data, receipt, commit):
+    """A reference receipt must name the Aoi revision recorded in this build."""
+    validate_catalog(data)
+    if (not isinstance(receipt, dict) or receipt.get("schema") != PDF_SCHEMA
+            or not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            or receipt.get("source_commit") != commit
+            or not isinstance(receipt.get("source_sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", receipt["source_sha256"])
+            or not isinstance(receipt.get("rows"), list) or not receipt["rows"]):
+        return data, False
+    evidence = A0 + commit + "/" + PDF_REPORT
+    rows = receipt["rows"]
+    if any(not isinstance(row, dict) or row.get("href") != evidence or row.get("reference_only") is not True
+           or not isinstance(row.get("id"), str) or not row["id"].startswith(("PdfSource:", "PdfReference:")) for row in rows):
+        return data, False
+    merged = {"schema": SCHEMA, "rows": [*data["rows"], *rows]}
+    try:
+        validate_catalog(merged)
+    except (TypeError, ValueError):
+        return data, False
+    return merged, True
+
+
+class Discovery:
+    """A single in-memory vector projection for all queries against one catalog revision."""
+    def __init__(self, data, kg, exact_match):
+        self.rows = validate_catalog(data)
+        self.texts = {ident:_search_text(" ".join(_fields(row))) for ident,row in self.rows.items()}
+        self.index=kg.vector_index(self.texts,keep=64,doc_tf_cap=2)
+        self.hybrid=kg.hybrid_search
+        self.exact_match=exact_match
+
+    def _in_topic(self,row,topic):
+        held=set()
+        while row.get("parent") and row["parent"]!=row["id"]:
+            parent=row["parent"]
+            if parent==topic:return True
+            if parent in held or parent not in self.rows:return False
+            held.add(parent);row=self.rows[parent]
+        return False
+
+    def scope_choices(self):
+        """Existing parents and recorded repository topics, not inferred relations."""
+        parents = {row["parent"] for row in self.rows.values() if row.get("parent")}
+        choices = {ident: self.rows[ident]["label"] for ident in parents if ident in self.rows}
+        for row in self.rows.values():
+            choices.update({tag["id"]: tag["label"] for tag in row.get("topics", ())})
+        return [{"id": ident, "label": choices[ident]}
+                for ident in sorted(choices, key=lambda ident: (choices[ident].casefold(), ident))]
+
+    def search(self,query,*,kind="",topic="",k=12,floor=VECTOR_FLOOR):
+        if not isinstance(topic, str) or kind not in ("","workshop","topic","form","repository"):
+            raise ValueError("invalid discovery scope")
+        if topic and topic not in self.rows and not any(topic in _topic_ids(row) for row in self.rows.values()):
+            raise ValueError("unknown topic")
+        if not isinstance(query, str) or len(query) > 160:
+            raise ValueError("query must contain at most 160 characters")
+        if type(k) is not int or not 0 <= k <= 50:
+            raise ValueError("k must be between 0 and 50")
+        query = _search_text(query).strip()
+        scope=[ident for ident,row in self.rows.items() if (not kind or row["kind"]==kind)
+               and (not topic or ident==topic or self._in_topic(row,topic) or topic in _topic_ids(row))]
+        if not query:return []
+        def exact(text,word):
+            return bool(self.exact_match(text,word,max_matches=1,multiline=True))
+        terms=query.split()
+        keyword=[]
+        match_kind={}
+        for ident in scope:
+            row=self.rows[ident]; title=_search_text(row["label"])
+            if all(exact(self.texts[ident],term) for term in terms):
+                direct=all(exact(title,term) for term in terms)
+                priority=(not exact(title,query),not direct,not exact(self.texts[ident],query),len(title),ident)
+                keyword.append((priority,ident))
+                match_kind[ident]="label" if direct else "metadata"
+        hits=self.hybrid(self.index,query,keyword_ids=[i for _,i in sorted(keyword)],eligible_ids=scope,k=k,vector_floor=floor)
+        return [{**self.rows[h["id"]],"keyword_match":h["keyword_match"],"vector_score":h["vector_score"],
+                 "match_scope":match_kind.get(h["id"],"vector")} for h in hits]
