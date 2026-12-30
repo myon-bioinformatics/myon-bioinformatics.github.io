@@ -2994,7 +2994,8 @@ function bindPlayer(el,floor,onMove){
  let wasReduced=reduced.matches;
  reduced.addEventListener('change',()=>{if(!wasReduced&&!paused)elapsed=Math.min(1e9,elapsed+(performance.now()-base)/1000);base=performance.now();wasReduced=reduced.matches;for(const s of states.values())place(s,time());});
  form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity())walk(+form.elements.x.value,+form.elements.y.value)});
- const tick=()=>{if(!el.isConnected)return;controls.hidden=false;const active=states.get(floor()),t=time();form.hidden=!active;for(const n of gridOnly)n.hidden=!(active&&active.grid);
+ // 🪶 a world in a hidden area waits: it is placed again by time when its area opens (#1061)
+ const tick=()=>{if(!el.isConnected)return;if(el.closest('[hidden]')){requestAnimationFrame(tick);return}controls.hidden=false;const active=states.get(floor()),t=time();form.hidden=!active;for(const n of gridOnly)n.hidden=!(active&&active.grid);
   if(active){form.elements.x.max=active.w;form.elements.y.max=active.h;const p=place(active,t);if(onMove)onMove(p);}
   requestAnimationFrame(tick);
  };requestAnimationFrame(tick);return walk;
@@ -3104,7 +3105,8 @@ const open=id=>{for(const i of el.querySelectorAll(".ui-sheet-item"))i.toggleAtt
 const shut=bindMenus(el),goto=el.querySelector('.ui-world-goto'),rows='.ui-world-rows a';
 // The spot the player stands by (the closest within 1.5 tiles) carries data-near: in the dots layer it alone shows its name.
 const near=p=>{const f=floor(),t=(Number(f.dataset.tile)||16)*1.5;let best=null,bd=Infinity;for(const a of f.querySelectorAll(".ui-spot[data-x]")){const d=Math.max(Math.abs(Number(a.dataset.x)-p[0]),Math.abs(Number(a.dataset.y)-p[1]));if(d<=t&&d<bd){best=a;bd=d}}for(const a of f.querySelectorAll(".ui-spot[data-near]"))if(a!==best)a.removeAttribute("data-near");if(best&&!best.hasAttribute("data-near"))best.setAttribute("data-near","")};
-const aim=p=>{near(p);for(const a of el.querySelectorAll(rows)){if(!a.offsetParent)continue;const out=a.querySelector('.ui-world-arrow'),f=floor(),g=a.dataset.floor===f.dataset.floor?direction(p,[Number(a.dataset.x),Number(a.dataset.y)],Number(f.dataset.tile)||16):'🛗';if(out&&out.textContent!==g)out.textContent=g}if(goto){const r=shown();if(r&&goto.value!==r.value)goto.value=r.value}if(el.hasAttribute('data-education'))el.dispatchEvent(new CustomEvent('world-move',{detail:p}))};
+// ⏱️ which rows show is read once, before any arrow is written: a read after each write would lay the page out again per row (#1061)
+const aim=p=>{near(p);for(const a of [...el.querySelectorAll(rows)].filter(a=>a.offsetParent)){const out=a.querySelector('.ui-world-arrow'),f=floor(),g=a.dataset.floor===f.dataset.floor?direction(p,[Number(a.dataset.x),Number(a.dataset.y)],Number(f.dataset.tile)||16):'🛗';if(out&&out.textContent!==g)out.textContent=g}if(goto){const r=shown();if(r&&goto.value!==r.value)goto.value=r.value}if(el.hasAttribute('data-education'))el.dispatchEvent(new CustomEvent('world-move',{detail:p}))};
 // While a sheet is open the camera aims below the player or the spot, so they stay in the view above the sheet.
 const lift=()=>sheetInset()/(2*z);
 let follow=false,lx,ly;const walk=bindPlayer(el,floor,p=>{if(follow&&(p[0]!==lx||p[1]!==ly)){lx=p[0];ly=p[1];go(p[0],p[1]+lift(),z)}aim(p)});

@@ -393,7 +393,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
                                 variables=("--ui-world-design-gap",))
     specs = {name: world.example_data(name) for name, _, _ in SPACE_GROUPS}
     sections, tree = [], places(world)
-    for spec, _, areas in SPACE_GROUPS:
+    for n, (spec, _, areas) in enumerate(SPACE_GROUPS):
         data = specs[spec]
         route, *aliases = [key for key, _ in areas]
         body = world.world_html(data, embedded=True, lift=lift_options(tree, spec))
@@ -401,7 +401,8 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)
         body = ''.join(f'<span id="{alias}"></span>' for alias in aliases) + body
-        sections.append(f'<section id="{route}" data-world-space="{spec}" aria-label="{escape(SPACES[route][1])}">{body}</section>')
+        # 🪶 only the opened area is built: the others start hidden (no style, no layout) until route() opens one (#1061)
+        sections.append(f'<section id="{route}" data-world-space="{spec}"{" hidden" if n else ""} aria-label="{escape(SPACES[route][1])}">{body}</section>')
     spaces = escape(json.dumps([[route, scene, label] for route, (scene, label) in SPACES.items()], ensure_ascii=False, separators=(",", ":")), quote=True)
     words = escape(json.dumps(site_words or {}, ensure_ascii=False, separators=(",", ":")), quote=True)   # 🌐 the site's names: they join the catalogue
     header = (f'<header class="ui-world-head" data-words="{words}"><div id="world-switcher" class="world-switcher"><nav class="ui-world-tools" aria-label="ワールド">'
