@@ -1,1 +1,593 @@
-{}
+{
+ "https://jsite.mhlw.go.jp/tokyo-hellowork/list/adachi/kyufu_encho.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "妊娠・出産・育児（3歳未満に限る）",
+   "申請期限は延長後の受給期間の最後の日まで"
+  ],
+  "missing": []
+ },
+ "https://kokoro.ncnp.go.jp/support_certificate.php": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その精神障害による初診日から6か月以上経過していることが必要になります。",
+   "手帳の有効期限は交付日から2年が経過する日の属する月の末日"
+  ],
+  "missing": []
+ },
+ "https://services.digital.go.jp/mynaportal/news/20240830-01/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "医療機関から取得した出生証明書の画像データを添付し",
+   "生まれた子の親の本籍地の市区町村がオンライン提出に対応している"
+  ],
+  "missing": []
+ },
+ "https://www.bousai.go.jp/oyakudachi/pdf/202606_kyuujo_d_A2.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "修理や片付けをしてしまってからでは",
+   "市町村職員による住宅の被害認定調査が行われ"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.bousai.go.jp/oyakudachi/pdf/kyuujo_d2.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "交付窓口は、各市町村です。",
+   "手続には、申請書、身分証明書等が必要です。"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.bousai.go.jp/pdf/241108_syomeisyo.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "写真の添付は必須ではありません。"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/0a870592-1814-4b21-bf56-16f06080c594/0f69b7f8/20260424_policies_hitori-oya_112.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "0.0264029 ＋１０円",
+   "毎年８月に提出する現況届による手当額の改定"
+  ],
+  "missing": []
+ },
+ "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/71de338f-5ed2-4c95-9848-3fd387d0b4d7/a4e6f323/20260408_policies_hitori-oya_fuyou-teate_19.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "18歳に達する日以後の最初の３月31日まで",
+   "一部支給（２人世帯）：３８５万円",
+   "全部支給：１１，３５０円",
+   "全部支給：４８，０５０円"
+  ],
+  "missing": []
+ },
+ "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/be80930d-51d1-4084-aa3e-b80930646538/5f5881e1/20251014_policies_shussan-kosodate_84.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "国籍に関する要件はありません",
+   "権利の行使ができる時を起算日として、２年となります"
+  ],
+  "missing": []
+ },
+ "https://www.cfa.go.jp/assets/contents/node/basic_page/field_ref_resources/be80930d-51d1-4084-aa3e-b80930646538/6c64aa38/20250325_policies_shussan-kosodate_53.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "こどもの人数×５万円",
+   "住民票のある市区町村に申請を行うことができます",
+   "出産予定日の８週間前の日から",
+   "流産・死産等の場合も支給の対象になります"
+  ],
+  "missing": []
+ },
+ "https://www.cfa.go.jp/policies/kokoseido/jidouteate/annai": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "10,000円（第3子以降は30,000円）",
+   "15,000円（第3子以降は30,000円）",
+   "22歳に達する日以後の最初の3月31日まで",
+   "異動日の翌日から15日以内",
+   "遅れた月分の手当を受けられなくなります"
+  ],
+  "missing": []
+ },
+ "https://www.cfa.go.jp/policies/kokoseido/jidouteate/faq/ippan": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "出生日の次の日から数えて15日以内",
+   "年齢が上の子から数えて3人目以降の子"
+  ],
+  "missing": []
+ },
+ "https://www.city.hiroshima.lg.jp/living/hoken-nenkin/1021143/1025565/1003463.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "さかのぼって納めることになります(最長2年間)",
+   "勤務先などの健康保険資格喪失証明書"
+  ],
+  "missing": []
+ },
+ "https://www.city.hiroshima.lg.jp/living/hoken-nenkin/1021143/1025566/1003468.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "前年中の給与所得を100分の30として計算した場合",
+   "離職時における年齢が65歳未満であった人",
+   "離職理由コード=11、12、21、22、31、32",
+   "離職理由コード=23、33、34"
+  ],
+  "missing": []
+ },
+ "https://www.city.kyoto.lg.jp/gyozai/page/0000318763.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1つの自治体に複数回寄付されても、1自治体になります。",
+   "ワンストップ特例申請書の提出（翌年1月10日必着）",
+   "個人番号カード表面、裏面の写し"
+  ],
+  "missing": []
+ },
+ "https://www.courts.go.jp/saiban/syurui/syurui_kazi/kazi_06_13/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "収入印紙800円分（申述人1人につき）",
+   "民法により自己のために相続の開始があったことを知ったときから3か月以内",
+   "被相続人の最後の住所地の家庭裁判所",
+   "被相続人の権利や義務を一切受け継がない相続放棄"
+  ],
+  "missing": []
+ },
+ "https://www.digital.go.jp/policies/moving_onestop_service/faq-01": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "国外への転出は本サービスの対象外となります。",
+   "引越しを行う前に提出を行ってください。",
+   "転入届、転居届についてオンラインで提出することはできません。",
+   "転入日から14日以内に転入予定市区町村への転入届の提出が必要です。"
+  ],
+  "missing": []
+ },
+ "https://www.gov-online.go.jp/article/201001/entry-7801.html": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "65歳以上の高齢者が属する「高齢者世帯」",
+   "必要な資金を他から借りることが困難な「低所得者世帯」",
+   "窓口は、市区町村の社会福祉協議会です。",
+   "連帯保証人がいない場合は年1.5％になります。"
+  ],
+  "error": "HTTPStatusError"
+ },
+ "https://www.gov-online.go.jp/tokusyu/jidoteate/": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "今後は所得にかかわらず全額支給されます",
+   "第3子以降の支給額を3万円に増額"
+  ],
+  "error": "HTTPStatusError"
+ },
+ "https://www.hellowork.mhlw.go.jp/doc/saishuushokuteate.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和９年７月31日までの額です",
+   "就職した日の翌日から１か月以内に",
+   "所定給付日数の３分の１以上あること",
+   "１年を超えて勤務することが確実であること"
+  ],
+  "missing": []
+ },
+ "https://www.hellowork.mhlw.go.jp/insurance/insurance_basicbenefit.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "180で割って算出",
+   "およそ50～80％",
+   "令和8年8月1日現在",
+   "延長できる期間は最長で3年間",
+   "引き続き30日以上働くことができなくなったとき",
+   "通算して12か月以上あること",
+   "離職した日の翌日から1年間"
+  ],
+  "missing": []
+ },
+ "https://www.hellowork.mhlw.go.jp/insurance/insurance_benefitdays.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "2009年3月31日から2027年3月31日までの間",
+   "所定給付日数が特定受給資格者と同様となります"
+  ],
+  "missing": []
+ },
+ "https://www.hellowork.mhlw.go.jp/insurance/insurance_continue.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "2週間以上にわたり常時介護"
+  ],
+  "missing": []
+ },
+ "https://www.hellowork.mhlw.go.jp/insurance/insurance_education.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "教育訓練経費の40％（上限20万円）をハローワークから支給します",
+   "教育訓練経費の50％（年間上限40万円）に当たる支給が受けられます"
+  ],
+  "missing": []
+ },
+ "https://www.hellowork.mhlw.go.jp/insurance/insurance_stepup.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "基本手当日額の上限は、6,745円（60歳以上65歳未満は5,454円）となります",
+   "所定給付日数の3分の1以上あり"
+  ],
+  "missing": []
+ },
+ "https://www.jasso.go.jp/shogakukin/about/kyufu/kakei/zaigaku.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "51,300円以上154,500円未満であること",
+   "学生等本人と生計維持者の市町村民税所得割が非課税であること"
+  ],
+  "missing": []
+ },
+ "https://www.johas.go.jp/financial/unpaid-wage-payment/unpaid-wage-faq/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "退職日の年齢による限度額があります",
+   "退職日の翌日から起算して６か月以内に行わなければならない"
+  ],
+  "missing": []
+ },
+ "https://www.johas.go.jp/financial/unpaid-wage-payment/unpaid-wage-overview/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "未払賃金総額が２万円未満のときは対象外です",
+   "未払賃金総額の１００分の８０の額です",
+   "翌日から起算して２年以内",
+   "６か月前の日から２年の間に"
+  ],
+  "missing": []
+ },
+ "https://www.kaigokensaku.mhlw.go.jp/commentary/fee.html": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "140,100円(世帯)",
+   "24,600円(世帯)",
+   "44,400円(世帯)",
+   "福祉用具購入費や食費・居住費等一部を除く。"
+  ],
+  "error": "HTTPStatusError"
+ },
+ "https://www.kaigokensaku.mhlw.go.jp/commentary/flow.html": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "お住まいの市区町村の窓口で要介護認定",
+   "介護保険被保険者証が必要です",
+   "申請から認定の通知までは原則30日以内に行ないます",
+   "申請者の意見書作成料の自己負担はありません"
+  ],
+  "error": "HTTPStatusError"
+ },
+ "https://www.kyoukaikenpo.or.jp/about/business/insurance_rate/rate_prefectures/r08/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "全国一律の介護保険料率（1.62％）",
+   "全国一律の子ども・子育て支援金（0.23％）"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/benefit/001/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "消滅時効の起算日は、労務不能であった日ごとにその翌日となります。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/benefit/002": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "受けることができるようになった日の翌日（消滅時効の起算日）から2年で時効になります。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/benefit/006/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "高額療養費の消滅時効の起算日は、診療月の翌月1日です。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/benefit/009/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "出産のため労務に服さなかった日ごとにその翌日となります",
+   "受けることができるようになった日の翌日"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/benefit/012/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "死亡年月日の翌日",
+   "（消滅時効の起算日）から2年で時効になります。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/application_form/voluntary_continuation/001/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "資格喪失日（退職日の翌日）から20日以内に提出してください"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/assets/R8_13tokyo.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1,355,000",
+   "1,390,000"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/burial_charges/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "50,000円の範囲内で実際に埋葬に要した費用",
+   "埋葬料50,000円が支給される",
+   "家族埋葬費として50,000円が支給される",
+   "資格喪失後3か月以内に亡くなったとき"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/childbirth/001/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "5,670円×2/3＝3,780円",
+   "以前42日（多胎妊娠の場合98日）から出産の翌日以後56日目まで",
+   "出産手当金と給与の差額が支給されます",
+   "継続して1年以上あること"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/childbirth/002/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1児につき48.8万円",
+   "1児につき50万円",
+   "資格喪失後6か月以内に出産したこと"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/high_cost_medical_expenses/001/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "マイナ保険証を利用される場合は申請不要です。",
+   "最長で1年間の範囲となります。",
+   "最長で令和9年7月31日までとなります。",
+   "申請書受付月より前の月の限度額適用認定証の交付はできません。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/high_cost_medical_expenses/002/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "270,300円＋(総医療費※2－901,000円)×1％",
+   "70歳以上の方は自己負担額をすべて合算できます。",
+   "85,800円＋(総医療費－286,000円)×1％",
+   "年間上限41万円を適用し、令和9年8月以降に償還払いします。",
+   "自己負担額が21,000円以上の場合のみ合算できます。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/high_cost_medical_expenses/003/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その超えた金額が501円以上の場合に限ります。",
+   "医療保険・介護保険の自己負担額のいずれかが0円である場合は支給しません。",
+   "毎年8月から1年間にかかった医療保険と介護保険の自己負担額"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/injury_and_sickness_allowance/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "(3)連続する3日間を含み4日以上仕事に就けなかったこと",
+   "5,670円×2/3＝3,780円（１円未満四捨五入）",
+   "傷病手当金の額よりも少ない場合は、その差額が支給されます。",
+   "支給を開始した日から通算して1年6か月です。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/medical_expenses": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "療養費は、支払った医療費が全額払い戻されるわけではありません。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/medical_expenses/002/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "加入者が負担すべき額を差し引いた額を療養費として支給します。",
+   "医師が記入・証明した「治療用装具製作指示装着証明書」",
+   "（実際に支払った額の方が低いときはその額）"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/benefit/overseas_medical_expenses/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "支給決定日の外国為替換算率（売レート）を用いて円に換算して",
+   "海外で治療費の支払いをした翌日から2年を経過すると、時効により申請できなくなります。",
+   "海外への直接送金はできません。",
+   "療養（治療）を目的で海外へ渡航し診療を受けた場合は、支給対象となりません。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/faq/benefit/001/index.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "仕事中や通勤途中に被ったケガは、労災保険の給付対象となりますので",
+   "受けることができるようになった日の翌日から2年で時効になります。"
+  ],
+  "missing": []
+ },
+ "https://www.kyoukaikenpo.or.jp/g1/r7-12/7121001/": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "標準報酬月額の上限は、32万円となります"
+  ],
+  "error": "HTTPStatusError"
+ },
+ "https://www.kyoukaikenpo.or.jp/g3/sb3270/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "退職日の翌日から20日以内に手続すること",
+   "退職日までに被保険者期間が継続して2か月以上あること"
+  ],
+  "missing": []
+ },
+ "https://www.mext.go.jp/a_menu/shotou/career/05010502/017.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "お住まいの市町村にお問い合わせください",
+   "新入学児童生徒学用品費等",
+   "認定基準は各市町村が規定"
+  ],
+  "missing": []
+ },
+ "https://www.mext.go.jp/a_menu/shotou/mushouka/1342600.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "就学支援金の支給は申し込みが行われた月からの開始",
+   "私立高校（全日制）の場合、45万7,200円",
+   "高校等を既に卒業した生徒"
+  ],
+  "missing": []
+ },
+ "https://www.mext.go.jp/a_menu/shotou/mushouka/index.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和8年3月31日成立、4月1日施行",
+   "支給に関する法律の一部を改正する法律が成立しました"
+  ],
+  "missing": []
+ },
+ "https://www.mext.go.jp/content/20260708-mxt_shuugaku-000050859_32.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "令和７年度当初における準要保護の認定基準",
+   "生活保護の基準額に一定の係数を掛けたもの"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.mext.go.jp/content/20260714-mxt_shuukyo03-1294807.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "国籍・在留資格等の要件",
+   "所得制限が撤廃され"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.mext.go.jp/content/20260904-mxt_gakushi01-100001505_6.pdf": {
+  "state": "unread",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "多子世帯の授業料等減免の場合は３億円未満",
+   "扶養する子供が３人以上",
+   "最大70万円×４年＋26万円",
+   "２年を経過していない者"
+  ],
+  "error": "DependencyError"
+ },
+ "https://www.mext.go.jp/kyufu/index.html": {
+  "state": "unmatched",
+  "on": "2026-12-30",
+  "found": [
+   "多子世帯の学生は所得制限なく授業料等の減免の対象"
+  ],
+  "missing": [
+   "高3の春から申し込みOK!"
+  ]
+ },
+ "https://www.mhlw.go.jp/bunya/shougaihoken/jiritsu/dl/03.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1 か月当たりの負担には上限を設けています。"
+  ],
+  "missing": []
+ },
+ "https://www.mhlw.go.jp/content/000801668.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "サービスを受けた日の属する月の翌月初日から進行する"
+  ],
+  "missing": []
+ }
+}
