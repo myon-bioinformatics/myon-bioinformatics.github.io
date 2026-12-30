@@ -109,6 +109,36 @@ class AreaTests(unittest.TestCase):
         expect(star).to_have_attribute("aria-pressed", "false")
         self.assertEqual(errors, [])
 
+    def test_an_area_not_open_yet_is_not_drawn_and_keeps_what_was_saved(self):
+        """🪶 #1061: only the opened area is drawn at first, the others start hidden. What an earlier visit or a 復活の呪文 kept for
+        one of them (``ui-world:<id>``, here its 🙂) is there when the 🛗 lift opens it."""
+        context = self.browser.new_context(viewport={"width": 390, "height": 800})
+        self.addCleanup(context.close)
+        context.add_init_script("localStorage.setItem('ui-world:school-map', JSON.stringify({avatar: '🐱'}))")
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{self.server_url}/tools/#world")
+        first = {}
+        for route, (spec, _) in SPACES.items():
+            first.setdefault(spec, route)                                           # each section is named by its first area
+        self.assertEqual(page.evaluate("""fetch('views/worlds.html').then(r => r.text()).then(t =>
+            [...new DOMParser().parseFromString(t, 'text/html').querySelectorAll('[data-world-space]')].map(s => [s.id, s.hidden]))"""),
+            [[route, n > 0] for n, route in enumerate(first.values())])
+        village, school = page.locator('[data-world-space="overworld"]'), page.locator('[data-world-space="school"]')
+        expect(village).to_be_visible()
+        expect(school).to_be_hidden()
+        village.locator(".ui-world-pick-grid [data-emoji]").first.click()
+        village.locator(".ui-world-goto").select_option("#school:classroom")
+        expect(page.locator("[data-world-shell]")).to_have_attribute("data-world-route", "school")
+        expect(school).to_be_visible()
+        expect(village).to_be_hidden()
+        expect(school.locator(".ui-world-pick")).to_be_hidden()                    # the kept 🙂 is worn, so nothing is asked again
+        player = school.locator(".ui-floor:visible .ui-player")
+        expect(player).to_be_visible()
+        expect(player.locator("span").first).to_have_text("🐱")
+        self.assertEqual(errors, [])
+
     def area_opens(self, route):
         spec, label = SPACES[route]
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
