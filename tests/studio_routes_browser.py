@@ -5,6 +5,7 @@ import importlib.metadata
 import importlib.util
 import json
 import os
+import random
 import re
 import struct
 import subprocess
@@ -1097,6 +1098,125 @@ def test_the_page_is_read_aloud_by_the_scrolls_voice(engine, playwright):
         expect(reading).to_have_count(0)
         assert panel.locator("[data-read-said]").text_content() == "" and errors == []
         assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    finally:
+        browser.close()
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's qr.mjs")
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, playwright, tmp_path):
+    """🔳 On the same three engines (WebKit as Playwright's iPhone 13) and the real QR code: what one browser keeps — settings, a random
+    adventure, pins, drafts, a song — is shown as one code and read in an empty one from a photo of the screen, from a tilted, noisy
+    camera and from its address; nothing changes before 🔮, and then every value is the same. A damaged code and another site's are refused, the
+    fullest code still reads, and no request leaves the page while it reads. (No real camera or phone is behind this.)"""
+    origin, rng = os.environ["STUDIO_ORIGIN"], random.Random()
+    options = {"viewport": {"width": 390, "height": 848}, "has_touch": True}
+    if engine == "webkit":
+        options = {key: value for key, value in playwright.devices["iPhone 13"].items() if key != "default_browser_type"}
+    browser = getattr(playwright, engine).launch(**({"channel": "chromium"} if engine == "chromium" and not os.environ.get("STUDIO_CHROME") else
+                                                    {"executable_path": os.environ["STUDIO_CHROME"]} if engine == "chromium" else {}))
+    root = '.ui-chrome [data-menu="settings"] '
+    stored = "() => Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)]))"
+    told = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))   # noqa: E731
+    said_in = {"ui-chrome:tools-chrome": '{"lang":"ja"}'}
+    kept = {**said_in, "pswb-theme": "green", "pswb-face-style": "solid", "portfolio-world:favorites/1": '{"stars":["village-spot-inn"]}',
+            "portfolio-map-pins/1": told([{"lat": round(rng.uniform(26, 43), 6), "lon": round(rng.uniform(127, 143), 6), "label": f"📍 {n}"} for n in range(rng.randint(2, 6))]),
+            "ui-world-rpg:overworld-map": told({"world": "overworld", "data": {"exp": rng.randrange(9999), "gold": rng.randrange(9999), "note": "🍠やくそう"}}),
+            "pswb-drafts:portfolio-song-octave": str(rng.randint(2, 6)), "portfolio-song": told({"key": "C", "bpm": rng.randint(60, 180), "tracks": []})}
+    errors, sent = [], []
+
+    def visit(path, state):
+        context = browser.new_context(**options)
+        context.add_init_script("if (!sessionStorage.filled) {sessionStorage.filled = 1;for (const [key, value] of Object.entries(" + told(state) + ")) localStorage.setItem(key, value)}")
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        page.on("pageerror", lambda error: errors.append(error.message))
+        page.on("request", lambda request: sent.append(request.url))
+        page.goto(origin + path)
+        page.wait_for_selector(".ui-chrome[data-js]")
+        return page
+
+    def unfold(page):
+        page.locator(root + "> summary").click()
+        page.locator(root + ".ui-chrome-spell > summary").click()
+
+    def cast(page):
+        with page.expect_navigation():
+            page.locator(root + '[data-spell="cast"]').click()
+        page.wait_for_selector(".ui-chrome[data-js]")
+        now = page.evaluate(stored)
+        lives = ("ui-world", "ui-chrome")                                                                 # the page itself adds to these two once it runs
+        assert {key: now.get(key) for key in kept if not key.startswith(lives)} == {key: value for key, value in kept.items() if not key.startswith(lives)}
+
+    try:
+        source = visit("/", {**kept, "pswb-clip": '["copied"]', "another-project": "stays home"})
+        unfold(source)
+        assert not [url for url in sent if "spell.mjs" in url or "qr.mjs" in url]                       # loaded at the press
+        source.locator(root + '[data-spell="qr"]').click()
+        view = source.locator(root + "[data-spell-dialog]")
+        expect(view.locator("svg")).to_be_visible()
+        expect(view.locator("[data-spell-note]")).to_contain_text("保存した中身が入っています")
+        expect(view.locator("[data-spell-note]")).not_to_contain_text("コピー履歴")
+        photo = view.locator("svg").screenshot()
+        (tmp_path / f"spell-{engine}.png").write_bytes(photo)
+        shown = view.bounding_box()
+        assert shown["x"] >= 0 and shown["x"] + shown["width"] <= source.evaluate("innerWidth") + 1
+
+        # 🖼️ the photo, in a browser that keeps something of its own
+        target = visit("/", {**said_in, "pswb-theme": "red", "another-project": "mine"})
+        unfold(target)
+        before = target.evaluate(stored)
+        said, reads = target.locator(root + "[data-spell-said]"), target.locator(root + "[data-spell-file]")
+        reads.set_input_files({"name": "spell.png", "mimeType": "image/png", "buffer": photo})
+        expect(said).to_contain_text("🔎 🎨 設定 · 🌍 ワールド · 📍 地図のピン · 🎼 曲 · 📝 下書き · 8 → 🔮")
+        assert target.evaluate(stored) == before
+        address = target.locator(root + "[data-spell-text]").input_value()
+        cast(target)
+        assert target.evaluate(stored)["another-project"] == "mine" and "pswb-clip" not in target.evaluate(stored)
+
+        # 🔨 a code with its middle covered, another site's, and the fullest one there is, drawn and read by the same module
+        page = visit("/", {**said_in, "pswb-theme": "red"})
+        unfold(page)
+        before, said, reads = page.evaluate(stored), page.locator(root + "[data-spell-said]"), page.locator(root + "[data-spell-file]")
+        pictures = page.evaluate("""async ([address, digits]) => {
+          const {drawQR, readQR} = await import('/tools/spell.mjs');
+          const draw = async (svg, side, cover) => {const image = new Image(), canvas = document.createElement('canvas');canvas.width = canvas.height = side;
+            image.width = image.height = side;image.src = URL.createObjectURL(new Blob([svg.replace('<svg ', `<svg width="${side}" height="${side}" `)], {type: 'image/svg+xml'}));await image.decode();
+            const ctx = canvas.getContext('2d');ctx.drawImage(image, 0, 0, side, side);if (cover) {ctx.fillStyle = '#888';ctx.fillRect(side * .3, side * .3, side * .4, side * .4)}return canvas};
+          const here = address + '#spell=', code = n => drawQR([[here, 'Byte'], ['7'.repeat(n), 'Numeric']]);
+          let low = 1, high = 8000;while (high - low > 1) {const middle = (low + high) >> 1;if (code(middle)) low = middle;else high = middle}
+          const full = await draw(code(low), 1200), read = readQR(full.getContext('2d').getImageData(0, 0, 1200, 1200));
+          return {broken: (await draw(drawQR([[here, 'Byte'], [digits, 'Numeric']]), 900, true)).toDataURL().split(',')[1],
+            other: (await draw(drawQR([['https://example.com/', 'Byte']]), 400)).toDataURL().split(',')[1], side: Number(code(low).match(/viewBox="0 0 (\\d+)/)[1]), most: low, same: read === here + '7'.repeat(low)}}""",
+            [origin + "/", address])
+        assert pictures["side"] == 177 + 8 and pictures["most"] > 6900 and pictures["same"], {k: pictures[k] for k in ("side", "most", "same")}
+        for name, answer in (("broken", "⚠️"), ("other", "⚠️ じゅもんが ちがいます")):
+            reads.set_input_files({"name": name + ".png", "mimeType": "image/png", "buffer": base64.b64decode(pictures[name])})
+            expect(said).to_contain_text(answer)
+            assert page.evaluate(stored) == before
+
+        # 📱 the address a camera app opens
+        landed = visit("/#spell=" + address, {})
+        expect(landed.locator(root + "[data-spell-said]")).to_contain_text("→ 🔮")
+        assert landed.url == origin + "/" and "pswb-theme" not in landed.evaluate(stored)
+        cast(landed)
+
+        # 📷 the camera: the code small, turned and noisy in a 1280 × 720 frame
+        seer = visit("/tools/", {})
+        unfold(seer)
+        seer.evaluate("""([picture, turn, side, noise]) => {const canvas = document.createElement('canvas'), image = new Image(), ctx = canvas.getContext('2d');canvas.width = 1280;canvas.height = 720;
+          image.onload = () => setInterval(() => {ctx.setTransform(1, 0, 0, 1, 0, 0);ctx.fillStyle = '#b9b4a8';ctx.fillRect(0, 0, 1280, 720);ctx.translate(640, 360);ctx.rotate(turn);ctx.drawImage(image, -side / 2, -side / 2, side, side);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);for (let n = 0; n < 1500; n++) {ctx.fillStyle = `rgb(0 0 0 / ${Math.random() * noise})`;ctx.fillRect(Math.random() * 1280, Math.random() * 720, 3, 3)}}, 60);
+          image.src = 'data:image/png;base64,' + picture;
+          Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia: async () => window.stream = canvas.captureStream(15)}})}""",
+                      [base64.b64encode(photo).decode(), rng.uniform(-.2, .2), rng.uniform(480, 600), rng.uniform(.05, .3)])
+        sent.clear()
+        seer.locator(root + '[data-spell="camera"]').click()
+        expect(seer.locator(root + "[data-spell-said]")).to_contain_text("→ 🔮", timeout=30000)
+        assert seer.evaluate("stream.getTracks().every(track => track.readyState === 'ended')")
+        assert [url for url in sent if not url.startswith((origin + "/", "blob:", "data:"))] == []
+        cast(seer)
+        assert errors == []
     finally:
         browser.close()
 

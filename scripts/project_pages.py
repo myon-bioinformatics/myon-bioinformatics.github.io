@@ -279,19 +279,39 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'foot': [_front_module().about()],
             # 🪧 their emoji and words are TaxOntOy's signs (switch.si, switch.warm); docs/site.md's words say them in 🌐's languages
             'settings': [_rich().emoji_sign_row('switch.si', 'si', True), _rich().emoji_sign_row('switch.warm', 'warm', False)],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
-            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}, **({'doors': list(oss)} if oss else {})}
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
 
 
 @functools.lru_cache(maxsize=None)
-def spell_keys() -> tuple[str, ...]:
-    """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
-    🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
-    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
-    (``ui-world-rpg:<id>-map``): the one way an adventure travels. The checklists keep their own 📤 JSON."""
+def spell_keys() -> dict[str, tuple[str, ...]]:
+    """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``): everything it keeps in this browser, in groups to tick,
+    the ones one QR code should hold first ahead. 🎨 the colors, 🫧 and 💻 ⇄ 📱 of every page with 🌐 ⭐ and the front page's view; 🌍 each area of
+    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒), the ⭐ they share and 🧙 the adventure of each that has one
+    (``ui-world-rpg:<id>-map``); 📍 the map's pins; 🎼 the song and its keys; 📝 the drafts of the workshops (``data-ui-draft``: each tool's design,
+    the checklists); 🎞️ the slides; 📋 what was copied, which starts unticked. Exact names, or this site's own prefix: other projects share
+    this origin. Left out on purpose: 🎙️ the recorded pads (IndexedDB: sound) and ``portfolio-warm-v1`` (each device says yes to its own download)."""
     shell = _sibling('scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
-    return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
-            'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
+    designs = dict.fromkeys(('model', *(tool['id'] for tool in _front_module().portal_tools())))
+    return {'🎨 設定': ('pswb-theme', 'pswb-labels', 'pswb-face', 'pswb-face-style', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base'),
+            '🌍 ワールド': ('portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas),
+                       *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg'))),
+            '📍 地図のピン': ('portfolio-map-pins/1',),
+            '🎼 曲': ('portfolio-song', 'portfolio-song-pc-keys'),
+            '📝 下書き': ('pswb-drafts:portfolio*', 'pswb-drafts:runbook-chat-index:choice', *(f'pswb-drafts:{tool}-design' for tool in designs)),
+            '🎞️ スライド': ('ironmate-slides-deck',),
+            '📋 コピー履歴': ('pswb-clip',)}
+
+
+def spell_module() -> bytes:
+    """🔳 What 📜 loads at its first press: MAKIMONO's ``qr`` (built into tools/vendor by the pipeline: a code's modules, the reader, deflate),
+    DRAgoWing's drawing of those modules, and the words the site's spells are deflated with. Those words are kept as they were: a spell
+    written with other ones could not be read."""
+    words = (ROOT / 'assets/spell-dictionary.txt').read_text(encoding='utf-8')
+    return ("import {qrMatrix} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
+            + _rich()._dragowing().static_svg().QR_SVG_JS
+            + 'export const drawQR = segments => {const rows = qrMatrix(segments);return rows && qrSvg(rows)};\n'
+            + f'export const dictionary = {json.dumps(words, ensure_ascii=False)};\n').encode()
 
 
 # 🚪 The shared foot is position:sticky and 57px tall. PSWB's .ui-page pad is 1rem, so the last controls sit under it (#830).
@@ -3247,6 +3267,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
     }
     result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
+    result['tools/spell.mjs'] = spell_module()
     guides = guide_documents(root)
     return {**result, **pages, **{path: data for path, data in guides.items() if path.endswith(".toon")}, **knowledge_documents(root, guides)}
 

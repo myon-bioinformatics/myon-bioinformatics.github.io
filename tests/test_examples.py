@@ -1589,7 +1589,7 @@ def test_the_world_links_and_spells_are_read() -> None:
     kinds, spells = set(), [row for row in rows if row["title"].startswith("📜")]
     for row in spells:
         got = None
-        for kind in (64, "kana", 128, 4096):   # as ⚙️ 🔮 tries them
+        for kind in ((10,) if row["write"].isdigit() else (64, "kana", 128, 4096)):   # as ⚙️ 🔮 tries them
             try:
                 got = save_state(row["write"], kind)
             except ValueError:
@@ -1600,8 +1600,8 @@ def test_the_world_links_and_spells_are_read() -> None:
             assert got is None, row
         else:
             assert got["scope"] == "myon-portfolio"
-            assert set(got["📜"]) <= set(project_pages.spell_keys()) and row["shows"] == f'📜 {len(got["📜"])}'
-    assert kinds == {64, "kana", 128, 4096}
+            assert set(got["📜"]) <= {key for keys in project_pages.spell_keys().values() for key in keys} and row["shows"] == f'📜 {len(got["📜"])}'
+    assert kinds == {10, 64, "kana", 128, 4096}
 
 
 # --- both ------------------------------------------------------------------------------------------------------------------------

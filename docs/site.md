@@ -265,7 +265,15 @@ made_of[16]{name,role}:
   TalkCompress,会話の短縮
   Err-o-RoadRunner,エラーの手がかり
   myon-bioinformatics,自己紹介と一覧の元
-words[6]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[14]{ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  ワールド,Worlds,Mondes,Mundos,Mundos,العوالم,世界,Миры,Dunia,Welten,Ulimwengu
+  地図のピン,Map pins,Épingles de la carte,Marcadores del mapa,Marcadores do mapa,دبابيس الخريطة,地图标记,Метки на карте,Pin peta,Kartenpins,Pini za ramani
+  曲,Song,Morceau,Canción,Música,المقطوعة,乐曲,Мелодия,Lagu,Stück,Wimbo
+  下書き,Drafts,Brouillons,Borradores,Rascunhos,المسودات,草稿,Черновики,Draf,Entwürfe,Rasimu
+  スライド,Slides,Diapositives,Diapositivas,Slides,الشرائح,幻灯片,Слайды,Slide,Folien,Slaidi
+  コピー履歴,Copy history,Historique des copies,Historial de copias,Histórico de cópias,سجل النسخ,复制记录,История копирования,Riwayat salinan,Kopierverlauf,Historia ya nakala
+  録音,Recordings,Enregistrements,Grabaciones,Gravações,التسجيلات,录音,Записи,Rekaman,Aufnahmen,Rekodi
+  設定,Settings,Réglages,Ajustes,Configurações,الإعدادات,设置,Настройки,Pengaturan,Einstellungen,Mipangilio
   先に温める,Warm up ahead,Préchauffer à l'avance,Calentar por adelantado,Aquecer com antecedência,التسخين مسبقًا,提前预热,Прогреть заранее,Panaskan lebih dulu,Vorab aufwärmen,Pasha joto mapema
   SI 基本単位での値,Value in SI base units,Valeur en unités de base SI,Valor en unidades básicas del SI,Valor em unidades de base do SI,القيمة بوحدات النظام الدولي الأساسية,以 SI 基本单位表示的值,Значение в основных единицах СИ,Nilai dalam satuan dasar SI,Wert in SI-Basiseinheiten,Thamani katika vipimo vya msingi vya SI
   開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
@@ -14139,18 +14147,19 @@ examples:
         "https://myon-bioinformatics.github.io/tools/#cities-spot-osaka-namba",なんば,街の駅
 ```
 
-呪文は、上の ⚙️ の 📜 の欄に入れて 🔮 を押します。
+呪文は、上の ⚙️ の 📜 の欄に入れて 🔮 を押します。🔳 でQRコードにして見せると、別の端末は 📷 か標準のカメラで読めます。
 
 ```toon
 examples:
   tool: worlds
   groups[1]:
     - title: 📜 復活の呪文
-      rows[6]{write,shows,note}:
+      rows[7]{write,shows,note}:
         じりああま じしごりでそへ けやればみ てごもへだ せげへきなもそ もこぎまぬ ぶぐしねい げへりつらふだ ざれふじこ ぶ,📜 0,ひらがな64種。何も変えない呪文
         いまロげお ポりへつそツぢ ゲごエデざ マゼきれけ ドもだメぎビヂ ぞヨゾでほ すガピざナ ゾつみらがび,📜 0,ひらがなとカタカナ
         あまロげお Yりへつそツぢ DごエNざ マIきれけ OもだメぎQL ぞヨJでほ すAVざナ Jつみでりお,📜 0,英大文字も使う
         く愉悒挾謬 眼筑哄莞健惣ワ 缶雰塑叛租 嘯惣疑是扞 跡愍張芳追,📜 0,漢字も使うので短い
+        "00135387895000944284666057288236633101220836753111031362922506759202677294507390552272105365459",📜 0,数字だけ。🔳 のQRコードに入る形
         じりああま じしごりでそへ,❌,とちゅうで切れている
         ひらけごま,❌,呪文ではない
 ```
