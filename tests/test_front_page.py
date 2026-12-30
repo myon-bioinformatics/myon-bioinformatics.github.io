@@ -1244,7 +1244,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
         reopened_table = reopened.locator("#simplex-cells #table-details")
         formula = reopened_table.locator('td[title^="A1 "][data-formula="=B1+C1"]')
         expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=180000)
-        expect(formula).to_have_text("3", timeout=180000)
+        expect(formula).to_have_text("3")
         expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
         reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
         assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data
@@ -3934,7 +3934,7 @@ def test_music_example_confirms_before_replacing_saved_score(page, field, marker
     _open_project_example(page, "listen-compose", field, marker, True)
     # The existing importer has been invoked exactly once; wait for its real saved-score replacement, not playback.
     page.wait_for_function("(old)=>localStorage.getItem('portfolio-song')!==old", arg=old, timeout=180000)
-    expect(page.locator("#song-status")).to_contain_text("song.", timeout=180000)
+    expect(page.locator("#song-status")).to_contain_text("song.", timeout=15000)
     assert page.evaluate("window.exampleChanges") == 1
 
 
@@ -4029,7 +4029,7 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     page.locator("#rich-markdown-layer").select_option("paged")
     pages = len(re.findall(r"^# [^\n]+\n\n原稿：`", text, re.M))
     breaks = len(re.findall(r"^---$", SITE_READ("docs/site.md"), re.M))   # 🏠 the front page is three pages itself
-    expect(live.locator("section.markdown-page")).to_have_count(pages + 1 + breaks, timeout=180000)   # the note's own words, then each page
+    expect(live.locator("section.markdown-page")).to_have_count(pages + 1 + breaks, timeout=30000)   # the note's own words, then each page
     expect(live.locator("section.markdown-page h1")).to_have_count(pages + 1)
     expect(live.locator(".rich-fence-error")).to_have_count(0)
     cam.hold(700)
@@ -4965,7 +4965,7 @@ def test_music_silent_arrangement_preview_uses_score_time_without_playing(page, 
     assert page.locator("#song-bpm").input_value() == "120"
     page.locator("#song-order").fill("B A")
     button.click()
-    expect(timeline).to_have_attribute("data-duration-us", "750000", timeout=180000)
+    expect(timeline).to_have_attribute("data-duration-us", "750000", timeout=30000)
     expect(page.locator("#song-sections li")).to_have_text(["B", "A"])
     assert page.evaluate("window.previewPlayRequests") == 0
 
@@ -6077,7 +6077,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
         f'<script>parent.trapped=1</script><img src="{remote}" alt="remote">'
     )
     page.locator("#rich-markdown-html-convert").click()
-    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    expect(frame.locator("h1")).to_have_text("変換", timeout=30000)
     expect(frame.locator("strong")).to_have_text("本文")
     expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
     image = frame.locator('img[alt="remote"]')

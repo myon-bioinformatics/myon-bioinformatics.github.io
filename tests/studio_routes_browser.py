@@ -520,7 +520,7 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Portfolio fixture")
         # 📜 📤 TOON with the Python runtime out of reach (this page reaches only the site): the same deck is kept as JSON
-        with page.expect_download(timeout=180000) as pending:
+        with page.expect_download(timeout=30000) as pending:
             _studio_action(page, "save", "toon").click()
         assert pending.value.suggested_filename == "ironmate-slides.json"
         assert json.loads(pending.value.path().read_bytes())["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
@@ -614,7 +614,7 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         # Native save/reopen preserves procedural_mask, but the reopened
         # work must be protected when the host's shared library chooses a shape.
         grid = studio.evaluate("IronmateWorkbench.grid")
-        with page.expect_download(timeout=180000) as pending:                          # 📜 the Python room is out of reach here: the same grid as JSON
+        with page.expect_download(timeout=30000) as pending:                          # 📜 the Python room is out of reach here: the same grid as JSON
             studio.locator("#grid-toon").click()
         assert pending.value.suggested_filename == "ironmate-grid.json"
         data = pending.value.path().read_bytes()
@@ -1848,7 +1848,7 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
                     # The provider marker is not success: the counts and page errors are still checked below.
                     expect(page.locator("#worlds")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
                 else:
-                    page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
+                    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 stops[name] = page.evaluate(count, name)
             rounds.append(stops)
         first, second, third = rounds
@@ -5327,12 +5327,12 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         expect(studio).to_have_attribute("data-selected","performer",timeout=180000)
         expect(pick("sound")).to_contain_text("59.0 dB")
         pick("role").select_option("audience")
-        expect(studio).to_have_attribute("data-selected","audience",timeout=180000)
+        expect(studio).to_have_attribute("data-selected","audience",timeout=30000)
         press("left"); press("left"); press("forward")
         press("turn_left"); press("turn_left")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","false")
         pick("step").select_option("1")
-        expect(studio).to_have_attribute("data-step","1",timeout=180000)
+        expect(studio).to_have_attribute("data-step","1",timeout=30000)
         expect(pick("sound")).to_have_attribute("data-status","no_source")
         press("focus")
         expect(studio.locator('[data-actor="performer"]')).to_have_attribute("data-visible","true")
@@ -5376,7 +5376,7 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
             expect(role).to_have_value(selected)
             expect(role).to_be_enabled()
         # A new room must boot before a model action can be committed.
-        with page.expect_event("worker", timeout=180000) as first:
+        with page.expect_event("worker", timeout=30000) as first:
             role.select_option("performer")
         expect(status).to_have_text("計算室を準備中")
         expect(studio).to_have_attribute("data-selected","audience")
@@ -5386,7 +5386,7 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         assert page.workers == workers
         assert status.inner_text() == ""
         started = time.monotonic()
-        with page.expect_event("worker", timeout=180000) as second:
+        with page.expect_event("worker", timeout=30000) as second:
             role.select_option("performer")
         expect(status).to_have_text("計算・図の更新完了", timeout=180000)
         expect(studio).to_have_attribute("data-selected","performer")
@@ -5403,7 +5403,7 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         back(position,"performer")
         assert page.workers == workers
         started = time.monotonic()
-        with page.expect_event("worker", timeout=180000) as third:
+        with page.expect_event("worker", timeout=30000) as third:
             role.select_option("audience")
         expect(status).to_have_text("計算・図の更新完了", timeout=180000)
         expect(studio).to_have_attribute("data-selected","audience")
