@@ -123,14 +123,16 @@ def read_ffss(path) -> dict[tuple[str, str], list[dict]]:
 
 # ====================================================================================================
 # 🌐 Plotly.js（jsDelivr の CDN、埋め込み用の取得）
-# Plotly.js for DRAgoWing HTML (jsDelivr, no SRI/hash pin).
+# Plotly.js for DRAgoWing HTML (jsDelivr, exact version + SRI sha384).
 #
-# Figure JSON/initialization remains DRAgoWing-owned. web-ui alignment is tracked
-# separately; this module uses the versionless jsDelivr dist URL directly.
+# Figure JSON/initialization remains DRAgoWing-owned. The version matches
+# dragolib/static_svg.PLOTLY_JS; the hash is of package/plotly.min.js in the npm
+# tarball (checked against npm's sha512 integrity). Bump both together.
 # ====================================================================================================
 
 # BEGIN DRAgoWing Plotly runtime
-PLOTLY_JS_URL = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min/plotly.min.js"
+PLOTLY_JS_URL = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.1.2/plotly.min.js"
+PLOTLY_JS_SRI = "sha384-hHv6D3tTUUBpp4tVv6t2Dc3oGuRhphmWOTKUR8jWyN0Pnon1g3iebKCNDNmKmxo8"
 PLOTLY_JS_MAX_BYTES = 8 * 1024 * 1024
 
 
@@ -142,6 +144,8 @@ def verify_plotly_js(raw: bytes) -> bytes:
         raise RuntimeError("Plotly.js CDN returned an empty body")
     if len(raw) > PLOTLY_JS_MAX_BYTES:
         raise RuntimeError(f"Plotly.js exceeds {PLOTLY_JS_MAX_BYTES} byte limit")
+    if "sha384-" + base64.b64encode(hashlib.sha384(raw).digest()).decode() != PLOTLY_JS_SRI:
+        raise RuntimeError("Plotly.js bytes do not match PLOTLY_JS_SRI")
     return raw
 
 
@@ -213,7 +217,8 @@ def plotly_script_tags(*, embed: bool) -> str:
         return config + _classic_script(fetch_plotly_js())
     return (
         config
-        + '<script src="%s" crossorigin="anonymous"></script>' % escape(PLOTLY_JS_URL, quote=True)
+        + '<script src="%s" integrity="%s" crossorigin="anonymous"></script>'
+        % (escape(PLOTLY_JS_URL, quote=True), escape(PLOTLY_JS_SRI, quote=True))
     )
 
 
