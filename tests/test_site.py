@@ -1557,7 +1557,9 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     keys = [key for group in spell["keys"].values() for key in group]
     carried = lambda key: any(key.startswith(k[:-1]) if k.endswith("*") else key == k for k in keys)   # noqa: E731
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
-    assert spell["private"] == ["📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]          # what was copied travels only when ticked
+    assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
+    assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
+                                                for name in ("unit-expression", "markdown", "model", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1583,13 +1585,19 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
 def test_a_spell_written_before_stays_readable():
     """🔳 The words spells are deflated with never change: with other ones a spell already printed or kept could not be read."""
     from pswlib.parts import save_state, save_text
-    words = (ROOT / "assets/spell-dictionary.txt").read_bytes()
-    assert hashlib.sha256(words).hexdigest() == "d0198fab807519a4a509851fb970a7f642448ae8123f1b8741fe99cba24fe5a9", "never edit assets/spell-dictionary.txt"
+    import base64
+    import zlib
+    packed = (ROOT / "assets/spell-dictionary.zlib").read_bytes()
+    words = zlib.decompress(packed)
+    assert len(packed) < len(words) / 2 and not (ROOT / "assets/spell-dictionary.txt").exists()
+    assert hashlib.sha256(words).hexdigest() == "d0198fab807519a4a509851fb970a7f642448ae8123f1b8741fe99cba24fe5a9"
     kept = {"scope": "myon-portfolio", "📜": {"pswb-theme": "green"}}
     assert save_state("0154038929827578848350634130777602127681281805233463073025185979310653737", 10, dictionary=words) == kept
     assert len(save_text(kept, 10, dictionary=words)) < len(save_text(kept, 10))
     module = (SITE / "tools/spell.mjs").read_text(encoding="utf-8")
-    assert json.loads(module.partition("export const dictionary = ")[2].strip()[:-1]).encode() == words
+    encoded = re.search(r'atob\("([A-Za-z0-9+/=]+)"\)', module)[1]
+    assert base64.b64decode(encoded) == packed and zlib.decompress(base64.b64decode(encoded)) == words
+    assert len(encoded) < len(words) and 'unzlibSync(Uint8Array.from(atob(' in module
     assert PAGES._rich()._dragowing().static_svg().QR_SVG_JS in module and "qrMatrix" in module      # 🐉 DRAgoWing draws what MAKIMONO's part gives
 
 

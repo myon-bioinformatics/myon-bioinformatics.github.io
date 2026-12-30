@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections import Counter
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import functools
 import hashlib
@@ -279,7 +280,7 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'foot': [_front_module().about()],
             # 🪧 their emoji and words are TaxOntOy's signs (switch.si, switch.warm); docs/site.md's words say them in 🌐's languages
             'settings': [_rich().emoji_sign_row('switch.si', 'si', True), _rich().emoji_sign_row('switch.warm', 'warm', False)],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
-            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📝 原稿・入力', '📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
 
 
 @functools.lru_cache(maxsize=None)
@@ -301,18 +302,19 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
             '📝 下書き': ('pswb-drafts:portfolio*', 'pswb-drafts:runbook-chat-index:choice', *(f'pswb-drafts:{tool}-design' for tool in designs),
                      'dragowing-heatmap/2:*'),
             '🎞️ スライド': ('ironmate-slides-deck', 'pswb-drafts:workbench-design'),
+            '📝 原稿・入力': ('pswb-drafts:myon-portable-unit-expression', 'pswb-drafts:myon-portable-markdown',
+                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-motion-script'),
             '📋 コピー履歴': ('pswb-clip',)}
 
 
 def spell_module() -> bytes:
     """🔳 What 📜 loads at its first press: MAKIMONO's ``qr`` (built into tools/vendor by the pipeline: a code's modules, the reader, deflate),
-    DRAgoWing's drawing of those modules, and the words the site's spells are deflated with. Those words are kept as they were: a spell
-    written with other ones could not be read."""
-    words = (ROOT / 'assets/spell-dictionary.txt').read_text(encoding='utf-8')
-    return ("import {qrMatrix} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
+    DRAgoWing's drawing of those modules, and the compressed dictionary. Its bytes are inflated only on the explicit first use."""
+    packed = base64.b64encode((ROOT / 'assets/spell-dictionary.zlib').read_bytes()).decode('ascii')
+    return ("import {qrMatrix, unzlibSync} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
             + _rich()._dragowing().static_svg().QR_SVG_JS
             + 'export const drawQR = segments => {const rows = qrMatrix(segments);return rows && qrSvg(rows)};\n'
-            + f'export const dictionary = {json.dumps(words, ensure_ascii=False)};\n').encode()
+            + f'export const dictionary = new TextDecoder("utf-8",{{fatal:true}}).decode(unzlibSync(Uint8Array.from(atob("{packed}"), c => c.charCodeAt(0))));\n').encode()
 
 
 # 🚪 The shared foot is position:sticky and 57px tall. PSWB's .ui-page pad is 1rem, so the last controls sit under it (#830).

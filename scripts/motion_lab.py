@@ -134,7 +134,7 @@ EDITOR_HTML = """
   <details name="motion-tracks" open data-motion-script>
     <summary{script_attrs}>{script}</summary>
     <p class="ui-muted">{script_note}</p>
-    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
+    <textarea class="ui-input" id="motion-script" data-ui-draft="myon-portable-motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
     <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw"{draw_attrs}>{draw}</button></div>
   </details>
   <details name="motion-tracks" data-video-sound>
