@@ -1037,6 +1037,9 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
         expect(page.locator(f'.ui-chrome [data-menu="settings"] [data-chrome-choice="{tool}-design"]')).to_have_attribute(
             "aria-label", "入力モード" if tool == "unit-studio" else "画面デザイン")
     view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if page.locator(f"#{tool} iframe.ui-view-frame").count() else page
+    if tool == "examples":   # 🪶 #1061: ▶ stands in the tools' sections, each fetched when opened; 📖 全部開く fetches every one
+        page.locator("#examples-panel .ui-nav-every").first.check()
+        expect(page.locator("#examples-panel .ui-nav-section:has(> h2) > template[data-src]")).to_have_count(0, timeout=30000)
     targets = view.locator(f"#{'home' if tool == 'top' else tool}-hint [data-ui-coach-target]").evaluate_all(
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
@@ -3713,6 +3716,9 @@ def test_workshop_startup_trace(page, capsys, record_property, scenario, attempt
     """
     page.set_viewport_size({"width": 390, "height": 800})
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    # ⏱️ every main-thread task over 50 ms from the document's start: a gap where the page cannot answer
+    page.add_init_script("new PerformanceObserver(list => (globalThis.longTasks ??= []).push(...list.getEntries()"
+                         ".map(task => [task.startTime, task.duration]))).observe({type: 'longtask'})")
     marks = {}
     now = lambda: page.evaluate("performance.now()")
     if scenario == "warm-examples":
@@ -3761,7 +3767,7 @@ def test_workshop_startup_trace(page, capsys, record_property, scenario, attempt
             marks["first_control_visible"] = now()
             menu.click()
             section = page.locator("details.ui-nav-section:has(> h2#examples-unit-studio)")
-            wanted = ["/tools/views/examples.html"]
+            wanted = ["/tools/views/examples.html", "/tools/views/examples-unit-studio.html"]   # 🪶 its section, fetched when opened
         example = section.locator("[data-example]:has([data-example-copy])").filter(visible=True).first
         button = example.locator("[data-example-copy]")
         expect(button).to_be_visible(timeout=30000)
@@ -3784,7 +3790,7 @@ def test_workshop_startup_trace(page, capsys, record_property, scenario, attempt
         responseStart:e.responseStart,end:e.responseEnd,transfer:e.transferSize,decoded:e.decodedBodySize});
       return {navigation:entry(performance.getEntriesByType('navigation')[0]),
         resources:performance.getEntriesByType('resource').map(entry),layoutVisibleCandidates:visible,
-        routeElements:root.querySelectorAll('*').length};
+        routeElements:root.querySelectorAll('*').length,longTasks:globalThis.longTasks ?? []};
     }""", route)
     matching = [e for e in trace["resources"] if e["path"] in wanted]
     assert set(e["path"] for e in matching) == set(wanted), matching

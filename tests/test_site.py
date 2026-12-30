@@ -7443,7 +7443,8 @@ def test_every_tool_s_help_leads_to_its_examples_and_holds_none_itself():
     import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
     sections = rich.example_sections(rich.read('docs/site.md#examples'))
-    page = PAGES.view_markup(SITE, 'examples')
+    page = PAGES.view_markup(SITE, 'examples')   # 🪶 with each tool's and kind's file it fetches when opened (#1061)
+    page += ''.join((SITE / 'tools' / far).read_text(encoding='utf-8') for far in re.findall(r'<template data-src="([^"]*)"></template>', page))
     for tool, (_, section) in sections.items():
         table = section.partition(':::details 🧭 操作の例\n')[2].partition('\n:::')[0]
         assert len(re.findall(r'^\| ', table, re.M)) >= 5, tool   # the heading, the rule, three rows

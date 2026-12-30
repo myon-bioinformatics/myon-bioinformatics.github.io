@@ -100,9 +100,14 @@ def test_the_catalogue_shows_one_kind_at_a_time_with_every_sample_it_took_over_f
 
     made = rich_markdown.examples_panel(ui)
     page = made.pop("tools/#examples")
+    # 🪶 #1061: every tool but the first (📝) is a file of its own too, behind its heading, so the page starts with one tool
+    tools = list(rich_markdown.example_sections(rich_markdown.read("docs/site.md#examples")))
+    assert tools[0] == rich_markdown.TOOL and [name for name in made if not re.search(r"-\d+\.html$", name)] == [
+        f"tools/views/examples-{tool}.html" for tool in tools[1:]]
+    assert all(re.search(rf'<h2 id="examples-{tool}">[^<]*</h2><template data-src="views/examples-{tool}.html">', page) for tool in tools[1:])
     strip = next(nav for nav in re.findall(r'<nav class="ui-navbar".*?</nav>', page, re.S) if "図・部品の種類" in nav)
     leads = [html.unescape(href) for href in re.findall(r'href="#([^"]+)"', strip)]
-    assert len(leads) == len(kinds) == len(made) + 1 and len(set(leads)) == len(leads)
+    assert len(leads) == len(kinds) == len(made) - len(tools) + 2 and len(set(leads)) == len(leads)
     assert all(f'<h3 id="{lead}"' in page for lead in leads) and re.findall(r'<template data-src="([^"]+)"></template>', page) == [
         name.removeprefix("tools/") for name in made]
     whole = page + "".join(made.values())
