@@ -37,9 +37,26 @@ def test_pdf_studio_says_the_tokyo_limits_once_above_and_folds_the_details_in_it
     # In ❓: the whole note, closed.
     assert page.count("この工房の様式は東京都版の複製です。") == 1 and "この工房の様式は東京都版の複製です。" in manual and "他県では書式が異なります。" in manual
     assert "銃砲刀剣類の登録は都道府県ごとに行い" in manual and "m_shinsei_11_r0404" in manual
-    assert manual.count("<details") == 4 and not re.search(r"<details[^>]*\sopen", manual)
+    assert manual.count("<details") == 5 and not re.search(r"<details[^>]*\sopen", manual)
     assert "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo" in manual
     assert "research/tokyo_pdf_text_layer.md" in manual and "編集・印刷の対象には含みません" in manual
+
+    # A procedure group is not a ninth printable case. The official navigation
+    # contains only static, exact public links, never values from the form.
+    # Isolate the actual last accordion item independently of markup around it.
+    npo_item = re.findall(r'<details\b[^>]*>.*?</details>', manual, re.S)[-1]
+    assert "NPO法人の設立認証（公式手続き・参照のみ）" in npo_item
+    prefix = "https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/"
+    expected = [prefix + path for path in (
+        "establishment/0000001148.html", "documents/form/0000001161.html",
+        "documents/form/files/0000001161/011-shoshiki9-keisan.xlsx",
+        "documents/form/files/0000001161/012-shoshiki10-keisan.xlsx",
+    )]
+    assert re.findall(r'href="([^"]+)"', npo_item) == expected
+    assert "オンライン・郵送・窓口" in npo_item and "Excelの計算内容は未検証" in npo_item
+    assert "工房で編集・印刷する様式には含まれません" in npo_item
+    assert not re.search(r'<(?:form|input|script)\b|\son\w+=', npo_item)
+    assert all(url not in panel and url not in top for url in expected)
 
 
 def test_pdf_studio_opens_the_shared_casebook_before_view_script_runs():
