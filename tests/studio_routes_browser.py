@@ -22,6 +22,8 @@ from btklib import gif_recorder
 
 SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
 PNG = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "vendor/png.py"))   # 🖼 DRAgoWing's stdlib PNG module (encode)
+PYODIDE_BOOT_TIMEOUT_MS = 180_000   # 🐍 Cold Pyodide / worker boot only
+WARM_PYODIDE_TIMEOUT_MS = 30_000    # ⚡ Already-warm worker, local asset, or non-Pyodide async render
 
 
 def choose_library(page, source_id, value):
@@ -62,13 +64,13 @@ def motion_fold(page, inside):
     expect(fold).to_have_attribute("open", "")
 
 
-def saved_plan(page):
+def saved_plan(page, *, timeout=PYODIDE_BOOT_TIMEOUT_MS):
     """🧾 The plan the 🎬 workshop saves: TOON, or JSON where the Python room cannot start. Its lengths stay as written."""
     from scripts.cli_support import toon as structure
     save = page.locator('.ui-chrome [data-menu="save"]')
     if save.get_attribute("open") is None:
         save.locator(":scope > summary").click()
-    with page.expect_download(timeout=180000) as saved:
+    with page.expect_download(timeout=timeout) as saved:
         save.locator("[data-chrome-io-row] :is(button, a)").filter(
             has_text=page.locator("#video-save-plan").get_attribute("data-chrome-io")).click()
     kept = saved.value.path().read_bytes()
@@ -95,7 +97,7 @@ def open_song(page, texts, name="notes.toon", said=None):
         lines += [f"    - id: {told(track['id'])}", f"      name: {told(track['name'])}", f"      voice: {told(track['voice'])}", f"      octave: {track['octave']}",
                   f"      chords: {'yes' if track['chords'] else 'no'}", f"      loop: {'yes' if track['loop'] else 'no'}", f"      text: {told(text)}"]
     editor.locator("#song-open-toon").set_input_files({"name": name, "mimeType": "text/plain", "buffer": ("\n".join(lines) + "\n").encode()})
-    expect(editor.locator("#song-status")).to_contain_text(said or name, timeout=180000)   # 🐍 opening may boot Pyodide
+    expect(editor.locator("#song-status")).to_contain_text(said or name, timeout=PYODIDE_BOOT_TIMEOUT_MS)   # 🐍 opening may boot Pyodide
 
 
 def chips(track):
@@ -529,7 +531,7 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         studio.locator("#workbench-design").select_option("compact")
         runtime = page.evaluate("JSON.parse(document.querySelector('#save-config').textContent).pyodide")
         page.route(runtime + "**", lambda route: route.continue_())                    # the last route registered is tried first
-        with page.expect_download(timeout=180000) as pending:
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as pending:
             _studio_action(page, "save", "toon").click()
         assert pending.value.suggested_filename == "ironmate-slides.toon"
         from scripts.cli_support import toon as structure
@@ -1371,7 +1373,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         open_song(page, ("A4 C5 E5", "", "", ""))                    # one track sounds; an empty one is silent
         assert chips(tracks.first) == ["VI♪", "I₅♪", "III₅♪"]     # 📥 note names come in as degrees of the key (C)
         melody.click()
-        expect(editor.locator("#song-status")).to_have_text("3音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
+        expect(editor.locator("#song-status")).to_have_text("3音を再生します。", timeout=WARM_PYODIDE_TIMEOUT_MS)   # ⚡ Pyodide already booted by open_song
         editor.locator("#song-stop").click()
         expect(editor.locator("#song-status")).to_have_text("停止しました。")
         assert len(tone_requests) == 1
@@ -2883,7 +2885,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
         deposited_details = page.locator("#molecule-deposited")
         deposited = page.locator("#molecule-deposited-list li")
-        expect(deposited_details).to_be_visible(timeout=180000)
+        expect(deposited_details).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(deposited_details).not_to_have_attribute("open", "")
         expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続の記録（全文） · 1 件")
         expect(deposited).to_have_count(1)
@@ -2912,7 +2914,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "disulf.cif", "mimeType": "chemical/x-mmcif", "buffer": cif}])
         expect(status).to_contain_text("disulf.cif")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続の記録（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=WARM_PYODIDE_TIMEOUT_MS)
         deposited_details.locator("summary").click()
         summary = page.locator(".molecule-deposited-summary")
         expect(summary).to_have_count(1)
@@ -2928,7 +2930,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             {"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_contain_text("salt.pdb")
         expect(page.locator("#molecule-deposited-count")).to_have_text(
-            "登録された接続の記録（全文） · 1 件", timeout=180000)
+            "登録された接続の記録（全文） · 1 件", timeout=WARM_PYODIDE_TIMEOUT_MS)
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -2948,7 +2950,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
           };
         }""")
         page.locator("#molecule-measure").click()
-        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=WARM_PYODIDE_TIMEOUT_MS)
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
         assert page.evaluate("window.moleculeOptions[0].include_connections") is None
         expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
@@ -3089,7 +3091,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         assert page.evaluate("window.moleculeRecoveryCalls.length === 1")
         assert failed_worker not in page.workers
         measure.click()
-        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(figures).to_have_count(2)
         expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 3 原子")
         assert page.evaluate("""window.moleculeRecoveryCalls.length === 2 &&
@@ -3127,7 +3129,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(status).to_have_text("⚛️ alt-model.pdb · 3 原子 · 🧬 2 鎖")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
         page.locator("#molecule-measure").click()
-        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 5 原子", timeout=180000)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("元のファイル · 5 原子", timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 2（40.00%）")
         expect(page.locator("#molecule-source-elements")).to_contain_text("Zn 1（20.00%）")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
@@ -3143,7 +3145,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-file").set_input_files(files=[{"name": "rna-interactions.pdb", "mimeType": "chemical/x-pdb", "buffer": rna}])
         expect(status).to_contain_text("rna-interactions.pdb")
         page.locator("#molecule-measure").click()
-        expect(measured).to_contain_text("📏 3 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("📏 3 接触（≤ 4 Å）", timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(view).to_have_attribute("data-links", "3")
         expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
         expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
@@ -3223,7 +3225,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         only(0, "A4 C5")
         editor.locator("#song-bpm").fill("120")
         play.click()
-        expect(status).to_have_text("2音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
+        expect(status).to_have_text("2音を再生します。", timeout=PYODIDE_BOOT_TIMEOUT_MS)   # 🐍 the first press may boot Pyodide
         melody = page.evaluate("audioTiming.calls")
         assert [call["duration"] for call in melody] == [0.25, 0.25]
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
@@ -3753,7 +3755,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert box.evaluate("el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length")
         page.keyboard.insert_text(suffix)
         assert box.input_value() == original + suffix
-        expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=180000)
+        expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
         assert modules() == []
         started = time.perf_counter()
         math_source = "\x60\x60\x60latex\n" + tex + "\n\x60\x60\x60\n"
@@ -4205,7 +4207,7 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
 
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator(":scope > summary").click()
-        with page.expect_download(timeout=180000) as saved:
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as saved:
             save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
         expect(editor.locator("#song-status")).to_have_text("💾 song.toon")
         original = Path(saved.value.path()).read_bytes()
@@ -4215,7 +4217,7 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         root.locator("#listen-compose-design-choice").evaluate("el=>{el.value='editing';el.dispatchEvent(new Event('input',{bubbles:true}))}")
         expect(root).to_have_attribute("data-ui-design", "editing")
         save.locator(":scope > summary").click()
-        with page.expect_download(timeout=180000) as alternate:
+        with page.expect_download() as alternate:
             save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
         assert alternate.value.suggested_filename == "song.toon"
         assert Path(alternate.value.path()).read_bytes() == original
@@ -4276,7 +4278,7 @@ def test_a_draft_of_the_first_rows_comes_back_as_todays(staged_chromium, request
             {id: "r", name: "R", voice: "drums", octave: 0, notes: [{sound: 1, value: 4}, {sound: 3, value: 8}]}]}))""")
         page.goto(f"{origin}/tools/#listen-compose")
         tracks = page.locator("#listen-compose [data-song-track]")
-        expect(tracks.first.locator("[data-note-index]")).to_have_text(["I♪", "⏸♩", "V₃♩·"], timeout=180000)   # 🐍 the door boots Pyodide
+        expect(tracks.first.locator("[data-note-index]")).to_have_text(["I♪", "⏸♩", "V₃♩·"], timeout=PYODIDE_BOOT_TIMEOUT_MS)   # 🐍 the door boots Pyodide
         assert heard(tracks.first) == ["G5", "⏸ 休符", "D5"] and tracks.first.locator("[data-track-octave]").input_value() == "1"
         assert chips(tracks.nth(1)) == ["🥁kick♩", "🥁closed_hat♪"]
         page.wait_for_function('!localStorage.getItem("portfolio-song").includes(\'"value":\')')
@@ -4338,7 +4340,7 @@ def test_an_older_draft_waits_for_python_unharmed(staged_chromium, request, trac
         page.on("response", runtime_response)
         page.reload()
         try:
-            expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=180000)
+            expect(editor.locator("[data-song-track]")).to_have_count(1, timeout=PYODIDE_BOOT_TIMEOUT_MS)
         except AssertionError as error:
             status = editor.locator("#song-status").text_content(timeout=5000)
             unchanged = page.evaluate('JSON.parse(localStorage.getItem("portfolio-song"))') == draft
@@ -4401,7 +4403,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         save = page.locator('.ui-chrome [data-menu="save"]')
         if save.get_attribute("open") is None:
             save.locator(":scope > summary").click()
-        with page.expect_download(timeout=180000) as saved:
+        with page.expect_download(timeout=PYODIDE_BOOT_TIMEOUT_MS) as saved:
             save.locator("[data-chrome-io-row] :is(button, a)").filter(has_text=label).click()
         assert saved.value.suggested_filename == "video-plan.toon"
         return saved.value.path().read_bytes()
@@ -4515,7 +4517,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, re
         page.locator("#video-open-plan").set_input_files({"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(
             {**plan, "speech_voice": "fixture-en", "text_tracks": [{**row, "voice": "fixture-ja"} for row in plan["text_tracks"]]}).encode()})
         expect(page.locator("#video-status")).to_contain_text("計画の読み上げを復元しました")
-        assert "voice" not in json.dumps(saved_plan(page))
+        assert "voice" not in json.dumps(saved_plan(page, timeout=WARM_PYODIDE_TIMEOUT_MS))
         page.evaluate("spoken.length = 0")
         page.locator("#video-play").click()
         page.wait_for_function("spoken.length === 3", timeout=60000)
@@ -5446,9 +5448,9 @@ def test_the_workshop_draws_stick_experience(staged_chromium, width, scheme):
         follows_page()
         def press(name):
             pick(name).click()
-            expect(pick("status")).to_have_text("計算・図の更新完了", timeout=180000)
+            expect(pick("status")).to_have_text("計算・図の更新完了", timeout=WARM_PYODIDE_TIMEOUT_MS)
         pick("role").select_option("performer")
-        expect(studio).to_have_attribute("data-selected","performer",timeout=180000)
+        expect(studio).to_have_attribute("data-selected","performer",timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(pick("sound")).to_contain_text("59.0 dB")
         pick("role").select_option("audience")
         expect(studio).to_have_attribute("data-selected","audience",timeout=30000)
@@ -5512,13 +5514,13 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         started = time.monotonic()
         with page.expect_event("worker", timeout=30000) as second:
             role.select_option("performer")
-        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        expect(status).to_have_text("計算・図の更新完了", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(studio).to_have_attribute("data-selected","performer")
         cold = time.monotonic() - started
         position = expected.inner_text()
         started = time.monotonic()
         studio.locator("#stick-studio-forward").click()
-        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        expect(status).to_have_text("計算・図の更新完了", timeout=WARM_PYODIDE_TIMEOUT_MS)
         warm = time.monotonic() - started
         assert expected.inner_text() != position
         position = expected.inner_text()
@@ -5529,7 +5531,7 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         started = time.monotonic()
         with page.expect_event("worker", timeout=30000) as third:
             role.select_option("audience")
-        expect(status).to_have_text("計算・図の更新完了", timeout=180000)
+        expect(status).to_have_text("計算・図の更新完了", timeout=PYODIDE_BOOT_TIMEOUT_MS)
         expect(studio).to_have_attribute("data-selected","audience")
         assert third.value != second.value
         print(f"stick room first/cached-action/reopen seconds: {cold:.3f}/{warm:.3f}/{time.monotonic()-started:.3f}")
