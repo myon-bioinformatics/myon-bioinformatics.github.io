@@ -4067,10 +4067,17 @@ def page(site, browser):
         write_default_mode(site, "modern")
 
 
+def front_ready(page):
+    """⏳ The front page's script ran: the display mode is applied, the profile is mounted in its notation and ⚙️ is bound.
+    A condition on the page itself instead of networkidle, which waits out 500 ms of quiet on every visit (#1053)."""
+    page.wait_for_function("document.body.dataset.viewMode && document.getElementById('profile-render-root').dataset.renderer"
+                           " && document.querySelector('.ui-chrome[data-js]')")
+
+
 def open_front(page, site, config_mode="modern"):
     write_default_mode(site, config_mode)
     page.goto("/")
-    page.wait_for_load_state("networkidle")
+    front_ready(page)
     return page.locator("body").get_attribute("data-view-mode")
 
 
@@ -5554,7 +5561,7 @@ def test_the_colours_picked_here_are_the_tools_screens_and_back(page, site):
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "green")
     choose(page, COLOURS, "")
     page.goto("/")
-    page.wait_for_load_state("networkidle")
+    front_ready(page)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
     assert page.evaluate("Object.keys(localStorage).filter(k => /theme|color/.test(k))") == []
 
@@ -5586,7 +5593,7 @@ def test_the_chosen_mode_is_stored_and_restored(page, site):
     assert page.evaluate("localStorage.getItem('site:view-mode-base')") == "modern"
     choose(page, MODE, "github-like")
     page.reload()
-    page.wait_for_load_state("networkidle")
+    front_ready(page)
     expect(page.locator("body")).to_have_attribute("data-view-mode", "github-like")
 
 
@@ -5595,7 +5602,7 @@ def test_a_changed_config_overrides_a_stale_choice(page, site):
     choose(page, MODE, "xml-like")
     write_default_mode(site, "json")
     page.reload()
-    page.wait_for_load_state("networkidle")
+    front_ready(page)
     expect(page.locator("body")).to_have_attribute("data-view-mode", "json")
 
 
@@ -5782,7 +5789,10 @@ def test_brand_icon_and_favicons_stay_intact_across_modes(page, width):
 def test_each_hosted_page_loads_and_draws(page, path):
     response = page.goto(path)
     assert response.status == 200
-    page.wait_for_load_state("networkidle")
+    page.wait_for_selector(".ui-chrome[data-js]", state="attached")   # ⏳ the chrome's script ran, and a 🧰 panel is the one shown
+    if "#" in path:
+        page.wait_for_function("view => window.uiViews?.current === view && !document.documentElement.dataset.uiViewLoading",
+                               arg=path.partition("#")[2])
     assert len(page.screenshot(type="png")) > 1000
 
 
