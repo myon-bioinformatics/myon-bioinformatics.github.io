@@ -113,18 +113,25 @@ class Guide:
         for atom in self.atoms:
             if condition(atom)[0] not in known:
                 raise ValueError(f"🧭 facts に無い事実: {atom}")
+        soft = dict.fromkeys(atom for row in data["programs"] for need in row["needs"] if self._soft(need) for atom in self._atoms(need))
         bits = {atom: 1 << at for at, atom in enumerate(self.atoms)}
+        self.soft = {atom: 1 << at for at, atom in enumerate(soft, len(self.atoms))}     # ❗ said only when it fits: a miss leaves the need open
         self.of = {}                                        # fact → its conditions
         for atom in self.atoms:
             self.of.setdefault(condition(atom)[0], []).append(atom)
         self.choice = ObservableChoice([Prototype(row["id"], must=sum(bits[need] for need in row["needs"] if isinstance(need, str)),
-                                                  clauses=tuple(sum(bits[atom] for atom in need["any"]) for need in row["needs"] if not isinstance(need, str)))
-                                        for row in data["programs"]], max(1, len(self.atoms)))
+                                                  clauses=tuple(sum((self.soft if self._soft(need) else bits)[atom] for atom in need["any"]) for need in row["needs"] if not isinstance(need, str)))
+                                        for row in data["programs"]], max(1, len(self.atoms) + len(soft)))
         self.bits = bits
 
     @staticmethod
     def _atoms(need):
         return [need] if isinstance(need, str) else need["any"]
+
+    @staticmethod
+    def _soft(need) -> bool:
+        """A need with ``else``: nobody is taken away for missing it, because there are exceptions the questions do not cover."""
+        return not isinstance(need, str) and "else" in need
 
     @staticmethod
     def _cuts(row):
@@ -154,6 +161,8 @@ class Guide:
             if verdict is not None:
                 observed |= self.bits[atom]
                 active |= self.bits[atom] if verdict else 0
+                if verdict and atom in self.soft:
+                    active, observed = active | self.soft[atom], observed | self.soft[atom]
         return active, observed
 
     def truth(self, facts: dict) -> dict[str, str]:
@@ -168,6 +177,15 @@ class Guide:
             if True not in verdicts:
                 found += [condition(atom)[0] for atom, verdict in zip(self._atoms(need), verdicts) if verdict is None]
         return list(dict.fromkeys(found))
+
+    def exceptions(self, program: dict, facts: dict) -> list[str]:
+        """❗ What may still let a person in though the usual line says no."""
+        return list(dict.fromkeys(need["else"] for need in program["needs"] if self._soft(need) and all(holds(atom, facts) is False for atom in self._atoms(need))))
+
+    def amounts(self, program: dict, facts: dict) -> list[dict]:
+        """The estimates that are this person's: ``when`` must all hold, and none of ``unless``."""
+        said = lambda text: [holds(atom, facts) for atom in text.split(" & ")] if text else []
+        return [row for row in program["amounts"] if all(one is True for one in said(row.get("when"))) and True not in said(row.get("unless"))]
 
     def started(self, program: dict, facts: dict) -> bool:
         """Whether what happened (the first need) already fits; a procedure nobody hinted at waits behind the list of events."""
@@ -198,7 +216,7 @@ class Guide:
         wanted = {}
         for name, said in truth.items():
             if said == "true":
-                for row in [] if self.programs[name].get("held") else self.programs[name]["amounts"][:1]:
+                for row in [] if self.programs[name].get("held") else self.amounts(self.programs[name], facts)[:1]:
                     for fact in estimate(row["expr"], facts, self.cuts)[1]:
                         if fact not in skipped:
                             wanted[fact] = wanted.get(fact, 0) + 1
@@ -298,19 +316,19 @@ def results(guide: Guide, state: dict) -> dict:
     for name, said in truth.items():
         program = guide.programs[name]
         if said == "false":
-            why = next(need for need in program["needs"] if not any(holds(atom, facts) is not False for atom in guide._atoms(need)))
+            why = next(need for need in program["needs"] if not guide._soft(need) and all(holds(atom, facts) is False for atom in guide._atoms(need)))
             away.append({"id": name, "fact": condition(guide._atoms(why)[0])[0]})
             continue
-        amounts = [] if program.get("held") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in program["amounts"]]
-        zero = bool(amounts) and amounts[0]["range"] is not None and amounts[0]["range"][1] <= 0
-        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts)}
+        amounts = [] if program.get("held") else [{**row, **dict(zip(("range", "lacks"), estimate(row["expr"], facts, guide.cuts)))} for row in guide.amounts(program, facts)]
+        zero = bool(amounts) and all(one["range"] is not None and one["range"][1] <= 0 for one in amounts)
+        row = {"id": name, "amounts": amounts, "zero": zero, "open": guide.open_facts(program, facts), "exceptions": guide.exceptions(program, facts)}
         started = guide.started(program, facts)
         if said == "true":
             likely.append(row)
         elif started:
             confirm.append(row)
     likely.sort(key=lambda row: (bool(guide.programs[row["id"]].get("held")), row["zero"], guide.programs[row["id"]]["kind"] != "duty", -(row["amounts"][0]["range"] or (0,))[0] if row["amounts"] else 0))
-    confirm.sort(key=lambda row: (len(row["open"]), row["zero"]))
+    confirm.sort(key=lambda row: (len(row["exceptions"]), len(row["open"]), row["zero"]))
     asked = state["asked"]
     question = {"fact": asked, "for": "picked", "count": 0} if asked in guide.facts else guide.next_question(facts, state["skipped"], truth)
     if not any(facts.get(name) for name in guide.events):
@@ -338,7 +356,8 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
                           + (f'{e(words["as_of"])}: {e(one["as_of"])}・' if one["as_of"] else "") + f'{e(words["checked"])}: {e(one.get("seen") or one["checked"])}'
                           + (f'・{e(words["changed"])}' if one.get("changed") else "") + "</small></li>" for one in program["sources"])
         return (f'<article class="ui-card guide-card" data-program="{e(row["id"])}" data-truth="{"true" if sure else "unknown"}"><p class="guide-mark">{e(mark)}</p>'
-                f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>{money}'
+                f'<h3>{e(program["emoji"])} {e(program["name"])}</h3><p>{KINDS[program["kind"]]} {e(program["plain"])}</p>'
+                + "".join(f'<p class="guide-exception">❗ {e(one)}</p>' for one in row["exceptions"]) + f'{money}'
                 f'<p><small>⏰ {e(program["deadline"])}</small></p>'
                 + (f'<p class="guide-ask"><small>{e(words["ask_open"] if row["open"] else words["ask_amount"])}</small> '
                    + "".join(act(guide.facts[fact]["ask"], kind="ask", fact=fact) for fact in ask) + "</p>" if ask else "")
@@ -393,7 +412,7 @@ def summary(guide: Guide, state: dict, words: dict) -> str:
     for mark, rows in ((words["likely"], got["likely"]), (words["confirm"], got["confirm"])):
         for row in rows:
             program = guide.programs[row["id"]]
-            lines += [f'{mark} {program["name"]}', *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None),
+            lines += [f'{mark} {program["name"]}', *(f'  ❗ {one}' for one in row["exceptions"]), *(f'  {one["label"]}: {amount_text(one["range"], one["unit"])}' for one in row["amounts"] if one["range"] is not None),
                       f'  ⏰ {program["deadline"]}', f'  🏛️ {program["where"]}', f'  📎 {"、".join(program["docs"])}', f'  📄 {program["form"]["url"]}']
     return "\n".join([*lines, words["premise"]])
 

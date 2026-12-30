@@ -8155,6 +8155,8 @@ def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide
             assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
         for row in program["amounts"]:
             used |= tool.names_in(row["expr"])
+            beside = [atom for side in ("when", "unless") for atom in (row.get(side) or "").split(" & ") if atom]
+            assert {tool.condition(atom)[0] for atom in beside} <= set(ready.facts), (name, beside)
     assert used - set(ready.events) == set(ready.facts)                                       # no question that changes nothing (マイナンバー, 氏名 …)
 
 
@@ -8171,6 +8173,24 @@ def test_a_range_decides_only_when_all_of_it_lies_on_one_side(guide):
         tool.value_of("__import__('os')", {})
 
 
+def test_an_exception_keeps_a_procedure_open_and_an_estimate_is_the_person_s_own(guide):
+    """❗ A need with ``else`` never sends anyone away; ``when`` / ``unless`` leave only the estimate that is theirs."""
+    tool, ready = guide
+    late = {"ev_death": "yes", "dead_relation": "parent", "debt_refuse": "yes", "death_months": 5}
+    got = tool.results(ready, {**tool.start(), "facts": late})
+    row = next(row for row in got["confirm"] if row["id"] == "sozoku-hoki")
+    assert row["open"] == [] and "知ってから3か月以内" in row["exceptions"][0]
+    assert ready.truth({**late, "debt_refuse": "no"})["sozoku-hoki"] == "false" and ready.truth({**late, "death_months": 1})["sozoku-hoki"] == "true"
+    paid = {"ev_medical": "yes", "insurance": "kenpo", "age": 45, "salary": 3000000, "medical_month": 90000}
+    shown = lambda **more: [amount["expr"] for amount in ready.amounts(ready.programs["kogaku-ryoyohi"], paid | more)]
+    every = [amount["expr"] for amount in ready.programs["kogaku-ryoyohi"]["amounts"]]
+    assert shown() == every[:2] and shown(nontax="yes") == every[1:2] and shown(nontax="no", kogaku_many="yes") == [every[0], every[2]]
+    for eligible, name in (({"ev_sick": "yes", "work_injury": "yes", "work": "none"}, "rosai"),                      # hurt at work, then left the job
+                           ({"ev_child": "yes", "single_parent": "no", "yoikusha": "yes", "kids": 1, "salary": 2000000}, "jido-fuyo"),
+                           ({"ev_death": "yes", "dead_living": "yes", "dead_relation": "child", "dead_kousei": "no", "kids18": 1}, "izoku-nenkin")):
+        assert ready.truth(eligible)[name] == "true", name
+
+
 def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
     tool, ready = guide
     state = tool.step(ready, tool.start(), {"kind": "consult", "text": "去年入院して、病院代が３０万円かかった", "events": []})
@@ -8184,9 +8204,9 @@ def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unkno
         state = tool.step(ready, state, {"kind": "skip", "fact": question["fact"]})
     last = tool.results(ready, state)
     assert asked and {row["id"] for row in last["confirm"]} == {row["id"] for row in first["confirm"]} and not last["likely"]
-    state = tool.step(ready, state, {"kind": "answer", "fact": "taxed", "value": "no"})
+    state = tool.step(ready, state, {"kind": "answer", "fact": "medical_paid", "value": 0})
     assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["away"]}          # 🚫 said with the answer that took it away
-    state = tool.step(ready, state, {"kind": "drop", "fact": "taxed"})
+    state = tool.step(ready, state, {"kind": "drop", "fact": "medical_paid"})
     assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["confirm"]}
     for wrong in ({"kind": "answer", "fact": "taxed", "value": "maybe"}, {"kind": "answer", "fact": "name", "value": "yes"}):
         with pytest.raises(ValueError):
