@@ -621,6 +621,9 @@ def test_pages_deploys_only_the_checked_sha_with_least_privilege(tmp_path, monke
     assert "pages: write" in deploy and "id-token: write" in deploy
     assert "ref: ${{ github.sha }}" in build and "'main'" not in build
     assert "github.event.workflow_run.head_sha != github.sha" in build   # 🗂 an unchanged catalog commits nothing: no rebuild
+    group = top.split("concurrency:\n  group: ", 1)[1].split("\n", 1)[0]  # ...and such a run never replaces a pending deploy
+    assert "github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha" in group
+    assert "format('pages-noop-{0}', github.run_id)" in group and group.endswith("|| 'pages' }}")
     assert "workflow_run" not in clipboard.split("steps:", 1)[0]
     assert "needs.clipboard.result == 'success' }}" in deploy and "workflow_run" not in deploy
     assert "persist-credentials: false" in build.split("- name: Setup Pages", 1)[0]
