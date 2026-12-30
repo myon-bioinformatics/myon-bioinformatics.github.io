@@ -61,7 +61,7 @@ SEARCH_CSS = """
 #search-evidence-list:empty{display:none}
 #search-shot{position:relative;min-height:8rem;border:1px dashed currentColor;display:grid;place-items:center}
 #search-shot img:not([hidden]){max-width:100%;height:auto;display:block}
-#search-shot img[hidden]{display:none}
+#search-shot img[hidden],#search-capture[hidden]{display:none}
 #search-crop{position:absolute;border:2px solid #0969da;background:rgba(9,105,218,.12);pointer-events:none}
 #search-list{display:grid;gap:var(--ui-search-cards,16px);margin:0;padding:0;list-style:none}
 #search-list>li{display:grid;gap:8px;padding:8px;border:1px solid currentColor;border-radius:8px}
@@ -424,6 +424,7 @@ if (root) {
     if (event.dataTransfer.files.length) addAll(event.dataTransfer.files);
     else addText("text", cfg.words.text, event.dataTransfer.getData("text/plain"));
   });
+  $("search-capture").hidden = !navigator.mediaDevices?.getDisplayMedia;   // 📱 many phones cannot capture the screen
   $("search-capture").addEventListener("click", async () => {
     const token = version, button = $("search-capture");
     let stream;
