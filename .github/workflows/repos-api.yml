@@ -59,7 +59,7 @@ jobs:
       - name: Look the procedures' sources up again
         continue-on-error: true
         timeout-minutes: 12
-        run: uv run --locked --only-group sources python -c "import sys; sys.path.insert(0, '.'); from pathlib import Path; from scripts.procedure_guide import refresh_sources; refresh_sources(Path('api/procedures.json'))"
+        run: uv run --locked --only-group sources python -m scripts.ci_checks refresh-procedure-sources
 
       - name: Commit the refreshed API when it changed
         id: refresh

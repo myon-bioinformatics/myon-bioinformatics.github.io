@@ -114,6 +114,16 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_refresh_procedure_sources(_args: argparse.Namespace) -> int:
+    """🔁 Look the sentences behind 🧭 行政手続きナビ up in the official pages again (api/procedures.json)."""
+    from collections import Counter
+    from scripts.procedure_guide import refresh_sources
+    got = refresh_sources(ROOT / "api/procedures.json")
+    _append_file("GITHUB_STEP_SUMMARY", "🧭 " + ", ".join(f"{state} {count}" for state, count in sorted(Counter(row["state"] for row in got.values()).items()))
+                 + "\n" + "".join(f"\n- {row['state']}: {url}" for url, row in got.items() if row["state"] != "same") + "\n")
+    return 0
+
+
 _CATALOG_CODEC_URL = "https://github.com/myon-bioinformatics/TalkCompress"
 _CATALOG_CODEC_FILES = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
 
@@ -431,6 +441,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("commit-repos-api").set_defaults(func=_cmd_commit_repos_api)
+    sub.add_parser("refresh-procedure-sources").set_defaults(func=_cmd_refresh_procedure_sources)
     sub.add_parser("prepare-catalog-codec").set_defaults(func=_cmd_prepare_catalog_codec)
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
