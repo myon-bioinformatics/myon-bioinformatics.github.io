@@ -35,7 +35,7 @@
  },
  "https://jsite.mhlw.go.jp/hiroshima-roudoukyoku/content/contents/002238494.pdf": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "自営を開始、または自営準備に専念する方",
@@ -47,7 +47,7 @@
  },
  "https://jsite.mhlw.go.jp/hokkaido-hellowork/list/sapporo/kyusyokusya/hokenzyukyu/ippan/3-2.html": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "受給期間の最後の日から起算して1か月を経過する日までに手続きをしてください。",
@@ -103,7 +103,7 @@
  },
  "https://kouhoushi.city.kobe.lg.jp/202307-kosodatenavi/": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "月2回まで1日最大400円"
@@ -145,33 +145,30 @@
   "missing": []
  },
  "https://www.bousai.go.jp/oyakudachi/pdf/202606_kyuujo_d_A2.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
+  "state": "unmatched",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "修理や片付けをしてしまってからでは",
    "市町村職員による住宅の被害認定調査が行われ"
-  ],
-  "error": "DependencyError"
+  ]
  },
  "https://www.bousai.go.jp/oyakudachi/pdf/kyuujo_d2.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
+  "state": "unmatched",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "交付窓口は、各市町村です。",
    "手続には、申請書、身分証明書等が必要です。"
-  ],
-  "error": "DependencyError"
+  ]
  },
  "https://www.bousai.go.jp/pdf/241108_syomeisyo.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
-  "found": [],
-  "missing": [
+  "state": "same",
+  "on": "2026-12-31",
+  "found": [
    "写真の添付は必須ではありません。"
   ],
-  "error": "DependencyError"
+  "missing": []
  },
  "https://www.bousai.go.jp/taisaku/choui/pdf/siryo1-1.pdf": {
   "state": "same",
@@ -182,10 +179,9 @@
   "missing": []
  },
  "https://www.bousai.go.jp/taisaku/hisaisyagyousei/pdf/kakusyuseido_tsuujou.pdf?ver=1753458140511": {
-  "state": "unread",
-  "on": "2026-12-30",
-  "found": [],
-  "missing": [
+  "state": "same",
+  "on": "2026-12-31",
+  "found": [
    "10年以内（据置期間を含む）",
    "その他の者が死亡した場合：市町村条例で定める額（２５０万円以下）を支給",
    "以下のいずれかの被害を受けた世帯の世帯主が対象です。",
@@ -194,7 +190,7 @@
    "自然災害で１市町村において住居が５世帯以上滅失した災害等です。",
    "３年以内（特別の場合５年）"
   ],
-  "error": "DependencyError"
+  "missing": []
  },
  "https://www.bousai.go.jp/taisaku/hisaisyagyousei/pdf/siryo2.pdf": {
   "state": "same",
@@ -889,7 +885,7 @@
  },
  "https://www.gov-online.go.jp/article/201001/entry-7801.html": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "65歳以上の高齢者が属する「高齢者世帯」",
@@ -901,7 +897,7 @@
  },
  "https://www.gov-online.go.jp/tokusyu/jidoteate/": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "今後は所得にかかわらず全額支給されます",
@@ -1023,7 +1019,7 @@
  },
  "https://www.ideco-koushiki.jp/faq/": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "加入者本人の掛金しか所得控除の対象となりません。",
@@ -1062,7 +1058,7 @@
  },
  "https://www.kaigokensaku.mhlw.go.jp/commentary/fee.html": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "140,100円(世帯)",
@@ -1074,7 +1070,7 @@
  },
  "https://www.kaigokensaku.mhlw.go.jp/commentary/flow.html": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "お住まいの市区町村の窓口で要介護認定",
@@ -1276,7 +1272,7 @@
  },
  "https://www.kyoukaikenpo.or.jp/g1/r7-12/7121001/": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "標準報酬月額の上限は、32万円となります"
@@ -1322,36 +1318,33 @@
   "missing": []
  },
  "https://www.mext.go.jp/content/20260708-mxt_shuugaku-000050859_32.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
-  "found": [],
-  "missing": [
+  "state": "same",
+  "on": "2026-12-31",
+  "found": [
    "令和７年度当初における準要保護の認定基準",
    "生活保護の基準額に一定の係数を掛けたもの"
   ],
-  "error": "DependencyError"
+  "missing": []
  },
  "https://www.mext.go.jp/content/20260714-mxt_shuukyo03-1294807.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
-  "found": [],
-  "missing": [
+  "state": "same",
+  "on": "2026-12-31",
+  "found": [
    "国籍・在留資格等の要件",
    "所得制限が撤廃され"
   ],
-  "error": "DependencyError"
+  "missing": []
  },
  "https://www.mext.go.jp/content/20260904-mxt_gakushi01-100001505_6.pdf": {
-  "state": "unread",
-  "on": "2026-12-30",
-  "found": [],
-  "missing": [
+  "state": "same",
+  "on": "2026-12-31",
+  "found": [
    "多子世帯の授業料等減免の場合は３億円未満",
    "扶養する子供が３人以上",
    "最大70万円×４年＋26万円",
    "２年を経過していない者"
   ],
-  "error": "DependencyError"
+  "missing": []
  },
  "https://www.mext.go.jp/kyufu/index.html": {
   "state": "unmatched",
@@ -1509,7 +1502,7 @@
  },
  "https://www.mhlw.go.jp/content/001768162.pdf": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "原則14日以内（調査に日時を要する特別な理由がある場合は最長30日）"
@@ -1692,7 +1685,7 @@
  },
  "https://www.mhlw.go.jp/hourei/doc/tsuchi/T260121S0030.pdf": {
   "state": "unread",
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "found": [],
   "missing": [
    "改正政令は、令和８年４月１日から施行すること。",
