@@ -12,12 +12,13 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = "tools/python/unit.json"   # 🐍 fetched when the room starts (the first ▶)
+SOURCES = "tools/unit-studio/python.json"   # 🐍 fetched when the room starts (the first ▶)
 
 # 🐍 MAKIMONO's room (PySaiyanWeBoo's async-task.js) calls unitcalc.answer(text, steps, unit); the page keeps no arithmetic.
 #    🔒 The value stays inside unitcalc; the 🔁 prefix pull-downs only ask for the same value in another unit.
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 import {copyText} from "./vendor/pswb/js/ui.js";
+import {downloadText} from "./vendor/pswb/js/records.js";
 const cfg = JSON.parse(document.querySelector("#unit-studio-config").textContent);
 const home = document.getElementById("unit-studio-expr").closest("main") ?? document;
 const $ = id => home.querySelector("#unit-studio-" + id);
@@ -78,10 +79,10 @@ const draw = (got, focus) => {
 };
 // 🪜 途中式 is a switch under the header's 🔘 button (a row of this page): PySaiyanWeBoo's chrome keeps it and says it on <html>
 const steps = () => (document.documentElement.dataset.uiOn || "").split(" ").includes("steps");
-const ask = async (said, name, payload) => {   // 🐍 one unitcalc function in the one room, which starts on the first ask
+const ask = async (said, name, payload, module = "unitcalc") => {   // 🐍 one unitcalc function in the one room, which starts on the first ask
   room ??= pythonRoom({runtime: cfg.pyodide, sources: cfg.sources, module: "makimono_pyodide"});
   if (!room.ready) { said.textContent = cfg.words.booting; await room.boot(); }
-  return JSON.parse(await room.call("invoke_json", ["unitcalc", name, JSON.stringify(payload)]));
+  return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify(payload)]));
 };
 const answer = async ({unit = null, focus, live = false} = {}) => {
   clearTimeout(timer);
@@ -259,7 +260,8 @@ def python_sources(root: Path = ROOT) -> dict[str, str]:
     """🐍 What the room loads: MAKIMONO's runtime from the pinned PSWB package and Aoi's one file."""
     from importlib.resources import files
     return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
-            "unitcalc.py": (root / "vendor/unitcalc.py").read_text(encoding="utf-8")}
+            "unitcalc.py": (root / "vendor/unitcalc.py").read_text(encoding="utf-8"),
+            "application_assistance.py": (root / "vendor/aoi_application_assistance.py").read_text(encoding="utf-8")}
 
 
 
@@ -317,6 +319,8 @@ def formula_html(cases, words):
 
 def unit_panel(ui) -> dict[str, str]:
     """🧰 The 📐 card's maker (project_pages.py card_parts): its #panel of the one screen and tools/python/unit.json."""
+    from scripts import application_assistance_ui as assistance
+    application, _, application_link = assistance.definition()
     from pswlib import shared as _psw_shared
     from pswlib import sources as psw_sources
     from pswlib import chrome as psw_chrome, page as psw_page
@@ -371,7 +375,7 @@ def unit_panel(ui) -> dict[str, str]:
     head = f'<tr><th scope="col">{said["unit"]}</th><th scope="col">{said["dimension"]}</th>' + "".join(
         f'<th scope="col">{html.escape(name, quote=False)}</th>' for name in words["units_in"].split(" / ")) + "</tr>"
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
-            + picker + design["chooser"] + f'<div class="ui-studio-row" id="unit-studio-input-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
+            + assistance.panel(application, application_link) + picker + design["chooser"] + f'<div class="ui-studio-row" id="unit-studio-input-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
             f'<div class="unit-studio-chips" id="unit-studio-tries" role="group" aria-label="{said["tries"]}" translate="no"></div>'
             f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
@@ -399,16 +403,17 @@ def unit_panel(ui) -> dict[str, str]:
             f'<details id="unit-studio-units" data-ui-design-region="units" data-ui-design-live><summary>{said["units"]}（{len(record["units"])}）</summary>'
             f'<p class="ui-muted">{said["units_note"]}</p>'
             f'<div class="unit-studio-scroll"><table class="unit-studio-table"><thead>{head}</thead><tbody>{rows}</tbody></table></div></details></div>'
-            f'<noscript><p>{said["noscript"]}</p></noscript></main>')
+            + f'<noscript><p>{said["noscript"]}</p></noscript></main>')
     rooms = rich.room_bundles(python_sources(), SOURCES)   # 📦 the room module is the bundle other rooms load too
     config = json.dumps({"pyodide": rich._module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": ["./" + path.removeprefix("tools/") for path in rooms],   # 🧰 from tools/
+                         "application": application,
                          "formulas": {key: source for key, (source, _) in formulas.items()},
                          "words": {name: words[name] for name in ("booting", "failed", "prefix", "copied", "not_copied", "formula_pending", "formula_invalid", "formula_updated")}}, ensure_ascii=False).replace("</", "<\\/")
     page = psw_page.render_document(
         title=title, css=psw_sources.bundled_css() + rich.notation_css(body, md) + CSS + rich.LIBRARY_PICKER_CSS + design["css"],
         trusted_html=body + f'<script type="application/json" id="unit-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": [*design["settings"], rich.emoji_sign_row("switch.steps", "steps", False)]})   # 🔘 🪜 under the header's 🔘 button; the sign is TaxOntOy's
-        + _psw_shared.module_script(SCRIPT))
+        + _psw_shared.module_script(SCRIPT + assistance.SCRIPT))
     page = psw_page.add_part(page, {"js": rich.document_design_js(design, "unit-studio-panel")})   # ⚙️ the shared preference binder
     return {"tools/#unit-studio": page, **{path: json.dumps(files, ensure_ascii=False) for path, files in rooms.items()}}

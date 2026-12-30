@@ -2648,6 +2648,9 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             from scripts.unit_studio import formula_cases
             for ident, (_, checked) in formula_cases(data, rich._equation_unitcalc()).items():
                 keep(graphs.table_graph(checked, scope=f'{tool}/{ident}'), f'Tool:{tool}')
+            from scripts.application_assistance_ui import definition
+            procedure, _, _ = definition()
+            keep(graphs.table_graph(procedure, scope=f'{tool}/{procedure["procedure"]}'), f'Tool:{tool}')
     read({'documents': list(documents.values())}, shapes['documents'])
     for key, (_, text) in notes.items():
         values = rich.toon_values(text, 'calculation')
