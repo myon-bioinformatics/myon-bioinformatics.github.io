@@ -742,11 +742,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "925dcf6d2feee8b30527ede1e5bbf2b873ea5ec8",
+      "commit": "79b9d53908974a78ea0b3cc8f9f383f59a3debb9",
       "source": "research/math_replay.md",
       "destination": "vendor/math-replay.md",
-      "blob_sha": "5df67dab8d00f26b3fa8a9b9a598d817a6dc9b6d",
-      "sha256": "a4be849bfe8127a544f9041f502a9055a86d487ebd099484a423632071d5c1be"
+      "blob_sha": "8d91cc5ddfe9924d776ba78b7b396682d91c15e8",
+      "sha256": "39b136d1b66883226f96f7ae44e04c00d646d27c6897a8de01f681130de4ecf9"
     },
     {
       "repository": "myon-bioinformatics/Aoi",

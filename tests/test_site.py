@@ -1863,10 +1863,16 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
                       + len(original["limit"]["rows"]) + len(original["ising"]["finite_partition"]["rows"])
                       + len(original["ising"]["finite_partition"]["bond_product_example"]["rows"])
                       + len(original["ising"]["metropolis"]["rows"]))
-    assert math.count('class="markdown-card"') == expected_cards == 75
+    assert math.count('class="markdown-card"') == expected_cards == 77
     assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
-    assert math.count("<svg") == 7 and phys.count("<svg") == 4
+    assert math.count("<svg") == 8 and phys.count("<svg") == 4
     assert "許容値を超過" in math and "元の行列" in math and "極限の証明ではありません" in math
+    limit = original["limit"]
+    assert limit["natural_log_reference"] == 1 and len(limit["rows"]) == 10
+    assert "自然対数の収束" in math and "e への収束" in math and "ln n" in math
+    assert "n/(n+1) ≤ n ln(1+1/n) ≤ 1" in math
+    assert "1,048,576" in math and f'{limit["rows"][-1]["scaled_natural_log"]:.12g}' in math
+    assert "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}" in math
     assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
     assert "300" in phys and "K" in phys
     assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)

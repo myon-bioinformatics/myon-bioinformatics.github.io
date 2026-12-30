@@ -23218,7 +23218,14 @@ words:
   math_exceeds: 許容値を超過
   math_error: "最大絶対誤差 {error} / 許容値 {budget} · {verdict}"
   math_limit: 極限への数値的な収束
-  math_limit_note: n を大きくすると (1+1/n)ⁿ が e に近づく様子です。極限の証明ではありません。
+  math_limit_note: n を大きくすると n ln(1+1/n) が 1 に近づき、exp で戻した (1+1/n)ⁿ は e に近づきます。横軸も ln n（自然対数）にして、大きな n の変化を見やすくしました。図は log1p による安定した数値例で、極限の証明ではありません。
+  math_limit_log: 自然対数の収束
+  math_limit_log_value: n ln(1+1/n)
+  math_limit_log_reference: "まず自然対数を見ます。点線が基準 {reference} です。数学的には n/(n+1) ≤ n ln(1+1/n) ≤ 1 なので、はさみうちで 1 に収束します。"
+  math_limit_exp: e への収束
+  math_limit_exp_value: (1+1/n)ⁿ
+  math_limit_exp_reference: "exp の連続性により e に収束します。点線は e ≈ {reference:.10g}。誤差は下のカードで比較できます。"
+  math_limit_log_error: 1 との絶対誤差
   math_limit_error: e との絶対誤差
   math_partition: 分配関数の総和（有限鎖）
   math_partition_note: "条件：{n} スピン・周期境界・ゼロ外場、T={t} K、J={j:.6g} J。全状態の分配関数 Z={z:.12g}。重みに単位はありません。"
