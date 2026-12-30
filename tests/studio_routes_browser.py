@@ -2562,7 +2562,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 math = root.locator("#pyramid-math-replay")
                 assert not math.evaluate("el=>el.open")
                 math.locator("> summary").click()
-                expect(math.locator(".markdown-card")).to_have_count(75)
+                expect(math.locator(".markdown-card")).to_have_count(77)
                 expect(math.locator(".markdown-card").last).to_contain_text("32.")
                 expect(math.locator('a[href="#simulation-ising-replay"]')).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -5324,6 +5324,45 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
 
 
 @pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_algorithm_workshop_draws_natural_log_limit(staged_chromium, request, width, scheme):
+    """The actual two limit SVGs, guides and labels fit the mobile/desktop view."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math_replay = page.locator("#pyramid-math-replay")
+        math_replay.locator("> summary").click()
+        summary = math_replay.locator(":scope > .fold-tabs > details > summary").filter(has_text="極限への数値的な収束")
+        summary.click()
+        topic = summary.locator("..")
+        expect(topic).to_have_attribute("open", "")
+        plots = topic.locator(".dragowing-figure svg")
+        expect(plots).to_have_count(2)
+        for index, y_title in enumerate(("n ln(1+1/n)", "(1+1/n)ⁿ")):
+            svg = plots.nth(index)
+            expect(svg).to_be_visible()
+            expect(svg.locator("text").filter(has_text="ln n")).to_have_count(1)
+            expect(svg.locator("text").filter(has_text=y_title)).to_have_count(1)
+            assert svg.locator("[stroke-dasharray]").count() > 0
+            geometry = svg.evaluate("""el=>{
+                const box=el.getBoundingClientRect(), plot=el.closest('.dw-plot').getBoundingClientRect();
+                const labels=[...el.querySelectorAll('text')].map(t=>t.getBoundingClientRect()).filter(r=>r.width&&r.height);
+                return {svg:[box.left,box.right,box.width], plot:[plot.left,plot.right],
+                        labels:labels.every(r=>r.left>=box.left-1&&r.right<=box.right+1), viewport:innerWidth};
+            }""")
+            left, right, drawn_width = geometry["svg"]
+            assert drawn_width > 0 and left >= -1 and right <= geometry["viewport"] + 1, geometry
+            assert geometry["plot"][0] >= -1 and geometry["plot"][1] <= geometry["viewport"] + 1, geometry
+            assert geometry["labels"], geometry
+        expect(topic.locator(".markdown-card")).to_have_count(10)
+        expect(topic.locator(".markdown-card").last).to_contain_text("1,048,576")
+        expect(topic.locator(".markdown-card").last).to_contain_text("1 との絶対誤差")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
     """Both views reach the same pinned calculation without inventing a page."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
@@ -5333,7 +5372,7 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         math = page.locator("#pyramid-math-replay")
         expect(math).to_be_visible()
         math.locator("> summary").click()
-        expect(math.locator(".markdown-card")).to_have_count(75)
+        expect(math.locator(".markdown-card")).to_have_count(77)
         expect(math.locator(".markdown-card").last).to_contain_text("32.")
         source = math.get_attribute("data-math-source-sha")
         assert source and re.fullmatch(r"[0-9a-f]{64}", source)
