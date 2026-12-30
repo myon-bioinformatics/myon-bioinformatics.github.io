@@ -3841,30 +3841,63 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-motion-manuscript-to-gif"], run_details=["timestamp"])
     target["tools-motion-manuscript-to-gif"].write_bytes(gif)
 
-def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_with_a_gif(page):
-    """✏️ Above every 🧰 page is a ✏️ that opens that page's own part of docs/site.md in 📝 Better than Word, where it is
-    previewed and 💾 saved like any manuscript. Frames go to test-results/tools/tools-pencil-opens-its-manuscript-<UTC>.gif."""
-    import pysaiyanweboo as ui
+def test_each_tool_page_s_pencil_opens_its_own_manuscript_with_a_gif(page):
+    """The original pencil now opens the local explanation editor, without importing the generic editor or touching app data."""
     from tools import rich_markdown as rich
-    page.set_viewport_size({"width": 560, "height": 720})
-    errors = []
+    errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda request: requests.append(request.url))
     cam = gif_recorder.GifCamera(page)
-    for tool in ("listen-compose", "motion"):
+    for tool, input_id, width, theme in (("listen-compose", "#song-octave", 320, "terminal"),
+                                        ("motion", "#motion-script", 1280, "github-like")):
+        page.goto("about:blank")
+        page.set_viewport_size({"width": width, "height": 800})
+        requests.clear()
         page.goto(f"/tools/#{tool}")
-        pencil = page.locator(f'#{tool} .manuscript-edit a').first
+        pencil = page.locator(f'#{tool} .manuscript-edit a[data-local-manuscript]')
         expect(pencil).to_be_visible()
-        cam.hold(600)
+        choose(page, COLOURS, theme)
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        assert not any("/rich-markdown/local-manuscript.mjs" in url or f"/rich-markdown/{tool}.json" in url for url in requests)
+        initial = page.locator(input_id).input_value()
+        cam.hold(300)
         pencil.click()
-        page.wait_for_function("uiViews.current === 'better-than-word'")
-        expect(page.locator("#rich-markdown-source")).to_have_value(rich.read(f"docs/site.md#{tool}"), timeout=60000)
-        expect(page.locator("#rich-markdown-document")).to_contain_text(rich.read(f"docs/site.md#{tool}").partition("\n")[0][2:].strip(), timeout=60000)
-        cam.hold(1200)
+        dialog = page.locator(".local-manuscript-dialog")
+        box = dialog.locator("#local-manuscript-source")
+        expect(dialog).to_be_visible()
+        assert dialog.bounding_box()["width"] <= width
+        expect(box).to_have_value(rich.read(f"docs/site.md#{tool}"), timeout=60000)
+        assert page.evaluate("uiViews.current") == tool
+        assert page.locator("#rich-markdown-panel").count() == 0
+        assert not any("/rich-markdown/python.json" in url for url in requests)
+        text = "# Local draft\n\nTOON manuscript preview only.\n"
+        box.fill(text)
+        dialog.get_by_role("button", name="プレビュー", exact=True).click()
+        expect(dialog.frame_locator("iframe").locator("h1")).to_have_text("Local draft", timeout=60000)
+        assert dialog.locator("iframe").get_attribute("sandbox") == ""
+        with page.expect_download() as download:
+            dialog.get_by_role("button", name="Markdownを保存", exact=True).click()
+        assert Path(download.value.path()).read_text() == text
+        assert download.value.suggested_filename == tool + "-manuscript.md"
+        cam.hold(600)
+        dialog.get_by_role("button", name="閉じる", exact=True).click()
+        expect(dialog).to_be_hidden()
+        assert page.locator(input_id).input_value() == initial
+        pencil.click()
+        expect(box).to_have_value(text)
+        dialog.get_by_role("button", name="閉じる", exact=True).click()
+    # A saved old pencil link still leads to the owner. It must not load the
+    # generic editor's duplicate source or replace the private current draft.
+    page.goto("about:blank")
+    page.goto("/tools/#better-than-word?edit=motion")
+    page.wait_for_function("uiViews.current === 'motion'")
+    expect(page.locator("#local-manuscript-source")).to_have_value(rich.read("docs/site.md#motion"), timeout=60000)
     assert errors == []
     gif = gif_recorder.encode_gif(cam.shots, width=392)
     assert gif[:6] == b"GIF89a"
     target = gif_recorder.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
     target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
+
 
 @pytest.mark.parametrize(("scenario", "attempt"), (
     ("cold-examples", 1), ("cold-worlds", 1),

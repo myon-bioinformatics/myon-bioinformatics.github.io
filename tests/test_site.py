@@ -309,7 +309,22 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'document-library' not in config['note_paths'] and rich.DOCUMENT_LIBRARY not in config['presets']
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
-    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    local = {path: text for path, text in rich.site_edits().items()
+             if rich.page_key(path) not in {"pdf-studio", "better-than-word"}}
+    assert len(local) == 20 and local == rich.local_manuscript_edits()
+    for path, local_source in local.items():
+        key = rich.page_key(path)
+        assert json.loads((SITE / 'tools/rich-markdown' / f'{key}.json').read_text()) == {'text': local_source}
+        assert path not in config['presets'] and path not in far
+        assert f'data-local-manuscript="{key}"' in rich.edit_link(path)
+        assert f'href="#{key}?edit=manuscript"' in rich.edit_link(path)
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#pdf-studio')
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#better-than-word')
+    local_editor = (SITE / 'tools/rich-markdown/local-manuscript.mjs').read_text()
+    local_config = json.JSONDecoder().raw_decode(local_editor.removeprefix('const CONFIG='))[0]
+    assert local_config['sources'] == rich.room_addresses()
+    assert local_config['files'] == {rich.page_key(path): f'rich-markdown/{rich.page_key(path)}.json' for path in local}
     for path, address in far.items():
         taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
         if path in rich.site_edits():                                      # ✏️ a page's own manuscript, drawn when it is opened
@@ -324,7 +339,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items()
-                                  if path != 'docs/site.md#handbook' and path not in far},
+                                  if path != 'docs/site.md#handbook' and path != 'docs/site.md#pdf-studio'
+                                  and path not in local and path not in far},
                       'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
@@ -1354,7 +1370,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
     assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in {*catalogue, *far}]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if rich.page_key(path) == "better-than-word" and path not in {*catalogue, *far}]   # ✏️ its own explanation
     config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:
