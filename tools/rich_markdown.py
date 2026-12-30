@@ -2396,8 +2396,9 @@ const projection = (required = true) => {
 };
 // Use the existing Ironmate room only when exporting edited structured data.
 const askToon = (op,input) => new Promise((resolve,reject)=>{
-  const target = op === "pdf-coverage" ? panel : document;
-  const claim = target.dispatchEvent(new CustomEvent("ui-toon",{cancelable:true,bubbles:op === "pdf-coverage",detail:{op,input,resolve,reject}}));
+  const local = ["pdf-coverage","application-assess"].includes(op);
+  const target = local ? panel : document;
+  const claim = target.dispatchEvent(new CustomEvent("ui-toon",{cancelable:true,bubbles:local,detail:{op,input,resolve,reject}}));
   if (claim) reject(new Error("TOON変換を利用できません"));
 });
 async function editedToon(item) {
@@ -2817,6 +2818,8 @@ def pdf_panel(ui):
     import markdown as md
     from pswlib import render_market as market
 
+    from scripts import application_assistance_ui as assistance
+    application, _, application_link = assistance.definition()
     source = read(DOCUMENT_LIBRARY)
     fields = document_fields()
     paged = document_library_template(source, fields, render_fragment)
@@ -2829,7 +2832,7 @@ def pdf_panel(ui):
         raise ValueError("invalid canonical PDF reader configuration")
     config = _psw_shared.script_json({"fields": fields, "paged": paged, "source": source,
                              "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS,
-                             "pdf": pdf_runtime})
+                             "pdf": pdf_runtime, "application": application})
     manuscript = read(f"{SITE}#pdf-studio")
     layout = app_layout(manuscript, "pdf-studio", "page", "workspace")
     design = app_design(ui, manuscript, "pdf-studio", layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
@@ -2908,7 +2911,8 @@ def pdf_panel(ui):
         "preview": '<div data-ui-design-region="preview" data-ui-design-live>' + preview_region + '</div>',
     }) + '</div>'
     body = (
-        f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 PDF工房</h1>'
+        f'<main class="ui-page" id="pdf-studio-panel"{design["root"]}><h1>📄 申請・PDF工房</h1>'
+        + assistance.panel(application, application_link)
         + region_html(layout["page"], {"library": library, "workspace": workspace, "original": original})
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
         + psw_chrome.chrome_rows_script({"settings": design["settings"], "save": [{"key": key, "label": SAVES[key]}
@@ -2916,7 +2920,7 @@ def pdf_panel(ui):
                                          + [{"key": "geometry-toon", "label": "🗂️ 座標・文字TOON"}]})
         + '</main>'
     )
-    page = psw_page.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS +
+    page = psw_page.render_document(title="📄 申請・PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS + DOCUMENT_CARD_CSS + assistance.CSS +
                               "#pdf-studio-panel{min-width:0;--ui-max:72rem}"
                               "#pdf-studio-workspace>*{min-width:0}"
                               # 📝 | 📑 the fields beside their preview, and the preview a window of one height that scrolls inside
@@ -2949,7 +2953,7 @@ def pdf_panel(ui):
                               "@media(max-width:900px){#pdf-studio-page-toc ol{flex-wrap:wrap;overflow-x:visible}"
                               "#pdf-studio-page-toc li{min-width:0;max-width:100%}"
                               "#pdf-studio-page-toc button{display:block;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:start}}")
-    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + document_design_js(design, "pdf-studio-panel")})
+    return psw_page.add_part(page, {"js": PDF_FORM_JS + PDF_LOCAL_REVIEW_HELPERS_JS + PDF_STUDIO_JS + assistance.SCRIPT + document_design_js(design, "pdf-studio-panel")})
 
 
 def ffss_files(*modules):

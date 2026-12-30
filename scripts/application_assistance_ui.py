@@ -15,7 +15,7 @@ def panel(rule, source_link):
     sources = {row["id"]: row for row in rule["sources"]}
     fields = {row["id"]: row for row in rule["inputs"]}
     def amount(key, label):
-        return (f'<fieldset class="unit-formula-cell"><legend>{esc(label)}（円）</legend>'
+        return (f'<fieldset class="application-cell"><legend>{esc(label)}（円）</legend>'
                 f'<label>金額または下限<input type="number" step="1" class="ui-input" autocomplete="off" placeholder="不明なら空欄" data-assist-field="{key}-min" data-chrome-private></label>'
                 f'<label>上限（幅がある場合）<input type="number" step="1" class="ui-input" autocomplete="off" placeholder="確定額なら空欄" data-assist-field="{key}-max" data-chrome-private></label></fieldset>')
     def choose(key, label, values):
@@ -31,13 +31,13 @@ def panel(rule, source_link):
             '不明なら空欄のまま進められます。氏名・マイナンバーは不要です。入力・計算は端末内のみです。</p>'
             f'<p>全国共通・{year}年分 / 公式出典の確認日：{esc(rule["verified_at"])}。'
             '確認日時点の版に基づく概算であり、還付額・申告の可否・最新の法令適用を保証しません。</p>'
-            '<form data-assist-form data-chrome-private><div class="unit-formula-grid">'
+            '<form data-assist-form data-chrome-private><div class="application-grid">'
             + choose("year", fields["tax_year"]["label"], [unknown, (str(year), f"{year}年"), ("other", "それ以外")])
             + choose("method", fields["method"]["label"], [unknown, ("ordinary", "通常方式"), ("self-medication", "セルフメディケーション方式")])
             + amount("income", fields["total_income_yen"]["label"])
             + f'<p>{esc(fields["total_income_yen"]["help"])}</p></div>'
             '<p>対応する補填（保険金等）の目的ごとに支出を分けてください。別の支出の補填を流用しません。</p>'
-            '<div data-assist-groups></div><template data-assist-template><fieldset class="unit-formula-cell" data-assist-group><legend>医療費のまとまり</legend>'
+            '<div data-assist-groups></div><template data-assist-template><fieldset class="application-cell" data-assist-group><legend>医療費のまとまり</legend>'
             + choose("eligible", "支払年・対象費用・負担者と生計の要件を満たすか", [unknown, ("yes", "確認済み・対象"), ("no", "対象外")])
             + amount("paid", fields["paid_yen"]["label"]) + amount("reimbursement", fields["reimbursement_yen"]["label"])
             + choose("reimbursement-status", fields["reimbursement_status"]["label"], [unknown, ("confirmed", "確定（補填なしは0円）"), ("estimated", "見込額")])
@@ -50,19 +50,20 @@ def panel(rule, source_link):
             '<button type="button" class="ui-button" data-assist-save disabled>💾 概算・根拠のメモを保存（Markdown）</button>'
             '</form><h3>必要書類と公式案内</h3><ul>' + forms_html + '</ul>'
             '<p>正式様式は本人が必要項目と確定額を確認した後に作成してください。'
-            '<a href="#pdf-studio">PDF工房</a> · <a href="#better-than-word">文書生成工房</a> · '
+            '下のPDF様式を利用するか、<a href="#better-than-word">文書生成工房</a> · '
             f'<a href="{esc(rule["submission_url"])}" target="_blank" rel="noopener noreferrer">国税庁 確定申告書等作成コーナー</a></p>'
             f'<h3>公式出典</h3><ul>{source_html}</ul><a href="{esc(source_link)}" target="_blank" rel="noopener noreferrer">Aoi 正規定義・検証記録</a></details>')
 
 
 SCRIPT = r"""
-const application = home.querySelector("[data-application-assistance]");
+const application = panel.querySelector("[data-application-assistance]");
 if (application) {
   const form = application.querySelector("[data-assist-form]"), groups = application.querySelector("[data-assist-groups]");
   const status = application.querySelector("[data-assist-status]"), result = application.querySelector("[data-assist-result]");
   const next = application.querySelector("[data-assist-next]"), worksheet = application.querySelector("[data-assist-worksheet]");
   const notes = application.querySelector("[data-assist-notes]"), save = application.querySelector("[data-assist-save]");
-  const submit = form.querySelector("[type=submit]"), rule = cfg.application;
+  const submit = form.querySelector("[type=submit]"), rule = config.application;
+  const make = (tag, set) => Object.assign(document.createElement(tag), set);
   const field = (root, name) => root.querySelector('[data-assist-field="' + name + '"]').value;
   let generation = 0, current;
   const invalidate = () => {
@@ -90,7 +91,7 @@ if (application) {
   };
   const answers = () => {
     const year = field(form, "year");
-    return {tax_year: year === "other" ? rule.tax_year - 1 : year ? Number(year) : null,
+    return {tax_year: year === "other" ? 0 : year ? Number(year) : null,
       method: field(form, "method") || null, total_income_yen: amount(form, "income"),
       expense_groups: [...groups.children].map(group => {
         const eligible = field(group, "eligible");
@@ -134,12 +135,13 @@ if (application) {
     event.preventDefault(); invalidate(); const mine = generation;
     try {
       const data = answers(); submit.disabled = true;
-      const got = await ask(status, "assess", {args:[rule, data]}, "application_assistance");
-      if (mine !== generation) return;
+      status.textContent = "計算環境を準備中（端末内のみ）";
+      const got = await askToon("application-assess", {rule, answers:data});
+      if (mine !== generation || !panel.isConnected) return;
       status.textContent = ""; show(got);
     } catch (error) {
-      if (mine !== generation) return;
-      status.textContent = "計算できません。入力金額・範囲と公式の条件を確認してください。" + (room?.ready ? "" : " 計算環境を準備できませんでした。");
+      if (mine !== generation || !panel.isConnected) return;
+      status.textContent = "計算できません。入力金額・範囲と公式の条件を確認してください。";
     } finally {if (mine === generation) submit.disabled = false;}
   });
   save.addEventListener("click", () => {
@@ -153,3 +155,8 @@ if (application) {
   add();
 }
 """
+
+CSS = ("[data-application-assistance]{margin-block:8px;min-width:0;overflow-wrap:anywhere}"
+       "[data-application-assistance] .application-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}"
+       "[data-application-assistance] .application-cell{display:grid;gap:6px;min-width:0;border:1px solid var(--ui-border);border-radius:8px;padding:8px;margin-block:8px}"
+       "[data-application-assistance] :is(label,input,select){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}")

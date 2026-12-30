@@ -5538,12 +5538,12 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         assert not errors, errors
 
 @pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
-def test_unit_studio_handwriting_and_pc_candidates_application_assistance(staged_chromium, request, width, theme):
+def test_pdf_studio_application_assistance(staged_chromium, request, width, theme):
     """The anonymous application panel uses the real room, not a second calculator or network submission."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
         page = context.new_page()
-        assert page.goto(f"{origin}/tools/#unit-studio").ok
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
         settings = page.locator('#tools-chrome [data-menu="settings"]')
         settings.locator(":scope > summary").click()
         settings.locator("[data-ui-theme-switch]").select_option(theme)

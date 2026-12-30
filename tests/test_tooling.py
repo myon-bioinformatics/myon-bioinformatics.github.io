@@ -616,7 +616,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     import pysaiyanweboo as ui
     studio = assets.load_module('unit_studio', 'scripts/unit_studio.py')
     made = studio.unit_panel(ui)
-    assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', 'tools/python/unit.json', studio.SOURCES}
+    assert set(made) == {'tools/#unit-studio', 'tools/python/room.json', studio.SOURCES}
     page, record = made['tools/#unit-studio'], studio.units_in_use()
     assert page.count('<h1>') == 1 and '<h1>📐 単位付き算出工房</h1>' in page
     assert [row['unit'] for row in record['units'][:6]] == ['m', 'kg', 's', 'A', 'K', 'mol']       # SI base units lead Aoi's record
@@ -649,7 +649,7 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     links = re.findall(r'href="(https://www\.wolframalpha\.com/input[^"]*)"', page)
     assert links == [html.escape(wolfram.read('link', {'query': row['question']})['url'], quote=True) for row in data['wolfram']] and links
     assert 'api.wolframalpha.com' not in page and 'appid' not in page.lower()
-    assert '["./python/room.json", "./python/unit.json", "./unit-studio/python.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
+    assert '["./python/room.json", "./python/unit.json"]' in page and 'cdn.jsdelivr.net/npm/pyodide' in page   # 📦 the shared room module first
     # ⚙️ 画面デザイン through the shared design presets (the same ⚙️ row as every tool, #808), and a loading line that says what it waits for (#810)
     rows = psw_chrome.chrome_rows_of(page)['settings']
     assert [(row['label'], row['key'], [o['value'] for o in row['options']]) for row in rows[:1]] == [
@@ -664,26 +664,9 @@ def test_unit_studio_places_aois_calculator_and_its_record_without_restating_uni
     assert re.findall(r'data-ui-design-region="(\w+)"', page) == ['answer', 'keys', 'formulas', 'units']
     booting = json.loads(re.search(r'<script type="application/json" id="unit-studio-config">(.*?)</script>', page)[1])['words']['booting']
     assert booting.startswith('⏳ 🐍 ') and 'Pyodide' in booting and len(booting) > len('⏳ 🐍 ') + 8
-    sources = json.loads(made['tools/python/room.json']) | json.loads(made['tools/python/unit.json']) | json.loads(made[studio.SOURCES])
-    assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py', 'application_assistance.py'} and set(json.loads(made[studio.SOURCES])) == {'application_assistance.py'}
+    sources = json.loads(made['tools/python/room.json']) | json.loads(made[studio.SOURCES])
+    assert set(sources) == {'makimono_pyodide.py', 'unitcalc.py'} and set(json.loads(made[studio.SOURCES])) == {'unitcalc.py'}
     assert sources['unitcalc.py'] == (ROOT / 'vendor/unitcalc.py').read_text(encoding='utf-8')
-    from scripts.application_assistance_ui import definition
-    rule, digest, link = definition()
-    assert sources['application_assistance.py'] == (ROOT / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8')
-    assert 'data-application-assistance' in page and 'data-assist-form data-chrome-private' in page
-    assert rule['verified_at'] in page and link in page
-    assert all(row['url'] in page for row in rule['sources'])
-    from scripts import discovery
-    graphs = rich._onto_graphs()
-    graph = graphs.table_graph(rule, scope="unit-studio/" + rule["procedure"])
-    procedure, = [node for node in graph["nodes"] if node["type"] == "Procedure"]
-    graph["nodes"].append({"id":"Tool:unit-studio","type":"Tool","name":"単位付き算出工房"})
-    graph["edges"].append({"source":procedure["id"],"relation":"partOf","target":"Tool:unit-studio"})
-    index = discovery.validate_catalog(discovery.catalog(graph, {"unit-studio"}))
-    assert index[procedure["id"]]["href"].endswith("/tools/#unit-studio") and "医療費控除" in index[procedure["id"]]["about"]
-
-    (tmp_path / 'application.json').write_text(json.dumps(rule), encoding='utf-8')
-
     for name, text in sources.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
     code = """import json, sys
@@ -702,20 +685,6 @@ for text in ('22.4 L/mol', '22.4 L×mol^-1', '22.4 L✖️mol^-1', '22.4 L mol�
 assert ask('5 A')['ok'] and ask('I = 2 A; R = 3 ohm; I*R -> V')['shown'] == '6' and ask('5 I')['try'] == ['5 A']
 seen = [ask('5 mg/mL', unit=u) for u in ('mg/mL', 'kg/mL', 'g/mL', 'µg/mL', 'mg/mL')]
 assert len({json.dumps(got['si']) for got in seen}) == 1 and [seen[0]['shown'], seen[2]['shown'], seen[-1]['shown']] == ['5', '0.005', '5']
-from pathlib import Path
-rule = json.loads((Path(sys.argv[1]) / "application.json").read_text())
-assess = lambda facts, source=rule: json.loads(invoke_json("application_assistance", "assess", json.dumps({"args": [source, facts]})))
-base = {"tax_year": 2026, "method":"ordinary", "total_income_yen":{"min":1500000,"max":2000000},
-        "expense_groups":[{"eligible":True,"paid_yen":120000,"reimbursement_yen":0,"reimbursement_status":"confirmed"}]}
-got = assess(base)
-assert got["status"] == "estimate" and (got["worksheet"]["G"]["minimum_yen"], got["worksheet"]["G"]["maximum_yen"]) == (20000,45000)
-groups = [{"eligible":True,"paid_yen":90000,"reimbursement_yen":100000,"reimbursement_status":"confirmed"}, base["expense_groups"][0]]
-exact = assess(dict(base, total_income_yen=1500000, expense_groups=groups))
-assert exact["status"] == "calculated" and exact["worksheet"]["G"]["minimum_yen"] == 45000
-assert assess({})["next_question"]["path"] == "tax_year"
-assert assess(dict(base, method="self-medication"))["status"] == "unsupported"
-assert assess(base, dict(rule, source_state="changed"))["status"] == "source-needs-review"
-
 """
     done = subprocess.run([sys.executable, '-I', '-c', code, str(tmp_path)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr[-600:]
@@ -959,12 +928,12 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/math_replay.py', 'vendor/math-replay.md', 'scripts/pixel_toy.py', 'vendor/stick-scene-replay.md',                     # verified replay and virtual toy makers
         'scripts/rotation_lab.py', 'vendor/rotor-replay.md', 'vendor/estimate-transition-scrolls.md',                                  # 🌀 verified Aoi rotor observations
         'vendor/tetris-board-trace.json',                                                      # 🧱 FFSS's board frames (sort_wave_lab.py)
-        'scripts/application_assistance_ui.py', 'vendor/aoi_application_assistance.py', 'vendor/aoi_application_assistance.md',
         'scripts/unit_studio.py', 'vendor/unitcalc.py', 'vendor/units-in-use.toon', 'vendor/wolfram.py',   # 📐 Aoi's unit calculator, its record of the units in use, 🐺 MAKIMONO's way to Wolfram|Alpha
         'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
         'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
+        'scripts/application_assistance_ui.py', 'vendor/aoi_application_assistance.py', 'vendor/aoi_application_assistance.md',
         'vendor/aoi_pdf_text_coverage.py',  # PDF review receipt in the existing save room
         'vendor/ironlib/json_structure.py',                                                    # 📜 Ironmate's TOON reader/writer (🧊 🎬 originals)
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)

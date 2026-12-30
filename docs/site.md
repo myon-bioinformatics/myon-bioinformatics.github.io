@@ -202,7 +202,7 @@ tools[24]{id,in,title,text,text_en,from}:
   examples,"",🗃️ 例の工房,工房ごとに、書けるものの例を原稿と出来上がりで並べる。写すか、その工房で開ける。,"Examples for every studio, source beside result; copy one or open it in its studio.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   documents,"",📝 文書生成工房,"","",""
   better-than-word,documents,📝 文書生成工房,文章・表・図・数式を Markdown＋TOON で書き、Word・HTML などに保存。,"Write prose, tables, diagrams, and math in Markdown+TOON; save as Word, HTML, and more.",markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics SciSeqInfSuites FluidFullSpeedSimulation ONTO
-  pdf-studio,"",📄 PDF工房,様式を選んで記入し、改ページを確かめて PDF に印刷。学習用の見本。,"Pick a sample form, fill it in, check the pages, and print a PDF.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
+  pdf-studio,"",📄 申請・PDF工房,行政手続の概算・必要書類と様式の記入・印刷。提出用の公式書式は出典から。,"Estimate administrative procedures, find required documents, and fill and print sample forms.",markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate Aoi
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX.",PySaiyanWeBoo Ironmate
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap.",DRAgoWing Ironmate PySaiyanWeBoo
   unit-studio,"",📐 単位付き算出工房,単位つきの式をそのまま計算し、単位の合わない式は止める。,"A calculator that keeps units and stops expressions whose units do not match.",Aoi SciSeqInfSuites FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
@@ -227,7 +227,7 @@ names[24]{tool,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   examples,Examples studio,Atelier d'exemples,Taller de ejemplos,Estúdio de exemplos,استوديو الأمثلة,示例工坊,Студия примеров,Studio contoh,Beispielwerkstatt,Studio ya mifano
   documents,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Document generation studio,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
-  pdf-studio,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
+  pdf-studio,Applications & PDF studio,Atelier démarches et PDF,Taller de trámites y PDF,Estúdio de pedidos e PDF,استوديو الطلبات وPDF,申请与 PDF 工坊,Заявления и PDF,Studio pratiche e PDF,Antrags- und PDF-Werkstatt,Studio ya maombi na PDF
   slide-studio,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
   unit-studio,Unit calculation studio,Atelier de calcul avec unités,Taller de cálculo con unidades,Estúdio de cálculo com unidades,استوديو الحساب بالوحدات,带单位计算工坊,Студия расчётов с единицами,Studio hitung bersatuan,Werkstatt für Rechnen mit Einheiten,Studio ya hesabu za vipimo
@@ -10341,7 +10341,7 @@ blocks[1]:
             label: 何を作る？
             tags[3]: 📝 文書,🎨 絵,🔢 計算
             items[5]{icon,text,tags,href}:
-              📄,PDF工房,📝 文書,"#pdf-studio"
+              📄,申請・PDF工房,📝 文書,"#pdf-studio"
               📽️,画像・スライド工房,📝 文書|🎨 絵,"#slide-studio"
               🧊,3D工房,🎨 絵,"#model-studio"
               🧮,表作成工房,📝 文書|🔢 計算,"#simplex-cells"
@@ -10411,7 +10411,7 @@ blocks[1]:
           - type: links
             look: buttons
             items[2]{label,href}:
-              📄 PDF工房,"#pdf-studio"
+              📄 申請・PDF工房,"#pdf-studio"
               🧮 表作成工房,"#simplex-cells"
       - label: 💬 話す
         blocks[4]:
@@ -10440,7 +10440,7 @@ blocks[1]:
                   田,見積もりの件,"10:24"
                   佐,来週の打ち合わせ,昨日
           - type: card
-            title: 📄 PDF工房
+            title: 📄 申請・PDF工房
             text: 様式を選び、記入して印刷します。
             note: 道具のページへ移ります
             action: 開く
@@ -10493,7 +10493,7 @@ blocks[1]:
     label: 工房
     items[6]{art,title,note,href}:
       📝,文書生成工房,文章と図,"#better-than-word"
-      📄,PDF工房,様式と印刷,"#pdf-studio"
+      📄,申請・PDF工房,様式と印刷,"#pdf-studio"
       📽️,画像・スライド工房,絵とスライド,"#slide-studio"
       🧮,表作成工房,表と式,"#simplex-cells"
       📐,単位付き算出工房,単位の計算,"#unit-studio"
@@ -11811,7 +11811,7 @@ blocks[1]:
 | `text`・言語名なし | そのままの文字 |
 | `ascii-figure`・`dragowing-figure`・`pswb-blocks` | `toon` と同じ部品を、各道具の形のまま TOON（JSON も可）で書く形。新しく書くときは `toon` を使う |
 
-## 📄 PDF工房
+## 📄 申請・PDF工房
 
 様式を選び、欄に値を書きます。氏名や住所は、どれも架空の見本です。
 
@@ -20154,7 +20154,7 @@ hints[3]{target,title,text}:
 
 ---
 
-# 📄 PDF工房
+# 📄 申請・PDF工房
 
 様式を選んで記入すると、帳票にすぐ反映されます。東京都の様式などをもとにした学習用の見本で、提出には使えません。
 
@@ -20184,6 +20184,7 @@ design[3]{id,label,labels,document-gap,document-preview}:
 
 | 操作 | できること |
 | --- | --- |
+| 🏛️ 行政手続の概算・必要書類 | 手元の金額や条件から、対象見込み・概算の幅・不足情報・公式出典を端末内で確認。正式申請書とは区別し、必要なら計算メモを保存 |
 | 📚 ライブラリから選択 | 事例集か、東京都の様式を開く |
 | 文書の値を入力 | 欄に書くと 📑 に反映する。欄は区分ごとの札で、横に送る。（必須）が空のままでは PDF・HTML にできない |
 | 📑 改ページプレビュー | 頁のボタンで移動して確かめる |
@@ -20937,7 +20938,7 @@ frames:
             title: Tools
           - kind: canvas
             text: 道具と中心性
-            lines[4]: 📝 文書生成工房,16 · 0.864 · 17.5 · 30,📄 PDF工房,3 · 0.543 · 11 · 0
+            lines[4]: 📝 文書生成工房,16 · 0.864 · 17.5 · 30,📄 申請・PDF工房,3 · 0.543 · 11 · 0
       note: 数字は次数、近接、調和、媒介。
     - label: 動画
       ui-mock:
@@ -24313,7 +24314,7 @@ en:
 | --- | --- | --- | --- |
 | ［receipt］ | ［verification］ | ［attachments］ | ［applicationNote］ |
 
-この表は記入欄の区分と読み順の見本です。枠線の再現は 📄 PDF工房 に移しています。行列結合、署名線、欄の厳密な位置や宣誓文は、この表では再現しません。
+この表は記入欄の区分と読み順の見本です。枠線の再現は 📄 申請・PDF工房 に移しています。行列結合、署名線、欄の厳密な位置や宣誓文は、この表では再現しません。
 
 ---
 
