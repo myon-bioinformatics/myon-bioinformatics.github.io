@@ -6334,12 +6334,14 @@ text-art:
   caption: height は段の数
 ```
 ---
-`json-tree` は JSON の文字列を木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
+`json-tree` は `data` の TOON をそのまま木にします。`charset` は罫線の文字で、`unicode`（既定）か `ascii` です。
 
 ```toon
 text-art:
   art: json-tree
-  source: "{\"名前\": \"りんご\", \"色\": [\"赤\", \"緑\"]}"
+  data:
+    名前: りんご
+    色[2]: 赤,緑
   charset: ascii
   title: JSON の木
   caption: 値の型と並びの番号も出る
@@ -6452,14 +6454,20 @@ text-art:
   caption: 5段目は char を5回くり返す
 ```
 ---
-`json-tree` の `source` は、入れ子の JSON でも書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
+`json-tree` の `data` には、入れ子の TOON も書けます。`charset` を省くと罫線（`unicode`）で描き、数・真偽・`null` もそのまま出ます。
 
 ```toon
 text-art:
   art: json-tree
   title: 入れ子の JSON
-  source: "{\"本\": {\"題\": \"星の地図\", \"ページ\": 240, \"貸出中\": false, \"返却日\": null}, \"棚\": [\"A-3\", \"B-1\"]}"
-  caption: 引用符は \" と書く
+  data:
+    本:
+      題: 星の地図
+      ページ: 240
+      貸出中: false
+      返却日: null
+    棚[2]: A-3,B-1
+  caption: 値は TOON で直接書く
 ```
 ---
 `branch` は `target` を省くと、分かれるだけの形になります。`charset: ascii` で半角の記号だけになります。`branches` が1つなら、まっすぐな線です。線の位置は文字の幅（全角は半角2つぶん）で決まるので、名前が全角でも半角でもそろいます。
@@ -11624,7 +11632,7 @@ panel:
 | `square` | `size` | `char`（既定 `*`） |
 | `triangle` | `height` | `char`（既定 `*`） |
 | `diamond` | `half_height` | `char`（既定 `*`） |
-| `json-tree` | `source`（JSON の文字列） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
+| `json-tree` | `data`（TOON の入れ子・配列・値） | `charset`（`unicode`・`ascii`、既定 `unicode`） |
 | `branch` | `root`・`branches` | `target`、`charset`（`unicode`・`ascii`、既定 `unicode`。線は文字の幅でそろう） |
 :::
 

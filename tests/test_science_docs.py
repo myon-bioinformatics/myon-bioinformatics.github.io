@@ -1317,6 +1317,33 @@ def test_handbook_text_art_cell_font_keeps_literal_text() -> None:
     assert all("rich-fence-error" not in rendered for rendered in variants)
 
 
+def test_examples_json_tree_uses_direct_toon_in_html_and_terminal():
+    import ascii_artist as aa
+    from html import unescape
+
+    source = rich_markdown.read("docs/site.md#examples")
+    bodies = [body for body in rich_markdown.TOON_FENCE.findall(source)
+              if body.startswith("text-art:\n  art: json-tree\n")]
+    expected = [
+        {"名前": "りんご", "色": ["赤", "緑"]},
+        {"本": {"題": "星の地図", "ページ": 240, "貸出中": False, "返却日": None},
+         "棚": ["A-3", "B-1"]},
+    ]
+    assert len(bodies) == len(expected)
+    for body, value in zip(bodies, expected, strict=True):
+        data = rich_markdown._toon().parse_toon(body)["text-art"]
+        assert "source" not in data and json.dumps(data["data"], ensure_ascii=False) == json.dumps(value, ensure_ascii=False)
+        shown = aa.json_tree(json.dumps(value, ensure_ascii=False), charset=data.get("charset", "unicode"))
+        fence = f"```toon\n{body}\n```\n"
+        rendered = rich_markdown.render_fragment(fence, build_time={})
+        pre = re.search(r"<pre\b[^>]*>(.*?)</pre>", rendered, re.S)
+        assert pre and unescape(re.sub(r"<[^>]+>", "", pre[1])) == shown
+        assert "rich-fence-error" not in rendered
+        terminal = rich_markdown.render_terminal(fence, color=False, width=160)
+        assert shown in terminal
+
+
+
 def test_the_catalogue_lists_every_field_a_figure_takes() -> None:
     """📖 The catalogue's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
     validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
