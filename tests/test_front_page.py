@@ -2117,18 +2117,28 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     """⚖️ Text, HTML, images and PDF stay as cards; placing them loads no model, PDF reader or search page."""
     page.add_init_script(r"""
       window.captureStops = 0; window.copied = []; window.heard = [];
+      window.failRich = false; window.failPlain = false; window.allowLegacy = true; window.legacyCopies = [];
       Object.defineProperty(navigator, 'deviceMemory', {value: 1});
       Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: async () => ({
         getTracks: () => [{stop: () => window.captureStops++}],
       })});
       Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {set() { throw new Error('synthetic capture failure'); }});
       Object.defineProperty(Clipboard.prototype, 'write', {value: async items => {
+        if (window.failRich) throw new Error('synthetic rich clipboard failure');
         for (const item of items) {
           const got = {};
           for (const type of item.types) { const blob = await item.getType(type); got[type] = type.startsWith('text/') ? await blob.text() : blob.size; }
           window.copied.push(got);
         }
       }});
+      Object.defineProperty(Clipboard.prototype, 'writeText', {value: async text => {
+        if (window.failPlain) throw new Error('synthetic plain clipboard failure');
+        window.copied.push({'text/plain': text});
+      }});
+      document.execCommand = command => {
+        window.legacyCopies.push({command, text: document.activeElement.value});
+        return window.allowLegacy;
+      };
       document.addEventListener('pswb-copied', event => window.heard.push(event.detail.text));
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
@@ -2177,6 +2187,25 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     assert copied["text/plain"] == "two.png" and copied["image/png"] > 0
     assert 'src="data:image/png;base64,' in copied["text/html"]
     assert page.evaluate("window.heard") == ["two.png"]
+    # Rich copies preserve their formats. On a denied API, the normal PSWB
+    # text copy (including its native fallback) records exactly one event.
+    page.evaluate("window.failRich = true")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    page.wait_for_function("window.heard.length === 2")
+    assert page.evaluate("window.copied.at(-1)") == {"text/plain": "置いた本文"}
+    assert page.evaluate("window.heard") == ["two.png", "置いた本文"]
+    existing_readonly = page.locator("textarea[readonly]").count()
+    page.evaluate("window.failPlain = true")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    page.wait_for_function("window.heard.length === 3")
+    assert page.evaluate("window.legacyCopies") == [{"command": "copy", "text": "置いた本文"}]
+    assert page.evaluate("window.heard") == ["two.png", "置いた本文", "置いた本文"]
+    expect(page.locator("textarea[readonly]")).to_have_count(existing_readonly)
+    page.evaluate("window.allowLegacy = false")
+    cards.nth(4).get_by_role("button", name="コピー").click()
+    expect(page.locator("#search-status")).to_contain_text("synthetic plain clipboard failure")
+    assert page.evaluate("window.heard.length") == 3
+    expect(page.locator("textarea[readonly]")).to_have_count(existing_readonly)
     cards.first.get_by_role("button", name="消す").click()
     expect(cards).to_have_count(4)
     page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
