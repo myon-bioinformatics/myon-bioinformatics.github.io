@@ -65,6 +65,24 @@ The browser evidence GIF's date, browser, counts and digest belong to
    `services.json` keeps the endpoints that cannot be derived (sub-pages such as Ironmate's tools and slides, MCP stubs, static data).
 7. The manuscript's profile table may keep URL fields required by current renderers/generators (published in `profile.json`), but CI must enforce that those compatibility values match the canonical entries in `services.json`.
 
+## Catalog refresh evidence (#1055)
+
+The scheduled repos API job owns the observation timestamps in both
+`api/repos.json` and `api/honesty.json`. An unchanged refresh means there is
+no byte change to either file or the Pages marker; unchanged repository rows
+alone do not justify suppressing a fresh honesty observation.
+The producer records its own run, attempt, triggering SHA, base, target and
+changed/no-op state in `repos-api-refresh-<attempt>` independently of the
+optional compressed catalog delta. A failed push does not produce a successful
+receipt; unavailable receipt evidence does not hide a successful push.
+
+The Pages build/Chromium/deploy SHA gate stays unchanged for this evidence
+stage. A later default-branch commit alone does not prove that the refresh
+changed anything. Before using the receipt to skip builds, verify actual
+changed/no-op/failed producer runs and the Pages queue with unrelated pushes,
+so a no-op never cancels a needed deployment. Do not report build savings until
+they are measured.
+
 ## `services.json` schema
 
 Services are grouped by responsibility rather than encoded into flat compound keys:

@@ -86,6 +86,9 @@ def test_workflows_use_the_same_codec_and_preserve_original_publication():
         assert "repository: myon-bioinformatics/TalkCompress" not in text
     assert "needs.changes.outputs.full == 'true' || needs.changes.outputs.catalog == 'true'" in ci
     assert workflow.index("commit-repos-api") < workflow.index("prepare-catalog-codec")
+    assert workflow.index("commit-repos-api") < workflow.index("Preserve catalog refresh receipt") < workflow.index("prepare-catalog-codec")
+    assert "name: repos-api-refresh-${{ github.run_attempt }}" in workflow
+    assert "${{ runner.temp }}/repos-api-refresh.json" in workflow
     assert workflow.index("commit-repos-api") < workflow.index("Prepare verified catalog delta")
     assert '"git", "push"' in (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "steps.refresh.outputs.api_changed == 'true'" in workflow
@@ -166,3 +169,98 @@ def test_provider_is_the_public_entry(identity):
     assert provider.__name__ == "talkcompress"
     assert callable(provider.make_update)
     assert callable(provider.apply_update)
+
+
+@pytest.mark.parametrize("scenario", ["unchanged", "honesty-only", "marker-only", "failed-push"])
+def test_catalog_refresh_receipt_binds_producer_not_later_main(tmp_path, monkeypatch, scenario):
+    """Exercise actual Git status/add/commit, with external push replaced by local Git."""
+    import subprocess
+    from scripts import ci_checks
+
+    repo = tmp_path / "producer"
+    repo.mkdir()
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    (repo / "api").mkdir()
+    (repo / "api/repos.json").write_text('{"generatedAt":"before"}', encoding="utf-8")
+    (repo / "api/honesty.json").write_text('{"open":4}', encoding="utf-8")
+    if scenario != "marker-only":
+        (repo / ".nojekyll").touch()
+    git("add", ".")
+    git("commit", "-qm", "baseline")
+    base = git("rev-parse", "HEAD")
+    git("push", "-q", str(remote), "HEAD:main")
+    if scenario in {"honesty-only", "failed-push"}:
+        (repo / "api/honesty.json").write_text('{"open":15}', encoding="utf-8")
+    elif scenario == "marker-only":
+        (repo / ".nojekyll").touch()
+    env = {"GITHUB_REPOSITORY": REPOSITORY, "GITHUB_SHA": base,
+           "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
+           "RUNNER_TEMP": str(tmp_path), "GITHUB_TOKEN": "synthetic-token",
+           "GITHUB_OUTPUT": str(tmp_path / "output")}
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(ci_checks, "ROOT", repo)
+    actual_run = ci_checks._run
+    pushes = []
+
+    def local_run(argv, **kwargs):
+        if argv[:2] == ["git", "push"]:
+            pushes.append(argv)
+            if scenario == "failed-push":
+                raise RuntimeError("synthetic push failure")
+            # Do not use a real credential or send data to a network service.
+            return actual_run(["git", "push", str(remote), "HEAD:main"], cwd=repo)
+        return actual_run(argv, **kwargs)
+
+    monkeypatch.setattr(ci_checks, "_run", local_run)
+    receipt_path = tmp_path / "repos-api-refresh.json"
+    if scenario == "failed-push":
+        with pytest.raises(RuntimeError, match="synthetic push failure"):
+            ci_checks._cmd_commit_repos_api(None)
+        assert not receipt_path.exists() and not (tmp_path / "output").exists()
+        return
+    assert ci_checks._cmd_commit_repos_api(None) == 0
+    receipt = json.loads(receipt_path.read_text())
+    target = git("rev-parse", "HEAD")
+    assert receipt == {
+        "schema": "repos-api-refresh/1", "repository": REPOSITORY,
+        "run_id": "123", "run_attempt": "2", "producer_head_sha": base,
+        "base_sha": base, "target_sha": target,
+        "state": "unchanged" if scenario == "unchanged" else "changed",
+        "api_changed": scenario == "honesty-only",
+    }
+    assert bool(pushes) == (scenario != "unchanged")
+    assert subprocess.check_output(["git", "-C", str(remote), "rev-parse", "main"], text=True).strip() == target
+    assert f"target_sha={target}" in (tmp_path / "output").read_text()
+    assert "receipt_available=true" in (tmp_path / "output").read_text()
+
+    # A later default-branch update does not turn this no-op into a refresh or
+    # erase a genuine earlier update. The event SHA alone cannot identify either.
+    (repo / "unrelated.txt").write_text("later main", encoding="utf-8")
+    git("add", "unrelated.txt")
+    git("commit", "-qm", "unrelated descendant")
+    later = git("rev-parse", "HEAD")
+    git("push", "-q", str(remote), "HEAD:main")
+    assert later != base and later != target
+    assert json.loads(receipt_path.read_text()) == receipt
+    git("merge-base", "--is-ancestor", target, later)
+
+def test_catalog_receipt_existing_file_never_claimed_as_current(tmp_path, monkeypatch):
+    from scripts import ci_checks
+    path = tmp_path / "repos-api-refresh.json"
+    path.write_text("old receipt")
+    for key, value in {"GITHUB_REPOSITORY": REPOSITORY, "GITHUB_SHA": BASE,
+                       "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
+                       "RUNNER_TEMP": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "output")}.items():
+        monkeypatch.setenv(key, value)
+    ci_checks._record_catalog_refresh(BASE, TARGET, "true")
+    assert path.read_text() == "old receipt"
+    assert "api_changed=true" in (tmp_path / "output").read_text()
+    assert "receipt_available" not in (tmp_path / "output").read_text()

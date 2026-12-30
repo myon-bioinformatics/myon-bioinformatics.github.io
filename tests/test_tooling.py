@@ -447,6 +447,10 @@ def test_refresh_git_push_uses_only_ephemeral_scoped_credentials(monkeypatch, tm
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.abbrev")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "8")
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
     calls = []
 
     def fake_run(argv, **kwargs):
@@ -454,7 +458,8 @@ def test_refresh_git_push_uses_only_ephemeral_scoped_credentials(monkeypatch, tm
         if argv[1] == "status":
             return SimpleNamespace(stdout=" M api/repos.json", returncode=0)
         if argv[1] == "rev-parse":
-            return SimpleNamespace(stdout="a" * 40, returncode=0)
+            sha = "b" if any(call[0][1] == "push" for call in calls) else "a"
+            return SimpleNamespace(stdout=sha * 40, returncode=0)
         return SimpleNamespace(stdout="", returncode=1 if argv[1] == "diff" else 0)
 
     monkeypatch.setattr(ci_checks, "_run", fake_run)
