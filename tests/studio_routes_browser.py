@@ -5702,7 +5702,8 @@ def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, re
         if not menu.evaluate("node=>node.open"):menu.locator("> summary").click()
         with page.expect_download() as download:
             menu.locator('[data-chrome-action="markdown"]:visible').click()
-        assert download.value.path().read_text(encoding="utf-8")==edited
+        casebook_file=download.value.path().read_bytes()
+        assert casebook_file.decode("utf-8")==edited
         draft.fill(edited.replace("［licenseType］","［unknown］"));apply.click()
         expect(state).to_contain_text("⚠️",timeout=120000)
         expect(current).to_have_value(edited)
@@ -5719,8 +5720,77 @@ def test_pdf_studio_application_assistance_manuscript_editor(staged_chromium, re
         draft.fill(changed);apply.click()
         expect(state).to_contain_text("原稿を反映しました",timeout=120000)
         expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1,timeout=120000)
+        def saved(key):
+            if not menu.evaluate("node=>node.open"):menu.locator("> summary").click()
+            with page.expect_download() as exported:
+                menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+            return exported.value.path().read_bytes()
+        geometry_toon=saved("geometry-toon")
+        geometry_markdown=saved("markdown")
+        assert label+"（編集）" in geometry_toon.decode("utf-8")
+        assert label+"（編集）" in geometry_markdown.decode("utf-8")
         # A stale raw edit cannot overwrite another case or a later field edit.
         choose_library(page,"pdf-studio-case","library")
         apply.click()
         expect(state).to_contain_text("様式または記入値が変わっています")
         expect(frame.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+
+    # Fresh context: recover the actual downloaded bytes, without copying them
+    # through the textarea, and do not persist personal field values.
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page=context.new_page()
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
+        page.locator('#pdf-studio .manuscript-edit a[href="#pdf-studio-original-edit"]').click()
+        edit=page.locator("#pdf-studio-original-edit")
+        draft=edit.locator("#pdf-studio-original-draft")
+        file=edit.locator("#pdf-studio-original-file")
+        apply=edit.locator("#pdf-studio-original-apply")
+        state=edit.locator("#pdf-studio-original-status")
+        current=edit.locator("#pdf-studio-source")
+        frame=page.frame_locator("#pdf-studio-preview")
+        def reopen(name, data):
+            file.set_input_files({"name":name,"mimeType":"text/plain","buffer":data})
+        expect(current).to_have_value(before)
+        reopen("document-library.md",casebook_file)
+        expect(draft).to_have_value(edited)
+        expect(state).to_contain_text("原稿ファイルを読み込みました")
+        # Reading is not applying, even when the file was exported by this app.
+        expect(current).to_have_value(before)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_have_count(0)
+        page.once("dialog",lambda d:d.dismiss())
+        reopen("different.md",b"# discard me")
+        expect(draft).to_have_value(edited)
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+        expect(page.locator("#pdf-studio-field-form [name=licenseType]")).to_have_value("")
+        reopen("invalid.md",edited.replace("［licenseType］","［unknown］").encode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(current).to_have_value(edited)
+        expect(frame.locator("h2",has_text="文化財資料：編集後の台帳")).to_be_visible()
+
+        choose_library(page,"pdf-studio-case","geometry")
+        page.once("dialog",lambda d:d.accept())
+        reopen("geometry.toon",geometry_toon)
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(0)
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
+        # The Markdown wrapper exported by PDF reopens its one raw TOON, too.
+        reopen("geometry.md",geometry_markdown)
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("原稿を反映しました",timeout=120000)
+        reopen("document-library.md",casebook_file)
+        expect(state).to_contain_text("座標様式のMarkdown原稿ではありません")
+        expect(draft).to_have_value(geometry_toon.decode("utf-8"))
+        invalid=geometry_toon.decode("utf-8").replace("id: geometry","id: invalid-pdf",1)
+        assert invalid!=geometry_toon.decode("utf-8")
+        reopen("invalid.toon",invalid.encode("utf-8"))
+        apply.click()
+        expect(state).to_contain_text("⚠️",timeout=120000)
+        expect(frame.locator("svg text").filter(has_text=label+"（編集）")).to_have_count(1)
+        assert page.evaluate("Object.values(localStorage).every(value => !value.includes('DEMO-PDF') && !value.includes('文化財資料：編集後の台帳'))")

@@ -797,7 +797,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "rich-markdown-case",
     "pdf-studio", "pdf-studio-design-choice", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
-    "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
+    "pdf-studio-config", "pdf-studio-workspace", "pdf-studio-source", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-original-edit", "pdf-studio-original-load", "pdf-studio-original-file", "pdf-studio-original-draft", "pdf-studio-original-apply", "pdf-studio-original-status",
     "pdf-studio-text", "pdf-studio-mode", "pdf-studio-text-unlock", "pdf-studio-page-toc", "pdf-studio-text-visible", "pdf-studio-text-choice", "pdf-studio-text-value", "pdf-studio-text-file",
     "pdf-review-add", "pdf-review-apply", "pdf-review-check", "pdf-review-controls", "pdf-review-file", "pdf-review-hash", "pdf-review-kind", "pdf-review-manual", "pdf-review-original-checked", "pdf-review-output", "pdf-review-output-checked", "pdf-review-page", "pdf-review-position", "pdf-review-region", "pdf-review-remove", "pdf-review-source", "pdf-review-status", "pdf-review-summary", "pdf-review-text", "pdf-studio-review",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
@@ -2420,8 +2420,9 @@ const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySele
 const originalEdit = panel.querySelector("#pdf-studio-original-draft");
 const originalState = panel.querySelector("#pdf-studio-original-status");
 const originalOpen = panel.querySelector("#pdf-studio-original-load");
+const originalFile = panel.querySelector("#pdf-studio-original-file");
 const originalApply = panel.querySelector("#pdf-studio-original-apply");
-let originalDraftCase, originalDraftRevision, manuscriptRoom;
+let originalDraftCase, originalDraftRevision, manuscriptRoom, originalLoadTicket=0, originalDraftPending=false;
 const prepareManuscript = async text => {
   manuscriptRoom ??= pythonRoom({runtime:config.manuscript_runtime, sources:config.manuscript_sources, module:"makimono_pyodide"});
   if (!manuscriptRoom.ready) await manuscriptRoom.boot();
@@ -2660,22 +2661,54 @@ textFile.addEventListener("change",async()=>{
   if (file.size>256*1024) {status.textContent="⚠️ TOONは256KBまでです";return;}
   await applyGeometrySource(()=>file.text());
 });
-originalOpen.addEventListener("click", async () => {
-  if (busy) return;
-  if (originalDraftCase!==undefined && originalEdit.value!==originalEdit.defaultValue &&
-      !window.confirm("編集中の原稿を現在の様式で置き換えますか？")) return;
-  const before=picker.value, revision=editRevision, item=geometryCase(), priorDraft=originalEdit.value;
+// Opening a file edits the same private draft; applying always uses the
+// existing manuscript/geometry validator. A geometry Markdown export is
+// its registered note plus one raw TOON fence, not a second casebook.
+const readOriginalManuscript = async (file,item) => {
+  const markdown=/\.md$|\.markdown$/i.test(file.name), toon=/\.toon$/i.test(file.name);
+  if(!markdown&&!toon)throw new Error("Markdown（.md）または座標・文字TOON（.toon）を選択してください。");
+  if(toon&&!item)throw new Error("座標・文字TOONに対応する様式を選択してください。");
+  const wrapper=item&&markdown?new TextEncoder().encode(item.source_note+"\n```\n").length:0;
+  if(file.size>256*1024+wrapper)throw new Error("原稿は256KBまでです");
+  const source=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+  if(!source.trim())throw new Error("原稿が空です");
+  if(!item){
+    if(config.geometries.some(row=>source.replace(/\r\n/g,"\n").startsWith(row.source_note)))
+      throw new Error("座標・文字TOONに対応する様式を選択してください。");
+    return source;
+  }
+  if(toon)return source;
+  const normalized=source.replace(/\r\n/g,"\n");
+  if(!normalized.startsWith(item.source_note)||!normalized.endsWith("\n```\n"))
+    throw new Error("選択した座標様式のMarkdown原稿ではありません。");
+  return normalized.slice(item.source_note.length,-4);
+};
+const loadOriginalDraft = async (read,fromFile=false) => {
+  if(busy)return;
+  if(originalDraftCase!==undefined&&(originalDraftPending||originalEdit.value!==originalEdit.defaultValue)&&
+    !window.confirm("編集中または未反映の原稿を置き換えますか？"))return;
+  const ticket=++originalLoadTicket,before=picker.value,revision=editRevision,item=geometryCase(),priorDraft=originalEdit.value;
   originalState.textContent="原稿を準備中";
   try {
-    const text=item ? await editedToon(item) : config.source;
-    if (before!==picker.value || revision!==editRevision || !panel.isConnected || priorDraft!==originalEdit.value) return;
-    originalDraftCase=before; originalDraftRevision=revision;
-    originalEdit.value=originalEdit.defaultValue=text; originalEdit.disabled=false; originalApply.disabled=false;
-    originalState.textContent=item ? "座標・頁は固定し、文字と記入値を編集できます。" : "Markdown＋TOON原稿を編集できます。記入欄の識別子は保持してください。";
-  } catch(error) {originalState.textContent="⚠️ "+String(error?.message??error);}
+    const text=await read(item);
+    if(ticket!==originalLoadTicket)return;
+    if(before!==picker.value||revision!==editRevision||!panel.isConnected||priorDraft!==originalEdit.value){
+      originalState.textContent="⚠️ 読み込み中に入力や様式が変わったため置き換えませんでした。";return;
+    }
+    originalDraftCase=before;originalDraftRevision=revision;originalDraftPending=fromFile;
+    originalEdit.value=originalEdit.defaultValue=text;originalEdit.disabled=false;originalApply.disabled=false;
+    originalState.textContent=fromFile?"原稿ファイルを読み込みました。「原稿の検査・反映」で確認してください。":
+      item?"座標・頁は固定し、文字と記入値を編集できます。":"Markdown＋TOON原稿を編集できます。記入欄の識別子は保持してください。";
+  } catch(error) {if(ticket===originalLoadTicket)originalState.textContent="⚠️ "+String(error?.message??error);}
+};
+originalOpen.addEventListener("click",()=>loadOriginalDraft(item=>item?editedToon(item):config.source));
+originalFile.addEventListener("change",()=>{
+  const file=originalFile.files[0];originalFile.value="";
+  if(file)return loadOriginalDraft(item=>readOriginalManuscript(file,item),true);
 });
 originalApply.addEventListener("click",async()=>{
   if (busy) return;
+  ++originalLoadTicket;
   if (originalDraftCase!==picker.value || originalDraftRevision!==editRevision) {
     originalState.textContent="⚠️ 様式または記入値が変わっています。現在の原稿を読み込んでください。";return;
   }
@@ -2698,7 +2731,7 @@ originalApply.addEventListener("click",async()=>{
     } catch(error) {originalState.textContent="⚠️ "+String(error?.message??error);return;}
     finally {busy=false;}
   }
-  originalDraftRevision=editRevision;originalEdit.defaultValue=text;originalState.textContent="原稿を反映しました。記入値の照合・印刷・保存はこの工房でできます。";
+  originalDraftRevision=editRevision;originalEdit.defaultValue=text;originalDraftPending=false;originalState.textContent="原稿を反映しました。記入値の照合・印刷・保存はこの工房でできます。";
 });
 document.addEventListener('ui-chrome-action', async event => {
   const {key} = event.detail || {};
@@ -3043,6 +3076,9 @@ def pdf_panel(ui):
         + html.escape(initial_geometry["source"] if initial_geometry else source) + '</textarea>'
         '<p>原稿を明示的に読み込んで編集できます。既存の座標・頁または記入欄の識別子が異なる場合は反映しません。</p>'
         '<button id="pdf-studio-original-load" type="button" class="ui-button">編集する原稿を読み込む</button>'
+        '<label for="pdf-studio-original-file">保存した原稿を開く（端末内）</label>'
+        '<input id="pdf-studio-original-file" class="ui-input" type="file" accept=".md,.markdown,.toon" data-chrome-private>'
+        '<small>座標・文字TOONは対応する様式を選択してから開きます。読み込んだだけでは、原稿や記入値を変更しません。</small>'
         '<label for="pdf-studio-original-draft">原稿の編集</label>'
         '<textarea id="pdf-studio-original-draft" class="ui-input" autocomplete="off" data-chrome-private placeholder="Markdown＋TOON または座標・文字TOON" disabled></textarea>'
         '<button id="pdf-studio-original-apply" type="button" class="ui-button" disabled>原稿の検査・反映</button>'
@@ -3080,7 +3116,7 @@ def pdf_panel(ui):
                               "#pdf-studio-text :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-workspace h2{margin:0}#pdf-studio-status{margin:0}"
                               "#pdf-studio-page-toc ol{display:flex;gap:8px;list-style:none;margin:8px 0;padding:0 0 8px;overflow-x:auto}#pdf-studio-page-toc li{flex:none}"
-                              "#pdf-studio-text-file{min-width:0;max-width:100%;box-sizing:border-box}"
+                              "#pdf-studio-text-file,#pdf-studio-original-file{min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-studio-review{min-width:0;max-width:100%;overflow-wrap:anywhere}"
                               "#pdf-studio-review :is(select,textarea,input[type=file]){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}"
                               "#pdf-review-controls:not([hidden]){display:grid;gap:8px}"
