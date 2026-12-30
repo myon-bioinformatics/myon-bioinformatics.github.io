@@ -928,17 +928,16 @@
   "missing": []
  },
  "https://www.hellowork.mhlw.go.jp/doc/kounenrei.pdf": {
-  "state": "unmatched",
+  "state": "same",
   "on": "2026-12-30",
   "found": [
    "60歳以後の各月に支払われた賃金の原則10％です",
    "初日から起算して４か月以内",
    "支給対象月に支払われた賃金が397,369円以上の場合",
-   "算定された支給額が2,562円以下である時は"
+   "算定された支給額が2,562円以下である時は",
+   "通算して５年以上ある被保険者で"
   ],
-  "missing": [
-   "被保険者であった期間が５年以上あること。"
-  ]
+  "missing": []
  },
  "https://www.hellowork.mhlw.go.jp/doc/saishuushokuteate.pdf": {
   "state": "same",
@@ -977,10 +976,13 @@
    "180で割って算出",
    "およそ50～80％",
    "令和8年8月1日現在",
+   "基本手当日額の30日分又は50日分に相当する高年齢求職者給付が支給されます。",
+   "失業認定は一般の受給資格者の場合とは異なり1回限りです。",
    "延長できる期間は最長で3年間",
    "引き続き30日以上働くことができなくなったとき",
    "通算して12か月以上あること",
-   "離職した日の翌日から1年間"
+   "離職した日の翌日から1年間",
+   "高年齢受給資格の決定を受けなければなりません。"
   ],
   "missing": []
  },
@@ -1358,7 +1360,7 @@
    "多子世帯の学生は所得制限なく授業料等の減免の対象"
   ],
   "missing": [
-   "高3の春から申し込みOK!"
+   "高3の春から"
   ]
  },
  "https://www.mhlw.go.jp/bunya/roudoukijun/faq_asbest23.html": {
@@ -1967,14 +1969,13 @@
   "missing": []
  },
  "https://www.mhlw.go.jp/web/t_doc?dataId=84081000&dataType=0&pageNo=3": {
-  "state": "unmatched",
+  "state": "same",
   "on": "2026-12-30",
   "found": [
-   "から出産予定月の翌々月までの期間"
+   "から出産予定月の翌々月までの期間",
+   "世帯に出産する予定の被保険者又は出産した被保険者"
   ],
-  "missing": [
-   "世帯に出産する予定の被保険者又は出産した被保険者がある場合においては"
-  ]
+  "missing": []
  },
  "https://www.mhlw.go.jp/web/t_doc?dataId=84082000&dataType=0&pageNo=3": {
   "state": "same",
@@ -1997,6 +1998,1220 @@
   "on": "2026-12-30",
   "found": [
    "控除期間を13年間に拡充する"
+  ],
+  "missing": []
+ },
+ "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2027/20261225taikou.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和10年１月１日以後に行う被相続人居住用家屋",
+   "相続に係る所有権の移転登記等に対する登録免許税の免税措置について"
+  ],
+  "missing": []
+ },
+ "https://www.moj.go.jp/MINJI/minji05_00599.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "10万円以下の過料の適用対象となる",
+   "知った日から3年以内に相続登記の申請をすることが義務付けられました",
+   "遺産分割が成立した日から3年以内に"
+  ],
+  "missing": []
+ },
+ "https://www.moj.go.jp/MINJI/minji05_00602.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "特定の相続人が単独で申出可",
+   "登録免許税がかからない"
+  ],
+  "missing": []
+ },
+ "https://www.moj.go.jp/ONLINE/FAMILYREGISTER/5-1.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "出生の日から14日以内",
+   "国外で出生したときは3か月以内",
+   "手数料はかかりません"
+  ],
+  "missing": []
+ },
+ "https://www.moj.go.jp/ONLINE/FAMILYREGISTER/5-4.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "国外で死亡したときは、その事実を知った日から3か月以内",
+   "死亡の事実を知った日から7日以内",
+   "死亡者の死亡地・本籍地又は届出人の所在地の市役所、区役所又は町村役場"
+  ],
+  "missing": []
+ },
+ "https://www.nanbyou.or.jp/entry/5460": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "33,330円を超える月が年間３月以上ある場合",
+   "支給認定の有効期間は、原則１年以内で",
+   "認定審査期間は２～３か月程度です。",
+   "負担上限月額は所得階層にかかわらず月額1,000円です。",
+   "遡りの期間は原則として申請日から1か月です。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/denshibenri_kojin/denshibenri_kojin/shinsei_kojin.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "付加保険料納付（辞退）申出"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/denshibenri_kojin/denshibenri_rorei/denshi_fuyo/fuyokoumoku.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "65歳以上の場合172万円以下、または65歳未満の場合122万円以下の年金額"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/section/faq/jukyu/jukyushatodoke/kyotsu/shibo/20140421.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "10日（国民年金は14日）以内に"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/section/faq/jukyu/seido/sonota-kyufu/shienkyufukin/hagaki/kigen.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "はがきに記載している提出期限を過ぎても、手続きは可能です。",
+   "令和9年1月4日（月曜）までに日本年金機構へ届くよう手続きした場合、"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/section/faq/kokunen/seido/kanyu/ninikanyu/20140916.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "昭和50年4月1日以前に生まれた方については、70歳になるまでの間で"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/izokunenkin/jukyu-yoken/20150401-04.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "243,800円",
+   "847,300円",
+   "令和18年3月末日までのとき",
+   "子のある配偶者が受け取るとき"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/izokunenkin/jukyu-yoken/20150424.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "報酬比例部分の4分の3の額となります",
+   "子のない30歳未満の妻は、5年間のみ受給できます。",
+   "子のない夫は、55歳以上である方に限り受給できますが"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/kyotsu/rikon/20140421-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "国民年金の老齢基礎年金等には影響はありません。",
+   "平成19年4月1日以後に離婚等をし、"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/kyotsu/rikon/20140421-03.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "3号分割請求は認められません。",
+   "平成20年5月1日以後に離婚等をし、",
+   "当事者双方の合意は必要ありません。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/kyotsu/rikon/20140421-04.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "6カ月経過するまでに限り、分割請求することができます。",
+   "（令和8年4月1日前に離婚等をした場合は2年以内）"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/kyotsu/shikyu/20140421-01.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "権利が発生してから5年を経過したときは、時効によって消滅します"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/jukyu-yoken/20140421-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "厚生年金保険等に1年以上加入していたこと。",
+   "昭和41年4月1日以前に生まれたこと。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/jukyu-yoken/20140421-05.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "年金額には反映されませんが受給資格期間としてみなすことができる期間があり、この期間を「合算対象期間」といいます。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/jukyu-yoken/20150401-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "65歳から受け取ることができます",
+   "受給資格期間が10年以上ある場合に",
+   "昭和31年4月1日以前生まれの方は、844,900円となります。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/koyou-chosei/20140421-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "最高で賃金（標準報酬月額）の4％に当たる額"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/shougainenkin/jukyu-yoken/20150401-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "300月とみなして計算します。",
+   "3級の最低保障額"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/shougainenkin/jukyu-yoken/20150514.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1,059,125円",
+   "243,800円",
+   "847,300円",
+   "初診日が令和18年3月末日までのときは、初診日において65歳未満であれば",
+   "請求書は65歳の誕生日の前々日までに提出する必要があります。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/shougainenkin/jukyu-yoken/20200805.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "3,858,000円を超える場合は2分の1の年金額が支給停止となります"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/1go-dokuji/20140422-01.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "保険料を納めた月数に応じて120,000円～320,000円です。",
+   "寡婦年金を受けられる場合は、どちらか一方を選択します。",
+   "死亡一時金を受ける権利の時効は、死亡日の翌日から2年です。",
+   "遺族が、遺族基礎年金の支給を受けられるときは支給されません。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/1go-dokuji/20140422-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "10年以上継続して婚姻関係",
+   "その妻が60歳から65歳になるまでの間支給されます。",
+   "老齢基礎年金・障害基礎年金を受けたことがあるときは支給されません。",
+   "老齢基礎年金額の4分の3の額です。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/shienkyufukin/izoku.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "4,918,000円＋扶養親族の数×38万円",
+   "5,620円（月額）"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/shienkyufukin/rourei.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "5,620円×保険料納付済期間",
+   "826,500円を超え926,500円以下である方",
+   "請求者本人を含む世帯全員の市町村民税が非課税となっている"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/shienkyufukin/syougai.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "4,918,000円＋扶養親族の数×38万円",
+   "5,620円（月額）",
+   "7,025円（月額）"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/tetsuduki/kyotsu/jukyu/20140731-01.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "亡くなった月分までの年金については、未支給年金として",
+   "戸籍謄本・住民票は、亡くなった日より後に交付されたものが必要です。",
+   "生計を同じくしていた遺族が受け取ることができます"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/tetsuduki/rourei/seikyu/20140421-26.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "誕生月の末日（1日生まれの方は前月末日）までに必ずご提出ください。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/jukyu/tetsuduki/rourei/seikyu/gaiyou.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "受給開始年齢に到達する3カ月前に",
+   "受給開始年齢の誕生日の前日以降に、添付書類とともに",
+   "年金を受けられるようになったときから5年を過ぎると"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/hokenryo/fukanofu.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "200円×480月（40年）=96,000円（年額）",
+   "847,300円（※）＋96,000円＝943,300円（年額）",
+   "付加保険料は、1カ月当たり400円です。",
+   "付加年金額（年額）は、200円×付加保険料を納付した月数で計算し、",
+   "国民年金基金の加入員である方"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/hokenryo/hokenryo.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1カ月あたり17,920円です（令和8年度）"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/kanyu/20140627-03.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "保険料の納付月数が480月（40年）未満の方",
+   "日本国内に住所を有する60歳以上65歳未満の方",
+   "老齢基礎年金の繰上げ支給を受けていない方",
+   "遡って加入することはできません。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/menjo/20150402-01.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "失業等のあった月の前月から免除が受けられます",
+   "年度」は、7月から翌年6月までです",
+   "申請時点から2年1カ月前までの期間"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/menjo/20150428.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "168万円+扶養親族等控除額+社会保険料控除額等",
+   "20歳以上50歳未満の方",
+   "失業等した方の前年所得にかかわらず",
+   "（扶養親族等の数+1）×35万円+32万円"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/menjo/20150514.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "128万円+扶養親族等の数×38万円+社会保険料控除等",
+   "家族の方の所得の多寡は問いません",
+   "申請時点から2年1カ月前までの期間"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/menjo/20180810.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "3カ月前から6カ月間の国民年金保険料が免除されます",
+   "が属する月の前月から4カ月間",
+   "出産予定日の6カ月前から届出可能です",
+   "妊娠85日（4カ月）以上の出産をいいます"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kokunen/menjo/ikujimenjo.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1歳になる誕生日の前月までの最大12カ月間",
+   "令和8年10月1日以降、1歳になるまでの子（※）を養育する",
+   "子を養育することとなった日の属する月から",
+   "産前産後免除期間に引き続く9カ月間",
+   "育児免除の要件を満たした日以降、速やかに届出してください。",
+   "（所得要件はありません）"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kounen/hokenryo/hoshu/20150515-01.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "厚生年金保険料率は18.3％で固定されています"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kounen/hokenryo/menjo/20150120.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その月前1年以内に被保険者期間がない場合は、みなし措置は受けられません",
+   "子どもが3歳に達するまでの養育期間中に標準報酬月額が低下した場合",
+   "本人から直接提出することができます",
+   "申出日の前月までの2年間についてみなし措置が認められます"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kounen/hokenryo/menjo/ikuji-menjo/20140327-05.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "14日以上育児休業等を取得した場合は免除となります",
+   "満3歳未満の子を養育するための育児休業等",
+   "終了日から起算して1カ月以内の期間中",
+   "連続した1カ月を超える育児休業等を取得した場合に限り免除"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kounen/hokenryo/menjo/sankyu-menjo/20140509-02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "以前42日（多胎妊娠の場合は98日）から出産の日後56日まで",
+   "産前産後休業期間中における給与が有給・無給であるかは問いません",
+   "終了日から起算して1カ月以内の期間中",
+   "被保険者・事業主両方の負担が免除されます"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/kounen/info/jireishokai/henreiikuji.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "理由書および被保険者が休業していることの事実確認ができる書類（例：出勤簿、賃金台帳等）の添付が必要です。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/5-1.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "按分割合の上限は50％となっており",
+   "死亡した日から起算して１カ月を経過すると請求することができなくなります。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/LK03-2.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "初診日から1年6カ月を過ぎた日をいいます",
+   "身体障害者手帳の等級とは異なります"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/LK03-3.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "36月以上180月未満",
+   "上記の金額に8,500円が加算されます",
+   "原則として、年収850万円未満の方が該当します"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/pamphlet/kyufu.files/miseikyu.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "「特別支給の老齢厚生年金」は、請求を遅らせても、増額することはありません。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/service/yougo/sagyo/ninteibi.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "初診日から1年6カ月以内に、次に該当する日があるときは",
+   "透析を初めて受けた日から起算して3カ月を経過した日"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/shinsei/jukyu/kyotsu/20140731-02.files/514.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "５年（未支払給付金は２年）を経過したときは時効によって消滅します。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/shinsei/jukyu/sonota-kyufu/20181011-04.files/CN45.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "死亡一時金の請求は、死亡日から２年以内に行ってください。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/shinsei/kokunen/menjoyuyo/menjo.files/mennzyo.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "事由が発生した前月から事由が発生した年の翌々年の6月までの期間について免除等を申請することができます。",
+   "申請書が受理された月から2年1カ月前（すでに保険料が納付済の月を除く）まで"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/tokusetsu/rikonbunkatsukaisei.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "2年から5年に変更されました。"
+  ],
+  "missing": []
+ },
+ "https://www.nenkin.go.jp/tokusetsu/voluntary_coverage.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1カ月あたり17,920円（令和8年度）です。",
+   "年金（年額）を約21.2万円受け取れます。"
+  ],
+  "missing": []
+ },
+ "https://www.npa.go.jp/hanzaihigai/meeting/kyufu_kyouka/kaisai/1st/shiryou02.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "上限：120万円"
+  ],
+  "missing": []
+ },
+ "https://www.npa.go.jp/higaisya/kyuhu/pdf/hankyuu.pdf": {
+  "state": "unmatched",
+  "on": "2026-12-30",
+  "found": [],
+  "missing": [
+   "その理由のやんだ日から６か月以内に申請をすることができます。",
+   "加療１月以上、かつ、入院３日以上を要した負傷又は疾病",
+   "発生を知った日から２年を経過したとき",
+   "過失による交通事故の被害には、給付金は支給されません。"
+  ]
+ },
+ "https://www.npa.go.jp/policies/application/form/09/02.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "申請者の住所地を管轄する都道府県公安委員会"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/publication/pamph/gensen/2026kaisei.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "65万円の最低保障額が74万円に引き上げられました。",
+   "（136 万円超 207 万円以下）"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/publication/pamph/koho/kurashi/html/02_2.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "パート収入が169万円（※）以下の方の配偶者は"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/nozei/nofu/24100011.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "災害がやんだ日から2か月以内"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/nozei/nofu/24200039.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "e-Taxにより猶予を申請することができますので、ご利用ください。",
+   "納付すべき国税の納期限から6か月以内"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/nozei/nofu_konnan/pdf/0021001-141_05.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "申請日から延滞税が軽減・免除されます。",
+   "税務署長の職権による猶予を検討します。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/shinkoku/jyunkaku/index.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "準確定申告書をe-Taxで提出する場合には、以下の書類の提出が必要です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026011-122.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "書面によって確定申告を行う場合、青色申告特別控除の控除額は最高10万円となります。",
+   "最高75万円の青色申告特別控除を受けることができるようになります。",
+   "青色申告特別控除の適用を受けられなくなります。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/2025/03/order3/3-3_11.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "配偶者その他の親族が加入者となっている掛金はあなたの控除の対象となりません。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/2025/04/4_01.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "源泉徴収票等の添付又は提示は不要です"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/2026/pdf/060.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和９年２月16日（火）から同年３月15日（月）まで",
+   "以前でも提出することができます。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/joto/3302.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "一定の書類を添えて確定申告をすることが必要です。",
+   "住まなくなってから3年を経過する日の属する年の12月31日まで",
+   "所有期間の長短に関係なく譲渡所得から最高3,000万円まで控除",
+   "親子や夫婦など「特別の関係がある人」に対して売ったものでないこと。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/joto/3306.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "3年を経過する日の属する年の12月31日までに売ること。",
+   "売却代金が1億円以下であること。",
+   "平成28年4月1日から令和9年12月31日までの間に売って",
+   "昭和56年5月31日以前に建築されたこと。",
+   "相続人の数が3人以上である場合は2,000万円までとなります。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/joto/3370.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "この特例と住宅借入金等特別控除制度は併用できます。",
+   "合計所得金額が3,000万円を超える年がある場合は、その年のみ適用できません。",
+   "売った年の1月1日において所有期間が5年を超えていること",
+   "買換資産について償還期間10年以上の住宅ローンを有すること"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/joto/3390.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和9年12月31日までに住宅ローンのあるマイホームを",
+   "残りの金額が、損益通算の限度額となります",
+   "譲渡の年の翌年以後3年間繰り越して控除（繰越控除）することができます。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/osirase/9206.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "原則として猶予期間中の各月に分割して納付する必要があります。",
+   "猶予を受ける金額が100万円以下である場合",
+   "猶予期間中の延滞税が免除または軽減されます。",
+   "納付すべき国税の納期限から6か月以内に申請書が提出されていること。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1110.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "1個または1組の価額が30万円超のもの",
+   "令和8年分から適用される金額は「62万円以下」です。",
+   "次の(1)と(2)のうちいずれか多い方の金額です。",
+   "詐欺や恐喝の場合には、雑損控除は受けられません。",
+   "（災害関連支出の金額-保険金等の額）-5万円"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1120.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "が200万円未満の人は、",
+   "その年の1月1日から12月31日までの間に支払った医療費であること",
+   "次の式で計算した金額（最高で200万円）です。",
+   "確定申告期限等から5年を経過する日までの間"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1129.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "から12,000円を差し引いた金額（最高88,000円）です。",
+   "を併せて受けることはできません。",
+   "予防接種＜定期予防接種、インフルエンザワクチンの予防接種＞",
+   "更正の請求や修正申告によりこの選択を変更することはできません。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1130.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "給与や公的年金等から差し引かれた金額の全額です。",
+   "自己または自己と生計を一にする配偶者やその他の親族の負担すべき社会保険料を支払った場合"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1130_qa.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その社会保険料を支払ったのは妻になります。",
+   "過去の年分のものであっても本年分の社会保険料控除の対象になります。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1135.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "いわゆる心身障害者扶養共済制度の掛金",
+   "控除できる金額は、その年に支払った掛金の全額です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1150.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "の40パーセント相当額",
+   "のいずれか低い金額 - 2000円 ＝ 寄附金控除額",
+   "寄附した団体などから交付を受けた寄附金の受領証（領収書）"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1155.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "ふるさと納税ワンストップ特例の申請が無効となるため",
+   "ふるさと納税先が5団体以内の場合に限り",
+   "全額控除（所得割額の20％を限度）します。",
+   "所得控除の対象となる寄附金の額は、総所得金額等の40％が上限です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1160.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "同居特別障害者（注）",
+   "扶養控除の適用がない16歳未満の扶養親族",
+   "精神または身体に障害のある年齢が満65歳以上の人で、",
+   "納税者自身、同一生計配偶者または扶養親族が所得税法上の障害者に当てはまる場合には"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1171.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "が500万円以下であること。",
+   "その人と事実上婚姻関係と同様の事情にあると認められる一定の人がいないこと。",
+   "ひとり親控除は令和2年分の所得税から適用されます。",
+   "令和8年分から適用される金額は「62万円以下」です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1177.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "年間の合計所得金額が123万円以下であること。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1180.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その年12月31日現在の年齢が16歳以上の人をいいます。",
+   "その老人ホームが居所となり、同居しているとはいえません。",
+   "令和8年分から適用される金額は「62万円以下」です。",
+   "納税者と生計を一にしていること。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1180_qa.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その年の給与収入が136万円以下であれば",
+   "兄弟のうち、だれか1人だけが扶養控除の対象とすることができます。",
+   "常に生活費、療養費等の送金が行われているなど「生計を一」にしていること"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1185.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "お住まいの市区町村の窓口にお尋ねください。",
+   "要介護認定を受けられただけでは障害者控除の対象とはなりません"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1191.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和8年12月1日に施行され、令和8年分から適用される金額です。",
+   "合計所得金額が1,000万円を超える場合は、配偶者控除は受けられません。",
+   "年間の合計所得金額が62万円以下",
+   "給与のみの場合は給与収入が136万円以下"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1191_qa.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "配偶者が死亡した時の現況において、控除対象配偶者の該当要件を満たしているか否かを判定し"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1195.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "年間の合計所得金額が62万円超（注）133万円以下",
+   "配偶者特別控除は夫婦の間で互いに受けることはできません。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1211-1.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "10年以上にわたり分割して返済する方法になっている",
+   "が、2,000万円以下であること。",
+   "令和4年1月1日から令和12年12月31日までの間",
+   "住宅の新築等の日から6か月以内に居住の用に供していること。",
+   "年末残高等×0.7％（31.5万円）"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1211-3.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "年末残高等×0.7％（24.5万円）",
+   "昭和57年1月1日以後に建築されたものであること。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1211-4.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "が100万円を超えており、その2分の1以上の額が自己の居住用部分の工事費用であること。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1219.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "これらの控除のいずれか1つの選択適用となります。",
+   "太陽光発電設備設置工事が含まれる場合は350万円"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1220.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "が50万円を超えるものであること。",
+   "この控除は、住宅ローン等の利用がなくても適用できます。",
+   "バリアフリー改修工事の日から6か月以内に居住の用に供していること。",
+   "以後居住の用に供した場合は、200万円です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1222.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "住宅耐震改修をした場合は、250万円です。",
+   "平成26年4月1日から令和10年12月31日までの間に",
+   "昭和56年5月31日以前に建築されたものに限ります。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1228.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和6年4月1日から令和10年12月31日までの間"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1410.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "給与所得の金額は、給与等の収入金額から給与所得控除額を差し引いて算出しますが"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1902.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "500万円を超え750万円以下",
+   "その確定申告書は期限後申告であっても適用されます。",
+   "住宅や家財の損害金額がその価額の2分の1以上",
+   "災害にあった年の所得金額の合計額が1,000万円以下の方"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1910.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "中途退職したまま再就職しない場合は年末調整を受けられません",
+   "中途退職した年の翌年以降5年以内であれば"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2020.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その年中の公的年金等の収入金額が400万円以下である。",
+   "給与の収入金額が2,000万円以下、かつ、給与を1か所から受けていて"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2022.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "各相続人等が連署により準確定申告書を提出することになります",
+   "死亡の日までに被相続人が支払った医療費であり",
+   "相続の開始があったことを知った日の翌日から4か月以内",
+   "被相続人の死亡当時の納税地の税務署長に提出します"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2026.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "更正の請求ができる期間は、原則として法定申告期限から5年以内です。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2030.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その年の翌年1月1日から5年間提出することができます",
+   "その年の翌年1月1日から5年間提出することができます。",
+   "申告しても還付される所得税額はありません",
+   "還付申告書は、確定申告期間とは関係なく"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2070.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "e-Taxによる電子申告を行っている場合は、最高65万円の青色申告特別控除が受けられます。",
+   "その損失額を翌年以後3年間にわたって繰り越して",
+   "不動産所得、事業所得および山林所得を通じて最高10万円を控除することとされています。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2090.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "事業の開始等の事実があった日の属する年分の確定申告期限まで",
+   "都道府県税事務所、年金事務所、労働基準監督署等にも届出書等の提出が必要となる場合もあります"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4114.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "相続等により取得したとみなされて、相続税の課税対象となります。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4124.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "この特例の適用を受けるためには、相続税の申告書に"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4152.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "3,000万円 ＋ 600万円 × 法定相続人の数",
+   "その放棄がなかったものとした場合の相続人の数をいいます。",
+   "養子のうち1人までを法定相続人に含めます。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4158.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "相続税の申告期限までに分割されていない財産は税額軽減の対象になりません"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4161.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "令和6年1月1日から死亡の日までの間",
+   "相続開始前7年以内"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4205.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "翌日から10か月以内に行うことになっています。",
+   "被相続人の住所地を所轄する税務署です。",
+   "遺産に係る基礎控除額の範囲内であれば申告も納税も必要ありません。"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/shiraberu/taxanswer/yogo/senmon.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "その年12月31日現在の年齢が19歳以上23歳未満の方",
+   "その年12月31日現在の年齢が70歳以上の方"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/04.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "「事業廃止届出書」も提出してください。",
+   "「青色申告の取りやめ届出書」も提出してください。",
+   "事業の開始等の事実があった日の属する年分の確定申告期限までに提出してください。",
+   "新たに事業所得、不動産所得又は山林所得を生ずべき事業の開始等をした方"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/09.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "から2月以内。）に提出してください。",
+   "承認されたものとみなされます。",
+   "青色申告書による申告をしようとする年の3月15日まで"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/43.htm": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "廃業した年分の所得税の確定申告期限",
+   "青色申告を取りやめようとする年の所得税の確定申告期限"
+  ],
+  "missing": []
+ },
+ "https://www.nta.go.jp/users/gensen/2026kiso/pdf/0026005-024.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "38 万円（改正前：35 万円）に引き上げられました",
+   "令和９年分以後の所得税について適用されます"
+  ],
+  "missing": []
+ },
+ "https://www.pref.nagano.lg.jp/police/soudan/higai/kyufu.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "日本国籍を有する人又は日本国内に住所を有する人です。"
+  ],
+  "missing": []
+ },
+ "https://www.shouman.jp/assist/expenses": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "を超える月が年間6回以上ある場合"
+  ],
+  "missing": []
+ },
+ "https://www.shouman.jp/assist/outline": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "18歳未満の児童等が対象です。",
+   "20歳未満の者も対象とします",
+   "厚生労働大臣が定める疾病の程度である児童等が対象です。"
+  ],
+  "missing": []
+ },
+ "https://www.shouman.jp/assist/process/": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "医療意見書の記載は、小児慢性特定疾病指定医のみが行えます。",
+   "受給者証の認定期間は原則1年です。"
+  ],
+  "missing": []
+ },
+ "https://www.shouman.jp/pdf/contents/leaflet_retroactive_benefit_two_page_spread.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "前倒し期間は原則として申請日から1か月とします。",
+   "最長3か月まで延長します"
+  ],
+  "missing": []
+ },
+ "https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/file/20160818.pdf": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "日までに申請先に届け出れば特例が適用されます。",
+   "確定申告をする方や６団体以上にワンストップ"
+  ],
+  "missing": []
+ },
+ "https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/deduction.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "年末調整等により所得税が0円になっていて、住民税からのみ控除を受ける方は、住民税に関する申告書をお住まいの市区町村に提出する必要があります。"
+  ],
+  "missing": []
+ },
+ "https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/procedure.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "ふるさと納税を行う自治体の数が5団体以内である場合に限り"
+  ],
+  "missing": []
+ },
+ "https://www.soumu.go.jp/menu_kyotsuu/important/topics081127.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "5万円以下の過料に処されることがあります。",
+   "転入した日から14日以内に",
+   "転居した日から14日以内に"
+  ],
+  "missing": []
+ },
+ "https://www.tkai.jp/reconstruction/overview.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "全壊世帯に100万円、大規模半壊世帯に50万円が支給され",
+   "単数世帯は各3/4相当の金額",
+   "都道府県からのお知らせ(公示)を参照してください。"
+  ],
+  "missing": []
+ },
+ "https://www.tkai.jp/reconstruction/support.html": {
+  "state": "same",
+  "on": "2026-12-30",
+  "found": [
+   "加算支援金：災害発生日から37ヶ月以内",
+   "基礎支援金：災害発生日から13ヶ月以内",
+   "被災当時にお住まいの市区町村に申請してください。"
   ],
   "missing": []
  }
