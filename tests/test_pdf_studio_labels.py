@@ -118,7 +118,7 @@ def test_application_assistance_uses_pdf_save_room_and_the_canonical_rule(tmp_pa
     graph["nodes"].append({"id":"Tool:pdf-studio","type":"Tool","name":"申請・PDF工房"})
     graph["edges"].append({"source":procedure["id"],"relation":"partOf","target":"Tool:pdf-studio"})
     index = discovery.validate_catalog(discovery.catalog(graph, {"pdf-studio"}))
-    assert index[procedure["id"]]["href"].endswith("/tools/#pdf-studio")
+    assert index[procedure["id"]]["href"].endswith("/tools/#pdf-studio?procedure=iryohi-kojo")
     assert "医療費控除" in index[procedure["id"]]["about"]
     assert '["application_assistance", "assess", [input?.rule, input?.answers]]' in pages.SAVE_JS
     sources = pages.save_sources()

@@ -5880,6 +5880,46 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width,theme", [(320, "modern"), (1280, "github-like")])
+def test_procedure_guide_leads_from_words_search_target(staged_chromium, width, theme):
+    """A target opens only its informational card; no personal answer, estimate, or form draft is changed."""
+    origin = os.environ["STUDIO_ORIGIN"] + "/tools/"
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        assert page.goto(origin + "#pdf-studio").ok
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        panel = page.locator("#procedure-guide-panel")
+        selected = panel.locator("#procedure-guide-selected")
+        expect(panel).to_be_attached()
+        expect(panel).to_be_hidden()
+        page.evaluate("location.hash = 'pdf-studio?procedure=kogaku-ryoyohi'")
+        card = selected.locator('[data-program="kogaku-ryoyohi"]')
+        expect(card).to_be_visible(timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(card).to_have_attribute("data-truth", "unknown")
+        expect(card.locator(".guide-amount")).to_have_count(0)
+        expect(card.locator(".guide-links a").first).to_be_visible()
+        expect(panel.locator("#procedure-guide-question")).to_be_hidden()
+        expect(panel.locator("[data-guide-event]:checked")).to_have_count(0)
+        panel.locator("#procedure-guide-text").fill("入力中の情報")
+        page.evaluate("location.hash = 'pdf-studio?procedure=iryohi-kojo'")
+        medical = selected.locator('[data-program="iryohi-kojo"]')
+        expect(medical).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(medical.locator("[data-guide-detail]")).to_be_visible()
+        expect(panel.locator("#procedure-guide-text")).to_have_value("入力中の情報")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.go_back()
+        expect(card).to_be_visible(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        page.evaluate("location.hash = 'pdf-studio?procedure=unknown'")
+        expect(panel).to_be_hidden()
+        page.evaluate("location.hash = 'pdf-studio'")
+        expect(panel).to_be_hidden()
+        expect(selected.locator("article")).to_have_count(0)
+
+
 @pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
 def test_pdf_studio_application_assistance(staged_chromium, request, width, theme):
     """The anonymous application panel uses the real room, not a second calculator or network submission."""

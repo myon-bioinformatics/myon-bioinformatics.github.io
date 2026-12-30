@@ -5996,7 +5996,7 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     routes = {tool['id'] for tool in PAGES._front_module().portal_tools()}
     assert {f'Tool:{tool}' for tool in routes} <= rows.keys()
     assert all(rows[f'Tool:{tool}']['href'] == discovery.SITE + 'tools/#' + tool for tool in routes)
-    assert all(row['href'].split('#')[-1] in routes for row in rows.values() if row['kind'] != 'repository')
+    assert all(row['href'].split('#')[-1].split('?')[0] in routes for row in rows.values() if row['kind'] != 'repository')
     assert any(row['id'].startswith('Feature:unit-studio:') and '手書き' in row['label'] for row in rows.values())
     from scripts.procedure_guide import tables
     programs = {row["id"]: row for row in tables()["programs"] if row["id"] != "iryohi-kojo"}
@@ -6004,7 +6004,9 @@ def test_discovery_uses_actual_graph_routes_and_pinned_reference_metadata(monkey
     assert indexed.keys() == programs.keys()
     for ident, row in indexed.items():
         assert row["label"] == programs[ident]["name"]
-        assert row["href"] == discovery.SITE + "tools/#pdf-studio"
+        assert row["href"] == discovery.SITE + "tools/#pdf-studio?procedure=" + ident
+        for wrong in ("#pdf-studio?procedure=unknown", "#pdf-studio?procedure=" + ident + "&x=1", "#pdf-studio"):
+            assert not discovery._known_link({**row, "href": discovery.SITE + "tools/" + wrong})
         assert row["parent"] == "Tool:pdf-studio"
         if programs[ident].get("estimate_review"):
             headline = programs[ident]["plain"]
@@ -8467,3 +8469,18 @@ for one in (text, 'a: 1'):
     back, other = map(json.loads, subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout.splitlines())
     assert back["state"] == got["state"] and back["said"] == words["answers_opened"]
     assert other["state"] == tool.start() and other["said"] == words["answers_not_opened"]
+
+def test_procedure_guide_search_preview_is_not_an_answer(guide):
+    tool, _ = guide
+    words = tool.guide_words()
+    ready = tool.Guide(tool.published(tool.tables(ROOT), {}))
+    state = tool.start()
+    for ident, program in ready.programs.items():
+        preview = tool.view(ready, state, words, preview=ident)["selected"]
+        assert f'data-program="{ident}"' in preview and 'data-truth="unknown"' in preview
+        assert html.escape(program["form"]["url"], quote=True) in preview
+        assert 'class="guide-amount"' not in preview and 'data-guide=' not in preview
+        assert ('data-guide-detail' in preview) == (ident == "iryohi-kojo")
+    for wrong in ("", "unknown", "https://example.test", "iryohi-kojo&x=1"):
+        assert tool.view(ready, state, words, preview=wrong) == {"selected": ""}
+    assert state == tool.start()
