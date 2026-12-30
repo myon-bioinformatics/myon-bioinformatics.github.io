@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#e62b26bb624ac82c36d97c239add44839b624aa8" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#894784de18904e8256f913b6d0d29ce7b77143ad" }
 
 [[package]]
 name = "browserbase"
@@ -100,7 +100,7 @@ wheels = [
 [[package]]
 name = "fluid-full-speed-simulation"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#e08a7a8d0e05bedf27c63551f8d20abaec0fe552" }
+source = { git = "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation?branch=main#d38985bc238ecc847a8d1b270ea000d4ccb069bb" }
 
 [[package]]
 name = "gh-identity-dev"
@@ -692,7 +692,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#95956775459e19b26371a64241e637b4b02e6d55" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#b34f988626c9cdf4a243a97cbe4d82bfc624b390" }
 
 [[package]]
 name = "pytest"

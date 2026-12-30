@@ -241,17 +241,17 @@ def pyramid_panel(ui):
     from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
 
     def make(title, words):
-        # 🌊 FFSS sorts at build time (its defaults: 280 bars, seed 42, Bogo capped at 1000); the Canvas only replays them.
+        # FFSS records comparable 48-bar traces at build time; Canvas replays only recorded states.
         ffss = runpy.run_path(str(ROOT / "vendor/pyramid_sort_wave_ffss.py"))   # 📦 vendor.lock.json pins it
-        traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"]()]
+        traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"](n=48, checkpoint_every=12)]
         # 🔤 PSWB draws it in its own UI_FONT (Meiryo first, as the Pages font check asks); 🔢 its algorithm name is a heading under the view's h1 (#620)
-        own = {name: words[name] for name in ("play", "next", "wave", "speed", "algorithm", "controls", "ops", "status", "sorted", "sweep", "done", "capped")}
+        own = {name: words[name] for name in ("play", "next", "speed", "algorithm", "controls", "ops", "status", "done", "capped")}
         demo = _in_english(pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo", traces=traces, design=True,
                                                   show_title=False, words=own), words)
         from scripts.cli_support import rich_markdown as rich
         from scripts.math_replay import algorithm_replay
         manuscript = rich.read("docs/site.md#pyramid-sort-wave")
-        # 🔺 the pyramid first, then the six replays: their names side by side, the picked one's steps below them (one at a time)
+        # 🔺 the common sort chart first, then the six replays: their names side by side, the picked one's steps below them (one at a time)
         replays = "".join((graph_replay(manuscript, words), search_replay(manuscript, words, "bfs"), search_replay(manuscript, words, "dfs"),
                            graph_replay(manuscript, words, "astar"), forest_replay(manuscript, words), algorithm_replay(words)))
         return f'{demo}<div class="fold-tabs">{replays}</div><style>{rich.fold_tabs_css()}</style>'

@@ -1309,6 +1309,76 @@ def test_restore_spell_code_flushes_live_song_and_opt_in_input(engine, playwrigh
 
 
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["terminal", "github-like"])
+def test_text_art_box_cells_are_aligned_and_all_styles_reachable(engine, playwright, request, width, theme):
+    """The shipped Examples cards, including a no-newline box, keep their border cells in every row."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    browser = getattr(playwright, engine).launch()
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800},
+                                has_touch=width == 320, is_mobile=width == 320 and engine != "firefox")
+        assert page.goto(origin + "/tools/#examples").ok
+        page.wait_for_function("uiViews.current === 'examples'")
+        link = page.locator('#examples a[href^="#examples-text-art"]').first
+        href = link.get_attribute("href")
+        assert href
+        page.goto(origin + "/tools/" + href)
+        section = page.locator('#examples details:has(h3[id^="examples-text-art"])').last
+        panel = section.locator("figure.ascii-artist-panel").filter(has=page.locator("figcaption", has_text="box の style"))
+        expect(panel).to_be_visible(timeout=60000)
+        page.locator("[data-ui-theme-switch]").first.evaluate(
+            "(select, theme) => { select.value = theme; select.dispatchEvent(new Event('change')); }", theme)
+        figures = panel.locator("figure.aa-text-art")
+        expect(figures).to_have_count(4)
+        expect(figures.locator("figcaption")).to_have_text(
+            ["single（細い線）", "double（二重線）", "ascii（半角の記号）", "heavy（太い線）"])
+        def check(pre):
+            pre.scroll_into_view_if_needed()
+            result = pre.evaluate("""box => {
+              // Direct spans use the generator's cells; newline text nodes still separate the rows.
+              const rows = [[]];
+              for (const child of box.childNodes) {
+                if (child.nodeType === Node.TEXT_NODE) {
+                  for (const c of child.textContent) if (c === '\n') rows.push([]);
+                } else if (child.tagName === 'SPAN') rows.at(-1).push(child);
+              }
+              const endpoint = (span, last) => {
+                const node = span.firstChild, range = document.createRange();
+                const i = last ? node.length - 1 : 0;
+                range.setStart(node, i); range.setEnd(node, i + 1);
+                const r = range.getBoundingClientRect();
+                return last ? r.right : r.left;
+              };
+              const ends = rows.map(row => row.length
+                ? [endpoint(row[0], false), endpoint(row.at(-1), true), row[0].getBoundingClientRect().top]
+                : null);
+              const spread = axis => Math.max(...axis) - Math.min(...axis);
+              const card = box.closest('.markdown-card').getBoundingClientRect(), r = box.getBoundingClientRect();
+              return {rows: ends.length, complete: ends.every(Boolean),
+                left: ends.every(Boolean) ? spread(ends.map(x => x[0])) : null,
+                right: ends.every(Boolean) ? spread(ends.map(x => x[1])) : null,
+                pitch: ends.every(Boolean) ? ends.slice(1).map((x, i) => x[2] - ends[i][2]) : [],
+                lineHeight: parseFloat(getComputedStyle(box).lineHeight),
+                visible: Math.min(r.bottom, card.bottom, innerHeight) > Math.max(r.top, card.top, 0)
+                  && Math.min(r.right, card.right, innerWidth) > Math.max(r.left, card.left, 0)};
+            }""")
+            assert result["complete"] and result["visible"], result
+            # Range edges measure the actual terminal glyphs; span row pitch is a
+            # separate assertion so surrounding fallback text cannot push a border down.
+            assert result["left"] <= 1 and result["right"] <= 1, result
+            assert all(abs(p - result["lineHeight"]) <= 1 for p in result["pitch"]), result
+            return result
+        for index in range(4):
+            assert check(figures.nth(index).locator("pre"))["rows"] == 4
+        one_line = section.locator("figure.aa-text-art pre").filter(has_text="本日は休館です")
+        assert check(one_line)["rows"] == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's
     words are the page's text colour and a line dark paper would hide takes the shade written for the side it is on (WebKit
@@ -2495,10 +2565,11 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 control = demo.locator("[data-psw-speed]")
                 control.evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))}")
                 algorithm = demo.locator("[data-psw-algo]")
-                algorithm.select_option(index=algorithm.locator("option").count() - 1)
+                bogo = algorithm.locator("option", has_text="Bogo Sort").get_attribute("value")
+                algorithm.select_option(bogo)
                 expect(demo.locator("[data-psw-status]")).to_have_text(re.compile("回で打ち切り"), timeout=30000)
                 state = demo.locator("[data-psw-ops]")
-                expected_ops = demo.locator("[data-psw-traces]").evaluate("el=>JSON.parse(el.textContent).at(-1).operations")
+                expected_ops = demo.locator("[data-psw-traces]").evaluate('el=>JSON.parse(el.textContent).find(t=>t.name==="Bogo Sort").operations')
                 assert int(re.sub(r"[^0-9]", "", state.inner_text())) == expected_ops
                 checked_control = control
             elif app == "tetris-board":
@@ -2537,7 +2608,7 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             if settings.evaluate("el=>el.open"):
                 settings.locator("> summary").click()
             if app == "pyramid-sort-wave":
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
                 # Native graph disclosure and existing Markdown cards: the sort remains mounted.
                 graph = root.locator("#pyramid-graph-replay")
                 cards = graph.locator(".markdown-card")
@@ -2562,14 +2633,17 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
                 math = root.locator("#pyramid-math-replay")
                 assert not math.evaluate("el=>el.open")
                 math.locator("> summary").click()
-                expect(math.locator(".markdown-card")).to_have_count(75)
+                expect(math.locator(".markdown-card")).to_have_count(77)
                 expect(math.locator(".markdown-card").last).to_contain_text("32.")
                 expect(math.locator('a[href="#simulation-ising-replay"]')).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 math.locator("> summary").click()
                 expect(canvas).to_be_visible()
                 assert canvas.evaluate("el=>el===window.demoDesignCanvas")
-                expect(algorithm).to_have_value(str(algorithm.locator("option").count() - 1))
+                expect(algorithm).to_have_value(bogo)
+                demo.locator("[data-psw-next]").click()
+                expect(algorithm).to_have_value(str(int(bogo) + 1))
+                algorithm.select_option(index=algorithm.locator("option").count() - 1)
                 demo.locator("[data-psw-next]").click()
                 expect(algorithm).to_have_value("0")
                 expect(control).to_have_value("64")
@@ -2579,6 +2653,64 @@ def test_canvas_demo_designs_preserve_live_state(staged_chromium, request, width
             else:
                 demo.locator(".es-shake").click()
                 assert canvas.evaluate("el=>el.toDataURL()!==window.demoDesignPixels")
+            assert not errors, errors
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_standard_sort_replay(engine, playwright, request, width, scheme):
+    """Same public entry and neutral chart for all methods, including bounded Bogo; no decorative wave."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    with getattr(playwright, engine).launch(**own) as browser:
+        with browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme,
+                                 reduced_motion="reduce") as context:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            assert page.goto(origin + "/tools/#algorithm-visualizer").ok
+            demo = page.locator("#pyramid-sort-wave-demo")
+            canvas = demo.locator("canvas")
+            expect(canvas).to_be_visible()
+            assert canvas.get_attribute("width") == "420" and canvas.get_attribute("height") == "240"
+            expect(demo.locator("[data-psw-wave]")).to_have_count(0)
+            options = demo.locator("[data-psw-algo]")
+            expect(options.locator("option")).to_have_count(18)
+            traces = json.loads(demo.locator("[data-psw-traces]").text_content())
+            assert [trace["name"] for trace in traces] == [
+                "Pancake Sort", "Tim Sort", "Odd-Even Sort", "Merge Sort", "Patience Sort", "Comb Sort",
+                "PDQ Sort", "Selection Sort", "Bogo Sort", "Bubble Sort", "Insertion Sort", "Heap Sort",
+                "Quick Sort", "Shell Sort", "Counting Sort", "Radix Sort", "Cocktail Sort", "Gnome Sort",
+            ]
+            start = traces[0]["checkpoints"][0][1]
+            assert len(start) == 48 and start != sorted(start)
+            for trace in traces:
+                assert trace["checkpoints"][0][1] == start
+                assert all(sorted(order) == sorted(start) for _, order in trace["checkpoints"])
+            demo.locator("[data-psw-speed]").evaluate("el=>{el.value=64;el.dispatchEvent(new Event('input'))}")
+            for name in ("Bubble Sort", "Heap Sort", "Radix Sort", "Bogo Sort"):
+                i = next(i for i, trace in enumerate(traces) if trace["name"] == name)
+                options.select_option(index=i)
+                end = traces[i]
+                expect(demo.locator("[data-psw-title]")).to_have_text(name)
+                expect(demo.locator("[data-psw-status]")).to_contain_text(
+                    "回で打ち切り" if end["status"] == "capped" else "完了", timeout=30000)
+                assert int(re.sub(r"[^0-9]", "", demo.locator("[data-psw-ops]").inner_text())) == end["operations"]
+                # The final chart uses actual pixels, not merely a metadata claim.
+                assert canvas.evaluate("""el=>{
+                    const pixels=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+                    let bright=0;
+                    for(let i=0;i<pixels.length;i+=4){
+                      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+                      if(Math.max(r,g,b)-Math.min(r,g,b)>32) return false;
+                      if(r>=120&&g>=120&&b>=120) bright++;
+                    }
+                    return bright>100;
+                }""")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
 
 
@@ -5324,6 +5456,45 @@ def test_unit_studio_is_a_calculator_with_a_value_inside_and_a_preview(staged_ch
 
 
 @pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_algorithm_workshop_draws_natural_log_limit(staged_chromium, request, width, scheme):
+    """The actual two limit SVGs, guides and labels fit the mobile/desktop view."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pyramid-sort-wave").ok
+        math_replay = page.locator("#pyramid-math-replay")
+        math_replay.locator("> summary").click()
+        summary = math_replay.locator(":scope > .fold-tabs > details > summary").filter(has_text="極限への数値的な収束")
+        summary.click()
+        topic = summary.locator("..")
+        expect(topic).to_have_attribute("open", "")
+        plots = topic.locator(".dragowing-figure svg")
+        expect(plots).to_have_count(2)
+        for index, y_title in enumerate(("n ln(1+1/n)", "(1+1/n)ⁿ")):
+            svg = plots.nth(index)
+            expect(svg).to_be_visible()
+            expect(svg.locator("text").filter(has_text="ln n")).to_have_count(1)
+            expect(svg.locator("text").filter(has_text=y_title)).to_have_count(1)
+            assert svg.locator("[stroke-dasharray]").count() > 0
+            geometry = svg.evaluate("""el=>{
+                const box=el.getBoundingClientRect(), plot=el.closest('.dw-plot').getBoundingClientRect();
+                const labels=[...el.querySelectorAll('text')].map(t=>t.getBoundingClientRect()).filter(r=>r.width&&r.height);
+                return {svg:[box.left,box.right,box.width], plot:[plot.left,plot.right],
+                        labels:labels.every(r=>r.left>=box.left-1&&r.right<=box.right+1), viewport:innerWidth};
+            }""")
+            left, right, drawn_width = geometry["svg"]
+            assert drawn_width > 0 and left >= -1 and right <= geometry["viewport"] + 1, geometry
+            assert geometry["plot"][0] >= -1 and geometry["plot"][1] <= geometry["viewport"] + 1, geometry
+            assert geometry["labels"], geometry
+        expect(topic.locator(".markdown-card")).to_have_count(10)
+        expect(topic.locator(".markdown-card").last).to_contain_text("1,048,576")
+        expect(topic.locator(".markdown-card").last).to_contain_text("1 との絶対誤差")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+
+@pytest.mark.parametrize("width", [320, 1280])
 def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request, width):
     """Both views reach the same pinned calculation without inventing a page."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
@@ -5333,7 +5504,7 @@ def test_mathematics_and_statistical_physics_crosslinks(staged_chromium, request
         math = page.locator("#pyramid-math-replay")
         expect(math).to_be_visible()
         math.locator("> summary").click()
-        expect(math.locator(".markdown-card")).to_have_count(75)
+        expect(math.locator(".markdown-card")).to_have_count(77)
         expect(math.locator(".markdown-card").last).to_contain_text("32.")
         source = math.get_attribute("data-math-source-sha")
         assert source and re.fullmatch(r"[0-9a-f]{64}", source)

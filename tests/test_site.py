@@ -1781,31 +1781,37 @@ def made_from(tool):
 
 
 def test_pyramid_sort_wave_panel_is_pswb_module_with_recorded_owners():
-    """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, replaying the 9 sort traces
+    """🔺 Standard sort replay: PSWB's pyramid_sort_wave_html() in the one screen, replaying the 18 sort traces
     FFSS's vendored pyramid_sort_wave_ffss.run_experiment() records at build time (#684), one h1 (the manuscript's title),
-    the lock recording whose sorts they are and the page crediting the video it came from."""
+    the lock recording whose sorts they are and the same visualization for all methods."""
     panel = shell_panel("pyramid-sort-wave")
     title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
     assert 'id="pyramid-sort-wave-demo"' in panel and 'data-psw-canvas' in panel
-    assert 'data-pyramid-config="{&quot;bars&quot;:280}"' in panel
+    assert 'data-pyramid-config="{&quot;bars&quot;:48}"' in panel
     traces = json.loads(re.search(r"<script type=\"application/json\" data-psw-traces>(.*?)</script>", panel, re.S)[1])
-    assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
+    assert len(traces) == 18 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
     assert f"font-family:{UI_FONT}}}" in panel and "system-ui" not in panel   # 🔤 PSWB's own default, Meiryo first
     _, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
     from pswlib.theme import design_label_attrs
-    for name in ("play", "next", "wave"):                       # 🔤 Japanese, emoji first (#808)
+    for name in ("play", "next"):                       # 🔤 Japanese, emoji first (#808)
         assert f'{design_label_attrs(words[name])}>{words[name]}</button>' in panel, name
     for english in ("Play / Restart", ">Next<", "Wave Sweep</button>", "Speed ", " operations", "Shape: Pyramid", "Capped cleanly",
                     '"Complete"', "running white wave", "Completion wave", 'aria-label="Algorithm"', 'aria-label="Controls"'):
         assert english not in panel, english
     live = json.loads(re.search(r'<script type="application/json" data-psw-words>(.*?)</script>', panel, re.S)[1])
-    assert live == {name: words[name] for name in ("ops", "status", "sorted", "sweep", "done", "capped")}   # 🔤 what the replay writes
+    assert live == {name: words[name] for name in ("ops", "status", "done", "capped")}   # 🔤 what the replay writes
     # 🎛️ the controls come right under the algorithm's name, before the tall pyramid, so 1280×937 shows them (#810)
     assert re.findall(r'data-ui-design-region="(\w+)"', panel) == ["head", "controls", "stage"]
     assert vendored_from("vendor/pyramid_sort_wave_ffss.py") == "myon-bioinformatics/FluidFullSpeedSimulation"
     assert {"PySaiyanWeBoo", "FluidFullSpeedSimulation", "DRAgoWing"} <= made_from("pyramid-sort-wave")
-    assert "https://www.youtube.com/shorts/wfWsA1MeCyM" in panel   # 🎬 the video it was inspired by stays credited
+    assert "data-psw-wave" not in panel and "width=\"420\" height=\"240\"" in panel
+    initial = sorted(traces[0]["checkpoints"][0][1])
+    for trace in traces:
+        assert trace["checkpoints"][0][1] == traces[0]["checkpoints"][0][1]
+        assert all(sorted(order) == initial for _, order in trace["checkpoints"])
+        assert trace["checkpoints"][-1][0] == trace["operations"]
+        assert (trace["checkpoints"][-1][1] == initial) == (trace["status"] == "sorted")
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
@@ -1886,10 +1892,16 @@ def test_math_replay_and_ising_share_the_verified_aoi_original():
                       + len(original["limit"]["rows"]) + len(original["ising"]["finite_partition"]["rows"])
                       + len(original["ising"]["finite_partition"]["bond_product_example"]["rows"])
                       + len(original["ising"]["metropolis"]["rows"]))
-    assert math.count('class="markdown-card"') == expected_cards == 75
+    assert math.count('class="markdown-card"') == expected_cards == 77
     assert phys.count('class="markdown-card"') == len(original["ising"]["metropolis"]["rows"]) == 32
-    assert math.count("<svg") == 7 and phys.count("<svg") == 4
+    assert math.count("<svg") == 8 and phys.count("<svg") == 4
     assert "許容値を超過" in math and "元の行列" in math and "極限の証明ではありません" in math
+    limit = original["limit"]
+    assert limit["natural_log_reference"] == 1 and len(limit["rows"]) == 10
+    assert "自然対数の収束" in math and "e への収束" in math and "ln n" in math
+    assert "n/(n+1) ≤ n ln(1+1/n) ≤ 1" in math
+    assert "1,048,576" in math and f'{limit["rows"][-1]["scaled_natural_log"]:.12g}' in math
+    assert "#pyramid-math-replay .dw-plot{min-width:0;max-width:100%}" in math
     assert f'{original["ising"]["finite_partition"]["partition"]:.12g}' in math
     assert "300" in phys and "K" in phys
     assert "10^-21 J" in re.sub(r"<[^>]+>", "", phys)
