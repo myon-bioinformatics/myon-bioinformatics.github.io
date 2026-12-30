@@ -931,16 +931,19 @@ if (editor) {
   });
   const showSongSections = sections => songSections.replaceChildren(...(sections?.labels ?? []).map(
     name => Object.assign(document.createElement("li"), {textContent: name})));
-  // Preview uses the existing TOON song model, SSIS timing, QueRyu order, and the same timeline as playback.
-  // It does not dispatch studio-audio-play, request audio or record a second draft.
+  // One TOON song/SSIS plan and selected arrangement for both preview and playback. A
+  // silent preview neither dispatches studio-audio-play nor starts audio or adds a draft.
+  // Both operations must discard an answer if the edited score changes while Python works.
   const arrangementSnapshot = () => JSON.stringify([scoreDocument(), tracks().map(({solo, mute}) => [solo, mute])]);
-  $("song-preview").onclick = async () => {
+  const arrangeSong = async (silent) => {
     $("song-stop").click();
     if (!fields()) return;
     const mine = turn, snapshot = arrangementSnapshot(), report = text => { $("song-status").textContent = text; };
-    timeline?.clear();
-    if (timelineStatus) timelineStatus.hidden = true;
-    showSongSections(null);
+    if (silent) {
+      timeline?.clear();
+      if (timelineStatus) timelineStatus.hidden = true;
+      showSongSections(null);
+    }
     try {
       report("⏳ 🐍");
       const allRows = await song(true);
@@ -949,29 +952,16 @@ if (editor) {
       if (!allRows.length) return report(words.song_empty);
       const played = selectedRows(allRows);
       if (!played.length) return report(words.song_all_muted);
-      const detail = timelineDetail(played);
-      showSongSections(detail.sections);
-      setCurrentItem(songSections, null);
-      if (renderSongTimeline(detail)) {
-        timeline.position(null); // shared timeline initially marks time 0; a silent preview has no playing item
-        report(words.song_timeline);
-      }
-    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
-  };
-  $("song-preview").disabled = false;
-  $("song-play").onclick = async () => {
-    $("song-stop").click();
-    if (!fields()) return;
-    const report = text => { $("song-status").textContent = text; }, mine = turn;
-    try {
-      report("⏳ 🐍");
-      const allRows = await song(true);
-      if (mine !== turn) return;
-      if (!allRows.length) return report(words.song_empty);
-      const played = selectedRows(allRows);
-      if (!played.length) return report(words.song_all_muted);
       const detail = timelineDetail(played), {sections} = detail;
       showSongSections(sections);
+      if (silent) {
+        setCurrentItem(songSections, null);
+        if (renderSongTimeline(detail)) {
+          timeline.position(null); // shared timeline initially marks time 0; a silent preview has no playing item
+          report(words.song_timeline);
+        }
+        return;
+      }
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         ...detail, report,
         position: positionUs => {
@@ -984,8 +974,11 @@ if (editor) {
           }
         },
       } }));
-    } catch (error) { if (mine === turn) report(say(error, words.song_check_input)); }
+    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
   };
+  $("song-preview").onclick = () => arrangeSong(true);
+  $("song-preview").disabled = false;
+  $("song-play").onclick = () => arrangeSong(false);
   $("song-play").disabled = false;
   $("song-stop").onclick = () => {
     turn++;                               // an answer Python is still working on is no longer wanted
