@@ -4998,6 +4998,7 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
                         for name, voice, shift in (("route-a", "sine", 0), ("route-b", "triangle", 1),
                                                    ("route-c", "square", -1))]}
     page.add_init_script("localStorage.setItem('portfolio-song'," + json.dumps(json.dumps(draft)) + ");" + """
+      localStorage.setItem("portfolio-song-pc-keys", JSON.stringify({Tab:"C",Enter:"C",Space:"C",KeyQ:"C"}));
       window.routePitches=[];
       const proto = (window.AudioContext || window.webkitAudioContext).prototype;
       const create = proto.createOscillator;
@@ -5049,6 +5050,47 @@ def test_music_one_key_routes_to_selected_tracks(page, width, theme):
     expect(a.locator("[data-note-index]")).to_have_count(2)
     expect(b.locator("[data-note-index]")).to_have_count(2)
     assert page.evaluate("window.routePitches.at(-1)[0]") == "square"
+
+    # Native focus/activation beats persisted custom aliases. Oscillators
+    # remain silent and the counts prove navigation does not stamp a note.
+    a.locator("[data-track-input]").check()
+    b.locator("[data-track-input]").check()
+    bind = page.locator("#song-pc-bind")
+    initial = page.evaluate("window.routePitches.length")
+    bind.focus()
+    page.keyboard.press("Enter")
+    expect(bind).to_have_attribute("aria-pressed", "true")
+    key.click()  # selects the binding destination, not a played note
+    key.focus()
+    page.keyboard.press("Tab")
+    assert not key.evaluate("el => document.activeElement === el")
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("window.routePitches.length") == initial
+    page.keyboard.press("KeyZ")
+    assert page.evaluate("JSON.parse(localStorage.getItem('portfolio-song-pc-keys')).KeyZ") == "C"
+    bind.click()
+    expect(bind).to_have_attribute("aria-pressed", "false")
+    key.focus()
+    page.keyboard.press("Tab")
+    assert not key.evaluate("el => document.activeElement === el")
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("window.routePitches.length") == initial
+    for track in (a,b):
+        expect(track.locator("[data-note-index]")).to_have_count(2)
+    # Enter/Space on the focused virtual key use its native click once,
+    # and ordinary aliases still play both selected tracks.
+    key.focus()
+    page.keyboard.press("Enter")
+    for track in (a,b):
+        expect(track.locator("[data-note-index]")).to_have_count(3)
+    key.focus()
+    page.keyboard.press("Space")
+    for track in (a,b):
+        expect(track.locator("[data-note-index]")).to_have_count(4)
+    page.keyboard.press("KeyQ")
+    for track in (a,b):
+        expect(track.locator("[data-note-index]")).to_have_count(5)
+    assert page.evaluate("window.routePitches.length") == initial+6
 
 
 def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):

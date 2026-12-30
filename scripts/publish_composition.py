@@ -1745,7 +1745,9 @@ if (editor) {
     $("song-status").textContent = word("song_bind_ask", {note: bindingNote});
   }, true);
   document.addEventListener("keydown", event => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    // Tab always belongs to focus navigation, including Shift+Tab, while
+    // assigning a key and with already saved legacy mappings.
+    if (event.defaultPrevented || event.code === "Tab" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (!editor.isConnected || editor.closest("[data-ui-view]")?.hidden) return;   // ♻️ out of the page while another view shows
     if (bindMode && bindingNote) {
       event.preventDefault();
@@ -1762,6 +1764,10 @@ if (editor) {
     if (!$("song-pc-keys")?.checked) return;
     const tag = event.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
+    // Outside binding, native Enter/Space activation wins over a custom
+    // note alias on a focused control (including a virtual piano button).
+    if (["Enter", "NumpadEnter", "Space"].includes(event.code) &&
+        event.target?.closest?.('button,summary,a[href],[role="button"],[role="link"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="menuitem"]')) return;
     const mapped = keyMap[event.code];          // 🎛 a key bound by hand comes first
     if (FLAT_NAMES.includes(mapped)) {
       const btn = $("song-keys")?.querySelector(`[data-note="${mapped}"]`);

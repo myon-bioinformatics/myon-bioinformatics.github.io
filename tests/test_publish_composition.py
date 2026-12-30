@@ -255,7 +255,11 @@ $("song-key").value="C";$("song-octave").value=4;$("song-unit").selectedOptions=
 $("song-ending").value="7";$("song-on").value="III";$("song-key-stamp").checked=true;$("song-pc-keys").checked=true;
 $("song-pc-bind").setAttribute=()=>{};
 const notes=b=>b.state.parts[0].notes;
-const down=code=>events.keydown({code,target:{tagName:"BODY"},preventDefault:()=>{}});
+const down=(code,tag="BODY",shiftKey=false)=>{
+  let prevented=false;
+  events.keydown({code,shiftKey,target:{tagName:tag,closest:()=>tag==="BODY"?null:{tagName:tag}},preventDefault:()=>{prevented=true;}});
+  return prevented;
+};
 const up=code=>events.keyup({code});
 """
         checks = r"""
@@ -291,6 +295,19 @@ for(const code of ["KeyQ","KeyZ"]) {
 }
 $("song-pc-bind").onclick();
 assert.deepEqual(JSON.parse(memory.get("portfolio-song-pc-keys")),{KeyQ:"C",KeyZ:"C"});
+// A previously saved navigation/default-action alias must never hijack
+// Tab or native button activation. A surface Enter/Space alias still works.
+Object.assign(keyMap,{Tab:"C",Enter:"C",Space:"C"});
+const prevPresses=presses.length;
+assert.equal(down("Tab"),false); assert.equal(down("Tab","BODY",true),false);
+assert.equal(down("Enter","BUTTON"),false); assert.equal(down("Space","SUMMARY"),false);
+assert.equal(presses.length,prevPresses);
+assert.equal(down("Enter"),true); up("Enter");
+$("song-pc-bind").onclick();
+events.bindClick({target:keys.get("C"),stopImmediatePropagation:()=>{}});
+assert.equal(down("Tab","BUTTON"),false); assert.equal(down("Tab","BUTTON",true),false);
+assert.equal(down("KeyX"),true); assert.equal(keyMap.KeyX,"C");
+$("song-pc-bind").onclick();
 down("KeyQ");down("KeyZ");
 assert(keys.get("C").classList.contains("is-active"));
 up("KeyQ"); assert(keys.get("C").classList.contains("is-active"));
