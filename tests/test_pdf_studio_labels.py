@@ -106,6 +106,10 @@ def test_application_assistance_uses_pdf_save_room_and_the_canonical_rule(tmp_pa
     assert 'data-assist-form data-chrome-private' in panel and 'data-ui-draft' not in panel.split('data-assist-form')[1].split('</form>')[0]
     assert 'data-application-assistance' not in unit_panel(ui)["tools/#unit-studio"]
     assert all(row["url"] in panel for row in rule["sources"]) and link in panel
+    assert 'href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/syotoku/r08.htm" target="_blank" rel="noopener noreferrer">令和8年分・国税庁の公式様式</a>' in panel
+    assert "医療費控除の正式様式をまだ編集・出力できません" in panel
+    assert "下のPDF様式を利用するか" not in panel
+    assert "書き方・根拠（令和8年分の明細書記載要領）" in panel
     graph = rich._onto_graphs().table_graph(rule, scope="pdf-studio/" + rule["procedure"])
     procedure, = [node for node in graph["nodes"] if node["type"] == "Procedure"]
     graph["nodes"].append({"id":"Tool:pdf-studio","type":"Tool","name":"申請・PDF工房"})

@@ -5550,6 +5550,7 @@ def test_pdf_studio_application_assistance(staged_chromium, request, width, them
         settings.locator(":scope > summary").click()
         root = page.locator("#application-assistance")
         root.locator("summary").click()
+        expect(root.get_by_role("link", name="令和8年分・国税庁の公式様式")).to_have_attribute("href", "https://www.nta.go.jp/taxes/shiraberu/shinkoku/syotoku/r08.htm")
         control = lambda key: root.locator(f'[data-assist-field="{key}"]')
         run = root.locator("button[type=submit]")
         output = root.locator("[data-assist-result]")

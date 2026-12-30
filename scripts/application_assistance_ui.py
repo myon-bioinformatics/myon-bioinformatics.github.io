@@ -23,8 +23,13 @@ def panel(rule, source_link):
         return f'<label>{esc(label)}<select class="ui-input" data-assist-field="{key}" data-chrome-private>{options}</select></label>'
     unknown = ("", "わからない")
     source_html = ''.join(f'<li><a href="{esc(s["url"])}" target="_blank" rel="noopener noreferrer">{esc(s["label"])}</a> · {esc(s["revision"])}</li>' for s in sources.values())
-    forms_html = ''.join(f'<li><a href="{esc(sources[row["source"]]["url"])}" target="_blank" rel="noopener noreferrer">{esc(row["label"])}</a>：{esc(row["help"])}</li>' for row in rule["forms"])
+    forms_html = ''.join(f'<li>{esc(row["label"])}：{esc(row["help"])} <a href="{esc(sources[row["source"]]["url"])}" target="_blank" rel="noopener noreferrer">書き方・根拠（{esc(sources[row["source"]]["label"])}）</a></li>' for row in rule["forms"])
     year = rule["tax_year"]
+    # The official index, not the instruction HTML, is the destination for forms.
+    # Do not infer a URL for unverified years.
+    official_forms = ('<a href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/syotoku/r08.htm" '
+                      'target="_blank" rel="noopener noreferrer">令和8年分・国税庁の公式様式</a> · '
+                      if year == 2026 else "")
     return (f'<details id="application-assistance" data-application-assistance class="ui-panel" data-chrome-private>'
             '<summary>🏛️ 行政手続の概算・必要書類</summary>'
             f'<h2>{esc(rule["title"])}</h2><p>医療費・保険金・所得など、手元の情報から対象の見込みと必要な書類を確認します。'
@@ -49,8 +54,9 @@ def panel(rule, source_link):
             '<p data-assist-next></p><ul data-assist-worksheet></ul><ul data-assist-notes></ul>'
             '<button type="button" class="ui-button" data-assist-save disabled>💾 概算・根拠のメモを保存（Markdown）</button>'
             '</form><h3>必要書類と公式案内</h3><ul>' + forms_html + '</ul>'
-            '<p>正式様式は本人が必要項目と確定額を確認した後に作成してください。'
-            '下のPDF様式を利用するか、<a href="#better-than-word">文書生成工房</a> · '
+            '<p>保存できるのは概算・根拠のメモです。工房では医療費控除の正式様式をまだ編集・出力できません。'
+            '正式な書類は必要項目と確定額を確認し、国税庁の様式または作成コーナーで作成してください。</p><p>'
+            + official_forms + '<a href="#better-than-word">文書生成工房（メモの編集）</a> · '
             f'<a href="{esc(rule["submission_url"])}" target="_blank" rel="noopener noreferrer">国税庁 確定申告書等作成コーナー</a></p>'
             f'<h3>公式出典</h3><ul>{source_html}</ul><a href="{esc(source_link)}" target="_blank" rel="noopener noreferrer">Aoi 正規定義・検証記録</a></details>')
 
