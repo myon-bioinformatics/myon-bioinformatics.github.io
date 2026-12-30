@@ -309,7 +309,22 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'document-library' not in config['note_paths'] and rich.DOCUMENT_LIBRARY not in config['presets']
     fragments = config.pop('preset_fragments')
     far = config.pop('far')                                                # 🧺 heavier than the opened handbook: fetched when chosen
-    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json', 'docs/site.md#examples': 'rich-markdown/examples.json'}
+    assert far == {'docs/ui-mock-screens.md': 'rich-markdown/ui-mock-screens.json'}
+    local = {path: text for path, text in rich.site_edits().items()
+             if rich.page_key(path) not in {"pdf-studio", "better-than-word"}}
+    assert len(local) == 20 and local == rich.local_manuscript_edits()
+    for path, local_source in local.items():
+        key = rich.page_key(path)
+        assert json.loads((SITE / 'tools/rich-markdown' / f'{key}.json').read_text()) == {'text': local_source}
+        assert path not in config['presets'] and path not in far
+        assert f'data-local-manuscript="{key}"' in rich.edit_link(path)
+        assert f'href="#{key}?edit=manuscript"' in rich.edit_link(path)
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#pdf-studio')
+    assert 'data-local-manuscript=' not in rich.edit_link('docs/site.md#better-than-word')
+    local_editor = (SITE / 'tools/rich-markdown/local-manuscript.mjs').read_text()
+    local_config = json.JSONDecoder().raw_decode(local_editor.removeprefix('const CONFIG='))[0]
+    assert local_config['sources'] == rich.room_addresses()
+    assert local_config['files'] == {rich.page_key(path): f'rich-markdown/{rich.page_key(path)}.json' for path in local}
     for path, address in far.items():
         taken = json.loads((SITE / 'tools' / address).read_text(encoding='utf-8'))
         if path in rich.site_edits():                                      # ✏️ a page's own manuscript, drawn when it is opened
@@ -324,7 +339,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       # 📗 the opened manuscript ships once, as the textarea's text (checked above); the script puts it back
                       'presets': {path: text for path, text in {**rich.site_edits(), **presets}.items()
-                                  if path != 'docs/site.md#handbook' and path not in far},
+                                  if path != 'docs/site.md#handbook' and path != 'docs/site.md#pdf-studio'
+                                  and path not in local and path not in far},
                       'source': 'docs/site.md#handbook',
                       'note_paths': {rich.page_key(path): path for path in presets}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
@@ -1354,7 +1370,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     far = {path: json.loads((SITE / 'tools' / address).read_text(encoding='utf-8')) for path, address in config['far'].items()}
     assert far and not set(far) & set(config['presets'])                  # 🧺 a heavy document ships as its own file
     config['presets'] = {rich.SOURCE: opened, **config['presets']}
-    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if path not in {*catalogue, *far}]   # ✏️ then each page
+    assert list(config['presets']) == [path for path in catalogue if path not in far] + [path for path in rich.site_edits() if rich.page_key(path) == "better-than-word" and path not in {*catalogue, *far}]   # ✏️ its own explanation
     config['presets'] |= {path: taken['text'] for path, taken in far.items()}
     expected = []
     for path in catalogue:
@@ -1564,7 +1580,9 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
     keys = [key for group in spell["keys"].values() for key in group]
     carried = lambda key: any(key.startswith(k[:-1]) if k.endswith("*") else key == k for k in keys)   # noqa: E731
     assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(keys)) == len(keys)
-    assert spell["private"] == ["📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]          # what was copied travels only when ticked
+    assert spell["private"] == ["📝 原稿・入力", "📋 コピー履歴"] and spell["keys"]["📋 コピー履歴"] == ["pswb-clip"]
+    assert set(spell["keys"]["📝 原稿・入力"]) == {"pswb-drafts:myon-portable-" + name
+                                                for name in ("unit-expression", "markdown", "model", "motion-script")}          # what was copied travels only when ticked
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
@@ -1590,13 +1608,19 @@ def test_the_restore_spell_of_both_pages_carries_all_this_site_keeps_and_nothing
 def test_a_spell_written_before_stays_readable():
     """🔳 The words spells are deflated with never change: with other ones a spell already printed or kept could not be read."""
     from pswlib.parts import save_state, save_text
-    words = (ROOT / "assets/spell-dictionary.txt").read_bytes()
-    assert hashlib.sha256(words).hexdigest() == "d0198fab807519a4a509851fb970a7f642448ae8123f1b8741fe99cba24fe5a9", "never edit assets/spell-dictionary.txt"
+    import base64
+    import zlib
+    packed = (ROOT / "assets/spell-dictionary.zlib").read_bytes()
+    words = zlib.decompress(packed)
+    assert len(packed) < len(words) / 2 and not (ROOT / "assets/spell-dictionary.txt").exists()
+    assert hashlib.sha256(words).hexdigest() == "d0198fab807519a4a509851fb970a7f642448ae8123f1b8741fe99cba24fe5a9"
     kept = {"scope": "myon-portfolio", "📜": {"pswb-theme": "green"}}
     assert save_state("0154038929827578848350634130777602127681281805233463073025185979310653737", 10, dictionary=words) == kept
     assert len(save_text(kept, 10, dictionary=words)) < len(save_text(kept, 10))
     module = (SITE / "tools/spell.mjs").read_text(encoding="utf-8")
-    assert json.loads(module.partition("export const dictionary = ")[2].strip()[:-1]).encode() == words
+    encoded = re.search(r'atob\("([A-Za-z0-9+/=]+)"\)', module)[1]
+    assert base64.b64decode(encoded) == packed and zlib.decompress(base64.b64decode(encoded)) == words
+    assert len(encoded) < len(words) and 'unzlibSync(Uint8Array.from(atob(' in module
     assert PAGES._rich()._dragowing().static_svg().QR_SVG_JS in module and "qrMatrix" in module      # 🐉 DRAgoWing draws what MAKIMONO's part gives
 
 

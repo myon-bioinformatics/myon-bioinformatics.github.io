@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections import Counter
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import functools
 import hashlib
@@ -279,7 +280,7 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'foot': [_front_module().about()],
             # 🪧 their emoji and words are TaxOntOy's signs (switch.si, switch.warm); docs/site.md's words say them in 🌐's languages
             'settings': [_rich().emoji_sign_row('switch.si', 'si', True), _rich().emoji_sign_row('switch.warm', 'warm', False)],                     # 💬 the chat's models before the first question (chat_script decides what is in effect)                    # 🔘 every page's 🔘 button in the header: the SI base value after a unit (rich_markdown.UNIT_SI_SWITCH_CSS)
-            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(), 'private': ['📝 原稿・入力', '📋 コピー履歴'], 'without': ['🎙️ 録音'], 'module': prefix + 'tools/spell.mjs'}, **({'doors': list(oss)} if oss else {})}
 
 
 @functools.lru_cache(maxsize=None)
@@ -301,18 +302,19 @@ def spell_keys() -> dict[str, tuple[str, ...]]:
             '📝 下書き': ('pswb-drafts:portfolio*', 'pswb-drafts:runbook-chat-index:choice', *(f'pswb-drafts:{tool}-design' for tool in designs),
                      'dragowing-heatmap/2:*'),
             '🎞️ スライド': ('ironmate-slides-deck', 'pswb-drafts:workbench-design'),
+            '📝 原稿・入力': ('pswb-drafts:myon-portable-unit-expression', 'pswb-drafts:myon-portable-markdown',
+                             'pswb-drafts:myon-portable-model', 'pswb-drafts:myon-portable-motion-script'),
             '📋 コピー履歴': ('pswb-clip',)}
 
 
 def spell_module() -> bytes:
     """🔳 What 📜 loads at its first press: MAKIMONO's ``qr`` (built into tools/vendor by the pipeline: a code's modules, the reader, deflate),
-    DRAgoWing's drawing of those modules, and the words the site's spells are deflated with. Those words are kept as they were: a spell
-    written with other ones could not be read."""
-    words = (ROOT / 'assets/spell-dictionary.txt').read_text(encoding='utf-8')
-    return ("import {qrMatrix} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
+    DRAgoWing's drawing of those modules, and the compressed dictionary. Its bytes are inflated only on the explicit first use."""
+    packed = base64.b64encode((ROOT / 'assets/spell-dictionary.zlib').read_bytes()).decode('ascii')
+    return ("import {qrMatrix, unzlibSync} from './vendor/qr.mjs';\nexport {readQR, zlibSync, unzlibSync} from './vendor/qr.mjs';\n"
             + _rich()._dragowing().static_svg().QR_SVG_JS
             + 'export const drawQR = segments => {const rows = qrMatrix(segments);return rows && qrSvg(rows)};\n'
-            + f'export const dictionary = {json.dumps(words, ensure_ascii=False)};\n').encode()
+            + f'export const dictionary = new TextDecoder("utf-8",{{fatal:true}}).decode(unzlibSync(Uint8Array.from(atob("{packed}"), c => c.charCodeAt(0))));\n').encode()
 
 
 # 🚪 The shared foot is position:sticky and 57px tall. PSWB's .ui-page pad is 1rem, so the last controls sit under it (#830).
@@ -3336,7 +3338,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # ⚙ A closed <details> hides its panel, but the shared sheet's display:flex on .ui-world-tools .ui-world-panel
     # overrides that, so the hosted 画面デザイン select stayed on screen inside a panel squeezed to its padding (#836).
     css = screen['css'] + ('\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
-                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS
+                           '\n#tools-chrome .ui-world-menu:not([open]) > .ui-world-panel{display:none}') + TOOL_WORLD_RAIL_CSS + _rich().LOCAL_MANUSCRIPT_CSS
     address = _site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/'
     page = psw_page.render_document(title=SHELL_TITLE, theme='modern', trusted_html=mark, css=css, url=address)   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
@@ -3368,6 +3370,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
     config = psw_shared.script_json({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': [posixpath.relpath(room, posixpath.dirname(SHELL_PAGE)) for room in _rich().room_bundles(save_sources(), SAVE_SOURCES)]})
     page = psw_page.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = psw_page.add_part(page, {'js': _rich().local_manuscript_open_js()})
     page = psw_page.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box

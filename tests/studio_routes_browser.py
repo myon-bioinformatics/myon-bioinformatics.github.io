@@ -1224,6 +1224,90 @@ def test_the_restore_spell_code_carries_the_site_to_another_browser(engine, play
         browser.close()
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged QR assets")
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_restore_spell_code_flushes_live_song_and_opt_in_input(engine, playwright):
+    """With the QR module pre-warmed, an edit and immediate export must include it, and private text needs explicit selection."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    browser = getattr(playwright, engine).launch(**({"channel": "chromium"} if engine == "chromium" and not os.environ.get("STUDIO_CHROME") else
+                                                    {"executable_path": os.environ["STUDIO_CHROME"]} if engine == "chromium" else {}))
+    root = '.ui-chrome [data-menu="settings"] '
+    try:
+        context = browser.new_context(viewport={"width": 390, "height": 848}, accept_downloads=True)
+        draft = {"key": "C", "bpm": 120, "order": "", "lyrics": "", "tracks": [{"id": "backup-a", "name": "a", "voice": "sine", "notes": []}]}
+        context.add_init_script("if (!sessionStorage.seeded){sessionStorage.seeded=1;localStorage.setItem('portfolio-song'," + json.dumps(json.dumps(draft)) + ")}")
+        source = context.new_page()
+        source.goto(origin + "/tools/#listen-compose")
+        expect(source.locator('[data-track-id="backup-a"]')).to_be_visible(timeout=60000)
+        source.locator(root + "> summary").click()
+        source.locator(root + ".ui-chrome-spell > summary").click()
+        source.evaluate("async()=>{await import('/tools/spell.mjs')}")
+        # The user's edit and export take place in one browser task, before the 300 ms debounce.
+        source.evaluate("""root=>{
+          const box=document.querySelector('[data-track-id="backup-a"]'),name=box.querySelector('[data-track-name]');
+          name.value='QR即時保存';name.dispatchEvent(new Event('input',{bubbles:true}));
+          box.querySelector('[data-track-input]').click();
+          document.querySelector(root+'[data-spell="qr"]').click();
+        }""",root)
+        view=source.locator(root+"[data-spell-dialog]");expect(view.locator("svg")).to_be_visible(timeout=30000)
+        photo=view.locator("svg").screenshot()
+        stored=source.evaluate("JSON.parse(localStorage.getItem('portfolio-song'))")
+        assert stored["tracks"][0]["name"]=="QR即時保存" and stored["tracks"][0]["input_target"] is True
+        target=browser.new_context(viewport={"width":390,"height":848}).new_page()
+        target.goto(origin+"/tools/#listen-compose")
+        target.wait_for_selector(".ui-chrome[data-js]")
+        target.locator(root+"> summary").click()
+        target.locator(root+".ui-chrome-spell > summary").click()
+        target.locator(root+"[data-spell-file]").set_input_files({"name":"qr.png","mimeType":"image/png","buffer":photo})
+        expect(target.locator(root+"[data-spell-said]")).to_contain_text("→ 🔮")
+        with target.expect_navigation():
+            target.locator(root+'[data-spell="cast"]').click()
+        track=target.locator('[data-track-id="backup-a"]')
+        expect(track.locator("[data-track-name]")).to_have_value("QR即時保存",timeout=60000)
+        expect(track.locator("[data-track-input]")).to_be_checked()
+        source.keyboard.press("Escape")
+        # JSON uses the same pre-export flush, not a second payload.
+        with source.expect_download() as download:
+            source.evaluate("""root=>{
+              const field=document.querySelector('[data-track-id="backup-a"] [data-track-name]');
+              field.value='JSON即時保存';field.dispatchEvent(new Event('input',{bubbles:true}));
+              document.querySelector(root+'[data-spell="file"]').click();
+            }""",root)
+        state=json.loads(download.value.path().read_text(encoding="utf-8"))["state"]["📜"]
+        assert json.loads(state["portfolio-song"])["tracks"][0]["name"]=="JSON即時保存"
+        assert "pswb-drafts:myon-portable-unit-expression" not in state
+        # An explicit private input group, never administrative/PDF fields or another site's keys.
+        source.goto(origin+"/tools/#unit-studio")
+        field=source.locator("#unit-studio-expr");expect(field).to_be_visible(timeout=60000)
+        field.fill("2 + 3")
+        if not source.locator(root.strip()).evaluate("node => node.open"):
+            source.locator(root+"> summary").click()
+        if not source.locator(root+".ui-chrome-spell").evaluate("node => node.open"):
+            source.locator(root+".ui-chrome-spell > summary").click()
+        group=source.locator(root+'[data-spell-group][value="📝 原稿・入力"]')
+        expect(group).not_to_be_checked()
+        group.check()
+        with source.expect_download() as download:
+            source.locator(root+'[data-spell="file"]').click()
+        state=json.loads(download.value.path().read_text(encoding="utf-8"))["state"]["📜"]
+        assert state["pswb-drafts:myon-portable-unit-expression"]=="2 + 3"
+        assert not any("pdf-studio" in key and "field" in key for key in state)
+        # A maximum-size single QR must not silently drop an opted-in group.
+        oversized = random.Random(823).randbytes(12000).hex()
+        field.fill(oversized)
+        source.locator(root+'[data-spell="qr"]').click()
+        expect(source.locator(root+"[data-spell-said]")).to_contain_text("原稿・入力", timeout=60000)
+        expect(source.locator(root+"[data-spell-said]")).to_contain_text("→ 💾")
+        if source.locator(root+"[data-spell-dialog]").evaluate("node => node.open"):
+            source.keyboard.press("Escape")
+        with source.expect_download() as download:
+            source.locator(root+'[data-spell="file"]').click()
+        state=json.loads(download.value.path().read_text(encoding="utf-8"))["state"]["📜"]
+        assert state["pswb-drafts:myon-portable-unit-expression"]==oversized
+    finally:
+        browser.close()
+
+
 @pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
 def test_a_site_that_takes_the_clipboard_draws_its_figures_in_the_pages_colours(engine, playwright, request):
     """🌗 On the same three engines: with a light device on the site's dark default, then on a light theme, a handbook figure's

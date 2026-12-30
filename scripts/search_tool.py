@@ -73,7 +73,7 @@ SEARCH_CSS = """
 #search-toon{white-space:pre-wrap;overflow:auto;max-height:20rem}
 """
 
-SEARCH_JS = r"""
+SEARCH_JS = r"""import {copyText} from "./vendor/pswb/js/ui.js";
 const root = document.getElementById("search-workshop");
 if (root) {
   const cfg = JSON.parse(document.getElementById("search-config").textContent);
@@ -233,7 +233,7 @@ if (root) {
     }));
   };
   evidence.addEventListener("click", async () => {
-    const terms = [...new Set(concepts.value.split(/[\n、,]+/u).map(term => term.trim()).filter(Boolean))];
+    const terms = chosenTerms();
     if (!terms.length || terms.length > 4 || terms.some(term => term.length > 80)) {
       evidenceStatus.textContent = cfg.words.evidence_limit; return;
     }
@@ -314,8 +314,8 @@ if (root) {
         await navigator.clipboard.write([new ClipboardItem(items)]);
         document.dispatchEvent(new CustomEvent("pswb-copied", {detail: {text: plain}}));
       } catch {
-        await navigator.clipboard.writeText(plain);
-        document.dispatchEvent(new CustomEvent("pswb-copied", {detail: {text: plain}}));
+        // Plain fallback is the same PSWB clipboard path as other workshops.
+        await copyText(plain);
       }
       say(cfg.words.copied);
     } catch (error) { say(String(error?.message ?? error)); }

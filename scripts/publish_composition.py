@@ -803,7 +803,7 @@ if (editor) {
   };
   // 📂 A whole song into the editor: a TOON original, the 📝 draft, or MusicXML (which carries no appearance). Its notes are
   // rows by now: what was written as text or with note names went through song_toon's degrees where it was opened.
-  const applyScore = (score, {looks = true} = {}) => {
+  const applyScore = (score, {looks = true, draft = false} = {}) => {
     const set = (field, value) => {
       if (value === undefined) return;
       if (field.tagName === "SELECT" && ![...field.options].some(option => option.value === String(value))) return;
@@ -832,7 +832,10 @@ if (editor) {
       box.dataset.trackId = id;
       trackAppearances.set(id, appearance);
     });
-    boxes.forEach((box, index) => applyTrack(box, restored[index].track));
+    boxes.forEach((box, index) => {
+      applyTrack(box, restored[index].track);
+      if (draft) box.querySelector("[data-track-input]").checked = restored[index].track.input_target === true;
+    });
     if (!current.isConnected) touch(trackBoxes()[0]);
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
@@ -881,11 +884,17 @@ if (editor) {
   const saveDraft = () => {
     if (older) return;
     const score = scoreDocument();
-    tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
+    tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute,
+      input_target: trackBoxes()[index].querySelector("[data-track-input]").checked}));
     return writeDraft(JSON.stringify(score));
   };
   let drafting;
-  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
+  const flushDraft = () => { clearTimeout(drafting); drafting = undefined; return saveDraft(); };
+  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(flushDraft, 300); };
+  document.addEventListener("pswb-before-backup", event => {
+    if (drafting !== undefined && editor.isConnected && event.detail?.scope === "myon-portfolio"
+        && event.detail.keys.includes("portfolio-song") && flushDraft() === false) event.preventDefault();
+  });
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
   // 🐍 One track, planned by song_toon's track_plan: its parts in the song's order (a 🔁 track ``times`` over), its rows
   // given pitch and time by SSIS; ``moved`` adds the track's octave.
@@ -922,16 +931,19 @@ if (editor) {
   });
   const showSongSections = sections => songSections.replaceChildren(...(sections?.labels ?? []).map(
     name => Object.assign(document.createElement("li"), {textContent: name})));
-  // Preview uses the existing TOON song model, SSIS timing, QueRyu order, and the same timeline as playback.
-  // It does not dispatch studio-audio-play, request audio or record a second draft.
+  // One TOON song/SSIS plan and selected arrangement for both preview and playback. A
+  // silent preview neither dispatches studio-audio-play nor starts audio or adds a draft.
+  // Both operations must discard an answer if the edited score changes while Python works.
   const arrangementSnapshot = () => JSON.stringify([scoreDocument(), tracks().map(({solo, mute}) => [solo, mute])]);
-  $("song-preview").onclick = async () => {
+  const arrangeSong = async (silent) => {
     $("song-stop").click();
     if (!fields()) return;
     const mine = turn, snapshot = arrangementSnapshot(), report = text => { $("song-status").textContent = text; };
-    timeline?.clear();
-    if (timelineStatus) timelineStatus.hidden = true;
-    showSongSections(null);
+    if (silent) {
+      timeline?.clear();
+      if (timelineStatus) timelineStatus.hidden = true;
+      showSongSections(null);
+    }
     try {
       report("⏳ 🐍");
       const allRows = await song(true);
@@ -940,29 +952,16 @@ if (editor) {
       if (!allRows.length) return report(words.song_empty);
       const played = selectedRows(allRows);
       if (!played.length) return report(words.song_all_muted);
-      const detail = timelineDetail(played);
-      showSongSections(detail.sections);
-      setCurrentItem(songSections, null);
-      if (renderSongTimeline(detail)) {
-        timeline.position(null); // shared timeline initially marks time 0; a silent preview has no playing item
-        report(words.song_timeline);
-      }
-    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
-  };
-  $("song-preview").disabled = false;
-  $("song-play").onclick = async () => {
-    $("song-stop").click();
-    if (!fields()) return;
-    const report = text => { $("song-status").textContent = text; }, mine = turn;
-    try {
-      report("⏳ 🐍");
-      const allRows = await song(true);
-      if (mine !== turn) return;
-      if (!allRows.length) return report(words.song_empty);
-      const played = selectedRows(allRows);
-      if (!played.length) return report(words.song_all_muted);
       const detail = timelineDetail(played), {sections} = detail;
       showSongSections(sections);
+      if (silent) {
+        setCurrentItem(songSections, null);
+        if (renderSongTimeline(detail)) {
+          timeline.position(null); // shared timeline initially marks time 0; a silent preview has no playing item
+          report(words.song_timeline);
+        }
+        return;
+      }
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         ...detail, report,
         position: positionUs => {
@@ -975,8 +974,11 @@ if (editor) {
           }
         },
       } }));
-    } catch (error) { if (mine === turn) report(say(error, words.song_check_input)); }
+    } catch (error) { if (mine === turn) report(snapshot === arrangementSnapshot() ? say(error, words.song_check_input) : words.studio_stopped); }
   };
+  $("song-preview").onclick = () => arrangeSong(true);
+  $("song-preview").disabled = false;
+  $("song-play").onclick = () => arrangeSong(false);
   $("song-play").disabled = false;
   $("song-stop").onclick = () => {
     turn++;                               // an answer Python is still working on is no longer wanted
@@ -1897,7 +1899,7 @@ if (editor) {
     const kept = readDraft() ?? "null", draft = JSON.parse(kept);
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
       older = /"(text|transpose|value)":|"(degree|on|key)":"[^"]*[♯#]/.test(kept);
-      if (older) openOlder(draft); else applyScore(draft);
+      if (older) openOlder(draft); else applyScore(draft, {draft: true});
     }
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();

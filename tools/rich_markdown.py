@@ -1015,15 +1015,80 @@ def site_edits() -> dict[str, str]:
     return {f"{SITE}#{row['id']}": read(f"{SITE}#{row['id']}") for row in _site_written()[1]}
 
 
+def local_manuscript_keys() -> tuple[str, ...]:
+    """Explanatory manuscripts only; PDF and document editors own their work already."""
+    return tuple(row["id"] for row in _site_written()[1] if row["id"] not in {"pdf-studio", TOOL})
+
+
+def local_manuscript_edits(edits=None) -> dict[str, str]:
+    edits = site_edits() if edits is None else edits
+    return {path: text for path, text in edits.items() if page_key(path) in local_manuscript_keys()}
+
+
+LOCAL_MANUSCRIPT_CSS = """
+.local-manuscript-dialog{box-sizing:border-box;width:min(96vw,64rem);max-width:96vw;max-height:90vh;overflow:auto;
+  border:1px solid var(--ui-border);border-radius:.6rem;background:var(--ui-bg,#fff);color:var(--ui-fg,#222);padding:1rem}
+.local-manuscript-dialog::backdrop{background:#0008}
+.local-manuscript-dialog textarea{display:block;width:100%;min-height:15rem;max-width:100%;box-sizing:border-box;resize:vertical}
+.local-manuscript-dialog iframe{display:block;width:100%;height:min(48vh,32rem);border:1px solid var(--ui-border);box-sizing:border-box}
+.local-manuscript-dialog iframe[hidden]{display:none}
+"""
+
+
+def local_manuscript_open_js():
+    """Install one small delegator on the shell; no editor or manuscript transfer on initial display."""
+    keys = local_manuscript_keys()
+    return "{" + f"const keys=new Set({json.dumps(keys)});" + r"""
+let editorModule;
+const open = async tool => {
+  if (!keys.has(tool)) return;
+  editorModule ??= await import(new URL('rich-markdown/local-manuscript.mjs', location.href).href);
+  if (globalThis.uiViews?.current === tool) await editorModule.openManuscript(tool);
+};
+const hooked = new WeakSet();
+const bind = doc => {
+  if (!doc || hooked.has(doc)) return; hooked.add(doc);
+  doc.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-local-manuscript]');
+    if (!link || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const tool = link.dataset.localManuscript;
+    if (!keys.has(tool)) return;
+    event.preventDefault();
+    open(tool).catch(error => alert(String(error?.message ?? error)));
+  });
+};
+bind(document);
+const frame = element => { try { bind(element.contentDocument); } catch {} };
+document.querySelectorAll('iframe.ui-view-frame').forEach(frame);
+document.addEventListener('load', event => {
+  if (event.target.matches?.('iframe.ui-view-frame')) frame(event.target);
+}, true);
+let seen;
+const route = () => {
+  const [view, query] = location.hash.slice(1).split('?'), edit = new URLSearchParams(query || '').get('edit');
+  if (view === 'better-than-word' && keys.has(edit)) { location.hash = edit + '?edit=manuscript'; return; }
+  if (edit === 'manuscript' && keys.has(view)) {
+    if (globalThis.uiViews?.current !== view || seen === location.hash) return;
+    seen = location.hash;
+    open(view).catch(error => alert(String(error?.message ?? error)));
+  } else seen = undefined;
+};
+document.addEventListener('ui-chrome-view', event => { editorModule?.closeForRoute(event.detail?.name); route(); });
+addEventListener('hashchange', route);
+route();
+}"""
+
+
 def edit_link(source):
-    """✏️ The link above a 🧰 page that opens its own manuscript in 📝 Better than Word, to edit, preview and 💾 there; beside it, 🗃️
-    a tool's own examples."""
+    """✏️ The explanation stays with its workshop; the PDF and full document editors keep their native paths."""
     key = html.escape(urllib.parse.quote(page_key(source)), quote=True)
     tool = source.partition("#")[2]
     samples = (f' <a href="#{EXAMPLES}-{tool}" title="書き方の例" aria-label="書き方の例">🗃️</a>'
                if tool != EXAMPLES and tool in {row["id"] for row in _site_written()[1]} else "")
-    href = "#pdf-studio-original-edit" if tool == "pdf-studio" else f"#better-than-word?edit={key}"
-    return (f'<p class="manuscript-edit"><a href="{href}" title="この原稿を直す" '
+    local = tool in local_manuscript_keys()
+    href = "#pdf-studio-original-edit" if tool == "pdf-studio" else f"#{key}?edit=manuscript" if local else f"#better-than-word?edit={key}"
+    data = f' data-local-manuscript="{key}"' if local else ""
+    return (f'<p class="manuscript-edit"><a href="{href}"{data} title="この原稿を直す" '
             f'aria-label="この原稿を直す">✏️</a>{samples}</p>')
 
 
@@ -3134,8 +3199,12 @@ def panel(ui):
     # 🧺 a document drawn heavier than the one that opens is not shipped with the screen: it is fetched when it is chosen
     far = {path: f"rich-markdown/{page_key(path)}.json" for path, markup in fragments.items()
            if path != SOURCE and path not in whole_site and len(markup) > len(fragments[SOURCE])}
-    edits = {path: text for path, text in site_edits().items() if path not in presets_map}
-    far |= {path: f"rich-markdown/{page_key(path)}.json" for path in edits if path == f"{SITE}#{EXAMPLES}"}   # 🗃️ longer than every other page together
+    authored = site_edits()
+    local = local_manuscript_edits(authored)
+    edits = {path: text for path, text in authored.items()
+             if path not in presets_map and path not in local and page_key(path) != "pdf-studio"}
+    # 🧰 one source per workshop, fetched only by its own editor.
+    local_files = {path: f"rich-markdown/{page_key(path)}.json" for path in local}
     # 📗 the opened manuscript is the textarea's own text: the script puts it back among the presets, so it ships once.
     config = _psw_shared.script_json({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                              "sources": room_addresses(), "saves": list(saves),
@@ -3184,7 +3253,7 @@ def panel(ui):
     design = app_design(ui, manuscript, TOOL, layout["workspace"], movable=(), variables=("--ui-document-gap","--ui-document-preview"))
     editor = (
         f'<details data-ui-design-region="editor" data-ui-design-live><summary{psw_theme.design_label_attrs("✍️ Markdown 原稿を編集")}>✍️ Markdown 原稿を編集</summary>'
-        '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
+        '<textarea id="rich-markdown-source" data-ui-draft="myon-portable-markdown" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details>'
     )
@@ -3220,7 +3289,15 @@ def panel(ui):
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = psw_page.add_part(page, {"js": PAGED_SAVE_JS + SCRIPT + element_appearance_client_js() + document_design_js(design, "rich-markdown-panel")})
     room = _room_paths()
-    assets = {}
+    local_config = {"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                    "sources": room_addresses(), "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
+                    "css": shared_css + PREVIEW_CSS,
+                    "files": {page_key(path): address for path, address in local_files.items()}}
+    assets = {"tools/rich-markdown/local-manuscript.mjs":
+              ("const CONFIG=" + _psw_shared.script_json(local_config) + ";\n" +
+               (ROOT / "tools/local_manuscript.js").read_text(encoding="utf-8")).encode()}
+    assets.update({f"tools/{address}": json.dumps({"text": local[path]}, ensure_ascii=False).encode()
+                   for path, address in local_files.items()})
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
         _temml_bridge(modules / "temml.mjs")

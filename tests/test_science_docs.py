@@ -377,6 +377,23 @@ def test_decay_chain_retains_precision_at_slider_boundaries_and_equal_rates() ->
 
 
 
+def test_simulation_csv_uses_standard_escaping_without_changing_numeric_output(monkeypatch):
+    from csv import reader
+    from io import StringIO
+
+    lab, _ = _estimates()
+    spec = {"x": {"key": "t", "label": '時刻,"観測"', "unit": "s"},
+            "lines": [{"key": "y", "label": "値\r\n続き", "unit": ""}]}
+    rows = [{"t": 0, "y": -0.0}, {"t": 1.5, "y": math.nan}, {"t": 2, "y": math.inf}]
+    run = lab.Run("t", rows, {})
+    monkeypatch.setattr(lab, "worked", lambda *_: ({}, run))
+    text = lab.csv_text(spec)
+    assert text == '"時刻,""観測"" (s)","値\r\n続き"\r\n0,-0.0\r\n1.5,nan\r\n2,inf\r\n'
+    assert list(reader(StringIO(text, newline=""))) == [
+        ['時刻,"観測" (s)', "値\r\n続き"], ["0", "-0.0"], ["1.5", "nan"], ["2", "inf"]]
+
+
+
 def test_serial_transfer_analytic_peaks_and_curves_are_continuous_at_equal_rates() -> None:
     """SSIS divided differences, FFSS RK4 and the manuscript agree with an independent 80-digit reference."""
     from decimal import Decimal, localcontext
