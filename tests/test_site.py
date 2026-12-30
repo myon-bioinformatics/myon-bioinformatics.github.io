@@ -8112,3 +8112,98 @@ def test_every_tool_lists_its_repositories_once_at_its_end_and_not_in_its_words(
                        if row['id'] not in {'chat', 'honesty'}] + notes:   # 🔎 a search over the repositories, and the list of what is owed to them
         shown = re.sub(r'https?://[^\s)"]+', '', re.sub(r'^python -S .+$', '', text, flags=re.M))
         assert not re.findall(own, shown), path
+
+
+# ── 🧭 行政手続きナビ (scripts/procedure_guide.py, docs/procedures.md) ──────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def guide():
+    sys.path.insert(0, str(ROOT / "vendor"))
+    from scripts import procedure_guide
+    return procedure_guide, procedure_guide.Guide(procedure_guide.tables(ROOT))
+
+
+def test_every_procedure_decides_and_estimates_as_its_own_samples_say(guide):
+    tool, ready = guide
+    for name, program in ready.programs.items():
+        said = {sample["truth"] for sample in program["tests"]}
+        assert {"true", "false"} <= said, name                                             # each has a sample that fits and one that does not
+        for sample in program["tests"]:
+            assert ready.truth(sample["facts"])[name] == sample["truth"], (name, sample)
+            if sample.get("amount") is not None:
+                got, _ = tool.estimate(program["amounts"][0]["expr"], sample["facts"], ready.cuts)
+                assert abs(got[0] - sample["amount"]) <= 1 and got[0] == got[1], (name, sample, got)
+
+
+def test_procedures_carry_their_official_source_and_ask_only_what_they_use(guide):
+    tool, ready = guide
+    used = {tool.condition(atom)[0] for atom in ready.atoms}
+    for name, program in ready.programs.items():
+        assert program["kind"] in tool.KINDS and program["docs"] and program["deadline"] and program["where"], name
+        assert all(tool.condition(atom)[0] in ready.events for atom in ready._atoms(program["needs"][0])), name    # what happened comes first
+        assert all(one["with"] in ready.programs and one["kind"] in ("either", "first") for one in program["relations"]), name
+        assert program["sources"] and all(re.fullmatch(r"\d{4}-\d\d-\d\d", one["checked"]) and one["quotes"] for one in program["sources"]), name
+        for link in (program["form"], program.get("online"), *program["sources"]):
+            assert link is None or urlparse(link["url"]).scheme == "https", (name, link)
+        for row in program["amounts"]:
+            used |= tool.names_in(row["expr"])
+    assert used - set(ready.events) == set(ready.facts)                                       # no question that changes nothing (マイナンバー, 氏名 …)
+
+
+def test_a_range_decides_only_when_all_of_it_lies_on_one_side(guide):
+    tool, ready = guide
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [100001, 200000]}) is True
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [50000, 100000]}) is False
+    assert tool.holds("medical_paid > 100000", {"medical_paid": [50000, 200000]}) is None and tool.holds("medical_paid > 100000", {}) is None
+    amount = ready.programs["iryohi-kojo"]["amounts"][0]["expr"]
+    facts = {"medical_paid": [200000, 299999], "reimbursed": 0, "salary": 5000000}
+    assert tool.estimate(amount, facts, ready.cuts) == ((100000, 199999), [])
+    assert tool.estimate(amount, {"medical_paid": 300000}, ready.cuts)[0] is None             # nothing is guessed for what was not said
+    with pytest.raises(ValueError):
+        tool.value_of("__import__('os')", {})
+
+
+def test_the_guide_goes_from_words_to_the_next_question_and_never_stops_at_unknown(guide):
+    tool, ready = guide
+    state = tool.step(ready, tool.start(), {"kind": "consult", "text": "去年入院して、病院代が３０万円かかった", "events": []})
+    assert state["facts"] == {"ev_medical": "yes", "medical_paid": 300000}
+    first = tool.results(ready, state)
+    assert "iryohi-kojo" in {row["id"] for row in first["confirm"]} and first["question"]["for"] == "decide"
+    asked = []
+    while question := tool.results(ready, state)["question"]:                                  # わからない to everything: it ends, and what is open stays
+        assert question["fact"] not in asked
+        asked.append(question["fact"])
+        state = tool.step(ready, state, {"kind": "skip", "fact": question["fact"]})
+    last = tool.results(ready, state)
+    assert asked and {row["id"] for row in last["confirm"]} == {row["id"] for row in first["confirm"]} and not last["likely"]
+    state = tool.step(ready, state, {"kind": "answer", "fact": "taxed", "value": "no"})
+    assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["away"]}          # 🚫 said with the answer that took it away
+    state = tool.step(ready, state, {"kind": "drop", "fact": "taxed"})
+    assert "iryohi-kojo" in {row["id"] for row in tool.results(ready, state)["confirm"]}
+    for wrong in ({"kind": "answer", "fact": "taxed", "value": "maybe"}, {"kind": "answer", "fact": "name", "value": "yes"}):
+        with pytest.raises(ValueError):
+            tool.step(ready, state, wrong)
+
+
+def test_the_guide_reads_the_examples_the_page_offers(guide):
+    tool, ready = guide
+    from scripts.cli_support import rich_markdown as rich
+    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    for text in words["samples"].split(" / "):
+        assert any(name in ready.read(text) for name in ready.events), text
+    assert ready.read("こんにちは") == {}
+    shown = tool.view(ready, tool.step(ready, tool.start(), {"kind": "consult", "text": "<b>父が亡くなった</b>"}), words)
+    assert "<b>" not in "".join(shown.values()) and "相続放棄" in shown["cards"]
+
+
+def test_the_guide_s_room_answers_as_the_repository_does(guide, tmp_path):
+    tool, _ = guide
+    for name, source in tool.python_sources(ROOT).items():
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    assert "quotes" not in (tmp_path / "procedures.json").read_text(encoding="utf-8")
+    from scripts.cli_support import rich_markdown as rich
+    words = rich.app_words(SITE_READ("docs/site.md#procedure-guide"), "procedure-guide")[1]
+    asked = json.dumps({"args": [tool.start(), {"kind": "consult", "text": "会社をクビになった", "events": []}, words]})
+    code = f"import makimono_pyodide as room; print(room.invoke_json('procedure_guide', 'act', {asked!r}))"
+    got = json.loads(subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True).stdout)
+    assert got["events"] == ["ev_left_job"] and "雇用保険の基本手当" in got["shown"]["cards"] and got["state"]["facts"]["leave_reason"] == "company"

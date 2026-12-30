@@ -5536,3 +5536,48 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         assert third.value != second.value
         print(f"stick room first/cached-action/reopen seconds: {cold:.3f}/{warm:.3f}/{time.monotonic()-started:.3f}")
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [390, 1280])
+def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium, width):
+    """🧭 Everyday words → candidates → one question at a time → an estimate with its official form; nothing typed is kept or sent."""
+    with staged_chromium.new_context(viewport={"width": width, "height": 900}) as context:
+        page = context.new_page()
+        errors, sent = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: sent.append(request.url + (request.post_data or "")))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#procedure-guide").ok
+        guide = page.locator("#procedure-guide-panel")
+        expect(guide.locator("#procedure-guide-question")).to_be_hidden()
+        guide.locator("#procedure-guide-text").fill("去年入院して病院代が30万円かかった")
+        guide.locator("#procedure-guide-go").click()
+        question, card = guide.locator("#procedure-guide-question"), guide.locator('[data-program="iryohi-kojo"]')
+        expect(card).to_have_attribute("data-truth", "unknown", timeout=PYODIDE_BOOT_TIMEOUT_MS)
+        expect(guide.locator('[data-guide-event][value="ev_medical"]')).to_be_checked()
+        expect(question.locator("h2")).to_be_visible()
+
+        def answer(program, fact, value):                                    # a card's own question, then its answer
+            guide.locator(f'[data-program="{program}"] .guide-ask button[data-guide*=\'"{fact}"\']').click()
+            question.locator(f'button[data-guide*=\'"fact": "{fact}"\']').filter(has_text=value).click()
+
+        answer("iryohi-kojo", "taxed", "はい")
+        expect(card).to_have_attribute("data-truth", "true", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        for fact, number in (("reimbursed", "50000"), ("salary", "5000000")):
+            card.locator(f'.guide-ask button[data-guide*=\'"{fact}"\']').click()
+            form = question.locator(f'form[data-guide-number="{fact}"]')
+            form.locator("input").fill(number)
+            form.locator("button").click()
+        expect(card.locator(".guide-amount strong")).to_have_text("15万円", timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(card.locator('.guide-links a[href^="https://www.nta.go.jp/"]')).to_have_count(1)
+        before = question.locator("h2").inner_text()
+        question.get_by_role("button", name="わからない", exact=True).click()                 # it goes on
+        expect(question.locator("h2")).not_to_have_text(before, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        guide.locator("#procedure-guide-back").click()
+        expect(question.locator("h2")).to_have_text(before, timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")          # ↔️ only the cards move sideways
+        kept = page.evaluate("JSON.stringify({...localStorage, ...sessionStorage})")
+        assert "入院" not in kept and not [url for url in sent if "入院" in url or "%E5%85%A5%E9%99%A2" in url]
+        guide.locator("#procedure-guide-reset").click()
+        expect(question).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        assert not errors, errors
