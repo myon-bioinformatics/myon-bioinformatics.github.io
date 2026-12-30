@@ -3017,7 +3017,7 @@ programs[20]:
         title: 雇用保険部会報告（案）
         as_of: 令和8年12月22日
         checked: 2026-12-30
-        quotes[1]: 令和11年度末まで（３年間）とすべきである
+        quotes[1]: 令和11年度末まで
       - url: "https://jsite.mhlw.go.jp/ishikawa-roudoukyoku/content/contents/001763032.pdf"
         title: 離職された皆様へ（受給の手引き）｜石川労働局
         as_of: ""
@@ -3158,7 +3158,7 @@ programs[20]:
         title: 雇用保険部会報告（案）
         as_of: 令和8年12月22日
         checked: 2026-12-30
-        quotes[1]: 再就職手当等について、以下のとおり見直すべきである
+        quotes[1]: 再就職手当等について、以下のとおり
       - url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00030.html"
         title: 雇用保険の給付の申請期限と時効｜厚生労働省
         as_of: ""
@@ -3314,7 +3314,7 @@ programs[20]:
         title: 雇用保険部会報告（案）
         as_of: 令和8年12月22日
         checked: 2026-12-30
-        quotes[1]: 職業訓練受講給付金の給付額の引上げを行うべきである
+        quotes[1]: 業訓練受講給付金の給付額の引上げを行うべきである。
     relations[1]{with,kind,note}:
       kihon-teate,either,失業手当を受けられる人は対象外
     words[7]: 失業手当がもらえない,職業訓練,手に職,貯金が少ない,自営業をやめた,生活費がない,パートを辞めた
@@ -3908,7 +3908,7 @@ programs[20]:
         title: 雇用保険部会報告（案）
         as_of: 令和8年12月22日
         checked: 2026-12-30
-        quotes[1]: 引き続き廃止を含めた検討を行うべきである。
+        quotes[1]: 引き続き廃止を含めた検討を行うべ
       - url: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00043.html"
         title: 高年齢雇用継続給付の支給率変更｜厚生労働省
         as_of: 令和7年4月1日
@@ -4053,7 +4053,7 @@ programs[20]:
         title: 雇用保険部会報告（案）
         as_of: 令和8年12月22日
         checked: 2026-12-30
-        quotes[1]: 就業促進定着手当の上限を、基本手当の所定給付日数の10％相当額に見直すべきである。
+        quotes[1]: 所定給付日数の10％相当額に見直すべきである。
     relations[1]{with,kind,note}:
       saishushoku,first,先に再就職手当を受けていることが条件
     words[5]: 転職して給料が下がった,再就職したら年収が減った,前の会社より安い,転職後の給料,新しい会社の給料が安い
@@ -4349,7 +4349,7 @@ programs[26]:
     form:
       label: サービス利用までの流れ（厚労省）
       url: "https://www.kaigokensaku.mhlw.go.jp/commentary/flow.html"
-    sources[3]:
+    sources[4]:
       - url: "https://www.kaigokensaku.mhlw.go.jp/commentary/flow.html"
         title: サービス利用までの流れ（介護サービス情報公表システム）
         as_of: ""
@@ -4360,6 +4360,11 @@ programs[26]:
         as_of: ""
         checked: 2026-12-30
         quotes[1]: 加齢に伴う疾病（特定疾病※）が原因で
+      - url: "https://www.mhlw.go.jp/topics/kaigo/nintei/gaiyo3.html"
+        title: 特定疾病の選定基準の考え方（厚労省）
+        as_of: ""
+        checked: 2026-12-31
+        quotes[1]: 加齢に伴って生ずる心身の変化に起因し要介護状態の原因である心身の障害を生じさせると認められる疾病である。
       - url: "https://www.mhlw.go.jp/content/001240559.pdf"
         title: 介護保険最新情報 Vol.1239（オンライン申請）
         as_of: 令和6年3月29日
@@ -6629,7 +6634,7 @@ programs[24]:
     form:
       label: 罹災証明書の統一様式について（内閣府・PDF）
       url: "https://www.bousai.go.jp/pdf/241108_syomeisyo.pdf"
-    sources[3]:
+    sources[4]:
       - url: "https://www.bousai.go.jp/oyakudachi/pdf/202606_kyuujo_d_A2.pdf"
         title: 災害時の被災されたみなさまへ（内閣府防災担当）
         as_of: 令和6年8月作成
@@ -6645,6 +6650,11 @@ programs[24]:
         as_of: 令和6年11月8日
         checked: 2026-12-30
         quotes[1]: 写真の添付は必須ではありません。
+      - url: "https://www.bousai.go.jp/taisaku/pdf/0705_shashin.pdf"
+        title: 家の被害状況を写真で記録しましょう（内閣府防災担当）
+        as_of: 令和2年7月5日
+        checked: 2026-12-31
+        quotes[1]: 片付けや修理の前に、家の被害状況を写真に撮って保存しておきましょう。
     relations[1]{with,kind,note}:
       seikatsu-saiken,first,支援金の申請には、先にり災証明書が要る
     words[8]: 家が壊れた,床上浸水,台風の被害,地震の被害,屋根が飛んだ,保険や支援に証明が要る,全壊,半壊
@@ -7829,13 +7839,13 @@ programs[24]:
       - url: "https://www.npa.go.jp/policies/application/form/09/02.html"
         title: 犯罪被害者等給付金支給裁定の申請（警察庁）
         as_of: ""
-        checked: 2026-12-30
-        quotes[1]: 申請者の住所地を管轄する都道府県公安委員会
+        checked: 2026-12-31
+        quotes[2]: 申請者の住所地を管轄する都道府県公安委員会,重傷病（加療１月以上かつ入院３日以上を要する負傷又は疾病
       - url: "https://www.pref.nagano.lg.jp/police/soudan/higai/kyufu.html"
         title: 犯罪被害給付制度のご案内（長野県警察）
         as_of: 2026年3月25日更新
-        checked: 2026-12-30
-        quotes[1]: 日本国籍を有する人又は日本国内に住所を有する人です。
+        checked: 2026-12-31
+        quotes[4]: 日本国籍を有する人又は日本国内に住所を有する人です。,障がいの発生を知った日から2年を経過したとき,その理由がやんだ日から6か月以内に限り,人の生命又は身体を害する罪に当たる行為（過失犯を除く）
       - url: "https://www.npa.go.jp/hanzaihigai/meeting/kyufu_kyouka/kaisai/1st/shiryou02.pdf"
         title: 犯罪被害給付制度の概要（警察庁の検討会資料）
         as_of: ""
