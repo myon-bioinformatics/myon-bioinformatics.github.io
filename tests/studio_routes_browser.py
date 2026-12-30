@@ -5853,7 +5853,18 @@ def test_procedure_guide_leads_from_words_to_a_likely_procedure(staged_chromium,
         expect(question.locator("h2")).to_have_text(before, timeout=WARM_PYODIDE_TIMEOUT_MS)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")          # ↔️ only the cards move sideways
         kept = page.evaluate("JSON.stringify({...localStorage, ...sessionStorage})")
-        assert "入院" not in kept and not [url for url in sent if "入院" in url or "%E5%85%A5%E9%99%A2" in url]
+        assert "入院" not in kept and "medical_paid" not in kept and not [url for url in sent if "入院" in url or "%E5%85%A5%E9%99%A2" in url]
+        with page.expect_download() as download:                                              # 💾 only on this press, and only to the device
+            save = page.locator('#tools-chrome .ui-world-side [data-menu="save"]')
+            save.locator(":scope > summary").click()
+            save.locator("[data-chrome-io-row] button").filter(has_text="手続きの答え").click()
+        answers = Path(download.value.path()).read_text(encoding="utf-8")
+        assert "medical_paid: 300000" in answers and "入院" not in answers
+        guide.locator("#procedure-guide-reset").click()
+        expect(question).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
+        expect(guide.locator("#procedure-guide-keep")).to_be_disabled()
+        guide.locator("#procedure-guide-open").set_input_files({"name": "procedure-guide.toon", "mimeType": "text/plain", "buffer": answers.encode()})
+        expect(card).to_have_attribute("data-truth", "true", timeout=WARM_PYODIDE_TIMEOUT_MS)                     # 📂 where it was left
         guide.locator("#procedure-guide-reset").click()
         expect(question).to_be_hidden(timeout=WARM_PYODIDE_TIMEOUT_MS)
         expect(guide.locator('[data-guide-samples]')).to_be_visible()

@@ -4,7 +4,7 @@ The procedures, their conditions, estimates, papers, official links and sources 
 ＋TOON); this file holds no rule of any procedure. PythDRagoras decides (``vendor/pythdragoras_conditions.py`` compares one condition,
 ``vendor/pythdragoras_observable_choice.py`` says true / unknown / false of a procedure): here its answers are only put in order --
 what cannot apply is taken away first, the rest is split into 見込みあり and 要確認, and the next question is the one that decides the most
-of them for the least trouble. The page's Python room runs ``act``; nothing typed leaves the device and nothing is kept.
+of them for the least trouble. The page's Python room runs ``act``; nothing typed leaves the device, and the answers are kept only in a file the person saves.
 """
 import ast
 import html
@@ -413,15 +413,54 @@ def view(guide: Guide, state: dict, words: dict) -> dict:
 _GUIDES: dict = {}
 
 
+def _toon():
+    try:
+        from scripts.cli_support import toon
+    except ModuleNotFoundError:
+        from ironlib import json_structure as toon
+    return toon
+
+
+def kept(state: dict) -> str:
+    """💾 The answers as a TOON file of the person's own; the page itself keeps nothing."""
+    return _toon().dump_toon({TOOL: {"facts": state["facts"], "skipped": state["skipped"]}})
+
+
+def opened(guide: Guide, text: str) -> dict:
+    """📂 A kept file back as a state. An answer the tables no longer ask for, or no longer take, is left out and asked again."""
+    held = _toon().parse_toon(text[:100000])
+    held = held.get(TOOL) if isinstance(held, dict) else None
+    if not isinstance(held, dict) or not isinstance(held.get("facts"), dict):
+        raise ValueError("🧭 行政手続きナビの答えのファイルではありません")
+    def fits(fact, value):
+        if fact in guide.events:
+            return value == "yes"
+        row = guide.facts.get(fact)
+        if row is None:
+            return False
+        number = lambda one: type(one) is int and 0 <= one <= OPEN
+        return value in [option[1] for option in row["options"]] or row["kind"] == "number" and number(value)
+    skipped = held.get("skipped") if isinstance(held.get("skipped"), list) else []
+    return {**start(), "facts": {fact: value for fact, value in held["facts"].items() if fits(fact, value)},
+            "skipped": [fact for fact in skipped if isinstance(fact, str) and fact in guide.facts and fact not in held["facts"]]}
+
+
 def act(state: dict, action: dict | None, words: dict) -> dict:
     """🧭 One press, in the page's Python room (the tables stand beside this file as procedures.json)."""
     if "guide" not in _GUIDES:
         _GUIDES["guide"] = Guide(json.loads((Path(__file__).parent / "procedures.json").read_text(encoding="utf-8")))
     guide = _GUIDES["guide"]
-    state = step(guide, state, action)
+    said = ""
+    if (action or {}).get("kind") == "open":
+        try:
+            state, said = opened(guide, str(action.get("text", ""))), words["answers_opened"]
+        except ValueError:                                                  # not such a file: what is on the page stays
+            said = words["answers_not_opened"]
+    else:
+        state = step(guide, state, action)
     events = [name for name in guide.events if state["facts"].get(name) == "yes"]
     lost = (action or {}).get("kind") == "consult" and not events
-    return {"state": state, "shown": view(guide, state, words), "summary": summary(guide, state, words), "said": words["not_read"] if lost else "", "events": events}
+    return {"state": state, "shown": view(guide, state, words), "summary": summary(guide, state, words), "said": words["not_read"] if lost else said, "events": events}
 
 
 def summary(guide: Guide, state: dict, words: dict) -> str:
@@ -445,6 +484,7 @@ def summary(guide: Guide, state: dict, words: dict) -> str:
 
 SCRIPT = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 import {copyText} from "./vendor/pswb/js/ui.js";
+import {downloadText} from "./vendor/pswb/js/records.js";
 const root = document.getElementById("procedure-guide-panel");
 const cfg = JSON.parse(document.getElementById("procedure-guide-config").textContent);
 const $ = id => root.querySelector("#procedure-guide-" + id);
@@ -460,6 +500,7 @@ const draw = (got, focus) => {
   for (const box of root.querySelectorAll("[data-guide-event]")) box.checked = got.events.includes(box.value);
   root.dataset.started = String(got.events.length > 0);
   $("back").disabled = !past.length;
+  $("keep").disabled = !got.events.length;
   if (focus) { $("question").focus({preventScroll: true}); $("question").scrollIntoView({block: "nearest"}); }
 };
 const act = async (action, {from = state, keep = true, focus = true} = {}) => {
@@ -498,7 +539,14 @@ root.addEventListener("click", event => {
   if (button.dataset.guideSample !== undefined) { $("text").value = button.textContent; return $("form").requestSubmit(); }
   if (button === $("back") && past.length) return act(null, {from: past.pop(), keep: false});
   if (button === $("reset")) { past = []; $("text").value = ""; return act(null, {from: cfg.initial, keep: false}); }
+  if (button === $("keep")) return room.call("invoke_json", ["procedure_guide", "kept", JSON.stringify({args: [state]})])
+    .then(text => { downloadText("procedure-guide.toon", JSON.parse(text), "text/plain;charset=utf-8"); say(cfg.words.answers_kept); }, () => say(cfg.words.failed));
   if (button === $("copy")) copyText(summary).then(() => say(cfg.words.copied), () => say(cfg.words.not_copied));
+});
+$("open").addEventListener("change", async ({target}) => {      // 📂 only a file the person chose; it is read here and sent nowhere
+  const [file] = target.files;
+  if (file) await act({kind: "open", text: await file.text()});
+  target.value = "";
 });
 """
 
@@ -627,7 +675,8 @@ def refresh_sources(output: Path) -> dict:
 
 def python_sources(root: Path = ROOT) -> dict[str, str]:
     from importlib.resources import files
-    return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+    from scripts.cli_support import rich_markdown as rich
+    return {**rich.toon_sources(root), "makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
             "procedure_guide.py": Path(__file__).read_text(encoding="utf-8"),
             **{name: (root / "vendor" / name).read_text(encoding="utf-8") for name in ("pythdragoras_conditions.py", "pythdragoras_observable_choice.py")},
             "procedures.json": json.dumps(published(tables(root), json.loads((root / "api/procedures.json").read_text(encoding="utf-8"))), ensure_ascii=False, separators=(",", ":"))}
@@ -660,7 +709,8 @@ def guide_parts() -> tuple[str, str, dict]:
             f'<section id="{TOOL}-question" tabindex="-1" aria-label="{w("next")}"></section>'
             f'<section id="{TOOL}-found" aria-label="{w("found")}"><p id="{TOOL}-count" class="guide-mark"></p>'
             f'<div id="{TOOL}-cards" role="region" tabindex="0" aria-label="{w("found")}"></div>'
-            f'<div class="guide-row">{button("copy")}</div>'
+            f'<div class="guide-row">{button("copy")}<button type="button" class="ui-button" id="{TOOL}-keep" data-chrome-io="{w("keep_answers")}" disabled>{w("keep_answers")}</button>'
+            f'<label class="ui-button">{w("open_answers")}<input type="file" id="{TOOL}-open" accept=".toon,text/plain" data-chrome-io="{w("open_answers")}" hidden></label></div>'
             f'<details><summary>{w("answered")}</summary><div id="{TOOL}-answers"></div></details>'
             f'<details><summary>{w("gone")}</summary><div id="{TOOL}-away"></div></details></section>'
             f'<noscript>{w("noscript")}</noscript></section>')
