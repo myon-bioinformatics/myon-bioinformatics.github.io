@@ -803,7 +803,7 @@ if (editor) {
   };
   // 📂 A whole song into the editor: a TOON original, the 📝 draft, or MusicXML (which carries no appearance). Its notes are
   // rows by now: what was written as text or with note names went through song_toon's degrees where it was opened.
-  const applyScore = (score, {looks = true} = {}) => {
+  const applyScore = (score, {looks = true, draft = false} = {}) => {
     const set = (field, value) => {
       if (value === undefined) return;
       if (field.tagName === "SELECT" && ![...field.options].some(option => option.value === String(value))) return;
@@ -832,7 +832,10 @@ if (editor) {
       box.dataset.trackId = id;
       trackAppearances.set(id, appearance);
     });
-    boxes.forEach((box, index) => applyTrack(box, restored[index].track));
+    boxes.forEach((box, index) => {
+      applyTrack(box, restored[index].track);
+      if (draft) box.querySelector("[data-track-input]").checked = restored[index].track.input_target === true;
+    });
     if (!current.isConnected) touch(trackBoxes()[0]);
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
@@ -881,11 +884,17 @@ if (editor) {
   const saveDraft = () => {
     if (older) return;
     const score = scoreDocument();
-    tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
+    tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute,
+      input_target: trackBoxes()[index].querySelector("[data-track-input]").checked}));
     return writeDraft(JSON.stringify(score));
   };
   let drafting;
-  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
+  const flushDraft = () => { clearTimeout(drafting); drafting = undefined; return saveDraft(); };
+  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(flushDraft, 300); };
+  document.addEventListener("pswb-before-backup", event => {
+    if (drafting !== undefined && editor.isConnected && event.detail?.scope === "myon-portfolio"
+        && event.detail.keys.includes("portfolio-song") && flushDraft() === false) event.preventDefault();
+  });
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
   // 🐍 One track, planned by song_toon's track_plan: its parts in the song's order (a 🔁 track ``times`` over), its rows
   // given pitch and time by SSIS; ``moved`` adds the track's octave.
@@ -1897,7 +1906,7 @@ if (editor) {
     const kept = readDraft() ?? "null", draft = JSON.parse(kept);
     if (draft && Array.isArray(draft.tracks) && draft.tracks.length) {
       older = /"(text|transpose|value)":|"(degree|on|key)":"[^"]*[♯#]/.test(kept);
-      if (older) openOlder(draft); else applyScore(draft);
+      if (older) openOlder(draft); else applyScore(draft, {draft: true});
     }
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
