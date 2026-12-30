@@ -209,7 +209,7 @@ def stick_panel(ui):
             + '</div></div>'
             # ↔️ a narrow screen moves the plan sideways, not shrinks its words
             f'<div class="stick-table" role="region" tabindex="0" aria-label="{w("plan")}"><div id="stick-studio-scene">{said["scene"]}</div></div>'
-            f'<div><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th>{w("actor")}</th><th>{w("distance")}</th><th>{w("relative")}</th><th>{w("view")}</th></tr></thead>'
+            f'<div><h2>{w("view")}</h2><div class="stick-table"><table><thead><tr><th scope="col">{w("actor")}</th><th scope="col">{w("distance")}</th><th scope="col">{w("relative")}</th><th scope="col">{w("view")}</th></tr></thead>'
             f'<tbody id="stick-studio-rows">{said["rows"]}</tbody></table></div></div><div><h2>{w("sound")}</h2>'
             f'<output id="stick-studio-sound" data-status="{got["sound"]["status"]}">{said["sound"]}</output>'
             f'<p id="stick-studio-status" role="status"></p><p><a href="{e(link)}">{w("original")}</a></p></div></section>')

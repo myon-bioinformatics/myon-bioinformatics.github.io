@@ -373,7 +373,7 @@ def unit_panel(ui) -> dict[str, str]:
     body = (f'<main class="ui-page" id="unit-studio-panel"{design["root"]}><h1>{html.escape(title, quote=False)}</h1>'
             + picker + design["chooser"] + f'<div class="ui-studio-row" id="unit-studio-input-row"><input type="text" class="ui-input" id="unit-studio-expr" translate="no" autocomplete="off" autocapitalize="off" '
             f'spellcheck="false" enterkeyhint="go" placeholder="{said["placeholder"]}" aria-label="{said["expression"]}">'
-            f'<div class="unit-studio-chips" id="unit-studio-tries" aria-label="{said["tries"]}" translate="no"></div>'
+            f'<div class="unit-studio-chips" id="unit-studio-tries" role="group" aria-label="{said["tries"]}" translate="no"></div>'
             f'<button type="button" class="ui-button" id="unit-studio-run" title="{said["run"]}">▶ {said["run"]}</button>'
             f'<a class="ui-button" id="unit-studio-wolfram" target="_blank" rel="noopener noreferrer" href="{html.escape(handoff["open_url"], quote=True)}" '
             f'aria-label="{said["wolfram"]}" title="{said["wolfram"]}">🐺 ↗</a></div>'

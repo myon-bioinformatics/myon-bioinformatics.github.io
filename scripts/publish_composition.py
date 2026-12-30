@@ -191,7 +191,7 @@ def editor_html():
   </details>
   <details class="ui-panel listen-fold" id="song-look" name="listen-tools" data-look-panel>
     <summary>🎨 {w("studio_track_appearance")}</summary>
-    <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
+    <div data-song-appearance-host role="group" aria-label="{w("studio_track_appearance")}"></div>
   </details>
   <details class="ui-panel listen-fold" id="song-lyrics-fold" name="listen-tools" data-lyrics-panel{" open" if song()['lyrics'] else ""}>
     <summary>📝 <span id="song-lyrics-label" data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span></summary>

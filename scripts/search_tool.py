@@ -661,7 +661,7 @@ def search_panel(ui):
         f'<button type="button" class="ui-button" id="search-toon-button"{label("toon")}>{html.escape(WORDS["toon"])}</button></div>'
         f'<p id="search-status" role="status">{html.escape(WORDS["waiting"])}</p>'
         f'<details id="search-cut"><summary{label("crop")}>{html.escape(WORDS["crop"])}</summary>'
-        f'<div id="search-shot" aria-label="{html.escape(WORDS["show"])}">'
+        f'<div id="search-shot" role="group" aria-label="{html.escape(WORDS["show"])}">'
         f'<img id="search-image" alt="{html.escape(WORDS["show"])}" decoding="async" draggable="false" hidden><div id="search-crop" hidden></div></div></details>'
         f'<ol id="search-list" aria-label="{html.escape(WORDS["list"])}"></ol>'
     )
