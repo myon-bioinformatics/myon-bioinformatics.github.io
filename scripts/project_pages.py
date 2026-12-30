@@ -1808,7 +1808,7 @@ if (discoveryForm) {
         // Reference-only rows link to the pinned Aoi record, not the raw PDF.
         if (row.workshop) {
           const workshop = document.createElement("a");
-          workshop.href = route(row.workshop); workshop.textContent = local("PDF工房","PDF workshop");
+          workshop.href = route(row.workshop); workshop.textContent = local("申請・PDF工房","Applications & PDF workshop");
           item.append(document.createTextNode(" · "), workshop);
         }
         resultList.append(item);
@@ -2650,6 +2650,10 @@ def knowledge_documents(root: Path = ROOT, guides: dict[str, bytes] | None = Non
             from scripts.unit_studio import formula_cases
             for ident, (_, checked) in formula_cases(data, rich._equation_unitcalc()).items():
                 keep(graphs.table_graph(checked, scope=f'{tool}/{ident}'), f'Tool:{tool}')
+        if tool == "pdf-studio":
+            from scripts.application_assistance_ui import definition
+            procedure, _, _ = definition()
+            keep(graphs.table_graph(procedure, scope=f'{tool}/{procedure["procedure"]}'), f'Tool:{tool}')
     read({'documents': list(documents.values())}, shapes['documents'])
     for key, (_, text) in notes.items():
         values = rich.toon_values(text, 'calculation')
@@ -3057,10 +3061,13 @@ async function answer(event) {
 // room fails, the page keeps JSON (a PPTX says it failed).
 const toon = event => {
   const {op, input, resolve, reject} = event.detail || {};
-  if (op === "pdf-coverage") {
+  if (["pdf-coverage","application-assess"].includes(op)) {
     if (!event.target?.matches?.("#pdf-studio-panel") || event.target.ownerDocument !== event.currentTarget) return;
     event.preventDefault();
-    ironmate("aoi_pdf_text_coverage", "audit_text_coverage", [input?.expected, input?.observed]).then(resolve, reject);
+    const [module, name, args] = op === "application-assess"
+      ? ["application_assistance", "assess", [input?.rule, input?.answers]]
+      : ["aoi_pdf_text_coverage", "audit_text_coverage", [input?.expected, input?.observed]];
+    ironmate(module, name, args).then(resolve, reject);
     return;
   }
   if (!["dump", "parse", "probe", "pptx"].includes(op)) return;
@@ -3099,6 +3106,8 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
     saves a page as slides through it."""
     from importlib.resources import files
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
+            'unitcalc.py': (root / 'vendor/unitcalc.py').read_text(encoding='utf-8'),
+            'application_assistance.py': (root / 'vendor/aoi_application_assistance.py').read_text(encoding='utf-8'),
             'aoi_pdf_text_coverage.py': (root / 'vendor/aoi_pdf_text_coverage.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
                for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},

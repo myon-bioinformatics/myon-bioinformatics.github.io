@@ -90,3 +90,57 @@ def test_pdf_studio_keeps_the_side_icons_while_it_loads():
     assert "html[data-ui-view-loading=pdf-studio] #tools-chrome .ui-world-side>details[hidden]{display:block}" in css
     assert "html[data-ui-view-loading=pdf-studio] #tools-chrome[data-ui-view-loading] .ui-world-side [data-menu=tool]{visibility:visible}" in css
     assert "html[data-ui-view-loading=pdf-studio]{overflow-y:scroll}" in css
+
+def test_application_assistance_uses_pdf_save_room_and_the_canonical_rule(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from scripts import project_pages as pages, discovery
+    from scripts.application_assistance_ui import definition
+    from scripts.cli_support import rich_markdown as rich
+    from scripts.unit_studio import unit_panel
+    rule, _, link = definition()
+    panel = RICH["pdf_panel"](ui)
+    assert '<h1>📄 申請・PDF工房</h1>' in panel
+    assert panel.index('data-application-assistance') < panel.index('id="pdf-studio-workspace"')
+    assert 'data-assist-form data-chrome-private' in panel and 'data-ui-draft' not in panel.split('data-assist-form')[1].split('</form>')[0]
+    assert 'data-application-assistance' not in unit_panel(ui)["tools/#unit-studio"]
+    assert all(row["url"] in panel for row in rule["sources"]) and link in panel
+    assert 'href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/syotoku/r08.htm" target="_blank" rel="noopener noreferrer">令和8年分・国税庁の公式様式</a>' in panel
+    assert "医療費控除の正式様式をまだ編集・出力できません" in panel
+    assert "下のPDF様式を利用するか" not in panel
+    assert "書き方・根拠（令和8年分の明細書記載要領）" in panel
+    graph = rich._onto_graphs().table_graph(rule, scope="pdf-studio/" + rule["procedure"])
+    procedure, = [node for node in graph["nodes"] if node["type"] == "Procedure"]
+    graph["nodes"].append({"id":"Tool:pdf-studio","type":"Tool","name":"申請・PDF工房"})
+    graph["edges"].append({"source":procedure["id"],"relation":"partOf","target":"Tool:pdf-studio"})
+    index = discovery.validate_catalog(discovery.catalog(graph, {"pdf-studio"}))
+    assert index[procedure["id"]]["href"].endswith("/tools/#pdf-studio")
+    assert "医療費控除" in index[procedure["id"]]["about"]
+    assert '["application_assistance", "assess", [input?.rule, input?.answers]]' in pages.SAVE_JS
+    sources = pages.save_sources()
+    assert sources["application_assistance.py"] == (ROOT / "vendor/aoi_application_assistance.py").read_text(encoding="utf-8")
+    assert sources["unitcalc.py"] == (ROOT / "vendor/unitcalc.py").read_text(encoding="utf-8")
+    for name in ("makimono_pyodide.py","unitcalc.py","application_assistance.py"):
+        (tmp_path / name).write_text(sources[name],encoding="utf-8")
+    (tmp_path / "rule.json").write_text(json.dumps(rule),encoding="utf-8")
+    code = """
+import json,sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from makimono_pyodide import invoke_json
+rule=json.loads((Path(sys.argv[1]) / "rule.json").read_text())
+assess=lambda facts, source=rule: json.loads(invoke_json("application_assistance","assess",json.dumps({"args":[source,facts]})))
+base={"tax_year":2026,"method":"ordinary","total_income_yen":{"min":1500000,"max":2000000},
+      "expense_groups":[{"eligible":True,"paid_yen":120000,"reimbursement_yen":0,"reimbursement_status":"confirmed"}]}
+got=assess(base)
+assert got["status"]=="estimate" and (got["worksheet"]["G"]["minimum_yen"],got["worksheet"]["G"]["maximum_yen"])==(20000,45000)
+groups=[{"eligible":True,"paid_yen":90000,"reimbursement_yen":100000,"reimbursement_status":"confirmed"},base["expense_groups"][0]]
+exact=assess(dict(base,total_income_yen=1500000,expense_groups=groups))
+assert exact["status"]=="calculated" and exact["worksheet"]["G"]["minimum_yen"]==45000
+assert assess({})["next_question"]["path"]=="tax_year"
+assert assess(dict(base,method="self-medication"))["status"]=="unsupported"
+assert assess(base,dict(rule,source_state="changed"))["status"]=="source-needs-review"
+"""
+    done=subprocess.run([sys.executable,"-I","-c",code,str(tmp_path)],capture_output=True,text=True,timeout=120)
+    assert done.returncode == 0, done.stderr

@@ -5620,3 +5620,50 @@ def test_the_workshop_draws_and_releases_stick_room(staged_chromium):
         assert third.value != second.value
         print(f"stick room first/cached-action/reopen seconds: {cold:.3f}/{warm:.3f}/{time.monotonic()-started:.3f}")
         assert not errors, errors
+
+@pytest.mark.parametrize("width,theme", [(320,"modern"), (1280,"github-like")])
+def test_pdf_studio_application_assistance(staged_chromium, request, width, theme):
+    """The anonymous application panel uses the real room, not a second calculator or network submission."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width":width,"height":900}, accept_downloads=True) as context:
+        page = context.new_page()
+        assert page.goto(f"{origin}/tools/#pdf-studio").ok
+        settings = page.locator('#tools-chrome [data-menu="settings"]')
+        settings.locator(":scope > summary").click()
+        settings.locator("[data-ui-theme-switch]").select_option(theme)
+        settings.locator(":scope > summary").click()
+        root = page.locator("#application-assistance")
+        root.locator("summary").click()
+        expect(root.get_by_role("link", name="令和8年分・国税庁の公式様式")).to_have_attribute("href", "https://www.nta.go.jp/taxes/shiraberu/shinkoku/syotoku/r08.htm")
+        control = lambda key: root.locator(f'[data-assist-field="{key}"]')
+        run = root.locator("button[type=submit]")
+        output = root.locator("[data-assist-result]")
+        run.click()
+        expect(root.locator("[data-assist-next]")).to_contain_text("支払った年",timeout=120000)
+        control("year").select_option("2026")
+        control("method").select_option("ordinary")
+        control("income-min").fill("1500000")
+        control("income-max").fill("2000000")
+        control("eligible").select_option("yes")
+        control("paid-min").fill("120000")
+        control("reimbursement-min").fill("0")
+        control("reimbursement-status").select_option("confirmed")
+        run.click()
+        expect(output).to_have_attribute("data-status","estimate",timeout=120000)
+        expect(output).to_contain_text("20,000〜45,000")
+        with page.expect_download() as download:
+            root.locator("[data-assist-save]").click()
+        text = download.value.path().read_text(encoding="utf-8")
+        assert "20,000〜45,000" in text and "公式提出書類ではない" in text
+        control("income-max").fill("")
+        expect(output).to_be_empty()
+        expect(root.locator("[data-assist-save]")).to_be_disabled()
+        run.click()
+        expect(output).to_have_attribute("data-status","calculated",timeout=120000)
+        expect(output).to_contain_text("45,000")
+        control("method").select_option("self-medication")
+        run.click()
+        expect(output).to_have_attribute("data-status","unsupported",timeout=120000)
+        root.locator("[data-assist-clear]").click()
+        expect(control("year")).to_have_value("")
+        expect(output).to_be_empty()
