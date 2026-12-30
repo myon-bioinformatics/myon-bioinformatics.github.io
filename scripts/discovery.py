@@ -36,7 +36,7 @@ def pdf_rows(report, commit, parse_toon):
         return []
     if not isinstance(report,str) or not re.fullmatch(r"[a-f0-9]{40}",commit or ""):
         raise ValueError("PDF source receipt must be pinned")
-    result=[]; seen=set(); groups=set()
+    result=[]; seen=set(); groups={}
     evidence = A0+commit+"/"+PDF_REPORT
     heading=""
     report_title = next((_clean(line[2:]) for line in report.splitlines() if line.startswith("# ")), "")
@@ -64,10 +64,23 @@ def pdf_rows(report, commit, parse_toon):
             raise ValueError("malformed reference source index")
         topic_id = "PdfSource:" + sha256((source_index or "initial-benchmark").encode()).hexdigest()[:20]
         title = (heading if source_index else report_title) or topic_id
-        topic = dict(id=topic_id, kind="topic", label=title, about="東京都 PDF 申請様式",
-                     parent="Tool:pdf-studio", href=evidence, workshop=SITE+"tools/#pdf-studio", reference_only=True)
+        # A source index can span multiple intake batches. The authoritative
+        # source title is a group label, not the heading of its first batch.
+        source_title = _clean(data.get("source_title"))
+        if "source_title" in data and (not source_index or not source_title):
+            raise ValueError("invalid PDF source title")
         if topic_id not in groups:
-            result.append(topic);groups.add(topic_id)
+            topic = dict(id=topic_id, kind="topic", label=source_title or title,
+                         about="東京都 PDF 申請様式", parent="Tool:pdf-studio",
+                         href=evidence, workshop=SITE+"tools/#pdf-studio", reference_only=True)
+            result.append(topic)
+            groups[topic_id] = (topic, source_title)
+        elif source_title:
+            topic, previous_title = groups[topic_id]
+            if previous_title and previous_title != source_title:
+                raise ValueError("conflicting PDF source titles")
+            topic["label"] = source_title
+            groups[topic_id] = (topic, source_title)
         for row in data["forms"]:
             ident=row["id"]; digest=row.get("source_sha256") or row.get("sha256")
             if not isinstance(ident, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", ident) or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest) or not _https(row["url"]):
